@@ -262,7 +262,7 @@ test.each([
 });
 
 test.each([
-  ["type", "operation.lost", 'one of "operation.changed", "browser.pages_changed"'],
+  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed"'],
   ["id", 1, "a string"],
   ["kind", null, "a string"],
   ["state", "paused", aState],

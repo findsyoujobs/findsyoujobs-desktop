@@ -14,7 +14,6 @@
     "ready_skipped": "{{done}} van {{all}} klaar, {{skipped}} overgeslagen.",
     "saved": "Elke afgeronde stap is bewaard",
     "continue": "Doorgaan",
-    "find_jobs": "Vacatures zoeken",
     "continue_with": "Doorgaan met {{name}}",
     "number": "Stap {{number}} van {{all}}",
     "here": "Je bent hier",
@@ -22,7 +21,8 @@
       "language": "Taal en land",
       "model": "AI-model",
       "resume": "Je cv",
-      "wanted": "Wat je zoekt"
+      "wanted": "Wat je zoekt",
+      "chrome": "Google Chrome"
     },
     "failed": "Deze stap is niet afgerond",
     "needs_country": "Kies je land om door te gaan.",
@@ -37,7 +37,34 @@
     "save_or_leave": "\"Bewaren\" bewaart het, en een andere stap openen ook.",
     "then_reads": "Na het bewaren leest {{model}} je cv 1 keer om functietitels voor te stellen.",
     "skipped_model": "Overgeslagen · vacatures krijgen geen score",
-    "wanted_line": "Functietitels, plaatsen, salaris en soorten werk"
+    "wanted_line": "Functietitels, plaatsen, salaris en soorten werk",
+    "titles_one": "{{number}} functietitel",
+    "titles_other": "{{number}} functietitels",
+    "places_one": "{{number}} plaats",
+    "places_other": "{{number}} plaatsen",
+    "any_place": "elke plaats",
+    "all_types": "alle soorten werk",
+    "chrome": {
+      "found": {
+        "macos": "Gevonden op deze Mac · versie {{version}}",
+        "windows": "Gevonden op deze pc · versie {{version}}",
+        "linux": "Gevonden op deze computer · versie {{version}}"
+      },
+      "at_start": "gevonden toen de app startte",
+      "profile": "Chrome draait op de achtergrond met een eigen profiel. Je eigen vensters, tabbladen en aanmeldingen blijven zoals ze zijn.",
+      "missing": {
+        "macos": "Google Chrome staat niet op deze Mac.",
+        "windows": "Google Chrome staat niet op deze pc.",
+        "linux": "Google Chrome staat niet op deze computer."
+      },
+      "install": "Installeer Chrome, dan controleert deze stap zichzelf. Andere browsers werken nog niet.",
+      "download": "Chrome downloaden",
+      "check": "Opnieuw controleren",
+      "waits": "Sollicitaties starten zodra Chrome is gevonden.",
+      "without": "Voorlopig doorgaan zonder Chrome",
+      "failed": "Google Chrome is niet gestart",
+      "reinstall": "Open Chrome een keer zelf. Gaat het dan ook niet open, installeer het dan opnieuw."
+    }
   },
   "discover": {
     "jobs": "Gevonden vacatures",

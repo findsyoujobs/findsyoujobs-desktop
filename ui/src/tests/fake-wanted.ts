@@ -1,7 +1,7 @@
 import type { Input } from "../api/client";
 import type { ErrorCode, Prefs, Step, TitlesCall, WantedPlace } from "../api/types";
 
-const order: readonly Step[] = ["language", "model", "resume", "wanted", "done"];
+const order: readonly Step[] = ["language", "model", "resume", "wanted", "chrome", "done"];
 const currencies: Readonly<Record<string, string>> = { DE: "EUR", FR: "EUR", IN: "INR", US: "USD" };
 const cities: readonly WantedPlace[] = [
   { geonames_id: 2950159, label: "Berlin, Germany", kind: "city" },

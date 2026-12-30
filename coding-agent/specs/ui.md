@@ -224,7 +224,7 @@ The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, a
 - "Cancel" beside the button goes back too. On step 1 it brings back the language and the country from before. On step 2 it closes an open form, and a provider the candidate saved stays connected. Step 3 has no "Cancel" while a new file or an edit waits, because "Keep the old one", or the editor's own "Cancel", drops it.
 - If the candidate leaves step 3 for another row, the app first saves the file or the text there. A failed save keeps the step open. While the app reads a file, no other row opens.
 - A step that opens takes the focus to its title.
-- The last step's button reads "Find jobs". It starts the first scan and opens Discover on it ([section 4.3][s-disc]). The app builds no journey screen between 2 steps and no "You're set." screen, which the `OnbPath` and `OnbDone` boards draw (Decision, maintainer, 2026-12-25).
+- The last step's button ends the setup, starts the first scan and opens Discover on it ([section 4.3][s-disc]). The app builds no journey screen between 2 steps and no "You're set." screen, which the `OnbPath` and `OnbDone` boards draw (Decision, maintainer, 2026-12-25).
 
 | # | Step | Its line before | Its line when done |
 |---|---|---|---|
@@ -237,7 +237,7 @@ The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, a
 | 7 | "LinkedIn", optional | "Referral asks" | "Connected", or "Skipped · no referral asks" |
 | 8 | "Autopilot and schedule" | "Auto-apply, scans and the minimum score" | "Auto-apply on · every 4 hours · 75 or more" |
 
-The AI model comes before the resume, so Build my profile can call the model (FlowBuildProfile). Chrome found when the app started shows as done.
+The AI model comes before the resume, so Build my profile can call the model (FlowBuildProfile). A Chrome that answers shows as done from the first step on, and "Continue" in step 4 goes past it. "Change" on its row opens step 5, and "Continue" there goes back to the step the candidate was on.
 
 **Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue". With no country picked it is disabled, beside "Pick your country to go on."
 
@@ -333,7 +333,7 @@ The buttons on every page are "Back" and "Next".
 - With no AI model connected, the left column offers no "Suggest titles from my resume". It reads "No AI model is connected, so the app suggests no titles. You can connect one in the row “AI model”, or later in Settings."
 - The buttons are "Continue" and "More filters: how fresh, companies and words to skip".
 
-**Step 5, "Google Chrome".** Found, a card reads "Google Chrome 143.0.7499.110", "/Applications/Google Chrome.app · found when the app started" and "Ready", over "Chrome runs in the background on a profile of its own. Your own windows, tabs and sign-ins stay as they are." Missing, an alert reads "Google Chrome isn't on this Mac." and "Install Chrome, and this step checks itself. Other browsers don't work yet.", with "Download Chrome" and "Check again". Under it come "Scans and applications start once Chrome is found." and "Continue without Chrome for now".
+**Step 5, "Google Chrome".** Found, a card reads "Google Chrome 143.0.7499.110", "/Applications/Google Chrome.app · found when the app started" and "Ready", over "Chrome runs in the background on a profile of its own. Your own windows, tabs and sign-ins stay as they are." Missing, an alert reads "Google Chrome isn't on this Mac." and "Install Chrome, and this step checks itself. Other browsers don't work yet.", with "Download Chrome" and "Check again". Under it come "Applications start once Chrome is found." and "Continue without Chrome for now". The canvas says "Scans and applications start once Chrome is found.", which is false: a scan reads the job boards without Chrome (Decision taken by the agent). A Chrome that is there and does not start has a state of its own, which the canvas lacks. It reads "Google Chrome did not start" and "Open Chrome once yourself. If it does not open either, install it again.", with "Check again" and "Continue without Chrome for now".
 
 **Step 6, "Job-search mailbox".** The line reads "The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. If you skip this step, each application stays Not confirmed until you mark it."
 
@@ -1315,7 +1315,7 @@ Each flow is numbered steps that name the screens and controls of [section 4][s-
 3. Step 3, "Your resume". The candidate drops a file or presses "Choose a file". The step shows "Reading page 2 of 2", then the profile it read and its 3 checks, and the candidate presses "Continue".
 4. A candidate with no resume presses "Fill in my profile by hand" instead. Build my profile's 4 pages end with "Write my resume", then "Use this resume".
 5. Step 4, "What you want". The candidate sets titles, places, the right to work, "Where you work", the lowest pay and the job types, then presses "Continue".
-6. Step 5, "Google Chrome", shows as done when Chrome was found. Otherwise the candidate presses "Download Chrome", installs it, and the step checks itself.
+6. Step 5, "Google Chrome", shows as done when Chrome was found, and the card goes past it. Otherwise the candidate presses "Download Chrome", installs it, and the step checks itself. "Continue without Chrome for now" goes on with no Chrome.
 7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step".
 8. Step 7, "LinkedIn", is optional. The candidate presses "Connect LinkedIn" or "Skip this step".
 9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup". Discover opens, and the first scan starts ([section 8.2][s-flow-scan]).

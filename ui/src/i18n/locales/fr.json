@@ -14,7 +14,6 @@
     "ready_skipped": "{{done}} sur {{all}} prêtes, ignorées : {{skipped}}.",
     "saved": "Chaque étape terminée est enregistrée",
     "continue": "Continuer",
-    "find_jobs": "Trouver des offres",
     "continue_with": "Continuer avec {{name}}",
     "number": "Étape {{number}} sur {{all}}",
     "here": "Vous êtes ici",
@@ -22,7 +21,8 @@
       "language": "Langue et pays",
       "model": "Modèle d'IA",
       "resume": "Votre CV",
-      "wanted": "Ce que vous cherchez"
+      "wanted": "Ce que vous cherchez",
+      "chrome": "Google Chrome"
     },
     "failed": "Cette étape n'est pas terminée",
     "needs_country": "Choisissez votre pays pour continuer.",
@@ -37,7 +37,36 @@
     "save_or_leave": "« Enregistrer » le garde, et ouvrir une autre étape aussi.",
     "then_reads": "Après l'enregistrement, {{model}} lit votre CV 1 fois pour proposer des intitulés de poste.",
     "skipped_model": "Ignorée · les offres n'ont pas de score",
-    "wanted_line": "Intitulés de poste, lieux, salaire et types de contrat"
+    "wanted_line": "Intitulés de poste, lieux, salaire et types de contrat",
+    "titles_one": "{{number}} intitulé",
+    "titles_many": "{{number}} intitulés",
+    "titles_other": "{{number}} intitulés",
+    "places_one": "{{number}} lieu",
+    "places_many": "{{number}} lieux",
+    "places_other": "{{number}} lieux",
+    "any_place": "tous les lieux",
+    "all_types": "tous les types de contrat",
+    "chrome": {
+      "found": {
+        "macos": "Trouvé sur ce Mac · version {{version}}",
+        "windows": "Trouvé sur ce PC · version {{version}}",
+        "linux": "Trouvé sur cet ordinateur · version {{version}}"
+      },
+      "at_start": "trouvé au démarrage de l'app",
+      "profile": "Chrome fonctionne en arrière-plan avec son propre profil. Vos fenêtres, vos onglets et vos connexions restent tels quels.",
+      "missing": {
+        "macos": "Google Chrome n'est pas sur ce Mac.",
+        "windows": "Google Chrome n'est pas sur ce PC.",
+        "linux": "Google Chrome n'est pas sur cet ordinateur."
+      },
+      "install": "Installez Chrome, et cette étape se vérifie seule. Les autres navigateurs ne marchent pas encore.",
+      "download": "Télécharger Chrome",
+      "check": "Vérifier à nouveau",
+      "waits": "Les candidatures commencent dès que Chrome est trouvé.",
+      "without": "Continuer sans Chrome pour l'instant",
+      "failed": "Google Chrome n'a pas démarré",
+      "reinstall": "Ouvrez Chrome une fois vous-même. S'il ne s'ouvre pas non plus, réinstallez-le."
+    }
   },
   "discover": {
     "jobs": "Offres trouvées",

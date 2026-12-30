@@ -559,6 +559,10 @@ export type Step =
    */
   | "wanted"
   /**
+   * The Google Chrome that the app fills forms with.
+   */
+  | "chrome"
+  /**
    * The user finished, and sees onboarding no more.
    */
   | "done";
@@ -710,6 +714,12 @@ export type Event =
     }
   | {
       /**
+       * The app looked for Google Chrome by itself, and `browser.status` has a new answer.
+       */
+      type: "browser.status_changed";
+    }
+  | {
+      /**
        * A live page came, went or moved to another address. `browser.pages` names those that are left.
        */
       type: "browser.pages_changed";
@@ -799,6 +809,10 @@ export interface Contract {
     "browser.show": {
       input: ShowPage;
       output: NoOutput;
+    };
+    "browser.status": {
+      input: NoInput;
+      output: BrowserStatus;
     };
     "countries.list": {
       input: NoInput;
@@ -1514,6 +1528,32 @@ export interface ShowPage {
    * The room for the picture, in the display's own pixels.
    */
   width: number;
+}
+/**
+ * The output of `browser.status`.
+ */
+export interface BrowserStatus {
+  /**
+   * `null` when Google Chrome is at none of the places its installer uses.
+   */
+  chrome: InstalledChrome | null;
+}
+/**
+ * A Google Chrome that started and answered.
+ */
+export interface InstalledChrome {
+  /**
+   * Whether it was there when the app started.
+   */
+  found_at_start: boolean;
+  /**
+   * The app on macOS, and the program on any other operating system.
+   */
+  path: string;
+  /**
+   * Its full version, such as `143.0.7499.110`.
+   */
+  version: string;
 }
 /**
  * The output of `countries.list`.
@@ -3178,6 +3218,13 @@ export function readBilling(value: unknown, at: string, fail: Fail): Billing {
   return readOneOf(value, at, fail, ["per_call", "plan", "free"]);
 }
 
+export function readBrowserStatus(value: unknown, at: string, fail: Fail): BrowserStatus {
+  const fields = readFields(value, at, fail, ["chrome"]);
+  return {
+    "chrome": (fields["chrome"] === null ? null : readInstalledChrome(fields["chrome"], child(at, "chrome"), fail)),
+  };
+}
+
 export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
 }
@@ -3323,6 +3370,12 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
       "type": "operation.changed",
     };
     }
+    case "browser.status_changed": {
+  const fields = readFields(value, at, fail, ["type"]);
+    return {
+      "type": "browser.status_changed",
+    };
+    }
     case "browser.pages_changed": {
   const fields = readFields(value, at, fail, ["type"]);
     return {
@@ -3330,7 +3383,7 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
     };
     }
     default:
-      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.pages_changed\"");
+      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\"");
   }
 }
 
@@ -3521,6 +3574,15 @@ export function readImportedResume(value: unknown, at: string, fail: Fail): Impo
     "format": readResumeFormat(fields["format"], child(at, "format"), fail),
     "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
     "warnings": readList(fields["warnings"], child(at, "warnings"), fail, (item, at) => readResumeWarning(item, at, fail)),
+  };
+}
+
+export function readInstalledChrome(value: unknown, at: string, fail: Fail): InstalledChrome {
+  const fields = readFields(value, at, fail, ["found_at_start", "path", "version"]);
+  return {
+    "found_at_start": readBoolean(fields["found_at_start"], child(at, "found_at_start"), fail),
+    "path": readString(fields["path"], child(at, "path"), fail),
+    "version": readString(fields["version"], child(at, "version"), fail),
   };
 }
 
@@ -4311,7 +4373,7 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
 }
 
 export function readStep(value: unknown, at: string, fail: Fail): Step {
-  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "done"]);
+  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "done"]);
 }
 
 export function readSubscription(value: unknown, at: string, fail: Fail): Subscription {
@@ -4520,6 +4582,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "browser.hide": (value, fail) => readNoOutput(value, "", fail),
   "browser.pages": (value, fail) => readLivePages(value, "", fail),
   "browser.show": (value, fail) => readNoOutput(value, "", fail),
+  "browser.status": (value, fail) => readBrowserStatus(value, "", fail),
   "countries.list": (value, fail) => readCountries(value, "", fail),
   "documents.export_pdf": (value, fail) => readExportedFile(value, "", fail),
   "documents.generate": (value, fail) => readApplicationResume(value, "", fail),

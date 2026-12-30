@@ -65,8 +65,12 @@ impl Deadline {
     /// A page's answer once its script ended. A page that works answers in 1 ms.
     pub const SCRIPT_END: Self = Self(Duration::from_millis(500));
 
-    /// An answer of Chrome itself, and the end of a tab or of Chrome. A stuck tab took 0.5 s.
+    /// An answer of Chrome itself, and the end of a tab or of an idle Chrome. A stuck tab took 0.5 s.
     pub const BROWSER_END: Self = Self(Duration::from_secs(1));
+
+    /// How long a quit of the app waits for Chrome, which can be at its start. A start took 0.7 s at most,
+    /// and 164 of 180 closes took under 1 s, 177 under 3 s.
+    pub const BROWSER_QUIT: Self = Self(Duration::from_secs(3));
 
     /// A form's own work on what it got, such as reading a resume. Lever's took 4 s.
     pub const FORM_BUSY: Self = Self(Duration::from_secs(30));

@@ -14,7 +14,6 @@
     "ready_skipped": "{{done}} di {{all}} pronti, saltati: {{skipped}}.",
     "saved": "Ogni passaggio completato è salvato",
     "continue": "Continua",
-    "find_jobs": "Trova offerte",
     "continue_with": "Continua con {{name}}",
     "number": "Passo {{number}} di {{all}}",
     "here": "Sei qui",
@@ -22,7 +21,8 @@
       "language": "Lingua e paese",
       "model": "Modello di IA",
       "resume": "Il tuo curriculum",
-      "wanted": "Cosa cerchi"
+      "wanted": "Cosa cerchi",
+      "chrome": "Google Chrome"
     },
     "failed": "Questo passo non è finito",
     "needs_country": "Scegli il tuo paese per continuare.",
@@ -37,7 +37,36 @@
     "save_or_leave": "\"Salva\" lo conserva, e lo fa anche l'apertura di un altro passaggio.",
     "then_reads": "Dopo il salvataggio, {{model}} legge il tuo curriculum 1 volta per suggerire i ruoli.",
     "skipped_model": "Saltato · le offerte non ricevono un punteggio",
-    "wanted_line": "Ruoli, luoghi, paga e tipi di lavoro"
+    "wanted_line": "Ruoli, luoghi, paga e tipi di lavoro",
+    "titles_one": "{{number}} ruolo",
+    "titles_many": "{{number}} ruoli",
+    "titles_other": "{{number}} ruoli",
+    "places_one": "{{number}} luogo",
+    "places_many": "{{number}} luoghi",
+    "places_other": "{{number}} luoghi",
+    "any_place": "ogni luogo",
+    "all_types": "tutti i tipi di lavoro",
+    "chrome": {
+      "found": {
+        "macos": "Trovato su questo Mac · versione {{version}}",
+        "windows": "Trovato su questo PC · versione {{version}}",
+        "linux": "Trovato su questo computer · versione {{version}}"
+      },
+      "at_start": "trovato all'avvio dell'app",
+      "profile": "Chrome funziona in background con un profilo tutto suo. Le tue finestre, le schede e gli accessi restano come sono.",
+      "missing": {
+        "macos": "Google Chrome non è su questo Mac.",
+        "windows": "Google Chrome non è su questo PC.",
+        "linux": "Google Chrome non è su questo computer."
+      },
+      "install": "Installa Chrome e questo passaggio si controlla da solo. Gli altri browser non funzionano ancora.",
+      "download": "Scarica Chrome",
+      "check": "Controlla di nuovo",
+      "waits": "Le candidature partono appena Chrome viene trovato.",
+      "without": "Continua per ora senza Chrome",
+      "failed": "Google Chrome non si è avviato",
+      "reinstall": "Apri Chrome una volta tu stesso. Se non si apre nemmeno così, installalo di nuovo."
+    }
   },
   "discover": {
     "jobs": "Offerte trovate",

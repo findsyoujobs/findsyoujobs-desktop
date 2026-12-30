@@ -4,8 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { EventOf } from "../api/client";
-import { type Application, type ApplicationResume, eventChannel, type FailedWriting, type ResumeState, type TailoredResume } from "../api/types";
+import { type Application, type ApplicationResume, eventChannel, type Event, type FailedWriting, type OperationState, type ResumeState, type TailoredResume } from "../api/types";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { payers, pays } from "../tests/payers";
@@ -67,8 +66,8 @@ function sent(core: FakeCore, action: string): unknown[] {
   return core.sent.filter(({ name }) => name === action).map(({ input }) => input);
 }
 
-function moved(state: EventOf<"operation.changed">["state"], kind = "tailor"): Promise<void> {
-  const event: EventOf<"operation.changed"> = { type: "operation.changed", id: "op-1", kind, state, progress: null, progress_note: null, error_code: null };
+function moved(state: OperationState, kind = "tailor"): Promise<void> {
+  const event: Event = { type: "operation.changed", id: "op-1", kind, state, progress: null, progress_note: null, error_code: null };
   return emit(eventChannel, event);
 }
 

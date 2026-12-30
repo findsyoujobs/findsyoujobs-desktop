@@ -23,7 +23,7 @@ use crate::app;
 use crate::applicant;
 use crate::applications;
 use crate::apply;
-use crate::browser::{Frame, Host, Live, installed_at, live};
+use crate::browser::{self, Frame, Host, Live, installed_at, live};
 use crate::clock::Clock;
 use crate::countries;
 use crate::documents;
@@ -334,6 +334,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, live::show_page),
+    },
+    ActionSpec {
+        name: "browser.status",
+        description: "The Google Chrome on this computer, its version and where it is. It starts Chrome in the background to ask. When there is none, the app looks again by itself, and `browser.status_changed` says that it found 1",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<browser::BrowserStatus>,
+        call: |ctx, input| json_call(ctx, input, browser::status),
     },
     ActionSpec {
         name: "countries.list",
