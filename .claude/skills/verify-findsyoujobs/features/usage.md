@@ -55,7 +55,7 @@ Preconditions:
 ## Gotchas
 
 - Never type a real key, and never leave "Address" empty. A run without the fake server's address pays the real provider for each job.
-- Set "Calls at once" to 1 first. With 4, the 3 other calls that left with the first one still finish, so the counts differ from this recipe.
+- Set "Calls at once" to 1 first. With 4, up to 3 other calls still run when the spend reaches the limit, so the counts differ from this recipe.
 - The 10 minutes of `busy` are real time in the app. "Try again" is the way past them.
 - A limit takes amounts of 1 cent and more, or 0, which stops all of the app's own paid work.
 - A day ends at midnight on this computer. A walk that crosses midnight starts the daily limit again.
