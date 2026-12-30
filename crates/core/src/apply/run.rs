@@ -411,8 +411,7 @@ async fn to_the_button(filler: &mut Filler, tries: &mut Tries) -> Result<Node, S
     Err(stuck("the form has too many pages"))
 }
 
-/// Fills page after page, sends the form once, and settles it. The candidate can take the page at any
-/// time, and then the app waits, reads what they did and goes on.
+/// Fills each page, sends the form once, and settles it. The candidate can take the page meanwhile.
 async fn through(mut filler: Filler, started: &Started) -> Result<End, Stop> {
     let (mut tries, mut blocked) = (Tries::default(), 0);
     let page = filler.sheet.tab.page().clone();

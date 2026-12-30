@@ -269,9 +269,8 @@ pub fn start(
     Ok(id)
 }
 
-/// Passes the point of no return, before the app clicks or while the candidate has the page. `false`
-/// says that the form may not go out: the run clicked before, or its application was removed or moved
-/// to a stage that sends nothing.
+/// Passes the point of no return, for the app's click or the candidate's hands. `false` says that
+/// the run clicked before, or that its application was removed or moved to a stage that sends nothing.
 pub fn submitting(db: &Connection, id: &str, now: i64, clicks: bool) -> Result<bool, StoreError> {
     Ok(db.execute(SUBMITTING, (id, now, clicks))? == 1)
 }

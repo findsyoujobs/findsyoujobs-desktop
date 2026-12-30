@@ -265,6 +265,14 @@ pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
     (now.can_submit && !now.errors.is_empty()).then(|| Verdict::Wrong(now.errors.clone()))
 }
 
+/// What the page says after a hand back. An error on a form that nobody sent answers no click.
+fn judge_back(before: &Shown, now: &Shown) -> Option<Verdict> {
+    let told = judge(before, now);
+    let is_over = matches!(&told, Some(one) if one.is_told() && !matches!(one, Verdict::Wrong(_)));
+    let is_open = now.is_open_since(before) && !is_over;
+    is_open.then(|| Verdict::Wrong(Vec::new())).or(told)
+}
+
 fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> {
     let end = |status, code: Option<ErrorCode>, detail: String, evidence: String| End {
         status,
@@ -316,14 +324,11 @@ async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
     let (sheet, before, clock) = (&form.sheet, &form.before, &form.run.core.clock);
     let mut url = before.url().to_owned();
     let read = async {
+        let mut known = Vec::new();
         if is_clicked {
             form.run.progress(0.9, "sending");
+            known = before.marks();
         }
-        let mut known = if is_clicked {
-            before.marks()
-        } else {
-            Vec::new()
-        };
         loop {
             match sheet.changed(&known, Deadline::SUBMIT_ANSWER).await {
                 Ok(Some(_)) => {}
@@ -333,12 +338,8 @@ async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
             match Shown::read(sheet).await {
                 Ok(now) => {
                     now.url().clone_into(&mut url);
-                    let verdict = judge(before, &now);
-                    let is_told = verdict.as_ref().is_some_and(Verdict::is_told);
-                    if !is_clicked && !is_told && now.is_open_since(before) {
-                        return Verdict::Wrong(Vec::new());
-                    }
-                    if let Some(verdict) = verdict {
+                    let judge = if is_clicked { judge } else { judge_back };
+                    if let Some(verdict) = judge(before, &now) {
                         return verdict;
                     }
                     known.extend(now.marks());

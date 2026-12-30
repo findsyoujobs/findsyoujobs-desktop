@@ -74,6 +74,36 @@ fn r9_5_a_form_is_open_until_the_candidate_sent_it_or_it_went_away() {
 }
 
 #[test]
+fn r9_5_an_error_that_came_up_in_the_candidates_hands_blames_no_answer_until_they_press_submit() {
+    let send = "Submit application";
+    let key = FieldKey {
+        section: String::new(),
+        within: String::new(),
+        label: "Resume/CV".to_owned(),
+        nth: 0,
+    };
+    let before = page(true, vec![frame(1, 9, &[])]);
+    let mut touched = before.clone();
+    touched.errors = vec![(key, "Resume/CV*".to_owned())];
+    let mut pressed = touched.clone();
+    pressed.sights = vec![frame(1, 9, &[send])];
+    let mut sent = touched.clone();
+    sent.sights[0].lines = vec!["Thank you for applying.".to_owned()];
+    let thanks = Verdict::Sent("Thank you for applying.".to_owned());
+    for (now, wanted, what) in [
+        (&touched, Verdict::Wrong(Vec::new()), "nobody pressed it"),
+        (
+            &pressed,
+            Verdict::Wrong(pressed.errors.clone()),
+            "they pressed it",
+        ),
+        (&sent, thanks, "the page says that it has the form"),
+    ] {
+        assert_eq!(judge_back(&before, now), Some(wanted), "{what}");
+    }
+}
+
+#[test]
 fn r9_5_only_the_page_itself_ends_the_wait_for_a_form_that_may_be_out() {
     let words = || "words".to_owned();
     for (verdict, is_told) in [
