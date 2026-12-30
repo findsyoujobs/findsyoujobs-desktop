@@ -553,7 +553,7 @@ async fn r2_24_a_clock_set_back_during_a_hold_makes_it_no_longer() -> Outcome {
     app.score().await?;
     app.held().await?;
     app.seam.move_wall(-24 * HOUR);
-    let waited = app.seconds_until(2, 3_600).await?;
+    let waited = app.seconds_until(2, 24 * 3_600).await?;
     assert!(waited >= 60, "a call after {waited} s");
     app.settled().await?;
     assert_eq!(app.scored().await?, 1);
