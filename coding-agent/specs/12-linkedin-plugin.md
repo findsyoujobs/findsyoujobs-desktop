@@ -203,7 +203,7 @@ All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 
 | Company resolution: a domain key hit needs no popup; 2 candidates open it once; the answer serves the next job | Rust integration | [R12.13][R12.13] |
 | Sync from a recorded inbox: who wrote last decides the stage; an unknown degree costs 1 view; the 6-hour schedule only with an autopilot switch on | Rust integration | [R12.14][R12.14] |
 | The tick's outreach: 3 cards over the score, 2 discovers, drafts in audience order, sends only for switched-on channels; a send from the agent or the candidate is refused with the switch off | Rust integration | [R12.16][R12.16], [R12.17][R12.17] |
-| A fixture LinkedIn posting with an offsite apply link hands that link to the Applier; an Easy Apply fixture fills and settles | Rust integration | [R12.18][R12.18], [R12.19][R12.19] |
+| A recorded LinkedIn posting with an offsite apply link hands that link to the Applier; a live Easy Apply form fills and settles | Rust integration, and live for Easy Apply | [R12.18][R12.18], [R12.19][R12.19] |
 | Labels on 4 recorded replies with the fake engine: 2 yeses give 2 History rows, each with its quote; a "send me the link" is other; a reply the engine fails on is other with its quote | Rust integration | [R12.23][R12.23] |
 | The router: each rule's fixture; an unknown page reaches the model fallback (fake engine) and shows its label | Rust integration | [R12.20][R12.20] |
 | Settings, Networking with each state; People with each message outcome; the banner. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
@@ -221,7 +221,7 @@ All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 
 | T12.7 | Crate: `sync`, `jobs` (both tiers); the stale-contact archive | T12.4 | Their tests pass |
 | T12.8 | The router; the banner; notifications | T12.6 | The router tests pass |
 | T12.9 | Crate: `apply_link`, with step 11's Applier taking the link | T12.6 | The offsite-link test passes |
-| T12.10 | Crate: Easy Apply on the 2 fill passes | T12.9 | The Easy Apply fixture test passes |
+| T12.10 | Crate: Easy Apply on the 2 fill passes | T12.9 | The live Easy Apply test passes |
 | T12.11 | The tick's outreach half and the autonomy rules | T12.6 | The tick tests pass |
 | T12.12 | Settings, Networking, People's LinkedIn parts, Discover's LinkedIn source; 13 languages | T12.3 to T12.11 | Screenshots, axe clean |
 | T12.13 | The live runs | T12.12; the maintainer | Each run recorded on its issue |
