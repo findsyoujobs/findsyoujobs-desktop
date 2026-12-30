@@ -1,4 +1,4 @@
-use findsyoujobs_cdp::commands::input::MouseAction::{Move, Press, Release};
+use findsyoujobs_cdp::commands::input::MouseAction::{self, Move, Press, Release, Wheel};
 use findsyoujobs_cdp::page::{Driver, Hand, Key, Page, PageError};
 use serde_json::{Value, json};
 
@@ -10,8 +10,8 @@ const HEARS: &str = "(() => {
     const heard = [];
     for (const name of ['keydown', 'keyup', 'mousemove', 'click']) {
         addEventListener(name, (event) => {
-            const { type, isTrusted, shiftKey, buttons } = event;
-            heard.push({ type, isTrusted, shiftKey, buttons, on: event.target.id });
+            const { type, isTrusted, buttons } = event;
+            heard.push({ type, isTrusted, buttons, on: event.target.id });
         }, true);
     }
     globalThis.heard = heard;
@@ -28,29 +28,27 @@ async fn heard(page: &Page, name: &str) -> Result<Vec<Value>, Failure> {
 async fn middle_of(page: &Page, id: &str) -> Result<(f64, f64), Failure> {
     let read = format!(
         "(() => {{ const box = document.getElementById('{id}').getBoundingClientRect();
-            return [box.left + box.width / 2, box.top + box.height / 2]; }})()"
+            return [(box.left + box.width / 2) / innerWidth, (box.top + box.height / 2) / innerHeight]; }})()"
     );
     Ok(serde_json::from_value(reads(page, &read).await?)?)
 }
 
-fn mouse(action: findsyoujobs_cdp::commands::input::MouseAction, (x, y): (f64, f64)) -> Hand {
+fn mouse(action: MouseAction, (x, y): (f64, f64)) -> Hand {
     Hand::Mouse {
         action,
         x,
         y,
-        held: action != Move,
-        clicks: u8::from(action != Move),
+        held: false,
+        wheel: 0.0,
     }
 }
 
-fn key(down: bool, key: &str, code: &str, key_code: u8, text: Option<&str>) -> Hand {
+fn key(down: bool, key: &str, key_code: u8) -> Hand {
     Hand::Key {
         down,
         key: key.into(),
-        code: code.into(),
+        code: key.into(),
         key_code,
-        text: text.map(str::to_owned),
-        shift: false,
     }
 }
 
@@ -105,17 +103,12 @@ async fn r9_5_the_candidate_drives_only_between_take_control_and_hand_back() -> 
     let page = rig.at("fields.html").await?;
     reads(&page, HEARS).await?;
     let on_switch = middle_of(&page, "switch").await?;
-    let early = refused(page.forward(&mouse(Press, on_switch))).await?;
+    let early = refused(page.forward(&[mouse(Press, on_switch)])).await?;
     assert_eq!(early.to_string(), "not_in_control");
 
     done(page.take_control()).await?;
-    for hand in [
-        mouse(Move, on_switch),
-        mouse(Press, on_switch),
-        mouse(Release, on_switch),
-    ] {
-        done(page.forward(&hand)).await?;
-    }
+    let click = [Move, Press, Release].map(|action| mouse(action, on_switch));
+    done(page.forward(&click)).await?;
     let clicks = heard(&page, "click").await?;
     assert_eq!(clicks.len(), 1);
     assert_eq!(
@@ -124,43 +117,36 @@ async fn r9_5_the_candidate_drives_only_between_take_control_and_hand_back() -> 
     );
 
     let on_text = middle_of(&page, "editable").await?;
-    done(page.forward(&mouse(Press, on_text))).await?;
-    let aside = Hand::Mouse {
-        action: Move,
-        x: on_text.0 + 40.0,
-        y: on_text.1,
-        held: true,
-        clicks: 0,
-    };
-    done(page.forward(&aside)).await?;
+    done(page.forward(&[mouse(Press, on_text)])).await?;
+    let mut aside = mouse(Move, (on_text.0 + 0.05, on_text.1));
+    if let Hand::Mouse { held, .. } = &mut aside {
+        *held = true;
+    }
+    done(page.forward(&[aside])).await?;
     let drag = heard(&page, "mousemove").await?.pop();
     assert_eq!(drag.map(|drag| drag["buttons"].clone()), Some(json!(1)));
-    done(page.forward(&mouse(Release, on_text))).await?;
-    done(page.forward(&key(true, "z", "KeyZ", 90, Some("z")))).await?;
-    done(page.forward(&key(false, "z", "KeyZ", 90, None))).await?;
-    let tab = |down| Hand::Key {
-        down,
-        key: "Tab".into(),
-        code: "Tab".into(),
-        key_code: 9,
-        text: None,
-        shift: true,
-    };
-    done(page.forward(&tab(true))).await?;
-    done(page.forward(&tab(false))).await?;
-    assert_eq!(heard(&page, "keydown").await?[1]["shiftKey"], json!(true));
-    let wheel = Hand::Wheel {
-        x: on_text.0,
-        y: on_text.1,
-        across: 0.0,
-        down: 120.0,
-    };
-    done(page.forward(&wheel)).await?;
+    let keys = [
+        mouse(Release, on_text),
+        key(true, "z", 90),
+        key(false, "z", 90),
+        key(true, "Enter", 13),
+        key(false, "Enter", 13),
+        key(true, "Tab", 9),
+        key(false, "Tab", 9),
+    ];
+    done(page.forward(&keys)).await?;
+    let rows = "[...document.getElementById('editable').children].length";
+    assert_ne!(reads(&page, rows).await?, json!(0), "Enter began no line");
+    let mut wheel = mouse(Wheel, on_text);
+    if let Hand::Mouse { wheel, .. } = &mut wheel {
+        *wheel = 120.0;
+    }
+    done(page.forward(&[wheel])).await?;
     assert_eq!(reads(&page, "globalThis.rolled").await?, json!(120));
 
     done(page.hand_back()).await?;
     assert_eq!(page.driver(), Driver::HandedBack);
-    let late = refused(page.forward(&mouse(Move, on_switch))).await?;
+    let late = refused(page.forward(&[mouse(Move, on_switch)])).await?;
     assert_eq!(late, PageError::NotInControl);
     let field = done(page.find("#editable")).await?;
     let unread = refused(page.press(&field, Key::Escape)).await?;

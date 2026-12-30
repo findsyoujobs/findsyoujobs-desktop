@@ -1,12 +1,13 @@
 use std::path::PathBuf;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::client::Command;
 use crate::commands::browser::Done;
 
 /// What the mouse does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum MouseAction {
     #[serde(rename = "mouseMoved")]
     Move,
@@ -27,38 +28,27 @@ pub struct DispatchMouseEvent {
     x: f64,
     y: f64,
     button: &'static str,
+    pub buttons: u8,
     click_count: u8,
-    buttons: u8,
     delta_x: f64,
-    delta_y: f64,
+    pub delta_y: f64,
 }
 
 impl DispatchMouseEvent {
     pub fn new(action: MouseAction, x: f64, y: f64) -> Self {
-        let presses = matches!(action, MouseAction::Press | MouseAction::Release);
-        Self::by_hand(action, (x, y), presses, u8::from(presses))
-    }
-
-    /// `held` says that the left button is down, as it is while a hand drags.
-    pub fn by_hand(action: MouseAction, (x, y): (f64, f64), held: bool, click_count: u8) -> Self {
-        let is_left = held || action == MouseAction::Release;
+        let (button, click_count) = match action {
+            MouseAction::Move | MouseAction::Wheel => ("none", 0),
+            MouseAction::Press | MouseAction::Release => ("left", 1),
+        };
         Self {
             action,
             x,
             y,
-            button: if is_left { "left" } else { "none" },
+            button,
+            buttons: u8::from(action == MouseAction::Press),
             click_count,
-            buttons: u8::from(held && action != MouseAction::Release),
             delta_x: 0.0,
             delta_y: 0.0,
-        }
-    }
-
-    pub fn wheel(at: (f64, f64), across: f64, down: f64) -> Self {
-        Self {
-            delta_x: across,
-            delta_y: down,
-            ..Self::by_hand(MouseAction::Wheel, at, false, 0)
         }
     }
 }
@@ -81,8 +71,6 @@ pub struct DispatchKeyEvent {
     /// The text the key writes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    /// 8 while Shift is down.
-    pub modifiers: u8,
 }
 
 impl Command for DispatchKeyEvent {

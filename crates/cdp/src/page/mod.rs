@@ -60,7 +60,7 @@ struct Tab {
     input: tokio::sync::Mutex<()>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 struct Point {
     x: f64,
     y: f64,

@@ -113,7 +113,6 @@ pub(super) fn key_for(character: char) -> Option<DispatchKeyEvent> {
         code,
         windows_virtual_key_code: virtual_key,
         text: Some(text),
-        modifiers: 0,
     })
 }
 
@@ -125,7 +124,6 @@ pub(super) fn plain_key(name: &str, virtual_key: u8) -> DispatchKeyEvent {
         code: name.into(),
         windows_virtual_key_code: virtual_key,
         text: None,
-        modifiers: 0,
     }
 }
 

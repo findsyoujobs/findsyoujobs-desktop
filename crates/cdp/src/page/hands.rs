@@ -1,6 +1,7 @@
+use serde::Deserialize;
 use tokio::sync::MutexGuard;
 
-use super::{Page, PageError, Point};
+use super::{Page, PageError, Point, parsed};
 use crate::commands::input::{DispatchKeyEvent, DispatchMouseEvent, MouseAction};
 
 /// Whose input the page takes.
@@ -13,8 +14,10 @@ pub enum Driver {
     HandedBack,
 }
 
-/// 1 move of the candidate's mouse, wheel or keyboard, where the page draws it.
-#[derive(Clone, Debug, PartialEq)]
+/// What the candidate's hand does on the page. `x` and `y` go from 0 to 1 across what the page shows.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Hand {
     Mouse {
         action: MouseAction,
@@ -22,29 +25,20 @@ pub enum Hand {
         y: f64,
         /// Whether the left button is down. No other button goes to the page.
         held: bool,
-        clicks: u8,
+        /// How many pixels down the wheel turns.
+        wheel: f64,
     },
-    Wheel {
-        x: f64,
-        y: f64,
-        across: f64,
-        down: f64,
-    },
+    /// Presses or lifts a key, by its names in the browser's own events.
     Key {
         down: bool,
         key: String,
         code: String,
         key_code: u8,
-        text: Option<String>,
-        shift: bool,
     },
 }
 
-const SHIFT: u8 = 8;
-
 impl Page {
-    /// Gives the page to the candidate, once the input that the app sends now has ended. From then on
-    /// each input of the app fails with `taken_over`, and its reads go on.
+    /// Gives the page to the candidate. From then on each input of the app fails with `taken_over`.
     pub async fn take_control(&self) -> Result<(), PageError> {
         let _input = self.0.input.lock().await;
         self.documents()?;
@@ -71,65 +65,64 @@ impl Page {
             .await
     }
 
-    /// Ends once the candidate has given the page back, and lets the app's input through again.
+    /// Ends once the candidate has had the page and gave it back, and lets the app's input through again.
     pub async fn handed_back(&self) -> Result<(), PageError> {
+        self.taken().await?;
         self.until(|state| (state.driver != Driver::Candidate).then_some(()))
             .await?;
         self.driven_by(Driver::App);
         Ok(())
     }
 
-    /// Sends the candidate's own input to the page as trusted input.
-    pub async fn forward(&self, hand: &Hand) -> Result<(), PageError> {
+    /// Sends the candidate's own input to the page as trusted input, the oldest first.
+    pub async fn forward(&self, hands: &[Hand]) -> Result<(), PageError> {
         let _input = self.0.input.lock().await;
         if self.driver() != Driver::Candidate {
             return Err(PageError::NotInControl);
         }
-        match *hand {
-            Hand::Mouse {
-                action,
-                x,
-                y,
-                held,
-                clicks,
-            } => {
-                let event = DispatchMouseEvent::by_hand(action, (x, y), held, clicks);
-                self.call(&event).await?;
-                self.mouse_is_at(Point { x, y });
-            }
-            Hand::Wheel { x, y, across, down } => {
-                let event = DispatchMouseEvent::wheel((x, y), across, down);
-                self.call(&event).await?;
-            }
-            Hand::Key {
-                down,
-                ref key,
-                ref code,
-                key_code,
-                ref text,
-                shift,
-            } => {
-                let event = DispatchKeyEvent {
-                    action: if down { "keyDown" } else { "keyUp" },
-                    key: key.clone(),
-                    code: code.clone(),
-                    windows_virtual_key_code: key_code,
-                    text: text.clone(),
-                    modifiers: if shift { SHIFT } else { 0 },
-                };
-                self.call(&event).await?;
+        let size: Point = parsed(self.read("({ x: innerWidth, y: innerHeight })").await?)?;
+        for hand in hands.iter().cloned() {
+            match hand {
+                Hand::Mouse {
+                    action,
+                    x,
+                    y,
+                    held,
+                    wheel,
+                } => {
+                    let (x, y) = (x * size.x, y * size.y);
+                    let mut event = DispatchMouseEvent::new(action, x, y);
+                    event.buttons |= u8::from(held);
+                    event.delta_y = wheel;
+                    self.call(&event).await?;
+                    self.mouse_is_at(Point { x, y });
+                }
+                Hand::Key {
+                    down,
+                    key,
+                    code,
+                    key_code,
+                } => {
+                    let text = if key == "Enter" { "\r" } else { &key };
+                    let is_text = down && text.chars().count() == 1;
+                    let event = DispatchKeyEvent {
+                        action: if down { "keyDown" } else { "keyUp" },
+                        text: is_text.then(|| text.to_owned()),
+                        key,
+                        code,
+                        windows_virtual_key_code: key_code,
+                    };
+                    self.call(&event).await?;
+                }
             }
         }
         Ok(())
     }
 
-    /// The app's turn to send input. The candidate takes control only between 2 of them.
     pub(super) async fn input(&self) -> Result<MutexGuard<'_, ()>, PageError> {
         let input = self.0.input.lock().await;
-        match self.driver() {
-            Driver::App => Ok(input),
-            Driver::Candidate | Driver::HandedBack => Err(PageError::TakenOver),
-        }
+        let is_apps = self.driver() == Driver::App;
+        is_apps.then_some(input).ok_or(PageError::TakenOver)
     }
 
     fn driven_by(&self, driver: Driver) {
