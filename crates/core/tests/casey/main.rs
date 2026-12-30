@@ -3,8 +3,15 @@
 
 #[path = "../common/model.rs"]
 mod model;
+#[path = "../common/processes.rs"]
+mod processes;
+#[allow(dead_code, reason = "each test program uses its own part of it")]
+#[path = "../../../cdp/tests/site/mod.rs"]
+mod site;
 
 mod autonomy;
+#[cfg(unix)]
+mod browsing;
 mod change;
 mod chats;
 mod plan;
@@ -87,20 +94,25 @@ fn job(title: &str) -> ScannedJob {
 struct App {
     fake: FakeLlm,
     ctx: Ctx,
-    _seam: Seam,
+    hands: Seam,
     dispatcher: Dispatcher,
     queue: JoinHandle<()>,
     folder: TempDir,
 }
 
 impl App {
-    async fn on(folder: TempDir, fake: FakeLlm, secrets: Secrets) -> Outcome<Self> {
-        let (clock, seam) = Clock::seam(NOW, 0);
+    async fn on(
+        folder: TempDir,
+        fake: FakeLlm,
+        secrets: Secrets,
+        chromes: Vec<PathBuf>,
+    ) -> Outcome<Self> {
+        let (clock, hands) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let clock = Arc::new(clock);
         let ctx = Ctx {
             secrets,
-            browser: Arc::new(Host::new(Vec::new(), folder.path(), Arc::clone(&clock))),
+            browser: Arc::new(Host::new(chromes, folder.path(), Arc::clone(&clock))),
             ..Ctx::new(folder.path().to_owned(), store, clock)?
         };
         ctx.runner.recover().await?;
@@ -109,16 +121,21 @@ impl App {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
             fake,
             ctx,
-            _seam: seam,
+            hands,
             folder,
         })
     }
 
     async fn new() -> Outcome<Self> {
+        Self::with(Vec::new()).await
+    }
+
+    async fn with(chromes: Vec<PathBuf>) -> Outcome<Self> {
         let app = Self::on(
             TempDir::new()?,
             FakeLlm::start().await?,
             Secrets::in_memory()?,
+            chromes,
         )
         .await?;
         connect_to(&app.fake, &app.ctx).await?;
@@ -129,7 +146,8 @@ impl App {
     async fn restarted(self) -> Outcome<Self> {
         self.queue.abort();
         self.ctx.store.close()?;
-        Self::on(self.folder, self.fake, self.ctx.secrets.clone()).await
+        let secrets = self.ctx.secrets.clone();
+        Self::on(self.folder, self.fake, secrets, Vec::new()).await
     }
 
     async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {

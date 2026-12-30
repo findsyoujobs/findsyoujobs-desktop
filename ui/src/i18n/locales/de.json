@@ -840,7 +840,9 @@
     "only_the_user": "Das kannst nur du tun. Casey kann es nicht.",
     "autopilot_off": "Absenden per Autopilot ist in den Einstellungen unter Bewerben aus, darum sendet Casey das nicht.",
     "no_sending": "Caseys Chat steht auf Nichts senden, darum wurde nichts gesendet.",
-    "read_only": "Dieser Chat steht auf Nur lesen, darum ändert Casey nur Dokumente."
+    "read_only": "Dieser Chat steht auf Nur lesen, darum ändert Casey nur Dokumente.",
+    "no_page": "Casey hat keine Seite offen.",
+    "element_expired": "Die Seite hat sich geändert, bevor Casey etwas tun konnte."
   },
   "tailored": {
     "title": "Angepasster Lebenslauf",

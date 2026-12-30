@@ -844,7 +844,9 @@
     "only_the_user": "Tylko ty możesz to zrobić. Casey nie może.",
     "autopilot_off": "Wysyłanie na autopilocie jest wyłączone w Ustawieniach, Aplikowanie, więc Casey tego nie wysyła.",
     "no_sending": "Czat Casey ma poziom Bez wysyłania, więc nic nie zostało wysłane.",
-    "read_only": "Ten czat ma poziom Tylko odczyt, więc Casey zmienia tylko dokumenty."
+    "read_only": "Ten czat ma poziom Tylko odczyt, więc Casey zmienia tylko dokumenty.",
+    "no_page": "Casey nie ma otwartej żadnej strony.",
+    "element_expired": "Strona zmieniła się, zanim Casey zdążył coś zrobić."
   },
   "tailored": {
     "title": "Dopasowane CV",

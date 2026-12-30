@@ -136,6 +136,8 @@ pub enum ErrorCode {
     AutopilotOff,
     NoSending,
     ReadOnly,
+    NoPage,
+    ElementExpired,
 }
 
 impl fmt::Display for ErrorCode {

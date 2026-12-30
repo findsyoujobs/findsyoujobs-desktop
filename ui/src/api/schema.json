@@ -1255,6 +1255,25 @@
       "title": "ChatsPage",
       "type": "object"
     },
+    "Choose": {
+      "additionalProperties": false,
+      "description": "The input of `browser.choose`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "option": {
+          "description": "The words of the option, or `on` or `off` for a box to tick.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "option"
+      ],
+      "title": "Choose",
+      "type": "object"
+    },
     "Column": {
       "properties": {
         "spend_usd": {
@@ -1573,6 +1592,97 @@
       "title": "EditDocument",
       "type": "object"
     },
+    "Element": {
+      "description": "1 element of the page.",
+      "properties": {
+        "error": {
+          "description": "What the page says is wrong with it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_off": {
+          "description": "Whether the page takes no act on it now.",
+          "type": "boolean"
+        },
+        "is_required": {
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/ElementKind"
+        },
+        "label": {
+          "type": "string"
+        },
+        "options": {
+          "description": "What it offers. A list that opens on demand says it only when a choice fails.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "value": {
+          "description": "What it holds.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "label"
+      ],
+      "title": "Element",
+      "type": "object"
+    },
+    "ElementInput": {
+      "additionalProperties": false,
+      "description": "An element of the page, by its id in the newest look.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ElementInput",
+      "type": "object"
+    },
+    "ElementKind": {
+      "description": "Which action an element takes.",
+      "oneOf": [
+        {
+          "const": "button",
+          "description": "`browser.click`",
+          "type": "string"
+        },
+        {
+          "const": "link",
+          "description": "`browser.click`",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "`browser.type`",
+          "type": "string"
+        },
+        {
+          "const": "choice",
+          "description": "`browser.choose`",
+          "type": "string"
+        },
+        {
+          "const": "file",
+          "description": "`browser.upload`",
+          "type": "string"
+        }
+      ],
+      "title": "ElementKind"
+    },
     "EmptyTitle": {
       "description": "A wanted title that the last scan found no job for.",
       "properties": {
@@ -1730,7 +1840,9 @@
         "only_the_user",
         "autopilot_off",
         "no_sending",
-        "read_only"
+        "read_only",
+        "no_page",
+        "element_expired"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -4290,6 +4402,20 @@
       "title": "MoveApplication",
       "type": "object"
     },
+    "Navigate": {
+      "additionalProperties": false,
+      "description": "The input of `browser.navigate`.",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "Navigate",
+      "type": "object"
+    },
     "NewChat": {
       "additionalProperties": false,
       "description": "The input of `chats.new`.",
@@ -4569,6 +4695,73 @@
         "operations"
       ],
       "title": "Operations",
+      "type": "object"
+    },
+    "PageElements": {
+      "description": "What a person can act on in the page.",
+      "properties": {
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/Element"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "title",
+        "elements"
+      ],
+      "title": "PageElements",
+      "type": "object"
+    },
+    "PageNow": {
+      "description": "Where the page stands after an act.",
+      "properties": {
+        "has_changed": {
+          "description": "Whether the page shows something else than before.",
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "title",
+        "has_changed"
+      ],
+      "title": "PageNow",
+      "type": "object"
+    },
+    "PageText": {
+      "description": "The words of the page.",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "title",
+        "text"
+      ],
+      "title": "PageText",
       "type": "object"
     },
     "Pay": {
@@ -6346,6 +6539,24 @@
       "title": "TitlesCall",
       "type": "object"
     },
+    "TypeText": {
+      "additionalProperties": false,
+      "description": "The input of `browser.type`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "TypeText",
+      "type": "object"
+    },
     "Typed": {
       "additionalProperties": false,
       "description": "The input of `places.suggest` and `titles.suggest`: what the user typed so far.",
@@ -6421,6 +6632,25 @@
         "failure"
       ],
       "title": "UnreadBoard",
+      "type": "object"
+    },
+    "Upload": {
+      "additionalProperties": false,
+      "description": "The input of `browser.upload`.",
+      "properties": {
+        "document_id": {
+          "description": "`resume` for the user's own resume, or the id of a resume written for an application.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "document_id"
+      ],
+      "title": "Upload",
       "type": "object"
     },
     "UsageBy": {
@@ -7000,6 +7230,38 @@
           ],
           "type": "object"
         },
+        "browser.choose": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Choose"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.click": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ElementInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PageNow"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "browser.hide": {
           "additionalProperties": false,
           "properties": {
@@ -7016,6 +7278,38 @@
           ],
           "type": "object"
         },
+        "browser.navigate": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Navigate"
+            },
+            "output": {
+              "$ref": "#/$defs/PageNow"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.observe": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PageElements"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "browser.pages": {
           "additionalProperties": false,
           "properties": {
@@ -7024,6 +7318,22 @@
             },
             "output": {
               "$ref": "#/$defs/LivePages"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.read_text": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PageText"
             }
           },
           "required": [
@@ -7056,6 +7366,38 @@
             },
             "output": {
               "$ref": "#/$defs/BrowserStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.type": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/TypeText"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.upload": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Upload"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
             }
           },
           "required": [
@@ -8219,10 +8561,17 @@
         "apply.get",
         "apply.settle",
         "apply.start",
+        "browser.choose",
+        "browser.click",
         "browser.hide",
+        "browser.navigate",
+        "browser.observe",
         "browser.pages",
+        "browser.read_text",
         "browser.show",
         "browser.status",
+        "browser.type",
+        "browser.upload",
         "chats.delete",
         "chats.get",
         "chats.list",

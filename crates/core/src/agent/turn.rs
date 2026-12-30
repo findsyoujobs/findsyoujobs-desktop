@@ -15,6 +15,7 @@ use super::step::{Outcome, Ran, settled};
 use super::tools::TOOLS;
 use super::{MOST_CALLS, SYSTEM};
 use crate::app::NoOutput;
+use crate::apply::page::OpenPage;
 use crate::dispatch::{ACTIONS, Caller, Ctx, Turn, allowed, call};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{self, Kind, Message, Request, complete};
@@ -38,6 +39,7 @@ pub(crate) async fn run(run: OpCtx, input: Answer) -> Result<NoOutput, CoreError
     let answering = Answering {
         run,
         chat_id: input.chat_id,
+        page: OpenPage::default(),
     };
     tokio::select! {
         biased;
@@ -71,6 +73,7 @@ async fn called(
 struct Answering {
     run: OpCtx,
     chat_id: String,
+    page: OpenPage,
 }
 
 /// What a step starts from.
@@ -176,6 +179,7 @@ impl Answering {
             caller: Caller::Agent(Turn {
                 operation_id: self.run.id.clone(),
                 level: now.chat.level,
+                page: self.page.clone(),
             }),
             ..self.run.core.clone()
         };

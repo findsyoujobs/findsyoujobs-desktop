@@ -4,6 +4,7 @@
 mod ask;
 mod fill;
 mod form;
+pub mod page;
 mod rules;
 mod run;
 mod submit;

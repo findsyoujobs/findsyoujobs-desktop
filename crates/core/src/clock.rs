@@ -88,6 +88,9 @@ impl Deadline {
     /// From a page's load, or a press of its Next, to the fields that its script draws.
     pub const FORM_SHOWS: Self = Self(Duration::from_secs(20));
 
+    /// From a click that Casey makes to what the page shows of it.
+    pub const PAGE_CHANGES: Self = Self(Duration::from_secs(5));
+
     /// From the submit click to the words that say what became of it.
     pub const SUBMIT_ANSWER: Self = Self(Duration::from_mins(1));
 

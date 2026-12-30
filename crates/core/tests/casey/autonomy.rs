@@ -1,3 +1,4 @@
+use findsyoujobs_core::apply::page::OpenPage;
 use findsyoujobs_core::dispatch::{ACTIONS, Agent, Caller, Ctx, Turn, call};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_store::Connection;
@@ -18,6 +19,7 @@ async fn casey(
     let turn = Turn {
         operation_id: "a-turn".to_owned(),
         level,
+        page: OpenPage::default(),
     };
     let ctx = Ctx {
         caller: Caller::Agent(turn),
@@ -63,7 +65,7 @@ async fn r13_6_with_the_switch_off_only_the_users_own_press_applies() -> Outcome
 
 #[tokio::test]
 async fn r13_18_a_level_only_narrows_what_casey_may_do() -> Outcome {
-    use ErrorCode::{ReadOnly, UnknownApplication, UnknownJob};
+    use ErrorCode::{NoPage, ReadOnly, UnknownApplication, UnknownJob};
     let (ctx, _folder) = context()?;
     let id = || json!({ "id": "a" });
     for (action, input, at_each_level) in [
@@ -79,6 +81,11 @@ async fn r13_18_a_level_only_narrows_what_casey_may_do() -> Outcome {
             [Some(UnknownJob), Some(UnknownJob), Some(ReadOnly)],
         ),
         ("scan.run", json!({}), [None, None, Some(ReadOnly)]),
+        (
+            "browser.observe",
+            json!({}),
+            [Some(NoPage), Some(NoPage), Some(ReadOnly)],
+        ),
         (
             "apply.start",
             id(),

@@ -352,7 +352,9 @@ export type ErrorCode =
   | "only_the_user"
   | "autopilot_off"
   | "no_sending"
-  | "read_only";
+  | "read_only"
+  | "no_page"
+  | "element_expired";
 /**
  * Who says what became of a submit.
  */
@@ -397,6 +399,30 @@ export type ApplyStatus =
    * The page wants what the app does not do, such as an account. Nothing was sent.
    */
   | "blocked";
+/**
+ * Which action an element takes.
+ */
+export type ElementKind =
+  /**
+   * `browser.click`
+   */
+  | "button"
+  /**
+   * `browser.click`
+   */
+  | "link"
+  /**
+   * `browser.type`
+   */
+  | "text"
+  /**
+   * `browser.choose`
+   */
+  | "choice"
+  /**
+   * `browser.upload`
+   */
+  | "file";
 /**
  * What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.
  */
@@ -879,13 +905,33 @@ export interface Contract {
       input: ApplicationInput;
       output: ApplicationForm;
     };
+    "browser.choose": {
+      input: Choose;
+      output: NoOutput;
+    };
+    "browser.click": {
+      input: ElementInput;
+      output: PageNow;
+    };
     "browser.hide": {
       input: NoInput;
       output: NoOutput;
     };
+    "browser.navigate": {
+      input: Navigate;
+      output: PageNow;
+    };
+    "browser.observe": {
+      input: NoInput;
+      output: PageElements;
+    };
     "browser.pages": {
       input: NoInput;
       output: LivePages;
+    };
+    "browser.read_text": {
+      input: NoInput;
+      output: PageText;
     };
     "browser.show": {
       input: ShowPage;
@@ -894,6 +940,14 @@ export interface Contract {
     "browser.status": {
       input: NoInput;
       output: BrowserStatus;
+    };
+    "browser.type": {
+      input: TypeText;
+      output: NoOutput;
+    };
+    "browser.upload": {
+      input: Upload;
+      output: NoOutput;
     };
     "chats.delete": {
       input: ChatInput;
@@ -1600,6 +1654,72 @@ export interface Settle {
   sent: boolean;
 }
 /**
+ * The input of `browser.choose`.
+ */
+export interface Choose {
+  id: string;
+  /**
+   * The words of the option, or `on` or `off` for a box to tick.
+   */
+  option: string;
+}
+/**
+ * An element of the page, by its id in the newest look.
+ */
+export interface ElementInput {
+  id: string;
+}
+/**
+ * Where the page stands after an act.
+ */
+export interface PageNow {
+  /**
+   * Whether the page shows something else than before.
+   */
+  has_changed: boolean;
+  title: string;
+  url: string;
+}
+/**
+ * The input of `browser.navigate`.
+ */
+export interface Navigate {
+  url: string;
+}
+/**
+ * What a person can act on in the page.
+ */
+export interface PageElements {
+  elements: Element[];
+  title: string;
+  url: string;
+}
+/**
+ * 1 element of the page.
+ */
+export interface Element {
+  /**
+   * What the page says is wrong with it.
+   */
+  error?: string | null;
+  id: string;
+  /**
+   * Whether the page takes no act on it now.
+   */
+  is_off?: boolean;
+  is_required?: boolean;
+  kind: ElementKind;
+  label: string;
+  /**
+   * What it offers. A list that opens on demand says it only when a choice fails.
+   */
+  options?: string[];
+  /**
+   * What it holds.
+   */
+  value?: string;
+}
+/**
  * Every page the candidate can watch.
  */
 export interface LivePages {
@@ -1617,6 +1737,14 @@ export interface LivePage {
    */
   application_id: string;
   id: number;
+}
+/**
+ * The words of the page.
+ */
+export interface PageText {
+  text: string;
+  title: string;
+  url: string;
 }
 /**
  * The input of `browser.show`.
@@ -1654,6 +1782,23 @@ export interface InstalledChrome {
    * Its full version, such as `143.0.7499.110`.
    */
   version: string;
+}
+/**
+ * The input of `browser.type`.
+ */
+export interface TypeText {
+  id: string;
+  text: string;
+}
+/**
+ * The input of `browser.upload`.
+ */
+export interface Upload {
+  /**
+   * `resume` for the user's own resume, or the id of a resume written for an application.
+   */
+  document_id: string;
+  id: string;
 }
 /**
  * The chat that an action is about.
@@ -3388,7 +3533,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -3789,6 +3934,14 @@ export function readChatsPage(value: unknown, at: string, fail: Fail): ChatsPage
   };
 }
 
+export function readChoose(value: unknown, at: string, fail: Fail): Choose {
+  const fields = readFields(value, at, fail, ["id", "option"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "option": readString(fields["option"], child(at, "option"), fail),
+  };
+}
+
 export function readColumn(value: unknown, at: string, fail: Fail): Column {
   const fields = readFields(value, at, fail, ["spend_usd", "starts_on"]);
   return {
@@ -3879,6 +4032,31 @@ export function readEditDocument(value: unknown, at: string, fail: Fail): EditDo
   };
 }
 
+export function readElement(value: unknown, at: string, fail: Fail): Element {
+  const fields = readFields(value, at, fail, ["error", "id", "is_off", "is_required", "kind", "label", "options", "value"]);
+  return {
+    ...(fields["error"] === undefined ? {} : { "error": (fields["error"] === null ? null : readString(fields["error"], child(at, "error"), fail)) }),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    ...(fields["is_off"] === undefined ? {} : { "is_off": readBoolean(fields["is_off"], child(at, "is_off"), fail) }),
+    ...(fields["is_required"] === undefined ? {} : { "is_required": readBoolean(fields["is_required"], child(at, "is_required"), fail) }),
+    "kind": readElementKind(fields["kind"], child(at, "kind"), fail),
+    "label": readString(fields["label"], child(at, "label"), fail),
+    ...(fields["options"] === undefined ? {} : { "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)) }),
+    ...(fields["value"] === undefined ? {} : { "value": readString(fields["value"], child(at, "value"), fail) }),
+  };
+}
+
+export function readElementInput(value: unknown, at: string, fail: Fail): ElementInput {
+  const fields = readFields(value, at, fail, ["id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
+export function readElementKind(value: unknown, at: string, fail: Fail): ElementKind {
+  return readOneOf(value, at, fail, ["button", "link", "text", "choice", "file"]);
+}
+
 export function readEmptyTitle(value: unknown, at: string, fail: Fail): EmptyTitle {
   const fields = readFields(value, at, fail, ["nearest", "postings", "title"]);
   return {
@@ -3889,7 +4067,7 @@ export function readEmptyTitle(value: unknown, at: string, fail: Fail): EmptyTit
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -4539,6 +4717,13 @@ export function readMoveApplication(value: unknown, at: string, fail: Fail): Mov
   };
 }
 
+export function readNavigate(value: unknown, at: string, fail: Fail): Navigate {
+  const fields = readFields(value, at, fail, ["url"]);
+  return {
+    "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
 export function readNewChat(value: unknown, at: string, fail: Fail): NewChat {
   const fields = readFields(value, at, fail, ["job_id"]);
   return {
@@ -4631,6 +4816,33 @@ export function readOperations(value: unknown, at: string, fail: Fail): Operatio
   return {
     "operations": readList(fields["operations"], child(at, "operations"), fail, (item, at) => readOperation(item, at, fail)),
     "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+  };
+}
+
+export function readPageElements(value: unknown, at: string, fail: Fail): PageElements {
+  const fields = readFields(value, at, fail, ["elements", "title", "url"]);
+  return {
+    "elements": readList(fields["elements"], child(at, "elements"), fail, (item, at) => readElement(item, at, fail)),
+    "title": readString(fields["title"], child(at, "title"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readPageNow(value: unknown, at: string, fail: Fail): PageNow {
+  const fields = readFields(value, at, fail, ["has_changed", "title", "url"]);
+  return {
+    "has_changed": readBoolean(fields["has_changed"], child(at, "has_changed"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readPageText(value: unknown, at: string, fail: Fail): PageText {
+  const fields = readFields(value, at, fail, ["text", "title", "url"]);
+  return {
+    "text": readString(fields["text"], child(at, "text"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
   };
 }
 
@@ -5108,6 +5320,14 @@ export function readTitlesCall(value: unknown, at: string, fail: Fail): TitlesCa
   };
 }
 
+export function readTypeText(value: unknown, at: string, fail: Fail): TypeText {
+  const fields = readFields(value, at, fail, ["id", "text"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
 export function readTyped(value: unknown, at: string, fail: Fail): Typed {
   const fields = readFields(value, at, fail, ["text"]);
   return {
@@ -5137,6 +5357,14 @@ export function readUnreadBoard(value: unknown, at: string, fail: Fail): UnreadB
     "failure": readErrorCode(fields["failure"], child(at, "failure"), fail),
     "source": readString(fields["source"], child(at, "source"), fail),
     "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readUpload(value: unknown, at: string, fail: Fail): Upload {
+  const fields = readFields(value, at, fail, ["document_id", "id"]);
+  return {
+    "document_id": readString(fields["document_id"], child(at, "document_id"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
   };
 }
 
@@ -5236,10 +5464,17 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),
+  "browser.choose": (value, fail) => readNoOutput(value, "", fail),
+  "browser.click": (value, fail) => readPageNow(value, "", fail),
   "browser.hide": (value, fail) => readNoOutput(value, "", fail),
+  "browser.navigate": (value, fail) => readPageNow(value, "", fail),
+  "browser.observe": (value, fail) => readPageElements(value, "", fail),
   "browser.pages": (value, fail) => readLivePages(value, "", fail),
+  "browser.read_text": (value, fail) => readPageText(value, "", fail),
   "browser.show": (value, fail) => readNoOutput(value, "", fail),
   "browser.status": (value, fail) => readBrowserStatus(value, "", fail),
+  "browser.type": (value, fail) => readNoOutput(value, "", fail),
+  "browser.upload": (value, fail) => readNoOutput(value, "", fail),
   "chats.delete": (value, fail) => readNoOutput(value, "", fail),
   "chats.get": (value, fail) => readChat(value, "", fail),
   "chats.list": (value, fail) => readChats(value, "", fail),

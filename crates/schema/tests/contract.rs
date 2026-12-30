@@ -198,7 +198,9 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "only_the_user",
             "autopilot_off",
             "no_sending",
-            "read_only"
+            "read_only",
+            "no_page",
+            "element_expired"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;

@@ -26,6 +26,7 @@ use crate::app;
 use crate::applicant;
 use crate::applications;
 use crate::apply;
+use crate::apply::page::{self, OpenPage};
 use crate::browser::{self, Frame, Host, Live, installed_at, live};
 use crate::clock::Clock;
 use crate::countries;
@@ -119,6 +120,7 @@ pub enum Caller {
 pub struct Turn {
     pub operation_id: OperationId,
     pub level: Level,
+    pub page: OpenPage,
 }
 
 impl Caller {
@@ -372,6 +374,32 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::start),
     },
     ActionSpec {
+        name: "browser.choose",
+        description: "Takes 1 option of a list, a group or a box on the page. When no option has these words, the error names those there are",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::Choose>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, page::choose),
+    },
+    ActionSpec {
+        name: "browser.click",
+        description: "Clicks 1 button or link on the page, and says whether the page changed. It refuses a button that sends an application, an invite or a message",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::ElementInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<page::PageNow>,
+        call: |ctx, input| json_call(ctx, input, page::click),
+    },
+    ActionSpec {
         name: "browser.hide",
         description: "Ends the pictures of the live page on screen. The run on it goes on",
         cost: Cost::Free,
@@ -385,6 +413,32 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, live::hide_page),
     },
     ActionSpec {
+        name: "browser.navigate",
+        description: "Opens a link in the app's own browser. The page stays open until the turn ends",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::Navigate>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<page::PageNow>,
+        call: |ctx, input| json_call(ctx, input, page::navigate),
+    },
+    ActionSpec {
+        name: "browser.observe",
+        description: "Lists the fields, the buttons and the links of the page. Each has an id for the other browser actions, which ends at the next look",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<page::PageElements>,
+        call: |ctx, input| json_call(ctx, input, page::observe),
+    },
+    ActionSpec {
         name: "browser.pages",
         description: "The pages that runs work on now, each with its application and its address",
         cost: Cost::Free,
@@ -396,6 +450,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<live::LivePages>,
         call: |ctx, input| json_call(ctx, input, live::pages),
+    },
+    ActionSpec {
+        name: "browser.read_text",
+        description: "The words that the page shows",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<page::PageText>,
+        call: |ctx, input| json_call(ctx, input, page::read_text),
     },
     ActionSpec {
         name: "browser.show",
@@ -422,6 +489,32 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<browser::BrowserStatus>,
         call: |ctx, input| json_call(ctx, input, browser::status),
+    },
+    ActionSpec {
+        name: "browser.type",
+        description: "Types a text in 1 field of the page, in place of what it holds",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::TypeText>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, page::type_text),
+    },
+    ActionSpec {
+        name: "browser.upload",
+        description: "Gives 1 of the user's own documents to a file field of the page, as a PDF. It takes the id of a document, and no path",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::Upload>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, page::upload),
     },
     ActionSpec {
         name: "chats.delete",

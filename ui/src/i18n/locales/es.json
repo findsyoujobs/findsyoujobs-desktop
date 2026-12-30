@@ -842,7 +842,9 @@
     "only_the_user": "Solo tú puedes hacer esto. Casey no puede.",
     "autopilot_off": "Enviar en piloto automático está desactivado en Ajustes, Candidaturas, así que Casey no envía esto.",
     "no_sending": "El chat de Casey está en Sin envíos, así que no se envió nada.",
-    "read_only": "Este chat está en Solo lectura, así que Casey solo cambia documentos."
+    "read_only": "Este chat está en Solo lectura, así que Casey solo cambia documentos.",
+    "no_page": "Casey no tiene ninguna página abierta.",
+    "element_expired": "La página cambió antes de que Casey pudiera actuar."
   },
   "tailored": {
     "title": "Currículum adaptado",
