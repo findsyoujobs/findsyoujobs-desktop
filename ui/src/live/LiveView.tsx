@@ -98,8 +98,8 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };
     if (!isWatching || page.answers === null) return { tone: "plain", icon: "clock", title: t("live.form") };
-    const { filled, left } = page.answers;
-    return { tone: "acc", icon: "eye", title: t("live.typing"), line: t(filled === 1 ? "live.answer" : "live.answers", { number: count(settings.language, filled), left: count(settings.language, left) }) };
+    const { answers } = page;
+    return { tone: "acc", icon: "eye", title: t("live.typing"), line: t(answers.filled === 1 ? "live.answer" : "live.answers", { number: count(settings.language, answers.filled), left: count(settings.language, answers.left) }) };
   }
 
   return (
