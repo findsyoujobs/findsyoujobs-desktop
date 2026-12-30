@@ -1448,13 +1448,18 @@ name = "findsyoujobs-mail"
 version = "0.1.0"
 dependencies = [
  "async-imap",
+ "base64 0.23.1",
  "findsyoujobs-mail",
  "findsyoujobs-sources",
  "futures-util",
  "mail-parser",
+ "rcgen",
  "regex",
+ "reqwest",
  "rustls",
  "rustls-platform-verifier",
+ "serde",
+ "serde_json",
  "time",
  "tokio",
  "tokio-rustls",
