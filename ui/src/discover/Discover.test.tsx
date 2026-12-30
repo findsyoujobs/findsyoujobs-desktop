@@ -485,6 +485,21 @@ test("the count beside Discover follows a job search that changes in Settings", 
   await vi.waitFor(() => expect(press("Discover").textContent).toBe("Discover192"));
 });
 
+test("the count beside Discover follows a new country in Settings, and a new theme asks for no jobs", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { unfiltered: 50 }));
+  const { user } = await launch(core);
+  await openSettings(user);
+  const asked = (): number => core.sent.filter(({ name }) => name === "jobs.list").length;
+  const before = asked();
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await vi.waitFor(() => expect(document.documentElement.dataset["theme"]).toBe("dark"));
+  expect(asked()).toBe(before);
+  core.answers.set("jobs.list", list(rows, { unfiltered: 192 }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
+  await vi.waitFor(() => expect(press("Discover").textContent).toBe("Discover192"));
+});
+
 test("a search that finds nothing empties the right side too, and the next one opens its first job", async () => {
   const { core, user } = await launch();
   await screen.findByRole("article");
