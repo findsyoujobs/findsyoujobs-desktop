@@ -835,7 +835,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.47 | Live: a family misses its floor | The rig runs `main` on 5 more fresh jobs in that family, and the status says whether the change or the site failed | [R11.25][sp11-25] |
 | J11.48 | Live: a change to the Naukri or Seek apply path | 3 real applies on that board settle on the board's applied state | [R11.45][sp11-45] |
 | J11.49 | InMobi's real Greenhouse form, recorded after it lost the resume, once with its error and once with no word of it | The run stops before Submit and names "Resume/CV". The server that plays the recording gets 1 request, for the page | [R11.32][sp11-32] |
-| J11.50 | Together AI's real Greenhouse form, recorded right before "Location (City)" is filled. 1 posting names only India, where the candidate lives, and 1 names only the United States | The field gets the candidate's own city for India. The run for the United States waits with 1 question, "Location (City) (United States)" | [R11.3][sp11-3], [R11.36][sp11-36] |
+| J11.50 | Together AI's real Greenhouse form, recorded right before "Location (City)" is filled. 1 posting names only India, where the candidate lives, and 1 names only the United States. 1 names the United States and then San Francisco, for a candidate in Austin. 1 names the San Francisco Bay Area and then New York | The field gets the candidate's own city for India, and San Francisco for the third posting. The run for the United States waits with 1 question, "Location (City) (United States)", and the run for the Bay Area with "Location (City) (California, United States)" | [R11.3][sp11-3], [R11.36][sp11-36] |
 
 ### 11.12 Step 12: LinkedIn
 
