@@ -139,10 +139,18 @@ pub fn start<R: Runtime>(
     #[cfg(feature = "test-seams")]
     let ctx = match std::env::var_os(seams::MAIL_AUTHORITY) {
         Some(file) => Ctx {
-            mail: Arc::new(seams::postbox(&file)?),
+            mail: Arc::new(seams::postbox(&file, std::env::var(seams::GOOGLE).ok())?),
             ..ctx
         },
         None => ctx,
+    };
+    #[cfg(feature = "test-seams")]
+    let ctx = match std::env::var(seams::LINKS) {
+        Ok(listener) => Ctx {
+            open_link: seams::links(listener),
+            ..ctx
+        },
+        Err(_) => ctx,
     };
     #[cfg(feature = "test-seams")]
     let ctx = match std::env::var_os(seams::CHROME) {

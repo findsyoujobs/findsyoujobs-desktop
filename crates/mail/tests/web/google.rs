@@ -301,6 +301,11 @@ impl FakeGoogle {
         self.server.authority()
     }
 
+    /// The address before every path of this Google.
+    pub fn address(&self) -> Outcome<Url> {
+        self.server.url("")
+    }
+
     /// Where the API answers.
     pub fn api(&self) -> Outcome<Url> {
         self.server.url(AT.trim_start_matches('/'))
@@ -343,6 +348,18 @@ impl FakeGoogle {
         self.state().codes.insert(code.clone(), kept);
         let (state, scope) = (value("state")?, self.state().scope.clone());
         let answer = [("state", state), ("code", code), ("scope", scope)];
+        Ok(Url::parse_with_params(&back, answer)?)
+    }
+
+    /// The same, once the candidate said no.
+    pub fn says_no(&self, page: &Url) -> Outcome<Url> {
+        let value = |name: &str| {
+            let mut pairs = page.query_pairs();
+            pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()))
+        };
+        let back = value("redirect_uri").ok_or("the page has no redirect_uri")?;
+        let state = value("state").ok_or("the page has no state")?;
+        let answer = [("error", "access_denied"), ("state", &state)];
         Ok(Url::parse_with_params(&back, answer)?)
     }
 

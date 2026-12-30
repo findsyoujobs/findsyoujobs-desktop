@@ -50,5 +50,7 @@ pub fn identity() -> Identity {
 pub mod seams {
     pub const CHROME: &str = "FINDSYOUJOBS_CHROME";
     pub const CLOCK: &str = "FINDSYOUJOBS_CLOCK";
+    pub const GOOGLE: &str = "FINDSYOUJOBS_GOOGLE";
+    pub const LINKS: &str = "FINDSYOUJOBS_LINKS";
     pub const MAIL_AUTHORITY: &str = "FINDSYOUJOBS_MAIL_AUTHORITY";
 }

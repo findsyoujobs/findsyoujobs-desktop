@@ -85,20 +85,6 @@ async fn visit(url: &Url) -> Outcome<String> {
     Ok(answer)
 }
 
-/// What the browser gets when the candidate says no.
-fn no(page: &Url) -> Outcome<Url> {
-    let value = |name: &str| {
-        let mut pairs = page.query_pairs();
-        pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()))
-    };
-    let back = value("redirect_uri").ok_or("no redirect_uri")?;
-    let state = value("state").ok_or("no state")?;
-    Ok(Url::parse_with_params(
-        &back,
-        [("error", "access_denied"), ("state", &state)],
-    )?)
-}
-
 #[tokio::test]
 async fn r10_4_a_yes_at_google_connects_the_mailbox_and_the_app_reads_it() -> Outcome {
     let at = AtGoogle::new().await?;
@@ -163,7 +149,7 @@ async fn r10_4_the_page_offers_the_address_that_the_candidate_typed() -> Outcome
             hint.map(|(_, value)| value.into_owned()).as_deref(),
             Some("asha@gmail.com")
         );
-        visit(&no(&page)?).await
+        visit(&at.google.says_no(&page)?).await
     };
     let (denied, shown) = tokio::join!(at.asks(Some("asha@gmail.com")), look);
     assert_eq!(code(denied), Some(ErrorCode::MailDenied));
