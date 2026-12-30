@@ -138,7 +138,7 @@ const SECRETS: [&str; 33] = [
     "security clearance",
     "reason for leaving",
 ];
-/// How a word of a legal fact starts, beside [`SECRETS`], that a box to tick may state of the candidate.
+/// How a word of a legal fact starts, beside [`SECRETS`], that the candidate may confirm in a list.
 const LEGAL_STEMS: [&str; 14] = [
     "arrest", "charge", "convict", "court", "crime", "deport", "itar", "national", "offence",
     "offense", "overstay", "refused", "resid", "unspent",
@@ -201,7 +201,7 @@ const RIGHT: [&str; 19] = [
     "able to work in the uk",
 ];
 /// Words about a status that Applicant details do not hold.
-const STATUS: [&str; 8] = [
+const STATUS: [&str; 10] = [
     "visa",
     "immigration",
     "residence permit",
@@ -210,6 +210,8 @@ const STATUS: [&str; 8] = [
     "permanent resident",
     "citizen",
     "citizens",
+    "u s person",
+    "us person",
 ];
 const SELF_ID: [&str; 17] = [
     "gender",
@@ -343,10 +345,7 @@ impl Me {
                 Some(goes_on) if label.has_any(&["currently", "current", "present"]) => {
                     Decision::Fill(Fill::Tick(goes_on), Source::Resume)
                 }
-                _ => tick(
-                    field,
-                    &label.saying(&Said::new(&self.company), "this company"),
-                ),
+                _ => tick(field, &label),
             };
         }
         if label.key().is_empty() {
@@ -1171,9 +1170,6 @@ fn is_legal(label: &Said) -> bool {
 }
 
 fn tick(field: &Field, label: &Said) -> Decision {
-    if is_legal(label) {
-        return missing(field);
-    }
     if field.required {
         return Decision::Fill(Fill::Tick(true), Source::Rule);
     }
@@ -1361,7 +1357,7 @@ mod tests {
     use crate::applicant::WorkRight;
 
     /// A candidate who said `right` of Germany, for a job in the country `job`.
-    fn me(right: Option<RightToWork>, job: &str) -> Me {
+    pub(super) fn me(right: Option<RightToWork>, job: &str) -> Me {
         let facts = Facts {
             work_rights: vec![WorkRight {
                 country: "DE".to_owned(),
@@ -1411,10 +1407,10 @@ mod tests {
     }
 
     /// What `me` says to a field, as 1 word and the answer.
-    fn says(me: &Me, field: &Field, options: &[&str]) -> String {
+    pub(super) fn says(me: &Me, field: &Field, options: &[&str]) -> String {
         let key = FieldKey {
-            section: String::new(),
-            within: String::new(),
+            section: field.section.clone(),
+            within: field.within.clone(),
             label: field.label.clone(),
             nth: 0,
         };
@@ -1431,7 +1427,7 @@ mod tests {
         }
     }
 
-    const PERMITS: [&str; 16] = [
+    const PERMITS: [&str; 17] = [
         "Are you legally authorized to work in Germany?",
         "Are you able to legally work in Germany?",
         "Are you able to work in Germany?",
@@ -1448,6 +1444,7 @@ mod tests {
         "Are you comfortable with a role that has no visa sponsorship?",
         "I confirm that I have a work permit",
         "I can work in Germany without sponsorship",
+        "I confirm that I am a U.S. person",
     ];
 
     #[test]
@@ -1593,3 +1590,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod captured_test;

@@ -1385,7 +1385,7 @@ A question is its words, its kind of answer, its list of answers and its place a
 
 If the form refuses an answer, the question opens again with "The form did not take it", the refused answer and the form's own words. The candidate can answer again, or press "Finish it yourself" and then "I sent it myself". From the press on "Finish it yourself", the form is the candidate's: no answer sends it, and the application says so. While the app fills the form, "Finish it yourself" fails with "The app is on this form now. Stop it first, then finish the form yourself." If My resume changed after the app wrote this one, no answer sends the form either. The application says so, with "Write it again". No answer sends an archived application.
 
-The app ticks a required consent box, such as "I agree to the privacy policy". A required box that states a legal fact or a pay, such as "I have never been convicted of a crime", is a question for the candidate. A list of 1 or 2 answers that asks for consent works the same. The words that name a legal fact are English only.
+The app ticks a required box, such as "I agree to the privacy policy" or "I certify that my answers are true". A box about the right to work, a visa or citizenship gets the answer that the candidate gave, or it is a question for the candidate. The words that the app knows are English only. A list of 1 or 2 answers that asks for consent is a question when it states a legal fact or a pay.
 
 The app also asks when the form refused every answer of its own, so a refused field ends no application. A refused file still ends the run with "Not sent". The steps below are the boards'.
 

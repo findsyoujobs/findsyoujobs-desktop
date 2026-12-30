@@ -1,5 +1,4 @@
-//! Forms with fields that no copy of a real form has: boxes that state a legal fact, and the same words
-//! over other kinds of field.
+//! Forms with fields that no copy of a real form has: the same words over other kinds of field.
 
 use serde_json::{Value, json};
 
@@ -20,87 +19,8 @@ async fn sent(app: &App, fields: &Value) -> Outcome<(String, Value)> {
     Ok((id, form))
 }
 
-fn boxes(labels: &[&str]) -> Value {
-    let one = |label| json!({ "t": "tick", "label": label });
-    labels.iter().map(one).collect()
-}
-
 fn runs(form: &Value) -> usize {
     form["runs"].as_array().map_or(0, Vec::len)
-}
-
-const LEGAL: [&str; 24] = [
-    "I confirm that my current pay is below 20 LPA",
-    "I am paid less than 20 LPA",
-    "I confirm that I have never been convicted of a crime",
-    "I confirm that I have no criminal record",
-    "I have lived in this country for 5 years",
-    "I certify that I have never been arrested",
-    "I declare that I have no unspent convictions",
-    "I confirm that I have a clean record",
-    "I confirm that no charges are pending against me in any court",
-    "I am a citizen of this country",
-    "I have been a citizen of this country for 5 years",
-    "I confirm that I am a national of an EU country",
-    "I am a permanent resident here",
-    "I currently reside in India",
-    "I confirm that I hold a valid visa",
-    "I confirm that I have never been deported or refused entry to a country",
-    "I have never overstayed a visa",
-    "I confirm that my national insurance number is correct",
-    "I confirm that I gave the right ID number",
-    "I confirm that my current salary is below 20 LPA",
-    "I accept that my last pay was as stated",
-    "I confirm that I am a U.S. person under ITAR",
-    "I have never been terminated by an employer",
-    "I am not bound by a non-compete agreement",
-];
-
-const CONSENT: [&str; 18] = [
-    "I consent to Mango Pay processing the answers I gave above",
-    "I agree to pay attention to the safety rules",
-    "I agree to the privacy policy",
-    "I confirm the above is true",
-    "I have read and accept the terms and conditions",
-    "I certify that my answers are true and complete to the best of my knowledge",
-    "I understand that a false statement may lead to my application being rejected or my employment being terminated",
-    "I consent to Kelpie Pay processing my personal data",
-    "I agree that Kelpie Pay may keep a record of my application for 2 years",
-    "I acknowledge the candidate privacy notice",
-    "I authorize Kelpie Pay to contact my references",
-    "I consent to a background check",
-    "I understand that this role is based in Pune and needs 3 days a week in the office",
-    "I agree to take part in a video interview",
-    "I confirm that I am over 18",
-    "I accept the code of conduct",
-    "I agree to receive email about this application",
-    "I declare that this application is my own work",
-];
-
-#[tokio::test]
-async fn a_box_that_states_a_legal_fact_waits_for_the_candidate_and_a_consent_box_is_ticked()
--> Outcome {
-    let app = App::ready().await?;
-    let (legal, form) = sent(&app, &boxes(&LEGAL)).await?;
-    assert_eq!(form["runs"][0]["status"], "waiting_for_user", "{form:#}");
-    let asked = labels(&form).into_iter();
-    let asked: Vec<String> = asked.map(|label| label.replace(" (India)", "")).collect();
-    assert_eq!(asked, LEGAL);
-    let (_, form) = sent(&app, &boxes(&CONSENT)).await?;
-    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
-    let went = app.sent()?;
-    for (at, label) in CONSENT.iter().enumerate() {
-        assert_eq!(went.value(&format!("extra_{at}")), Some("1"), "{label}");
-    }
-    let grid = boxes(&["I consent to National Grid processing my personal data"]);
-    let grid = app
-        .application_at("National Grid", "greenhouse", &with(&grid))
-        .await?;
-    let form = app.applied(&grid).await?;
-    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
-    let still = app.form(&legal).await?;
-    assert_eq!(still["runs"][0]["status"], "waiting_for_user");
-    app.close_chrome().await
 }
 
 #[tokio::test]

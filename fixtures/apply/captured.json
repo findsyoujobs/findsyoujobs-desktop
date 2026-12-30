@@ -1,0 +1,204 @@
+[
+  {
+    "source": "https://job-boards.greenhouse.io/block/jobs/5453088008",
+    "company": "Block",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "By clicking “accept,” you agree that any disputes related to your application, including those related to Block’s selection process, hiring decision, and your background check, shall be submitted to binding arbitration with the Judicial Arbitration and Mediation Services, Inc. (JAMS) on an individual basis only in San Francisco, before a single arbitrator according to the applicable JAMS Rules then in effect, with Block bearing all costs unique to arbitration. To the extent permitted by law, you and Block each waive the right to initiate or participate in any class, collective, or representati",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "By clicking “accept,” you agree that any disputes related to your application, including those related to Block’s selection process, hiring decision, and your background check, shall be submitted to binding arbitration with the Judicial Arbitration and Mediation Services, Inc. (JAMS) on an individual basis only in San Francisco, before a single arbitrator according to the applicable JAMS Rules then in effect, with Block bearing all costs unique to arbitration. To the extent permitted by law, you and Block each waive the right to initiate or participate in any class, collective, or representative action against the other in any forum (including court and arbitration). If any provision of this agreement is deemed unenforceable, the remainder shall remain in effect, except that, notwithstanding the above, under no circumstances shall class or collective, or representative proceedings be permitted in arbitration. Accept",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": "Please check this box if you want to proceed.",
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      },
+      {
+        "field": {
+          "about": "By checking this box, I consent to Block collecting, storing, and processing my responses to the demographic data surveys above.*",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "By checking this box, I consent to Block collecting, storing, and processing my responses to the demographic data surveys above.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": "Please check this box if you want to proceed.",
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.ashbyhq.com/openai/bf036b23-cd23-46d0-a02f-4b1483f4698a",
+    "company": "OpenAI",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "I hereby certify that I have not knowingly withheld any information that might adversely affect my chances for employment and that the answers given by me are true and correct to the best of my knowledge. I further certify that I, the undersigned applicant, have personally completed this application. I understand that, to the extent permitted by applicable law, any omission or misstatement of material fact on this application or on any document used to secure employment shall be grounds for rejection of this application or for immediate discharge if I am employed, regardless of the time elapse",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "I hereby certify that I have not knowingly withheld any information that might adversely affect my chances for employment and that the answers given by me are true and correct to the best of my knowledge. I further certify that I, the undersigned applicant, have personally completed this application. I understand that, to the extent permitted by applicable law, any omission or misstatement of material fact on this application or on any document used to secure employment shall be grounds for rejection of this application or for immediate discharge if I am employed, regardless of the time elapsed before discovery. OpenAI is not seeking, nor should you disclose, any information that may be subject to confidentiality obligations to third parties, including but not limited to, your current employer. I confirm I have read the above.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Department",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.ashbyhq.com/snowflake/ed2af114-3dd7-4f9d-8c26-24dd4b26a754",
+    "company": "Snowflake",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Snowflake will process your personal information in accordance with the Snowflake Candidate Privacy Notice. Snowflake Candidate Privacy Notice. I have read and agree to the Snowflake Candidate Privacy Notice.",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "Snowflake will process your personal information in accordance with the Snowflake Candidate Privacy Notice. Snowflake Candidate Privacy Notice. I have read and agree to the Snowflake Candidate Privacy Notice.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Department",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/quberesearchandtechnologies/jobs/8964925002",
+    "company": "Qube Research & Technologies",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Privacy Policy * Acknowledge & Confirm I consent to my data being stored in line with the guidelines set out in the QRT Privacy Policy",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "Privacy Policy Acknowledge & Confirm",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": "Please check this box if you want to proceed.",
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/airbnb/jobs/8347087",
+    "company": "Airbnb",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "U.S. Equal Opportunity Employment Information (Completion is voluntary) I decline to answer the following questions. Airbnb values diversity, inclusion & belonging for all, and is proud to be an Equal Employment Opportunity employer. It's important to us that our workplace empowers people of all backgrounds, identities, and experiences to feel respected, valued and able to contribute at the highest level. Self-identification is an important tool that provides an avenue for candidates to share their demographic information so that Airbnb can evaluate and implement strategies to build a culture ",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "U.S. Equal Opportunity Employment Information (Completion is voluntary) I decline to answer the following questions.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": false,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.smartrecruiters.com/NielsenIQ/744000157961499",
+    "company": "NielsenIQ",
+    "read": "2026-11-20",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "",
+          "within": "",
+          "label": "I hereby declare that the information provided regarding my citizenship status is true, complete, and accurate. I acknowledge that this information is required for determining statutory contributions and eligibility under the Employees’ Provident Fund (EPF) laws applicable in India. I understand and agree that: EPF applicability may vary based on my citizenship classification, including treatment as an International Worker for non-Indian passport holders under EPF laws. I am responsible for notifying the company of any changes to my citizenship or residency status during employment. Providing incorrect or misleading information may result in withdrawal of the employment offer or lead to disciplinary action per company policy.",
+          "control": "checkbox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  }
+]

@@ -159,7 +159,6 @@ const extras = scenario.startsWith("x-") ? JSON.parse(new TextDecoder().decode(U
 
 const extra = ({ t, label, options, optional }, at) => {
   const id = `extra_${at}`;
-  if (t === "tick") return consent(id, label);
   if (t === "list" || t === "lists") return select({ id, label, required: true, options, multiple: t === "lists" });
   return text(id, label, { required: !optional, kind: t });
 };
