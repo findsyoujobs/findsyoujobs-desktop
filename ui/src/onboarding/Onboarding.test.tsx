@@ -877,6 +877,17 @@ test("the button of the last step stays in sight below the titles and the filter
   expect(foot("Continue").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
 });
 
+test.each([
+  ["wanted", "What you want", false],
+  ["mailbox", "Job-search mailbox", true],
+] as const)("at the step %s, the page scrolls and stays at its end: %s, %s", async (step, title, scrolls) => {
+  await launch(fakeCore({ step, prefs: { titles: ["Cook"] } }));
+  await heading(title);
+  const page = screen.getByRole("main").className.split(" ");
+  expect([page.includes("overflow-y-auto"), page.includes("flex-col-reverse")]).toEqual([scrolls, scrolls]);
+  expect(screen.getByRole("main").firstElementChild?.classList.contains("min-h-0")).toBe(!scrolls);
+});
+
 test("a preference that did not save keeps the user on the step", async () => {
   const core = fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } });
   core.refusals.set("prefs.save", { code: "store_failed", detail: "disk full" });
