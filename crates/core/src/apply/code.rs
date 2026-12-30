@@ -46,7 +46,7 @@ pub struct CodeWanted {
     pub mailbox: CodeMailbox,
     /// Why the mailbox gave no code, or null when nothing went wrong there.
     pub mail_error: Option<ErrorCode>,
-    /// When the app last pressed the button that sends the form.
+    /// When the app last sent the form, or last gave the page to the candidate who sent it.
     #[cfg_attr(
         feature = "schema",
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
@@ -150,7 +150,7 @@ pub struct CodeStep {
     pub length: usize,
     /// What the page says of the code before.
     pub refused: Option<String>,
-    /// When the app last pressed the button that sends the form.
+    /// When the app last sent the form, or last gave the page to the candidate who sent it.
     pub pressed_at: i64,
 }
 

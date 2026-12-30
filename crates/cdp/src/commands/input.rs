@@ -1,12 +1,13 @@
 use std::path::PathBuf;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::client::Command;
 use crate::commands::browser::Done;
 
 /// What the mouse does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum MouseAction {
     #[serde(rename = "mouseMoved")]
     Move,
@@ -14,6 +15,8 @@ pub enum MouseAction {
     Press,
     #[serde(rename = "mouseReleased")]
     Release,
+    #[serde(rename = "mouseWheel")]
+    Wheel,
 }
 
 /// Moves, presses or releases the mouse, as a hand would.
@@ -25,13 +28,16 @@ pub struct DispatchMouseEvent {
     x: f64,
     y: f64,
     button: &'static str,
+    pub buttons: u8,
     click_count: u8,
+    delta_x: f64,
+    pub delta_y: f64,
 }
 
 impl DispatchMouseEvent {
     pub fn new(action: MouseAction, x: f64, y: f64) -> Self {
         let (button, click_count) = match action {
-            MouseAction::Move => ("none", 0),
+            MouseAction::Move | MouseAction::Wheel => ("none", 0),
             MouseAction::Press | MouseAction::Release => ("left", 1),
         };
         Self {
@@ -39,7 +45,10 @@ impl DispatchMouseEvent {
             x,
             y,
             button,
+            buttons: u8::from(action == MouseAction::Press),
             click_count,
+            delta_x: 0.0,
+            delta_y: 0.0,
         }
     }
 }

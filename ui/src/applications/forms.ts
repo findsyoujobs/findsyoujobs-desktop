@@ -43,7 +43,8 @@ export function startSending(applicant: ApplicantStore): SendingStore {
   async function load(id: string): Promise<void> {
     try {
       const form = await call("apply.get", { id });
-      showForm(id, { form: { phase: "shown", form } });
+      const run = form.going && (await call("operations.get", { id: form.going.operation_id }));
+      showForm(id, { form: { phase: "shown", form }, step: run?.progress_note ?? undefined });
       if (form.runs[0]?.status === "waiting_for_user") applicant.open();
     } catch (error: unknown) {
       reportError(error);

@@ -51,6 +51,10 @@ pub enum PageError {
     ValueChanged { read: String },
     /// The page marks the field as wrong.
     FieldInvalid { message: String },
+    /// The candidate has the page, so the app sends nothing.
+    TakenOver,
+    /// The candidate's input came while the page was not theirs. Nothing was sent.
+    NotInControl,
 }
 
 impl PageError {
@@ -82,6 +86,8 @@ impl PageError {
             Self::FileTypeRefused { .. } => "file_type_refused",
             Self::ValueChanged { .. } => "value_changed",
             Self::FieldInvalid { .. } => "field_invalid",
+            Self::TakenOver => "taken_over",
+            Self::NotInControl => "not_in_control",
         }
     }
 }
@@ -128,7 +134,9 @@ impl fmt::Display for PageError {
             | Self::TargetDisabled
             | Self::ClickNotReceived
             | Self::DropNotReceived
-            | Self::LineBreakRefused => Ok(()),
+            | Self::LineBreakRefused
+            | Self::TakenOver
+            | Self::NotInControl => Ok(()),
         }
     }
 }

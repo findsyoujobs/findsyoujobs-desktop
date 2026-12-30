@@ -1,5 +1,5 @@
 import type { Input } from "../api/client";
-import type { Applicant, ApplicationForm, CodeWanted, Facts, FormQuestion } from "../api/types";
+import type { Applicant, ApplicationForm, CodeWanted, Facts, FormQuestion, Operation } from "../api/types";
 
 const nothing: Facts = {
   first_name: "",
@@ -28,6 +28,14 @@ export function formOf(id: string, more: Partial<ApplicationForm> = {}): Applica
 export function codeOf(more: Partial<CodeWanted> = {}): CodeWanted {
   const at = new Date(2026, 11, 30, 9, 8, 2).getTime();
   return { sent_to: "asha@example.com", length: 8, refused: null, mailbox: "off", mail_error: null, pressed_at: at, gives_up_at: at + 20 * 60_000, ...more };
+}
+
+/** The run that fills a form, at the step `progress_note`. */
+export function runOf(id: string, progress_note: string | null = null): Operation {
+  return {
+    id, kind: "apply", state: "running", requested_by: "user", created_at: 1, started_at: 1, finished_at: null, progress: null, progress_note,
+    error_code: null, retried_as: null, application_id: null, contact_id: null, job_id: null,
+  };
 }
 
 /** The applicant details of a fake core, and a form for each application that nobody opened yet. */
@@ -60,6 +68,9 @@ export function fakeApplying() {
           return formOf((input as Input<"apply.get">).id);
         case "apply.code":
           return formOf((input as Input<"apply.code">).id, { going: { operation_id: "op-1", state: "running", waits_for: null } });
+        case "operations.get":
+        case "operations.cancel":
+          return runOf((input as Input<"operations.get">).id);
         default:
           return undefined;
       }
