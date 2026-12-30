@@ -17,12 +17,14 @@
     "continue_with": "Continue with {{name}}",
     "number": "Step {{number}} of {{all}}",
     "here": "You are here",
+    "optional": "Optional",
     "step": {
       "language": "Language and country",
       "model": "AI model",
       "resume": "Your resume",
       "wanted": "What you want",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Job-search mailbox"
     },
     "failed": "This step did not finish",
     "needs_country": "Pick your country to go on.",
@@ -64,6 +66,16 @@
       "without": "Continue without Chrome for now",
       "failed": "Google Chrome did not start",
       "reinstall": "Open Chrome once yourself. If it does not open either, install it again."
+    },
+    "mailbox": {
+      "before": "Sign-in codes, receipts and replies",
+      "line": "The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. If you skip this step, each application stays Not confirmed until you mark it.",
+      "best": "Best: a new address only for your job search.",
+      "best_line": "The app reads all mail in the mailbox, so keep your personal mail out of it.",
+      "make": "Make a Gmail address",
+      "resume": "Your resume shows {{address}}. Sign in to that mailbox, so 1 address is used everywhere.",
+      "skip": "Skip this step",
+      "skip_line": "Skip, and you type sign-in codes yourself and move each application by hand."
     }
   },
   "discover": {
@@ -1121,6 +1133,8 @@
     "instead": "Use Google or Microsoft instead",
     "at": "This address is at {{provider}}. Sign in there, and you need no app password.",
     "by_password": "Use an app password instead",
+    "differs": "Your resume says {{address}}. Put this address on your resume, or sign in to that mailbox instead.",
+    "differs_gmail": "Your resume says {{address}}. Put this address on your resume, or sign in to that Gmail instead.",
     "waiting": "Waiting for Google",
     "waiting_line": "Google's sign-in page opened in your browser. Pick your job-search mailbox there, and allow reading mail. The app never sends mail.",
     "goodbye": "You can close this tab and go back to Finds you jobs.",

@@ -1,7 +1,8 @@
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type { Input } from "../api/client";
 import type { SignInAt } from "../api/types";
 import { Failure } from "../Failure";
+import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { quiet } from "./controls";
@@ -13,6 +14,10 @@ type Props = {
   kept: Kept;
   /** What the app may read from the start. Without it, the user picks that once the mailbox is connected. */
   reads?: Input<"mail.connect">["reads"];
+  /** The address on the user's resume. */
+  resumeAddress?: string | undefined;
+  /** What the user should know before they pick a way. */
+  advice?: ReactNode;
 };
 /** Signs in at `provider`, whose page offers the account `hint` first. */
 type SignIn = (provider: SignInAt, hint?: string) => void;
@@ -42,6 +47,43 @@ function helpFor(address: string): string {
   if (providerOf(address) === "google") return "https://support.google.com/accounts/answer/185833";
   if (domain === "fastmail.com") return "https://www.fastmail.help/hc/en-us/articles/360058752854";
   return `https://www.google.com/search?q=${encodeURIComponent(`${domain} IMAP app password`.trim())}`;
+}
+
+export function Note({ icon, look, ink, children }: { icon: "info" | "spark"; look: string; ink: string; children: ReactNode }) {
+  return (
+    <div className={`flex gap-2.5 rounded-xl px-3.5 py-3 text-[13px] leading-normal text-ink2 ${look}`}>
+      <span className={`pt-px ${ink}`}>
+        <Icon name={icon} size={16} />
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/** A sentence with `address` in bold, at the line break that `words` has in its place. */
+export function Addressed({ words, address }: { words: string; address: string }) {
+  const [before, after] = words.split("\n");
+  return (
+    <p className="min-w-0 wrap-anywhere">
+      {before}
+      <bdi dir="ltr" className="font-bold text-ink">
+        {address}
+      </bdi>
+      {after}
+    </p>
+  );
+}
+
+/** Says so when the user's mailbox is not the one on their resume. It waits until they typed the whole address. */
+export function Differs({ t, address, resumeAddress }: { t: Translate; address: string; resumeAddress: string | undefined }) {
+  const used = address.trim().toLowerCase();
+  if (!resumeAddress || !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(used) || used === resumeAddress.toLowerCase()) return null;
+  const line = providerOf(resumeAddress) === "google" ? "mailbox.differs_gmail" : "mailbox.differs";
+  return (
+    <Note icon="info" look="bg-warnSoft" ink="text-warnInk">
+      <Addressed words={t(line, { address: "\n" })} address={resumeAddress} />
+    </Note>
+  );
 }
 
 function Waiting({ shell: { t }, store }: Props) {
@@ -152,7 +194,7 @@ function Other(props: Props & { address: string; type: (address: string) => void
 
 /** The ways to connect a mailbox. The user's press on one lets the app read it. */
 export function ConnectMailbox(props: Props) {
-  const { shell, store, kept, reads } = props;
+  const { shell, store, kept, reads, resumeAddress, advice } = props;
   const { t } = shell;
   const { form, status } = kept;
   const isAgain = status.mailbox !== null;
@@ -170,21 +212,27 @@ export function ConnectMailbox(props: Props) {
     <>
       {form?.error !== undefined && <Failure t={t} title={t("mailbox.form.unconnected")} error={form.error} />}
       {isOther ? (
-        <Other {...props} address={address} type={setAddress} signIn={signIn} back={back} />
+        <>
+          <Other {...props} address={address} type={setAddress} signIn={signIn} back={back} />
+          <Differs t={t} address={address} resumeAddress={resumeAddress} />
+        </>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => signIn("google")} className={first}>
-            <Icon name="mail" size={16} />
-            {t("mailbox.sign_in", { provider: names.google })}
-          </button>
-          <button type="button" onClick={() => signIn("microsoft")} className={second}>
-            <Icon name="mail" size={16} />
-            {t("mailbox.sign_in", { provider: names.microsoft })}
-          </button>
-          <button type="button" onClick={() => setIsOther(true)} className={second}>
-            {t("mailbox.other")}
-          </button>
-        </div>
+        <>
+          {advice}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => signIn("google")} className={first}>
+              <Icon name="mail" size={16} />
+              {t("mailbox.sign_in", { provider: names.google })}
+            </button>
+            <button type="button" onClick={() => signIn("microsoft")} className={second}>
+              <Icon name="mail" size={16} />
+              {t("mailbox.sign_in", { provider: names.microsoft })}
+            </button>
+            <button type="button" onClick={() => setIsOther(true)} className={second}>
+              {t("mailbox.other")}
+            </button>
+          </div>
+        </>
       )}
       {isAgain && (
         <button type="button" disabled={form?.phase === "connecting"} onClick={() => store.reconnect(false)} className={`${quiet} self-start`}>

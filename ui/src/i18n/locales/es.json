@@ -17,12 +17,14 @@
     "continue_with": "Continuar con {{name}}",
     "number": "Paso {{number}} de {{all}}",
     "here": "Estás aquí",
+    "optional": "Opcional",
     "step": {
       "language": "Idioma y país",
       "model": "Modelo de IA",
       "resume": "Tu currículum",
       "wanted": "Lo que buscas",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Buzón para buscar empleo"
     },
     "failed": "Este paso no terminó",
     "needs_country": "Elige tu país para seguir.",
@@ -66,6 +68,16 @@
       "without": "Continuar sin Chrome por ahora",
       "failed": "Google Chrome no arrancó",
       "reinstall": "Abre Chrome tú una vez. Si tampoco se abre, instálalo de nuevo."
+    },
+    "mailbox": {
+      "before": "Códigos de acceso, acuses de recibo y respuestas",
+      "line": "La app escribe por ti los códigos de acceso, confirma cada candidatura con su acuse de recibo y la mueve cuando la empresa responde. Si omites este paso, cada candidatura se queda como «Sin confirmar» hasta que tú la marques.",
+      "best": "Lo mejor: una dirección nueva solo para buscar empleo.",
+      "best_line": "La app lee todo el correo del buzón, así que deja fuera tu correo personal.",
+      "make": "Crear una dirección de Gmail",
+      "resume": "Tu currículum muestra {{address}}. Inicia sesión en ese buzón, para usar 1 sola dirección en todas partes.",
+      "skip": "Omitir este paso",
+      "skip_line": "Si lo omites, escribes tú los códigos de acceso y mueves cada candidatura a mano."
     }
   },
   "discover": {
@@ -1123,6 +1135,8 @@
     "instead": "Usar Google o Microsoft",
     "at": "Esta dirección es de {{provider}}. Inicia sesión allí y no necesitarás una contraseña de aplicación.",
     "by_password": "Usar una contraseña de aplicación",
+    "differs": "Tu currículum dice {{address}}. Pon esta dirección en tu currículum o inicia sesión en ese otro buzón.",
+    "differs_gmail": "Tu currículum dice {{address}}. Pon esta dirección en tu currículum o inicia sesión en ese Gmail.",
     "waiting": "Esperando a Google",
     "waiting_line": "La página de inicio de sesión de Google se abrió en tu navegador. Elige allí el buzón de tu búsqueda de empleo y permite leer el correo. La app nunca envía correos.",
     "goodbye": "Puedes cerrar esta pestaña y volver a Finds you jobs.",

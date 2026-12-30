@@ -5110,6 +5110,11 @@
           "type": "string"
         },
         {
+          "const": "mailbox",
+          "description": "The mailbox of the job search, which the user may skip.",
+          "type": "string"
+        },
+        {
           "const": "done",
           "description": "The user finished, and sees onboarding no more.",
           "type": "string"

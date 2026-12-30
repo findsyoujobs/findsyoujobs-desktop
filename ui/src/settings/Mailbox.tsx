@@ -20,7 +20,7 @@ const consent = ["reads", "keeps", "leaves", "stops", "which"] as const;
 type Props = { shell: Ready; store: MailboxStore };
 type KeptProps = Props & { kept: Kept };
 type Health = "working" | "checking" | "unpicked" | "failed";
-const looks: Readonly<Record<Health, string>> = {
+export const looks: Readonly<Record<Health, string>> = {
   working: "bg-goodSoft text-goodInk",
   checking: "bg-accSoft text-accText",
   unpicked: "bg-warnSoft text-warnInk",
@@ -50,14 +50,14 @@ function Consent({ shell: { t }, store, isOff }: Props & { isOff: boolean }) {
   );
 }
 
-function healthOf({ error_code, reads }: MailboxStatus, isChecking: boolean): Health {
+export function healthOf({ error_code, reads }: MailboxStatus, isChecking: boolean): Health {
   if (isChecking) return "checking";
   if (error_code !== null) return "failed";
   return reads === null ? "unpicked" : "working";
 }
 
 /** Why the last check of `mailbox` failed. */
-function whyUnread(t: Translate, { provider, error_code }: MailboxStatus): string {
+export function whyUnread(t: Translate, { provider, error_code }: MailboxStatus): string {
   if (provider === "google" && error_code === "mail_refused") return t("mailbox.signed_out");
   return t(`error.${error_code ?? "unexpected"}`);
 }

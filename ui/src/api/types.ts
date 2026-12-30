@@ -577,6 +577,10 @@ export type Step =
    */
   | "chrome"
   /**
+   * The mailbox of the job search, which the user may skip.
+   */
+  | "mailbox"
+  /**
    * The user finished, and sees onboarding no more.
    */
   | "done";
@@ -4323,7 +4327,7 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
 }
 
 export function readStep(value: unknown, at: string, fail: Fail): Step {
-  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "done"]);
+  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "mailbox", "done"]);
 }
 
 export function readSubscription(value: unknown, at: string, fail: Fail): Subscription {

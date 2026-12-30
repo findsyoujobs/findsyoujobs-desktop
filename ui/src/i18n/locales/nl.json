@@ -17,12 +17,14 @@
     "continue_with": "Doorgaan met {{name}}",
     "number": "Stap {{number}} van {{all}}",
     "here": "Je bent hier",
+    "optional": "Optioneel",
     "step": {
       "language": "Taal en land",
       "model": "AI-model",
       "resume": "Je cv",
       "wanted": "Wat je zoekt",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Mailbox voor je zoektocht naar werk"
     },
     "failed": "Deze stap is niet afgerond",
     "needs_country": "Kies je land om door te gaan.",
@@ -64,6 +66,16 @@
       "without": "Voorlopig doorgaan zonder Chrome",
       "failed": "Google Chrome is niet gestart",
       "reinstall": "Open Chrome een keer zelf. Gaat het dan ook niet open, installeer het dan opnieuw."
+    },
+    "mailbox": {
+      "before": "Inlogcodes, ontvangstmails en antwoorden",
+      "line": "De app typt inlogcodes voor je, bevestigt elke sollicitatie met de ontvangstmail en verplaatst een sollicitatie als de werkgever antwoordt. Sla je deze stap over, dan blijft elke sollicitatie ‘Niet bevestigd’ tot je die zelf markeert.",
+      "best": "Het beste: een nieuw adres alleen voor je zoektocht naar werk.",
+      "best_line": "De app leest alle mail in de mailbox, dus houd je privémail erbuiten.",
+      "make": "Gmail-adres maken",
+      "resume": "Op je cv staat {{address}}. Log in bij die mailbox, zodat je overal 1 adres gebruikt.",
+      "skip": "Deze stap overslaan",
+      "skip_line": "Dan typ je inlogcodes zelf en verplaats je elke sollicitatie met de hand."
     }
   },
   "discover": {
@@ -1121,6 +1133,8 @@
     "instead": "Gebruik toch Google of Microsoft",
     "at": "Dit adres is van {{provider}}. Log daar in, dan heb je geen app-wachtwoord nodig.",
     "by_password": "Gebruik toch een app-wachtwoord",
+    "differs": "Op je cv staat {{address}}. Zet dit adres op je cv, of log in bij die andere mailbox.",
+    "differs_gmail": "Op je cv staat {{address}}. Zet dit adres op je cv, of log in bij dat Gmail-adres.",
     "waiting": "Wachten op Google",
     "waiting_line": "De inlogpagina van Google is geopend in je browser. Kies daar de mailbox van je zoektocht naar werk en sta het lezen van mail toe. De app verstuurt nooit mail.",
     "goodbye": "Je kunt dit tabblad sluiten en teruggaan naar Finds you jobs.",

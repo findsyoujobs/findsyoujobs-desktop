@@ -17,12 +17,14 @@
     "continue_with": "Continuar com {{name}}",
     "number": "Etapa {{number}} de {{all}}",
     "here": "Você está aqui",
+    "optional": "Opcional",
     "step": {
       "language": "Idioma e país",
       "model": "Modelo de IA",
       "resume": "Seu currículo",
       "wanted": "O que você procura",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Caixa de e-mail da busca de emprego"
     },
     "failed": "Esta etapa não terminou",
     "needs_country": "Escolha seu país para continuar.",
@@ -66,6 +68,16 @@
       "without": "Continuar sem o Chrome por enquanto",
       "failed": "O Google Chrome não iniciou",
       "reinstall": "Abra o Chrome uma vez você mesmo. Se ele também não abrir, instale de novo."
+    },
+    "mailbox": {
+      "before": "Códigos de acesso, recibos e respostas",
+      "line": "O app digita os códigos de acesso para você, confirma cada candidatura pelo recibo e move uma candidatura quando a empresa responde. Se você pular esta etapa, cada candidatura fica como “Não confirmada” até você marcá-la.",
+      "best": "O melhor: um endereço novo só para sua busca de emprego.",
+      "best_line": "O app lê todos os e-mails da caixa, então deixe seus e-mails pessoais fora dela.",
+      "make": "Criar um endereço do Gmail",
+      "resume": "Seu currículo mostra {{address}}. Entre nessa caixa de e-mail, para usar 1 endereço em todo lugar.",
+      "skip": "Pular esta etapa",
+      "skip_line": "Se pular, você digita os códigos de acesso e move cada candidatura à mão."
     }
   },
   "discover": {
@@ -1123,6 +1135,8 @@
     "instead": "Usar Google ou Microsoft",
     "at": "Este endereço é do {{provider}}. Entre por lá, e você não precisa de uma senha de app.",
     "by_password": "Usar uma senha de app",
+    "differs": "Seu currículo diz {{address}}. Coloque este endereço no currículo ou entre naquela outra caixa de e-mail.",
+    "differs_gmail": "Seu currículo diz {{address}}. Coloque este endereço no currículo ou entre naquele Gmail.",
     "waiting": "Esperando o Google",
     "waiting_line": "A página de login do Google abriu no seu navegador. Escolha lá a caixa de e-mail da sua busca de emprego e permita a leitura dos e-mails. O app nunca envia e-mails.",
     "goodbye": "Você pode fechar esta aba e voltar ao Finds you jobs.",

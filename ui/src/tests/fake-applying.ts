@@ -28,13 +28,17 @@ export function formOf(id: string, more: Partial<ApplicationForm> = {}): Applica
 export function fakeApplying() {
   let facts = nothing;
   let questions: FormQuestion[] = [];
+  let from_resume: Facts = { ...nothing, first_name: "Asha", last_name: "Raman" };
 
   function applicant(): Applicant {
-    return { facts, from_resume: { ...nothing, first_name: "Asha", last_name: "Raman" }, questions };
+    return { facts, from_resume, questions };
   }
 
   return {
     facts: () => facts,
+    resumeSays(more: Partial<Facts>): void {
+      from_resume = { ...from_resume, ...more };
+    },
     ask(...asked: FormQuestion[]): void {
       questions = asked;
     },

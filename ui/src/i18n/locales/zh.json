@@ -17,12 +17,14 @@
     "continue_with": "用 {{name}} 继续",
     "number": "第 {{number}} 步，共 {{all}} 步",
     "here": "你在这一步",
+    "optional": "可选",
     "step": {
       "language": "语言和国家",
       "model": "AI 模型",
       "resume": "你的简历",
       "wanted": "你想要的工作",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "求职邮箱"
     },
     "failed": "这一步没有完成",
     "needs_country": "选择你的国家后才能继续。",
@@ -64,6 +66,16 @@
       "without": "暂时不用 Chrome，继续",
       "failed": "Google Chrome 没有启动",
       "reinstall": "请你自己打开一次 Chrome。如果也打不开，请重新安装。"
+    },
+    "mailbox": {
+      "before": "登录验证码、回执和回复",
+      "line": "应用会替你输入登录验证码，根据回执确认每份申请，并在雇主回复时移动申请。如果跳过这一步，每份申请会一直显示“未确认”，直到你自己标记。",
+      "best": "最好：一个只用于求职的新地址。",
+      "best_line": "应用会读取邮箱里的所有邮件，所以不要让个人邮件进来。",
+      "make": "创建 Gmail 地址",
+      "resume": "你的简历上是 {{address}}。请登录那个邮箱，这样到处都用同 1 个地址。",
+      "skip": "跳过这一步",
+      "skip_line": "跳过后，你需要自己输入登录验证码，并手动移动每份申请。"
     }
   },
   "discover": {
@@ -1121,6 +1133,8 @@
     "instead": "改用 Google 或 Microsoft",
     "at": "这个地址属于 {{provider}}。在那里登录，就不需要应用专用密码。",
     "by_password": "改用应用专用密码",
+    "differs": "你的简历上写的是 {{address}}。请把这个地址写进简历，或改为登录那个邮箱。",
+    "differs_gmail": "你的简历上写的是 {{address}}。请把这个地址写进简历，或改为登录那个 Gmail。",
     "waiting": "正在等待 Google",
     "waiting_line": "Google 的登录页面已在你的浏览器中打开。请在那里选择你求职用的邮箱，并允许读取邮件。应用从不发送邮件。",
     "goodbye": "你可以关闭此标签页，回到 Finds you jobs。",

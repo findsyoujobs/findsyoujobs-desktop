@@ -17,12 +17,14 @@
     "continue_with": "Dalej z {{name}}",
     "number": "Krok {{number}} z {{all}}",
     "here": "Jesteś tutaj",
+    "optional": "Opcjonalnie",
     "step": {
       "language": "Język i kraj",
       "model": "Model AI",
       "resume": "Twoje CV",
       "wanted": "Czego szukasz",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Skrzynka do szukania pracy"
     },
     "failed": "Ten krok nie został ukończony",
     "needs_country": "Wybierz swój kraj, aby przejść dalej.",
@@ -68,6 +70,16 @@
       "without": "Na razie dalej bez Chrome",
       "failed": "Google Chrome się nie uruchomił",
       "reinstall": "Otwórz raz Chrome samodzielnie. Jeśli też się nie otworzy, zainstaluj go ponownie."
+    },
+    "mailbox": {
+      "before": "Kody logowania, potwierdzenia i odpowiedzi",
+      "line": "Aplikacja wpisuje za Ciebie kody logowania, potwierdza każde zgłoszenie na podstawie potwierdzenia odbioru i przenosi je, gdy pracodawca odpowie. Jeśli pominiesz ten krok, każde zgłoszenie pozostanie „Niepotwierdzone”, dopóki go nie oznaczysz.",
+      "best": "Najlepiej: nowy adres tylko do szukania pracy.",
+      "best_line": "Aplikacja czyta całą pocztę w skrzynce, więc nie trzymaj w niej prywatnych wiadomości.",
+      "make": "Utwórz adres Gmail",
+      "resume": "W Twoim CV jest {{address}}. Zaloguj się do tej skrzynki, aby wszędzie używać 1 adresu.",
+      "skip": "Pomiń ten krok",
+      "skip_line": "Wtedy wpisujesz kody logowania samodzielnie i ręcznie przenosisz każde zgłoszenie."
     }
   },
   "discover": {
@@ -1125,6 +1137,8 @@
     "instead": "Użyj jednak Google lub Microsoft",
     "at": "Ten adres jest w {{provider}}. Zaloguj się tam, a hasło aplikacji nie będzie potrzebne.",
     "by_password": "Użyj jednak hasła aplikacji",
+    "differs": "W Twoim CV jest {{address}}. Wpisz ten adres do CV albo zaloguj się do tamtej skrzynki.",
+    "differs_gmail": "W Twoim CV jest {{address}}. Wpisz ten adres do CV albo zaloguj się do tamtego konta Gmail.",
     "waiting": "Czekam na Google",
     "waiting_line": "Strona logowania Google otworzyła się w Twojej przeglądarce. Wybierz tam skrzynkę do szukania pracy i zezwól na czytanie poczty. Aplikacja nigdy nie wysyła poczty.",
     "goodbye": "Możesz zamknąć tę kartę i wrócić do Finds you jobs.",

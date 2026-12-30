@@ -17,12 +17,14 @@
     "continue_with": "Continua con {{name}}",
     "number": "Passo {{number}} di {{all}}",
     "here": "Sei qui",
+    "optional": "Facoltativo",
     "step": {
       "language": "Lingua e paese",
       "model": "Modello di IA",
       "resume": "Il tuo curriculum",
       "wanted": "Cosa cerchi",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Casella per la ricerca di lavoro"
     },
     "failed": "Questo passo non è finito",
     "needs_country": "Scegli il tuo paese per continuare.",
@@ -66,6 +68,16 @@
       "without": "Continua per ora senza Chrome",
       "failed": "Google Chrome non si è avviato",
       "reinstall": "Apri Chrome una volta tu stesso. Se non si apre nemmeno così, installalo di nuovo."
+    },
+    "mailbox": {
+      "before": "Codici di accesso, ricevute e risposte",
+      "line": "L'app inserisce per te i codici di accesso, conferma ogni candidatura dalla sua ricevuta e la sposta quando l'azienda risponde. Se salti questo passaggio, ogni candidatura resta “Non confermata” finché non la segni tu.",
+      "best": "La scelta migliore: un indirizzo nuovo solo per la ricerca di lavoro.",
+      "best_line": "L'app legge tutta la posta della casella, quindi tieni fuori quella personale.",
+      "make": "Crea un indirizzo Gmail",
+      "resume": "Il tuo CV riporta {{address}}. Accedi a quella casella, così usi 1 solo indirizzo ovunque.",
+      "skip": "Salta questo passaggio",
+      "skip_line": "Se lo salti, inserisci tu i codici di accesso e sposti ogni candidatura a mano."
     }
   },
   "discover": {
@@ -1123,6 +1135,8 @@
     "instead": "Usa invece Google o Microsoft",
     "at": "Questo indirizzo è di {{provider}}. Accedi lì e non ti serve una password per le app.",
     "by_password": "Usa invece una password per le app",
+    "differs": "Il tuo CV riporta {{address}}. Metti questo indirizzo nel CV, oppure accedi a quell'altra casella.",
+    "differs_gmail": "Il tuo CV riporta {{address}}. Metti questo indirizzo nel CV, oppure accedi a quel Gmail.",
     "waiting": "In attesa di Google",
     "waiting_line": "La pagina di accesso di Google si è aperta nel tuo browser. Scegli lì la casella della tua ricerca di lavoro e consenti la lettura della posta. L'app non invia mai email.",
     "goodbye": "Puoi chiudere questa scheda e tornare a Finds you jobs.",

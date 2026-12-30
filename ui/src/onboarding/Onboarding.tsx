@@ -1,5 +1,6 @@
 import { type ReactNode, useId, useState, useSyncExternalStore } from "react";
 import type { InstalledChrome, Language, Settings } from "../api/types";
+import type { ApplicantStore } from "../applicant/store";
 import { Casey } from "../Casey";
 import { computersCountry, countryName } from "../countries";
 import { count } from "../discover/words";
@@ -13,6 +14,7 @@ import { fixWords, Providers, whyNot } from "../settings/Providers";
 import { quiet } from "../settings/controls";
 import { CountrySelect, LanguageSelect } from "../settings/General";
 import { readsResume } from "../settings/cost";
+import type { MailboxStore } from "../settings/mail";
 import { type ModelsState, type ModelsStore, pickOf, readerOf, works } from "../settings/models";
 import { NotSaved } from "../settings/NotSaved";
 import type { Ready } from "../shell";
@@ -22,12 +24,14 @@ import { jobTypes, Wanted } from "../wanted/Wanted";
 import { Wordmark } from "../Wordmark";
 import { ChromeBody } from "./ChromeBody";
 import type { ChromeStore } from "./chrome";
+import { MailboxBody } from "./MailboxBody";
 import { ResumeBody, wayOn } from "./ResumeBody";
 import { type Going, isPast, type OnboardingStore, type OpenStep, steps } from "./store";
 
-type Stores = { onboarding: OnboardingStore; chrome: ChromeStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; usage: UsageStore };
+type Stores = { onboarding: OnboardingStore; chrome: ChromeStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; mailbox: MailboxStore; applicant: ApplicantStore; usage: UsageStore };
 type Props = Stores & { shell: Ready; going: Going };
 type Mark = "done" | "skipped" | "failed" | "todo" | "here" | "open" | "blocked";
+type Way = "on" | "around" | "skip";
 type Row = { step: OpenStep; mark: Mark; line?: string | undefined; /** The words of the button that opens the step again. */ words?: string };
 
 const marks: Readonly<Record<Mark, string>> = {
@@ -40,6 +44,12 @@ const marks: Readonly<Record<Mark, string>> = {
   blocked: "bg-warnSoft text-warnInk",
 };
 const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", failed: "font-semibold", todo: "text-ink3", here: "font-semibold", open: "", blocked: "" };
+
+const ways: Readonly<Record<Way, string>> = {
+  on: "min-h-10 bg-acc px-5 text-[14px] font-bold text-white",
+  around: "min-h-10 bg-panel px-[18px] text-[14px] font-semibold ring-1 ring-line",
+  skip: "min-h-[38px] bg-fill px-3.5 text-[13.5px] font-semibold text-ink2",
+};
 
 /** Tells if the user has been at the step of this mark. */
 function hasEnded(mark: Mark): boolean {
@@ -63,6 +73,10 @@ function Circle({ shell: { settings }, step, mark }: { shell: Ready; step: OpenS
   );
 }
 
+function Optional({ shell: { t } }: { shell: Ready }) {
+  return <span className="shrink-0 rounded-full bg-fill px-[7px] py-0.5 text-[11px] font-bold text-ink3">{t("onboarding.optional")}</span>;
+}
+
 type StepProps = Props & {
   step: OpenStep;
   go?: () => void;
@@ -74,25 +88,26 @@ type StepProps = Props & {
   other?: ReactNode;
   /** Why the step's last save failed. */
   failure?: ReactNode;
-  /** Tells if the step lacks what it needs, so that its button only goes on without it. */
-  isBlocked?: boolean;
+  /** Where the button leads: `on` with what the step needs, `around` a step that lacks it, or past one the user may `skip`. */
+  way?: Way;
   /** Goes back to the user's own step. The step has no "Cancel" while it holds something of its own to save or drop. */
   cancel?: (() => void) | undefined;
   children: ReactNode;
 };
 
 /** The step the card has open: its body, which alone scrolls, and the way on, which stays in sight. */
-function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, other, failure, isBlocked = false, cancel, children }: StepProps) {
+function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, other, failure, way = "on", cancel, children }: StepProps) {
   const { t, settings } = shell;
   const id = useId();
   const number = (value: number): string => count(settings.language, value);
   return (
     <section aria-labelledby={id} className="flex min-h-0 flex-col">
       <div className="flex items-center gap-3 ps-[18px] pe-4 pt-4 pb-2">
-        <Circle shell={shell} step={step} mark={isBlocked ? "blocked" : "open"} />
+        <Circle shell={shell} step={step} mark={way === "around" ? "blocked" : "open"} />
         <h2 ref={show} id={id} tabIndex={-1} className="text-[17px] font-extrabold outline-none">
           {t(`onboarding.step.${step}`)}
         </h2>
+        {step === "mailbox" && <Optional shell={shell} />}
         <span className="ms-auto shrink-0 text-[12.5px] text-mute">
           {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(steps.length) })}
         </span>
@@ -106,7 +121,7 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
             type="button"
             disabled={disabled || going.saving}
             onClick={go ?? (() => onboarding.complete(step))}
-            className={`min-h-10 shrink-0 rounded-[10px] text-[14px] disabled:opacity-50 ${isBlocked ? "bg-panel px-[18px] font-semibold ring-1 ring-line" : "bg-acc px-5 font-bold text-white"}`}
+            className={`shrink-0 rounded-[10px] disabled:opacity-50 ${ways[way]}`}
           >
             {words ?? t("onboarding.continue")}
           </button>
@@ -133,6 +148,7 @@ function ClosedStep({ shell, onboarding, resume, going, row: { step, mark, line,
     <div className="flex min-h-[46px] items-center gap-3 ps-[18px] pe-3.5">
       <Circle shell={shell} step={step} mark={mark} />
       <span className={`shrink-0 text-[14px] ${names[mark]}`}>{name}</span>
+      {step === "mailbox" && <Optional shell={shell} />}
       <span className="min-w-0 flex-1 truncate text-[13px] text-mute">{line}</span>
       {hasEnded(mark) && (
         <button
@@ -286,7 +302,7 @@ function ChromeStep(props: Props) {
     <OpenedStep
       {...props}
       step="chrome"
-      isBlocked={isBlocked}
+      way={isBlocked ? "around" : "on"}
       disabled={answer === undefined}
       words={isBlocked ? t("onboarding.chrome.without") : undefined}
       before={isAsking ? t("models.plan.looking") : undefined}
@@ -294,6 +310,35 @@ function ChromeStep(props: Props) {
       failure={unopened && <Failure t={t} title={t("applications.mail.link_unopened")} error={unopened.error} />}
     >
       <ChromeBody shell={shell} store={chrome} answer={answer} />
+    </OpenedStep>
+  );
+}
+
+function MailboxStep(props: Props) {
+  const { shell, onboarding, mailbox, applicant } = props;
+  const { t } = shell;
+  const state = useSyncExternalStore(mailbox.subscribe, mailbox.read);
+  const known = useSyncExternalStore(applicant.subscribe, applicant.read);
+  const { form, failed, status } = state.phase === "kept" ? state : {};
+  const isConnected = status !== undefined && status.mailbox !== null;
+
+  function goOn(): void {
+    if (form?.phase === "waiting") mailbox.cancelSignIn();
+    onboarding.complete("mailbox");
+  }
+
+  return (
+    <OpenedStep
+      {...props}
+      step="mailbox"
+      way={isConnected ? "on" : "skip"}
+      disabled={form?.phase === "connecting"}
+      words={isConnected ? undefined : t("onboarding.mailbox.skip")}
+      before={isConnected ? undefined : t("onboarding.mailbox.skip_line")}
+      go={goOn}
+      failure={failed && <Failure t={t} title={t("models.failed")} error={failed.error} />}
+    >
+      <MailboxBody shell={shell} store={mailbox} state={state} resumeAddress={known.phase === "known" ? known.applicant.from_resume.email : undefined} />
     </OpenedStep>
   );
 }
@@ -310,6 +355,8 @@ function body(props: Props): ReactNode {
       return <WantedStep {...props} />;
     case "chrome":
       return <ChromeStep {...props} />;
+    case "mailbox":
+      return <MailboxStep {...props} />;
   }
 }
 
@@ -361,8 +408,9 @@ function rowsOf({ shell, going: { step: at } }: Props, models: ModelsState, resu
     resume: fileKinds(settings.language),
     wanted: t("onboarding.wanted_line"),
     chrome: undefined,
+    mailbox: t("onboarding.mailbox.before"),
   };
-  const done: Readonly<Record<Exclude<OpenStep, "model">, string | undefined>> = {
+  const done: Readonly<Record<Exclude<OpenStep, "model" | "mailbox">, string | undefined>> = {
     language: languageLine(settings),
     resume: resumeLine(t, resume),
     wanted: wantedLine(t, settings.language, wanted),
@@ -370,7 +418,7 @@ function rowsOf({ shell, going: { step: at } }: Props, models: ModelsState, resu
   };
   return steps.map((step): Row => {
     if (step === at) return { step, mark: "here", line: t("onboarding.here") };
-    if (!isPast(step, at) && !(step === "chrome" && chrome)) return { step, mark: "todo", line: todo[step] };
+    if (step === "mailbox" || (!isPast(step, at) && !(step === "chrome" && chrome))) return { step, mark: "todo", line: todo[step] };
     return step === "model" ? modelRow(t, settings.language, models) : { step, mark: "done", line: done[step] };
   });
 }
