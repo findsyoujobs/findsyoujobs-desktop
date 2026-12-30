@@ -104,8 +104,11 @@ pub struct JobList {
     pub older: u32,
     /// How many jobs of this tab match the search and are not in the list, because of the filters.
     pub hidden: u32,
-    /// How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.
+    /// How many jobs of this tab, on every page, have an unclear place, also when the query leaves them out. They come
+    /// after the sure ones.
     pub unclear: u32,
+    /// How many of the unclear ones have a posting that the app has not read yet.
+    pub unclear_unread: u32,
     /// The ids of the jobs in sight in this tab, on every page, that need a score, in the order of the list.
     pub to_score: Vec<String>,
     /// What a score of 1 of them costs at most, or null until the app has a resume and a model.
@@ -365,6 +368,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
         older: counts.older,
         hidden: counts.hidden,
         unclear: counts.unclear,
+        unclear_unread: counts.unclear_unread,
         to_score: counts.to_score,
         price,
         gave_up: counts.gave_up,

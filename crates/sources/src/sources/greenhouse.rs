@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
 
-use crate::board::{Address, Page, Source, jobs, json, path, whole};
+use crate::board::{Address, PERHAPS_MORE, Page, Source, jobs, json, path, whole};
 use crate::http::{Reply, SourceError};
 use crate::place::names_a_place;
 use crate::posting::{JobType, Posting, Workplace};
@@ -116,15 +116,16 @@ fn posting(job: Job) -> Posting {
     }
 }
 
-/// The location, or the names of the job's offices beside a location such as "Hybrid" that names no place.
+/// The location, or the names of the job's offices beside a location such as "Hybrid" that names no place. The text of
+/// such a job can name more places than its offices.
 fn with_offices(location: String, offices: Vec<Place>) -> String {
     let offices = offices.into_iter().filter_map(|office| office.name);
     let offices: Vec<String> = offices.filter(|name| names_a_place(name)).collect();
     let offices = offices.join("; ");
     match (names_a_place(&location), offices.is_empty()) {
         (true, _) | (_, true) => location,
-        _ if location.is_empty() => offices,
-        _ => format!("{location} ({offices})"),
+        _ if location.is_empty() => format!("{offices}; {PERHAPS_MORE}"),
+        _ => format!("{location} ({offices}; {PERHAPS_MORE})"),
     }
 }
 

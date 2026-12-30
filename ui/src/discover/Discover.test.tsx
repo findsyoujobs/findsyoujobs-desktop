@@ -61,7 +61,7 @@ const rows = [
 function list(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
   const older = jobs.filter((job) => job.is_older).length;
   const unclear = jobs.filter((job) => job.is_place_unclear).length;
-  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0, left_out: 0 }, older, hidden: 0, unclear, to_score: [], price: key8, gave_up: 0, gave_up_by: null, unfiltered: jobs.length, jobs, ...more };
+  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0, left_out: 0 }, older, hidden: 0, unclear, unclear_unread: 0, to_score: [], price: key8, gave_up: 0, gave_up_by: null, unfiltered: jobs.length, jobs, ...more };
 }
 
 function job(more: Partial<Job> = {}): Job {
@@ -368,28 +368,51 @@ test("the list counts the jobs its filters hide, and 1 press shows them and keep
 test("R5.37: a job with an unclear place says so, the list counts them, and Filters or 1 press hides them", async () => {
   const core = full();
   const unclear = row("2", "Backend Engineer", { is_place_unclear: true });
-  core.answers.set("jobs.list", list([rows[0] as JobRow, unclear], { unclear: 1361 }));
+  const counts = { all: 4111, new: 1366, closed: 0, trashed: 0, left_out: 0 };
+  core.answers.set("jobs.list", list([rows[0] as JobRow, unclear], { unclear: 1361, unclear_unread: 1178, counts }));
   const { user } = await launch(core);
   expect(jobButton("Backend Engineer").textContent).toContain("Place unclear");
   expect(jobButton("AI Engineer").textContent).not.toContain("Place unclear");
-  expect(screen.getByText("Jobs with an unclear place: 1,361")).toBeTruthy();
+  const unread = "Of these, the app has not read yet: 1,178";
+  expect(screen.getByText(`Jobs: 2,750, and 1,361 with an unclear place · ${unread}`)).toBeTruthy();
   expect(await violations()).toEqual([]);
 
-  core.answers.set("jobs.list", list(rows.slice(0, 1), { hidden: 1361 }));
-  await user.click(press("Jobs with an unclear place: 1,361 Hide them"));
+  let answer = (): void => undefined;
+  core.holds.set("jobs.list", new Promise((resolve) => (answer = resolve)));
+  await user.click(screen.getByRole("button", { name: /^New/ }));
+  expect(screen.getByRole("button", { name: /^New/ }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText(`Jobs: 2,750, and 1,361 with an unclear place · ${unread}`), "the list is still the one of All").toBeTruthy();
+  answer();
+  await screen.findByText(`Jobs: 5, and 1,361 with an unclear place · ${unread}`);
+
+  core.answers.set("jobs.list", list(rows.slice(0, 1), { hidden: 1361, unclear: 1361, unclear_unread: 1178 }));
+  await user.click(press(`Jobs: 5, and 1,361 with an unclear place · ${unread} Hide them`));
   await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer"]));
   expect(sent(core, "jobs.list").at(-1)).toMatchObject({ hide_unclear_places: true });
-  expect(screen.queryByText(/^Jobs with an unclear place/)).toBeNull();
+  expect(screen.queryByText(/with an unclear place/)).toBeNull();
   expect(screen.getByText("Jobs your filters hide: 1,361")).toBeTruthy();
   expect(press("Remove filter: No unclear places")).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
-  const show = within(screen.getByRole("dialog", { name: "Filters" })).getByRole("switch", { name: "Show jobs with an unclear place" });
+  const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  expect(filters.getByText(`Jobs with an unclear place: 1,361 · ${unread}`), "the filter says what it hides").toBeTruthy();
+  const show = filters.getByRole("switch", { name: "Show jobs with an unclear place" });
   expect(show).toHaveProperty("checked", false);
   expect(await violations()).toEqual([]);
   await user.click(show);
   await vi.waitFor(() => expect(sent(core, "jobs.list").at(-1)).toMatchObject({ hide_unclear_places: false }));
   expect(show).toHaveProperty("checked", true);
+});
+
+test("R5.37: a list with no sure job never says that it has 0 jobs", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list([row("2", "Backend Engineer", { is_place_unclear: true })], { counts: { all: 506, new: 0, closed: 0, trashed: 0, left_out: 0 }, unclear: 506 }));
+  const { user } = await launch(core);
+  expect(press("Jobs with an unclear place: 506 Hide them")).toBeTruthy();
+  expect(screen.queryByText(/Jobs: 0/)).toBeNull();
+  expect(screen.queryByText(/has not read yet/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  expect(within(screen.getByRole("dialog", { name: "Filters" })).getByText("Jobs with an unclear place: 506")).toBeTruthy();
 });
 
 test("R5.33: a search, a tab, a filter and the order each ask the core, and the list is what it answers", async () => {
@@ -412,6 +435,7 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   const filters = within(screen.getByRole("dialog", { name: "Filters" }));
   expect(filters.getAllByRole("button", { name: "Any", pressed: true })).toHaveLength(2);
+  expect(filters.queryByText(/^Jobs with an unclear place/), "the core counts no such job").toBeNull();
   await user.click(filters.getByRole("button", { name: "30 days" }));
   await vi.waitFor(() => expect(last()).toMatchObject({ posted_within_days: 30 }));
   await user.click(press("Remove filter: Posted within: 30 days"));
@@ -564,10 +588,14 @@ test("R5.10: a left-out job says what it misses, gets its text from the board, a
 test("R5.10: a posting that is gone says so, asks again only when the user does, and says nothing on another job", async () => {
   const { core, user } = await launchLeftOut();
   core.refusals.set("jobs.read", { code: "posting_closed", detail: "gone" });
+  const row3 = { misses: "place", text_error: "posting_closed" } as const;
+  core.answers.set("jobs.list", list([row("3", "Data Engineer", row3)]));
   await user.click(jobButton("Data Engineer"));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("The app did not read the posting");
   expect(alert.textContent).toContain("The job board closed this posting.");
+  await vi.waitFor(() => expect(jobButton("Data Engineer").textContent).toContain("Posting did not load"));
+  expect(screen.getByText("From Greenhouse"), "the app has not read it").toBeTruthy();
   expect(screen.queryByText(/is reading the posting/)).toBeNull();
   await moved("succeeded");
   expect(sent(core, "jobs.read")).toHaveLength(1);

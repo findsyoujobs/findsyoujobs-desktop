@@ -1857,9 +1857,14 @@ export interface JobList {
    */
   to_score: string[];
   /**
-   * How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.
+   * How many jobs of this tab, on every page, have an unclear place, also when the query leaves them out. They come
+   * after the sure ones.
    */
   unclear: number;
+  /**
+   * How many of the unclear ones have a posting that the app has not read yet.
+   */
+  unclear_unread: number;
   /**
    * Every open job outside the trash that has no application and fits the user's search, before any filter.
    */
@@ -3515,7 +3520,7 @@ export function readJobInput(value: unknown, at: string, fail: Fail): JobInput {
 }
 
 export function readJobList(value: unknown, at: string, fail: Fail): JobList {
-  const fields = readFields(value, at, fail, ["counts", "gave_up", "gave_up_by", "hidden", "jobs", "older", "price", "to_score", "unclear", "unfiltered"]);
+  const fields = readFields(value, at, fail, ["counts", "gave_up", "gave_up_by", "hidden", "jobs", "older", "price", "to_score", "unclear", "unclear_unread", "unfiltered"]);
   return {
     "counts": readTabCounts(fields["counts"], child(at, "counts"), fail),
     "gave_up": readInteger(fields["gave_up"], child(at, "gave_up"), fail, 0, 4294967295),
@@ -3526,6 +3531,7 @@ export function readJobList(value: unknown, at: string, fail: Fail): JobList {
     "price": (fields["price"] === null ? null : readCallPrice(fields["price"], child(at, "price"), fail)),
     "to_score": readList(fields["to_score"], child(at, "to_score"), fail, (item, at) => readString(item, at, fail)),
     "unclear": readInteger(fields["unclear"], child(at, "unclear"), fail, 0, 4294967295),
+    "unclear_unread": readInteger(fields["unclear_unread"], child(at, "unclear_unread"), fail, 0, 4294967295),
     "unfiltered": readInteger(fields["unfiltered"], child(at, "unfiltered"), fail, 0, 4294967295),
   };
 }

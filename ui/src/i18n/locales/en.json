@@ -93,7 +93,9 @@
     "hidden": "Jobs your filters hide: {{number}}",
     "show_hidden": "Show them",
     "unclear": {
-      "number": "Jobs with an unclear place: {{number}}",
+      "number": "Jobs: {{clear}}, and {{number}} with an unclear place",
+      "only": "Jobs with an unclear place: {{number}}",
+      "unread": "Of these, the app has not read yet: {{number}}",
       "hide": "Hide them",
       "show": "Show jobs with an unclear place",
       "none": "No unclear places",
