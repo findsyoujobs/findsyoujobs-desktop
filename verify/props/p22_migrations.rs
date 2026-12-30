@@ -32,6 +32,31 @@ const LATER: [&str; 4] = [
 /// rows to them.
 const SHIPPED: [&str; 3] = ["kind_lanes", "llm_routes", "sources"];
 
+/// The columns whose value a later migration moved into another column of the same table, and how to
+/// read the old value there.
+const MOVED: [(&str, &str, &str); 4] = [
+    (
+        "mail_folders",
+        "uid_validity",
+        "CAST(substr(cursor, 1, instr(cursor, ':') - 1) AS INTEGER)",
+    ),
+    (
+        "mail_folders",
+        "last_uid",
+        "CAST(substr(cursor, instr(cursor, ':') + 1) AS INTEGER)",
+    ),
+    (
+        "mails",
+        "uid_validity",
+        "CAST(substr(server_id, 1, instr(server_id, ':') - 1) AS INTEGER)",
+    ),
+    (
+        "mails",
+        "uid",
+        "CAST(substr(server_id, instr(server_id, ':') + 1) AS INTEGER)",
+    ),
+];
+
 type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
 type Rows = BTreeMap<String, Vec<Vec<Value>>>;
 
@@ -80,10 +105,23 @@ fn tables(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
     .collect()
 }
 
+fn reads(db: &Connection, table: &str, column: &str) -> rusqlite::Result<String> {
+    let moved = MOVED.iter().find(|one| (one.0, one.1) == (table, column));
+    Ok(match moved {
+        Some((_, _, now)) if !db.column_exists(None, table, column)? => (*now).to_owned(),
+        _ => column.to_owned(),
+    })
+}
+
 fn rows(db: &Connection, tables: &[(String, String)]) -> rusqlite::Result<Rows> {
     tables
         .iter()
         .map(|(table, columns)| {
+            let columns = columns
+                .split(',')
+                .map(|column| reads(db, table, column))
+                .collect::<rusqlite::Result<Vec<_>>>()?
+                .join(", ");
             let mut select =
                 db.prepare(&format!("SELECT {columns} FROM {table} ORDER BY {columns}"))?;
             let width = select.column_count();
@@ -109,6 +147,17 @@ fn fill(db: &Connection, drawn: &Drawn) -> rusqlite::Result<()> {
         )?;
         for (id, body, _, _) in &drawn.notes {
             insert.execute((id, body))?;
+        }
+    }
+    if db.column_exists(None, "mails", "uid")? {
+        let mut folder = db.prepare("INSERT INTO mail_folders VALUES (?1, ?2, ?3)")?;
+        let mut mail = db.prepare(
+            "INSERT INTO mails (id, folder, uid_validity, uid, sender, sender_name, subject, received_at, kind, sorted_by)
+            VALUES (?1, ?1, ?2, ?3, '', '', ?4, ?2, 'unknown', 'rule')",
+        )?;
+        for (id, body, _, _) in &drawn.notes {
+            folder.execute((id.to_string(), id, !id))?;
+            mail.execute((id.to_string(), id, !id, body))?;
         }
     }
     if db.table_exists(None, "notes")? {

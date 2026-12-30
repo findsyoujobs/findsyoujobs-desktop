@@ -30,7 +30,7 @@ pub(super) async fn end_hang(page: &Page, chrome: &Running, clock: &Clock) {
     };
     if !ended.await && chrome.client.is_open() {
         eprintln!("Chrome or a page in it hangs, so the app kills Chrome");
-        chrome.kill();
+        chrome.kill().await;
     }
 }
 
