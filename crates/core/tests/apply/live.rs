@@ -2,12 +2,10 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use findsyoujobs_core::browser::Frame;
+use findsyoujobs_core::browser::{Frame, Jar};
 use findsyoujobs_core::event::Event;
-use findsyoujobs_fake_llm::Reply;
+use findsyoujobs_fake_llm::{FakeLlm, Reply};
 use serde_json::{Value, json};
-use tokio::io::AsyncWriteExt;
-use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 use tokio::sync::watch::Receiver;
 
@@ -108,18 +106,50 @@ async fn the_page_of_a_running_form_is_live_until_the_run_ends() -> Outcome {
 #[tokio::test]
 async fn a_page_is_live_once_the_posting_is_there() -> Outcome {
     let app = App::ready().await?;
-    let slow = TcpListener::bind("127.0.0.1:0").await?;
+    let slow = FakeLlm::start().await?;
+    let (reply, asked, go_on) = Reply::nothing().hold();
+    let form = app.ats.posting("captured-prodigal", "open");
+    slow.script(reply.head(302, &[("location", &form)]));
     let id = app
-        .application_at(format!("http://{}/posting", slow.local_addr()?))
+        .application_at(format!("{}/posting", slow.url()))
         .await?;
     app.call("apply.start", json!({ "id": id })).await?;
-    let (mut asks, _) = soon(&app.seam, async { Ok(slow.accept().await?) }).await??;
+    soon(&app.seam, async { Ok(asked.await?) }).await??;
     let listed = app.call("browser.pages", json!({})).await?;
     assert_eq!(listed["pages"], json!([]), "a blank tab is live");
-    let form = app.ats.posting("captured-prodigal", "open");
-    let there = format!("HTTP/1.1 302 Found\r\nlocation: {form}\r\ncontent-length: 0\r\n\r\n");
-    asks.write_all(there.as_bytes()).await?;
+    go_on.send(()).map_err(|()| "Chrome left")?;
     pages(&app, 1).await?;
     cancel(&app, &id).await?;
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn a_view_follows_its_run_into_another_tab() -> Outcome {
+    let app = App::ready().await?;
+    let first = app.ctx.browser.open(Jar::Profile).await?;
+    let second = app.ctx.browser.open(Jar::Profile).await?;
+    let run = app.ctx.live.watch("an application".into(), first.page());
+    let live = pages(&app, 1).await?;
+    let mut frames = app.dispatcher.frames();
+    let view = json!({ "page": live[0]["id"], "width": 676, "height": 500 });
+    app.call("browser.show", view).await?;
+    next(&app, &mut frames).await?;
+
+    run.moved_to(second.page()).await;
+    let moved = next(&app, &mut frames).await?;
+    assert_eq!(live[0]["id"], moved.page);
+    let paint = "document.documentElement.style.background = 'black'";
+    second.page().read(paint).await?;
+    let painted = async {
+        let is_painted =
+            |frame: &Option<Frame>| frame.as_ref().is_some_and(|frame| frame.jpeg != moved.jpeg);
+        Ok(frames.wait_for(is_painted).await.map(drop)?)
+    };
+    soon(&app.seam, painted).await??;
+
+    drop(run);
+    assert!(pages(&app, 0).await?.is_empty());
+    first.close().await?;
+    second.close().await?;
     app.close_chrome().await
 }
