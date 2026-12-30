@@ -175,7 +175,7 @@ pub fn start<R: Runtime>(
                 eprintln!("the store did not close: {error}");
             }
             tauri::async_runtime::block_on(async {
-                tokio::join!(tools.quit(&clock), browser.quit())
+                tokio::join!(tools.quit(&clock), browser.close())
             });
         }
         _ => {}
