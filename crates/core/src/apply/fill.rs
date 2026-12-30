@@ -12,7 +12,7 @@ use super::ask::{self, Material};
 use super::form::{Choice, Control, FieldKey, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
 use super::words::Said;
-use crate::browser::{BrowserError, PageError};
+use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
@@ -84,8 +84,13 @@ pub(super) struct Filler {
     pub sheet: Arc<Sheet>,
     pub me: Me,
     pub material: Material,
+    live: Watched,
     page: u32,
     plan: HashMap<FieldKey, Planned>,
+    /// How many answers the pages before this one hold.
+    filled_before: usize,
+    /// How many fields of the page the app saw and has not decided on.
+    undecided: usize,
     wrong: HashMap<FieldKey, Wrong>,
     /// The place of each field on the page, in the order they came up.
     places: HashMap<FieldKey, u32>,
@@ -141,6 +146,7 @@ impl Filler {
         sheet: Arc<Sheet>,
         me: Me,
         material: Material,
+        live: Watched,
     ) -> Self {
         Self {
             run,
@@ -150,8 +156,11 @@ impl Filler {
             sheet,
             me,
             material,
+            live,
             page: 1,
             plan: HashMap::new(),
+            filled_before: 0,
+            undecided: 0,
             wrong: HashMap::new(),
             places: HashMap::new(),
             first: HashMap::new(),
@@ -162,10 +171,25 @@ impl Filler {
     /// Goes on to the next page of the form.
     pub fn turn(&mut self) {
         self.page += 1;
+        self.filled_before += self.count(AnswerState::Filled);
         self.plan.clear();
         self.wrong.clear();
         self.places.clear();
         self.first.clear();
+    }
+
+    fn count(&self, state: AnswerState) -> usize {
+        let planned = self.plan.values();
+        planned.filter(|planned| planned.state == state).count()
+    }
+
+    /// Tells the live view how far the form is.
+    fn tell(&self) {
+        let number = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
+        self.live.answered(Answers {
+            filled: number(self.filled_before + self.count(AnswerState::Filled)),
+            left: number(self.undecided + self.count(AnswerState::Planned)),
+        });
     }
 
     /// Answers every field of the page, the ones that an answer brings up too, and reads each back.
@@ -182,6 +206,8 @@ impl Filler {
                 first.or_insert_with(|| spot.field.value.clone());
             }
             let mut new: Vec<Spot> = spots.into_iter().filter(|spot| self.is_new(spot)).collect();
+            self.undecided = new.len();
+            self.tell();
             for first in [Control::File, Control::Checkbox] {
                 if new.iter().any(|spot| spot.field.control == first) {
                     new.retain(|spot| spot.field.control == first);
@@ -283,6 +309,8 @@ impl Filler {
         if !unknown.is_empty() {
             return Err(self.ask_candidate(unknown).await?);
         }
+        self.undecided -= keys.len();
+        self.tell();
         self.write().await?;
         for key in keys {
             self.put(&key).await?;
@@ -433,6 +461,7 @@ impl Filler {
             planned.state = state;
             planned.fill = held.or(planned.fill.take());
         }
+        self.tell();
     }
 
     /// Gives what the field took, or `None` when it has no option for the answer.

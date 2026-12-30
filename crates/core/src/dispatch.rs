@@ -313,7 +313,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "browser.pages",
-        description: "The pages that runs work on now, each with its application and its address",
+        description: "The pages that runs work on now, each with its application, its address and how far its form is",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,

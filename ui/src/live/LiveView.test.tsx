@@ -13,7 +13,7 @@ import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
 const going = { operation_id: "op-1", state: "running", waits_for: null } as const;
-const page: LivePage = { id: 7, application_id: id };
+const page: LivePage = { id: 7, application_id: id, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 } };
 
 async function launch(...pages: LivePage[]) {
   const made = application(id, "Tideline", "queued");

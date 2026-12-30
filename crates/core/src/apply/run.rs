@@ -267,7 +267,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         ),
     };
     let ids = (run_id.to_owned(), application);
-    through(Filler::new(run, ids, folder, sheet, me, material)).await
+    through(Filler::new(run, ids, folder, sheet, me, material, live)).await
 }
 
 /// What stops the app on a page, whatever fields it has.
