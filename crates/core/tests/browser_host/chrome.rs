@@ -51,6 +51,31 @@ async fn a_chrome_that_does_not_start_is_named_with_its_last_words() -> Outcome 
 }
 
 #[tokio::test]
+async fn a_quit_waits_for_no_chrome_that_hangs_at_its_start() -> Outcome {
+    let data = TempDir::new()?;
+    let hangs = data.path().join("hangs");
+    fs::write(&hangs, "#!/bin/sh\nexec sleep 60\n")?;
+    fs::set_permissions(&hangs, fs::Permissions::from_mode(0o755))?;
+    let (clock, hands) = Clock::seam(0, 0);
+    let host = Host::new(vec![hangs], data.path(), Arc::new(clock));
+    let seconds = async {
+        loop {
+            hands.run(Duration::from_secs(1));
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::select! {
+        biased;
+        started = host.open(Jar::Profile) => {
+            let end = started.err().map(|error| error.to_string());
+            Err(format!("the start ended before the quit: {end:?}").into())
+        }
+        () = host.quit() => Ok(()),
+        () = seconds => Ok(()),
+    }
+}
+
+#[tokio::test]
 async fn a_profile_another_chrome_uses_is_named() -> Outcome {
     let rig = Rig::start().await?;
     let _tab = rig.at(Jar::Profile, "blur.html").await?;

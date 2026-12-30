@@ -68,6 +68,9 @@ impl Deadline {
     /// An answer of Chrome itself, and the end of a tab or of Chrome. A stuck tab took 0.5 s.
     pub const BROWSER_END: Self = Self(Duration::from_secs(1));
 
+    /// How long a quit of the app waits for Chrome, which can be at its start. A start took 0.7 s at most.
+    pub const BROWSER_QUIT: Self = Self(Duration::from_secs(3));
+
     /// A form's own work on what it got, such as reading a resume. Lever's took 4 s.
     pub const FORM_BUSY: Self = Self(Duration::from_secs(30));
 

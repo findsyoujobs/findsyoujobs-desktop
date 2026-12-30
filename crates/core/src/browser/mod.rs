@@ -20,7 +20,7 @@ pub use error::BrowserError;
 pub use installed::{BrowserStatus, InstalledChrome, status};
 pub use tab::Tab;
 
-use crate::clock::{Clock, Deadline};
+use crate::clock::{Clock, Deadline, TimedOut};
 use chrome::Profile;
 use tokio::sync::Mutex;
 
@@ -82,5 +82,17 @@ impl Host {
     /// Closes every Chrome, and returns once each is gone. The next use starts it again.
     pub async fn close(&self) {
         tokio::join!(self.sites.close(), self.printer.close());
+    }
+
+    /// Closes every Chrome when the app quits, so the next start finds its profiles free. A Chrome that
+    /// hangs at its own start ends once the app is gone, because its pipe ends then.
+    pub async fn quit(&self) {
+        if let Err(TimedOut) = self
+            .clock
+            .within(Deadline::BROWSER_QUIT, self.close())
+            .await
+        {
+            eprintln!("Chrome did not close before the app quit");
+        }
     }
 }

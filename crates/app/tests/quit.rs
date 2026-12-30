@@ -22,10 +22,12 @@ use std::time::{Duration, Instant};
 use std::{env, fs, io, process, thread};
 
 use findsyoujobs::CORE_EVENT;
+use findsyoujobs_core::dispatch::Dispatcher;
 #[cfg(unix)]
 use findsyoujobs_core::llm::Tools;
 use findsyoujobs_store::{FILE_NAME, Store};
 use real_window::{Helper, Screen, keep_out_of_the_dock, unseen_context};
+use serde_json::json;
 use tauri::async_runtime::block_on;
 use tauri::plugin::{self, TauriPlugin};
 use tauri::{AppHandle, Builder, Listener, Manager, RunEvent, Wry};
@@ -34,6 +36,8 @@ use tempfile::TempDir;
 type Outcome = Result<(), Box<dyn Error>>;
 
 const FOLDER: &str = "FINDSYOUJOBS_QUIT_TEST_FOLDER";
+/// The child of this variable starts Chrome before it is ready.
+const CHROME: &str = "FINDSYOUJOBS_QUIT_TEST_CHROME";
 const READY: &str = "the window is ready";
 const WAIT: Duration = Duration::from_secs(5);
 /// macOS checks each new program before its first instruction. On a busy Mac that took over 5 s for the
@@ -92,6 +96,14 @@ fn closer() -> TauriPlugin<Wry> {
 
 fn close_when_told(app: &AppHandle, ended: &mpsc::Receiver<()>) -> Outcome {
     arrived(ended, WAIT).map_err(|error| format!("the queued operation did not end: {error}"))?;
+    if env::var_os(CHROME).is_some() {
+        let core = app.state::<Dispatcher>();
+        let status = block_on(core.dispatch("browser.status", json!({})));
+        let status = status.map_err(|error| error.to_string())?;
+        if status["chrome"].is_null() {
+            return Err("this computer has no Google Chrome".into());
+        }
+    }
     println!("{READY}");
     if io::stdin().read_line(&mut String::new())? > 0 {
         let window = app.get_webview_window("main").ok_or("no main window")?;
@@ -142,6 +154,10 @@ fn every_quit_path_leaves_only_the_main_file_and_no_app_starts_before_it_recover
                 path.replace(' ', "_")
             );
             results.push((name, ends_the_tool(*quit, &screen)));
+        }
+        for (path, quit) in paths {
+            let name = format!("r9_9_chrome_is_gone_after_{}", path.replace(' ', "_"));
+            results.push((name, ends_chrome(*quit, &screen)));
         }
     }
     let name = "r2_40_an_app_that_can_not_recover_ends_with_the_store_s_error";
@@ -304,6 +320,32 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
         return Err("the next start leaves the folder of the call".into());
     }
     Ok(store.close()?)
+}
+
+/// Chrome holds the lock of its profile for as long as it runs, and it removes the lock as it ends. The
+/// next start needs that profile.
+#[cfg(unix)]
+fn ends_chrome(quit: Quit, screen: &Screen) -> Outcome {
+    let home = TempDir::new()?;
+    let folder = home.path().join("findsyoujobs");
+    leave_operations(&folder)?;
+    let mut app = once_ready(the_app_on(&folder, screen)?.env(CHROME, "1").spawn()?)?;
+    let lock = folder.join("chrome-pdf").join("SingletonLock");
+    if fs::symlink_metadata(&lock).is_err() {
+        return Err("Chrome runs with no lock on its profile, so its end proves nothing".into());
+    }
+
+    quit(&mut app)?;
+
+    let status = ended(app)?;
+    if !status.success() {
+        return Err(format!("the app ended {status}").into());
+    }
+    match fs::symlink_metadata(&lock) {
+        Ok(_) => Err("the app ended, and its Chrome still runs".into()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
 }
 
 #[cfg(unix)]
