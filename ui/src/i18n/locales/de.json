@@ -14,7 +14,6 @@
     "ready_skipped": "{{done}} von {{all}} fertig, {{skipped}} übersprungen.",
     "saved": "Jeder fertige Schritt ist gespeichert",
     "continue": "Weiter",
-    "find_jobs": "Jobs finden",
     "continue_with": "Weiter mit {{name}}",
     "number": "Schritt {{number}} von {{all}}",
     "here": "Du bist hier",
@@ -22,7 +21,8 @@
       "language": "Sprache und Land",
       "model": "KI-Modell",
       "resume": "Dein Lebenslauf",
-      "wanted": "Was du suchst"
+      "wanted": "Was du suchst",
+      "chrome": "Google Chrome"
     },
     "failed": "Dieser Schritt wurde nicht abgeschlossen",
     "needs_country": "Wähle dein Land, um weiterzumachen.",
@@ -37,7 +37,34 @@
     "save_or_leave": "„Speichern“ sichert ihn, und ein Wechsel zu einem anderen Schritt auch.",
     "then_reads": "Nach dem Speichern liest {{model}} deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen.",
     "skipped_model": "Übersprungen · Jobs bekommen keine Bewertung",
-    "wanted_line": "Jobtitel, Orte, Gehalt und Jobarten"
+    "wanted_line": "Jobtitel, Orte, Gehalt und Jobarten",
+    "titles_one": "{{number}} Jobtitel",
+    "titles_other": "{{number}} Jobtitel",
+    "places_one": "{{number}} Ort",
+    "places_other": "{{number}} Orte",
+    "any_place": "jeder Ort",
+    "all_types": "alle Jobarten",
+    "chrome": {
+      "found": {
+        "macos": "Auf diesem Mac gefunden · Version {{version}}",
+        "windows": "Auf diesem PC gefunden · Version {{version}}",
+        "linux": "Auf diesem Computer gefunden · Version {{version}}"
+      },
+      "at_start": "beim Start der App gefunden",
+      "profile": "Chrome läuft im Hintergrund mit einem eigenen Profil. Deine eigenen Fenster, Tabs und Anmeldungen bleiben, wie sie sind.",
+      "missing": {
+        "macos": "Google Chrome ist nicht auf diesem Mac.",
+        "windows": "Google Chrome ist nicht auf diesem PC.",
+        "linux": "Google Chrome ist nicht auf diesem Computer."
+      },
+      "install": "Installiere Chrome, dann prüft sich dieser Schritt selbst. Andere Browser funktionieren noch nicht.",
+      "download": "Chrome herunterladen",
+      "check": "Erneut prüfen",
+      "waits": "Bewerbungen starten, sobald Chrome gefunden ist.",
+      "without": "Vorerst ohne Chrome weiter",
+      "failed": "Google Chrome ist nicht gestartet",
+      "reinstall": "Öffne Chrome einmal selbst. Wenn es sich auch dann nicht öffnet, installiere es neu."
+    }
   },
   "discover": {
     "jobs": "Gefundene Jobs",

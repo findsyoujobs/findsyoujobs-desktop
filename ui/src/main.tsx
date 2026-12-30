@@ -4,6 +4,7 @@ import { App } from "./App";
 import { startApplicant } from "./applicant/store";
 import { startApplications } from "./applications/tracker";
 import { startDiscover } from "./discover/store";
+import { startChrome } from "./onboarding/chrome";
 import { startOnboarding } from "./onboarding/store";
 import { startResume } from "./resume/resume";
 import { startMailbox } from "./settings/mail";
@@ -21,6 +22,7 @@ const usage = startUsage();
 const models = startModels(usage.refresh);
 const resume = startResume();
 const wanted = startWanted(() => discover.refresh());
+const chrome = startChrome();
 const applicant = startApplicant();
 const discover = startDiscover(() => applications.refresh());
 const applications = startApplications(applicant, discover.refresh);
@@ -28,7 +30,8 @@ createRoot(root).render(
   <StrictMode>
     <App
       store={startShell()}
-      onboarding={startOnboarding(models, resume, wanted, discover)}
+      onboarding={startOnboarding(models, resume, wanted, chrome, discover)}
+      chrome={chrome}
       discover={discover}
       applicant={applicant}
       applications={applications}

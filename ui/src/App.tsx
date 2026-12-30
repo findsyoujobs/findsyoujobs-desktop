@@ -5,6 +5,7 @@ import { type ApplicationsStore, inProgress } from "./applications/tracker";
 import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
+import type { ChromeStore } from "./onboarding/chrome";
 import { Onboarding } from "./onboarding/Onboarding";
 import type { OnboardingStore } from "./onboarding/store";
 import { sendReady } from "./ready";
@@ -117,7 +118,7 @@ function Broken({ shell: { t }, error, retry }: { shell: Pick<Ready, "t">; error
   );
 }
 
-export function App({ store, onboarding, ...stores }: Stores & { store: ShellStore; onboarding: OnboardingStore }) {
+export function App({ store, onboarding, chrome, ...stores }: Stores & { store: ShellStore; onboarding: OnboardingStore; chrome: ChromeStore }) {
   const shell = useSyncExternalStore(store.subscribe, store.read);
   const start = useSyncExternalStore(onboarding.subscribe, onboarding.read);
   const wide = useWide();
@@ -129,7 +130,7 @@ export function App({ store, onboarding, ...stores }: Stores & { store: ShellSto
     case "unopened":
       return <Broken shell={shell} error={start.error} retry={onboarding.open} />;
     case "going":
-      return <Onboarding shell={shell} onboarding={onboarding} going={start} {...stores} />;
+      return <Onboarding shell={shell} onboarding={onboarding} chrome={chrome} going={start} {...stores} />;
     case "finished":
       return <Screens shell={shell} {...stores} wide={wide} />;
   }
