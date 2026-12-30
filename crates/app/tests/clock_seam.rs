@@ -4,7 +4,7 @@ use std::error::Error;
 use std::io::{self, Cursor, Read, Write};
 use std::process::{Command, Stdio};
 use std::time::Duration;
-use std::{env, future, thread};
+use std::{env, fs, future, thread};
 
 use findsyoujobs::seams::{self, SeamError};
 use findsyoujobs_core::clock::{Clock, Deadline};
@@ -20,7 +20,8 @@ const DAY: Duration = Duration::from_hours(24);
 const BROKEN: Deadline = Deadline::lasting(Duration::from_secs(10));
 
 fn started_at(value: &str, lines: &'static str) -> Result<Clock, SeamError> {
-    seams::clock(Clock::start(7), Some(value.into()), Cursor::new(lines))
+    let start = seams::start(Some(value.into()))?;
+    Ok(seams::clock(Clock::start(7), start, Cursor::new(lines)))
 }
 
 #[test]
@@ -32,7 +33,8 @@ fn r1_7_the_clock_seam_is_the_variable_spec_02_names() {
 fn r1_7_with_no_variable_the_app_keeps_the_computers_clock() -> Outcome {
     let computers = Clock::start(7);
     let before = computers.now();
-    let clock = seams::clock(computers, None, Cursor::new("move 86400000\n"))?;
+    let start = seams::start(None)?;
+    let clock = seams::clock(computers, start, Cursor::new("move 86400000\n"));
     assert!((before..=Clock::start(0).now()).contains(&clock.now()));
     Ok(())
 }
@@ -64,7 +66,7 @@ fn r2_45_a_start_that_is_no_whole_number_of_ms_is_refused_by_name() {
 #[test]
 fn r2_45_a_start_that_is_no_text_is_refused() {
     let value: std::ffi::OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![b'1', 0xff]);
-    let refused = seams::clock(Clock::start(0), Some(value.clone()), Cursor::new(""));
+    let refused = seams::start(Some(value.clone()));
     assert!(matches!(refused, Err(SeamError::NotATime(named)) if named == value));
 }
 
@@ -128,11 +130,7 @@ fn r2_45_a_line_that_can_not_be_read_stops_there() {
 #[test]
 fn r2_45_the_app_follows_the_lines_as_they_come() -> Outcome {
     let (lines, mut rig) = io::pipe()?;
-    let clock = seams::clock(
-        Clock::start(0),
-        Some(START.to_string().into()),
-        io::BufReader::new(lines),
-    )?;
+    let clock = seams::clock(Clock::start(0), Some(START), io::BufReader::new(lines));
     for hour in 1..=3 {
         writeln!(rig, "run 3600000")?;
         let due = START + hour * 3_600_000;
@@ -184,10 +182,22 @@ fn r2_45_the_app_itself_refuses_a_start_that_is_no_time() -> Outcome {
     let Ok(said) = block_on(Clock::start(0).within(BROKEN, ended)) else {
         app.kill()?;
         app.wait()?;
-        return Err("the app started as if FINDSYOUJOBS_CLOCK were unset".into());
+        return Err("the app did not refuse FINDSYOUJOBS_CLOCK within 10 s".into());
     };
     let said = said??;
     assert_eq!(app.wait()?.code(), Some(1), "{said}");
     assert!(said.contains("NotATime(\"soon\")"), "{said}");
+    if cfg!(unix) {
+        let data = if cfg!(target_os = "macos") {
+            "Library/Application Support/findsyoujobs/dev"
+        } else {
+            ".local/share/findsyoujobs/dev"
+        };
+        let mut made: Vec<_> = fs::read_dir(home.path().join(data))?
+            .map(|file| file.map(|file| file.file_name()))
+            .collect::<io::Result<_>>()?;
+        made.sort();
+        assert_eq!(made, ["instance.lock", "starting.lock"]);
+    }
     Ok(())
 }
