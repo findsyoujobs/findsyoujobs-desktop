@@ -20,6 +20,8 @@ pub(super) struct Me {
     /// Where the job is, or where the candidate lives when the posting names no place or 1 around it.
     pub place: Option<Located>,
     pub place_from: Source,
+    /// The country that the posting names.
+    pub job_in: Option<&'static Country>,
     pub places: &'static Index,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
@@ -849,7 +851,7 @@ impl Me {
 
     /// The key and the words that the app keeps a question under. A question about a place has 1 answer for
     /// each place that a posting names. A question about the right to work that names no country has 1 for
-    /// each country.
+    /// each country, and 1 for each employer whose posting names no country.
     pub fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
         let place = self.place.as_ref().filter(|_| asks_place(&said));
@@ -859,11 +861,11 @@ impl Me {
             let mut parts: Vec<&str> = parts.collect();
             parts.dedup();
             ("in", parts.join(", "))
-        } else if let Some(place) = &self.place
-            && asks_permit(&said)
-            && country_in(&said).is_none()
-        {
-            ("in", place.country.name.to_owned())
+        } else if asks_permit(&said) && country_in(&said).is_none() {
+            match self.job_in {
+                Some(country) => ("in", country.name.to_owned()),
+                None => ("at", self.company.clone()),
+            }
         } else {
             return (said.key().to_owned(), label.to_owned());
         };
@@ -898,7 +900,7 @@ impl Me {
 
     /// Whether the candidate may work in the country that a question names, or in the job's.
     fn right_in(&self, label: &Said) -> Option<RightToWork> {
-        let country = country_in(label).or(self.place.as_ref().map(|place| place.country))?;
+        let country = country_in(label).or(self.job_in)?;
         let rights = self.facts.work_rights.iter();
         let mut rights = rights.filter(|right| right.country == country.code);
         rights.next()?.right
@@ -1352,6 +1354,7 @@ mod tests {
                 country,
             }),
             place_from: Source::Posting,
+            job_in: country,
             places: loaded(),
             floor: None,
             learned: HashMap::new(),

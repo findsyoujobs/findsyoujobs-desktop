@@ -28,6 +28,7 @@ The app took options that name another city, and it answered for the candidate's
 | File | Posting | Recorded at, IST | What the page shows | SHA-256 |
 |---|---|---|---|---|
 | `greenhouse-lists-nothing.html` | [Backblaze 5378831008](https://job-boards.greenhouse.io/backblaze/jobs/5378831008) | 03:28:45 | The list "Location (City)" is open and has no option | `dc0898c541da529c016ba8ad985954e19a3d6ae2c6f2a5b7c5682a7d83244dfa` |
+| `greenhouse-asks-a-permit.html` | [Alpaca 6237975004](https://job-boards.greenhouse.io/alpaca/jobs/6237975004) | 03:28:58 | A required question on the right to work "in the country where you would perform this role". The posting's location is "Remote - Europe, Americas" | `fec7651d4e1f50d8cce07458f36a09e99a6288d91c79ce0208d33628980fefff` |
 | `greenhouse-cities.tsv` | [Together AI 5309323007](https://job-boards.greenhouse.io/togetherai/jobs/5309323007) | 03:30:39 to 03:34:26 | What the list "Location (City)" offered for each of 40 cities. A line has the typed text, a tab, and the options with "\|" between them | `0580fad4ecfbf1e23ddb1898273223f037bd24e69887de31590351313f5a314b` |
 
 ## What each recording leaves out

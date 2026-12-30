@@ -20,7 +20,7 @@ use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
 use crate::browser::{BrowserError, Jar, Node, PageError};
 use crate::clock::Deadline;
-use crate::countries::COUNTRIES;
+use crate::countries::{COUNTRIES, Country};
 use crate::documents as writing;
 use crate::error::{CoreError, ErrorCode};
 use crate::places::{Index, Located, index};
@@ -205,8 +205,12 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
 }
 
 /// Where a form's location field says the candidate is, and who says so: the posting, or the candidate
-/// when they live in the country or the region that it names.
-fn place_of(job: &Job, facts: &Facts, places: &Index) -> (Option<Located>, Source) {
+/// when they live in the country or the region that it names. Then the country that the posting names.
+fn place_of(
+    job: &Job,
+    facts: &Facts,
+    places: &Index,
+) -> (Option<Located>, Source, Option<&'static Country>) {
     let home = COUNTRIES
         .iter()
         .find(|country| country.code == facts.country);
@@ -219,9 +223,10 @@ fn place_of(job: &Job, facts: &Facts, places: &Index) -> (Option<Located>, Sourc
     let text = &job.location_text;
     let is_around = |home: &Located| places.names_only_around(text, home);
     let posted = places.locate(text);
+    let job_in = posted.as_ref().map(|posted| posted.country);
     match posted.filter(|_| !home.as_ref().is_some_and(is_around)) {
-        Some(posted) => (Some(posted), Source::Posting),
-        None => (home, Source::Applicant),
+        Some(posted) => (Some(posted), Source::Posting, job_in),
+        None => (home, Source::Applicant, job_in),
     }
 }
 
@@ -231,7 +236,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
     let person = about(&found.own);
     let places = index().await?;
     let facts = found.facts.or(Facts::of_resume(&person, places));
-    let (place, place_from) = place_of(&found.job, &facts, places);
+    let (place, place_from, job_in) = place_of(&found.job, &facts, places);
     let pdf = writing::printed(&ctx, &found.tailored, "Resume").await?;
     let name = format!("{} {} Resume", facts.first_name, facts.last_name);
     let resume = writing::keep(folder.clone(), &name, "pdf", pdf).await?;
@@ -239,6 +244,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
     let mut me = Me {
         place,
         place_from,
+        job_in,
         places,
         facts,
         about: person,

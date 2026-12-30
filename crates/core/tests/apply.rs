@@ -371,3 +371,25 @@ async fn r11_36_an_answer_that_the_list_does_not_offer_is_asked_again() -> Outco
     assert_eq!(asked, [asks]);
     Ok(())
 }
+
+/// Alpaca asks "Are you authorized to work in the country where you would perform this role", and its posting
+/// names no country. The candidate may work in India, where they live.
+#[tokio::test]
+async fn r11_1_a_posting_with_no_country_says_nothing_of_the_right_to_work() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-asks-a-permit.html");
+    let app = App::ready().await?;
+    let mut facts = facts();
+    facts["work_rights"] = json!([{ "country": "IN", "right": "unrestricted" }]);
+    app.call("applicant.save", facts).await?;
+    let place = "Remote - Europe, Americas";
+    let (_employer, id) = application_on(&app, form, place).await?;
+    let run = app.applied(&id).await?["runs"][0].clone();
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+    let open = open_questions(&app).await?;
+    let asked = open.iter().filter_map(|one| one["label"].as_str());
+    let mut permits = asked.filter(|label| label.starts_with("Are you authorized"));
+    let permit = permits.next().ok_or("the app did not ask")?;
+    assert!(permit.ends_with("(InMobi)"), "{permit}");
+    app.closed().await
+}
