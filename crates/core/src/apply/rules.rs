@@ -1591,6 +1591,10 @@ mod tests {
             californian.question(label).1,
             "Location (City) (California, United States)"
         );
+        let nowhere = me(None, "");
+        let (key, asked) = nowhere.question(label);
+        assert_eq!(asked, label);
+        named.learned.insert(key, "Austin, TX".to_owned());
         if let Some(place) = &mut named.place {
             place.city = Some("Boston".to_owned());
         }
