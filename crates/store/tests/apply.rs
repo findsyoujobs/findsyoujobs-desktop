@@ -654,6 +654,7 @@ fn an_answer_of_an_older_version_serves_the_kind_of_field_that_asks_it() -> Outc
             let [old] = &applicant::questions(&db)?[..] else {
                 return Err("1 question was kept".into());
             };
+            assert_eq!(old.asking.kind, kinds[0]);
             assert!(old.is_asked_by(&asked), "{kind}");
             assert_eq!(old.answer.as_deref(), Some(answer));
             let mut another = asked.clone();
