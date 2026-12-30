@@ -10,7 +10,7 @@ import type { Ready } from "../shell";
 import { because, goesOn, joined, waitsForReset } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Group } from "./Card";
-import { quiet, strong } from "./controls";
+import { intoView, quiet, strong } from "./controls";
 import { anyCost, checkCost, paidWords, readsResume } from "./cost";
 import { exampleAddress, isAllOff, isRefused, type Kept, type ModelsStore, pickOf, subscriptionOf } from "./models";
 import { Opened } from "./Opened";
@@ -256,10 +256,6 @@ function KeyForm(props: OptionProps & { form: Kept["form"] }) {
       </div>
     </form>
   );
-}
-
-function intoView(shown: HTMLElement | null): void {
-  shown?.scrollIntoView({ block: "nearest" });
 }
 
 /** What the last result said: why the provider does not work, or the model that answered the test. */

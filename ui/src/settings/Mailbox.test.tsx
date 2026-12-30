@@ -294,10 +294,12 @@ test.each([
   const core = fakeCore();
   core.refusals.set("mail.sign_in", { code, detail });
   const { user } = await launch(core);
+  const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
   await press(user, "Sign in with Google");
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("The mailbox did not connect");
   expect(alert.textContent).toContain(words);
+  expect(scrolled.mock.contexts).toContain(alert.parentElement);
   expect(alert.textContent.includes(detail)).toBe(code !== "mail_denied");
   expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeTruthy();
   await press(user, "Other mailbox");

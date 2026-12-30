@@ -5,7 +5,7 @@ import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
-import { quiet } from "./controls";
+import { intoView, quiet } from "./controls";
 import type { Kept, MailboxStore } from "./mail";
 
 type Props = {
@@ -220,7 +220,11 @@ export function ConnectMailbox(props: Props) {
   if (form?.phase === "waiting") return <Waiting {...props} />;
   return (
     <>
-      {form?.error !== undefined && <Failure t={t} title={t("mailbox.form.unconnected")} error={form.error} />}
+      {form?.error !== undefined && (
+        <div ref={intoView}>
+          <Failure t={t} title={t("mailbox.form.unconnected")} error={form.error} />
+        </div>
+      )}
       {isOther ? (
         <>
           <Other {...props} address={address} type={setAddress} signIn={signIn} back={back} />
