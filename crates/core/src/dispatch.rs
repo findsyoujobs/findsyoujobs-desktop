@@ -264,6 +264,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, applications::update),
     },
     ActionSpec {
+        name: "apply.code",
+        description: "Gives the form of 1 application the code that the employer's site mailed to the user. The app types it on the open page and sends the form. It refuses a code when no form waits for one, or when its length is wrong",
+        cost: Cost::Application,
+        reversibility: Reversibility::Irreversible,
+        autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<apply::TypedCode>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::answer),
+    },
+    ActionSpec {
         name: "apply.get",
         description: "Where the form of 1 application stands: every try, what the newest one put in each field, and what became of it",
         cost: Cost::Free,
@@ -1093,6 +1105,8 @@ pub struct Ctx {
     pub browser: Arc<Host>,
     /// The pages that runs work on, for the candidate to watch.
     pub live: Arc<Live>,
+    /// The mailed codes that forms wait for.
+    pub codes: Arc<apply::Codes>,
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
@@ -1123,6 +1137,7 @@ impl Ctx {
             runner: Arc::new(runner),
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
+            codes: Arc::default(),
             mail: Arc::default(),
             schedule: Arc::default(),
             downloads: None,

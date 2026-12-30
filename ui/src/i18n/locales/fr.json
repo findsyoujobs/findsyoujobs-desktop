@@ -806,7 +806,7 @@
     "file_needed": "Le formulaire demande un fichier que l'app n'a pas.",
     "account_needed": "Le formulaire exige un compte, et l'app ne s'y connecte pas encore.",
     "captcha_shown": "La page montre un test pour humains. L'app ne le résout pas encore.",
-    "email_code_needed": "La page demande un code reçu par e-mail. L'app ne le lit pas encore.",
+    "email_code_needed": "La page demande un code reçu par e-mail et ne l'a pas eu.",
     "form_not_found": "L'app n'a trouvé aucun formulaire de candidature sur la page.",
     "form_stuck": "Le formulaire n'est pas passé à la page suivante.",
     "field_not_filled": "Un champ du formulaire n'a pas gardé la réponse.",
@@ -1041,7 +1041,8 @@
       "resume": "L'app prépare votre CV.",
       "opening": "L'app ouvre le formulaire.",
       "filling": "L'app remplit le formulaire.",
-      "sending": "L'app a appuyé sur Envoyer et lit ce que dit la page."
+      "sending": "L'app a appuyé sur Envoyer et lit ce que dit la page.",
+      "code": "Le formulaire attend un code reçu par e-mail."
     },
     "status": {
       "filling": "L'app remplit le formulaire.",
@@ -1075,7 +1076,8 @@
     "failed": {
       "start": "L'app n'a pas commencé le formulaire",
       "stop": "L'app ne s'est pas arrêtée",
-      "settle": "Votre réponse n'a pas été enregistrée"
+      "settle": "Votre réponse n'a pas été enregistrée",
+      "code": "Le code n'est pas arrivé au formulaire"
     },
     "review": {
       "title": "Envoyer cette candidature ?",
@@ -1087,6 +1089,15 @@
       "send": "Envoyer à {{company}}"
     },
     "calls": "L'app peut appeler votre modèle d'IA pour certaines réponses."
+  },
+  "code": {
+    "waiting": "En attente d'un code",
+    "title": "À vous : le code de {{company}}",
+    "line": "{{company}} a envoyé un code à {{email}} à {{time}}. Saisissez-le ci-dessous et l'app termine le formulaire.",
+    "refused": "La page n'a pas accepté le dernier code :",
+    "type": "Saisissez le code de {{company}}",
+    "send": "Envoyer le code",
+    "meanwhile": "Rien n'est encore parti chez {{company}}. L'app garde la page ouverte jusqu'à {{time}}."
   },
   "live": {
     "open": "Ouvrir la vue en direct",

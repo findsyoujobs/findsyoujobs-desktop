@@ -804,7 +804,7 @@
     "file_needed": "Das Formular verlangt eine Datei, die die App nicht hat.",
     "account_needed": "Das Formular verlangt ein Konto, und die App meldet sich dort noch nicht an.",
     "captcha_shown": "Die Seite zeigt ein Rätsel, das einen Menschen prüft. Die App löst es noch nicht.",
-    "email_code_needed": "Die Seite will einen Code aus deinen E-Mails. Die App liest ihn noch nicht.",
+    "email_code_needed": "Die Seite will einen Code aus deinen E-Mails und hat keinen bekommen.",
     "form_not_found": "Die App hat auf der Seite kein Bewerbungsformular gefunden.",
     "form_stuck": "Das Formular ging nicht zur nächsten Seite weiter.",
     "field_not_filled": "Ein Feld des Formulars hat die Antwort nicht behalten.",
@@ -1039,7 +1039,8 @@
       "resume": "Die App bereitet deinen Lebenslauf vor.",
       "opening": "Die App öffnet das Formular.",
       "filling": "Die App füllt das Formular aus.",
-      "sending": "Die App hat auf Absenden gedrückt und liest, was die Seite sagt."
+      "sending": "Die App hat auf Absenden gedrückt und liest, was die Seite sagt.",
+      "code": "Das Formular wartet auf einen Code aus deinen E-Mails."
     },
     "status": {
       "filling": "Die App füllt das Formular aus.",
@@ -1073,7 +1074,8 @@
     "failed": {
       "start": "Die App hat mit dem Formular nicht begonnen",
       "stop": "Die App hat nicht angehalten",
-      "settle": "Deine Antwort wurde nicht gespeichert"
+      "settle": "Deine Antwort wurde nicht gespeichert",
+      "code": "Der Code kam nicht beim Formular an"
     },
     "review": {
       "title": "Diese Bewerbung senden?",
@@ -1085,6 +1087,15 @@
       "send": "An {{company}} senden"
     },
     "calls": "Für manche Antworten kann die App dein KI-Modell fragen."
+  },
+  "code": {
+    "waiting": "Wartet auf einen Code",
+    "title": "Du bist dran: der Code von {{company}}",
+    "line": "{{company}} hat um {{time}} einen Code an {{email}} gesendet. Gib ihn unten ein, dann schließt die App das Formular ab.",
+    "refused": "Die Seite hat den letzten Code nicht angenommen:",
+    "type": "Gib den Code von {{company}} ein",
+    "send": "Code senden",
+    "meanwhile": "An {{company}} ging noch nichts. Die App hält die Seite bis {{time}} offen."
   },
   "live": {
     "open": "Live-Ansicht öffnen",

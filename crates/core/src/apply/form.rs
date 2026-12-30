@@ -87,6 +87,13 @@ pub(super) struct Field {
     pub choices: Vec<Choice>,
 }
 
+impl Field {
+    /// It takes 1 character, as each box for a mailed code does.
+    fn is_code_box(&self) -> bool {
+        self.control == Control::Text && self.limit == Some(1)
+    }
+}
+
 /// Which question a field is, across the times the form draws it. A field's id is no key, because
 /// Workday and SmartRecruiters number their ids anew at each load.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -127,6 +134,18 @@ pub(super) struct Button {
     pub section: String,
     /// The words of the layer it floats in, such as a cookie banner.
     pub over: String,
+}
+
+/// Fewer boxes of 1 character than this are no code.
+const SHORTEST_CODE: usize = 4;
+
+/// The boxes that take 1 character each of a mailed code, and the other fields.
+pub(super) fn parted(spots: Vec<Spot>) -> (Vec<Spot>, Vec<Spot>) {
+    let is_box = |spot: &Spot| spot.field.is_code_box();
+    match spots.iter().filter(|spot| is_box(spot)).count() {
+        SHORTEST_CODE.. => spots.into_iter().partition(is_box),
+        _ => (Vec::new(), spots),
+    }
 }
 
 const SENDS: [&str; 14] = [
@@ -320,11 +339,17 @@ impl Sheet {
         self.tab.run(limit.plus(LONGEST_TYPING), wait).await
     }
 
-    /// Every field that a person sees, once nothing on the page is busy.
+    /// Every field that a person sees, once nothing on the page is busy. The boxes for a mailed code
+    /// are not among them, so no rule and no model answers those.
     pub async fn fields(&self) -> Result<Vec<Spot>, BrowserError> {
         self.patiently::<bool>(Deadline::FORM_BUSY, call("still()"))
             .await?;
-        self.seen_fields().await
+        Ok(parted(self.seen_fields().await?).1)
+    }
+
+    /// The boxes for a mailed code, in the order of its characters.
+    pub async fn code_boxes(&self) -> Result<Vec<Spot>, BrowserError> {
+        Ok(parted(self.seen_fields().await?).0)
     }
 
     /// Every field that a person sees now.
@@ -452,6 +477,18 @@ impl Sheet {
             }
             typed => typed.map(drop),
         }
+    }
+
+    /// Types 1 character of a code in its box, in place of what the box holds. The page itself goes on
+    /// to the next box.
+    pub async fn type_code(&self, spot: &Spot, character: char) -> Result<(), BrowserError> {
+        let empty = (!spot.field.value.is_empty()).then(String::new);
+        for text in empty.into_iter().chain([character.to_string()]) {
+            let plan = typing(&text).staying();
+            self.act(async |page| page.type_text(&spot.node, &plan).await)
+                .await?;
+        }
+        Ok(())
     }
 
     pub async fn select(&self, node: &Node, label: &str) -> Result<(), BrowserError> {
@@ -614,4 +651,31 @@ pub(super) fn same_text(read: &str, text: &str) -> bool {
 
 fn is_number(text: &str) -> bool {
     text.chars().all(|c| c.is_ascii_digit())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the app read of a real form that wants a mailed code (`fixtures/apply/PROVENANCE.md`).
+    #[derive(Deserialize)]
+    struct CodeStep {
+        code: Vec<Field>,
+        refused: Vec<Field>,
+    }
+
+    #[test]
+    fn the_code_step_of_greenhouse_has_8_boxes_and_each_holds_what_the_page_says_of_the_code()
+    -> Result<(), serde_json::Error> {
+        let step = include_str!("../../../../fixtures/apply/code-step.json");
+        let step: CodeStep = serde_json::from_str(step)?;
+        let (boxes, fields): (Vec<_>, Vec<_>) = step.code.into_iter().partition(Field::is_code_box);
+        assert_eq!((boxes.len(), fields.len()), (8, 14));
+        assert_eq!(boxes[0].label, "Security code");
+        assert!(boxes.iter().all(|one| one.error.is_none()));
+        let says = |one: &Field| one.error.as_ref().map(|error| error.words.clone());
+        let said: Vec<_> = step.refused.iter().map(says).collect();
+        assert_eq!(said, vec![Some("This code is not right.".to_owned()); 8]);
+        Ok(())
+    }
 }

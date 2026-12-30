@@ -161,7 +161,9 @@
 
   const isError = (node) => seen(node) && node.querySelector(CONTROL) === null && clean(node.innerText) !== "";
 
-  const wrongNodes = () => [...find(ERROR).filter(isError), ...find("[aria-invalid=true]")];
+  const sayingWhy = (node) => byId(node, "aria-errormessage")[0] ?? node;
+
+  const wrongNodes = () => [...find(ERROR).filter(isError), ...find("[aria-invalid=true]").map(sayingWhy)];
 
   const isNew = (node) => stale.get(node) !== clean(node.innerText);
 
@@ -175,7 +177,7 @@
     const { invalid } = judge(node);
     const drawnError = [...question.querySelectorAll(ERROR)].find(isError);
     if (drawnError) return { words: clean(drawnError.innerText), is_new: isNew(drawnError) };
-    if (node.getAttribute("aria-invalid") === "true") return { words: invalid || "invalid", is_new: isNew(node) };
+    if (node.getAttribute("aria-invalid") === "true") return { words: invalid || "invalid", is_new: isNew(sayingWhy(node)) };
     const named = label && complaints().find((one) => one.words.endsWith(`: ${label}`));
     return named || null;
   };

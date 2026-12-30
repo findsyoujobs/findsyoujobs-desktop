@@ -808,7 +808,7 @@
     "file_needed": "Formularz chce pliku, którego aplikacja nie ma.",
     "account_needed": "Formularz wymaga konta, a aplikacja jeszcze się tam nie loguje.",
     "captcha_shown": "Strona pokazuje zagadkę sprawdzającą, czy to człowiek. Aplikacja jeszcze jej nie rozwiązuje.",
-    "email_code_needed": "Strona chce kodu z Twojej poczty. Aplikacja jeszcze go nie czyta.",
+    "email_code_needed": "Strona chce kodu z Twojej poczty i go nie dostała.",
     "form_not_found": "Aplikacja nie znalazła formularza na stronie.",
     "form_stuck": "Formularz nie przeszedł do następnej strony.",
     "field_not_filled": "Pole formularza nie zachowało odpowiedzi.",
@@ -1043,7 +1043,8 @@
       "resume": "Aplikacja przygotowuje Twoje CV.",
       "opening": "Aplikacja otwiera formularz.",
       "filling": "Aplikacja wypełnia formularz.",
-      "sending": "Aplikacja nacisnęła Wyślij i czyta, co mówi strona."
+      "sending": "Aplikacja nacisnęła Wyślij i czyta, co mówi strona.",
+      "code": "Formularz czeka na kod z Twojej poczty."
     },
     "status": {
       "filling": "Aplikacja wypełnia formularz.",
@@ -1077,7 +1078,8 @@
     "failed": {
       "start": "Aplikacja nie zaczęła formularza",
       "stop": "Aplikacja się nie zatrzymała",
-      "settle": "Twoja odpowiedź się nie zapisała"
+      "settle": "Twoja odpowiedź się nie zapisała",
+      "code": "Kod nie dotarł do formularza"
     },
     "review": {
       "title": "Wysłać to zgłoszenie?",
@@ -1089,6 +1091,15 @@
       "send": "Wyślij do {{company}}"
     },
     "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI."
+  },
+  "code": {
+    "waiting": "Czeka na kod",
+    "title": "Twoja kolej: kod od {{company}}",
+    "line": "{{company}} wysyła kod na adres {{email}} (godz. {{time}}). Wpisz go poniżej, a aplikacja dokończy formularz.",
+    "refused": "Strona nie przyjęła ostatniego kodu:",
+    "type": "Wpisz kod od {{company}}",
+    "send": "Wyślij kod",
+    "meanwhile": "Do {{company}} nic jeszcze nie wysłano. Aplikacja trzyma stronę otwartą do {{time}}."
   },
   "live": {
     "open": "Otwórz podgląd na żywo",

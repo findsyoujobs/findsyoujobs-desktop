@@ -6,7 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type FormRun, type LivePage } from "../api/types";
 import { violations } from "../tests/axe";
-import { formOf } from "../tests/fake-applying";
+import { codeOf, formOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { application } from "../tests/tracker";
@@ -136,4 +136,18 @@ test("a picture that the window can't draw says so", async () => {
   core.live.send(7, "broken");
   expect(await within(theFrame()).findByRole("alert")).toBeTruthy();
   expect(core.reported).toHaveLength(1);
+});
+
+test("while the form waits for a mailed code, the view says so and takes the code under the page", async () => {
+  const { core, user } = await launch(page);
+  expect(screen.queryByText("Waiting for a code")).toBeNull();
+  core.answers.set("apply.get", formOf(id, { going, code: codeOf() }));
+  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "running", progress: 0.9, progress_note: "code", error_code: null });
+  expect(await screen.findByText("Waiting for a code")).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  await user.type(screen.getByRole("textbox", { name: "Type the code from Tideline" }), "hQ7rTz2M");
+  await user.click(screen.getByRole("button", { name: "Send the code" }));
+  expect(sent(core, "apply.code")).toEqual([{ id, code: "hQ7rTz2M" }]);
+  await waitFor(() => expect(screen.queryByText("Waiting for a code")).toBeNull());
+  expect(core.live.shown()?.page).toBe(7);
 });

@@ -115,6 +115,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "apply.code",
+                Cost::Application,
+                Reversibility::Irreversible,
+                false
+            ),
             ("apply.get", Cost::Free, Reversibility::Read, true),
             (
                 "apply.settle",
@@ -508,6 +514,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "current_pay": null,
             }),
             "apply.get" | "apply.start" => json!({ "id": "application-1" }),
+            "apply.code" => json!({ "id": "application-1", "code": "hQ7rTz2M" }),
             "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
             "applications.archive" | "applications.get" => json!({ "id": "application-1" }),
             "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
@@ -570,6 +577,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         if action.name == "documents.export_pdf" {
             let starts_no_chrome = answer.map_err(|error| error.code());
             assert_eq!(starts_no_chrome, Err(ErrorCode::UnknownDocument));
+            continue;
+        }
+        if action.name == "apply.code" {
+            let no_form_waits = answer.map_err(|error| error.code());
+            assert_eq!(no_form_waits, Err(ErrorCode::InvalidInput));
             continue;
         }
         if action.name == "apply.start" {
