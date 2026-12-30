@@ -1,6 +1,7 @@
 //! What each way to read a mailbox has in common.
 
 use std::fmt;
+use std::time::Duration;
 
 use crate::message::Headers;
 
@@ -9,7 +10,7 @@ use crate::message::Headers;
 pub enum Failure {
     /// No connection, or it broke.
     Unreachable(String),
-    /// The server refused the address or the password.
+    /// The server refused the address or the password, or the sign-in no longer counts.
     Refused,
     /// The server answered something the app can't use.
     Unreadable(String),
@@ -62,4 +63,6 @@ pub struct Part {
     pub cursor: Option<String>,
     /// Where the next part starts, or `None` when this is the last one.
     pub next: Option<String>,
+    /// How long the provider wants the app to wait before it asks for the next part.
+    pub rest: Duration,
 }
