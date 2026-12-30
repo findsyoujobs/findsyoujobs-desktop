@@ -833,6 +833,7 @@
     "submit_refused": "La pagina non ha accettato la candidatura.",
     "submit_unconfirmed": "L'app ha premuto invia e non sa se la candidatura è partita.",
     "already_sent": "Questa candidatura è già partita, o forse sì.",
+    "form_on_its_way": "L'app sta lavorando a questo modulo. Prima fermala, poi finiscilo tu.",
     "application_rejected": "Questa candidatura è in Rifiutata, quindi l'app non la invia. Spostala prima in In coda.",
     "no_link": "L'app non ha un link a questo annuncio.",
     "resume_not_written": "Questa candidatura non ha ancora un curriculum. Scrivilo prima.",
@@ -1048,7 +1049,8 @@
     "unopened": "I tuoi dati non si sono aperti",
     "unsaved": "I tuoi dati non sono stati salvati",
     "refused": "Non salvato.",
-    "unanswered": "La tua risposta non è stata salvata"
+    "unanswered": "La tua risposta non è stata salvata",
+    "sends": "Se salvi una risposta, parte anche la tua candidatura a {{companies}}."
   },
   "sending": {
     "title": "Il modulo dell'azienda",
@@ -1107,7 +1109,9 @@
       "send": "Invia a {{company}}"
     },
     "calls": "L'app può chiamare il tuo modello di IA per alcune risposte.",
-    "sent_myself": "L’ho inviata io"
+    "sent_myself": "L’ho inviata io",
+    "goes_on": "Dopo l'ultima, l'app compila e invia il modulo da sola.",
+    "yours": "Completi tu questo modulo, quindi nessuna risposta lo invia."
   },
   "mailbox": {
     "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",

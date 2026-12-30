@@ -833,6 +833,7 @@
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",
+    "form_on_its_way": "L'appli remplit ce formulaire en ce moment. Arrêtez-la d'abord, puis finissez-le vous-même.",
     "application_rejected": "Cette candidature est dans Refusée, donc l'app ne l'envoie pas. Déplacez-la d'abord vers En attente.",
     "no_link": "L'app n'a pas de lien vers cette offre.",
     "resume_not_written": "Cette candidature n'a pas encore de CV. Écrivez-le d'abord.",
@@ -1048,7 +1049,8 @@
     "unopened": "Vos informations ne se sont pas ouvertes",
     "unsaved": "Vos informations n'ont pas été enregistrées",
     "refused": "Non enregistré.",
-    "unanswered": "Votre réponse n'a pas été enregistrée"
+    "unanswered": "Votre réponse n'a pas été enregistrée",
+    "sends": "Enregistrer une réponse envoie aussi votre candidature à {{companies}}."
   },
   "sending": {
     "title": "Le formulaire de l'employeur",
@@ -1107,7 +1109,9 @@
       "send": "Envoyer à {{company}}"
     },
     "calls": "L'app peut appeler votre modèle d'IA pour certaines réponses.",
-    "sent_myself": "Je l’ai envoyée moi-même"
+    "sent_myself": "Je l’ai envoyée moi-même",
+    "goes_on": "Après la dernière, l'app remplit et envoie le formulaire toute seule.",
+    "yours": "Vous terminez ce formulaire vous-même, donc aucune réponse ne l'envoie."
   },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",

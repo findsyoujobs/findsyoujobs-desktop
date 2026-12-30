@@ -74,13 +74,17 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
   );
 }
 
-/** What the form asked the user, and how many answers it lacks. */
-function Asked({ shell, store, form: { questions } }: Shows) {
+/** What the form asked the user, how many answers it lacks, and what the app does after the last one. */
+function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows) {
   const { t, settings } = shell;
   const open = questions.filter(({ is_open }) => is_open).length;
+  let next = open > 0 ? t("sending.goes_on") : "";
+  if (is_taken_over) next = t("sending.yours");
+  else if (card.resume === "out_of_date") next = t("tailored.out_of_date");
+  const line = joined(open > 0 ? `${t("applications.needs.answer", { number: count(settings.language, open) })}.` : "", next);
   return (
     <>
-      {open > 0 && <p className="text-[13px] leading-[1.45]">{`${t("applications.needs.answer", { number: count(settings.language, open) })}.`}</p>}
+      {line !== "" && <p className="text-[13px] leading-[1.45]">{line}</p>}
       <Questions shell={shell} keep={store.answer} questions={questions} />
     </>
   );
@@ -186,12 +190,12 @@ export function moveOn(board: ApplicationsStore, card: ApplicationCard, posting:
   }
 }
 
-/** The 1 action that moves a stopped form on, when it is not another try. The user can finish a form by hand that refused an answer. */
+/** The 1 action that moves a stopped form on, when it is not another try. The user can finish a form by hand that refused an answer, and one they took over. */
 function Finish({ shell, board, card, form, url }: { shell: Ready; board: ApplicationsStore; card: ApplicationCard; form: ApplicationForm; url: string | null }) {
   const { t } = shell;
   const page = form.runs[0]?.final_url || url;
-  const isByHand = form.questions.some(({ is_open, refused }) => is_open && refused !== null);
-  const isPersonal = isForAPerson(card.form) || isByHand;
+  const isByHand = form.questions.some(({ is_open, refused }) => is_open && (form.is_taken_over || refused !== null));
+  const isPersonal = isForAPerson(card.form) || isByHand || form.is_taken_over;
   if (!isPersonal && card.form !== "answered" && card.form !== "closed") return null;
   return (
     <>

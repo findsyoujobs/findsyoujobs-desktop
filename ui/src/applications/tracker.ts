@@ -45,7 +45,7 @@ export type ApplicationsStore = {
   close: () => void;
   move: (id: string, stage: ApplicationStage) => void;
   write: (id: string, notes: string) => void;
-  /** Opens the posting of an application, its form, or a link an employer sent for it, in the user's browser. */
+  /** Opens the posting of an application, its form, or a link an employer sent for it, in the user's browser. A form is the user's from then on. */
   openLink: (id: string, url: string, what: "posting" | "form" | "link") => void;
   /** Asks the core again, after a change made elsewhere. */
   refresh: () => void;
@@ -178,6 +178,10 @@ export function startApplications(putAway: () => void): ApplicationsStore {
 
   async function openLink(id: string, url: string, what: "posting" | "form" | "link"): Promise<void> {
     try {
+      if (what === "form") {
+        await call("apply.take_over", { id });
+        sending.open(id);
+      }
       await call("app.open_external", { url });
       showOpened(id, { unsaved: undefined });
     } catch (error: unknown) {

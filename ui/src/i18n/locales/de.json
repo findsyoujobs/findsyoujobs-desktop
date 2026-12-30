@@ -831,6 +831,7 @@
     "submit_refused": "Die Seite hat die Bewerbung nicht angenommen.",
     "submit_unconfirmed": "Die App hat auf Absenden gedrückt und weiß nicht, ob die Bewerbung angekommen ist.",
     "already_sent": "Diese Bewerbung ist schon raus, oder vielleicht.",
+    "form_on_its_way": "Die App arbeitet gerade an diesem Formular. Halte sie erst an, dann füll es selbst zu Ende aus.",
     "application_rejected": "Diese Bewerbung steht unter Abgelehnt, darum sendet die App sie nicht. Verschiebe sie zuerst nach Wartet.",
     "no_link": "Die App hat keinen Link zu dieser Anzeige.",
     "resume_not_written": "Diese Bewerbung hat noch keinen Lebenslauf. Schreib ihn zuerst.",
@@ -1046,7 +1047,8 @@
     "unopened": "Deine Angaben wurden nicht geöffnet",
     "unsaved": "Deine Angaben wurden nicht gespeichert",
     "refused": "Nicht gespeichert.",
-    "unanswered": "Deine Antwort wurde nicht gespeichert"
+    "unanswered": "Deine Antwort wurde nicht gespeichert",
+    "sends": "Wenn du eine Antwort speicherst, geht auch deine Bewerbung an {{companies}} ab."
   },
   "sending": {
     "title": "Das Formular des Arbeitgebers",
@@ -1105,7 +1107,9 @@
       "send": "An {{company}} senden"
     },
     "calls": "Für manche Antworten kann die App dein KI-Modell fragen.",
-    "sent_myself": "Ich habe sie selbst gesendet"
+    "sent_myself": "Ich habe sie selbst gesendet",
+    "goes_on": "Nach der letzten füllt die App das Formular aus und sendet es von selbst.",
+    "yours": "Du füllst dieses Formular selbst aus, darum schickt keine Antwort es ab."
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",

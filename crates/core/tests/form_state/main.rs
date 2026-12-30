@@ -24,6 +24,7 @@ const PAPER: &str = "paper for Kelpie Pay";
 
 struct Opened {
     dispatcher: Dispatcher,
+    ctx: Ctx,
     store: Arc<Store>,
     id: String,
     _folder: TempDir,
@@ -85,12 +86,16 @@ impl Opened {
     async fn queued() -> Outcome<Self> {
         let folder = TempDir::new()?;
         let store = Arc::new(Store::open(folder.path())?);
-        let clock = Arc::new(Clock::start(0));
-        let ctx = Ctx::new(PathBuf::new(), Arc::clone(&store), clock)?;
+        let ctx = Ctx::new(
+            PathBuf::new(),
+            Arc::clone(&store),
+            Arc::new(Clock::start(0)),
+        )?;
         let id = store.write(|db| queued(db, "Kelpie Pay")).await?;
         let id = id.ok_or("no application")?;
         Ok(Self {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
+            ctx,
             store,
             id,
             _folder: folder,

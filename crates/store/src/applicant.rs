@@ -20,10 +20,12 @@ const AGAIN: &str =
 const ASKING: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
     WHERE words = ?1";
 const ANSWER: &str = "UPDATE questions SET answer = ?2, answered_at = ?3 WHERE key = ?1";
+const IS_ASKED: &str = "SELECT EXISTS (SELECT 1 FROM questions WHERE key = ?1)";
 const QUESTIONS: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
     ORDER BY asked_at DESC, rowid";
 
-pub(crate) const STATEMENTS: &[&str] = &[FACTS, SAVE, ADD, AGAIN, ASKING, ANSWER, QUESTIONS];
+pub(crate) const STATEMENTS: &[&str] =
+    &[FACTS, SAVE, ADD, AGAIN, ASKING, IS_ASKED, ANSWER, QUESTIONS];
 
 /// What a field of a form asks the candidate.
 #[derive(Clone, Debug)]
@@ -87,6 +89,11 @@ pub fn ask(db: &Connection, asking: &Asking, now: i64) -> Result<String, StoreEr
     let of = (&key, &asking.words, kind, asking.nth, label, options, now);
     db.execute(ADD, of)?;
     Ok(key)
+}
+
+/// Whether a form asked this.
+pub fn is_asked(db: &Connection, key: &str) -> Result<bool, StoreError> {
+    Ok(db.query_row(IS_ASKED, [key], |row| row.get(0))?)
 }
 
 /// Keeps the candidate's answer. `false` says that no form asked this.

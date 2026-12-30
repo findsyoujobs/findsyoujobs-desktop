@@ -1,8 +1,10 @@
 /** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { eventChannel } from "../api/types";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 
@@ -227,7 +229,7 @@ test("the kept answer typed again takes the place of a refused one", async () =>
 
 test("the questions of every form stand first, and an answer can change", async () => {
   const core = fakeCore();
-  core.applying.ask({ key: "relative", label: "Do you have a relative here?", kind: "choice", options: ["Yes", "No"], answer: "No" });
+  core.applying.ask({ key: "relative", label: "Do you have a relative here?", kind: "choice", options: ["Yes", "No"], answer: "No", sends: [] });
   const { user, details } = await launch(core);
   const pick = await details.findByRole<HTMLSelectElement>("combobox", { name: "Do you have a relative here?" });
   expect(pick.value).toBe("No");
@@ -235,10 +237,52 @@ test("the questions of every form stand first, and an answer can change", async 
   await waitFor(() => expect(core.sent.at(-1)).toEqual({ name: "applicant.answer", input: { key: "relative", answer: "Yes" } }));
 });
 
+test("a question says which waiting form its answer sends, before the user saves it", async () => {
+  const core = fakeCore();
+  const licence = { key: "licence", label: "Your licence?", kind: "text" as const, options: [], answer: null };
+  core.applying.ask({ ...licence, sends: ["Kelpie Pay"] }, { ...licence, key: "team", label: "Which team?", sends: [] });
+  const { details } = await launch(core);
+  const field = await details.findByRole("textbox", { name: "Your licence?", description: "Saving an answer also sends your application to Kelpie Pay." });
+  expect(field).toBeTruthy();
+  expect(details.getAllByText(/^Saving an answer/)).toHaveLength(1);
+});
+
+test("SRI-82: a save names exactly the forms that the core says it sends, 1 that joined since too", async () => {
+  const core = fakeCore();
+  const badge = { key: "badge", label: "What colour is your badge?", kind: "text" as const, options: [], answer: null };
+  core.applying.ask({ ...badge, sends: ["Fake Beta"] });
+  const { user, details } = await launch(core);
+  await user.type(await details.findByRole("textbox", { name: badge.label }), "Blue");
+  core.applying.ask({ ...badge, sends: ["Fake Beta", "Fake Gamma"] });
+  await user.click(details.getByRole("button", { name: `Save, ${badge.label}` }));
+  const said = await details.findByRole("status");
+  expect(said.textContent).toBe("Saving an answer also sends your application to Fake Beta and Fake Gamma. It starts soon.");
+  expect(details.getAllByText(/^Saving an answer/)).toHaveLength(1);
+  core.applying.ask({ ...badge, answer: "Blue", sends: [] });
+  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null });
+  expect(details.getByRole("status")).toBe(said);
+  await user.click(screen.getByRole("button", { name: "Applicant details" }));
+  await waitFor(() => expect(details.queryByRole("status")).toBeNull());
+});
+
+test("SRI-82: an open screen names a form that starts to wait, and keeps what the user types", async () => {
+  const core = fakeCore();
+  const badge = { key: "badge", label: "What colour is your badge?", kind: "text" as const, options: [], answer: null };
+  core.applying.ask({ ...badge, sends: ["Fake Beta"] });
+  const { user, details } = await launch(core);
+  const field = await details.findByRole<HTMLTextAreaElement>("textbox", { name: badge.label });
+  await user.type(field, "Bl");
+  core.applying.ask({ ...badge, sends: ["Fake Beta", "Fake Gamma"] });
+  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "failed", progress: null, progress_note: null, error_code: "needs_answer" });
+  await waitFor(() => expect(field.getAttribute("aria-describedby")).not.toBeNull());
+  expect(await details.findByText("Saving an answer also sends your application to Fake Beta and Fake Gamma.")).toBeTruthy();
+  expect(field.value).toBe("Bl");
+});
+
 test("SRI-82: a text, a number and a date with the same words each take their own kind of answer", async () => {
   const core = fakeCore();
   const label = "Badge for the first morning";
-  const asked = (["text", "number", "date"] as const).map((kind) => ({ key: kind, label, kind, options: [], answer: null }));
+  const asked = (["text", "number", "date"] as const).map((kind) => ({ key: kind, label, kind, options: [], answer: null, sends: [] }));
   core.applying.ask(...asked);
   const { user, details } = await launch(core);
   await details.findAllByLabelText(label);

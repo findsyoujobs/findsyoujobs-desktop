@@ -835,6 +835,7 @@
     "submit_refused": "Strona nie przyjęła zgłoszenia.",
     "submit_unconfirmed": "Aplikacja nacisnęła Wyślij i nie wie, czy zgłoszenie poszło.",
     "already_sent": "To zgłoszenie już poszło albo mogło pójść.",
+    "form_on_its_way": "Aplikacja pracuje teraz nad tym formularzem. Najpierw ją zatrzymaj, a potem dokończ go samodzielnie.",
     "application_rejected": "To zgłoszenie stoi w Odrzucona, więc program go nie wysyła. Najpierw przenieś je do W kolejce.",
     "no_link": "Aplikacja nie ma linku do tego ogłoszenia.",
     "resume_not_written": "To zgłoszenie nie ma jeszcze CV. Najpierw je napisz.",
@@ -1050,7 +1051,8 @@
     "unopened": "Twoje dane się nie otworzyły",
     "unsaved": "Twoje dane się nie zapisały",
     "refused": "Nie zapisano.",
-    "unanswered": "Twoja odpowiedź się nie zapisała"
+    "unanswered": "Twoja odpowiedź się nie zapisała",
+    "sends": "Zapisanie odpowiedzi wysyła też Twoją aplikację do: {{companies}}."
   },
   "sending": {
     "title": "Formularz pracodawcy",
@@ -1109,7 +1111,9 @@
       "send": "Wyślij do {{company}}"
     },
     "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI.",
-    "sent_myself": "Wysłano to samodzielnie"
+    "sent_myself": "Wysłano to samodzielnie",
+    "goes_on": "Po ostatniej aplikacja sama wypełni i wyśle formularz.",
+    "yours": "Kończysz ten formularz samodzielnie, więc żadna odpowiedź go nie wyśle."
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",

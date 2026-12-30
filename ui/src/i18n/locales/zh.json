@@ -831,6 +831,7 @@
     "submit_refused": "页面没有接受申请。",
     "submit_unconfirmed": "应用已点击提交，但无法确认申请是否发出。",
     "already_sent": "这份申请已发出，或可能已发出。",
+    "form_on_its_way": "应用正在处理这份表单。请先让它停下，再自己填完。",
     "application_rejected": "这份申请在“已拒绝”中，所以应用不会发送它。请先把它移到“排队中”。",
     "no_link": "应用没有这个职位的链接。",
     "resume_not_written": "这份申请还没有简历，请先写一份。",
@@ -1046,7 +1047,8 @@
     "unopened": "你的申请人信息没有打开",
     "unsaved": "你的申请人信息没有保存",
     "refused": "未保存。",
-    "unanswered": "你的回答没有保存"
+    "unanswered": "你的回答没有保存",
+    "sends": "保存回答的同时，也会把你的申请发给{{companies}}。"
   },
   "sending": {
     "title": "雇主的申请表",
@@ -1105,7 +1107,9 @@
       "send": "发送给 {{company}}"
     },
     "calls": "部分答案可能会调用你的 AI 模型。",
-    "sent_myself": "我自己发送了"
+    "sent_myself": "我自己发送了",
+    "goes_on": "回答完最后一个后，应用会自动填写并发送表单。",
+    "yours": "这份表单由你自己完成，所以保存回答不会提交它。"
   },
   "mailbox": {
     "line": "你整个求职过程使用的唯一地址。",

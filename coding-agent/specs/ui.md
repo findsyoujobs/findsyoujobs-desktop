@@ -603,8 +603,8 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 
 | The badge | What moves it on | When |
 |---|---|---|
-| "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows, or it refused an answer. [Section 8.5][s-flow-question] has the questions |
-| "All answered, not sent yet" | "Send it now". It asks no second question, but it opens "Review and send" when the resume is old | Every question has an answer |
+| "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows, or it refused an answer. The last answer sends the form ([section 8.5][s-flow-question]) |
+| "All answered, not sent yet" | "Send it now". It asks no second question, but it opens "Review and send" when the resume is old | Every question has an answer, and the app did not go on by itself: the resume was not ready or is old, or the candidate finishes the form themselves |
 | "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
 | "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
 | "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
@@ -1379,11 +1379,11 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 
 ### 8.5 A question for the candidate
 
-**Built today.** The application asks its questions itself, because no chat of Casey's exists yet. The questions keep the order of the form through every answer. A line says how many are left. After the last answer, "Send it now" fills in and sends the form. The run starts from the top of the form and not on the same page, because no page stays open while it waits.
+**Built today.** The application asks its questions itself, because no chat of Casey's exists yet. The questions keep the order of the form through every answer, and a line says how many are left. The last answer queues the form in the same write that keeps the answer, so the app fills in and sends the form with no further press. 1 answer moves every application that waited for that answer alone, and the question names those employers above the press: "Saving an answer also sends your application to Kelpie Pay." Settings, Applicant details says the same. After the save, it names the employers whose form that save sends, as the core read them in the same write: "Saving an answer also sends your application to Kelpie Pay. It starts soon." If the last answer comes while a run ends, the write that ends the run queues the form again. The run starts from the top of the form and not on the same page, because no page stays open while it waits.
 
 A question is its words, its kind of answer, its list of answers and its place among the same words in 1 form. The kinds are text, number, date, month, week, time, date with time, 1 choice and several choices. If 1 of these differs, it is another question with an answer of its own. The field in the app takes the same kind of answer. The second field of a form with the same words carries " (2)". The app never clears or changes an answer that the candidate gave.
 
-If the form refuses an answer, the question opens again with "The form did not take it", the refused answer and the form's own words. The candidate can answer again, or press "Finish it yourself" and then "I sent it myself".
+If the form refuses an answer, the question opens again with "The form did not take it", the refused answer and the form's own words. The candidate can answer again, or press "Finish it yourself" and then "I sent it myself". From the press on "Finish it yourself", the form is the candidate's: no answer sends it, and the application says so. While the app fills the form, "Finish it yourself" fails with "The app is on this form now. Stop it first, then finish the form yourself." If My resume changed after the app wrote this one, no answer sends the form either. The application says so, with "Write it again". No answer sends an archived application.
 
 The app ticks a required box, such as "I agree to the privacy policy" or "I certify that my answers are true". A box about the right to work, a visa or citizenship gets the answer that the candidate gave, or it is a question for the candidate. The words that the app knows are English only. A required list that asks for consent works the same. It has 1 answer, or a yes and its refusal, such as "I acknowledge" and "I do not acknowledge".
 

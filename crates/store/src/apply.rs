@@ -4,7 +4,7 @@
 use std::fmt;
 
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
-use rusqlite::{Connection, OptionalExtension, Row, named_params};
+use rusqlite::{Connection, OptionalExtension, Params, Row, named_params};
 use serde::{Deserialize, Serialize};
 
 use crate::applicant::{self, Question};
@@ -57,14 +57,17 @@ const OF: &str = concat!(run!(), " WHERE application_id = ?1 ORDER BY rowid DESC
 const GET: &str = concat!(run!(), " WHERE id = ?1");
 const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = ?1
     AND status IN ('submitting', 'submitted', 'already_applied', 'unconfirmed'))";
-const TO_RESUME: &str = "SELECT a.id, a.job_id FROM applications AS a
-    WHERE a.removed_at IS NULL
+const TO_RESUME: &str = "SELECT a.id, a.job_id, job.company FROM applications AS a
+    JOIN jobs AS job ON job.id = a.job_id
+    WHERE a.removed_at IS NULL AND a.archived_at IS NULL AND a.taken_over_at IS NULL
         AND (SELECT status FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
             = 'interrupted'
         AND (SELECT status FROM apply_runs WHERE application_id = a.id
             ORDER BY rowid DESC LIMIT 1 OFFSET 1) IS NOT 'interrupted'
         AND NOT EXISTS (SELECT 1 FROM operations WHERE application_id = a.id AND kind = 'apply'
-            AND state IN ('queued', 'running', 'waiting'))";
+            AND state IN ('queued', 'running', 'waiting'))
+    UNION ALL SELECT id, job_id, company FROM waiting_forms
+    WHERE open_questions = 0 AND state = 'interrupted'";
 const PLAN: &str = "INSERT INTO form_answers
         (run_id, page, position, section, label, required, source, answer, state)
     VALUES (:run_id, :page, :position, :section, :label, :required, :source, :answer, :state)
@@ -76,6 +79,13 @@ const ANSWERS: &str = "SELECT page, position, section, label, required, source, 
 const ASKS: &str = "INSERT INTO run_questions (run_id, key, position, refused, error)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING";
 const QUESTIONS: &str = "SELECT * FROM asks WHERE run_id = ?1 ORDER BY position";
+const SENT_BY: &str = "SELECT id, job_id, company FROM waiting_forms AS form
+    WHERE run_id IN (SELECT run_id FROM run_questions WHERE key = ?1)
+        AND NOT EXISTS (SELECT 1 FROM asks WHERE run_id = form.run_id AND key <> ?1 AND is_open)";
+const IS_ANSWERED: &str =
+    "SELECT EXISTS (SELECT 1 FROM waiting_forms WHERE id = ?1 AND open_questions = 0)";
+const TAKE_OVER: &str = "UPDATE applications SET taken_over_at = ?2 WHERE id = ?1";
+const IS_TAKEN_OVER: &str = "SELECT taken_over_at IS NOT NULL FROM applications WHERE id = ?1";
 const COMPANIES: &str = "SELECT DISTINCT job.company FROM applications AS a
     JOIN jobs AS job ON job.id = a.job_id
     WHERE a.id <> ?1 AND a.applied_at IS NOT NULL";
@@ -99,6 +109,10 @@ pub(crate) const STATEMENTS: &[&str] = &[
     ANSWERS,
     ASKS,
     QUESTIONS,
+    SENT_BY,
+    IS_ANSWERED,
+    TAKE_OVER,
+    IS_TAKEN_OVER,
     COMPANIES,
 ];
 
@@ -427,11 +441,16 @@ pub fn recover(db: &Connection, code: &str, now: i64) -> Result<(), StoreError> 
     Ok(())
 }
 
-/// Each application whose last run the app's end cut off before the click, with its job. A run that
-/// was cut off twice in a row is not among them.
-pub fn to_resume(db: &Connection) -> Result<Vec<(String, String)>, StoreError> {
-    let mut query = db.prepare(TO_RESUME)?;
-    let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+/// Each application whose last run the app's end cut off before the click, or whose last answer it cut
+/// off from the run that was to follow, with its job and employer. A run that was cut off twice in a row is not
+/// among them.
+pub fn to_resume(db: &Connection) -> Result<Vec<[String; 3]>, StoreError> {
+    forms(db, TO_RESUME, [])
+}
+
+fn forms(db: &Connection, sql: &str, of: impl Params) -> Result<Vec<[String; 3]>, StoreError> {
+    let mut query = db.prepare(sql)?;
+    let rows = query.query_map(of, |row| Ok([row.get(0)?, row.get(1)?, row.get(2)?]))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -516,6 +535,29 @@ pub fn questions(db: &Connection, run_id: &str) -> Result<Vec<Ask>, StoreError> 
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The applications whose form waits for the answer to `key` and for no other, each with its job and
+/// employer.
+pub fn sent_by(db: &Connection, key: &str) -> Result<Vec<[String; 3]>, StoreError> {
+    forms(db, SENT_BY, [key])
+}
+
+/// Whether the form of an application has every answer it waited for.
+pub fn is_answered(db: &Connection, application_id: &str) -> Result<bool, StoreError> {
+    Ok(db.query_row(IS_ANSWERED, [application_id], |row| row.get(0))?)
+}
+
+/// Keeps that the candidate finishes the form by hand since `at`, or that the app may send it again.
+/// Until then no answer sends it.
+pub fn take_over(db: &Connection, application_id: &str, at: Option<i64>) -> Result<(), StoreError> {
+    db.execute(TAKE_OVER, (application_id, at))?;
+    Ok(())
+}
+
+pub fn is_taken_over(db: &Connection, application_id: &str) -> Result<bool, StoreError> {
+    let taken = db.query_row(IS_TAKEN_OVER, [application_id], |row| row.get(0));
+    Ok(taken.optional()?.unwrap_or(false))
 }
 
 /// The employers the candidate applied to with another application.

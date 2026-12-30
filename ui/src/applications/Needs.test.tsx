@@ -138,6 +138,7 @@ test.each(["captcha", "email_code", "account", "file"] as const)("a form that a 
   const { form } = await opened(user, sidebar, "Kelpie Pay");
   await user.click(form.getByRole("button", { name: "Finish it yourself" }));
   await waitFor(() => expect(sent(core, "app.open_external")).toEqual([{ url: "https://kelpie.example/form" }]));
+  expect(sent(core, "apply.take_over")).toEqual([{ id: "Engineer at Kelpie Pay" }]);
   await user.click(form.getByRole("button", { name: "I sent it myself" }));
   await waitFor(() => expect(sent(core, "applications.move")).toEqual([{ id: "Engineer at Kelpie Pay", stage: "applied" }]));
 });
@@ -161,7 +162,7 @@ test("a form whose questions are all answered goes out with 1 press", async () =
 test("an answer reaches the board and the sidebar at once", async () => {
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], {
     runs: [run({ status: "waiting_for_user", code: "needs_answer" })],
-    questions: [{ key: "team", label: "Which team?", kind: "choice", options: ["Data", "Core"], answer: null, refused: null, is_open: true }],
+    questions: [{ key: "team", label: "Which team?", kind: "choice", options: ["Data", "Core"], answer: null, refused: null, is_open: true, sends: [] }],
   });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
   core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "filling").card] });
@@ -212,7 +213,7 @@ test("Try again in the history shows what goes out first", async () => {
 });
 
 test("where the user's word is needed, the first row of the history leads to the first control that takes it", async () => {
-  const asked = { key: "team", label: "Which team?", kind: "choice" as const, options: ["Data"], answer: "Data", refused: null, is_open: false };
+  const asked = { key: "team", label: "Which team?", kind: "choice" as const, options: ["Data"], answer: "Data", refused: null, is_open: false, sends: [] };
   const questions = [asked, { ...asked, key: "licence", label: "Licence?", kind: "text" as const, options: [], answer: null, is_open: true }];
   const { user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], { runs: [run({ status: "waiting_for_user", code: "needs_answer" })], questions });
   const { form, dialog } = await opened(user, sidebar, "Kelpie Pay");

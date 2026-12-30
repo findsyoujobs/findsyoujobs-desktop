@@ -833,6 +833,7 @@
     "submit_refused": "A página não aceitou a candidatura.",
     "submit_unconfirmed": "O app apertou enviar e não sabe se a candidatura foi enviada.",
     "already_sent": "Esta candidatura já foi enviada, ou pode ter sido.",
+    "form_on_its_way": "O app está neste formulário agora. Pare-o primeiro e depois termine você mesmo.",
     "application_rejected": "Esta candidatura está em Recusada, então o app não a envia. Mova-a primeiro para Na fila.",
     "no_link": "O app não tem um link para este anúncio.",
     "resume_not_written": "Esta candidatura ainda não tem currículo. Escreva-o primeiro.",
@@ -1048,7 +1049,8 @@
     "unopened": "Os seus dados não abriram",
     "unsaved": "Os seus dados não foram salvos",
     "refused": "Não foi salvo.",
-    "unanswered": "A sua resposta não foi salva"
+    "unanswered": "A sua resposta não foi salva",
+    "sends": "Salvar uma resposta também envia sua candidatura para {{companies}}."
   },
   "sending": {
     "title": "O formulário da empresa",
@@ -1107,7 +1109,9 @@
       "send": "Enviar para {{company}}"
     },
     "calls": "O app pode chamar o seu modelo de IA para algumas respostas.",
-    "sent_myself": "Eu mesmo enviei"
+    "sent_myself": "Eu mesmo enviei",
+    "goes_on": "Depois da última, o app preenche e envia o formulário sozinho.",
+    "yours": "Você termina este formulário, então nenhuma resposta o envia."
   },
   "mailbox": {
     "line": "O único endereço que toda a sua busca de emprego usa.",

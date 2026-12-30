@@ -1,9 +1,12 @@
 //! Applicant details: what forms ask that the resume does not say
 //! (`coding-agent/specs/11-applier.md`, R11.1). The app never guesses a fact that is missing here.
 
+use std::sync::{Arc, OnceLock};
+
 use findsyoujobs_docs::{About, about};
 use findsyoujobs_store::applicant::{self, Question};
 use findsyoujobs_store::apply::Kind;
+use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, StoreError, resume};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -11,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::app::NoInput;
+use crate::apply;
 use crate::countries;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -124,6 +128,17 @@ pub struct FormQuestion {
     /// The answers the form offers, or empty when it takes any of its kind.
     pub options: Vec<String>,
     pub answer: Option<String>,
+    /// The employers whose waiting form the app sends by itself when the user saves an answer here.
+    pub sends: Vec<String>,
+}
+
+/// The output of `applicant.answer`.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Answered {
+    pub applicant: Applicant,
+    /// The employers whose form the app sends because of this answer, as of the write that kept it.
+    pub sends: Vec<String>,
 }
 
 /// The input of `applicant.answer`.
@@ -316,23 +331,36 @@ pub(crate) fn saved(facts: Option<serde_json::Value>) -> Result<Facts, CoreError
 }
 
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
-    let read = |db: &_| Ok((read(db)?, applicant::questions(db)?));
+    let read = |db: &_| {
+        let questions = applicant::questions(db)?.into_iter().map(|question| {
+            let sends = apply::sends(db, &question.key, None)?;
+            Ok((question, sends))
+        });
+        Ok((
+            read(db)?,
+            questions.collect::<Result<Vec<_>, StoreError>>()?,
+        ))
+    };
     let ((facts, about), questions) = ctx.store.read(read).await?;
     Ok(Applicant {
         facts: saved(facts)?,
         from_resume: about.map_or(Facts::default(), |about| Facts::of_resume(&about)),
-        questions: questions.into_iter().map(FormQuestion::of).collect(),
+        questions: questions
+            .into_iter()
+            .map(|(question, sends)| FormQuestion::of(question, sends))
+            .collect(),
     })
 }
 
 impl FormQuestion {
-    pub(crate) fn of(question: Question) -> Self {
+    pub(crate) fn of(question: Question, sends: Vec<String>) -> Self {
         Self {
             key: question.key,
             label: question.asking.label,
             kind: question.asking.kind,
             options: question.asking.options,
             answer: question.answer,
+            sends,
         }
     }
 }
@@ -346,17 +374,36 @@ pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
     get(ctx, NoInput {}).await
 }
 
-/// Keeps the candidate's answer to a question of a form. Every later form that asks the same gets it.
-pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Applicant, CoreError> {
+/// Keeps the candidate's answer to a question of a form, and in the same write queues every form that
+/// waited for this answer alone. Every later form that asks the same gets it.
+pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreError> {
     let answer = input.answer.trim().to_owned();
     if answer.is_empty() || answer.chars().count() > LONGEST_ANSWER {
         let detail = format!("an answer has 1 to {LONGEST_ANSWER} characters");
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
-    let (key, now) = (input.key.clone(), ctx.clock.now());
-    let keep = move |db: &_| applicant::answer(db, &key, &answer, now);
-    if !ctx.store.write(keep).await? {
+    let key = input.key.clone();
+    if !ctx
+        .store
+        .read(move |db| applicant::is_asked(db, &key))
+        .await?
+    {
         return Err(CoreError::new(ErrorCode::UnknownQuestion, input.key));
     }
-    get(ctx, NoInput {}).await
+    let now = ctx.clock.now();
+    let sends = Arc::new(OnceLock::new());
+    let told = Arc::clone(&sends);
+    let keep = move |db: &_| {
+        applicant::answer(db, &input.key, &answer, now)?;
+        let (companies, forms) = apply::answered(db, &input.key)?;
+        told.get_or_init(|| companies);
+        Ok(forms)
+    };
+    ctx.runner
+        .submit_batch(apply::KIND, RequestedBy::User, keep)
+        .await?;
+    Ok(Answered {
+        applicant: get(ctx, NoInput {}).await?,
+        sends: sends.get().cloned().unwrap_or_default(),
+    })
 }

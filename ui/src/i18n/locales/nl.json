@@ -831,6 +831,7 @@
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
     "already_sent": "Deze sollicitatie is al verstuurd, of misschien wel.",
+    "form_on_its_way": "De app is nu met dit formulier bezig. Stop de app eerst en maak het dan zelf af.",
     "application_rejected": "Deze sollicitatie staat in Afgewezen, dus de app verstuurt haar niet. Zet haar eerst in In de wachtrij.",
     "no_link": "De app heeft geen link naar deze vacature.",
     "resume_not_written": "Deze sollicitatie heeft nog geen cv. Schrijf dat eerst.",
@@ -1046,7 +1047,8 @@
     "unopened": "Je gegevens gingen niet open",
     "unsaved": "Je gegevens zijn niet opgeslagen",
     "refused": "Niet opgeslagen.",
-    "unanswered": "Je antwoord is niet opgeslagen"
+    "unanswered": "Je antwoord is niet opgeslagen",
+    "sends": "Als je een antwoord opslaat, gaat ook je sollicitatie naar {{companies}} weg."
   },
   "sending": {
     "title": "Het formulier van de werkgever",
@@ -1105,7 +1107,9 @@
       "send": "Versturen naar {{company}}"
     },
     "calls": "Voor sommige antwoorden kan de app je AI-model vragen.",
-    "sent_myself": "Ik heb hem zelf verstuurd"
+    "sent_myself": "Ik heb hem zelf verstuurd",
+    "goes_on": "Na de laatste vult de app het formulier in en verstuurt het zelf.",
+    "yours": "Je maakt dit formulier zelf af, dus geen enkel antwoord verstuurt het."
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",

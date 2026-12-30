@@ -831,6 +831,7 @@
     "submit_refused": "The page did not take the application.",
     "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
     "already_sent": "This application went out already, or may have.",
+    "form_on_its_way": "The app is on this form now. Stop it first, then finish the form yourself.",
     "application_rejected": "This application stands in Rejected, so the app does not send it. Move it to Queued first.",
     "no_link": "The app has no link to this posting.",
     "resume_not_written": "This application has no resume yet. Write it first.",
@@ -1046,7 +1047,8 @@
     "unopened": "Your applicant details did not open",
     "unsaved": "Your applicant details did not save",
     "refused": "Not saved.",
-    "unanswered": "Your answer did not save"
+    "unanswered": "Your answer did not save",
+    "sends": "Saving an answer also sends your application to {{companies}}."
   },
   "sending": {
     "title": "The employer's form",
@@ -1105,7 +1107,9 @@
       "send": "Send to {{company}}"
     },
     "calls": "The app can call your AI model for some answers.",
-    "sent_myself": "I sent it myself"
+    "sent_myself": "I sent it myself",
+    "goes_on": "After the last one, the app fills in and sends the form by itself.",
+    "yours": "You finish this form yourself, so no answer sends it."
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",

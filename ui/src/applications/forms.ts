@@ -16,7 +16,7 @@ export type SendingStore = {
   start: () => void;
   stop: (operation: string) => void;
   settle: (run: string, sent: boolean) => void;
-  /** Keeps the answer to a question of the form. */
+  /** Keeps the answer to a question of the form. After the last one the core fills and sends it. */
   answer: (key: string, words: string) => void;
 };
 

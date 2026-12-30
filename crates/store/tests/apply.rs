@@ -198,9 +198,15 @@ fn a_run_cut_off_before_the_click_resumes_once() -> Outcome {
     let (db, application) = database()?;
     start(&db, &application, 2)?;
     apply::recover(&db, "submit_unconfirmed", 3)?;
+    applications::archive(&db, &application, 3)?;
+    assert!(apply::to_resume(&db)?.is_empty(), "it is archived");
+    applications::restore(&db, &application)?;
+    apply::take_over(&db, &application, Some(3))?;
+    assert!(apply::to_resume(&db)?.is_empty(), "the user has the form");
+    apply::take_over(&db, &application, None)?;
     let resumed: Vec<String> = apply::to_resume(&db)?
         .into_iter()
-        .map(|(id, _)| id)
+        .map(|[id, ..]| id)
         .collect();
     assert_eq!(resumed, [application.as_str()]);
     start(&db, &application, 4)?;
@@ -360,10 +366,8 @@ fn asked(db: &Connection, run: &str, words: &[&str], now: i64) -> Outcome {
 }
 
 fn open_questions(db: &Connection, application: &str) -> Outcome<u32> {
-    let runs = apply::of_application(db, application)?;
-    let run = runs.first().ok_or("no run")?;
-    let asked = apply::questions(db, &run.id)?.into_iter();
-    Ok(asked.map(|one| u32::from(one.is_open)).sum())
+    let (application, _) = applications::get(db, application)?.ok_or("no application")?;
+    Ok(application.last_run.ok_or("no run")?.open_questions)
 }
 
 #[test]
@@ -459,6 +463,72 @@ fn a_question_whose_answer_the_form_refused_holds_that_answer_and_the_words_of_t
         say(&db, "licence", answer, now)?;
         assert_eq!(open_questions(&db, &application)?, open, "{answer}");
         assert_eq!(apply::questions(&db, &second)?[0].is_open, open == 1);
+        assert_eq!(apply::is_answered(&db, &application)?, open == 0);
+    }
+    Ok(())
+}
+
+fn sent_by(db: &Connection, words: &str) -> Outcome<Vec<String>> {
+    let sent = apply::sent_by(db, &key(db, words)?)?.into_iter();
+    Ok(sent.map(|[application, ..]| application).collect())
+}
+
+#[test]
+fn only_an_application_whose_newest_run_waits_for_nothing_more_can_go_on() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    asked(&db, &run, &["notice", "licence"], 3)?;
+    assert!(sent_by(&db, "notice")?.is_empty(), "2 questions are open");
+    say(&db, "notice", "30 days", 4)?;
+    assert!(sent_by(&db, "notice")?.is_empty(), "1 question is open");
+    assert_eq!(sent_by(&db, "licence")?, [application.as_str()]);
+    assert!(!apply::is_answered(&db, &application)?);
+    say(&db, "licence", "MH12", 5)?;
+    assert!(apply::is_answered(&db, &application)?);
+    assert_eq!(sent_by(&db, "notice")?, [application.as_str()]);
+    applicant::ask(&db, &asking("another", &[]), 5)?;
+    assert!(sent_by(&db, "another")?.is_empty());
+    let second = start(&db, &application, 6)?;
+    assert!(sent_by(&db, "licence")?.is_empty(), "a run fills the form");
+    apply::end(&db, &second, &ended(Status::Cancelled), 7)?;
+    assert!(sent_by(&db, "licence")?.is_empty(), "the user stopped it");
+    Ok(())
+}
+
+fn operation(db: &Connection, id: &str, application: &str, state: &str) -> Outcome {
+    db.execute(
+        "INSERT INTO operations (id, kind, state, requested_by, application_id, created_at)
+        VALUES (?1, 'apply', ?3, 'user', ?2, 4)",
+        (id, application, state),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_form_the_candidate_took_over_or_stopped_goes_on_by_no_answer_and_no_restart() -> Outcome {
+    let resumes = |db: &Connection| -> Outcome<usize> { Ok(apply::to_resume(db)?.len()) };
+    for (state, is_resumed) in [
+        ("interrupted", true),
+        ("cancelled", false),
+        ("failed", false),
+    ] {
+        let (db, application) = database()?;
+        let run = start(&db, &application, 2)?;
+        asked(&db, &run, &["licence"], 3)?;
+        operation(&db, "after-the-answer", &application, state)?;
+        assert_eq!(resumes(&db)?, 0, "the question is open");
+        say(&db, "licence", "MH12", 5)?;
+        assert_eq!(resumes(&db)?, usize::from(is_resumed), "{state}");
+        let is_answered = apply::is_answered(&db, &application)?;
+        assert_eq!(is_answered, state != "cancelled");
+        assert!(!apply::is_taken_over(&db, &application)?);
+        apply::take_over(&db, &application, Some(6))?;
+        assert!(apply::is_taken_over(&db, &application)?);
+        assert!(!apply::is_answered(&db, &application)?);
+        assert!(sent_by(&db, "licence")?.is_empty());
+        assert_eq!(resumes(&db)?, 0);
+        apply::take_over(&db, &application, None)?;
+        assert_eq!(apply::is_answered(&db, &application)?, is_answered);
     }
     Ok(())
 }
@@ -700,5 +770,8 @@ fn the_update_carries_over_what_each_waiting_form_asked() -> Outcome {
     for run in ["run-4", "run-5"] {
         assert_eq!(shown(run)?, [], "{run}");
     }
+    say(&db, "licence", "MH12", 3)?;
+    assert!(apply::is_answered(&db, "second")?);
+    assert!(!apply::is_answered(&db, "first")?);
     Ok(())
 }
