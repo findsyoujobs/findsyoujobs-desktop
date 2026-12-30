@@ -79,6 +79,34 @@ async fn a_load_stops_also_while_its_document_takes_the_page() -> Outcome {
 }
 
 #[tokio::test]
+async fn a_document_is_quiet_once_each_of_its_requests_has_ended() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.blank().await?;
+    let url = rig.site.url("stuck.html");
+    let load = page.navigate(&url);
+    assert!(within(Duration::from_millis(500), load).await.is_err());
+    let there = done(page.wait_for("#there")).await?;
+    let waits = within(Duration::from_secs(3), page.quiet(&there)).await;
+    assert!(waits.is_err(), "quiet with a request that still runs");
+    done(page.stop_loading()).await?;
+    done(page.quiet(&there)).await
+}
+
+#[tokio::test]
+async fn a_wait_for_a_quiet_document_ends_when_the_document_leaves() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.blank().await?;
+    let url = rig.site.url("stuck.html");
+    let load = page.navigate(&url);
+    assert!(within(Duration::from_millis(500), load).await.is_err());
+    let there = done(page.wait_for("#there")).await?;
+    let blur = rig.site.url("blur.html");
+    let (left, next) = tokio::join!(done(page.quiet(&there)), done(page.navigate(&blur)));
+    next?;
+    left
+}
+
+#[tokio::test]
 async fn a_download_is_refused_and_the_page_stays() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.at("download.html").await?;

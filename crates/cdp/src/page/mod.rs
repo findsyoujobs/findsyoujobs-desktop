@@ -178,6 +178,17 @@ impl Page {
         self.arrival().await
     }
 
+    /// Ends once the document of `node` has asked the network for nothing for 500 ms, or has left the
+    /// page. Chrome says so once for each document, so what a later act asks for does not count.
+    pub async fn quiet(&self, node: &Node) -> Result<(), PageError> {
+        let Node { document, .. } = node;
+        self.until(|state| {
+            let is_quiet = state.quiet.contains(&document.loader);
+            (is_quiet || !state.documents.contains(document)).then_some(())
+        })
+        .await
+    }
+
     async fn why_no_load(&self, url: String, reason: String) -> Result<PageError, PageError> {
         Ok(match reason.trim_start_matches("net::ERR_") {
             "HTTP_RESPONSE_CODE_FAILURE" => {
