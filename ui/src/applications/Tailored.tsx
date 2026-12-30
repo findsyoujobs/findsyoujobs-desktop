@@ -29,8 +29,8 @@ export function ResumeRow({ shell: { t }, card, open }: { shell: Ready; card: Ap
         <Icon name="doc" size={18} />
       </span>
       <div className="min-w-0 flex-[1_1_200px]">
-        <h3 className="text-14 font-bold">{t("tailored.title")}</h3>
-        <p role="status" className={`text-12.5 ${isOld ? "font-semibold text-warnInk" : "text-ink3"}`}>{t(`tailored.state.${card.resume ?? "none"}`)}</p>
+        <h3 className="text-13.5 font-semibold">{t("tailored.title")}</h3>
+        <p role="status" className={`text-12 ${isOld ? "font-semibold text-warnInk" : "text-ink3"}`}>{t(`tailored.state.${card.resume ?? "none"}`)}</p>
       </div>
       <button type="button" onClick={() => open()} className={isOld ? white : strong}>
         {t(card.resume === "ready" || isOld ? "tailored.read" : "tailored.open")}
@@ -244,8 +244,8 @@ function Tools({ shell: { t }, store, reading, resume, document, edit, ask }: Pr
   return (
     <>
       <button type="button" disabled={isBusy} onClick={() => store.edit(id, document)} className={quiet}>{t("resume.edit")}</button>
+      <button type="button" disabled={reading.exporting} onClick={() => store.exportPdf(document.id)} className={quiet}>{t(reading.exporting ? "tailored.exporting" : "tailored.export")}</button>
       <button type="button" disabled={isBusy || resume.refused !== null} onClick={ask} className={quiet}>{t("tailored.again")}</button>
-      <button type="button" disabled={reading.exporting} onClick={() => store.exportPdf(document.id)} className={strong}>{t(reading.exporting ? "tailored.exporting" : "tailored.export")}</button>
     </>
   );
 }
@@ -267,7 +267,7 @@ export function TailoredDialog({ shell, store, models, reading }: Props & { mode
         <div className="flex flex-wrap items-center gap-2.5 border-b border-line py-4 ps-5 pe-3.5">
           <Avatar company={card.company} size="detail" />
           <div className="min-w-0 flex-[1_1_220px]">
-            <h2 className="text-19 font-extrabold tracking-panel">{t("tailored.title")}</h2>
+            <h2 className="text-17 font-extrabold">{t("tailored.title")}</h2>
             <p dir="auto" className="mt-0.5 text-12.5 text-ink3 wrap-anywhere">{`${card.title} · ${card.company}`}</p>
           </div>
           {resume !== undefined && document !== undefined && <Tools shell={shell} store={store} reading={reading} resume={resume} document={document} edit={edit} ask={ask} />}

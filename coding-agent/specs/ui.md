@@ -116,13 +116,15 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 | Application detail title | 19 px | 800 | panel | `ink` |
 | Live view title | 18 px | 800 | panel | `ink` |
 | A dialog's title | 18 px | 800 | none | `ink` |
-| Onboarding step title, and an empty state's line | 17 px | 800 | none | `ink` |
+| Onboarding step title, an empty state's line, and the title of the dialog that shows a document | 17 px | 800 | none | `ink` |
 | Card heading, such as "Fit", a group of Applicant details, and the Casey panel's title | 15 px | 800 | none | `ink` |
 | Settings row title | 14.5 px | 600 | none | `ink` |
 | The line under a Settings row title | 12.5 px, 1.45 | 400 | none | `ink3` |
 | The line under a Settings card | 12 px, 1.5 | 400 | none | `ink3` |
 | The title of a job in the list | 14 px | 600 | none | `ink` |
 | The title of an application's card | 13.5 px, 1.3 | 600 | none | `ink` |
+| In an application's detail, the name of a document or of the employer's form | 13.5 px | 600 | none | `ink` |
+| The line under that name | 12 px | 400 | none | `ink3` |
 | The posting's text, at most 680 px wide | 14.5 px, 1.6 | 400 | none | `ink2` |
 | Sidebar: a screen, Usage and Settings, the selected one | 14 px, 13.5 px | 500, 600, 700 | none | `ink2`, `ink2`, `accText` |
 | Primary button: onboarding, a screen, a Settings row | 14 px, 13.5 px, 12.5 px | 700 | none | White |

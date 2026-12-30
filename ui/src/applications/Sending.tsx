@@ -166,8 +166,8 @@ export function Sending({ shell, store, models, applicant, ...what }: Props & Wh
           <Icon name="briefcase" size={18} />
         </span>
         <div className="min-w-0 flex-[1_1_200px]">
-          <h3 className="text-14 font-bold">{t("sending.title")}</h3>
-          {line !== null && <p role="status" className="text-12.5 text-ink3">{line}</p>}
+          <h3 className="text-13.5 font-semibold">{t("sending.title")}</h3>
+          {line !== null && <p role="status" className="text-12 text-ink3">{line}</p>}
         </div>
         {canStart && (
           <button type="button" title={t("sending.start_tip")} onClick={() => setReviewing(true)} className={strong}>
