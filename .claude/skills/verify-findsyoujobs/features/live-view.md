@@ -37,10 +37,11 @@ Preconditions:
 - **See it move.** Write `free` to the stand and take 3 more shots, 1 second apart. Each shows more answers, in the picture and in the strip, and more than 0 frames a second.
 - **See the end.** Run `qa.py wait --run <run> --line 'button "Open the application"'` and take a shot. The title is "Live application", and the frame shows Casey over "No form is open.". The strip says how the run ended. In the proof build it says "Not sent. The app could not fill the form.", and the application gives the reason `click_blocked: the proof build covers it`. Click "Open the application", and it is open.
 - **Stop a form.** Write `hold` to the stand, start the form of another application, open the view and wait for `A FORM ASKS`. Click "Stop this application". The strip says "Not sent. You stopped it.".
-- **Stop before the form.** Start a form and click "Stop this application" while the pill reads "Opening the page". If the run had not begun, the strip says "Nothing to show.". Click "Open the queue", and the board of applications shows, because the Queue has no screen yet.
+- **Stop before the form.** Hold the model with 1 form open, then start the form of another application and open its view. It waits, because the app fills 1 form at a time. Click "Stop this application", then write `free` to the stand. When the first form ends, the strip says "Nothing to show.". Click "Open the queue", and the board of applications shows, because the Queue has no screen yet.
 
 ## Gotchas
 
+- While a film of the window runs, `qa.py shot` saves a blank picture. Take the pictures from the film.
 - A snapshot does not hold the picture. Look at the `.png` file to see the form.
 - The page is 756 x 469 pixels in Chrome, so its text is soft in a big window.
 - The app fills a form in 5 to 20 seconds, and a form with no question for the model never stands still. Film the window for such a run, and take the pictures from the film.
