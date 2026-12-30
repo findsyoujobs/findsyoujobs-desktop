@@ -15,6 +15,7 @@ mod greenhouse;
 mod lever;
 mod needs;
 mod own_asks;
+mod thresholds;
 mod unclear;
 mod workday;
 
@@ -75,8 +76,6 @@ B.Tech Computer Science, COEP, 2018
 ";
 const TAILORED: &str =
     r#"{"lines":[{"id":1},{"id":4,"keep":[3,2,1]},{"id":2},{"id":3}],"notes":[]}"#;
-/// What the candidate told the app about questions that nobody else may answer.
-const TOLD: [(&str, &str); 1] = [("Do you have 8+ years of experience with Kafka?", "No")];
 const WHY: &str = "You run payments on Kafka, and I moved 40 services to Kafka at Brightwater.";
 
 /// What the model says to a question, with its proof.
@@ -98,7 +97,6 @@ fn answer(question: &Value) -> Value {
         "Role Description" if is_first => {
             (json!("Moved 40 services to Kafka with no lost message"), "")
         }
-        "Do you have 5+ years of experience in payments?" => (json!("Yes"), "6 years in payments"),
         "Which of these have you used at work?" => (json!(["Kafka", "PostgreSQL"]), ""),
         "Why do you want to work at Kelpie Pay?" => (json!(WHY), ""),
         "Current company" => (json!("Brightwater"), ""),
@@ -166,15 +164,12 @@ impl App {
         })
     }
 
-    /// With a resume, a model, the facts that forms ask and the candidate's own answers.
+    /// With a resume, a model and the facts that forms ask.
     async fn ready() -> Outcome<Self> {
         let app = Self::untold().await?;
         app.call("applicant.save", facts()).await?;
         let floor = json!({ "pay_floor": { "amount": 1_800_000, "currency": "INR" } });
         app.call("prefs.save", floor).await?;
-        for (label, answer) in TOLD {
-            app.tell(label, answer).await?;
-        }
         Ok(app)
     }
 

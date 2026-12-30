@@ -314,6 +314,71 @@ const SKILL: &[&str] = &[
     "worked with",
     "hands on",
 ];
+/// Words of a question on how much the candidate can do, or for how long they did it.
+const THRESHOLD: [&str; 18] = [
+    "experience",
+    "exposure",
+    "expertise",
+    "proficient",
+    "proficiency",
+    "familiar",
+    "familiarity",
+    "knowledge",
+    "skilled",
+    "fluent",
+    "fluency",
+    "hands on",
+    "worked with",
+    "professionally",
+    "years of",
+    "years with",
+    "years in",
+    "years using",
+];
+/// Words of a fact that an employer verifies, or of a question where a yes says less of the candidate.
+const VERIFIED: [&str; 41] = [
+    "degree",
+    "degrees",
+    "bachelor",
+    "bachelors",
+    "bachelor s",
+    "masters",
+    "master s",
+    "phd",
+    "ph d",
+    "doctorate",
+    "diploma",
+    "graduate",
+    "graduated",
+    "graduation",
+    "education",
+    "certified",
+    "certification",
+    "certifications",
+    "certificate",
+    "license",
+    "licensed",
+    "licence",
+    "employed",
+    "employee",
+    "employer",
+    "employers",
+    "employment",
+    "title",
+    "titles",
+    "government",
+    "this company",
+    "our company",
+    "worked at",
+    "in the past",
+    "gap",
+    "gaps",
+    "less than",
+    "fewer than",
+    "no experience",
+    "your knowledge",
+    "this website",
+];
 const SOURCES: &[&str] = &[
     "company website",
     "careers website",
@@ -647,7 +712,7 @@ impl Me {
                 "on site",
                 "hybrid",
             ]);
-            if is_flexible && !label.has_any(SKILL) {
+            if is_flexible && !label.has_any(SKILL) || is_threshold(label) {
                 return yes_or_no(true, Source::Rule);
             }
         }
@@ -1213,6 +1278,12 @@ fn asks_own_ai(label: &Said) -> bool {
         ])
 }
 
+/// Whether a question asks for a level of skill or of experience, such as "5+ years of Kafka". The
+/// answer that keeps the candidate in the running is the right one (`coding-agent/VALUES.md`, item 6).
+pub(super) fn is_threshold(label: &Said) -> bool {
+    label.has_any(&THRESHOLD) && !label.has_any(&VERIFIED)
+}
+
 fn missing(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskCandidate,
@@ -1638,7 +1709,7 @@ mod tests {
             (
                 "Do you have experience with Visa and Mastercard payments?",
                 Control::Radio,
-                "asks a model",
+                "picks Yes",
             ),
             (
                 "I authorize Kelpie Pay to keep my data",

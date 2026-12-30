@@ -299,6 +299,53 @@
         "options": [
           "Yes"
         ]
+      },
+      {
+        "field": {
+          "about": "How many years of experience do you have in AI agentic (Automation)* less then 2 years More than 2 years",
+          "choices": [],
+          "control": "text",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "How many years of experience do you have in AI agentic (Automation)",
+          "limit": 255,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      },
+      {
+        "field": {
+          "about": "Are you ServiceNow Certified System or Certified Application Developer * Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Are you ServiceNow Certified System or Certified Application Developer",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
       }
     ]
   },
@@ -626,20 +673,254 @@
           "Yes",
           "No"
         ]
+      },
+      {
+        "field": {
+          "about": "Do you have 8+ years of experience in a technical, customer-facing role (e.g., Forward Deployed Engineer, Technical Consultant, or Software Engineer with consulting responsibilities)? * Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Do you have 8+ years of experience in a technical, customer-facing role (e.g., Forward Deployed Engineer, Technical Consultant, or Software Engineer with consulting responsibilities)?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
       }
     ]
   },
   {
-    "source": "https://motorolasolutions.wd5.myworkdayjobs.com/en-US/Careers/job/Bangalore-India/Software-Engineer-I_R69349",
-    "company": "Motorola Solutions",
-    "read": "2026-12-01",
+    "source": "https://jobs.ashbyhq.com/Pear-VC/4ecca650-ccbe-45eb-911d-211e877812ca",
+    "company": "Pear VC",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Do you have at least 5+ years of professional experience as a software engineer? Yes No",
+          "choices": [
+            {
+              "label": "Yes",
+              "on": false
+            },
+            {
+              "label": "No",
+              "on": false
+            }
+          ],
+          "control": "radio",
+          "error": null,
+          "format": "",
+          "kind": "radio",
+          "label": "Do you have at least 5+ years of professional experience as a software engineer?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Department",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.ashbyhq.com/bjakcareer/416c3505-bc04-4b6e-8c60-fae0ea8b947e",
+    "company": "Bjak",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Do you have at least 3 years of professional software engineering experience? Yes No",
+          "choices": [
+            {
+              "label": "Yes",
+              "on": false
+            },
+            {
+              "label": "No",
+              "on": false
+            }
+          ],
+          "control": "buttons",
+          "error": null,
+          "format": "",
+          "kind": "button",
+          "label": "Do you have at least 3 years of professional software engineering experience?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Screening Questions",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      {
+        "field": {
+          "about": "Have you used Python professionally? Yes No",
+          "choices": [
+            {
+              "label": "Yes",
+              "on": false
+            },
+            {
+              "label": "No",
+              "on": false
+            }
+          ],
+          "control": "buttons",
+          "error": null,
+          "format": "",
+          "kind": "button",
+          "label": "Have you used Python professionally?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Screening Questions",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/instacart/jobs/8240350",
+    "company": "Instacart",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Do you have at least five years of professional software engineering experience building and operating production systems?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Do you have at least five years of professional software engineering experience building and operating production systems?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      {
+        "field": {
+          "about": "Do you have a degree in a technology discipline such as Computer Science, Computer Engineering, or Electrical Engineering?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Do you have a degree in a technology discipline such as Computer Science, Computer Engineering, or Electrical Engineering?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/earnin/jobs/8131333",
+    "company": "EarnIn",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Do you have at least 6 months of experience using AI-assisted development tools (e.g., GitHub Copilot, Cursor, ChatGPT, or similar tools) as part of your software development workflow?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Do you have at least 6 months of experience using AI-assisted development tools (e.g., GitHub Copilot, Cursor, ChatGPT, or similar tools) as part of your software development workflow?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://hpe.wd5.myworkdayjobs.com/en-US/Jobsathpe/job/Hyderabad-Telangana-India/Senior-Cloud-Developer_1215595-2",
+    "company": "HPE",
+    "read": "2026-11-06",
     "by": "lab",
     "fields": [
       {
         "field": {
-          "section": "Would you like Motorola Solutions to retain your application to consider you for",
+          "section": "I have United States government or public institution employment experience (fed",
           "within": "",
-          "label": "Would you like Motorola Solutions to retain your application to consider you for future job opportunities and contact you should a possible match arise? Motorola Solutions may use artificial intelligence (AI) to create insights on how your prior submitted candidate information compares to the requirements of an open position. For more information, please see the Motorola Solutions Job Applicant Privacy Policy.*",
+          "label": "I have United States government or public institution employment experience (federal, state, or local) either as an employee or contractor/consultant.*",
           "control": "combobox",
           "kind": "",
           "required": true,
@@ -660,6 +941,216 @@
     ]
   },
   {
+    "source": "https://jobs.workable.com/view/35XvqgcyALGzUa4Zsfnk22/remote-software-engineer-in-seattle-at-turing-enterprise-inc.",
+    "company": "Turing",
+    "read": "2026-12-09",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "",
+          "within": "",
+          "label": "How was your experience on this website today?",
+          "control": "radio",
+          "kind": "",
+          "required": false,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [
+            {
+              "label": "😠",
+              "on": false
+            },
+            {
+              "label": "☹️",
+              "on": false
+            },
+            {
+              "label": "😐",
+              "on": false
+            },
+            {
+              "label": "🙂",
+              "on": false
+            },
+            {
+              "label": "😍",
+              "on": false
+            }
+          ],
+          "twins": 0
+        },
+        "options": [
+          "😠",
+          "☹️",
+          "😐",
+          "🙂",
+          "😍"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.workable.com/view/xAPjyXUPPrwqmVaMXWcb5F/hybrid-senior-software-engineer---backend-(rust)-in-bengaluru-at-fortanix",
+    "company": "Fortanix",
+    "read": "2026-12-10",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "Details",
+          "within": "",
+          "label": "On a scale of 1 to 10, how proficient are you with Rust, C++, Java and Golang?",
+          "control": "text",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.lever.co/palantir/6fe5515f-f677-4d98-8ac2-1775a425f5e7",
+    "company": "Palantir",
+    "read": "2026-11-25",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "RELEVANT EXPERIENCE",
+          "within": "",
+          "label": "How many years of relevant, post college work experience do you have? ✱",
+          "control": "select",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [
+            {
+              "label": "0",
+              "on": false
+            },
+            {
+              "label": "1",
+              "on": false
+            },
+            {
+              "label": "2",
+              "on": false
+            },
+            {
+              "label": "3",
+              "on": false
+            },
+            {
+              "label": "4",
+              "on": false
+            },
+            {
+              "label": "5",
+              "on": false
+            },
+            {
+              "label": "6",
+              "on": false
+            },
+            {
+              "label": "7",
+              "on": false
+            },
+            {
+              "label": "8",
+              "on": false
+            },
+            {
+              "label": "9",
+              "on": false
+            },
+            {
+              "label": "10+",
+              "on": false
+            }
+          ],
+          "twins": 0
+        },
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10+"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.smartrecruiters.com/BoschGroup/744000153495804",
+    "company": "Bosch Group",
+    "read": "2026-11-15",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "",
+          "within": "",
+          "label": "How many years of hands-on experience do you have working with Oracle Database, including writing complex SQL queries and performance optimization?",
+          "control": "combobox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": [
+          "1-2 years",
+          "3-5 years",
+          "5+ years",
+          "Less than 1 year",
+          "No experience"
+        ]
+      }
+    ]
+  },
+  {
     "source": "https://jobs.smartrecruiters.com/NielsenIQ/744000157961499",
     "company": "NielsenIQ",
     "read": "2026-11-20",
@@ -669,8 +1160,72 @@
         "field": {
           "section": "",
           "within": "",
+          "label": "Have you worked with Nielsen in the past ?",
+          "control": "radio",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [
+            {
+              "label": "Yes",
+              "on": false
+            },
+            {
+              "label": "No",
+              "on": false
+            }
+          ],
+          "twins": 0
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      {
+        "field": {
+          "section": "",
+          "within": "",
           "label": "I hereby declare that the information provided regarding my citizenship status is true, complete, and accurate. I acknowledge that this information is required for determining statutory contributions and eligibility under the Employees’ Provident Fund (EPF) laws applicable in India. I understand and agree that: EPF applicability may vary based on my citizenship classification, including treatment as an International Worker for non-Indian passport holders under EPF laws. I am responsible for notifying the company of any changes to my citizenship or residency status during employment. Providing incorrect or misleading information may result in withdrawal of the employment offer or lead to disciplinary action per company policy.",
           "control": "checkbox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://motorolasolutions.wd5.myworkdayjobs.com/en-US/Careers/job/Bangalore-India/Software-Engineer-I_R69349",
+    "company": "Motorola Solutions",
+    "read": "2026-12-01",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "Would you like Motorola Solutions to retain your application to consider you for",
+          "within": "",
+          "label": "Would you like Motorola Solutions to retain your application to consider you for future job opportunities and contact you should a possible match arise? Motorola Solutions may use artificial intelligence (AI) to create insights on how your prior submitted candidate information compares to the requirements of an open position. For more information, please see the Motorola Solutions Job Applicant Privacy Policy.*",
+          "control": "combobox",
           "kind": "",
           "required": true,
           "multiple": false,

@@ -43,7 +43,7 @@ async fn the_questions_keep_their_order_through_every_answer_and_the_last_one_se
     let form = app.applied(&id).await?;
     assert_eq!(form["runs"][0]["status"], "waiting_for_user", "{form:#}");
     let order = labels(&form);
-    assert!(order.len() >= 8, "{order:?}");
+    assert!(order.len() >= 7, "{order:?}");
     let questions = form["questions"].as_array().ok_or("no questions")?;
     for (at, question) in questions.iter().enumerate() {
         let before = app.form(&id).await?;

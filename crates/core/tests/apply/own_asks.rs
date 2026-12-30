@@ -185,7 +185,6 @@ async fn the_questions_stand_in_the_order_of_the_form() -> Outcome {
         "Country",
         "Are you legally authorized to work in India?",
         "Will you now or in the future require visa sponsorship to work in India?",
-        "Do you have 8+ years of experience with Kafka?",
         "What is your notice period, in days?",
         "What is your expected annual CTC, in LPA?",
         LICENCE,
@@ -194,7 +193,7 @@ async fn the_questions_stand_in_the_order_of_the_form() -> Outcome {
         .into_iter()
         .filter(|one| asked.iter().any(|own| own == one))
         .collect();
-    assert!(known.len() > 5, "{asked:?}");
+    assert!(known.len() >= 5, "{asked:?}");
     assert_eq!(asked, known);
     app.close_chrome().await
 }

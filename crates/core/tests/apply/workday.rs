@@ -62,7 +62,7 @@ async fn a_queued_application_goes_through_6_pages_with_every_job_and_degree_and
     let resume = sent.file("resume").ok_or("no resume")?;
     assert!(resume.bytes.starts_with(b"%PDF-"));
     let calls = app.asked();
-    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert_eq!(calls.len(), 1, "{calls:?}");
     assert_eq!(run["screenshots"], 6);
     app.close_chrome().await
 }

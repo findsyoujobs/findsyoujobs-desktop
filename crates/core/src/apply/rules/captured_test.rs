@@ -28,18 +28,28 @@ fn forms() -> Result<Vec<Form>, serde_json::Error> {
     serde_json::from_str(include_str!("../../../../../fixtures/apply/captured.json"))
 }
 
-/// Checks what the app says to each question, which starts with the given words, on the form of
-/// `source`.
+/// The question that starts with the given words on the form of `source`.
+fn asked<'a>(
+    forms: &'a [Form],
+    source: &str,
+    starts: &str,
+) -> Result<(&'a Form, &'a Read), String> {
+    let mut reads = forms
+        .iter()
+        .filter(|form| form.source.contains(source))
+        .flat_map(|form| form.fields.iter().map(move |read| (form, read)))
+        .filter(|(_, read)| read.field.label.starts_with(starts));
+    reads
+        .next()
+        .ok_or_else(|| format!("{source} asks no {starts}"))
+}
+
+/// Checks what the app says to each question.
 fn each_gets(questions: &[(&str, &str, &str)]) -> Outcome {
     let forms = forms()?;
     let mut given = Vec::new();
     for (source, starts, _) in questions {
-        let mut reads = forms
-            .iter()
-            .filter(|form| form.source.contains(source))
-            .flat_map(|form| form.fields.iter().map(move |read| (form, read)))
-            .filter(|(_, read)| read.field.label.starts_with(starts));
-        let (form, read) = reads.next().ok_or(format!("{source} asks no {starts}"))?;
+        let (form, read) = asked(&forms, source, starts)?;
         let me = Me {
             company: form.company.clone(),
             facts: Facts {
@@ -185,4 +195,62 @@ fn a_question_on_other_uses_of_ai_is_not_about_the_candidates_own_use() -> Outco
             "asks a model",
         ),
     ])
+}
+
+#[test]
+fn a_question_with_a_threshold_gets_yes_and_a_fact_an_employer_verifies_does_not() -> Outcome {
+    each_gets(&[
+        (
+            "jobs/5391016008",
+            "Do you have 8+ years of experience",
+            "picks Yes",
+        ),
+        ("Pear-VC", "Do you have at least 5+ years", "picks Yes"),
+        ("bjakcareer", "Do you have at least 3 years", "picks Yes"),
+        (
+            "bjakcareer",
+            "Have you used Python professionally?",
+            "picks Yes",
+        ),
+        ("instacart", "Do you have at least five years", "picks Yes"),
+        (
+            "jobs/8131333",
+            "Do you have at least 6 months of experience",
+            "picks Yes",
+        ),
+        (
+            "instacart",
+            "Do you have a degree in a technology discipline",
+            "asks a model",
+        ),
+        (
+            "NielsenIQ",
+            "Have you worked with Nielsen in the past",
+            "asks a model",
+        ),
+        (
+            "convera",
+            "Are you ServiceNow Certified System",
+            "asks a model",
+        ),
+    ])
+}
+
+#[test]
+fn a_question_on_a_level_of_skill_or_on_years_of_experience_is_a_threshold() -> Outcome {
+    let forms = forms()?;
+    for (source, starts, is_one) in [
+        ("BoschGroup", "How many years of hands-on experience", true),
+        ("fortanix", "On a scale of 1 to 10, how proficient", true),
+        ("palantir", "How many years of relevant, post college", true),
+        ("convera", "How many years of experience do you have", true),
+        ("hpe", "I have United States government", false),
+        ("turing", "How was your experience on this website", false),
+        ("instacart", "Do you have a degree", false),
+    ] {
+        let (_, read) = asked(&forms, source, starts)?;
+        let label = Said::new(&read.field.label);
+        assert_eq!(is_threshold(&label), is_one, "{source}: {starts}");
+    }
+    Ok(())
 }
