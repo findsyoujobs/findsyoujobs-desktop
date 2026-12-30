@@ -119,16 +119,18 @@ function Waiting({ shell: { t }, store }: Props) {
 function ByPassword({ shell: { t }, store, kept: { status, form }, address }: Props & { address: string }) {
   const id = useId();
   const isConnecting = form?.phase === "connecting";
-  const host = providerOf(address) === "google" ? "imap.gmail.com" : undefined;
+  const at = providerOf(address);
+  const known = status.mailbox !== null && providerOf(status.mailbox.address) === at ? status.mailbox : undefined;
+  const host = known?.host ?? (at === "google" ? "imap.gmail.com" : undefined);
   return (
     <>
       <label className={label}>
         {t("mailbox.form.host")}
-        <input name="host" required autoComplete="off" readOnly={isConnecting} defaultValue={status.mailbox?.host ?? host} dir="ltr" className={field} />
+        <input name="host" required autoComplete="off" readOnly={isConnecting} defaultValue={host} dir="ltr" className={field} />
       </label>
       <label className={label}>
         {t("mailbox.form.port")}
-        <input name="port" type="number" required min={1} max={65535} readOnly={isConnecting} defaultValue={status.mailbox?.port ?? 993} dir="ltr" className={field} />
+        <input name="port" type="number" required min={1} max={65535} readOnly={isConnecting} defaultValue={known?.port ?? 993} dir="ltr" className={field} />
       </label>
       <div className={`${label} col-span-3`}>
         <label htmlFor={id}>{t("mailbox.form.password")}</label>
@@ -153,8 +155,10 @@ function ByPassword({ shell: { t }, store, kept: { status, form }, address }: Pr
 function Other(props: Props & { address: string; type: (address: string) => void; signIn: SignIn; back: () => void }) {
   const { shell, store, kept, reads, address, type, signIn, back } = props;
   const { t } = shell;
-  const [byPassword, setByPassword] = useState(kept.status.mailbox !== null);
-  const provider = byPassword ? undefined : providerOf(address);
+  const { mailbox } = kept.status;
+  const [turnedDown, turnDown] = useState(mailbox?.provider === "imap" ? providerOf(mailbox.address) : undefined);
+  const at = providerOf(address);
+  const provider = at === turnedDown ? undefined : at;
   const isConnecting = kept.form?.phase === "connecting";
   return (
     <form
@@ -183,7 +187,7 @@ function Other(props: Props & { address: string; type: (address: string) => void
           {t("mailbox.form.address")}
           <input type="email" required autoComplete="off" readOnly={isConnecting} value={address} onChange={({ target }) => type(target.value)} dir="ltr" className={field} />
         </label>
-        {provider === undefined && <ByPassword {...props} />}
+        {provider === undefined && <ByPassword key={at} {...props} />}
       </div>
       {provider !== undefined && (
         <>
@@ -192,7 +196,7 @@ function Other(props: Props & { address: string; type: (address: string) => void
             <button type="submit" className={go}>
               {t("mailbox.sign_in", { provider: names[provider] })}
             </button>
-            <button type="button" onClick={() => setByPassword(true)} className="min-h-[38px] px-2 text-[13px] font-semibold text-ink2">
+            <button type="button" onClick={() => turnDown(provider)} className="min-h-[38px] px-2 text-[13px] font-semibold text-ink2">
               {t("mailbox.by_password")}
             </button>
           </div>

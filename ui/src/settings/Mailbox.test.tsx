@@ -335,6 +335,37 @@ test("a Gmail user who wants an app password gets the form, with Gmail's server 
   expect(asked(core, "mail.connect")).toEqual([{ address: "asha@gmail.com", host: "imap.gmail.com", port: 993, password }]);
 });
 
+test("a Gmail user who then types an address elsewhere sends no app password to Gmail", async () => {
+  const { core, user } = await launch();
+  await press(user, "Other mailbox");
+  const typed = screen.getByLabelText("Email address");
+  await user.type(typed, "asha@gmail.com");
+  await press(user, "Use an app password instead");
+  await user.type(screen.getByLabelText("App password"), password);
+  await user.clear(typed);
+  await user.type(typed, "asha@fastmail.com");
+  expect(screen.getByLabelText<HTMLInputElement>("IMAP server").value).toBe("");
+  expect(screen.getByLabelText<HTMLInputElement>("App password").value).toBe("");
+  await user.clear(typed);
+  await user.type(typed, "asha@outlook.com");
+  expect(screen.getByRole("button", { name: "Sign in with Microsoft" })).toBeTruthy();
+  expect(screen.queryByLabelText("App password")).toBeNull();
+  await user.clear(typed);
+  await user.type(typed, "asha@gmail.com");
+  expect(screen.getByLabelText<HTMLInputElement>("IMAP server").value).toBe("imap.gmail.com");
+  expect(asked(core, "mail.connect")).toEqual([]);
+});
+
+test("a kept Gmail mailbox that the user connects again under another address leaves Gmail's server out", async () => {
+  const { user } = await launch(connected({ address: "asha@gmail.com", host: "imap.gmail.com", error_code: "mail_refused" }));
+  await press(user, "Reconnect");
+  const typed = screen.getByLabelText("Email address");
+  expect(screen.getByLabelText<HTMLInputElement>("IMAP server").value).toBe("imap.gmail.com");
+  await user.clear(typed);
+  await user.type(typed, "asha@fastmail.com");
+  expect(screen.getByLabelText<HTMLInputElement>("IMAP server").value).toBe("");
+});
+
 test("a Google that signed the app out says so, and the sign-in names the same mailbox", async () => {
   const google = { provider: "google", address: "asha@gmail.com", host: null, port: null } as const;
   const { core, user } = await launch(connected({ ...google, error_code: "mail_refused" }));

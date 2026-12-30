@@ -82,7 +82,7 @@ FINDSYOUJOBS_MAIL_AUTHORITY="$box/authority" FINDSYOUJOBS_GOOGLE="<google>" FIND
 5. Run `echo "deliver rejection" > "$box/say"`. Click the radio "All mail", and wait for `listitem "Your application to Tideline Systems"`.
 6. Run `echo end > "$box/say"`, which takes the access back at Google. Click "Check now", and wait up to 120 s for `alert`, because the first scan still runs. It has `Google signed the app out` and `mail_refused`. Run `qa.py shot --run <run> google-4-ended`.
 7. Click "Sign in with Google", wait for the heading, and run `echo yes > "$box/say"`. Wait for `text "Working"`. The mail is still in the list.
-8. Click "Sign out". The 3 buttons are back. Click "Other mailbox" and fill "Email address" with `asha@gmail.com`. The form has "Sign in with Google" and "Use an app password instead", and no field for a password. Run `qa.py shot --run <run> google-5-route`.
+8. Click "Sign out". The 3 buttons are back. Click "Other mailbox" and fill "Email address" with `asha@gmail.com`. The form has "Sign in with Google" and "Use an app password instead", and no field for a password. Run `qa.py shot --run <run> google-5-route`. Click "Use an app password instead", then fill "Email address" with `asha@outlook.com`. The form has "Sign in with Microsoft", and the field for a password is gone.
 9. Run `echo refuse > "$box/say"`, which makes Google refuse the app itself. Click "Sign in with Google", wait for the heading, and run `echo yes > "$box/say"`. The alert has `The mail provider refused this copy of the app`, `invalid_client: The provided client secret is invalid.` and `mail_app_refused`. `$box/said` has the same sentence and the same words of Google. Run `qa.py shot --run <run> google-6-app-refused`.
 
 ## Gotchas
