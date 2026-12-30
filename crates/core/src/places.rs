@@ -26,6 +26,7 @@ const AREAS: &str = include_str!("../data/areas.tsv");
 const NAMES: &str = include_str!("../data/names.tsv");
 const POSTED_NAMES: &str = include_str!("../data/posted.tsv");
 const POSTED_CODES: &str = include_str!("../data/codes.tsv");
+const FORM_NAMES: &str = include_str!("../data/form_names.tsv");
 const SUBURBS: &str = include_str!("../data/suburbs.tsv");
 const COUNTRY_NAMES: &str = include_str!("../data/country_names.tsv");
 
@@ -139,6 +140,8 @@ pub struct Index {
     posted: Vec<(Box<str>, Spot)>,
     /// The city around each borough and suburb, both by their place in `cities`.
     around: HashMap<u32, u32>,
+    /// What forms call a city, where it is not the name in `cities`, by the city's place there.
+    form_names: HashMap<u32, &'static str>,
 }
 
 static INDEX: LazyLock<Result<Index, String>> = LazyLock::new(Index::load);
@@ -190,6 +193,7 @@ impl Index {
             names: Vec::new(),
             posted: Vec::new(),
             around: HashMap::new(),
+            form_names: HashMap::new(),
         };
         for (at, country) in COUNTRIES.iter().enumerate() {
             let spot = Spot::Country(at as u16);
@@ -293,6 +297,13 @@ impl Index {
             }
         }
         self.posted.sort_unstable();
+        for line in FORM_NAMES.lines() {
+            let [city, name] = fields(line)?;
+            let Spot::City(city) = self.written(city, divisions)? else {
+                return Err(format!("{name} is not a city"));
+            };
+            self.form_names.insert(city, name);
+        }
         for line in SUBURBS.lines() {
             let [name, city, parts] = fields(line)?;
             let Spot::City(city) = self.written(city, divisions)? else {
@@ -433,37 +444,6 @@ impl Index {
             spots.retain(|spot| around.iter().any(|(_, outer)| self.holds(*outer, *spot)));
         }
         spots
-    }
-
-    /// The place that a posting's or a resume's words name first. Of 2 places with 1 name it takes the
-    /// one where more people live.
-    pub(crate) fn locate(&self, text: &str) -> Option<Located> {
-        let texts = text.split([';', '|', '/', '\n', '(', ')']);
-        let texts = texts.flat_map(|text| text.split(" or ")).flat_map(|text| {
-            let (first, last) = text.split_once(" - ").unwrap_or((text, ""));
-            [text, first, last]
-        });
-        for text in texts {
-            let spots = self.meant(text).into_iter();
-            let known = spots.filter(|spot| !matches!(spot, Spot::Area(_)));
-            let Some(spot) = known.max_by_key(|spot| self.weight(*spot)) else {
-                continue;
-            };
-            let division = match spot {
-                Spot::Division(at) => Some(at),
-                Spot::City(at) => self.cities[at as usize].division,
-                _ => None,
-            };
-            return Some(Located {
-                city: match spot {
-                    Spot::City(at) => Some(self.cities[at as usize].name.to_string()),
-                    _ => None,
-                },
-                region: division.map(|at| self.divisions[usize::from(at)].name.to_string()),
-                country: self.countries[usize::from(self.country_of(spot)?)].0,
-            });
-        }
-        None
     }
 
     /// Up to 8 places for what the user typed, the best first. More people live in a better one, and an
@@ -618,6 +598,28 @@ impl Index {
             label: parts.join(", "),
             kind,
         }
+    }
+
+    /// What forms call a city. Greenhouse's list of cities finds nothing for some names of the index.
+    fn on_forms(&self, city: u32) -> &str {
+        let own = &self.cities[city as usize].name;
+        self.form_names.get(&city).copied().unwrap_or(own)
+    }
+
+    fn located(&self, spot: Spot) -> Option<Located> {
+        let division = match spot {
+            Spot::Division(at) => Some(at),
+            Spot::City(at) => self.cities[at as usize].division,
+            _ => None,
+        };
+        Some(Located {
+            city: match spot {
+                Spot::City(at) => Some(self.on_forms(at).to_owned()),
+                _ => None,
+            },
+            region: division.map(|at| self.divisions[usize::from(at)].name.to_string()),
+            country: self.countries[usize::from(self.country_of(spot)?)].0,
+        })
     }
 
     /// Where the place is in the index, or `None` for remote work, a typed place and one that is not in it.
