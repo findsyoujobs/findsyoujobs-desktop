@@ -34,6 +34,9 @@ pub const HOSTS: &[&str] = &[
     "remotive.com",
     "www.arbeitnow.com",
     "hn.algolia.com",
+    "weworkremotely.com",
+    "jobicy.com",
+    "landing.jobs",
 ];
 
 pub fn fixture(name: &str) -> Result<String, std::io::Error> {

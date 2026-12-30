@@ -16,8 +16,10 @@ export const boards: Readonly<Record<string, string>> = {
   recruitee: "Recruitee",
   remoteok: "Remote OK",
   remotive: "Remotive",
+  rss: "RSS",
   smartrecruiters: "SmartRecruiters",
   teamtailor: "Teamtailor",
+  weworkremotely: "We Work Remotely",
   workable: "Workable",
   workday: "Workday",
 };

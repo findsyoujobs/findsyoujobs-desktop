@@ -161,8 +161,8 @@ const SHAPES: &[Shape] = &[
     },
 ];
 
-/// The sources whose lists have a row that is no job, which `open_boards.rs` tests.
-const OTHERS: &[&str] = &["remoteok", "hackernews"];
+/// The sources with lists of another shape, which `open_boards.rs` and `feeds.rs` test.
+const OTHERS: &[&str] = &["remoteok", "hackernews", "weworkremotely", "rss"];
 
 const FEEDS: &[(&str, &str, &str, &str)] = &[
     (
