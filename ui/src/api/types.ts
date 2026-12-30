@@ -2803,7 +2803,7 @@ export interface UnreadBoard {
  */
 export interface FollowedSource {
   /**
-   * The company's name, or null until the app has 1 of its jobs.
+   * The company's name, or null until the app has 1 of its jobs, and for a board of many companies.
    */
   company: string | null;
   /**
