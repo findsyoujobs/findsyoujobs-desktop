@@ -1170,19 +1170,40 @@ impl App {
         self.call("llm.routes.set", route).await
     }
 
-    /// Lets the clock run until the run ends by itself, for 31 hours at most.
+    /// Lets the clock run until the run ends by itself, for 31 hours at most. The clock stands still while the app
+    /// works, so a slow computer takes no time from the run.
     async fn ends_by_itself(&self) -> Result<Value, Box<dyn Error>> {
         for _ in 0..31 * 60 {
-            for _ in 0..50 {
-                let status = self.call("scoring.status", json!({})).await?;
-                if status["run"].is_null() {
-                    return Ok(status["ended"].clone());
-                }
-                tokio::task::yield_now().await;
+            self.idles().await?;
+            let status = self.call("scoring.status", json!({})).await?;
+            if status["run"].is_null() {
+                return Ok(status["ended"].clone());
             }
             self.seam.run(Duration::from_mins(1));
         }
         Err(format!("the run goes on after {} calls", self.asked().len()).into())
+    }
+
+    /// Waits until each operation that goes on can only wait for the clock: for its next try, or for the end of a hold.
+    async fn idles(&self) -> Outcome {
+        let works = "WITH running AS (SELECT id FROM operations WHERE state = 'running')
+            SELECT EXISTS (SELECT 1 FROM running WHERE id NOT IN (SELECT operation_id FROM llm_calls
+                    WHERE operation_id IS NOT NULL AND retry_at > ?1))
+                OR (NOT EXISTS (SELECT 1 FROM running) AND EXISTS (
+                    SELECT 1 FROM operations LEFT JOIN llm_holds ON llm_holds.id = hold_id
+                    WHERE state = 'queued' OR (state = 'waiting' AND until_at <= ?1)))";
+        let now = self.ctx.clock.now();
+        let read = move |db: &findsyoujobs_store::Connection| {
+            Ok(db.query_row(works, [now], |row| row.get(0))?)
+        };
+        let wait = async {
+            while self.ctx.store.read(read).await? {
+                tokio::task::yield_now().await;
+            }
+            Ok(())
+        };
+        let limit = Deadline::lasting(Duration::from_mins(2));
+        Clock::start(0).within(limit, wait).await?
     }
 
     async fn spent(&self) -> Result<f64, StoreError> {
