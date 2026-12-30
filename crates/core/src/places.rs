@@ -623,22 +623,34 @@ impl Index {
         around.find(|outer| self.holds(*outer, spot))
     }
 
-    /// Where a place is in the index by its names. A city that is not there counts as its region, or else as its
-    /// country.
-    fn spot_of(&self, place: &Located) -> Option<Spot> {
-        let country = *self.by_id.get(&place.country.geonames_id)?;
-        let largest = |text: &str, is_kind: fn(&Spot) -> bool| {
-            let spots = self.meant(text).into_iter();
-            let spots = spots.filter(|spot| is_kind(spot) && self.holds(country, *spot));
-            spots.max_by_key(|spot| self.weight(*spot))
+    /// The city, the region and the country of a place in the index, by their names. There is no city for a name that
+    /// the index does not know, or that 2 cities of about the same size have.
+    fn spots_of(&self, place: &Located) -> [Option<Spot>; 3] {
+        let country = self.by_id.get(&place.country.geonames_id).copied();
+        let called = |text: &str, is_kind: fn(&Spot) -> bool| -> Vec<Spot> {
+            let is_there = |spot: &Spot| country.is_some_and(|country| self.holds(country, *spot));
+            let mut spots = self.meant(text);
+            spots.retain(|spot| is_kind(spot) && is_there(spot));
+            spots.sort_unstable_by_key(|spot| self.weight(*spot));
+            spots
         };
         let region = place.region.as_deref();
         let city = place.city.as_deref().and_then(|city| {
             let city = region.map_or(city.to_owned(), |region| format!("{city}, {region}"));
-            largest(&city, |spot| matches!(spot, Spot::City(_)))
+            let mut cities = called(&city, |spot| matches!(spot, Spot::City(_)));
+            let largest = cities.pop()?;
+            let is_sure = !cities.iter().any(|city| self.is_rival(*city, largest));
+            is_sure.then_some(largest)
         });
-        let region = region.map(|region| largest(region, |spot| matches!(spot, Spot::Division(_))));
-        city.or(region.flatten()).or(Some(country))
+        let named = region.and_then(|region| {
+            let mut regions = called(region, |spot| matches!(spot, Spot::Division(_)));
+            regions.pop()
+        });
+        let around = match city {
+            Some(Spot::City(at)) => self.cities[at as usize].division.map(Spot::Division),
+            _ => None,
+        };
+        [city, named.or(around), country]
     }
 
     fn located(&self, spot: Spot) -> Option<Located> {

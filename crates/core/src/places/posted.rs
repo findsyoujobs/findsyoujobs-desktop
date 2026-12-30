@@ -294,7 +294,7 @@ impl Index {
     pub(crate) fn names_only_around(&self, text: &str, home: &Located) -> bool {
         let place = self.first_in(text);
         let place = place.filter(|place| !matches!(place, Spot::City(_)));
-        let home = self.spot_of(home);
+        let home = self.spots_of(home).into_iter().flatten().next();
         place.is_some_and(|place| home.is_some_and(|home| self.holds(place, home)))
     }
 
@@ -337,8 +337,9 @@ impl Index {
     }
 
     /// The places that the names of 1 option mean: the innermost of an address, or each of a list. Of 2 places with 1
-    /// name it is the one where more people live, but a code with 2 meanings is none. A region or a country with a
-    /// large city of its own name is that city, and one with an area in it is that area.
+    /// name it is the one that the app's own list gives, or else the one where more people live, but a code with 2
+    /// meanings is none. If a city elsewhere has about as many people, it is only the country of both. A region or a
+    /// country with a large city of its own name is that city, and one with an area in it is that area.
     fn innermost(&self, names: &[Name]) -> Vec<Spot> {
         let Some(address) = self.meanings(names, &[]).pop() else {
             return Vec::new();
@@ -353,10 +354,20 @@ impl Index {
             return vec![area];
         }
         let places = address.spots.iter().copied();
-        let places = match places.max_by_key(|spot| self.weight(*spot)) {
+        let is_listed = |spot: Spot| names.iter().any(|name| name.posted.contains(&spot));
+        let places = match places.max_by_key(|spot| (is_listed(*spot), self.weight(*spot))) {
             Some(largest) => {
                 let is_sure = address.spots.iter().all(|spot| self.holds(largest, *spot));
-                let place = (is_sure || !address.is_code).then_some(largest);
+                let own = names.iter().flat_map(|name| &name.own);
+                let mut rivals = own
+                    .filter(|city| address.spots.contains(city) && self.is_rival(**city, largest));
+                let place = match rivals.next() {
+                    Some(rival) if !is_listed(largest) => {
+                        let country = self.country_of(largest).map(Spot::Country);
+                        country.filter(|country| self.holds(*country, *rival))
+                    }
+                    _ => (is_sure || !address.is_code).then_some(largest),
+                };
                 place.into_iter().collect()
             }
             None => self.listed(names),
@@ -371,6 +382,17 @@ impl Index {
                 .unwrap_or(place)
         };
         places.into_iter().map(exact).collect()
+    }
+
+    /// Whether a name may as well mean `city` as the larger `other`, which is in another region.
+    pub(super) fn is_rival(&self, city: Spot, other: Spot) -> bool {
+        match (city, other) {
+            (Spot::City(one), Spot::City(two)) => {
+                self.cities[one as usize].division != self.cities[two as usize].division
+                    && self.weight(city) * MORE_PEOPLE > self.weight(other)
+            }
+            _ => false,
+        }
     }
 
     /// The places of a list. The region after a name is around it, so "Plymouth, MI" names no city in England. After the
@@ -940,6 +962,27 @@ mod tests {
             ("EMEA; New York City", "New York | New York | United States"),
             ("Remote - Americas, Europe", ""),
             ("Hub - Toronto", "Toronto | Ontario | Canada"),
+            (
+                "Buenos Aires, Argentina",
+                "Buenos Aires | Buenos Aires F.D. | Argentina",
+            ),
+            (
+                "Buenos Aires, Buenos Aires, Argentina",
+                "Buenos Aires | Buenos Aires F.D. | Argentina",
+            ),
+            (
+                "La Plata, Buenos Aires, Argentina",
+                "La Plata | Buenos Aires | Argentina",
+            ),
+            (
+                "Santa Clara; Sydney",
+                "Santa Clara | California | United States",
+            ),
+            (
+                "Santa Clara, Cuba",
+                "Santa Clara | Villa Clara Province | Cuba",
+            ),
+            ("Washington", " | Washington | United States"),
             ("Home Based - APAC", ""),
             ("Remote", ""),
             ("", ""),
@@ -1021,6 +1064,9 @@ mod tests {
                 "1 Main Street, Mountain View, CA 94043",
                 "Mountain View | California | United States",
             ),
+            ("Springfield, IL", "Springfield | Illinois | United States"),
+            ("Springfield", ""),
+            ("Springfield, USA", ""),
             ("India", ""),
             ("Mobile developer", ""),
             ("Full-stack, mobile, web", ""),
