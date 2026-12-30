@@ -5178,6 +5178,11 @@
           "type": "string"
         },
         {
+          "const": "chrome",
+          "description": "The Google Chrome that the app fills forms with.",
+          "type": "string"
+        },
+        {
           "const": "done",
           "description": "The user finished, and sees onboarding no more.",
           "type": "string"

@@ -213,21 +213,6 @@ async fn a_page_has_ended_by_the_time_its_call_fails() -> Outcome {
 }
 
 #[tokio::test]
-async fn a_submit_ends_at_the_page_it_loads() -> Outcome {
-    let rig = Rig::start().await?;
-    let page = rig.at("apply.html").await?;
-    let script = "document.getElementById('application').noValidate = true";
-    reads(&page, script).await?;
-    let mark = page.mark();
-    click(&page, "#submit").await?;
-    let arrival = done(page.loaded_after(mark)).await?;
-    assert_eq!(arrival.url, rig.site.url("submit"));
-    done(page.find("#confirmation")).await?;
-    assert_eq!(rig.site.submitted().len(), 1);
-    Ok(())
-}
-
-#[tokio::test]
 async fn a_tab_in_the_background_acts_as_the_one_in_front() -> Outcome {
     let rig = Rig::start().await?;
     let pages = [rig.at("blur.html").await?, rig.at("blur.html").await?];
@@ -245,7 +230,7 @@ async fn r9_12_every_open_tab_draws_at_full_speed_after_its_first_load() -> Outc
     let rig = Rig::start().await?;
     let mut pages = Vec::new();
     for _ in 0..6 {
-        pages.push(rig.at("apply.html").await?);
+        pages.push(rig.at("frames.html").await?);
     }
     for page in &pages {
         let ms_for_10_frames = "(async () => {

@@ -14,7 +14,6 @@
     "ready_skipped": "已完成 {{done}} / {{all}}，跳过 {{skipped}}。",
     "saved": "完成的每一步都会保存",
     "continue": "继续",
-    "find_jobs": "查找职位",
     "continue_with": "用 {{name}} 继续",
     "number": "第 {{number}} 步，共 {{all}} 步",
     "here": "你在这一步",
@@ -22,7 +21,8 @@
       "language": "语言和国家",
       "model": "AI 模型",
       "resume": "你的简历",
-      "wanted": "你想要的工作"
+      "wanted": "你想要的工作",
+      "chrome": "Google Chrome"
     },
     "failed": "这一步没有完成",
     "needs_country": "选择你的国家后才能继续。",
@@ -37,7 +37,34 @@
     "save_or_leave": "点击“保存”或打开其他步骤，都会保存。",
     "then_reads": "保存后，{{model}} 会读取你的简历 1 次，以建议职位名称。",
     "skipped_model": "已跳过 · 职位不会有评分",
-    "wanted_line": "职位名称、地点、薪资和工作类型"
+    "wanted_line": "职位名称、地点、薪资和工作类型",
+    "titles_one": "{{number}} 个职位名称",
+    "titles_other": "{{number}} 个职位名称",
+    "places_one": "{{number}} 个地点",
+    "places_other": "{{number}} 个地点",
+    "any_place": "任何地点",
+    "all_types": "所有工作类型",
+    "chrome": {
+      "found": {
+        "macos": "已在这台 Mac 上找到 · 版本 {{version}}",
+        "windows": "已在这台 PC 上找到 · 版本 {{version}}",
+        "linux": "已在这台计算机上找到 · 版本 {{version}}"
+      },
+      "at_start": "应用启动时找到",
+      "profile": "Chrome 在后台用自己的配置文件运行。你自己的窗口、标签页和登录状态都保持不变。",
+      "missing": {
+        "macos": "这台 Mac 上没有 Google Chrome。",
+        "windows": "这台 PC 上没有 Google Chrome。",
+        "linux": "这台计算机上没有 Google Chrome。"
+      },
+      "install": "安装 Chrome 后，这一步会自动检查。其他浏览器暂时不能用。",
+      "download": "下载 Chrome",
+      "check": "再检查一次",
+      "waits": "找到 Chrome 后才会开始投递。",
+      "without": "暂时不用 Chrome，继续",
+      "failed": "Google Chrome 没有启动",
+      "reinstall": "请你自己打开一次 Chrome。如果也打不开，请重新安装。"
+    }
   },
   "discover": {
     "jobs": "找到的职位",

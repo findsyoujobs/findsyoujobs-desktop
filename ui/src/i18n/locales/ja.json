@@ -14,7 +14,6 @@
     "ready_skipped": "{{all}}件中{{done}}件完了、{{skipped}}件スキップ。",
     "saved": "終えたステップは保存されます",
     "continue": "続ける",
-    "find_jobs": "求人を探す",
     "continue_with": "{{name}}で続ける",
     "number": "ステップ {{number}} / {{all}}",
     "here": "現在のステップ",
@@ -22,7 +21,8 @@
       "language": "言語と国",
       "model": "AIモデル",
       "resume": "あなたの履歴書",
-      "wanted": "希望する仕事"
+      "wanted": "希望する仕事",
+      "chrome": "Google Chrome"
     },
     "failed": "このステップは完了しませんでした",
     "needs_country": "続けるには国を選んでください。",
@@ -37,7 +37,34 @@
     "save_or_leave": "「保存」を押すか、別のステップを開くと保存されます。",
     "then_reads": "保存後、{{model}}が職種を提案するために履歴書を1回読みます。",
     "skipped_model": "スキップ済み · 求人にスコアは付きません",
-    "wanted_line": "職種、場所、給与、雇用形態"
+    "wanted_line": "職種、場所、給与、雇用形態",
+    "titles_one": "職種{{number}}件",
+    "titles_other": "職種{{number}}件",
+    "places_one": "場所{{number}}か所",
+    "places_other": "場所{{number}}か所",
+    "any_place": "場所の指定なし",
+    "all_types": "すべての雇用形態",
+    "chrome": {
+      "found": {
+        "macos": "このMacで見つかりました · バージョン{{version}}",
+        "windows": "このPCで見つかりました · バージョン{{version}}",
+        "linux": "このコンピューターで見つかりました · バージョン{{version}}"
+      },
+      "at_start": "アプリの起動時に見つかりました",
+      "profile": "Chromeは専用のプロファイルを使ってバックグラウンドで動きます。ご自分のウィンドウ、タブ、ログイン状態は変わりません。",
+      "missing": {
+        "macos": "このMacにGoogle Chromeがありません。",
+        "windows": "このPCにGoogle Chromeがありません。",
+        "linux": "このコンピューターにGoogle Chromeがありません。"
+      },
+      "install": "Chromeをインストールすると、このステップが自動で確認します。ほかのブラウザーはまだ使えません。",
+      "download": "Chromeをダウンロード",
+      "check": "もう一度確認",
+      "waits": "Chromeが見つかると、応募が始まります。",
+      "without": "今はChromeなしで続ける",
+      "failed": "Google Chromeが起動しませんでした",
+      "reinstall": "一度ご自分でChromeを開いてください。それでも開かない場合は、インストールし直してください。"
+    }
   },
   "discover": {
     "jobs": "見つかった求人",

@@ -560,6 +560,10 @@ export type Step =
    */
   | "wanted"
   /**
+   * The Google Chrome that the app fills forms with.
+   */
+  | "chrome"
+  /**
    * The user finished, and sees onboarding no more.
    */
   | "done";
@@ -4355,7 +4359,7 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
 }
 
 export function readStep(value: unknown, at: string, fail: Fail): Step {
-  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "done"]);
+  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "done"]);
 }
 
 export function readSubscription(value: unknown, at: string, fail: Fail): Subscription {

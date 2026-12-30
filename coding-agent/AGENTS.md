@@ -116,6 +116,7 @@ If we can't verify it, we don't build it. Since 2026-12-24 the build follows pst
 - For a bug, reproduce it first, and rerun the same reproduction after the fix.
 - Before a refactor, pin current behaviour with a characterization test.
 - Test the real thing: a real browser on fixture pages, the real core. A fake stands in only for a paid call in CI.
+- The maintainer, 2026-12-30: "no using local copy to verify anything. always the real form. sure you can record your mistakes but never try to create your own test form."
 - A form test on a real site clicks Submit and settles by reading. A run that stops before Submit is never a result.
 - Write a step you can't verify down as unbuilt.
 - If a failing test looks unrelated, prove it by running it on `main`.

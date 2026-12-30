@@ -1,6 +1,6 @@
 # Onboarding
 
-A new user meets onboarding on the first launch, before the rest of the app. It has 4 steps: the language and the country, the AI model, the resume, and what the user wants. Every step is a row of 1 card, and the open step shows its body in the card. Discover opens after the last step, and onboarding never shows again.
+A new user meets onboarding on the first launch, before the rest of the app. It has 5 steps: the language and the country, the AI model, the resume, what the user wants, and Google Chrome. Every step is a row of 1 card, and the open step shows its body in the card. Discover opens after the last step, and onboarding never shows again.
 
 ## Sub-features
 
@@ -15,6 +15,9 @@ A new user meets onboarding on the first launch, before the rest of the app. It 
 - `onboarding-titles-once` makes no second call when the user opens the step again or edits the resume.
 - `onboarding-places` starts with the user's country as the only place.
 - `onboarding-wanted` keeps titles, places, workplaces, pay and job types.
+- `onboarding-chrome` shows the version and the path of the Google Chrome on this computer, and marks the row done from the first step on. "Continue" on "What you want" then goes past the step.
+- `onboarding-chrome-missing` says that Chrome is missing, looks for it every 5 s by itself, and goes on with "Continue without Chrome for now".
+- `onboarding-chrome-failed` says that Chrome is there and did not start.
 - `onboarding-quit` opens the app at the step the user left.
 - `onboarding-done` starts the first scan and opens Discover on it, and a later launch shows no onboarding.
 - `onboarding-scan` keeps only the new jobs that match. The places decide, and the user's country removes no job.
@@ -41,11 +44,12 @@ Preconditions:
 
   The file `$log` then holds its address, `<fake>` below.
 - A fresh launch with the fake shell of [AI models](./ai-models.md): `SHELL="$plans/shell" qa.py launch`. Give each later launch the same `SHELL`. `qa.py doctor --run <run>` prints no `FAIL` line.
+- This computer has Google Chrome.
 - This computer is online. The recipe reads 1 public job board.
 - "Click" means `qa.py click --run <run> --role button --name "<name>"`. "Wait for" means `qa.py wait --run <run> --line '<line>'`.
 
 1. **Pick the language and the country.** Wait for `heading "Language and country"`. The snapshot has no sidebar. Run `qa.py select --run <run> --role combobox --name "Your country" --option "India"` and `qa.py shot --run <run> 1-language`. Click "Continue".
-2. **Read the rows.** Wait for `heading "AI model"`. The snapshot has `heading "Set up your job search. 1 of 4 ready."`, `text "English · India"` and `button "Change, Language and country"`. Run `qa.py shot --run <run> 2-model`.
+2. **Read the rows.** Wait for `heading "AI model"`, and for `button "Change, Google Chrome"`. The snapshot has `heading "Set up your job search. 2 of 5 ready."`, `text "English · India"`, `button "Change, Language and country"` and `button "Change, Google Chrome"`. Run `qa.py shot --run <run> 2-model`.
 3. **Connect a model.** Wait for `button "Continue with Claude Code"`: the fake plan is signed in and picked. This recipe needs answers from `scores`, so click "Set up, A model on this computer", fill the textbox "Address" with `<fake>`, and click "Test". Wait for `text "anthropic/claude-haiku-5.5 answered`. The button reads "Continue with A model on this computer". Run `qa.py shot --run <run> 3-model`.
 4. **Quit half way.** Run `qa.py quit --run <run>` and `SHELL="$plans/shell" qa.py launch --run <run>`. The app opens on "AI model", with that model still ready. Click "Continue with A model on this computer".
 5. **Read what the resume costs.** Wait for `heading "Your resume"`. Run `qa.py upload --run <run> --role button --name "Choose a file" --file crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` and wait for `article "marguerite-oyelaran.pdf"`. The snapshot has a text that says "Continue saves it, and so does opening another step. After the save, anthropic/claude-haiku-5.5 reads your resume 1 time to suggest job titles. This call costs nothing." Run `qa.py shot --run <run> 4-resume`.
@@ -53,7 +57,7 @@ Preconditions:
 7. **Read the titles.** Wait for `button "Remove Backend Engineer"`. The list "Job titles" has Backend Engineer, Platform Engineer, Site Reliability Engineer and Software Engineer. The snapshot has `anthropic/claude-haiku-5.5 read your resume. The call cost $0.000034, as the provider reports it.` Run `qa.py shot --run <run> 5-titles`.
 8. **Read the default place.** The list "Places" has only India, and "Currency" shows INR.
 9. **Pick another country as the place.** Run `qa.py fill --run <run> --role combobox --name "Add a city, region or Remote" --value "Polen"`, wait for `option "Poland"`, and run `qa.py click --run <run> --role option --name "Poland"`. Wait for `button "Remove Poland"`, then click "Remove India".
-10. **Say the rest.** Run `qa.py fill --run <run> --role textbox --name "Lowest pay a year" --value "30,00,000"`. Run `qa.py click --run <run> --role switch --name "Internship"`. Run `qa.py shot --run <run> 6-wanted`. Click "Find jobs".
+10. **Say the rest.** Run `qa.py fill --run <run> --role textbox --name "Lowest pay a year" --value "30,00,000"`. Run `qa.py click --run <run> --role switch --name "Internship"`. Run `qa.py shot --run <run> 6-wanted`. Click "Continue".
 11. **Land on Discover.** Wait for `heading "Discover"`. The status starts with "Scanning", and Casey says "I'm looking for your first jobs." or counts them. The snapshot never has `No jobs yet`. Run `qa.py shot --run <run> 7-discover`.
 12. **Scan a board.** Follow `https://job-boards.greenhouse.io/gitlab` as in [Discover](./discover.md), and wait up to 900 s for the end of the scan. The dialog has a text that starts with "Left out, because they do not match your job search". Click "Close". Every job in the list has 1 of the 4 titles' words in its title and Poland in its place, although the user lives in India. Run `qa.py shot --run <run> 8-discover`.
 13. **Confirm onboarding is over.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The first screen is Discover.
@@ -64,12 +68,39 @@ Preconditions:
 This part needs a new run. It uses no AI model.
 
 1. Take [the short way through](#the-short-way-through) up to step 4, with the title "Engineer" added. Stay on "What you want".
-2. The button "Find jobs" shows at the bottom of the window. The snapshot has `No AI model is connected, so the app suggests no titles.` and no `button "Suggest titles from my resume"`. Run `qa.py shot --run <run> change-1-wanted`.
+2. The button "Continue" shows at the bottom of the card, over the row "Google Chrome". The snapshot has `No AI model is connected, so the app suggests no titles.` and no `button "Suggest titles from my resume"`. Run `qa.py shot --run <run> change-1-wanted`.
 3. Click "Change, Your resume". The snapshot has a text that ends with `You are here`, and `button "Cancel"`. Run `qa.py shot --run <run> change-2-resume`.
 4. Upload `crates/docs/tests/fixtures/resumes/second/thaddeus-okonjo-pryce.docx` with "Replace file", and wait for `article "thaddeus-okonjo-pryce.docx"`. The snapshot has `Save keeps it, and so does opening another step.` Click "Change, Language and country".
 5. Wait for `heading "Language and country"`. The row "Your resume" has `text "thaddeus-okonjo-pryce.docx"`. Run `qa.py shot --run <run> change-3-saved`.
-6. Click "Cancel", and wait for `heading "What you want"`. Click "Find jobs", and wait for `heading "Discover"`.
+6. Click "Cancel", and wait for `heading "What you want"`. Click "Continue", and wait for `heading "Discover"`.
 7. Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Click "My resume". The snapshot has a text that ends with `thaddeus-okonjo-pryce.docx`. Run `qa.py shot --run <run> change-4-kept`.
+
+### Google Chrome
+
+This part needs 2 new runs. It uses no AI model. "Take the short way" means [the short way through](#the-short-way-through) up to step 4, with the title "Engineer" added.
+
+The first run reads the Chrome of this computer.
+
+1. Wait for `button "Change, Google Chrome"`, which shows once Chrome answered. Its row says `Found on this Mac · version` and a number. The title says `1 of 5 ready.`
+2. Take the short way. Click "Change, Google Chrome". The snapshot has the full version, `/Applications/Google Chrome.app · found when the app started`, `Ready` and no `button "Cancel"`. Run `qa.py shot --run <run> chrome-1-found`.
+3. Click "Continue". The card goes back to `heading "What you want"`.
+
+The second run sees no Chrome until you put one there. `FINDSYOUJOBS_CHROME` names the only place where the app looks. Give each launch of this run the same value.
+
+```sh
+place="$(mktemp -d)/Google Chrome"
+printf '#!/bin/sh\nexec "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$@"\n' > "$place.works"
+printf '#!/bin/sh\nexit 3\n' > "$place.breaks"
+chmod 755 "$place.works" "$place.breaks"
+FINDSYOUJOBS_CHROME="$place" qa.py launch
+```
+
+1. The row "Google Chrome" has a number and no line. Take the short way, and click "Continue".
+2. Wait for `button "Download Chrome"`. The alert says `Google Chrome isn't on this Mac.` Run `qa.py shot --run <run> chrome-2-missing`.
+3. Run `cp "$place.works" "$place.new" && mv "$place.new" "$place"`, and touch nothing in the app. Wait for `button "Continue"` with `--seconds 20`. The snapshot has the version and the path, and no `found when the app started`. Run `qa.py shot --run <run> chrome-3-found`.
+4. Run `qa.py quit --run <run>` and `cp "$place.breaks" "$place"`. Run `FINDSYOUJOBS_CHROME="$place" qa.py launch --run <run> --expect-alert`. Wait for `heading "Google Chrome did not start"`. Run `qa.py shot --run <run> chrome-4-failed`.
+5. Run `cp "$place.works" "$place"`, and click "Check again". Wait for `button "Continue"`.
+6. Run `qa.py quit --run <run>`, `rm "$place"` and the launch of step 4. Wait for `button "Download Chrome"`, and click "Continue without Chrome for now". Wait for `heading "Discover"`. The first scan runs.
 
 ### Connect a model later
 
@@ -90,10 +121,12 @@ Every other recipe starts here on a new data folder. It uses no AI model. It lea
 2. Wait for `button "Start without AI"`, and click it.
 3. Wait for `heading "Your resume"`. Upload `crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` with "Choose a file". Wait for `article`, and click "Continue".
 4. Wait for `heading "What you want"`. Fill the combobox "Add a title" with `Engineer`, wait for a line that starts with `option`, and run `qa.py press --run <run> --key Enter`.
-5. Click the button that starts with "Remove" in the list "Places", such as "Remove United States". Wait for `text "With no place here, every place counts."`, and click "Find jobs". Wait for `heading "Discover"`. The first scan runs by then. A recipe that needs a quiet list waits for its end with `qa.py wait --run <run> --line 'text "Updated' --seconds 900`.
+5. Click the button that starts with "Remove" in the list "Places", such as "Remove United States". Wait for `text "With no place here, every place counts."`, and click "Continue". Wait for `heading "Discover"`. On a computer with no Google Chrome, step 5 opens first: click "Continue without Chrome for now". The first scan runs by then. A recipe that needs a quiet list waits for its end with `qa.py wait --run <run> --line 'text "Updated' --seconds 900`.
 
 ## Gotchas
 
+- "Download Chrome" opens the computer's browser. Leave it out of a run on someone's computer.
+- A Chrome that appears while the app runs and does not start shows as missing for up to 1 minute. An installer writes the program before the parts it needs, so the app tries 12 times before it says that Chrome did not start.
 - The app shows the call for titles only on "What you want" and in "Job search". On 2026-12-25 a scan with no window, for a user in India and these 4 titles, kept 11 of GitLab's 246 jobs with Poland as the place, and 5 jobs, all in Bangalore, with no place picked.
 - The computer's language sets the preset country. A computer set to US English shows "United States" wherever it is.
 - A scan leaves out jobs that miss the preferences, so a recipe that counts jobs gets fewer than the board lists.

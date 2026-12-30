@@ -29,6 +29,8 @@ pub enum Step {
     Resume,
     /// What the user looks for.
     Wanted,
+    /// The Google Chrome that the app fills forms with.
+    Chrome,
     /// The user finished, and sees onboarding no more.
     Done,
 }
@@ -45,7 +47,8 @@ impl Step {
             Self::Language => Self::Model,
             Self::Model => Self::Resume,
             Self::Resume => Self::Wanted,
-            Self::Wanted | Self::Done => Self::Done,
+            Self::Wanted => Self::Chrome,
+            Self::Chrome | Self::Done => Self::Done,
         }
     }
 }
@@ -67,9 +70,9 @@ pub async fn state(ctx: Ctx, _input: NoInput) -> Result<At, CoreError> {
 }
 
 /// Ends onboarding in the write that queues the first scan, so a crash leaves both or none, and a
-/// second press queues no second scan.
-fn finish(db: &Connection, _scan: &str) -> Result<bool, StoreError> {
-    let is_first = onboarding::step(db)? == Step::Wanted.to_string();
+/// second press of the `last` step queues no second scan.
+fn finish(db: &Connection, last: Step) -> Result<bool, StoreError> {
+    let is_first = onboarding::step(db)? == last.to_string();
     if is_first {
         onboarding::set_step(db, &Step::Done.to_string())?;
     }
@@ -101,7 +104,8 @@ pub async fn complete(ctx: Ctx, At { step }: At) -> Result<At, CoreError> {
         return Err(no_title());
     }
     let next = step.next();
-    if step == Step::Wanted {
+    if next == Step::Done {
+        let finish = move |db: &Connection, _scan: &str| finish(db, step);
         ctx.runner
             .submit_if(scan::KIND, RequestedBy::User, json!({}), finish)
             .await?;
