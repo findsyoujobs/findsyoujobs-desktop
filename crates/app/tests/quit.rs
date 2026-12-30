@@ -322,17 +322,21 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     Ok(store.close()?)
 }
 
-/// Chrome holds the lock of its profile for as long as it runs, and it removes the lock as it ends. The
-/// next start needs that profile.
+/// The lock on Chrome's profile names the process that runs there. A Chrome that the app killed leaves
+/// the lock behind, so only the process tells whether Chrome still runs.
 #[cfg(unix)]
 fn ends_chrome(quit: Quit, screen: &Screen) -> Outcome {
     let home = TempDir::new()?;
     let folder = home.path().join("findsyoujobs");
     leave_operations(&folder)?;
     let mut app = once_ready(the_app_on(&folder, screen)?.env(CHROME, "1").spawn()?)?;
-    let lock = folder.join("chrome-pdf").join("SingletonLock");
-    if fs::symlink_metadata(&lock).is_err() {
-        return Err("Chrome runs with no lock on its profile, so its end proves nothing".into());
+    let lock = fs::read_link(folder.join("chrome-pdf").join("SingletonLock"))
+        .map_err(|error| format!("Chrome runs with no lock on its profile: {error}"))?;
+    let named = lock.to_str().and_then(|lock| lock.rsplit_once('-'));
+    let (_, chrome) = named.ok_or_else(|| format!("{lock:?} names no process"))?;
+    let chrome = chrome.parse()?;
+    if !runs(chrome)? {
+        return Err("Chrome does not run before the quit, so its end proves nothing".into());
     }
 
     quit(&mut app)?;
@@ -341,11 +345,15 @@ fn ends_chrome(quit: Quit, screen: &Screen) -> Outcome {
     if !status.success() {
         return Err(format!("the app ended {status}").into());
     }
-    match fs::symlink_metadata(&lock) {
-        Ok(_) => Err("the app ended, and its Chrome still runs".into()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.into()),
+    if runs(chrome)? {
+        return Err("the app ended, and its Chrome still runs".into());
     }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn runs(id: u32) -> io::Result<bool> {
+    Ok(kill("-0", id).output()?.status.success())
 }
 
 #[cfg(unix)]

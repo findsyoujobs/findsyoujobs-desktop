@@ -5,7 +5,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::browser::{BrowserError, Host, Jar, Page, installed_at};
+use findsyoujobs_core::browser::{BrowserError, Host, Jar, Page, Tab, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline};
 use serde_json::json;
 use tempfile::TempDir;
@@ -51,7 +51,7 @@ async fn a_chrome_that_does_not_start_is_named_with_its_last_words() -> Outcome 
 }
 
 #[tokio::test]
-async fn a_quit_waits_for_no_chrome_that_hangs_at_its_start() -> Outcome {
+async fn a_close_waits_for_no_chrome_that_hangs_at_its_start() -> Outcome {
     let data = TempDir::new()?;
     let hangs = data.path().join("hangs");
     fs::write(&hangs, "#!/bin/sh\nexec sleep 60\n")?;
@@ -68,11 +68,69 @@ async fn a_quit_waits_for_no_chrome_that_hangs_at_its_start() -> Outcome {
         biased;
         started = host.open(Jar::Profile) => {
             let end = started.err().map(|error| error.to_string());
-            Err(format!("the start ended before the quit: {end:?}").into())
+            Err(format!("the start ended before the close: {end:?}").into())
         }
-        () = host.quit() => Ok(()),
+        () = host.close() => Ok(()),
         () = seconds => Ok(()),
     }
+}
+
+fn signal(name: &str, chrome: &str) -> Outcome {
+    let sent = Command::new("kill").args([name, chrome]).status()?;
+    assert!(sent.success(), "kill {name}: {sent}");
+    Ok(())
+}
+
+/// A Chrome that cannot close until it gets `SIGCONT`. It holds a sign-in that is new, and Chrome
+/// writes that to its profile only every 30 s and as it closes.
+async fn stopped_with_a_new_sign_in(rig: &Rig) -> Result<(Tab, String), Failure> {
+    let tab = rig.at(Jar::Profile, "blur.html").await?;
+    read(&tab, SET_COOKIE).await?;
+    let chromes = rig.chromes("chrome")?;
+    let [chrome] = chromes.as_slice() else {
+        return Err(format!("the host runs {chromes:?}").into());
+    };
+    signal("-STOP", chrome)?;
+    Ok((tab, chrome.clone()))
+}
+
+#[tokio::test]
+async fn a_chrome_that_takes_2_seconds_to_close_keeps_a_new_sign_in() -> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let rig = Rig::with_clock(clock).await?;
+    let (_tab, chrome) = stopped_with_a_new_sign_in(&rig).await?;
+    let mut waits = hands.waits();
+    let goes_on = async {
+        waits.changed().await?;
+        hands.run(Duration::from_secs(2));
+        signal("-CONT", &chrome)
+    };
+    let host = rig.host()?;
+    let ((), went_on) = within(MINUTE, async { tokio::join!(host.close(), goes_on) }).await?;
+    went_on?;
+    let again = rig.at(Jar::Profile, "blur.html").await?;
+    assert_eq!(read(&again, COOKIE).await?, json!("who=asha"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_chrome_that_does_not_close_is_gone_after_3_seconds_and_starts_again() -> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let rig = Rig::with_clock(clock).await?;
+    let _tab = stopped_with_a_new_sign_in(&rig).await?;
+    let mut waits = hands.waits();
+    let passes = async {
+        waits.changed().await?;
+        hands.run(Duration::from_secs(3));
+        Ok::<_, Failure>(())
+    };
+    let host = rig.host()?;
+    let ((), passed) = within(MINUTE, async { tokio::join!(host.close(), passes) }).await?;
+    passed?;
+    assert_eq!(rig.chromes("chrome")?, Vec::<String>::new());
+    let again = rig.at(Jar::Profile, "blur.html").await?;
+    assert_eq!(read(&again, "1 + 1").await?, json!(2));
+    Ok(())
 }
 
 #[tokio::test]
