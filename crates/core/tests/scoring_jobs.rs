@@ -1374,6 +1374,70 @@ async fn r6_26_the_first_call_of_a_run_goes_alone_until_the_provider_says_what_a
 }
 
 #[tokio::test]
+async fn r6_26_a_run_ends_after_the_1_call_that_passed_the_price() -> Outcome {
+    for (seen, takes) in [(None, 0.05), (Some(0.05), 0.2)] {
+        let app = App::with(&[]).await?;
+        if let Some(usd) = seen {
+            app.keep(&["Seen 1"]).await?;
+            app.fake.script(ending(&text_of(50), "stop", usd));
+            app.run(json!({}), 1).await?;
+            app.settled().await?;
+        }
+        app.keep(&["A 2", "B 3", "C 4"]).await?;
+        app.fake
+            .otherwise(move |_| ending(&text_of(50), "stop", takes));
+        let named = cap(&app.list(json!({})).await?);
+        assert!(named < takes, "1 call at ${takes} passes ${named}");
+        let (calls, spent) = (app.asked().len(), app.spent().await?);
+        app.run(json!({}), 3).await?;
+        assert_eq!(
+            app.settled().await?["ended"],
+            json!({ "scored": 1, "left": 2, "error": "price_reached" }),
+            "${takes} after {seen:?}"
+        );
+        assert_eq!(app.asked().len() - calls, 1);
+        let over = app.spent().await? - spent - named;
+        assert!(
+            over < takes,
+            "${over} over the price, by 1 call of ${takes}"
+        );
+        assert_eq!(app.list(json!({})).await?["price"]["each_usd"], takes);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_the_calls_that_run_when_the_price_rises_end_and_no_other_starts() -> Outcome {
+    let titles = ["First 50", "A 1", "B 2", "C 3", "D 4", "E 5", "F 6"];
+    let app = App::with(&titles).await?;
+    let named = cap(&app.list(json!({})).await?);
+    app.fake.script(ending(&text_of(50), "stop", 0.001));
+    let mut held = Held {
+        reached: Vec::new(),
+        go: Vec::new(),
+    };
+    for _ in 0..4 {
+        let (reply, reached, go) = Reply::stream().hold();
+        app.fake
+            .script(ending_after(reply, &text_of(50), "stop", 0.05));
+        held.reached.push(reached);
+        held.go.push(go);
+    }
+    app.run(json!({}), 7).await?;
+    held.reached().await?;
+    held.release()?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 5, "left": 2, "error": "price_reached" })
+    );
+    assert_eq!(app.asked().len(), 5);
+    let over = app.spent().await? - named;
+    assert!(over < 4.0 * 0.05, "${over} over the price, by 4 calls");
+    assert!(over > 0.05, "${over}: more than 1 call passed the price");
+    Ok(())
+}
+
+#[tokio::test]
 async fn r6_26_a_first_call_that_the_provider_takes_nothing_for_lets_the_others_start() -> Outcome {
     let app = App::with(&["First 50", "A 1", "B 2"]).await?;
     app.fake.script(ending(&text_of(50), "stop", 0.0));
