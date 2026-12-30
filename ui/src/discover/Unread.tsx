@@ -11,11 +11,11 @@ export function Unread({ shell: { t }, boards, close }: { shell: Ready; boards: 
       <ul aria-label={t("discover.unread_title")} tabIndex={0} className="min-h-0 divide-y divide-line overflow-y-auto">
         {boards.map((board) => (
           <li key={board.url} className="flex items-center gap-3 py-2.5">
-            <Avatar company={companyName(board)} size="detail" />
+            <Avatar company={companyName(board)} size="row" />
             <div className="min-w-0 flex-1">
-              <p dir="auto" className="truncate text-[14px] font-semibold">{companyName(board)}</p>
-              <p className="text-[12px] text-ink3">{boardName(board.source)}</p>
-              <p className="text-[12.5px] text-ink2">{t(`error.${board.failure}`)}</p>
+              <p dir="auto" className="truncate text-14 font-semibold">{companyName(board)}</p>
+              <p className="text-12.5 text-ink3">{boardName(board.source)}</p>
+              <p className="text-12.5 text-ink3">{t(`error.${board.failure}`)}</p>
             </div>
           </li>
         ))}

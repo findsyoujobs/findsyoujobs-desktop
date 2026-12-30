@@ -25,6 +25,20 @@ function specTokens() {
   return [...rows].map(([, name, light, dark]) => ({ name, light, dark }));
 }
 
+const families = { Size: "text", "Line height": "leading", "Letter spacing": "tracking", Weight: "font-weight" };
+
+/** The steps of ui.md section 3.2, such as { text: { "14.5": 14.5 } }. A step with no name goes by its value. */
+function specSteps() {
+  const [, table] = read("coding-agent/specs/ui.md").split("| Step | Values |\n");
+  const rows = table.split("\n\n")[0].matchAll(/^\| ([A-Z][a-z ]+)(?:, in px)? \| (.+) \|$/gm);
+  return Object.fromEntries([...rows].map(([, row, steps]) => [families[row], Object.fromEntries(steps.split(", ").map((step) => [step.split(" ")[0], Number.parseFloat(step.split(" ").at(-1))]))]));
+}
+
+function themeSteps(family) {
+  const steps = read("ui/src/index.css").matchAll(new RegExp(`^ {2}--${family}-([\\w]+): (.+);$`, "gm"));
+  return Object.fromEntries([...steps].map(([, name, value]) => [name.replace("_", "."), Number.parseFloat(value)]));
+}
+
 function declared(selector) {
   const css = read("ui/src/tokens.css");
   const start = css.indexOf(`${selector} {`);
@@ -108,6 +122,36 @@ test("every token has a Tailwind name, and Tailwind's own palette is gone", () =
   expect(css).toContain("  --shadow-*: initial;");
 });
 
+test("the type steps are the ones of ui.md section 3.2, and Tailwind's own are gone", () => {
+  const spec = specSteps();
+  expect(Object.keys(spec)).toEqual(Object.values(families));
+  expect(Object.fromEntries(Object.keys(spec).map((family) => [family, themeSteps(family)]))).toEqual(spec);
+  expect(Object.keys(spec).filter((family) => !read("ui/src/index.css").includes(`  --${family}-*: initial;`))).toEqual([]);
+});
+
+test("no component sets a font, a size, a line height, a letter spacing or a weight outside the steps of ui.md section 3.2", () => {
+  const { text, leading, tracking, "font-weight": weight } = specSteps();
+  const colors = [...specTokens().map(({ name }) => name), "white"];
+  const known = {
+    text: [...Object.keys(text), ...colors, "start", "center", "end"],
+    leading: Object.keys(leading),
+    tracking: Object.keys(tracking),
+    font: [...Object.keys(weight), "mono", "wordmark"],
+  };
+  const styles = /(?<![\w-])(?:(text|leading|tracking|font)-(\[[^\]]*\]|[\w.]*\w)|(?:fontSize|fontFamily|fontWeight|lineHeight|letterSpacing)\b)/g;
+  const files = globSync("ui/src/**/*.{ts,tsx}", { cwd: root }).map((file) => file.replaceAll("\\", "/"));
+  const found = files.filter((file) => !/\.test\.|\/i18n\/|\/tests\//.test(file)).flatMap((file) => [...read(file).matchAll(styles)].map(([style, family, step]) => ({ file, style, isKnown: known[family]?.includes(step) ?? false })));
+  expect(found.length).toBeGreaterThan(300);
+  expect(found.filter(({ isKnown }) => !isKnown).map(({ file, style }) => `${file}: ${style}`)).toEqual([]);
+});
+
+test("the app bundles a font file for each weight, and a text that names no weight is 400", () => {
+  const css = read("ui/src/index.css");
+  const weights = Object.values(specSteps()["font-weight"]);
+  expect(weights.filter((weight) => !css.includes(`@import "@fontsource/plus-jakarta-sans/${weight}.css";`))).toEqual([]);
+  expect(/^ {2}html \{[^}]*\}/m.exec(css)?.[0]).toContain("font-weight: 400;");
+});
+
 test.each([
   ["body text", "ink", ["bg", "panel", "navSel", "segOn", "fill"]],
   ["an item that is not chosen", "ink2", ["bg", "panel", "fill"]],
@@ -117,7 +161,7 @@ test.each([
   ["a group label in the Settings nav", "mute", ["panel"]],
   ["the saved pill", "goodInk", ["bg/goodSoft"]],
   ["the resume check's title", "warnInk", ["bg/warnSoft"]],
-  ["a line the resume check quotes", "ink2", ["bg/warnSoft"]],
+  ["a line the resume check quotes", "ink3", ["bg/warnSoft", "panel/warnSoft"]],
   ["the bar over a file the app read", "ink2", ["bg/accSoft"]],
   ["the words on a resume's page", "ink2", ["panel"]],
   ["a failure's title", "bad", ["bg/badSoft"]],
@@ -132,6 +176,12 @@ test.each([
   ["a mail that fits no application, or more than 1", "warnInk", ["panel", "bg"]],
   ["a coding test on a card", "warnInk", ["panel"]],
   ["a mailbox that waits for the user's pick", "warnInk", ["panel/warnSoft"]],
+  ["the lines of the selected job", "ink2", ["panel/rowSel"]],
+  ["the line of a resume file and of Google Chrome", "ink3", ["listBg"]],
+  ["the label of a great score", "goodInk", ["bg"]],
+  ["the label of a good score", "warnInk", ["bg"]],
+  ["the label of a weak score", "bad", ["bg"]],
+  ["the spend of a plan", "accText", ["panel"]],
   ["a provider that is not set up or not tested", "ink2", ["panel/fill"]],
   ["a provider that works", "goodInk", ["panel", "panel/goodSoft"]],
   ["a provider that does not work", "bad", ["panel", "panel/badSoft"]],

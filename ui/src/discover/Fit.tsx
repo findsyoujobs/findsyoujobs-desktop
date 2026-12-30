@@ -15,14 +15,14 @@ export type Setting = "resume" | "models" | "wanted";
 
 const axes = ["location_preference", "hard_requirements", "core_stack", "years", "level", "logistics", "nice_to_haves"] as const satisfies readonly Axis[];
 const kinds = ["fit", "gap"] as const satisfies readonly ReasonKind[];
-const button = "min-h-[34px] shrink-0 rounded-[9px] px-3.5 text-[13px] font-bold";
+const button = "min-h-[34px] shrink-0 rounded-[9px] px-3.5 text-13 font-bold";
 const primary = `${button} bg-acc text-white`;
 
 /** What the user must set before the app can score, with the way there. */
 export function Needs({ shell: { t }, missing, open }: { shell: Ready; missing: Missing; open: (setting: Setting) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <p className="min-w-0 flex-[1_1_180px] text-[13px] leading-[1.5]">{t(`discover.score.no_${missing}`)}</p>
+      <p className="min-w-0 flex-[1_1_180px] text-13 leading-1.5">{t(`discover.score.no_${missing}`)}</p>
       <button type="button" onClick={() => open(missing === "resume" ? "resume" : "models")} className={`${button} bg-panel shadow-flat`}>
         {t(`discover.score.add_${missing}`)}
       </button>
@@ -33,7 +33,7 @@ export function Needs({ shell: { t }, missing, open }: { shell: Ready; missing: 
 function Mark({ kind }: { kind: "good" | "part" | "bad" }) {
   const look = { good: "bg-goodSoft text-goodInk", part: "bg-fill text-ink2", bad: "bg-warnSoft text-warnInk" }[kind];
   return (
-    <span aria-hidden="true" className={`grid size-[18px] shrink-0 place-items-center rounded-full text-[11px] font-extrabold ${look}`}>
+    <span aria-hidden="true" className={`grid size-[18px] shrink-0 place-items-center rounded-full text-11 font-extrabold ${look}`}>
       {kind === "good" ? <Icon name="check" size={12} /> : { part: "~", bad: "!" }[kind]}
     </span>
   );
@@ -45,14 +45,14 @@ function Reasons({ shell: { t }, kind, reasons }: { shell: Ready; kind: ReasonKi
   const name = t(`discover.fit.${kind}`);
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="text-[12px] font-bold text-ink3">{name}</h4>
+      <h4 className="text-12 font-bold text-ink3">{name}</h4>
       <ul aria-label={name} className="flex flex-col gap-2">
         {shown.map(({ text, quote }, at) => (
           <li key={at} className="flex items-start gap-2.5">
             <Mark kind={kind === "fit" ? "good" : "bad"} />
             <div dir="auto" className="min-w-0 flex-1 wrap-anywhere">
-              <p className="text-[13.5px] leading-[1.4] font-semibold">{text}</p>
-              <p className="mt-0.5 text-[12.5px] leading-[1.45] text-ink3">
+              <p className="text-13.5 leading-1.4 font-semibold">{text}</p>
+              <p className="mt-0.5 text-12.5 leading-1.45 text-ink3">
                 <q>{quote}</q>
               </p>
             </div>
@@ -76,10 +76,10 @@ function Factors({ shell: { t }, factors }: { shell: Ready; factors: readonly Fa
       {judged.map((factor) => {
         const { label, kind } = matchOf(factor);
         return (
-          <div key={factor.axis} className="flex items-start gap-3 text-[13px]">
-            <span className="w-28 shrink-0 text-[13.5px] font-semibold">{t(`discover.fit.axis.${factor.axis}`)}</span>
-            <span dir="auto" className="min-w-0 flex-1 wrap-anywhere text-ink2">{factor.evidence}</span>
-            <span className="flex w-[86px] shrink-0 items-center gap-1.5 font-semibold">
+          <div key={factor.axis} className="flex items-start gap-3 text-13 leading-1.45">
+            <span className="w-28 shrink-0 text-13.5 font-semibold">{t(`discover.fit.axis.${factor.axis}`)}</span>
+            <span dir="auto" className="min-w-0 flex-1 wrap-anywhere text-ink3">{factor.evidence}</span>
+            <span className={`flex w-[86px] shrink-0 items-center gap-1.5 text-12 font-bold ${{ good: "text-goodInk", part: "text-ink3", bad: "text-warnInk" }[kind]}`}>
               <Mark kind={kind} />
               {t(`discover.fit.${label}`)}
             </span>
@@ -87,7 +87,7 @@ function Factors({ shell: { t }, factors }: { shell: Ready; factors: readonly Fa
         );
       })}
       {unjudged.length > 0 && (
-        <p className="text-[12.5px] text-ink3">{t("discover.fit.not_judged", { names: unjudged.map((axis) => t(`discover.fit.axis.${axis}`)).join(", ") })}</p>
+        <p className="text-12.5 text-ink3">{t("discover.fit.not_judged", { names: unjudged.map((axis) => t(`discover.fit.axis.${axis}`)).join(", ") })}</p>
       )}
     </div>
   );
@@ -98,14 +98,14 @@ function Breakdown({ shell: { t }, text }: { shell: Ready; text: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="border-t border-line pt-2">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-[34px] items-center gap-2 text-[13px] font-semibold text-ink2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-[34px] items-center gap-2 text-13 font-semibold text-ink2">
         <span className={open ? "" : "-rotate-90 rtl:rotate-90"}>
           <Icon name="down" size={15} />
         </span>
         {t("discover.fit.whole")}
       </button>
       {open && (
-        <div dir="auto" className="mt-2 flex flex-col gap-2 overflow-x-auto text-[12.5px] leading-[1.5] wrap-anywhere">
+        <div dir="auto" className="mt-2 flex flex-col gap-2 overflow-x-auto text-12.5 leading-1.5 text-ink2 wrap-anywhere">
           <Markdown text={text.replaceAll("](", "] (")} />
         </div>
       )}
@@ -118,8 +118,8 @@ type Props = { shell: Ready; store: DiscoverStore; models: ModelsState; job: Job
 /** Where the job's next score stands, with the 1 thing the user can do about it. */
 function Next({ shell, store, models, job, missing, failed }: Props): ReactNode {
   const { t } = shell;
-  if (job.scoring !== null) return <p role="status" className="text-[13px] font-semibold text-accText">{t(job.scoring === "running" ? "discover.fit.running" : "discover.score.waiting")}</p>;
-  if (!job.can_score) return job.closed_at === null && job.trashed_at === null && !job.is_tracked && <p className="text-[13px] text-ink2">{t("discover.fit.short")}</p>;
+  if (job.scoring !== null) return <p role="status" className="text-13 font-semibold text-accText">{t(job.scoring === "running" ? "discover.fit.running" : "discover.score.waiting")}</p>;
+  if (!job.can_score) return job.closed_at === null && job.trashed_at === null && !job.is_tracked && <p className="text-13 text-ink2">{t("discover.fit.short")}</p>;
   if (job.fit !== null && job.fit.out_of_date === null && job.score_error === null) return null;
   const again = (): void => store.rescore(job.id);
   const cost = joined(t("wanted.one_call"), eachCost(shell, models, "score"));
@@ -132,8 +132,8 @@ function Next({ shell, store, models, job, missing, failed }: Props): ReactNode 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <div className="min-w-0 flex-[1_1_180px]">
-        <p className="text-[13px] leading-[1.5]">{t(line == null ? "discover.fit.unscored" : `discover.fit.${line}_changed`)}</p>
-        <p className="text-[12.5px] leading-[1.45] text-ink3">{cost}</p>
+        <p className="text-13 leading-1.5">{t(line == null ? "discover.fit.unscored" : `discover.fit.${line}_changed`)}</p>
+        <p className="text-12.5 leading-1.45 text-ink3">{cost}</p>
       </div>
       <button type="button" onClick={again} className={primary}>
         {t(line == null ? "discover.fit.one" : "discover.fit.again")}
@@ -165,8 +165,8 @@ export function Fit(props: Props) {
   return (
     <section aria-label={t("discover.fit.title")} className="flex flex-col gap-3.5 rounded-2xl bg-panel px-[18px] py-4 shadow-cardSh">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="text-[15px] font-extrabold">{t("discover.fit.title")}</h3>
-        {fit !== null && <p className="text-[12.5px] text-ink3">{t("discover.fit.by", { model: fit.model, when: moment(settings.language, fit.scored_at) })}</p>}
+        <h3 className="text-15 font-extrabold">{t("discover.fit.title")}</h3>
+        {fit !== null && <p className="text-12 text-mute">{t("discover.fit.by", { model: fit.model, when: moment(settings.language, fit.scored_at) })}</p>}
       </div>
       <Next {...props} />
       {fit !== null && <Scored shell={shell} fit={fit} />}

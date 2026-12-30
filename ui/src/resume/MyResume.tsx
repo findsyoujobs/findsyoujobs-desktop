@@ -2,7 +2,7 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import type { Language, Resume } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
-import { quiet, strong } from "../settings/controls";
+import { pageQuiet, pageStrong, quiet, stepQuiet } from "../settings/controls";
 import { readCost } from "../settings/cost";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
@@ -23,7 +23,7 @@ export function FileButton({ words, primary, pick }: { words: string; primary?: 
   return (
     <label
       className={`relative inline-flex shrink-0 items-center overflow-hidden outline-offset-2 outline-acc has-focus-visible:outline-2 ${
-        primary ? "min-h-10 rounded-[10px] bg-acc px-5 text-[14px] font-bold text-white" : quiet
+        primary ? "min-h-10 rounded-[10px] bg-acc px-5 text-14 font-bold text-white" : stepQuiet
       }`}
     >
       {words}
@@ -49,12 +49,12 @@ export function Upload({ shell: { t, settings }, store, short = false, children 
         <span className="grid size-[52px] place-items-center rounded-full bg-accSoft text-accText">
           <Icon name="upload" size={24} />
         </span>
-        <h2 className="text-[16px] font-extrabold">{t("resume.upload")}</h2>
-        <p className="text-[12.5px] text-mute">{t("resume.limits", { formats: fileKinds(settings.language), size })}</p>
+        <h2 className="text-16 font-bold">{t("resume.upload")}</h2>
+        <p className="text-12.5 text-ink3">{t("resume.limits", { formats: fileKinds(settings.language), size })}</p>
         <FileButton primary words={t("resume.choose")} pick={store.pick} />
       </div>
       {children}
-      <p className="flex items-center justify-center gap-2 text-[12.5px] text-mute">
+      <p className="flex items-center justify-center gap-2 text-12.5 text-ink3">
         <Icon name="lock" size={14} />
         {t("resume.local")}
       </p>
@@ -74,8 +74,8 @@ export function FileCard({ name, line, isRead = false, children }: { name: strin
         <Icon name="doc" size={18} />
       </span>
       <div role="status" className="min-w-0 flex-1">
-        <p dir="auto" className="truncate text-[14px] font-bold">{name}</p>
-        <p className="text-[12.5px] text-mute">{line}</p>
+        <p dir="auto" className="truncate text-14 font-bold">{name}</p>
+        <p className="text-12.5 text-ink3">{line}</p>
       </div>
       {children}
     </div>
@@ -85,7 +85,7 @@ export function FileCard({ name, line, isRead = false, children }: { name: strin
 export function Reading({ shell: { t, settings }, store, file }: Props & { file: File }) {
   return (
     <FileCard name={file.name} line={`${sizeWords(settings.language, file)} · ${t("resume.reading")}`}>
-      <button type="button" onClick={store.drop} className={quiet}>
+      <button type="button" onClick={store.drop} className={stepQuiet}>
         {t("resume.cancel")}
       </button>
     </FileCard>
@@ -99,7 +99,7 @@ export function Page({ name, markdown }: { name: string; markdown: string }) {
       dir="auto"
       aria-label={name}
       tabIndex={0}
-      className="flex shrink-0 flex-col gap-2 rounded-[14px] bg-panel text-[13px] leading-[1.55] wrap-anywhere text-ink2 shadow-cardSh [&_:is(h2,h4,strong)]:text-ink px-10 py-[34px]"
+      className="flex shrink-0 flex-col gap-2 rounded-[14px] bg-panel text-13 leading-1.55 wrap-anywhere text-ink2 shadow-cardSh [&_:is(h2,h4,strong)]:text-ink px-10 py-[34px]"
     >
       <Markdown text={markdown} />
     </article>
@@ -111,14 +111,14 @@ function Found({ shell, store, read, resume }: Props & { read: Read; resume: Res
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-accSoft px-4 py-3.5">
       <div role="status" className="min-w-0 flex-[1_1_260px]">
-        <h2 className="text-[14px] font-extrabold wrap-anywhere">{t("resume.read", { file: read.file.name })}</h2>
-        <p className="text-[12.5px] text-ink2">{resume === null ? t("resume.unkept") : t("resume.replaces", { version: resume.version })}</p>
-        <p className="text-[12.5px] text-ink2">{joined(t("resume.asks"), readCost(shell, undefined))}</p>
+        <h2 className="text-14 font-extrabold wrap-anywhere">{t("resume.read", { file: read.file.name })}</h2>
+        <p className="text-12.5 text-ink2">{resume === null ? t("resume.unkept") : t("resume.replaces", { version: resume.version })}</p>
+        <p className="text-12.5 text-ink2">{joined(t("resume.asks"), readCost(shell, undefined))}</p>
       </div>
-      <button type="button" disabled={read.saving} onClick={store.drop} className={quiet}>
+      <button type="button" disabled={read.saving} onClick={store.drop} className={pageQuiet}>
         {t(resume === null ? "resume.cancel" : "resume.keep")}
       </button>
-      <button type="button" disabled={read.saving} onClick={() => store.use(read)} className={strong}>
+      <button type="button" disabled={read.saving} onClick={() => store.use(read)} className={pageStrong}>
         {t("resume.use")}
       </button>
     </div>
@@ -159,7 +159,7 @@ function KeptPage({ shell, store, resume }: Props & { resume: Resume }) {
     <>
       <Check t={t} markdown={resume.markdown} warnings={resume.warnings} />
       <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 text-[12px] wrap-anywhere text-mute">{facts.filter((fact) => fact !== null).join(" · ")}</p>
+        <p className="min-w-0 flex-1 text-12 leading-1.45 wrap-anywhere text-ink3">{facts.filter((fact) => fact !== null).join(" · ")}</p>
         <button type="button" onClick={() => store.edit(resume)} className={quiet}>
           {t("resume.edit")}
         </button>
@@ -180,7 +180,7 @@ export function Text({ shell: { t }, store, editing, short = false, describedBy 
       readOnly={editing.saving}
       value={editing.markdown}
       onChange={({ target }) => store.write(editing, target.value)}
-      className={`flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-[13px] leading-[1.6] shadow-cardSh outline-offset-[-2px] ${short ? "min-h-[180px]" : "min-h-[360px]"}`}
+      className={`flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-13 leading-1.6 shadow-cardSh outline-offset-[-2px] ${short ? "min-h-[180px]" : "min-h-[360px]"}`}
     />
   );
 }
@@ -193,10 +193,10 @@ function Editor({ shell, store, editing }: Props & { editing: Editing }) {
     <>
       {error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("nav.resume") })} error={error} />}
       <div className="flex items-center justify-end gap-3">
-        <button type="button" disabled={saving} onClick={store.drop} className={quiet}>
+        <button type="button" disabled={saving} onClick={store.drop} className={pageQuiet}>
           {t("resume.cancel")}
         </button>
-        <button type="button" disabled={saving || nothingToSave} onClick={() => store.save(editing)} className={strong}>
+        <button type="button" disabled={saving || nothingToSave} onClick={() => store.save(editing)} className={pageStrong}>
           {t("resume.save")}
         </button>
       </div>
@@ -264,7 +264,7 @@ export function MyResume(props: Props) {
   return (
     <main aria-busy={kept.phase === "loading"} className="flex min-h-0 flex-col">
       <div className="flex min-h-[52px] items-start justify-between gap-4 px-7 pt-[18px]">
-        <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">{shell.t("nav.resume")}</h1>
+        <h1 className="text-26 font-extrabold tracking-title">{shell.t("nav.resume")}</h1>
         <ImportFile {...props} />
       </div>
       <div className="flex min-h-0 max-w-[976px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">

@@ -61,7 +61,7 @@ function asked(core: FakeCore, name: string): unknown[] {
 
 /** The names in each row, from the top: a company and then its ways to connect, or the only way. */
 function companies(): (string | null)[][] {
-  return [...screen.getByRole("list", { name: "Providers" }).children].map((row) => [...row.querySelectorAll(".text-\\[14px\\]")].map((name) => name.textContent));
+  return [...screen.getByRole("list", { name: "Providers" }).children].map((row) => [...row.querySelectorAll(".text-14, .text-14\\.5")].map((name) => name.textContent));
 }
 
 function row(name: string): HTMLElement {

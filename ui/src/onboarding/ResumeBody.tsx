@@ -5,7 +5,7 @@ import type { Translate } from "../i18n/i18n";
 import { Check } from "../resume/Check";
 import { Blocks, FileButton, FileCard, Page, Reading, savedWords, sizeWords, Text, Upload } from "../resume/MyResume";
 import type { Editing, Read, ResumeState, ResumeStore } from "../resume/resume";
-import { quiet } from "../settings/controls";
+import { pageQuiet, stepQuiet } from "../settings/controls";
 import { readCost } from "../settings/cost";
 import { type ModelsState, readerOf } from "../settings/models";
 import type { Ready } from "../shell";
@@ -47,7 +47,7 @@ function ReadFile({ shell: { t, settings }, store, read, resume }: Props & { rea
     <>
       <FileCard isRead name={file.name} line={sizeWords(settings.language, file)}>
         {!saving && resume !== null && (
-          <button type="button" onClick={store.drop} className={quiet}>
+          <button type="button" onClick={store.drop} className={stepQuiet}>
             {t("resume.keep")}
           </button>
         )}
@@ -65,7 +65,7 @@ function KeptFile({ shell, store, resume }: Props & { resume: Resume }) {
   return (
     <>
       <FileCard isRead name={resume.source_filename ?? name} line={savedWords(shell, resume)}>
-        <button type="button" onClick={() => store.edit(resume)} className={quiet}>
+        <button type="button" onClick={() => store.edit(resume)} className={stepQuiet}>
           {t("resume.edit")}
         </button>
         <FileButton words={t("resume.replace")} pick={store.pick} />
@@ -83,15 +83,15 @@ function EditedText({ shell, store, editing }: Props & { editing: Editing }) {
   return (
     <>
       <div>
-        <p className="text-[13px] font-semibold text-ink2">{t("resume.text")}</p>
-        <p id={id} className="text-[12.5px] leading-[1.45] text-mute">
+        <p className="text-13 font-semibold text-ink2">{t("resume.text")}</p>
+        <p id={id} className="text-12.5 leading-1.45 text-mute">
           {t("resume.takes")}
         </p>
       </div>
       <Text short shell={shell} store={store} editing={editing} describedBy={id} />
       {check && "error" in check && <Failure t={t} title={t("resume.unread", { file: t("nav.resume") })} error={check.error} />}
       {check && "imported" in check && <Check t={t} markdown={check.imported.markdown} warnings={check.imported.warnings} />}
-      <button type="button" disabled={saving} onClick={store.drop} className={`${quiet} self-end`}>
+      <button type="button" disabled={saving} onClick={store.drop} className={`${stepQuiet} self-end`}>
         {t("resume.cancel")}
       </button>
     </>
@@ -101,8 +101,8 @@ function EditedText({ shell, store, editing }: Props & { editing: Editing }) {
 function OrPaste({ shell: { t }, store }: Props) {
   return (
     <>
-      <p className="flex items-center gap-3 text-[12.5px] text-mute before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{t("resume.or")}</p>
-      <button type="button" onClick={() => store.edit(null)} className={`${quiet} self-center`}>
+      <p className="flex items-center gap-3 text-12.5 text-mute before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{t("resume.or")}</p>
+      <button type="button" onClick={() => store.edit(null)} className={`${pageQuiet} self-center`}>
         {t("resume.paste")}
       </button>
     </>

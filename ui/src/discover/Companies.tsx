@@ -35,7 +35,7 @@ function Follow({ shell: { t, settings }, store, say }: Pick<Props, "shell" | "s
   return (
     <form onSubmit={(event) => void follow(event)} className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="board" className="text-[12.5px] font-semibold text-ink2">
+        <label htmlFor="board" className="text-12.5 font-bold">
           {t("discover.follow.link")}
         </label>
         <div className="flex gap-2">
@@ -46,17 +46,17 @@ function Follow({ shell: { t, settings }, store, say }: Pick<Props, "shell" | "s
             spellCheck={false}
             value={typed}
             onChange={({ target }) => setTyped(target.value)}
-            className="h-[38px] min-w-0 flex-1 rounded-[10px] bg-fill px-3 text-[13.5px] font-medium text-ink placeholder:text-ink3"
+            className="h-[38px] min-w-0 flex-1 rounded-[10px] bg-fill px-3 text-13.5 text-ink placeholder:text-ink3"
           />
           <button
             type="submit"
             disabled={waiting || typed.trim() === ""}
-            className="min-h-[38px] shrink-0 rounded-[10px] bg-acc px-4 text-[13.5px] font-bold text-white disabled:opacity-50"
+            className="min-h-[38px] shrink-0 rounded-[10px] bg-acc px-4 text-13.5 font-bold text-white disabled:opacity-50"
           >
             {t("discover.follow.add")}
           </button>
         </div>
-        <p className="text-[12px] text-ink3">{t("discover.follow.kinds", { boards: kinds })}</p>
+        <p className="text-12.5 text-ink3">{t("discover.follow.kinds", { boards: kinds })}</p>
       </div>
     </form>
   );
@@ -68,10 +68,10 @@ function Company({ shell: { t, settings }, source, stop }: Pick<Props, "shell"> 
   const failure = last_read?.failure ?? null;
   return (
     <li className="flex items-center gap-3 py-2.5">
-      <Avatar company={name} size="detail" />
+      <Avatar company={name} size="row" />
       <div className="min-w-0 flex-1">
-        <p dir="auto" className="truncate text-[14px] font-semibold">{name}</p>
-        <p className="text-[12px] text-ink3">
+        <p dir="auto" className="truncate text-14 font-semibold">{name}</p>
+        <p className="text-12.5 text-ink3">
           {[
             boardName(source.source),
             last_read === null
@@ -80,15 +80,15 @@ function Company({ shell: { t, settings }, source, stop }: Pick<Props, "shell"> 
           ].join(" · ")}
         </p>
         {last_read !== null && last_read.not_wanted > 0 && (
-          <p className="text-[12px] text-ink3">{t("discover.follow.left_out", { number: count(settings.language, last_read.not_wanted) })}</p>
+          <p className="text-12.5 text-ink3">{t("discover.follow.left_out", { number: count(settings.language, last_read.not_wanted) })}</p>
         )}
-        {failure !== null && <p className="text-[12px] text-bad">{t(`error.${failure}`)}</p>}
+        {failure !== null && <p className="text-12.5 text-bad">{t(`error.${failure}`)}</p>}
       </div>
       <button
         type="button"
         aria-label={t("discover.follow.stop_company", { company: name })}
         onClick={() => stop(name, url)}
-        className="min-h-[34px] shrink-0 rounded-[9px] bg-fill px-3 text-[13px] font-semibold"
+        className="min-h-[34px] shrink-0 rounded-[9px] bg-fill px-3 text-13 font-semibold"
       >
         {t("discover.follow.stop")}
       </button>
@@ -98,7 +98,7 @@ function Company({ shell: { t, settings }, source, stop }: Pick<Props, "shell"> 
 
 function Refused({ shell: { t }, error, isStop }: Pick<Props, "shell"> & { error: unknown; isStop: boolean }) {
   if (error instanceof CoreError && error.code === "board_unknown") {
-    return <p role="alert" className="text-[13px] text-bad">{t("error.board_unknown")}</p>;
+    return <p role="alert" className="text-13 text-bad">{t("error.board_unknown")}</p>;
   }
   return <Failure t={t} title={t(isStop ? "discover.failed.unfollow" : "discover.follow.failed")} error={error} />;
 }
@@ -121,9 +121,9 @@ export function Companies({ shell, store, sources, close }: Props) {
   return (
     <TitledDialog name={t("discover.companies")} closes={t("discover.follow.close")} close={close}>
       <Follow shell={shell} store={store} say={say} />
-      {said !== undefined && ("line" in said ? <p role="status" className="text-[13px] font-semibold text-accText">{said.line}</p> : <Refused shell={shell} {...said} />)}
+      {said !== undefined && ("line" in said ? <p role="status" className="text-13 font-semibold text-accText">{said.line}</p> : <Refused shell={shell} {...said} />)}
       {sources.length === 0 ? (
-        <p className="text-[13px] text-ink3">{t("discover.follow.none")}</p>
+        <p className="text-13 text-ink3">{t("discover.follow.none")}</p>
       ) : (
         <ul aria-label={t("discover.companies")} className="min-h-0 divide-y divide-line overflow-y-auto">
           {sources.map((source) => (

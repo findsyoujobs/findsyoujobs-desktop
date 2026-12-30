@@ -3,11 +3,13 @@ import type { PayFloor } from "../api/types";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { amountOf, amountWords } from "./amount";
+import type { Look } from "./look";
 
 const examplePay = 60_000;
 
 type Props = {
   shell: Ready;
+  look: Look;
   name: string;
   amountName: string;
   line: string;
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** An amount of pay a year, in the currency the user picks. */
-export function Pay({ shell: { t, settings, countries }, name, amountName, line, pay, currency: usual, keep }: Props) {
+export function Pay({ shell: { t, settings, countries }, look, name, amountName, line, pay, currency: usual, keep }: Props) {
   const id = useId();
   const [picked, setPicked] = useState<string>();
   const [isWrong, setIsWrong] = useState(false);
@@ -40,7 +42,7 @@ export function Pay({ shell: { t, settings, countries }, name, amountName, line,
 
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="float-start pb-1.5 text-[13px] font-bold">{name}</legend>
+      <legend className={`float-start pb-1.5 ${look.name}`}>{name}</legend>
       <div className="clear-both flex items-center gap-1.5">
         <div className="w-[92px] shrink-0">
           <Select name={t("wanted.currency")} value={currency} pick={pick}>
@@ -66,11 +68,11 @@ export function Pay({ shell: { t, settings, countries }, name, amountName, line,
           onKeyDown={({ key, currentTarget }) => {
             if (key === "Enter") currentTarget.blur();
           }}
-          className="h-[34px] w-full rounded-[9px] bg-fill px-3 text-[13px]"
+          className={`h-[34px] w-full rounded-[9px] bg-fill px-3 ${look.amount}`}
         />
-        <span className="shrink-0 text-[13px] text-mute">{t("wanted.a_year")}</span>
+        <span className={`shrink-0 ${look.unit}`}>{t("wanted.a_year")}</span>
       </div>
-      <p id={id} role={isWrong ? "alert" : undefined} className={`text-[12px] leading-[1.45] ${isWrong ? "text-bad" : "text-mute"}`}>
+      <p id={id} role={isWrong ? "alert" : undefined} className={isWrong ? `${look.note} text-bad` : look.line}>
         {isWrong ? t("wanted.pay_wrong", { example: amountWords(settings, examplePay) }) : line}
       </p>
     </fieldset>

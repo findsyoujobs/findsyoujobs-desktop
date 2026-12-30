@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "rea
 import { CoreError } from "../api/client";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
+import type { Look } from "./look";
 
 const longest = 100;
 const commas = /[,،，、]/;
@@ -14,6 +15,7 @@ const nothing = { options: [], own: undefined, best: -1 };
 
 type Props<T> = {
   t: Translate;
+  look: Look;
   /** The name of the list, such as "Job titles". */
   name: string;
   /** What the field asks for, such as "Add a title". */
@@ -37,7 +39,7 @@ type Props<T> = {
 };
 
 /** A list of chips, with a field that suggests what to add. Enter, and leaving the field, add the text as typed. */
-export function Picker<T>({ t, name, hint, note, items, words, typed, find, suggestsFirst = false, splits = false, needsWord = false, needsOne, put }: Props<T>) {
+export function Picker<T>({ t, look, name, hint, note, items, words, typed, find, suggestsFirst = false, splits = false, needsWord = false, needsOne, put }: Props<T>) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const asked = useRef<Promise<Offer<T>>>(Promise.resolve(nothing));
@@ -76,7 +78,7 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
     return { options: [...named, ...fresh.filter((item) => !isSame(item, own))], own: undefined, best: named.length - 1 };
   }
 
-  function look(next: string): void {
+  function search(next: string): void {
     setText(next);
     setDone(false);
     setMoved(undefined);
@@ -128,13 +130,13 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
 
   function change(next: string, isComposing: boolean): void {
     if (isComposing) {
-      look(next);
+      search(next);
       return;
     }
     const texts = parts(next);
     const ended = texts.slice(0, -1);
     add(ended);
-    look([...ended.filter(isRefused), ...texts.slice(-1)].join(","));
+    search([...ended.filter(isRefused), ...texts.slice(-1)].join(","));
     setDone(ended.some(isTooShort));
   }
 
@@ -170,14 +172,14 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
   return (
     <section aria-label={name} className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <h3 className="text-[13px] font-bold">{name}</h3>
+        <h3 className={look.name}>{name}</h3>
         {note}
       </div>
       <div className="relative">
         <div className="flex flex-wrap gap-1.5 rounded-[10px] bg-fill p-[7px] outline-offset-2 outline-acc has-[input:focus-visible]:outline-2">
           <ul aria-label={name} className="contents">
             {items.map((item) => (
-              <li key={words(item)} className="flex max-w-full items-center gap-1 rounded-lg bg-panel ps-2.5 pe-1 text-[13px] font-semibold shadow-cardSh">
+              <li key={words(item)} className={`flex max-w-full items-center gap-1 rounded-lg bg-panel ps-2.5 pe-1 shadow-cardSh ${look.chip}`}>
                 <span dir="auto" className="min-w-0 wrap-anywhere">
                   {words(item)}
                 </span>
@@ -209,10 +211,10 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
             placeholder={hint}
             value={text}
             onChange={({ target, nativeEvent }) => change(target.value, nativeEvent instanceof InputEvent && nativeEvent.isComposing)}
-            onFocus={() => look(text)}
+            onFocus={() => search(text)}
             onBlur={leave}
             onKeyDown={press}
-            className="h-7 min-w-[90px] flex-[1_1_160px] bg-transparent px-1 text-[13px] outline-none placeholder:text-ink3"
+            className={`h-7 min-w-[90px] flex-[1_1_160px] bg-transparent px-1 outline-none placeholder:text-ink3 ${look.typed}`}
           />
         </div>
         {options.length > 0 && (
@@ -225,7 +227,7 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
                 aria-selected={spot === at}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => take(item)}
-                className={`flex min-h-[34px] cursor-pointer items-center rounded-lg px-2.5 ${item === own ? "text-[13px]" : "text-[13.5px]"} ${spot === at ? "bg-rowSel font-semibold" : item === own ? "text-ink3" : ""} ${spot > 0 && (item === own || options[spot - 1] === own) ? "border-t border-line" : ""}`}
+                className={`flex min-h-[34px] cursor-pointer items-center rounded-lg px-2.5 ${item === own ? "text-13" : "text-13.5"} ${spot === at ? "bg-rowSel font-semibold" : item === own ? "text-ink3" : ""} ${spot > 0 && (item === own || options[spot - 1] === own) ? "border-t border-line" : ""}`}
               >
                 <span dir="auto" className="min-w-0 wrap-anywhere">
                   {item === own ? t("wanted.typed", { text: words(item) }) : words(item)}
@@ -235,14 +237,14 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
           </ul>
         )}
       </div>
-      {locked !== undefined && <p className="text-[12px] text-mute">{locked}</p>}
+      {locked !== undefined && <p className={look.line}>{locked}</p>}
       {reason !== undefined && (
-        <p role="alert" className="text-[12.5px] text-bad">
+        <p role="alert" className={`text-bad ${look.note}`}>
           {reason}
         </p>
       )}
       {failed && (
-        <p role="alert" className="text-[12.5px] text-bad">
+        <p role="alert" className={`text-bad ${look.note}`}>
           {t(`error.${failed.error instanceof CoreError ? failed.error.code : "unexpected"}`)}
         </p>
       )}

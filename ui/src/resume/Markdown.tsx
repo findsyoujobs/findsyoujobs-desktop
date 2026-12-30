@@ -91,9 +91,9 @@ function words(text: string): ReactNode[] {
 function draw(block: Block, key: number): ReactNode {
   switch (block.kind) {
     case "heading":
-      if (block.level === 1) return <h2 key={key} className="text-[23px] leading-tight font-extrabold">{words(block.text)}</h2>;
-      if (block.level === 2) return <h3 key={key} className="mt-3 border-t border-line pt-3 text-[12px] font-extrabold tracking-[.12em] text-ink3 uppercase">{words(block.text)}</h3>;
-      return <h4 key={key} className="mt-1.5 text-[14.5px] font-bold">{words(block.text)}</h4>;
+      if (block.level === 1) return <h2 key={key} className="text-23 leading-1.25 font-extrabold tracking-name">{words(block.text)}</h2>;
+      if (block.level === 2) return <h3 key={key} className="mt-3 border-t border-line pt-3 text-12 font-extrabold tracking-paper text-ink3 uppercase">{words(block.text)}</h3>;
+      return <h4 key={key} className="mt-1.5 text-14.5 font-bold">{words(block.text)}</h4>;
     case "list": {
       const List = block.ordered ? "ol" : "ul";
       return (

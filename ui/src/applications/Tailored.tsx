@@ -13,10 +13,10 @@ import { because, goesOn, joined } from "../usage/holds";
 import { CloseButton } from "./CloseButton";
 import type { Edit, Reading, TailoredStore } from "./resumes";
 
-const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-fill px-3 text-[13px] font-semibold disabled:opacity-50";
-const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white disabled:opacity-50";
-const white = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat";
-const label = "text-[11.5px] font-bold tracking-[.08em] text-ink3 uppercase";
+const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-fill px-3 text-13 font-semibold disabled:opacity-50";
+const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white disabled:opacity-50";
+const white = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat";
+const label = "text-11.5 font-bold tracking-label text-ink3 uppercase";
 
 type Props = { shell: Ready; store: TailoredStore };
 
@@ -29,8 +29,8 @@ export function ResumeRow({ shell: { t }, card, open }: { shell: Ready; card: Ap
         <Icon name="doc" size={18} />
       </span>
       <div className="min-w-0 flex-[1_1_200px]">
-        <h3 className="text-[14px] font-bold">{t("tailored.title")}</h3>
-        <p role="status" className={`text-[12.5px] ${isOld ? "font-semibold text-warnInk" : "text-ink3"}`}>{t(`tailored.state.${card.resume ?? "none"}`)}</p>
+        <h3 className="text-14 font-bold">{t("tailored.title")}</h3>
+        <p role="status" className={`text-12.5 ${isOld ? "font-semibold text-warnInk" : "text-ink3"}`}>{t(`tailored.state.${card.resume ?? "none"}`)}</p>
       </div>
       <button type="button" onClick={() => open()} className={isOld ? white : strong}>
         {t(card.resume === "ready" || isOld ? "tailored.read" : "tailored.open")}
@@ -48,8 +48,8 @@ function List({ name, texts }: { name: string; texts: readonly ReactNode[] }) {
   if (texts.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <h4 className="text-[12.5px] font-bold">{name}</h4>
-      <ul aria-label={name} className="flex list-disc flex-col gap-1.5 ps-4 text-[12.5px] leading-[1.45] text-ink2">
+      <h4 className="text-12.5 font-bold">{name}</h4>
+      <ul aria-label={name} className="flex list-disc flex-col gap-1.5 ps-4 text-12.5 leading-1.5 text-ink2">
         {texts.map((text, at) => (
           <li key={at} dir="auto" className="wrap-anywhere">{text}</li>
         ))}
@@ -66,8 +66,8 @@ function WhatChanged({ shell: { t }, changes }: { shell: Ready; changes: Changes
   return (
     <section aria-labelledby="changed" className="flex flex-col gap-3">
       <h3 id="changed" className={label}>{t("tailored.changed.title")}</h3>
-      {added.length === 0 && <p className="flex items-start gap-2 text-[12.5px] leading-[1.45] font-semibold text-goodInk"><Icon name="check" size={15} />{t("tailored.changed.nothing_added")}</p>}
-      {same && <p className="text-[12.5px] text-ink2">{t("tailored.changed.same")}</p>}
+      {added.length === 0 && <p className="flex items-start gap-2 text-12 leading-1.45 text-ink2"><span className="text-goodInk"><Icon name="check" size={15} /></span>{t("tailored.changed.nothing_added")}</p>}
+      {same && <p className="text-12.5 text-ink2">{t("tailored.changed.same")}</p>}
       <List name={t("tailored.changed.added")} texts={added.map(plain)} />
       <List name={t("tailored.changed.moved_up")} texts={moved_up.map(plain)} />
       <List
@@ -95,17 +95,17 @@ function Facts({ shell, document }: { shell: Ready; document: TailoredResume }) 
         <section aria-labelledby="why" className="flex flex-col gap-2">
           <h3 id="why" className={label}>{t("tailored.notes")}</h3>
           {document.notes.map((note, at) => (
-            <p key={at} dir="auto" className="text-[12.5px] leading-[1.45] text-ink2 wrap-anywhere">{note}</p>
+            <p key={at} dir="auto" className="text-12.5 leading-1.5 text-ink2 wrap-anywhere">{note}</p>
           ))}
         </section>
       )}
       {document.guidance !== "" && (
         <section aria-labelledby="asked" className="flex flex-col gap-2">
           <h3 id="asked" className={label}>{t("tailored.asked")}</h3>
-          <p dir="auto" className="text-[12.5px] leading-[1.45] text-ink2 wrap-anywhere">{document.guidance}</p>
+          <p dir="auto" className="text-12.5 leading-1.5 text-ink2 wrap-anywhere">{document.guidance}</p>
         </section>
       )}
-      <div className="flex flex-col gap-1 border-t border-line pt-3.5 text-[12px] text-ink3">
+      <div className="flex flex-col gap-1 border-t border-line pt-3.5 text-12 leading-1.5 text-mute">
         <p>{t("tailored.written", { when: when(document.created_at) })}</p>
         {document.edited_at !== null && <p>{t("tailored.edited", { when: when(document.edited_at) })}</p>}
         <p className="wrap-anywhere">{`${document.model} · ${cost}`}</p>
@@ -129,14 +129,14 @@ function Editor({ shell: { t }, store, id, edit }: Props & { id: string; edit: E
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {edit.error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("tailored.title") })} error={edit.error} />}
-      <p className="text-[12.5px] text-ink2">{t("tailored.edit_hint")}</p>
+      <p className="text-12.5 text-ink2">{t("tailored.edit_hint")}</p>
       <textarea
         dir="auto"
         aria-label={t("tailored.text")}
         readOnly={edit.saving}
         value={edit.markdown}
         onChange={({ target }) => store.write(id, target.value)}
-        className="min-h-[360px] flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-[13px] leading-[1.6] shadow-cardSh outline-offset-[-2px]"
+        className="min-h-[360px] flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-13 leading-1.6 shadow-cardSh outline-offset-[-2px]"
       />
     </div>
   );
@@ -153,8 +153,8 @@ function Guidance({ shell: { t }, cost, edited, start, write, close }: { shell: 
         }}
         className="flex flex-col gap-3 p-5"
       >
-        <h2 className="text-[18px] font-extrabold">{t("tailored.again")}</h2>
-        <label className="flex flex-col gap-2 text-[13.5px] font-semibold">
+        <h2 className="text-18 font-extrabold">{t("tailored.again")}</h2>
+        <label className="flex flex-col gap-2 text-13.5 font-semibold">
           {t("tailored.guidance")}
           <textarea
             dir={text === "" ? undefined : "auto"}
@@ -162,12 +162,12 @@ function Guidance({ shell: { t }, cost, edited, start, write, close }: { shell: 
             placeholder={t("tailored.guidance_hint")}
             value={text}
             onChange={({ target }) => setText(target.value)}
-            className="min-h-[110px] resize-none rounded-xl bg-bg px-[13px] py-[11px] text-[13.5px] leading-[1.5] font-medium placeholder:text-ink3"
+            className="min-h-[110px] resize-none rounded-xl bg-bg px-[13px] py-[11px] text-13.5 leading-1.5 font-normal placeholder:text-ink3"
           />
         </label>
-        <p className="text-[12.5px] leading-[1.45] text-ink2">{t("tailored.only_yours")}</p>
-        {edited && <p className="rounded-[10px] bg-warnSoft px-3 py-2 text-[12.5px] leading-[1.45] font-semibold text-warnInk">{t("tailored.edits_go")}</p>}
-        <p className="text-[12.5px] leading-[1.45] text-ink2">{cost}</p>
+        <p className="text-12.5 leading-1.45 text-ink2">{t("tailored.only_yours")}</p>
+        {edited && <p className="rounded-[10px] bg-warnSoft px-3 py-2 text-12.5 leading-1.45 font-semibold text-warnInk">{t("tailored.edits_go")}</p>}
+        <p className="text-12.5 leading-1.45 text-ink2">{cost}</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={close} className={quiet}>{t("resume.cancel")}</button>
           <button type="submit" className={strong}>{t("tailored.write")}</button>
@@ -201,10 +201,10 @@ function Notices({ shell, store, cost, reading, resume, ask }: Props & { cost: s
       {act !== undefined && <Failure t={t} title={t(`tailored.failed.${act.act}`)} error={act.error} again={t("failed.retry")} retry={act.retry} cost={act.act === "generate" ? cost : undefined} />}
       {writing !== null && (
         <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-[14px] bg-accSoft px-4 py-3">
-          <p role="status" className="min-w-0 flex-[1_1_240px] text-[13.5px] font-semibold text-accText">
+          <p role="status" className="min-w-0 flex-[1_1_240px] text-13.5 font-semibold text-accText">
             {writing.waits_for === null ? t(document === null ? "tailored.writing" : "tailored.writing_again") : joined(because(shell, writing.waits_for), goesOn(shell, writing.waits_for))}
           </p>
-          <button type="button" onClick={() => store.stop(writing.operation_id)} className="min-h-[34px] rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat">{t("discover.score.stop")}</button>
+          <button type="button" onClick={() => store.stop(writing.operation_id)} className="min-h-[34px] rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat">{t("discover.score.stop")}</button>
         </div>
       )}
       {failed !== null && (
@@ -212,18 +212,18 @@ function Notices({ shell, store, cost, reading, resume, ask }: Props & { cost: s
       )}
       {document === null && writing === null && failed === null && refused === null && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-          <p className="text-[15px] font-extrabold">{t("tailored.state.none")}</p>
+          <p className="text-15 font-extrabold">{t("tailored.state.none")}</p>
           <button type="button" onClick={ask} className={strong}>{t("tailored.write")}</button>
         </div>
       )}
       {refused !== null && writing === null && (
-        <p className="rounded-[10px] bg-fill px-3.5 py-2.5 text-[13px] leading-[1.45]">
+        <p className="rounded-[10px] bg-fill px-3.5 py-2.5 text-13 leading-1.45">
           {t("tailored.refused")} {t(`error.${refused}`)}
         </p>
       )}
-      {document?.is_out_of_date === true && <p className="rounded-[10px] bg-warnSoft px-3.5 py-2.5 text-[13px] leading-[1.45] font-semibold text-warnInk">{t("tailored.out_of_date")}</p>}
+      {document?.is_out_of_date === true && <p className="rounded-[10px] bg-warnSoft px-3.5 py-2.5 text-13 leading-1.45 font-semibold text-warnInk">{t("tailored.out_of_date")}</p>}
       {reading.exported !== undefined && (
-        <p role="status" className="rounded-[10px] bg-goodSoft px-3.5 py-2.5 text-[13px] leading-[1.45] font-semibold text-goodInk wrap-anywhere">{t("tailored.exported", { file: reading.exported })}</p>
+        <p role="status" className="rounded-[10px] bg-goodSoft px-3.5 py-2.5 text-13 leading-1.45 font-semibold text-goodInk wrap-anywhere">{t("tailored.exported", { file: reading.exported })}</p>
       )}
     </>
   );
@@ -267,8 +267,8 @@ export function TailoredDialog({ shell, store, models, reading }: Props & { mode
         <div className="flex flex-wrap items-center gap-2.5 border-b border-line py-4 ps-5 pe-3.5">
           <Avatar company={card.company} size="detail" />
           <div className="min-w-0 flex-[1_1_220px]">
-            <h2 className="text-[19px] font-extrabold tracking-[-0.01em]">{t("tailored.title")}</h2>
-            <p dir="auto" className="mt-0.5 text-[12.5px] text-ink3 wrap-anywhere">{`${card.title} · ${card.company}`}</p>
+            <h2 className="text-19 font-extrabold tracking-panel">{t("tailored.title")}</h2>
+            <p dir="auto" className="mt-0.5 text-12.5 text-ink3 wrap-anywhere">{`${card.title} · ${card.company}`}</p>
           </div>
           {resume !== undefined && document !== undefined && <Tools shell={shell} store={store} reading={reading} resume={resume} document={document} edit={edit} ask={ask} />}
           <CloseButton words={t("applications.detail.close")} close={store.close} />

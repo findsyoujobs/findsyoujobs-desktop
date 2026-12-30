@@ -95,22 +95,45 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 - The wordmark "finds you jobs." is Fredoka 600 at 17 px, with the period in `accText`.
 - Both fonts are SIL OFL 1.1. The app bundles the font files and their license through `@fontsource` packages. It never loads a font from Google Fonts, because that request would tell a third party the app is open (Constraint, [`VALUES.md` item 7][values-items]).
 
-| Role | Size | Weight | Tracking |
-|---|---|---|---|
-| Screen title: Discover, Applications, Referrals, Usage, Activity, a Settings pane, Questions to answer | 26 px | 800 | -0.02em |
-| Onboarding title | 28 px, line height 1.2 | 800 | -0.02em |
-| Job detail title | 24 px, line height 1.2 | 800 | -0.02em |
-| The Settings nav title | 20 px | 800 | -0.02em |
-| Application detail title | 19 px | 800 | -0.01em |
-| Live view title | 18 px | 800 | -0.01em |
-| Onboarding step title | 17 px | 800 | 0 |
-| Card heading, such as "Fit" and the Casey panel's title | 15 px | 800 | 0 |
-| Settings row title | 14.5 px | 600 | 0 |
-| Body and list titles | 13.5 to 14.5 px | 500 to 600 | 0 |
-| The posting's text, at most 680 px wide | 14.5 px, line height 1.6 | 400 | 0 |
-| Secondary lines | 12 to 13 px | 500 | 0 |
-| Small: counts, times, chips, badges | 10.5 to 12 px | 500 to 700 | 0 |
-| Group label, uppercase | 11 to 11.5 px | 700 | 0.08 to 0.09em |
+**The steps.** A text takes its size, line height, letter spacing and weight from this table, and the canvas uses the same steps. No component writes a value of its own. A text that names no weight is 400, and a text that names no line height has the font's own (Requirement).
+
+| Step | Values |
+|---|---|
+| Size, in px | 28, 26, 24, 23, 22, 20, 19, 18, 17, 16, 15, 14.5, 14, 13.5, 13, 12.5, 12, 11.5, 11, 10.5 |
+| Line height | 1, 1.2, 1.25, 1.3, 1.4, 1.45, 1.5, 1.55, 1.6 |
+| Letter spacing | title -0.02em, panel -0.01em, name 0.02em, figure 0.07em, label 0.08em, group 0.09em, paper 0.12em |
+| Weight | normal 400, medium 500, semibold 600, bold 700, extrabold 800 |
+
+**The roles.** A text of the same role has the same type on every screen.
+
+| Role | Size and line height | Weight | Letter spacing | Color |
+|---|---|---|---|---|
+| Onboarding title | 28 px, 1.2 | 800 | title | `ink`, its count `ink3` |
+| Screen title: Discover, Applications, Referrals, Usage, Activity, a Settings pane, Questions to answer | 26 px | 800 | title | `ink` |
+| Job detail title | 24 px, 1.2 | 800 | title | `ink` |
+| A figure on Usage | 24 px | 800 | title | `ink` |
+| The Settings nav title | 20 px | 800 | title | `ink` |
+| Application detail title | 19 px | 800 | panel | `ink` |
+| Live view title | 18 px | 800 | panel | `ink` |
+| A dialog's title | 18 px | 800 | none | `ink` |
+| Onboarding step title, and an empty state's line | 17 px | 800 | none | `ink` |
+| Card heading, such as "Fit", a group of Applicant details, and the Casey panel's title | 15 px | 800 | none | `ink` |
+| Settings row title | 14.5 px | 600 | none | `ink` |
+| The line under a Settings row title | 12.5 px, 1.45 | 400 | none | `ink3` |
+| The line under a Settings card | 12 px, 1.5 | 400 | none | `ink3` |
+| The title of a job in the list | 14 px | 600 | none | `ink` |
+| The title of an application's card | 13.5 px, 1.3 | 600 | none | `ink` |
+| The posting's text, at most 680 px wide | 14.5 px, 1.6 | 400 | none | `ink2` |
+| Sidebar: a screen, Usage and Settings, the selected one | 14 px, 13.5 px | 500, 600, 700 | none | `ink2`, `ink2`, `accText` |
+| Primary button: onboarding, a screen, a Settings row | 14 px, 13.5 px, 12.5 px | 700 | none | White |
+| Secondary button: a screen, onboarding, a Settings row | 13 px, 13 px, 12.5 px | 600 | none | `ink` |
+| Text in a field: a screen, a Settings pane | 13.5 px, 13 px | 400, 600 | none | `ink` |
+| Counts, times, chips and badges | 11 to 12.5 px | 500 to 800 | none | The tone of what they count |
+| Group label in Settings, uppercase | 11 px | 700 | group | `mute` |
+| Label on a page or over a table's column, uppercase | 11 to 11.5 px | 700 | label | `ink3` |
+| Label of a figure on Usage, uppercase | 11 px | 700 | figure | `mute` |
+
+The canvas draws many second lines in `mute`. In light, `mute` on `bg`, `fill`, `rowSel` and `listBg` has a contrast of 3.94 to 4.22, and [R1.18][R1.18] asks for 4.5. So the app draws such a line in `ink3`, and in `ink2` on `fill` and `rowSel`, where `ink3` has 4.42 (Decision taken by the agent).
 
 ### 3.3 Shape and motion
 
@@ -184,7 +207,7 @@ The sidebar holds search, the screens, the autopilot card, the run inbox and a b
 3. **Nav items.** 40 px tall, radius 10, icon 18 px, text 14 px. The items are "Discover" (search icon, the count of all jobs in the list, whatever the filters and the search box say), "Applications" (briefcase, the count in progress), "Referrals" (people, the count that needs the candidate), "My resume" (doc) and "Activity" (activity). The selected item is `navSel`, `navSh`, `accText` and weight 700. The rest are `ink2` at 500.
 4. **The autopilot card.** A `panel` card, radius 12, `cardSh`, that opens the Queue. It holds a dot (`good` on, `mute` paused), "Autopilot on" or "Autopilot paused", a second line, and a right chevron. Its name is "Open the queue, 5 jobs", its tooltip "Queue". A 30 px pause button on the card reads "Pause autopilot" or "Resume autopilot", with the pause or play icon.
 5. **The run inbox.** Its groups, each with an uppercase label, a count and a chevron: "Working" (`accText`, open by default) and "Done" (`goodInk`, closed by default). A row has a 15 px icon, a title (13 px, 600), a line (11.5 px) and a badge pill (10.5 px, 700), such as "CAPTCHA" or "Offline". A done run leaves after 1 day, and Activity keeps it.
-6. **The bottom row.** "Usage" (chart icon) with "$4.12 this week" under it, named "Usage: $4.12 this week", then "Settings" (gear). On Usage or Settings, that item is the selected one.
+6. **The bottom row.** "Usage" (chart icon) with "$4.12 this week" at the right end of its line, named "Usage: $4.12 this week", then "Settings" (gear). On Usage or Settings, that item is the selected one.
 
 The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued · nothing new starts", "Queue empty" and "Nothing new starts". A run that waits for the candidate stays in Working with a badge saying why, and its tooltip ends with "Casey asked you" ([R13.16][R13.16]). The inbox, when empty, reads "Nothing is running. The first scan starts at 9:00."
 
@@ -371,7 +394,7 @@ The list column (`panel`, a `line` border on its right) holds, from the top:
 1. The title "Discover" and a line that reads "Scanning, 12 of 19 sources" (`accText`, 700) while a scan runs, then "Updated just now" or "Updated 2h ago". Before the first scan it reads "No scan yet". After a failed scan it reads "Scan failed at 11:00" (`warnInk`, 700). A second line says when the app starts the next scan, such as "Next scan: Dec 28, 9:00 AM.", or that it starts when the user opens the app or presses "Scan now". It names no time while a scan runs. When the schedule started the scan that the first line is about, the second line begins with "The schedule started this scan." The canvas has no second line (Decision taken by the agent).
 2. A 38 px search field with the placeholder "Search jobs", which keeps the words as typed, with no automatic capital, correction or spell check. Beside it are a "Filters" button with the filter icon and a count badge, and a 38 px "+" button named "Add a job by link", which opens Add a job ([section 4.14][s-add]).
 3. The filters that are on, as 28 px chips with an x, such as "Last 30 days", "Score 75+", "No Remote", "Commute 30 min or less" and "Lists pay". Each x is named for its filter, such as "Remove filter: commute 30 minutes or less" or "Remove filter: only jobs that list pay". At the right, a "Sort by" select with "Best match", "Newest" and "Salary", and a 30 px flip button named "Highest first", "Lowest first", "Newest first" or "Oldest first".
-4. Tabs named "Job state", each with its count: "All", "New", "Queued", "Applied", "Closed" and "Trashed".
+4. Tabs named "Job state", each with its count: "All", "New", "Queued", "Applied", "Closed" and "Trashed". The chosen tab has a 2 px `acc` line under it.
 5. The job rows.
 6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago". The Closed tab folds nothing, and no other tab but "Trashed" holds a closed job ([R5.29][R5.29]).
 
@@ -441,7 +464,7 @@ The detail pane (`bg`, padding 24, 32 and 48 px, gap 16 px) shows the selected j
 
 1. **Header.** A 56 px avatar (radius 14), the title, and "Company · Place · Hybrid". Commute pills follow, with a car and a bus icon, such as "35 min" and "50 min", then "arriving 9:30". Their tooltip reads "Show this route on Google Maps".
 2. **Meta line.** "Posted today on Ashby · ★ 4.1 Glassdoor · 201 to 500 people", or "No Glassdoor rating" ([R6.23][R6.23]). Where the candidate applied before at the company, "Also applied here" links to History.
-3. **The score ring.** 72 px, a conic gradient of the tone's ring colour over `ring`, filled to the score times 3.6 degrees. The number (22 px, 800) sits on a 58 px disc, with the label under it (12 px, 700), per [section 3.5][s-tones].
+3. **The score ring.** 72 px, a conic gradient of the tone's ring colour over `ring`, filled to the score times 3.6 degrees. The number (22 px, 800) sits on a 58 px disc, with the label under it (12 px, 700) in the tone's text colour, per [section 3.5][s-tones].
 4. **Actions,** in a row.
 5. **Poster line.** For a job from a LinkedIn post (`JobPost`), with the people icon: "**Kavya S.**, Engineering Manager at Meridian Freight since 2021" and "The post says: message me your resume. The app sends Kavya 1 LinkedIn message with it, counted with your referral asks."
 6. **The Fit card.**
@@ -539,7 +562,7 @@ Applications is a board of every application by stage. Boards: `Apps`, `AppsDark
 
 An empty column is a dashed `ring` box.
 
-**A card** is a button (`panel`, radius 14, padding 12) with a 30 px avatar (radius 9), the title (13.5 px, 600), the company (12 px), and a 34 by 24 px score badge. An optional 22 px badge pill names a state, such as "Casey asked · a CAPTCHA" (`warnInk` on `warnSoft`) or "You logged this one" (`ink3` on `fill`). Then come the 4 segments and a footer with the next step (12 px, 700) and the meta (`mute`), such as "P0 · today", "P2 · sent Dec 7" or "Sent Nov 28".
+**A card** is a button (`panel`, radius 14, padding 12) with a 30 px avatar (radius 9), the title (13.5 px, 600), the company (12 px), and a 34 by 24 px score badge (13 px, 800) in its tone ([section 3.5][s-tones]). An optional 22 px badge pill names a state, such as "Casey asked · a CAPTCHA" (`warnInk` on `warnSoft`) or "You logged this one" (`ink2` on `fill`). Then come the 4 segments and a footer with the next step (12 px, 700) and the meta (`mute`), such as "P0 · today", "P2 · sent Dec 7" or "Sent Nov 28".
 
 **The 4 segments** are 4 px bars for "Tailored resume", "Cover letter", "Referral asks" and "Apply". Each one's tooltip reads its name and state, such as "Apply: stopped".
 
@@ -1445,6 +1468,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [values-items]: ../VALUES.md#what-we-stand-for
 [R1.12]: 01-skeleton.md#r1-12
 [R1.14]: 01-skeleton.md#r1-14
+[R1.18]: 01-skeleton.md#r1-18
 [R1.19]: 01-skeleton.md#r1-19
 [R1.20]: 01-skeleton.md#r1-20
 [R4.5]: 04-onboarding.md#r4-5
