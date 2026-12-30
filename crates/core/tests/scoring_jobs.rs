@@ -1140,13 +1140,17 @@ fn cap(list: &Value) -> f64 {
 
 /// A reply that stops with `stop` and costs `usd`.
 fn ending(text: &str, stop: &str, usd: f64) -> Reply {
+    ending_after(Reply::stream(), text, stop, usd)
+}
+
+fn ending_after(reply: Reply, text: &str, stop: &str, usd: f64) -> Reply {
     let word = json!({ "model": "a-model-2026", "choices": [{ "delta": { "content": text } }] });
     let end = json!({
         "model": "a-model-2026",
         "choices": [{ "delta": {}, "finish_reason": stop }],
         "usage": { "prompt_tokens": 5000, "completion_tokens": 800, "cost": usd },
     });
-    Reply::stream().chunk(format!("data: {word}\n\ndata: {end}\n\ndata: [DONE]\n\n"))
+    reply.chunk(format!("data: {word}\n\ndata: {end}\n\ndata: [DONE]\n\n"))
 }
 
 impl App {
@@ -1241,6 +1245,55 @@ async fn r6_26_empty_answers_cost_no_more_than_the_bar_named_and_the_run_ends_by
             "the next press can take them"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_call_that_cost_more_than_its_list_price_makes_the_run_expect_that_cost() -> Outcome
+{
+    let app = App::dear(&["A 1", "B 2", "C 3"]).await?;
+    let list = app.list(json!({})).await?;
+    let each = list["price"]["each_usd"].as_f64().ok_or("no price")?;
+    app.fake
+        .otherwise(move |_| ending(&text_of(50), "stop", 2.0 * each));
+    app.run(json!({}), 3).await?;
+    let ended = app.ends_by_itself().await?;
+    let (spent, named) = (app.spent().await?, cap(&list));
+    assert!(spent <= named, "${spent} of ${named}");
+    assert_eq!(
+        ended,
+        json!({ "scored": 1, "left": 2, "error": "price_reached" })
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_call_that_still_runs_counts_as_much_as_the_dearest_call_of_the_run() -> Outcome {
+    let app = App::dear(&["A 1", "B 2", "C 3", "D 4", "E 5"]).await?;
+    app.call("settings.update", json!({ "scoring_cap": 2 }))
+        .await?;
+    let list = app.list(json!({})).await?;
+    let each = list["price"]["each_usd"].as_f64().ok_or("no price")?;
+    let dear = move |reply| ending_after(reply, &text_of(50), "stop", 2.0 * each);
+    let (waits, reached, go) = Reply::stream().hold();
+    app.fake.script(dear(Reply::stream()));
+    app.fake.script(dear(waits));
+    app.fake.otherwise(move |_| dear(Reply::stream()));
+    let mut events = app.ctx.events.subscribe();
+    app.run(json!({}), 5).await?;
+    reached.await?;
+    let open = "SELECT count(*) FROM operations WHERE state IN ('queued', 'running', 'waiting')";
+    while app.count(open).await? > 1 {
+        events.recv().await?;
+    }
+    go.send(()).map_err(|()| "the app let go of the call")?;
+    let ended = app.ends_by_itself().await?;
+    let (spent, named) = (app.spent().await?, cap(&list));
+    assert!(spent <= named, "${spent} of ${named}");
+    assert_eq!(
+        ended,
+        json!({ "scored": 2, "left": 3, "error": "price_reached" })
+    );
     Ok(())
 }
 
