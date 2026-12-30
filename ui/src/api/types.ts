@@ -363,7 +363,7 @@ export type ApplyStatus =
   | "cancelled"
   | "interrupted"
   /**
-   * The app is past the submit click and reads what the page answers.
+   * The app is past the submit click, or the candidate has the page, so the form may be out.
    */
   | "submitting"
   /**
@@ -386,6 +386,38 @@ export type ApplyStatus =
    * The page wants what the app does not do, such as an account. Nothing was sent.
    */
   | "blocked";
+/**
+ * What the candidate's hand does on the page. `x` and `y` go from 0 to 1 across what the page shows.
+ */
+export type Hand =
+  | {
+      action: MouseAction;
+      /**
+       * Whether the left button is down. No other button goes to the page.
+       */
+      held: boolean;
+      type: "mouse";
+      /**
+       * How many pixels down the wheel turns.
+       */
+      wheel: number;
+      x: number;
+      y: number;
+    }
+  | {
+      code: string;
+      down: boolean;
+      key: string;
+      key_code: number;
+      /**
+       * Presses or lifts a key, by its names in the browser's own events.
+       */
+      type: "key";
+    };
+/**
+ * What the mouse does.
+ */
+export type MouseAction = "mouseMoved" | "mousePressed" | "mouseReleased" | "mouseWheel";
 export type FindingCode =
   | "line_twice"
   | "nothing_picked"
@@ -802,8 +834,16 @@ export interface Contract {
       input: ApplicationInput;
       output: ApplicationForm;
     };
+    "browser.hand_back": {
+      input: DrivePage;
+      output: NoOutput;
+    };
     "browser.hide": {
       input: NoInput;
+      output: NoOutput;
+    };
+    "browser.input": {
+      input: PageInput;
       output: NoOutput;
     };
     "browser.pages": {
@@ -817,6 +857,10 @@ export interface Contract {
     "browser.status": {
       input: NoInput;
       output: BrowserStatus;
+    };
+    "browser.take_control": {
+      input: DrivePage;
+      output: NoOutput;
     };
     "countries.list": {
       input: NoInput;
@@ -1515,6 +1559,19 @@ export interface Settle {
   sent: boolean;
 }
 /**
+ * The input of `browser.take_control` and `browser.hand_back`.
+ */
+export interface DrivePage {
+  page: number;
+}
+/**
+ * The input of `browser.input`.
+ */
+export interface PageInput {
+  events: Hand[];
+  page: number;
+}
+/**
  * Every page the candidate can watch.
  */
 export interface LivePages {
@@ -1528,10 +1585,39 @@ export interface LivePages {
  */
 export interface LivePage {
   /**
+   * How far the form is, or null while the app has not read it yet.
+   */
+  answers: Answers | null;
+  /**
    * The application whose form it holds.
    */
   application_id: string;
+  /**
+   * How many pictures of it the window got in the last second. A page that stands still sends none.
+   */
+  frames_a_second: number;
   id: number;
+  /**
+   * Whether the candidate drives it now, and not the app.
+   */
+  is_taken: boolean;
+  /**
+   * Its address.
+   */
+  url: string;
+}
+/**
+ * How many answers a form has got and still wants.
+ */
+export interface Answers {
+  /**
+   * On every page of the form so far.
+   */
+  filled: number;
+  /**
+   * On the page that the app fills now.
+   */
+  left: number;
 }
 /**
  * The input of `browser.show`.
@@ -3065,6 +3151,14 @@ export function readAnswerState(value: unknown, at: string, fail: Fail): AnswerS
   return readOneOf(value, at, fail, ["planned", "empty", "failed", "filled"]);
 }
 
+export function readAnswers(value: unknown, at: string, fail: Fail): Answers {
+  const fields = readFields(value, at, fail, ["filled", "left"]);
+  return {
+    "filled": readInteger(fields["filled"], child(at, "filled"), fail, 0, 4294967295),
+    "left": readInteger(fields["left"], child(at, "left"), fail, 0, 4294967295),
+  };
+}
+
 export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
   const fields = readFields(value, at, fail, ["arch", "build", "data_dir", "os", "version"]);
   return {
@@ -3342,6 +3436,13 @@ export function readDocumentInput(value: unknown, at: string, fail: Fail): Docum
   };
 }
 
+export function readDrivePage(value: unknown, at: string, fail: Fail): DrivePage {
+  const fields = readFields(value, at, fail, ["page"]);
+  return {
+    "page": readInteger(fields["page"], child(at, "page"), fail, 0, 4294967295),
+  };
+}
+
 export function readDuplicate(value: unknown, at: string, fail: Fail): Duplicate {
   const fields = readFields(value, at, fail, ["company", "found_at", "id", "is_tracked", "same_percent", "source"]);
   return {
@@ -3561,6 +3662,34 @@ export function readGenerate(value: unknown, at: string, fail: Fail): Generate {
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
     ...(fields["guidance"] === undefined ? {} : { "guidance": readString(fields["guidance"], child(at, "guidance"), fail) }),
   };
+}
+
+export function readHand(value: unknown, at: string, fail: Fail): Hand {
+  switch (readTag(value, at, fail)) {
+    case "mouse": {
+  const fields = readFields(value, at, fail, ["action", "held", "type", "wheel", "x", "y"]);
+    return {
+      "action": readMouseAction(fields["action"], child(at, "action"), fail),
+      "held": readBoolean(fields["held"], child(at, "held"), fail),
+      "type": "mouse",
+      "wheel": readNumber(fields["wheel"], child(at, "wheel"), fail),
+      "x": readNumber(fields["x"], child(at, "x"), fail),
+      "y": readNumber(fields["y"], child(at, "y"), fail),
+    };
+    }
+    case "key": {
+  const fields = readFields(value, at, fail, ["code", "down", "key", "key_code", "type"]);
+    return {
+      "code": readString(fields["code"], child(at, "code"), fail),
+      "down": readBoolean(fields["down"], child(at, "down"), fail),
+      "key": readString(fields["key"], child(at, "key"), fail),
+      "key_code": readInteger(fields["key_code"], child(at, "key_code"), fail, 0, 255),
+      "type": "key",
+    };
+    }
+    default:
+      return fail(child(at, "type"), "one of \"mouse\", \"key\"");
+  }
 }
 
 export function readHold(value: unknown, at: string, fail: Fail): Hold {
@@ -3834,10 +3963,14 @@ export function readListedCountry(value: unknown, at: string, fail: Fail): Liste
 }
 
 export function readLivePage(value: unknown, at: string, fail: Fail): LivePage {
-  const fields = readFields(value, at, fail, ["application_id", "id"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "url"]);
   return {
+    "answers": (fields["answers"] === null ? null : readAnswers(fields["answers"], child(at, "answers"), fail)),
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "frames_a_second": readInteger(fields["frames_a_second"], child(at, "frames_a_second"), fail, 0, 4294967295),
     "id": readInteger(fields["id"], child(at, "id"), fail, 0, 4294967295),
+    "is_taken": readBoolean(fields["is_taken"], child(at, "is_taken"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
   };
 }
 
@@ -3980,6 +4113,10 @@ export function readModels(value: unknown, at: string, fail: Fail): Models {
   };
 }
 
+export function readMouseAction(value: unknown, at: string, fail: Fail): MouseAction {
+  return readOneOf(value, at, fail, ["mouseMoved", "mousePressed", "mouseReleased", "mouseWheel"]);
+}
+
 export function readMoveApplication(value: unknown, at: string, fail: Fail): MoveApplication {
   const fields = readFields(value, at, fail, ["id", "stage"]);
   return {
@@ -4073,6 +4210,14 @@ export function readOperations(value: unknown, at: string, fail: Fail): Operatio
   return {
     "operations": readList(fields["operations"], child(at, "operations"), fail, (item, at) => readOperation(item, at, fail)),
     "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+  };
+}
+
+export function readPageInput(value: unknown, at: string, fail: Fail): PageInput {
+  const fields = readFields(value, at, fail, ["events", "page"]);
+  return {
+    "events": readList(fields["events"], child(at, "events"), fail, (item, at) => readHand(item, at, fail)),
+    "page": readInteger(fields["page"], child(at, "page"), fail, 0, 4294967295),
   };
 }
 
@@ -4604,10 +4749,13 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),
+  "browser.hand_back": (value, fail) => readNoOutput(value, "", fail),
   "browser.hide": (value, fail) => readNoOutput(value, "", fail),
+  "browser.input": (value, fail) => readNoOutput(value, "", fail),
   "browser.pages": (value, fail) => readLivePages(value, "", fail),
   "browser.show": (value, fail) => readNoOutput(value, "", fail),
   "browser.status": (value, fail) => readBrowserStatus(value, "", fail),
+  "browser.take_control": (value, fail) => readNoOutput(value, "", fail),
   "countries.list": (value, fail) => readCountries(value, "", fail),
   "documents.export_pdf": (value, fail) => readExportedFile(value, "", fail),
   "documents.generate": (value, fail) => readApplicationResume(value, "", fail),

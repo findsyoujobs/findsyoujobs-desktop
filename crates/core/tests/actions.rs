@@ -134,10 +134,28 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::Irreversible,
                 false
             ),
+            (
+                "browser.hand_back",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("browser.hide", Cost::Free, Reversibility::Read, true),
+            (
+                "browser.input",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("browser.pages", Cost::Free, Reversibility::Read, true),
             ("browser.show", Cost::Free, Reversibility::Read, true),
             ("browser.status", Cost::Free, Reversibility::Read, true),
+            (
+                "browser.take_control",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("countries.list", Cost::Free, Reversibility::Read, true),
             (
                 "documents.export_pdf",
@@ -521,6 +539,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
             "browser.show" => json!({ "page": 1, "width": 756, "height": 469 }),
+            "browser.input" => json!({ "page": 1, "events": [] }),
+            "browser.hand_back" | "browser.take_control" => json!({ "page": 1 }),
             "documents.export_pdf" => json!({ "id": "no-document" }),
             "documents.generate" => json!({ "application_id": "application-1" }),
             "documents.get" => json!({ "id": "application-1" }),
@@ -569,7 +589,13 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             assert_eq!(no_kind_ships_yet, Err(ErrorCode::UnknownKind));
             continue;
         }
-        if action.name == "browser.show" {
+        let on_a_page = [
+            "browser.hand_back",
+            "browser.input",
+            "browser.show",
+            "browser.take_control",
+        ];
+        if on_a_page.contains(&action.name) {
             let no_run_is_on = answer.map_err(|error| error.code());
             assert_eq!(no_run_is_on, Err(ErrorCode::PageClosed));
             continue;

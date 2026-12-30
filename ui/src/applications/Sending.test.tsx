@@ -122,6 +122,8 @@ test("Send starts the form, the screen says each step, and the page's own words 
   expect(await form.findByText("The app fills the form.")).toBeTruthy();
   await heard({ id: "op-2", progress: 0.9, progress_note: "sending" });
   expect(form.getByText("The app fills the form.")).toBeTruthy();
+  await heard({ progress: 0.3, progress_note: "captcha" });
+  expect(await form.findByText("An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.")).toBeTruthy();
   core.answers.set(
     "apply.get",
     formOf(id, {
@@ -187,10 +189,6 @@ test("a code that did not reach the form says so, and the candidate can send it 
 
 test("Stop cancels the run", async () => {
   const { core, user, form } = await launch({ going });
-  core.answers.set("operations.cancel", {
-    id: "op-1", kind: "apply", state: "running", requested_by: "user", created_at: 1, started_at: 1, finished_at: null, progress: null, progress_note: null,
-    error_code: null, retried_as: null, application_id: id, contact_id: null, job_id: null,
-  });
   core.answers.set("apply.get", formOf(id, { runs: [run({ status: "cancelled", code: "cancelled", evidence: "" })] }));
   await user.click(form.getByRole("button", { name: "Stop" }));
   expect(await form.findByText("Not sent. You stopped it.")).toBeTruthy();

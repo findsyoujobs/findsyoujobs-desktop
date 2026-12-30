@@ -612,7 +612,7 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | "Watching", "Waiting for a code" (`LiveCode`), "Opening the page" (`LiveLoading`) | `accSoft` | `accText` | `acc` |
 | "You have control", "Sent and confirmed" | `goodSoft` | `goodInk` | `good` |
 | "Casey asked", "Blocked by the site", "Not confirmed" | `warnSoft` | `warnInk` | `active` |
-| "The job closed" | `fill` | `ink2` | `mute` |
+| "The job closed", "Queued" | `fill` | `ink2` | `mute` |
 
 | State | Header buttons |
 |---|---|
@@ -640,6 +640,11 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | Not confirmed | "The click went through. Nothing has proved it yet." "The app never presses Submit a second time." | "Read the page again" |
 | Closed | "Nothing was sent." "Tessera AI took the posting down at 11:03:20." | "Open the job" |
 | Loading | "Opening the form." | none |
+| Behind another form | "Queued for autopilot." "Autopilot fills 1 form at a time." | none |
+
+While a form waits for a mailed code, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the place of the strip, so the candidate can type the code there. It goes away while they have control.
+
+An application that waits behind another form opens nothing, so its view shows no loading bars and no address bar. The page area shows Casey (calm, 96 px) and "Open the queue", and the header keeps "Stop this application". No board draws this state. Its words come from the Queue below.
 
 A page that went dead shows "No frame since 9:42:08" and "Greenhouse answered nothing after the Submit click and the tab went blank." With no form open (`LiveEmpty`), the title reads "Live application", "Nothing is being filled right now.", and the page area shows Casey (calm, 96 px), "No form is open. Tessera AI starts at 11:00." and "Open the queue".
 
