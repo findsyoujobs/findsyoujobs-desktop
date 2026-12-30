@@ -144,6 +144,14 @@ pub fn start<R: Runtime>(
         },
         None => ctx,
     };
+    #[cfg(feature = "test-seams")]
+    let ctx = match std::env::var_os(seams::CHROME) {
+        Some(chrome) => Ctx {
+            browser: seams::browser(chrome, data_folder, &ctx.clock),
+            ..ctx
+        },
+        None => ctx,
+    };
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);

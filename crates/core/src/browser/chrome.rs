@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex as Lock, PoisonError, Weak};
 
-use findsyoujobs_cdp::commands::browser::{Close, GetVersion, SetDownloadBehavior};
+use findsyoujobs_cdp::commands::browser::{Close, GetVersion, SetDownloadBehavior, Version};
 use findsyoujobs_cdp::{Chrome, Client, LaunchError, launch};
 use tokio::process::Child;
 use tokio::sync::{Mutex, watch};
@@ -62,6 +62,7 @@ pub(super) struct Profile {
 /// A Chrome that answered.
 pub(super) struct Running {
     pub client: Client,
+    pub version: String,
     child: Lock<Child>,
     tabs: watch::Sender<usize>,
 }
@@ -149,18 +150,25 @@ impl Profile {
         }
     }
 
+    /// Chrome's program, at the first place that has 1.
+    pub fn installed(&self) -> Result<&Path, BrowserError> {
+        let found = self.chromes.iter().find(|chrome| chrome.is_file());
+        found.map(PathBuf::as_path).ok_or_else(|| self.missing())
+    }
+
     async fn start(&self) -> Result<Running, BrowserError> {
-        let Some(chrome) = self.chromes.iter().find(|chrome| chrome.is_file()) else {
-            return Err(self.missing());
-        };
+        let chrome = self.installed()?;
         let log = self.empty_log().map_err(|error| failed(&error))?;
         let start = async {
             let Chrome { client, child } = launch(chrome, self.flags(), log).await?;
             let refuse = SetDownloadBehavior::refuse(None);
             let refused = client.call(None, &refuse).await;
             refused.map_err(LaunchError::NoAnswer)?;
+            let version = client.call(None, &GetVersion {}).await;
+            let Version { product, .. } = version.map_err(LaunchError::NoAnswer)?;
             Ok(Running {
                 client,
+                version: product.split('/').next_back().unwrap_or_default().into(),
                 child: Lock::new(child),
                 tabs: watch::Sender::new(0),
             })

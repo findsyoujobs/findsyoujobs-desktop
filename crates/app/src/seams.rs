@@ -3,14 +3,17 @@
 
 use std::ffi::{OsStr, OsString};
 use std::io::{self, BufRead};
+use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 use std::{error, fmt, fs, process, thread};
 
+use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Seam};
 use findsyoujobs_core::mail::Postbox;
 use findsyoujobs_mail::imap::Trust;
 
-pub use findsyoujobs_core::seams::{CLOCK, MAIL_AUTHORITY};
+pub use findsyoujobs_core::seams::{CHROME, CLOCK, MAIL_AUTHORITY};
 
 #[derive(Debug)]
 pub enum SeamError {
@@ -67,6 +70,13 @@ pub fn clock(
 /// only authority whose mail server the app trusts.
 pub fn postbox(file: &OsStr) -> Result<Postbox, Box<dyn error::Error>> {
     Ok(Postbox::trusting(Trust::only(&fs::read(file)?)?))
+}
+
+/// The Chrome path seam. `chrome` is the value of `FINDSYOUJOBS_CHROME`: the only place where the app
+/// looks for Google Chrome.
+pub fn browser(chrome: OsString, data_folder: &Path, clock: &Arc<Clock>) -> Arc<Host> {
+    let host = Host::new(vec![chrome.into()], data_folder, Arc::clone(clock));
+    Arc::new(host)
 }
 
 /// Moves the clock by each line until the lines end: `move <ms>`, `run <ms>` or `sleep <ms>`.

@@ -850,7 +850,9 @@ async fn r3_17_a_run_that_waits_says_so_and_its_job_can_not_be_queued_twice() ->
     app.held().await?;
     let mut states = Vec::new();
     for event in iter::from_fn(|| events.try_recv().ok()) {
-        let Event::OperationChanged { state, .. } = event;
+        let Event::OperationChanged { state, .. } = event else {
+            continue;
+        };
         states.push(state.to_string());
     }
     assert_eq!(states, ["queued", "running", "waiting"]);

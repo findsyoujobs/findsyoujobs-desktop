@@ -48,6 +48,7 @@ pub fn identity() -> Identity {
 /// The names of the environment variables behind the test seams of `coding-agent/docs/test.md`
 /// section 6.1. The app reads them only in a build with the `test-seams` feature.
 pub mod seams {
+    pub const CHROME: &str = "FINDSYOUJOBS_CHROME";
     pub const CLOCK: &str = "FINDSYOUJOBS_CLOCK";
     pub const MAIL_AUTHORITY: &str = "FINDSYOUJOBS_MAIL_AUTHORITY";
 }
