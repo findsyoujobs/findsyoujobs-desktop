@@ -830,6 +830,7 @@
     "no_mailbox": "Kein Postfach ist bereit. Verbinde eines und wähle, was die App lesen darf.",
     "mail_refused": "Der Mailserver hat die Adresse oder das App-Passwort abgelehnt.",
     "mail_denied": "Du hast der App nicht erlaubt, deine Mails zu lesen. Deshalb ist kein Postfach verbunden.",
+    "mail_app_refused": "Der Mailanbieter hat diese Kopie der App abgelehnt, nicht dein Konto. Verbinde ein Postfach auf einem anderen Weg, oder versuche es nach einem Update der App noch einmal.",
     "mail_unregistered": "Diese Version der App kann sich bei diesem Anbieter noch nicht anmelden. Wähle einen anderen Weg, ein Postfach zu verbinden.",
     "mail_unreachable": "Die App konnte den Mailserver nicht erreichen. Prüfe dein Netzwerk und, falls du sie eingegeben hast, Name und Port des Servers.",
     "mail_unreadable": "Die App konnte nicht lesen, was der Mailserver geschickt hat.",

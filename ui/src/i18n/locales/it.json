@@ -832,6 +832,7 @@
     "no_mailbox": "Nessuna casella di posta è pronta. Collegane una e scegli cosa può leggere l'app.",
     "mail_refused": "Il server di posta ha rifiutato l'indirizzo o la password per le app.",
     "mail_denied": "Non hai permesso all'app di leggere la tua posta, quindi nessuna casella è collegata.",
+    "mail_app_refused": "Il fornitore di posta ha rifiutato questa copia dell'app, non il tuo account. Collega una casella in un altro modo, o riprova dopo un aggiornamento dell'app.",
     "mail_unregistered": "Questa versione dell'app non può ancora accedere con questo fornitore. Scegli un altro modo per collegare una casella di posta.",
     "mail_unreachable": "L'app non ha raggiunto il server di posta. Controlla la tua rete e, se li hai scritti, il nome e la porta del server.",
     "mail_unreadable": "L'app non è riuscita a leggere ciò che ha inviato il server di posta.",

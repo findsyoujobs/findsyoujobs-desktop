@@ -834,6 +834,7 @@
     "no_mailbox": "Żadna skrzynka nie jest gotowa. Połącz jedną i wybierz, co aplikacja może czytać.",
     "mail_refused": "Serwer poczty odrzucił adres lub hasło aplikacji.",
     "mail_denied": "Nie pozwolono aplikacji czytać poczty, więc żadna skrzynka nie jest połączona.",
+    "mail_app_refused": "Dostawca poczty odrzucił tę kopię aplikacji, a nie Twoje konto. Połącz skrzynkę w inny sposób albo spróbuj ponownie po aktualizacji aplikacji.",
     "mail_unregistered": "Ta wersja aplikacji nie może jeszcze zalogować się u tego dostawcy. Wybierz inny sposób połączenia skrzynki.",
     "mail_unreachable": "Aplikacja nie mogła połączyć się z serwerem poczty. Sprawdź swoją sieć oraz nazwę i port serwera, jeśli je wpisano.",
     "mail_unreadable": "Aplikacja nie mogła odczytać tego, co wysłał serwer poczty.",

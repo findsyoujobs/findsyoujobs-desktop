@@ -30,9 +30,10 @@ const SCOPE: &str = "https://www.googleapis.com/auth/gmail.readonly";
 #[derive(Clone)]
 pub struct App {
     pub id: String,
-    /// What Google calls a client secret. It ships inside the app, so it keeps nothing secret
+    /// What Google calls a client secret, and wants with each question for tokens. It ships inside the
+    /// app, so it keeps nothing secret
     /// (<https://developers.google.com/identity/protocols/oauth2/native-app>).
-    pub secret: Option<String>,
+    pub secret: String,
     /// The page where the candidate says yes.
     pub consent: Url,
     /// The server that gives the tokens.
@@ -57,14 +58,15 @@ struct Said {
     refresh_token: Option<String>,
     scope: Option<String>,
     error: Option<String>,
+    error_description: Option<String>,
 }
 
 impl App {
-    pub fn google(id: &str, secret: Option<&str>) -> Result<Self, Failure> {
+    pub fn google(id: &str, secret: &str) -> Result<Self, Failure> {
         let url = |url| Url::parse(url).map_err(unreadable);
         Ok(Self {
             id: id.to_owned(),
-            secret: secret.map(str::to_owned),
+            secret: secret.to_owned(),
             consent: url("https://accounts.google.com/o/oauth2/v2/auth")?,
             tokens: url("https://oauth2.googleapis.com/token")?,
             revoke: url("https://oauth2.googleapis.com/revoke")?,
@@ -88,13 +90,11 @@ impl App {
     }
 
     async fn ask(&self, trust: &Trust, grant: &[(&str, &str)]) -> Result<Tokens, Failure> {
-        let mut fields = vec![("client_id", self.id.as_str())];
-        fields.extend(
-            self.secret
-                .iter()
-                .map(|secret| ("client_secret", secret.as_str())),
-        );
-        fields.extend(grant);
+        let app = [
+            ("client_id", self.id.as_str()),
+            ("client_secret", self.secret.as_str()),
+        ];
+        let fields = [&app, grant].concat();
         let answer = post(trust, &self.tokens, &fields).await?;
         let said: Said = json(answer).await?;
         match (said.access_token, said.error.as_deref()) {
@@ -106,9 +106,16 @@ impl App {
                 refresh: said.refresh_token,
             }),
             (None, Some("invalid_grant")) => Err(Failure::Refused),
-            (None, error) => Err(unreadable(error.unwrap_or("it gave no token"))),
+            (None, Some(error)) => Err(refused(error, said.error_description)),
+            (None, None) => Err(unreadable("it gave no token")),
         }
     }
+}
+
+/// Google refused the app, with an error code and maybe a sentence.
+fn refused(error: &str, description: Option<String>) -> Failure {
+    let words = [Some(error.to_owned()), description];
+    Failure::AppRefused(words.into_iter().flatten().collect::<Vec<_>>().join(": "))
 }
 
 async fn post(trust: &Trust, to: &Url, fields: &[(&str, &str)]) -> Result<Response, Failure> {
@@ -248,7 +255,8 @@ impl<'a> SignIn<'a> {
         Some(match (value("code"), value("error").as_deref()) {
             (Some(code), _) => Ok(code),
             (None, Some("access_denied")) => Err(Failure::Denied),
-            (None, error) => Err(unreadable(error.unwrap_or("it gave no code"))),
+            (None, Some(error)) => Err(refused(error, value("error_description"))),
+            (None, None) => Err(unreadable("it gave no code")),
         })
     }
 }

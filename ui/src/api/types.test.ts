@@ -133,6 +133,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "no_mailbox",
     "mail_refused",
     "mail_denied",
+    "mail_app_refused",
     "mail_unregistered",
     "mail_unreachable",
     "mail_unreadable",

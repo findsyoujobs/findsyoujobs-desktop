@@ -288,16 +288,18 @@ test("Cancel ends the wait for Google with no error, and the address the user ty
 });
 
 test.each([
-  ["Sign in with Google", "mail_denied", "You did not let the app read your mail, so no mailbox is connected."],
-  ["Sign in with Microsoft", "mail_unregistered", "This version of the app can't sign in with this provider yet."],
-])("%s that ends in %s says why, and every way stays open", async (name, code, words) => {
+  ["mail_denied", "access_denied", "You did not let the app read your mail, so no mailbox is connected."],
+  ["mail_app_refused", "invalid_request: client_secret is missing.", "The mail provider refused this copy of the app, not your account."],
+  ["mail_unregistered", "this build of the app has no FINDSYOUJOBS_GOOGLE_CLIENT_SECRET", "This version of the app can't sign in with this provider yet."],
+])("a sign-in that ends in %s says why, and every way stays open", async (code, detail, words) => {
   const core = fakeCore();
-  if (code === "mail_denied") core.refusals.set("mail.sign_in", { code, detail: "access_denied" });
+  core.refusals.set("mail.sign_in", { code, detail });
   const { user } = await launch(core);
-  await press(user, name);
+  await press(user, "Sign in with Google");
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("The mailbox did not connect");
   expect(alert.textContent).toContain(words);
+  expect(alert.textContent.includes(detail)).toBe(code !== "mail_denied");
   expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeTruthy();
   await press(user, "Other mailbox");
   expect(screen.getByLabelText("App password")).toBeTruthy();

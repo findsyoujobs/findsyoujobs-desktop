@@ -830,6 +830,7 @@
     "no_mailbox": "No mailbox is ready to read. Connect one and pick what the app may read.",
     "mail_refused": "The mail server refused the address or the app password.",
     "mail_denied": "You did not let the app read your mail, so no mailbox is connected.",
+    "mail_app_refused": "The mail provider refused this copy of the app, not your account. Connect a mailbox another way, or try again after an update of the app.",
     "mail_unregistered": "This version of the app can't sign in with this provider yet. Pick another way to connect a mailbox.",
     "mail_unreachable": "The app could not reach the mail server. Check your network, and the server's name and port if you typed them.",
     "mail_unreadable": "The app could not read what the mail server sent.",

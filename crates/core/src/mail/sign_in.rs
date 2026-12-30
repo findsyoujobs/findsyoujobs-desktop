@@ -46,9 +46,15 @@ pub(super) fn google(ctx: &Ctx) -> Result<App, CoreError> {
     if let Some(app) = &ctx.mail.google {
         return Ok(app.clone());
     }
-    let id = GOOGLE_ID.filter(|id| !id.is_empty());
-    let id = id.ok_or_else(|| unregistered("this build has no client id of Google"))?;
-    Ok(App::google(id, GOOGLE_SECRET)?)
+    let id = built_with("FINDSYOUJOBS_GOOGLE_CLIENT_ID", GOOGLE_ID)?;
+    let secret = built_with("FINDSYOUJOBS_GOOGLE_CLIENT_SECRET", GOOGLE_SECRET)?;
+    Ok(App::google(id, secret)?)
+}
+
+/// The value of a build setting that Google needs.
+fn built_with(name: &str, value: Option<&'static str>) -> Result<&'static str, CoreError> {
+    let value = value.filter(|value| !value.is_empty());
+    value.ok_or_else(|| unregistered(&format!("this build of the app has no {name}")))
 }
 
 fn unregistered(detail: &str) -> CoreError {
@@ -106,4 +112,22 @@ pub(super) fn revoke(ctx: &Ctx, token: Secret) {
             eprintln!("Google did not hear that the candidate signed out: {error}");
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn r10_4_a_build_without_a_setting_of_google_names_it() {
+        assert_eq!(built_with("AN_ID", Some("an-id")).ok(), Some("an-id"));
+        for missing in [None, Some("")] {
+            let refused = built_with("A_SECRET", missing).err();
+            let expected = CoreError::new(
+                ErrorCode::MailUnregistered,
+                "this build of the app has no A_SECRET",
+            );
+            assert_eq!(refused, Some(expected));
+        }
+    }
 }

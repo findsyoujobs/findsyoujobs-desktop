@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use super::web::google::{self, FakeGoogle, refusal};
 use super::*;
 use findsyoujobs_core::mail::watch;
+use findsyoujobs_mail::oauth::App as Registered;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
@@ -21,8 +22,14 @@ struct AtGoogle {
 
 impl AtGoogle {
     async fn new() -> Outcome<Self> {
+        Self::with(|registered| registered).await
+    }
+
+    /// The same, with another registration than the one that Google knows.
+    async fn with(change: impl FnOnce(Registered) -> Registered) -> Outcome<Self> {
         let google = FakeGoogle::start().await?;
-        let mail = Postbox::trusting(Trust::only(google.authority())?).at_google(google.app()?);
+        let registered = change(google.app()?);
+        let mail = Postbox::trusting(Trust::only(google.authority())?).at_google(registered);
         let (tell, opened) = unbounded_channel();
         let tell = Mutex::new(tell);
         let app = App::with(|ctx| Ctx {
@@ -174,6 +181,26 @@ async fn r10_4_a_yes_without_the_right_to_read_mail_connects_nothing() -> Outcom
             .await?
             .is_none()
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4_a_google_that_refuses_the_app_says_why_in_its_own_words() -> Outcome {
+    for (secret, words) in [
+        ("", "invalid_request: client_secret is missing."),
+        (
+            "another",
+            "invalid_client: The provided client secret is invalid.",
+        ),
+    ] {
+        let secret = secret.to_owned();
+        let at = AtGoogle::with(|app| Registered { secret, ..app }).await?;
+        let yes = async { visit(&at.google.says_yes(&at.page().await?)?).await };
+        let (refused, _) = tokio::join!(at.asks(None), yes);
+        let refused = refused.err().ok_or("it signed in")?;
+        assert_eq!(refused.code().to_string(), "mail_app_refused");
+        assert_eq!(refused.detail(), words);
+    }
     Ok(())
 }
 

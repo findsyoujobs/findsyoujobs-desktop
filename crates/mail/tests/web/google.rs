@@ -17,6 +17,7 @@ use super::{Answer, Outcome, Request, Server};
 
 pub const ADDRESS: &str = "asha.raman.jobs@gmail.com";
 const ID: &str = "an-app.apps.googleusercontent.com";
+const SECRET: &str = "an-app-secret";
 const SCOPE: &str = "https://www.googleapis.com/auth/gmail.readonly";
 const AT: &str = "/gmail/v1/users/me/";
 
@@ -69,10 +70,23 @@ impl State {
     }
 
     fn tokens(&mut self, asked: &Request) -> Answer {
-        let no =
-            |error: &str| Answer::json(400, &json!({ "error": error, "error_description": "No." }));
+        let refused = |status, error: &str, words: &str| {
+            Answer::json(
+                status,
+                &json!({ "error": error, "error_description": words }),
+            )
+        };
+        let no = |error: &str| refused(400, error, "Bad Request");
         if asked.field("client_id") != ID {
-            return no("invalid_client");
+            return refused(401, "invalid_client", "The OAuth client was not found.");
+        }
+        match asked.field("client_secret") {
+            "" => return refused(400, "invalid_request", "client_secret is missing."),
+            SECRET => {}
+            _ => {
+                let words = "The provided client secret is invalid.";
+                return refused(401, "invalid_client", words);
+            }
         }
         match asked.field("grant_type") {
             "authorization_code" => {
@@ -315,11 +329,11 @@ impl FakeGoogle {
     pub fn app(&self) -> Outcome<App> {
         Ok(App {
             id: ID.to_owned(),
+            secret: SECRET.to_owned(),
             consent: self.server.url("o/oauth2/v2/auth")?,
             tokens: self.server.url("token")?,
             revoke: self.server.url("revoke")?,
             api: self.api()?,
-            ..App::google("", None)?
         })
     }
 

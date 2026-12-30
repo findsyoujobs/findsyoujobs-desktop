@@ -79,7 +79,7 @@ pub fn postbox(file: &OsStr, google: Option<String>) -> Result<Postbox, Box<dyn 
     };
     Ok(postbox.at_google(App {
         id: "an-app.apps.googleusercontent.com".to_owned(),
-        secret: None,
+        secret: "an-app-secret".to_owned(),
         consent: format!("{google}o/oauth2/v2/auth").parse()?,
         tokens: format!("{google}token").parse()?,
         revoke: format!("{google}revoke").parse()?,
