@@ -17,9 +17,7 @@ export type LiveStore = {
   send: (hand: Hand) => void;
 };
 
-function isMove(hand: Hand | undefined): boolean {
-  return hand?.type === "mouse" && hand.action === "mouseMoved";
-}
+const isMove = (hand: Hand | undefined) => hand?.type === "mouse" && hand.action === "mouseMoved";
 
 function isSame(one: Shown | undefined, other: Shown | undefined): boolean {
   return one?.page === other?.page && one?.width === other?.width && one?.height === other?.height;

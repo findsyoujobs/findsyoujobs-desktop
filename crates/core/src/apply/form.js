@@ -356,7 +356,7 @@
   const text = () => (document.body?.innerText ?? "").split(/\n+/).map(clean).filter(Boolean);
 
   const hear = (event) => {
-    const node = event.isTrusted && event.composedPath().find((one) => one.matches?.("button, input[type=submit], [role=button]"));
+    const node = event.isTrusted && event.composedPath().find((one) => one.matches?.("button, input[type=submit], [role=button], a[href='#']"));
     const text = node && clean(node.innerText || node.value);
     if (text && (node.form || !/^apply/i.test(text))) globalThis.presses.push(text);
   };
@@ -371,7 +371,7 @@
         {
           text: clean(node.innerText || node.value || node.getAttribute("aria-label")),
           submits: node.type === "submit" && Boolean(node.form),
-          link: node.localName === "a",
+          link: node.matches("a:not([href='#'])"),
           outside: node.closest(OUTSIDE) !== null,
           off: node.disabled === true || node.getAttribute("aria-disabled") === "true",
           section: headingOf(node),
