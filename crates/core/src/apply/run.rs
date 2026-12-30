@@ -10,6 +10,7 @@ use tokio::select;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::ask::Material;
+use super::code;
 use super::fill::{Filler, Stop};
 use super::form::{Button, Sheet};
 use super::rules::Me;
@@ -399,6 +400,7 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
         let sheet = Arc::clone(&sheet);
         match submit::press(ctx, sheet, filler.run_id.clone(), node, before, told).await? {
             Clicked::Ended(end) => return Ok(end),
+            Clicked::Code(refused) => code::enter(&filler, refused).await?,
             Clicked::Wrong(fields) => {
                 clicks += 1;
                 filler.put_right(fields);

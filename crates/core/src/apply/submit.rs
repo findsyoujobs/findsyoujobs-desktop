@@ -6,7 +6,7 @@ use std::sync::Arc;
 use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
 use tokio::sync::oneshot;
 
-use super::form::{FieldKey, Sheet, Sight, Spot};
+use super::form::{FieldKey, Sheet, Sight, Spot, parted};
 use super::refusal;
 use super::words::Said;
 use crate::browser::{BrowserError, Node, PageError};
@@ -106,6 +106,9 @@ pub(super) enum Verdict {
     Refused(String),
     /// The form names fields to put right, so it did not go out.
     Wrong(Vec<(FieldKey, String)>),
+    /// The page wants the code that the site mailed before it takes the form. This is what it says of
+    /// the code it got.
+    Code(Option<String>),
     /// The page wants something else before it takes the form.
     Wants(ErrorCode, String),
     /// Nothing says whether it went out.
@@ -118,6 +121,8 @@ pub(super) enum Clicked {
     Not(BrowserError),
     /// The form shows what is wrong, and stays open.
     Wrong(Vec<(FieldKey, String)>),
+    /// The form stays open and waits for a mailed code. This is what it says of the code it got.
+    Code(Option<String>),
     /// The run ended this way, and the database says so.
     Ended(End),
 }
@@ -131,6 +136,10 @@ pub(super) struct Shown {
     pub has_submit: bool,
     /// Whether that button can be pressed.
     pub can_submit: bool,
+    /// Whether the page has boxes for a mailed code.
+    pub wants_code: bool,
+    /// What the page says of the code in them.
+    pub code_error: Option<String>,
 }
 
 impl Shown {
@@ -141,13 +150,16 @@ impl Shown {
     }
 
     pub async fn read(sheet: &Sheet) -> Result<Self, BrowserError> {
-        let errors = sheet.seen_fields().await?.into_iter().filter_map(wrong);
+        let sights = sheet.sights().await?;
+        let (boxes, fields) = parted(sheet.seen_fields().await?);
         let buttons = sheet.buttons().await?;
         Ok(Self {
-            errors: errors.collect(),
+            sights,
+            errors: fields.into_iter().filter_map(wrong).collect(),
             has_submit: buttons.iter().any(|(_, one)| one.sends()),
             can_submit: buttons.iter().any(|(_, one)| one.sends() && !one.off),
-            sights: sheet.sights().await?,
+            wants_code: !boxes.is_empty(),
+            code_error: boxes.into_iter().find_map(wrong).map(|(_, words)| words),
         })
     }
 
@@ -178,6 +190,9 @@ fn arrivals(url: &str) -> Vec<String> {
 /// Reads what became of a form from what the page shows that it did not show before the click.
 /// `None` says that nothing tells yet.
 pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
+    if now.wants_code && (!before.wants_code || now.code_error.is_some()) {
+        return Some(Verdict::Code(now.code_error.clone()));
+    }
     let old: Vec<&String> = before
         .sights
         .iter()
@@ -231,7 +246,7 @@ pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
     (now.can_submit && !now.errors.is_empty()).then(|| Verdict::Wrong(now.errors.clone()))
 }
 
-fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> {
+fn ended(verdict: Verdict, url: String) -> Clicked {
     let end = |status, code: Option<ErrorCode>, detail: String, evidence: String| End {
         status,
         code: code.map(|code| code.to_string()),
@@ -241,7 +256,7 @@ fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> 
         evidence,
     };
     let nothing = String::new();
-    Ok(match verdict {
+    Clicked::Ended(match verdict {
         Verdict::Sent(words) => end(Status::Submitted, None, nothing, words),
         Verdict::AlreadyApplied(words) => end(Status::AlreadyApplied, None, nothing, words),
         Verdict::Refused(words) => end(
@@ -257,7 +272,8 @@ fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> 
             words,
             nothing,
         ),
-        Verdict::Wrong(fields) => return Err(fields),
+        Verdict::Wrong(fields) => return Clicked::Wrong(fields),
+        Verdict::Code(refused) => return Clicked::Code(refused),
     })
 }
 
@@ -399,16 +415,12 @@ async fn clicked(
         Ok(_) => {}
     }
     let (verdict, url) = settled(ctx, sheet, before, told).await;
-    match ended(verdict, url) {
-        Err(fields) => {
-            back().await?;
-            Ok(Clicked::Wrong(fields))
-        }
-        Ok(end) => {
-            keep_end(ctx, run_id, &end).await?;
-            Ok(Clicked::Ended(end))
-        }
+    let clicked = ended(verdict, url);
+    match &clicked {
+        Clicked::Ended(end) => keep_end(ctx, run_id, end).await?,
+        _ => back().await?,
     }
+    Ok(clicked)
 }
 
 #[cfg(test)]
@@ -429,6 +441,8 @@ mod tests {
             errors: Vec::new(),
             has_submit,
             can_submit: has_submit,
+            wants_code: false,
+            code_error: None,
         }
     }
 
@@ -516,6 +530,41 @@ mod tests {
             ..now
         };
         assert_eq!(judge(&before, &still_sending), None);
+    }
+
+    #[test]
+    fn boxes_for_a_mailed_code_ask_for_it_and_a_new_error_on_them_asks_again() {
+        let form = shown(FORM, &["Email"], true);
+        let wanted = Shown {
+            wants_code: true,
+            can_submit: false,
+            ..shown(FORM, &["Email", "Une ligne", "Code"], true)
+        };
+        assert_eq!(judge(&form, &wanted), Some(Verdict::Code(None)));
+        assert_eq!(
+            judge(&wanted, &wanted.clone()),
+            None,
+            "the page still sends"
+        );
+        let words = "That code is not right.".to_owned();
+        let refused = Shown {
+            code_error: Some(words.clone()),
+            ..wanted.clone()
+        };
+        let again = Some(Verdict::Code(Some(words)));
+        assert_eq!(judge(&wanted, &refused), again);
+        assert_eq!(judge(&refused, &refused.clone()), again, "a third code");
+        let thanks = shown(FORM, &["Thank you for applying."], false);
+        assert!(matches!(judge(&wanted, &thanks), Some(Verdict::Sent(_))));
+    }
+
+    #[test]
+    fn a_code_that_the_app_finds_no_boxes_for_ends_the_run_by_name() {
+        let form = shown(FORM, &["Email"], true);
+        let line = "Enter the code that we sent you";
+        let now = shown(FORM, &["Email", line], true);
+        let end = Verdict::Wants(ErrorCode::EmailCodeNeeded, line.to_owned());
+        assert_eq!(judge(&form, &now), Some(end));
     }
 
     #[test]

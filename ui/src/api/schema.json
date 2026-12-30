@@ -369,6 +369,17 @@
         "application_id": {
           "type": "string"
         },
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CodeWanted"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mailed code that the form waits for now. The run goes on once `apply.code` brings it."
+        },
         "going": {
           "anyOf": [
             {
@@ -402,6 +413,7 @@
       "required": [
         "application_id",
         "going",
+        "code",
         "runs",
         "answers",
         "refused"
@@ -781,6 +793,50 @@
         "left_out"
       ],
       "title": "Changes",
+      "type": "object"
+    },
+    "CodeWanted": {
+      "description": "A code that a form waits for. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "asked_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gives_up_at": {
+          "description": "When the app stops waiting and closes the page.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "length": {
+          "description": "How many characters it has.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "refused": {
+          "description": "What the page says of the code that it did not take, or null before the first one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sent_to": {
+          "description": "The address that the site mailed it to.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sent_to",
+        "length",
+        "refused",
+        "asked_at",
+        "gives_up_at"
+      ],
+      "title": "CodeWanted",
       "type": "object"
     },
     "Column": {
@@ -5390,6 +5446,25 @@
       "title": "Typed",
       "type": "object"
     },
+    "TypedCode": {
+      "additionalProperties": false,
+      "description": "The input of `apply.code`. It has no `Debug`, because it holds the code.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "description": "The application whose form waits for the code.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "code"
+      ],
+      "title": "TypedCode",
+      "type": "object"
+    },
     "Unfollow": {
       "additionalProperties": false,
       "description": "The board that `sources.unfollow` is about: any link into it.",
@@ -5955,6 +6030,22 @@
             },
             "output": {
               "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.code": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/TypedCode"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
             }
           },
           "required": [
@@ -7035,6 +7126,7 @@
         "applications.remove",
         "applications.restore",
         "applications.update",
+        "apply.code",
         "apply.get",
         "apply.settle",
         "apply.start",

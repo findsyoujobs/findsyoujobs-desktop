@@ -21,7 +21,7 @@ const nothing: Facts = {
 };
 
 export function formOf(id: string, more: Partial<ApplicationForm> = {}): ApplicationForm {
-  return { application_id: id, going: null, runs: [], answers: [], refused: null, ...more };
+  return { application_id: id, going: null, code: null, runs: [], answers: [], refused: null, ...more };
 }
 
 /** The applicant details of a fake core, and a form for each application that nobody opened yet. */
