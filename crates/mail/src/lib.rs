@@ -6,6 +6,7 @@ pub mod gmail;
 pub mod imap;
 pub mod mailbox;
 pub mod message;
+pub mod oauth;
 pub mod place;
 pub mod senders;
 pub mod sort;

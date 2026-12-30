@@ -1,16 +1,23 @@
-//! A Gmail mailbox that answers as the Gmail API does
-//! (<https://developers.google.com/workspace/gmail/api/reference/rest>).
+//! A Gmail mailbox that answers as the Gmail API and Google's token server do
+//! (<https://developers.google.com/workspace/gmail/api/reference/rest>,
+//! <https://developers.google.com/identity/protocols/oauth2/native-app>).
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use base64::Engine;
-use base64::prelude::BASE64_URL_SAFE;
+use base64::prelude::{BASE64_URL_SAFE, BASE64_URL_SAFE_NO_PAD};
+use findsyoujobs_mail::oauth::App;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use tokio::sync::watch;
 use url::Url;
 
 use super::{Answer, Outcome, Request, Server};
 
 pub const ADDRESS: &str = "asha.raman.jobs@gmail.com";
+const ID: &str = "an-app.apps.googleusercontent.com";
+const SCOPE: &str = "https://www.googleapis.com/auth/gmail.readonly";
 const AT: &str = "/gmail/v1/users/me/";
 
 struct Kept {
@@ -36,12 +43,18 @@ struct State {
     events: Vec<Event>,
     /// Gmail forgot what came before this place in the history.
     forgot: u64,
-    /// The token that counts now.
+    codes: HashMap<String, (String, String)>,
+    /// The tokens that count now.
     access: String,
+    refresh: String,
+    scope: String,
     issued: usize,
     /// The API answers this to every question, while it is set.
     broken: Option<(u16, Value)>,
+    /// How many mails the app may still ask for, if there is a limit.
+    left: Option<usize>,
     asked: Vec<String>,
+    revoked: watch::Sender<Option<String>>,
 }
 
 impl State {
@@ -49,12 +62,51 @@ impl State {
         1_000 + u64::try_from(self.events.len()).unwrap_or(0)
     }
 
-    fn issue(&mut self) {
+    fn issue(&mut self) -> Value {
         self.issued += 1;
         self.access = format!("access-{}", self.issued);
+        json!({ "access_token": self.access, "expires_in": 3599, "scope": self.scope, "token_type": "Bearer" })
+    }
+
+    fn tokens(&mut self, asked: &Request) -> Answer {
+        let no =
+            |error: &str| Answer::json(400, &json!({ "error": error, "error_description": "No." }));
+        if asked.field("client_id") != ID {
+            return no("invalid_client");
+        }
+        match asked.field("grant_type") {
+            "authorization_code" => {
+                let Some((challenge, back)) = self.codes.remove(asked.field("code")) else {
+                    return no("invalid_grant");
+                };
+                let proof =
+                    BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(asked.field("code_verifier")));
+                if proof != challenge || back != asked.field("redirect_uri") {
+                    return no("invalid_grant");
+                }
+                self.refresh = format!("refresh-{}", self.issued);
+                let mut tokens = self.issue();
+                tokens["refresh_token"] = json!(self.refresh);
+                Answer::json(200, &tokens)
+            }
+            "refresh_token"
+                if !self.refresh.is_empty() && asked.field("refresh_token") == self.refresh =>
+            {
+                Answer::json(200, &self.issue())
+            }
+            _ => no("invalid_grant"),
+        }
     }
 
     fn answer(&mut self, asked: &Request) -> Answer {
+        if asked.method == "POST" && asked.path == "/token" {
+            return self.tokens(asked);
+        }
+        if asked.method == "POST" && asked.path == "/revoke" {
+            let token = asked.field("token").to_owned();
+            self.revoked.send_replace(Some(token));
+            return Answer::json(200, &json!({}));
+        }
         self.asked.push(format!("{} {}", asked.method, asked.path));
         if asked.token.as_ref() != Some(&self.access) {
             return Answer::json(401, &refusal(401, "authError"));
@@ -63,6 +115,12 @@ impl State {
             return Answer::json(*status, body);
         }
         let path = asked.path.split('?').next().unwrap_or_default();
+        if path.contains("/messages/") && self.left == Some(0) {
+            return Answer::json(403, &refusal(403, "userRateLimitExceeded"));
+        }
+        if path.contains("/messages/") {
+            self.left = self.left.map(|left| left - 1);
+        }
         let found = match path
             .strip_prefix(AT)
             .map(|path| path.split('/').collect::<Vec<_>>())
@@ -227,6 +285,7 @@ impl FakeGoogle {
     pub async fn start() -> Outcome<Self> {
         let state = Arc::new(Mutex::new(State {
             address: ADDRESS.to_owned(),
+            scope: SCOPE.to_owned(),
             ..State::default()
         }));
         let kept = Arc::clone(&state);
@@ -247,6 +306,18 @@ impl FakeGoogle {
         self.server.url(AT.trim_start_matches('/'))
     }
 
+    /// The app as this Google knows it.
+    pub fn app(&self) -> Outcome<App> {
+        Ok(App {
+            id: ID.to_owned(),
+            consent: self.server.url("o/oauth2/v2/auth")?,
+            tokens: self.server.url("token")?,
+            revoke: self.server.url("revoke")?,
+            api: self.api()?,
+            ..App::google("", None)?
+        })
+    }
+
     /// An access token, as a sign-in gives it.
     pub fn access(&self) -> String {
         let mut state = self.state();
@@ -254,9 +325,46 @@ impl FakeGoogle {
         state.access.clone()
     }
 
+    /// What Google's page does once the candidate said yes there: the address that it sends their
+    /// browser to.
+    pub fn says_yes(&self, page: &Url) -> Outcome<Url> {
+        let asked = Request {
+            path: page.to_string(),
+            ..Request::default()
+        };
+        let value = |name: &str| asked.value(name).ok_or(format!("the page has no {name}"));
+        assert_eq!(value("client_id")?, ID);
+        assert_eq!(value("response_type")?, "code");
+        assert_eq!(value("scope")?, SCOPE);
+        assert_eq!(value("code_challenge_method")?, "S256");
+        let back = value("redirect_uri")?;
+        let code = format!("4/code-{}", self.state().codes.len());
+        let kept = (value("code_challenge")?, back.clone());
+        self.state().codes.insert(code.clone(), kept);
+        let (state, scope) = (value("state")?, self.state().scope.clone());
+        let answer = [("state", state), ("code", code), ("scope", scope)];
+        Ok(Url::parse_with_params(&back, answer)?)
+    }
+
+    /// The scope that the candidate leaves checked.
+    pub fn grants(&self, scope: &str) {
+        scope.clone_into(&mut self.state().scope);
+    }
+
     /// Ends the sign-in, as Google does when the candidate takes the access back.
     pub fn sign_out(&self) {
-        self.state().access.clear();
+        let mut state = self.state();
+        state.refresh.clear();
+        state.access.clear();
+    }
+
+    /// The token of the sign-in that the app ended, once it told Google.
+    pub async fn revoked(&self) -> String {
+        let mut told = self.state().revoked.subscribe();
+        let token = told.wait_for(Option::is_some).await;
+        token
+            .map_or_else(|_| None, |token| token.clone())
+            .unwrap_or_default()
     }
 
     /// Answers every question with this, until `None` ends it.
@@ -269,6 +377,11 @@ impl FakeGoogle {
         let mut state = self.state();
         state.forgot = state.history() + 1;
         state.log("nothing", Vec::new(), true);
+    }
+
+    /// Answers this many questions for a mail, and refuses the next ones as Gmail's quota does.
+    pub fn allows(&self, mails: usize) {
+        self.state().left = Some(mails);
     }
 
     pub fn add_label(&self, id: &str, name: &str) {

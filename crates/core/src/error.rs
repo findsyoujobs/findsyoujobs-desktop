@@ -116,6 +116,8 @@ pub enum ErrorCode {
     MailOff,
     NoMailbox,
     MailRefused,
+    MailDenied,
+    MailUnregistered,
     MailUnreachable,
     MailUnreadable,
     MailTimeout,

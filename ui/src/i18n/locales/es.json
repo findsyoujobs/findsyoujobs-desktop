@@ -819,6 +819,8 @@
     "mail_off": "La lectura de correo está desactivada. Actívala en Ajustes, en Buzón.",
     "no_mailbox": "No hay ningún buzón listo. Conecta uno y elige qué puede leer la app.",
     "mail_refused": "El servidor de correo rechazó la dirección o la contraseña de aplicación.",
+    "mail_denied": "No permitiste que la app leyera tu correo, así que no hay ningún buzón conectado.",
+    "mail_unregistered": "Esta versión de la app aún no puede iniciar sesión con este proveedor. Elige otra forma de conectar un buzón.",
     "mail_unreachable": "La app no pudo conectar con el servidor de correo. Revisa su nombre, el puerto y tu red.",
     "mail_unreadable": "La app no pudo leer lo que envió el servidor de correo.",
     "mail_timeout": "No llegó a tiempo ningún correo con un código o un enlace.",

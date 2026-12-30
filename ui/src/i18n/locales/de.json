@@ -817,6 +817,8 @@
     "mail_off": "Das Lesen von Mails ist aus. Schalte es in den Einstellungen unter Postfach ein.",
     "no_mailbox": "Kein Postfach ist bereit. Verbinde eines und wähle, was die App lesen darf.",
     "mail_refused": "Der Mailserver hat die Adresse oder das App-Passwort abgelehnt.",
+    "mail_denied": "Du hast der App nicht erlaubt, deine Mails zu lesen. Deshalb ist kein Postfach verbunden.",
+    "mail_unregistered": "Diese Version der App kann sich bei diesem Anbieter noch nicht anmelden. Wähle einen anderen Weg, ein Postfach zu verbinden.",
     "mail_unreachable": "Die App konnte den Mailserver nicht erreichen. Prüfe seinen Namen, den Port und dein Netzwerk.",
     "mail_unreadable": "Die App konnte nicht lesen, was der Mailserver geschickt hat.",
     "mail_timeout": "Es kam nicht rechtzeitig eine Mail mit einem Code oder Link.",
