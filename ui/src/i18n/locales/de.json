@@ -712,6 +712,34 @@
     "title": "Die App konnte nicht starten",
     "retry": "Erneut versuchen"
   },
+  "casey": {
+    "open": "Casey öffnen",
+    "unread_one": "{{number}} ungelesener Casey-Chat",
+    "unread_other": "{{number}} ungelesene Casey-Chats",
+    "new": "Neuer Chat",
+    "close": "Casey minimieren",
+    "idle": "Casey · nichts läuft",
+    "working": "Casey · arbeitet seit {{seconds}} s",
+    "opening": "Casey · öffnet den Chat",
+    "at": "{{title}} bei {{company}}",
+    "sees": "Casey sieht: {{view}}",
+    "message": "Nachricht an Casey",
+    "ask": "Gib Casey eine Aufgabe …",
+    "add": "Casey arbeitet. Schreib, was noch dazukommt.",
+    "send": "Senden",
+    "stop": "Casey anhalten",
+    "empty": "Ein neuer Chat. Frag mich alles zu deiner Jobsuche.",
+    "anything": "Ich mache alles, was die Knöpfe der App machen.",
+    "unopened": "Dieser Chat ließ sich nicht öffnen",
+    "autopilot_on": "Der Autopilot sendet ab, sobald jedes Feld ausgefüllt und geprüft ist.",
+    "autopilot_off": "Absenden per Autopilot ist aus, darum wartet eine Bewerbung auf deinen Klick.",
+    "change_it": "Ändere das in den Einstellungen unter Bewerben.",
+    "face": {
+      "open": "{{chat}}, offen",
+      "working": "{{chat}}, arbeitet",
+      "unread": "{{chat}}, ungelesen"
+    }
+  },
   "error": {
     "unknown_action": "Diese Version der App kennt diese Aktion nicht.",
     "invalid_input": "Die App hat etwas gesendet, das sie nicht lesen konnte.",

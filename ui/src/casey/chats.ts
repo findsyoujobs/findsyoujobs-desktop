@@ -30,7 +30,7 @@ export type ChatsStore = {
   stop: (operation: string) => void;
 };
 
-/** Keeps the chats in step with the core, which says each time that 1 changed, and marks the chat on the screen as read. */
+/** Keeps the chats in step with the core, which says each time that 1 changed or that a turn waits or ends, and marks the chat on the screen as read. */
 export function startChats(): ChatsStore {
   const watchers = new Set<() => void>();
   let state: ChatsState = { list: { phase: "loading" }, isOpen: false, opened: undefined, drafts: new Map(), failed: undefined };
@@ -102,6 +102,11 @@ export function startChats(): ChatsStore {
   }
 
   inTurn(load);
+  on("operation.changed", ({ kind }) => {
+    if (kind !== "chat") return;
+    inTurn(load);
+    inTurn(loadOpened);
+  }).catch(reportError);
   on("chat.changed", ({ id }) => {
     inTurn(load);
     if (state.opened?.id === id) inTurn(loadOpened);

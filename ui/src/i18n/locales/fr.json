@@ -714,6 +714,35 @@
     "title": "L'app n'a pas pu démarrer",
     "retry": "Réessayer"
   },
+  "casey": {
+    "open": "Ouvrir Casey",
+    "unread_one": "{{number}} conversation de Casey non lue",
+    "unread_many": "{{number}} de conversations de Casey non lues",
+    "unread_other": "{{number}} conversations de Casey non lues",
+    "new": "Nouvelle conversation",
+    "close": "Réduire Casey",
+    "idle": "Casey · rien en cours",
+    "working": "Casey · au travail depuis {{seconds}} s",
+    "opening": "Casey · ouvre la conversation",
+    "at": "{{title}} chez {{company}}",
+    "sees": "Casey voit : {{view}}",
+    "message": "Message à Casey",
+    "ask": "Demande quelque chose à Casey…",
+    "add": "Casey travaille. Écris pour ajouter quelque chose.",
+    "send": "Envoyer",
+    "stop": "Arrêter Casey",
+    "empty": "Une nouvelle conversation. Demande-moi ce que tu veux sur ta recherche.",
+    "anything": "Je fais tout ce que font les boutons de l'app.",
+    "unopened": "Cette conversation ne s'est pas ouverte",
+    "autopilot_on": "Le pilote automatique envoie dès que chaque champ est rempli et relu.",
+    "autopilot_off": "L'envoi en pilote automatique est désactivé, donc chaque candidature attend ton clic.",
+    "change_it": "Change-le dans Réglages, Candidatures.",
+    "face": {
+      "open": "{{chat}}, ouverte",
+      "working": "{{chat}}, au travail",
+      "unread": "{{chat}}, non lue"
+    }
+  },
   "error": {
     "unknown_action": "Cette version de l'app n'a pas cette action.",
     "invalid_input": "L'app a envoyé quelque chose qu'elle n'a pas pu lire.",

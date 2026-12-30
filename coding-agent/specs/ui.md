@@ -62,7 +62,7 @@ The app defines every value below once, as a CSS custom property on `:root` for 
 | `winSh` | `0 24px 70px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05)` | `0 30px 80px rgba(0,0,0,.6),0 0 0 1px #3A3A3F` | The shadow of the Casey panel, dialogs and menus |
 | `cardSh` | `0 1px 2px rgba(0,0,0,.06),0 0 0 1px rgba(0,0,0,.03)` | `0 0 0 1px #2C2C30` | Cards and panels |
 | `bubble` | `#F2F2F4` | `#2E2E33` | Casey's messages |
-| `mine` | `#167A90` | `#1F8EA5` | The candidate's messages |
+| `mine` | `#167A90` | `#1B8096` | The candidate's messages |
 | `ring` | `#E5E5EA` | `#3A3A3F` | The score ring's track and a dashed empty box |
 | `ringStrong` | `#D1D1D6` | `#48484E` | Onboarding's step circles, radio circles, check boxes and the drop zone's dashed border |
 | `listBg` | `#F7F7F9` | `#1C1C1F` | Casey's face rail and chat list |

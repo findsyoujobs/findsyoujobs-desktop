@@ -712,6 +712,34 @@
     "title": "De app kon niet starten",
     "retry": "Opnieuw proberen"
   },
+  "casey": {
+    "open": "Casey openen",
+    "unread_one": "{{number}} ongelezen Casey-chat",
+    "unread_other": "{{number}} ongelezen Casey-chats",
+    "new": "Nieuwe chat",
+    "close": "Casey minimaliseren",
+    "idle": "Casey · er loopt niets",
+    "working": "Casey · al {{seconds}} s bezig",
+    "opening": "Casey · opent de chat",
+    "at": "{{title}} bij {{company}}",
+    "sees": "Casey ziet: {{view}}",
+    "message": "Bericht aan Casey",
+    "ask": "Vraag Casey iets te doen…",
+    "add": "Casey is bezig. Typ om iets toe te voegen.",
+    "send": "Versturen",
+    "stop": "Casey stoppen",
+    "empty": "Een nieuwe chat. Vraag me alles over je zoektocht.",
+    "anything": "Ik doe alles wat de knoppen van de app doen.",
+    "unopened": "Deze chat ging niet open",
+    "autopilot_on": "De automatische piloot verstuurt zodra elk veld is ingevuld en nagelezen.",
+    "autopilot_off": "Versturen op de automatische piloot staat uit, dus elke sollicitatie wacht op je klik.",
+    "change_it": "Wijzig dit in Instellingen, Solliciteren.",
+    "face": {
+      "open": "{{chat}}, geopend",
+      "working": "{{chat}}, bezig",
+      "unread": "{{chat}}, ongelezen"
+    }
+  },
   "error": {
     "unknown_action": "Deze versie van de app kent die actie niet.",
     "invalid_input": "De app stuurde iets dat hij niet kon lezen.",

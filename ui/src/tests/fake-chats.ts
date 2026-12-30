@@ -1,5 +1,5 @@
 import type { Input } from "../api/client";
-import type { Chat, ChatCard, ChatMessage } from "../api/types";
+import type { Chat, ChatCard, ChatMessage, Event } from "../api/types";
 
 let last = 0;
 
@@ -45,6 +45,13 @@ export function fakeChats() {
     say(id: string, text: string, more: Partial<ChatMessage> = {}): { type: "chat.changed"; id: string } {
       change(id, { turn: null, is_unread: true, last_text: text }, [message(text, { role: "casey", ...more })]);
       return { type: "chat.changed", id };
+    },
+    /** Ends the turn of a chat with no word in it, as Stop does. The core then tells of the operation alone. */
+    stop(id: string): Extract<Event, { type: "operation.changed" }> {
+      const { turn } = find(id).card;
+      if (turn === null) throw new Error(`nothing runs in the chat ${id}`);
+      change(id, { turn: null, mood: "happy" });
+      return { type: "operation.changed", id: turn.operation_id, kind: "chat", state: "cancelled", progress: null, progress_note: null, error_code: null };
     },
     run(name: string, input: unknown): unknown {
       switch (name) {

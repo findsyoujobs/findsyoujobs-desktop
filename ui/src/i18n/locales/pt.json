@@ -714,6 +714,35 @@
     "title": "O app não conseguiu abrir",
     "retry": "Tentar de novo"
   },
+  "casey": {
+    "open": "Abrir o Casey",
+    "unread_one": "{{number}} chat do Casey não lido",
+    "unread_many": "{{number}} de chats do Casey não lidos",
+    "unread_other": "{{number}} chats do Casey não lidos",
+    "new": "Novo chat",
+    "close": "Minimizar o Casey",
+    "idle": "Casey · nada em andamento",
+    "working": "Casey · trabalhando há {{seconds}} s",
+    "opening": "Casey · abrindo o chat",
+    "at": "{{title}} na {{company}}",
+    "sees": "O Casey vê: {{view}}",
+    "message": "Mensagem para o Casey",
+    "ask": "Peça algo ao Casey…",
+    "add": "O Casey está trabalhando. Escreva para acrescentar algo.",
+    "send": "Enviar",
+    "stop": "Parar o Casey",
+    "empty": "Um novo chat. Pergunte o que quiser sobre a sua busca.",
+    "anything": "Eu faço tudo o que os botões do app fazem.",
+    "unopened": "Este chat não abriu",
+    "autopilot_on": "O piloto automático envia quando cada campo está preenchido e conferido.",
+    "autopilot_off": "O envio no piloto automático está desligado, então cada candidatura espera o seu clique.",
+    "change_it": "Mude isso em Configurações, Candidaturas.",
+    "face": {
+      "open": "{{chat}}, aberto",
+      "working": "{{chat}}, trabalhando",
+      "unread": "{{chat}}, não lido"
+    }
+  },
   "error": {
     "unknown_action": "Esta versão do app não tem essa ação.",
     "invalid_input": "O app enviou algo que não conseguiu ler.",

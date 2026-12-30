@@ -2,6 +2,9 @@ import { useState, useSyncExternalStore } from "react";
 import type { ApplicantStore } from "./applicant/store";
 import { Applications } from "./applications/Applications";
 import { type ApplicationsStore, inProgress } from "./applications/tracker";
+import { CaseyWindow } from "./casey/CaseyWindow";
+import type { ChatsStore } from "./casey/chats";
+import { viewOf } from "./casey/view";
 import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
@@ -70,12 +73,16 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
   }
 }
 
-function Screens({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
+function Screens({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, chats, wide }: Stores & { shell: Ready; chats: ChatsStore; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
-  const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
-  const { list } = useSyncExternalStore(applications.subscribe, applications.read);
+  const found = useSyncExternalStore(discover.subscribe, discover.read);
+  const tracked = useSyncExternalStore(applications.subscribe, applications.read);
+  const { jobs } = found;
+  const { list } = tracked;
   const { usage: spend, holds, paidExtra } = useSyncExternalStore(usage.subscribe, usage.read);
   const summary = spend.phase === "shown" ? spend.summary : undefined;
+  const behind = place === "live" ? "applications" : place;
+  const screen = behind === "discover" || behind === "applications" || behind === "resume" || behind === "usage" ? behind : "settings";
 
   function go(screen: Screen): void {
     if (screen === "discover") discover.refresh();
@@ -101,7 +108,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
       <Sidebar
         shell={shell}
         wide={wide}
-        open={place === "discover" || place === "applications" || place === "resume" || place === "usage" || place === "live" ? place : "settings"}
+        open={place === "live" ? place : screen}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         applications={list.phase === "listed" ? inProgress(list.cards) : 0}
         spent={summary?.last_7_days_usd}
@@ -111,6 +118,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
         <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
       </div>
+      <CaseyWindow shell={shell} store={chats} view={viewOf(shell.t, screen, found, tracked)} />
     </div>
   );
 }
@@ -123,7 +131,7 @@ function Broken({ shell: { t }, error, retry }: { shell: Pick<Ready, "t">; error
   );
 }
 
-export function App({ store, onboarding, chrome, ...stores }: Stores & { store: ShellStore; onboarding: OnboardingStore; chrome: ChromeStore }) {
+export function App({ store, onboarding, chrome, chats, ...stores }: Stores & { store: ShellStore; onboarding: OnboardingStore; chrome: ChromeStore; chats: ChatsStore }) {
   const shell = useSyncExternalStore(store.subscribe, store.read);
   const start = useSyncExternalStore(onboarding.subscribe, onboarding.read);
   const wide = useWide();
@@ -137,6 +145,6 @@ export function App({ store, onboarding, chrome, ...stores }: Stores & { store: 
     case "going":
       return <Onboarding shell={shell} onboarding={onboarding} chrome={chrome} going={start} {...stores} />;
     case "finished":
-      return <Screens shell={shell} {...stores} wide={wide} />;
+      return <Screens shell={shell} {...stores} chats={chats} wide={wide} />;
   }
 }

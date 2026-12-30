@@ -716,6 +716,36 @@
     "title": "Nie udało się uruchomić aplikacji",
     "retry": "Spróbuj ponownie"
   },
+  "casey": {
+    "open": "Otwórz Casey",
+    "unread_one": "{{number}} nieprzeczytany czat z Casey",
+    "unread_few": "{{number}} nieprzeczytane czaty z Casey",
+    "unread_many": "{{number}} nieprzeczytanych czatów z Casey",
+    "unread_other": "{{number}} nieprzeczytanego czatu z Casey",
+    "new": "Nowy czat",
+    "close": "Zminimalizuj Casey",
+    "idle": "Casey · nic nie działa",
+    "working": "Casey · pracuje od {{seconds}} s",
+    "opening": "Casey · otwiera czat",
+    "at": "{{title}} w {{company}}",
+    "sees": "Casey widzi: {{view}}",
+    "message": "Wiadomość do Casey",
+    "ask": "Poproś Casey, żeby coś zrobił…",
+    "add": "Casey pracuje. Napisz, żeby coś dodać.",
+    "send": "Wyślij",
+    "stop": "Zatrzymaj Casey",
+    "empty": "Nowy czat. Zapytaj o cokolwiek w sprawie swoich poszukiwań.",
+    "anything": "Robię wszystko, co robią przyciski aplikacji.",
+    "unopened": "Ten czat się nie otworzył",
+    "autopilot_on": "Autopilot wysyła, gdy każde pole jest wypełnione i sprawdzone.",
+    "autopilot_off": "Wysyłanie na autopilocie jest wyłączone, więc każda aplikacja czeka na twoje kliknięcie.",
+    "change_it": "Zmień to w Ustawieniach, Aplikowanie.",
+    "face": {
+      "open": "{{chat}}, otwarty",
+      "working": "{{chat}}, pracuje",
+      "unread": "{{chat}}, nieprzeczytany"
+    }
+  },
   "error": {
     "unknown_action": "Ta wersja aplikacji nie zna tego działania.",
     "invalid_input": "Aplikacja wysłała coś, czego nie umiała odczytać.",

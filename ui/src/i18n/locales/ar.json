@@ -720,6 +720,38 @@
     "title": "تعذّر تشغيل التطبيق",
     "retry": "أعد المحاولة"
   },
+  "casey": {
+    "open": "فتح Casey",
+    "unread_zero": "لا محادثات غير مقروءة من Casey: {{number}}",
+    "unread_one": "محادثة {{number}} غير مقروءة من Casey",
+    "unread_two": "محادثتان غير مقروءتين من Casey: {{number}}",
+    "unread_few": "{{number}} محادثات غير مقروءة من Casey",
+    "unread_many": "{{number}} محادثة غير مقروءة من Casey",
+    "unread_other": "{{number}} محادثة غير مقروءة من Casey",
+    "new": "محادثة جديدة",
+    "close": "تصغير Casey",
+    "idle": "Casey · لا شيء قيد التنفيذ",
+    "working": "Casey · يعمل منذ {{seconds}} ث",
+    "opening": "Casey · يفتح المحادثة",
+    "at": "{{title}} لدى {{company}}",
+    "sees": "يرى Casey: {{view}}",
+    "message": "رسالة إلى Casey",
+    "ask": "اطلب من Casey أن يفعل شيئًا…",
+    "add": "Casey يعمل. اكتب لإضافة شيء.",
+    "send": "إرسال",
+    "stop": "إيقاف Casey",
+    "empty": "محادثة جديدة. اسألني أي شيء عن بحثك.",
+    "anything": "أفعل كل ما تفعله أزرار التطبيق.",
+    "unopened": "لم تُفتح هذه المحادثة",
+    "autopilot_on": "يُرسل الطيار الآلي الطلب بعد ملء كل حقل ومراجعته.",
+    "autopilot_off": "الإرسال التلقائي متوقف، لذلك ينتظر كل طلب نقرتك.",
+    "change_it": "غيّر ذلك في الإعدادات، التقديم.",
+    "face": {
+      "open": "{{chat}}، مفتوحة",
+      "working": "{{chat}}، قيد العمل",
+      "unread": "{{chat}}، غير مقروءة"
+    }
+  },
   "error": {
     "unknown_action": "لا يوجد هذا الإجراء في هذا الإصدار من التطبيق.",
     "invalid_input": "أرسل التطبيق شيئًا لم يستطع قراءته.",

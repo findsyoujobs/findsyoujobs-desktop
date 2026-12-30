@@ -712,6 +712,34 @@
     "title": "アプリを起動できませんでした",
     "retry": "もう一度試す"
   },
+  "casey": {
+    "open": "Casey を開く",
+    "unread_one": "未読の Casey チャット {{number}} 件",
+    "unread_other": "未読の Casey チャット {{number}} 件",
+    "new": "新しいチャット",
+    "close": "Casey を最小化",
+    "idle": "Casey · 実行中の作業なし",
+    "working": "Casey · 作業中 {{seconds}} 秒",
+    "opening": "Casey · チャットを開いています",
+    "at": "{{company}}の{{title}}",
+    "sees": "Casey が見ている画面: {{view}}",
+    "message": "Casey へのメッセージ",
+    "ask": "Casey に頼みたいことを入力…",
+    "add": "Casey は作業中です。追加の内容を入力できます。",
+    "send": "送信",
+    "stop": "Casey を止める",
+    "empty": "新しいチャットです。仕事探しのことは何でも聞いてください。",
+    "anything": "アプリのボタンでできることは何でもします。",
+    "unopened": "このチャットを開けませんでした",
+    "autopilot_on": "すべての項目に入力して確認すると、自動で送信します。",
+    "autopilot_off": "自動送信はオフなので、応募はあなたのクリックを待ちます。",
+    "change_it": "設定の「応募」で変更できます。",
+    "face": {
+      "open": "{{chat}}、表示中",
+      "working": "{{chat}}、作業中",
+      "unread": "{{chat}}、未読"
+    }
+  },
   "error": {
     "unknown_action": "このバージョンのアプリにはその操作がありません。",
     "invalid_input": "アプリが送った内容を、アプリ自身が読み取れませんでした。",

@@ -209,6 +209,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
     screen.getByRole("combobox", { name: "The app's language" }),
     screen.getByRole("combobox", { name: "Your country" }),
     screen.getByRole("radio", { name: "System" }),
+    screen.getByRole("button", { name: "Open Casey" }),
   ]);
 });
 

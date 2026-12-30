@@ -712,6 +712,34 @@
     "title": "The app could not start",
     "retry": "Try again"
   },
+  "casey": {
+    "open": "Open Casey",
+    "unread_one": "{{number}} unread Casey chat",
+    "unread_other": "{{number}} unread Casey chats",
+    "new": "New chat",
+    "close": "Minimize Casey",
+    "idle": "Casey · nothing running",
+    "working": "Casey · working for {{seconds}}s",
+    "opening": "Casey · opening the chat",
+    "at": "{{title}} at {{company}}",
+    "sees": "Casey sees: {{view}}",
+    "message": "Message Casey",
+    "ask": "Ask Casey to do something…",
+    "add": "Casey is working. Type to add something.",
+    "send": "Send",
+    "stop": "Stop Casey",
+    "empty": "A new chat. Ask me anything about your search.",
+    "anything": "I do anything the app's buttons do.",
+    "unopened": "This chat did not open",
+    "autopilot_on": "Autopilot submits once every field is filled and read back.",
+    "autopilot_off": "Submit on autopilot is off, so an application waits for your click.",
+    "change_it": "Change it in Settings, Applying.",
+    "face": {
+      "open": "{{chat}}, open",
+      "working": "{{chat}}, working",
+      "unread": "{{chat}}, unread"
+    }
+  },
   "error": {
     "unknown_action": "This version of the app has no such action.",
     "invalid_input": "The app sent something it could not read.",

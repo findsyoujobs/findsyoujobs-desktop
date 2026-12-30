@@ -712,6 +712,34 @@
     "title": "应用无法启动",
     "retry": "重试"
   },
+  "casey": {
+    "open": "打开 Casey",
+    "unread_one": "{{number}} 个未读的 Casey 聊天",
+    "unread_other": "{{number}} 个未读的 Casey 聊天",
+    "new": "新聊天",
+    "close": "最小化 Casey",
+    "idle": "Casey · 没有正在进行的工作",
+    "working": "Casey · 已工作 {{seconds}} 秒",
+    "opening": "Casey · 正在打开聊天",
+    "at": "{{company}} 的 {{title}}",
+    "sees": "Casey 看到：{{view}}",
+    "message": "给 Casey 发消息",
+    "ask": "让 Casey 做点什么…",
+    "add": "Casey 正在工作。输入内容可以补充。",
+    "send": "发送",
+    "stop": "停止 Casey",
+    "empty": "新的聊天。关于找工作，什么都可以问我。",
+    "anything": "应用按钮能做的事，我都能做。",
+    "unopened": "此聊天没有打开",
+    "autopilot_on": "每个字段都填好并核对后，自动驾驶就会提交。",
+    "autopilot_off": "自动提交已关闭，所以每份申请都等你点击。",
+    "change_it": "可在设置的“申请”中更改。",
+    "face": {
+      "open": "{{chat}}，已打开",
+      "working": "{{chat}}，正在工作",
+      "unread": "{{chat}}，未读"
+    }
+  },
   "error": {
     "unknown_action": "这个版本的应用没有该操作。",
     "invalid_input": "应用发送了自己无法读取的内容。",

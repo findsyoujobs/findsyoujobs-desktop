@@ -46,6 +46,7 @@
   --color-tour: var(--tour);
   --shadow-*: initial;
   --shadow-seg: 0 1px 2px rgba(0, 0, 0, .1);
+  --shadow-bubble: 0 8px 24px rgba(22, 122, 144, .28), 0 0 0 3px var(--bg);
   --shadow-navSh: var(--navSh);
   --shadow-winSh: var(--winSh);
   --shadow-cardSh: var(--cardSh);
@@ -152,6 +153,18 @@
   }
 }
 
+@property --seconds {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes seconds {
+  to {
+    --seconds: 86400;
+  }
+}
+
 @keyframes halo {
   0%,
   100% {
@@ -214,6 +227,12 @@
     .face-working::before {
       animation: none;
     }
+  }
+
+  .seconds::after {
+    animation: seconds 86400s steps(86400) var(--since) forwards;
+    counter-reset: seconds var(--seconds);
+    content: counter(seconds);
   }
 }
 
