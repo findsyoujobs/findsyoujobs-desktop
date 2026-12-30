@@ -69,7 +69,9 @@ function sent(core: FakeCore, action: string): unknown[] {
 async function takesControl({ core, user }: Awaited<ReturnType<typeof launch>>): Promise<HTMLElement> {
   await waitFor(() => expect(core.live.shown()).toBeDefined());
   core.live.send(7, "the form");
-  await user.click(await screen.findByRole("button", { name: "Take control" }));
+  const take = await screen.findByRole("button", { name: "Take control" });
+  expect(take.title).toBe("Type into the page yourself. Autopilot waits.");
+  await user.click(take);
   return screen.findByRole("application", { name: "Your keys and clicks go to this page" });
 }
 
@@ -322,8 +324,8 @@ test("the candidate takes the page, their mouse and keys go to it, and they hand
   fireEvent.keyUp(canvas, { key: "a", code: "KeyA", keyCode: 65 });
   await waitFor(() => expect(hands(core).slice(4)).toEqual([true, false].map((down) => ({ type: "key", down, key: "a", code: "KeyA", key_code: 65 }))));
 
-  const [handBack] = screen.getAllByRole("button", { name: "Hand back" });
-  if (handBack === undefined) throw new Error("no way to hand the page back");
+  const handBack = within(screen.getByRole("banner")).getByRole("button", { name: "Hand back" });
+  expect(handBack.title).toBe("Give the page back to autopilot");
   fireEvent.click(handBack);
   fireEvent.keyDown(canvas, { key: "c", code: "KeyC", keyCode: 67 });
   expect(await screen.findByText("Autopilot is typing.")).toBeTruthy();

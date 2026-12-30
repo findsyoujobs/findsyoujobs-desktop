@@ -35,11 +35,11 @@ function Picture({ t, store, page: { id, is_taken } }: { t: Translate; store: Li
     store.send({ type: "mouse", action, x: inside((offsetX - clientWidth / 2) / scale / width + 0.5), y: inside(offsetY / scale / height), held: buttons % 2 === 1, wheel });
   }
 
-  function press(down: boolean, event: KeyboardEvent): void {
-    const { key, code, keyCode: key_code, metaKey, ctrlKey, altKey, shiftKey } = event;
+  function press(event: KeyboardEvent): void {
+    const { type, key, code, keyCode: key_code, metaKey, ctrlKey, altKey, shiftKey } = event;
     if (metaKey || (ctrlKey && !altKey) || (key === "Tab" && shiftKey)) return;
     event.preventDefault();
-    store.send({ type: "key", down, key, code, key_code });
+    store.send({ type: "key", down: type === "keydown", key, code, key_code });
   }
 
   const hands = {
@@ -51,8 +51,7 @@ function Picture({ t, store, page: { id, is_taken } }: { t: Translate; store: Li
     onPointerMove: (event: OnCanvas<PointerEvent>) => mouse("mouseMoved", event),
     onPointerUp: (event: OnCanvas<PointerEvent>) => mouse("mouseReleased", event),
     onWheel: (event: OnCanvas<WheelEvent>) => mouse("mouseWheel", event, event.deltaY),
-    onKeyDown: (event: KeyboardEvent) => press(true, event),
-    onKeyUp: (event: KeyboardEvent) => press(false, event),
+    onKeyDown: press, onKeyUp: press,
   };
   return (
     <>
@@ -132,7 +131,7 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
   const isTaken = page?.is_taken === true;
   const isPuzzle = !isTaken && step === "captcha";
   const frames = page?.frames_a_second ?? 0;
-  const hand = page && (isTaken || (isWatching && step !== "sending")) ? { name: t(isTaken ? "live.hand_back" : "live.take"), go: () => store.drive(page.id, !isTaken) } : undefined;
+  const hand = page && (isTaken || (isWatching && step !== "sending")) ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => store.drive(page.id, !isTaken) } : undefined;
   let pill: { tone: keyof typeof tones; words: string } = { tone: "acc", words: t(isWatching ? "live.watching" : "live.opening") };
   if (isPuzzle) pill = { tone: "warn", words: t("live.asked") };
   if (isTaken) pill = { tone: "good", words: t("live.taken") };
@@ -143,8 +142,9 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
     if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: leave } };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
-    if (isTaken) return { tone: "good", icon: "eye", title: t("live.taken_title"), line: t("live.taken_line"), act: hand };
-    if (isPuzzle) return { tone: "warn", icon: "alert", title: t("live.captcha"), line: t("live.captcha_line"), act: hand };
+    const [title = "", line] = t(isTaken ? "live.taken_strip" : "live.captcha_strip").split("\n");
+    if (isTaken) return { tone: "good", icon: "eye", title, line, act: hand };
+    if (isPuzzle) return { tone: "warn", icon: "alert", title, line, act: hand };
     if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };
     if (!isWatching || page.answers === null) return { tone: "plain", icon: "clock", title: t("live.form") };
     const { answers } = page;
@@ -165,7 +165,7 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
             {pill.words}
           </span>
         )}
-        {hand && !isOver && <button type="button" onClick={hand.go} className={`h-[34px] shrink-0 rounded-[9px] px-[13px] text-[13px] ${isTaken ? "bg-acc font-bold text-white" : "bg-panel font-semibold shadow-flat"}`}>{hand.name}</button>}
+        {hand && !isOver && <button type="button" title={hand.tip} onClick={hand.go} className={`h-[34px] shrink-0 rounded-[9px] px-[13px] text-[13px] ${isTaken ? "bg-acc font-bold text-white" : "bg-panel font-semibold shadow-flat"}`}>{hand.name}</button>}
         {going && !isOver && step !== "sending" && (
           <button type="button" title={t("live.stop_tip")} onClick={() => applications.sending.stop(going.operation_id)} className="h-[34px] shrink-0 rounded-[9px] bg-fill px-[13px] text-[13px] font-semibold">
             {t("live.stop")}
