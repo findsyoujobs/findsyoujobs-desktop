@@ -548,6 +548,17 @@ impl Sheet {
         self.shut(spot).await
     }
 
+    /// Waits until the page that holds `node` has all that its scripts asked for. Greenhouse's page asks
+    /// for the keys of its uploads after its load, and loses a file that comes before them.
+    pub async fn quiet(&self, node: &Node) -> Result<(), BrowserError> {
+        let (clock, limit) = (&self.ctx.clock, Deadline::FORM_QUIET);
+        let wait = async |page: Page| match clock.within(limit, page.quiet(node)).await {
+            Ok(quiet) => quiet,
+            Err(_) => Ok(()),
+        };
+        self.tab.run(limit.plus(LONGEST_TYPING), wait).await
+    }
+
     /// Puts a file in the form and waits until the form shows it.
     pub async fn upload(&self, node: &Node, file: &Path) -> Result<bool, BrowserError> {
         let files = [file.to_path_buf()];

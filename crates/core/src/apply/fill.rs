@@ -190,6 +190,9 @@ impl Filler {
             if new.is_empty() {
                 return self.verify().await;
             }
+            if let Some(file) = new.iter().find(|spot| spot.field.control == Control::File) {
+                self.sheet.quiet(&file.node).await?;
+            }
             self.answer(new).await?;
         }
         let detail = "the form asks more after each answer";
