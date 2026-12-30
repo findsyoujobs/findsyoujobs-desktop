@@ -324,13 +324,15 @@ test("the candidate takes the page, their mouse and keys go to it, and they hand
 
   const [handBack] = screen.getAllByRole("button", { name: "Hand back" });
   if (handBack === undefined) throw new Error("no way to hand the page back");
-  await user.click(handBack);
-  fireEvent.pointerMove(canvas, { clientX: 300, clientY: 100 });
+  fireEvent.click(handBack);
+  fireEvent.keyDown(canvas, { key: "c", code: "KeyC", keyCode: 67 });
   expect(await screen.findByText("Autopilot is typing.")).toBeTruthy();
   expect(sent(core, "browser.hand_back")).toEqual([{ page: 7 }]);
   fireEvent.pointerMove(canvas, { clientX: 300, clientY: 100 });
   fireEvent.keyDown(canvas, { key: "b", code: "KeyB", keyCode: 66 });
   expect(screen.queryByRole("application")).toBeNull();
+  app.window.resize({ width: 500, height: 400 });
+  await waitFor(() => expect(core.live.shown()).toEqual({ page: 7, width: 1000, height: 800 }));
   expect(hands(core)).toHaveLength(6);
   expect(core.reported).toEqual([]);
 });
