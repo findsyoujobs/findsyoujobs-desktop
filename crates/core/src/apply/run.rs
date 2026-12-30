@@ -239,6 +239,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
     let mut me = Me {
         place,
         place_from,
+        places,
         facts,
         about: person,
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),

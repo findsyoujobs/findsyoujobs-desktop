@@ -334,7 +334,9 @@
     const wanted = clean(typed).toLowerCase().split(/[\s,]+/)[0];
     const fresh = !wanted || list.some((option) => clean(option.innerText).toLowerCase().includes(wanted));
     if (list.length && fresh) return list.map((option) => clean(option.innerText));
-    const open = [...byId(field, "aria-controls"), questionOf([field]), ...find("[role=listbox]").filter(seen)];
+    const own = byId(field, "aria-controls");
+    if (wanted && own.some((one) => seen(one) && !clean(one.innerText))) return [];
+    const open = [...own, questionOf([field]), ...find("[role=listbox]").filter(seen)];
     return open.some((one) => NOTHING_FOUND.test(one.innerText ?? "")) ? [] : null;
   };
 

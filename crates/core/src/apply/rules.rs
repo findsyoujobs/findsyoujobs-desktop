@@ -11,7 +11,7 @@ use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
 use crate::countries::{COUNTRIES, Country};
-use crate::places::Located;
+use crate::places::{Index, Located};
 
 /// Everything the app may say about the candidate and the job.
 pub(super) struct Me {
@@ -20,6 +20,7 @@ pub(super) struct Me {
     /// Where the job is, or where the candidate lives when the posting names no place or 1 around it.
     pub place: Option<Located>,
     pub place_from: Source,
+    pub places: &'static Index,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
     /// The candidate's own answers to earlier forms, by the question's words.
@@ -298,18 +299,12 @@ impl Me {
         if field.control == Control::File {
             return self.file(field, &label);
         }
-        let asks_city = asks_city(&label);
-        let is_known = asks_city
-            && self
-                .place
-                .as_ref()
-                .is_some_and(|place| place.city.is_some());
         let learned = self.learned.get(&self.question(&field.label).0);
-        if let Some(answer) = learned.filter(|_| !is_known) {
+        if let Some(answer) = learned {
             let say = match answer.to_lowercase().as_str() {
                 "yes" => Answer::Say(answer.clone(), Want::Yes),
                 "no" => Answer::Say(answer.clone(), Want::No),
-                _ if asks_city => self.said_city(field, answer),
+                _ if asks_place(&label) => self.said_place(field, answer),
                 _ => Answer::Say(answer.clone(), Want::Named(answer.clone())),
             };
             if let Some(fill) = fitted(field, options, say) {
@@ -816,79 +811,64 @@ impl Me {
         ]) {
             return give(region, region.cloned().map(Want::Named));
         }
-        let asks_city = asks_city(label);
-        let is_place = asks_city
-            || label.is_any(&["location", "current location", "your location"])
-            || label.has_any(&[
-                "where are you located",
-                "where are you based",
-                "where do you live",
-                "where are you currently",
-                "currently located",
-                "currently based",
-            ]);
-        if !is_place {
+        if !asks_place(label) {
             return None;
         }
         let place = place?;
-        let around: Vec<String> = [region.cloned(), Some(place.country.name.to_owned())]
-            .into_iter()
-            .flatten()
-            .collect();
-        if asks_city && place.city.is_none() {
+        if asks_city(label) && place.city.is_none() {
             return Some(missing(field));
         }
-        let city = place.city.as_ref().or(region);
-        let Some(city) = city else {
-            let name = place.country.name.to_owned();
-            return give(Some(&name), Some(Want::Country(place.country)));
+        let names = self.places.names(place);
+        let country = place.country.name;
+        let text = match place.city.as_ref().or(region) {
+            _ if is_typed_list(field) => names.typed.clone(),
+            None => country.to_owned(),
+            Some(city) => {
+                let is_city = label.has_any(&["city", "town"])
+                    && label.count() <= 3
+                    && !label.has("location");
+                match is_city {
+                    true => city.clone(),
+                    false => format!("{city}, {country}"),
+                }
+            }
         };
-        let is_city =
-            label.has_any(&["city", "town"]) && label.count() <= 3 && !label.has("location");
-        let text = match is_city || is_typed_list(field) {
-            true => city.clone(),
-            false => format!("{city}, {}", place.country.name),
-        };
-        give(Some(&text), Some(Want::Place(city.clone(), around)))
+        give(Some(&text), Some(Want::Place(names)))
     }
 
-    /// The city that the candidate gave to an earlier form, such as "Austin, TX". A list of cities finds
+    /// The place that the candidate gave to an earlier form, such as "Austin, TX". A list of cities finds
     /// it by its name alone.
-    fn said_city(&self, field: &Field, answer: &str) -> Answer {
-        let mut parts = answer.split(',').map(|part| part.trim().to_owned());
-        let city = parts.next().unwrap_or_default();
-        let country = self.place.iter().map(|place| place.country.name.to_owned());
-        let around = parts.chain(country).collect();
+    fn said_place(&self, field: &Field, answer: &str) -> Answer {
+        let names = self.places.answered(answer, self.place.as_ref());
         let text = match is_typed_list(field) {
-            true => city.clone(),
+            true => names.typed.clone(),
             false => answer.to_owned(),
         };
-        Answer::Say(text, Want::Place(city, around))
+        Answer::Say(text, Want::Place(names))
     }
 
-    /// The key and the words that the app keeps a question under. A question about the right to work
-    /// that names no country has 1 answer for each country. A question about a city has 1 for each
-    /// country or region that a posting names with no city.
+    /// The key and the words that the app keeps a question under. A question about a place has 1 answer for
+    /// each place that a posting names. A question about the right to work that names no country has 1 for
+    /// each country.
     pub fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
-        let asks_city = asks_city(&said);
-        let asks_permit = asks_permit(&said) && country_in(&said).is_none();
-        let place = self.place.as_ref();
-        let place = place.filter(|place| asks_permit || asks_city && place.city.is_none());
-        let Some(place) = place else {
+        let place = self.place.as_ref().filter(|_| asks_place(&said));
+        let (link, about) = if let Some(place) = place {
+            let parts = [place.city.as_deref(), place.region.as_deref()];
+            let parts = parts.into_iter().flatten().chain([place.country.name]);
+            let mut parts: Vec<&str> = parts.collect();
+            parts.dedup();
+            ("in", parts.join(", "))
+        } else if let Some(place) = &self.place
+            && asks_permit(&said)
+            && country_in(&said).is_none()
+        {
+            ("in", place.country.name.to_owned())
+        } else {
             return (said.key().to_owned(), label.to_owned());
         };
-        let (code, name) = (place.country.code.to_lowercase(), place.country.name);
-        match place.region.as_ref().filter(|_| asks_city) {
-            Some(region) => (
-                format!("{} in {code} {}", said.key(), Said::new(region).key()),
-                format!("{label} ({region}, {name})"),
-            ),
-            None => (
-                format!("{} in {code}", said.key()),
-                format!("{label} ({name})"),
-            ),
-        }
+        let key = format!("{} {link} {}", said.key(), Said::new(&about).key());
+        (key, format!("{label} ({about})"))
     }
 
     /// What the candidate said of their right to work. A question that this does not answer goes to
@@ -918,8 +898,7 @@ impl Me {
 
     /// Whether the candidate may work in the country that a question names, or in the job's.
     fn right_in(&self, label: &Said) -> Option<RightToWork> {
-        let of_job = || self.place.as_ref().map(|place| place.country);
-        let country = country_in(label).or_else(of_job)?;
+        let country = country_in(label).or(self.place.as_ref().map(|place| place.country))?;
         let rights = self.facts.work_rights.iter();
         let mut rights = rights.filter(|right| right.country == country.code);
         rights.next()?.right
@@ -1135,6 +1114,20 @@ fn asks_city(label: &Said) -> bool {
     ])
 }
 
+/// Whether a field asks for the place of the job, or where the candidate is.
+fn asks_place(label: &Said) -> bool {
+    asks_city(label)
+        || label.is_any(&["location", "current location", "your location"])
+        || label.has_any(&[
+            "where are you located",
+            "where are you based",
+            "where do you live",
+            "where are you currently",
+            "currently located",
+            "currently based",
+        ])
+}
+
 /// Whether the options of a field show only for what someone types in it.
 fn is_typed_list(field: &Field) -> bool {
     matches!(
@@ -1336,6 +1329,7 @@ pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
 mod tests {
     use super::*;
     use crate::applicant::WorkRight;
+    use crate::places::loaded;
 
     const YES_NO: [&str; 2] = ["Yes", "No"];
 
@@ -1358,6 +1352,7 @@ mod tests {
                 country,
             }),
             place_from: Source::Posting,
+            places: loaded(),
             floor: None,
             learned: HashMap::new(),
             company: "Kelpie Pay".to_owned(),
@@ -1558,6 +1553,162 @@ mod tests {
         }
         let anywhere = field("Current location", Control::Text, true);
         assert_eq!(says(&at(None, None, "IN"), &anywhere, &[]), "writes India");
+    }
+
+    /// What Greenhouse's live list "Location (City)" offered for each text typed in it.
+    const OFFERED: &str = include_str!("../../../../fixtures/apply/greenhouse-cities.tsv");
+
+    #[test]
+    fn a_list_gives_the_city_that_the_app_means_or_none() {
+        let list = field("Location (City)", Control::Combobox, true);
+        let offered: HashMap<&str, &str> = OFFERED
+            .lines()
+            .filter_map(|line| line.split_once('\t'))
+            .collect();
+        let none = "asks the candidate";
+        let wrong: Vec<String> = [
+            ("Brooklyn, NY", "Brooklyn", none),
+            (
+                "Manisa, Turkey",
+                "Manisa",
+                "Magnesia ad Sipylum, Manisa, Turkey",
+            ),
+            (
+                "(Hybrid) Mansfield, MA",
+                "Mansfield",
+                "Town of Mansfield, Massachusetts, United States",
+            ),
+            (
+                "Mansfield, TX",
+                "Mansfield",
+                "Mansfield, Texas, United States",
+            ),
+            ("Mohali, IND", "Mohali", "SAS Nagar Mohali, Punjab, India"),
+            (
+                "Santa Clara; Sydney",
+                "Santa Clara",
+                "Santa Clara, California, United States",
+            ),
+            (
+                "Santa Clara, Cuba",
+                "Santa Clara",
+                "Santa Clara, Villa Clara, Cuba",
+            ),
+            (
+                "Buenos Aires",
+                "Buenos Aires",
+                "Buenos Aires, Autonomous City of Buenos Aires, Argentina",
+            ),
+            ("Berlin", "Berlin", "Berlin, Germany"),
+            ("Warsaw, Poland", "Warsaw", "Warsaw, Mazowieckie, Poland"),
+            (
+                "Auckland",
+                "Auckland",
+                "Auckland, Auckland Region, New Zealand",
+            ),
+            (
+                "Katowice, Poland",
+                "Katowice",
+                "Katowice, Silesian Voivodeship, Poland",
+            ),
+            (
+                "Krakow, Poland",
+                "Kraków",
+                "Krakow, Lesser Poland Voivodeship, Poland",
+            ),
+            ("Copenhagen", "Copenhagen", "Copenhagen, Capital, Denmark"),
+            ("Malmö, Sweden", "Malmö", "Malmo, Scania, Sweden"),
+            ("Tallinn, Estonia", "Tallinn", "Tallinn, Harju, Estonia"),
+            ("Zagreb, Croatia", "Zagreb", "Zagreb, Grad Zagreb, Croatia"),
+            (
+                "Belgrade, Serbia",
+                "Belgrade",
+                "Belgrade, Grad Beograd, Serbia",
+            ),
+            ("Taipei", "Taipei", "Taipei, Taipei City, Taiwan"),
+            ("Hsinchu, Taiwan", "Hsinchu", "Hsinchu City, Taiwan"),
+            (
+                "Hong Kong",
+                "Hong Kong",
+                "Hong Kong, Central and Western, Hong Kong S.A.R.",
+            ),
+            ("Letterkenny, Ireland", "Letterkenny", none),
+            ("Novi Sad, Serbia", "Novi Sad", none),
+            (
+                "Yokohama, Japan",
+                "Yokohama",
+                "Yokohama, Kanagawa Prefecture, Japan",
+            ),
+            ("Pune, India", "Pune", "Pune, Maharashtra, India"),
+            (
+                "New York, NY",
+                "New York",
+                "New York, New York, United States",
+            ),
+            ("Austin, TX", "Austin", "Austin, Texas, United States"),
+            ("Austin, MN", "Austin", "Austin, Minnesota, United States"),
+            (
+                "San Jose, CA",
+                "San Jose",
+                "San Jose, California, United States",
+            ),
+            ("San José, Costa Rica", "San Jose", "San José, Costa Rica"),
+            (
+                "Cambridge, UK",
+                "Cambridge",
+                "Cambridge, England, United Kingdom",
+            ),
+            (
+                "Cambridge, MA",
+                "Cambridge",
+                "Cambridge, Massachusetts, United States",
+            ),
+            ("Frankfurt", "Frankfurt", "Frankfurt, Hesse, Germany"),
+            (
+                "Cologne",
+                "Cologne",
+                "Cologne, North Rhine-Westphalia, Germany",
+            ),
+            ("Singapore", "Singapore", "Singapore"),
+            ("Tokyo", "Tokyo", "Tokyo, Tokyo, Japan"),
+            (
+                "Washington, DC",
+                "Washington",
+                "Washington, District of Columbia, United States",
+            ),
+            (
+                "Springfield, IL",
+                "Springfield",
+                "Springfield, Illinois, United States",
+            ),
+            ("Sofia, Bulgaria", "Sofia", "Sofia, Sofiya, Bulgaria"),
+            ("São Paulo, Brazil", "São Paulo", "São Paulo, Brazil"),
+            ("Kyiv, Ukraine", "Kyiv", "Kyiv, Ukraine"),
+            (
+                "Mexico City",
+                "Mexico City",
+                "Mexico City, Ciudad de México, Mexico",
+            ),
+            ("Bangalore", "Bengaluru", "Bengaluru, Karnataka, India"),
+            ("Delhi, India", "Delhi", "Delhi, India"),
+            ("London, UK", "London", "London, England, United Kingdom"),
+        ]
+        .into_iter()
+        .filter_map(|(posting, typed, option)| {
+            let me = Me {
+                place: loaded().locate(posting),
+                ..me(None, "")
+            };
+            let options: Vec<&str> = offered.get(typed)?.split(" | ").collect();
+            let picks = match option == none {
+                true => none.to_owned(),
+                false => format!("picks {option}"),
+            };
+            let says = says(&me, &list, &options);
+            (says != picks).then(|| format!("{posting}: {says}, not {option}"))
+        })
+        .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     #[test]

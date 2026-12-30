@@ -802,6 +802,7 @@
     "paused": "Il fornitore di IA ha continuato a fallire, quindi l'app ha sospeso le chiamate.",
     "unknown_question": "L'app non ha più questa domanda.",
     "needs_answer": "Il modulo chiede una cosa a cui puoi rispondere solo tu.",
+    "answer_not_offered": "L'elenco del modulo non offre questa risposta. Danne un'altra.",
     "file_needed": "Il modulo chiede un file che l'app non ha.",
     "account_needed": "Il modulo richiede un account, e l'app non vi accede ancora.",
     "captcha_shown": "La pagina mostra una prova per persone. L'app non la risolve ancora.",

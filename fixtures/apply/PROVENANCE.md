@@ -21,6 +21,15 @@ The file is [Together AI's posting 5309323007](https://job-boards.greenhouse.io/
 
 The page's scripts draw the list of cities, so a list never opens in this recording. The test reads which city the app gives. A live form proves the pick.
 
+## The wrong cities
+
+The app took options that name another city, and it answered for the candidate's home country. These recordings are from 2026-12-31, made as in the section above. For the first one, the recorder typed "Autsin" in the list "Location (City)" with real key presses, and waited until the list answered.
+
+| File | Posting | Recorded at, IST | What the page shows | SHA-256 |
+|---|---|---|---|---|
+| `greenhouse-lists-nothing.html` | [Backblaze 5378831008](https://job-boards.greenhouse.io/backblaze/jobs/5378831008) | 03:28:45 | The list "Location (City)" is open and has no option | `dc0898c541da529c016ba8ad985954e19a3d6ae2c6f2a5b7c5682a7d83244dfa` |
+| `greenhouse-cities.tsv` | [Together AI 5309323007](https://job-boards.greenhouse.io/togetherai/jobs/5309323007) | 03:30:39 to 03:34:26 | What the list "Location (City)" offered for each of 40 cities. A line has the typed text, a tab, and the options with "\|" between them | `0580fad4ecfbf1e23ddb1898273223f037bd24e69887de31590351313f5a314b` |
+
 ## What each recording leaves out
 
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.

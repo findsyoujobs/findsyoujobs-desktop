@@ -4,6 +4,7 @@
 use findsyoujobs_sources::words::{fold, words};
 
 use crate::countries::Country;
+use crate::places::Names;
 
 const DECLINE: [&str; 15] = [
     "decline",
@@ -182,8 +183,7 @@ pub(super) enum Want {
     Named(String),
     /// The first of these that an option has.
     FirstOf(&'static [&'static str]),
-    /// A place: the city, then the words that tell it from others of its name.
-    Place(String, Vec<String>),
+    Place(Names),
 }
 
 impl Want {
@@ -220,17 +220,7 @@ impl Want {
             Self::FirstOf(names) => names
                 .iter()
                 .find_map(|name| first(&said, |option| option.has(name))),
-            Self::Place(city, around) => {
-                let city = Said::new(city);
-                let around: Vec<Said> = around.iter().map(|text| Said::new(text)).collect();
-                let score = |option: &Said| {
-                    let near = around.iter().filter(|part| option.has(part.key())).count();
-                    option.starts(city.key()).then_some(near)
-                };
-                let best = said.iter().filter_map(score).max()?;
-                (best > 0 || around.is_empty() || said.len() == 1)
-                    .then(|| said.iter().position(|option| score(option) == Some(best)))?
-            }
+            Self::Place(names) => names.among(options),
         }
     }
 }
@@ -435,19 +425,6 @@ mod tests {
                 Want::Level(Level::Bachelor),
                 &["Master of Arts", "Bachelor's Degree"],
                 Some("Bachelor's Degree"),
-            ),
-            (
-                Want::Place("Pune".to_owned(), vec!["India".to_owned()]),
-                &[
-                    "Pune, Wayne County, Indiana, United States",
-                    "Pune, Maharashtra, India",
-                ],
-                Some("Pune, Maharashtra, India"),
-            ),
-            (
-                Want::Place("Pune".to_owned(), vec!["India".to_owned()]),
-                &["Pune, Indiana, US", "Puneky"],
-                None,
             ),
         ] {
             assert_eq!(picked(&want, options).as_deref(), wanted, "{options:?}");

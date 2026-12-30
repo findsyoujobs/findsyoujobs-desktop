@@ -800,6 +800,7 @@
     "paused": "The AI provider kept failing, so the app paused its calls.",
     "unknown_question": "The app no longer has this question.",
     "needs_answer": "The form asks something that only you can answer.",
+    "answer_not_offered": "The form's list does not offer this answer. Give another one.",
     "file_needed": "The form wants a file that the app does not have.",
     "account_needed": "The form is behind an account, and the app does not sign in there yet.",
     "captcha_shown": "The page shows a puzzle that checks for a person. The app does not solve it yet.",

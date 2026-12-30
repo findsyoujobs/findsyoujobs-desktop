@@ -16,7 +16,9 @@ use crate::countries::{COUNTRIES, Country};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 
+mod forms;
 mod posted;
+pub(crate) use forms::Names;
 pub use posted::PlaceMatch;
 
 const CITIES: &[u8] = include_bytes!("../data/cities.tsv.gz");
@@ -153,6 +155,15 @@ pub async fn index() -> Result<&'static Index, CoreError> {
         .await
         .map_err(|stopped| broken(stopped.to_string()))?
         .map_err(|error| broken(format!("the place data is broken: {error}")))
+}
+
+/// The index, for a test that waits for nothing.
+#[cfg(test)]
+pub(crate) fn loaded() -> &'static Index {
+    match &*INDEX {
+        Ok(index) => index,
+        Err(error) => unreachable!("the place data is broken: {error}"),
+    }
 }
 
 pub async fn suggest(ctx: Ctx, input: Typed) -> Result<SuggestedPlaces, CoreError> {

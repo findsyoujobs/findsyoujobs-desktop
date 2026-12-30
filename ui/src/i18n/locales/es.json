@@ -802,6 +802,7 @@
     "paused": "El proveedor de IA falló varias veces, así que la app pausó sus llamadas.",
     "unknown_question": "La app ya no tiene esta pregunta.",
     "needs_answer": "El formulario pregunta algo que solo tú puedes responder.",
+    "answer_not_offered": "La lista del formulario no ofrece esta respuesta. Da otra.",
     "file_needed": "El formulario pide un archivo que la app no tiene.",
     "account_needed": "El formulario exige una cuenta, y la app aún no inicia sesión allí.",
     "captcha_shown": "La página muestra una prueba para personas. La app aún no la resuelve.",
