@@ -47,6 +47,10 @@
     "never": "Jeszcze nie było wyszukiwania",
     "updated": "Zaktualizowano: {{when}}",
     "scan_failed": "Wyszukiwanie nie powiodło się: {{when}}",
+    "next_scan": "Następne wyszukiwanie: {{when}}.",
+    "next_open": "Następne wyszukiwanie zacznie się, gdy otworzysz aplikację.",
+    "next_press": "Następne wyszukiwanie zacznie się, gdy naciśniesz „{{scan}}”.",
+    "by_schedule": "To wyszukiwanie zaczęło się według harmonogramu.",
     "scan_broke": "Wyszukiwanie z {{when}} nie powiodło się",
     "interrupted": "Aplikacja została zamknięta podczas wyszukiwania.",
     "no_network": "Aplikacja nie mogła połączyć się z żadną tablicą ofert pracy. Sprawdź sieć.",
@@ -496,7 +500,17 @@
     "add_word": "Dodaj słowo",
     "unopened": "Ustawienia szukania pracy się nie otworzyły",
     "unsaved": "Ustawienia szukania pracy nie zostały zapisane",
-    "next_scan": "Zapisywane przy każdej zmianie. Oferty, które nie pasują, od razu znikają z listy, a następne wyszukiwanie znajdzie nowe."
+    "next_scan": "Zapisywane przy każdej zmianie. Oferty, które nie pasują, od razu znikają z listy, a następne wyszukiwanie znajdzie nowe.",
+    "how_often": "Jak często",
+    "look": "Szukaj nowych ofert",
+    "last_scan": "Źródła odczytane w ostatnim wyszukiwaniu: {{number}}, czas: {{time}}. Nowe oferty: {{found}}.",
+    "every": {
+      "hour": "Co godzinę",
+      "four_hours": "Co 4 godziny",
+      "day": "Codziennie",
+      "app_open": "Po otwarciu",
+      "off": "Nigdy"
+    }
   },
   "settings": {
     "sections": "Sekcje ustawień",

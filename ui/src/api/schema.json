@@ -3126,8 +3126,20 @@
           "description": "Whether the user looks for other titles or places now.",
           "type": "boolean"
         },
+        "new_jobs": {
+          "description": "How many jobs it found that fit the user's search and that the app did not have.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "not_wanted": {
           "description": "How many new jobs the app left out, because they miss what the user looks for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "read": {
+          "description": "How many boards the app read whole.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -3145,6 +3157,8 @@
         }
       },
       "required": [
+        "read",
+        "new_jobs",
         "unread",
         "read_none",
         "not_wanted",
@@ -4192,6 +4206,9 @@
           },
           "type": "array"
         },
+        "scan_every": {
+          "$ref": "#/$defs/ScanEvery"
+        },
         "suggested": {
           "anyOf": [
             {
@@ -4237,6 +4254,7 @@
         "freshness_days",
         "exclude_companies",
         "exclude_keywords",
+        "scan_every",
         "default_currency",
         "suggested",
         "titles_call"
@@ -4291,6 +4309,9 @@
             "$ref": "#/$defs/WantedPlace"
           },
           "type": "array"
+        },
+        "scan_every": {
+          "$ref": "#/$defs/ScanEvery"
         },
         "titles": {
           "items": {
@@ -4717,6 +4738,30 @@
       "title": "SaveResume",
       "type": "object"
     },
+    "ScanEvery": {
+      "description": "How often the app scans by itself.",
+      "oneOf": [
+        {
+          "enum": [
+            "hour",
+            "four_hours",
+            "day"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "app_open",
+          "description": "1 scan each time the app opens, and none later.",
+          "type": "string"
+        },
+        {
+          "const": "off",
+          "description": "Only the user starts a scan.",
+          "type": "string"
+        }
+      ],
+      "title": "ScanEvery"
+    },
     "ScoreInput": {
       "additionalProperties": false,
       "description": "The input of `scoring.score`: 1 job and the resume it is judged against, as text.",
@@ -5113,6 +5158,19 @@
           ],
           "description": "Null until a scan finished."
         },
+        "next_scan_at": {
+          "description": "When the app starts the next scan by itself, in milliseconds since 1970, UTC. Null while a scan is\nqueued or runs, and when the user picked no interval.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "scan_every": {
+          "$ref": "#/$defs/ScanEvery"
+        },
         "sources": {
           "items": {
             "$ref": "#/$defs/FollowedSource"
@@ -5122,7 +5180,9 @@
       },
       "required": [
         "sources",
-        "last_scan"
+        "last_scan",
+        "scan_every",
+        "next_scan_at"
       ],
       "title": "Sources",
       "type": "object"

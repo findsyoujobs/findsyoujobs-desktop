@@ -86,12 +86,25 @@ test.each([
 ] as const)("ui.md section 3.3: with %s chosen, the pill sits under %s and only its words are in ink", async (theme, chosen, slide) => {
   await launch(fakeCore({ settings: { theme } }));
   const picker = screen.getByRole("radiogroup", { name: "How it looks" });
-  expect(classes(picker.firstElementChild)).toEqual(expect.arrayContaining(["absolute", "bg-segOn", slide]));
+  expect(classes(picker)).toContain("grid-cols-3");
+  expect(classes(picker.firstElementChild)).toEqual(expect.arrayContaining(["absolute", "bg-segOn", "w-[calc((100%-6px)/3)]", slide]));
   for (const radio of within(picker).getAllByRole<HTMLInputElement>("radio")) {
     const label = radio.closest("label");
     expect(classes(label)).toEqual(expect.arrayContaining(["flex", label?.textContent === chosen ? "text-ink" : "text-ink2"]));
     expect(classes(label)).not.toContain(label?.textContent === chosen ? "text-ink2" : "text-ink");
   }
+});
+
+test.each([
+  ["hour", "translate-x-0"],
+  ["app_open", "translate-x-[300%]"],
+  ["off", "translate-x-[400%]"],
+] as const)("with a scan %s, the pill is a fifth of the control and sits under the choice", async (scan_every, slide) => {
+  const { user } = await launch(fakeCore({ prefs: { scan_every } }));
+  await user.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name: "Job search" }));
+  const picker = await screen.findByRole("radiogroup", { name: "Look for new jobs" });
+  expect(classes(picker)).toContain("grid-cols-5");
+  expect(classes(picker.firstElementChild)).toEqual(expect.arrayContaining(["w-[calc((100%-6px)/5)]", slide]));
 });
 
 test("the theme picker draws a sun, a gear and a moon, and the Settings nav a gear, a spark, a lens, 2 people, an envelope and an i", async () => {

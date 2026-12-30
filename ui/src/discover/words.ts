@@ -1,4 +1,4 @@
-import type { JobList, JobRow, Pay, SearchPart } from "../api/types";
+import type { JobList, JobRow, Pay, SearchPart, Sources } from "../api/types";
 import type { Translate } from "../i18n/i18n";
 
 const day = 86_400_000;
@@ -46,6 +46,21 @@ export function companyName({ company, url }: { company: string | null; url: str
 /** A moment as a date and a time, such as "Dec 25, 11:02 AM". It stays true while the window stands open. */
 export function moment(language: string, at: number): string {
   return new Intl.DateTimeFormat(language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
+}
+
+/** When the next scan starts by itself, or what starts it when no time does. */
+export function nextScan(t: Translate, language: string, { scan_every, next_scan_at }: Pick<Sources, "scan_every" | "next_scan_at">): string {
+  if (scan_every === "app_open") return t("discover.next_open");
+  if (scan_every === "off") return t("discover.next_press", { scan: t("discover.scan") });
+  return next_scan_at === null ? "" : t("discover.next_scan", { when: moment(language, next_scan_at) });
+}
+
+/** How long work took, such as "7 minutes 24 seconds". */
+export function lasted(language: string, ms: number): string {
+  const seconds = Math.max(1, Math.round(ms / 1000));
+  const words = (unit: "minute" | "second", amount: number): string => new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(amount);
+  const [minutes, rest] = [Math.floor(seconds / 60), seconds % 60];
+  return [minutes > 0 ? words("minute", minutes) : "", rest > 0 ? words("second", rest) : ""].filter((part) => part !== "").join(" ");
 }
 
 /** How long ago a day was, such as "today" or "2 days ago". */

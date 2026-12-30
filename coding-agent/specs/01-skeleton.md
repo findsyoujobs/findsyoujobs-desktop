@@ -111,7 +111,7 @@ impl Dispatcher {
 - Plain function pointers in a static table: 1 dispatcher, no trait ([`AGENTS.md`][agents] rule 6).
 - `CoreError { code: ErrorCode, detail: String }`. Its fields are private, so only `CoreError::new` builds one. `ErrorCode` is an enum serialized in snake_case. Step 1 has 6 codes: `unknown_action`, `invalid_input`, `invalid_output`, `action_panicked`, `link_refused` and `link_not_opened`. `dispatch` catches a panic in an action and returns `action_panicked` with the action's name and the panic message, so the window gets an answer. `CoreError::new` keeps the first 200 characters of a longer detail and adds how many it had, so a detail never echoes a long name whole. `detail` goes to the log, never to a screen. The UI shows `t("error." + code)`.
 
-**Step 1's 5 actions:** `app.info`, `app.open_external`, `app.ready`, `settings.get` and `settings.update`, all cost Free. `app.info`, `app.ready` and `settings.get` are reversibility Read and take `{}`. `app.open_external` and `settings.update` are ReversibleWrite. `app.open_external` takes `{ url }` and returns `{ url }`, the link as the OS browser got it ([R1.9][R1.9]). `settings.update` changes the settings that its input names and returns the whole row, as `settings.get` does. `app.info`'s output is `{ version, data_dir, os, arch, build: "release" | "debug" }`, and the About pane renders it. `app.ready` means the UI has mounted its first screen. The UI sends it once, from the ref callback of its root element when React attaches that element, with no observer and no timer. The app does not try to detect paint. The budget tool measures the time to the first frame from outside the app ([section 5.8][s5.8]). `app.ready` keeps nothing and returns `{}`.
+**Step 1's 5 actions:** `app.info`, `app.open_external`, `app.ready`, `settings.get` and `settings.update`, all cost Free. `app.info`, `app.ready` and `settings.get` are reversibility Read and take `{}`. `app.open_external` and `settings.update` are ReversibleWrite. `app.open_external` takes `{ url }` and returns `{ url }`, the link as the OS browser got it ([R1.9][R1.9]). `settings.update` changes the settings that its input names and returns the whole row, as `settings.get` does. `app.info`'s output is `{ version, data_dir, os, arch, build: "release" | "debug" }`, and the About pane renders it. `app.ready` means the UI has mounted its first screen. The UI sends it once, from the ref callback of its root element when React attaches that element, with no observer and no timer. The app does not try to detect paint. The budget tool measures the time to the first frame from outside the app ([section 5.8][s5.8]). `app.ready` lets the scan schedule begin ([R5.20][R5.20]), keeps nothing and returns `{}`.
 
 **Events.** `core` owns 1 `tokio::sync::broadcast::Sender<Event>`. `Event` is a serde enum tagged `type` (`operation.progress` from step 2). `app` forwards each event to the window with `emit`. The capability `crates/app/capabilities/main.json` grants the window `main` only `core:event:allow-listen` and `core:event:allow-unlisten`. A local page calls `dispatch` with no grant, and a remote page can call nothing.
 
@@ -181,7 +181,7 @@ The repository checks in `repo.yml` (doc lint, license, DCO) stay as they are.
 
 It writes the median of the 4 warm runs to `budget.json` and compares each number with the last release's `budget.json`. A number more than 20% worse fails the build. No measure has a fixed target ([design section 11.1][s11.1], [Q-LAUNCH][q-launch]). The first measurement (T1.7) is the first baseline. CI uploads it as `budget.json`, and T1.7's pull request states its 4 numbers.
 
-`app.ready` is a real action (cost Free, Read) that keeps nothing and returns `{}`. No tool reads a time from it, since a J test never calls the app's code ([the test plan's section 6][t6]).
+`app.ready` is a real action (cost Free, Read) that lets the scan schedule begin ([R5.20][R5.20]), keeps nothing and returns `{}`. No tool reads a time from it, since a J test never calls the app's code ([the test plan's section 6][t6]).
 
 ### 5.9 The release pipeline
 
@@ -299,6 +299,7 @@ Each task names the pull request of [the step 1 plan][plan] that builds it.
 [talk]: ../talk.md#where-things-stand
 [buildflow]: ../agents/build-flow.md
 [R1.19]: 01-skeleton.md#r1-19
+[R5.20]: 05-discovery.md#r5-20
 [ui]: ui.md
 [ui-3]: ui.md#3-tokens
 [ui-3.2]: ui.md#32-type

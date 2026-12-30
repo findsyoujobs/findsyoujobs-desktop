@@ -6,7 +6,7 @@ UPDATE questions SET words = key, kind = iif(options = '[]', 'text', 'choice');
 CREATE INDEX ix_questions_words ON questions (words);
 -- When the candidate went to finish the form by hand, or null when the app may send it.
 ALTER TABLE applications ADD COLUMN taken_over_at INTEGER;
--- What a run before migration 0029 asked stands only in its words, joined by "; ", which an ask may hold
+-- What a run before migration 0031 asked stands only in its words, joined by "; ", which an ask may hold
 -- too. The newest run still waits for it. Each piece from 1 join to a later one may be an ask, and the
 -- longest that a question has is one.
 WITH RECURSIVE edge (run_id, application_id, said, at) AS (

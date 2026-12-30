@@ -189,6 +189,7 @@ async fn r4_9_the_preferences_start_open_and_a_save_changes_only_what_it_names()
         "default_currency": null,
         "suggested": null,
         "titles_call": null,
+        "scan_every": "day",
     });
     assert_eq!(app.dispatch("prefs.get", json!({})).await?, expected);
     for (patch, field, after) in [
@@ -232,6 +233,7 @@ async fn r4_9_the_preferences_start_open_and_a_save_changes_only_what_it_names()
             json!({ "amount": 2_500_000, "currency": "INR" }),
         ),
         (json!({ "freshness_days": 7 }), "freshness_days", json!(7)),
+        (json!({ "scan_every": "hour" }), "scan_every", json!("hour")),
         (
             json!({ "exclude_companies": ["Acme", "acme", "HR", "Human Resources"] }),
             "exclude_companies",

@@ -31,6 +31,7 @@ export function fakeWanted(first: Step, kept: Partial<Prefs>) {
     freshness_days: null,
     exclude_companies: [],
     exclude_keywords: [],
+    scan_every: "day",
     suggested: null,
     titles_call: null,
     ...kept,
