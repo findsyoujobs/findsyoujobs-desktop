@@ -551,6 +551,17 @@ impl Sheet {
         self.shut(spot).await
     }
 
+    /// Waits until the page that holds `node` has all that its scripts asked for. Greenhouse's page asks
+    /// for the keys of its uploads after its load, and loses a file that comes before them.
+    pub async fn quiet(&self, node: &Node) -> Result<(), BrowserError> {
+        let (clock, limit) = (&self.ctx.clock, Deadline::FORM_QUIET);
+        let wait = async |page: Page| match clock.within(limit, page.quiet(node)).await {
+            Ok(quiet) => quiet,
+            Err(_) => Ok(()),
+        };
+        self.tab.run(limit.plus(LONGEST_TYPING), wait).await
+    }
+
     /// Puts a file in the form and waits until the form shows it.
     pub async fn upload(&self, node: &Node, file: &Path) -> Result<bool, BrowserError> {
         let files = [file.to_path_buf()];
@@ -566,6 +577,14 @@ impl Sheet {
         let shown = call(&format!("filed({})", json!(name)));
         let shown: Option<bool> = self.patiently(Deadline::UPLOAD, shown).await?;
         Ok(shown.is_some())
+    }
+
+    /// Whether the page shows a file of this name now.
+    pub async fn shows_file(&self, name: &str) -> Result<bool, BrowserError> {
+        let script = call(&format!("shown({})", json!(name)));
+        let read = async |page: Page| page.survey::<bool>(&script).await;
+        let frames = self.act(read).await?;
+        Ok(frames.into_iter().any(|(_, is_shown)| is_shown))
     }
 
     /// The year, the month and the day where the candidate is.
