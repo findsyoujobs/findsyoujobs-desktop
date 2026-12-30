@@ -95,3 +95,39 @@ fn a_required_box_is_ticked_whatever_it_certifies() -> Outcome {
         ),
     ])
 }
+
+#[test]
+fn a_required_list_that_asks_for_consent_gets_it() -> Outcome {
+    let agrees = "picks I understand and provide consent.";
+    each_gets(&[
+        (
+            "convera",
+            "Convera requires background checks",
+            "picks I Acknowledge",
+        ),
+        ("earnin", "The interview may be recorded", agrees),
+        ("earnin", "A Note on AI in the Hiring Process", agrees),
+        (
+            "canonical",
+            "During this application process I agree",
+            "picks Yes",
+        ),
+        ("block", "With your permission, we may use AI", "picks Yes"),
+        ("airbnb", "Candidate AI Usage Attestation", "picks I agree"),
+        (
+            "anthropic",
+            "Please read the arbitration agreement",
+            "picks I will read the arbitration agreement below.",
+        ),
+        (
+            "anthropic",
+            "Agreement to Arbitrate",
+            "picks I understand and agree to the terms of the Agreement to Arbitrate set forth above.",
+        ),
+        (
+            "airbnb",
+            "Are you currently subject to any non-compete",
+            "asks the candidate",
+        ),
+    ])
+}

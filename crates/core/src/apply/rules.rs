@@ -103,7 +103,7 @@ enum Answer {
     Day([u32; 3]),
 }
 
-const SECRETS: [&str; 33] = [
+const SECRETS: [&str; 34] = [
     "social security",
     "ssn",
     "passport",
@@ -137,34 +137,9 @@ const SECRETS: [&str; 33] = [
     "debarred",
     "security clearance",
     "reason for leaving",
-];
-/// How a word of a legal fact starts, beside [`SECRETS`], that the candidate may confirm in a list.
-const LEGAL_STEMS: [&str; 14] = [
-    "arrest", "charge", "convict", "court", "crime", "deport", "itar", "national", "offence",
-    "offense", "overstay", "refused", "resid", "unspent",
+    "terminated",
 ];
 const YES_NO: [&str; 2] = ["Yes", "No"];
-const LEGAL: [&str; 19] = [
-    "clean record",
-    "no record",
-    "police record",
-    "u s person",
-    "us person",
-    "live in",
-    "lived in",
-    "living in",
-    "i am based in",
-    "id number",
-    "identity number",
-    "identification number",
-    "tax number",
-    "been terminated",
-    "terminated from",
-    "my pay",
-    "current pay",
-    "last pay",
-    "am paid",
-];
 /// Words that ask whether the candidate needs a visa from the employer.
 const SPONSOR: [&str; 10] = [
     "sponsorship",
@@ -232,10 +207,11 @@ const SELF_ID: [&str; 17] = [
     "protected veteran",
     "age range",
 ];
-const PAY: [&str; 7] = [
+const PAY: [&str; 8] = [
     "salary",
     "ctc",
     "compensation",
+    "pay",
     "remuneration",
     "package",
     "salaries",
@@ -256,6 +232,53 @@ const CONSENT: [&str; 14] = [
     "understand",
     "authorize",
     "true and complete",
+];
+/// Words of a question whose "Yes" gives consent and states no fact of the candidate.
+const ASKS_CONSENT: [&str; 16] = [
+    "i agree",
+    "i consent",
+    "i acknowledge",
+    "i understand",
+    "i accept",
+    "i certify",
+    "i confirm",
+    "i declare",
+    "i attest",
+    "i authorize",
+    "i have read",
+    "do you agree",
+    "do you consent",
+    "do you acknowledge",
+    "do you understand",
+    "by selecting yes",
+];
+/// Words of a question about the candidate, which no consent answers.
+const OF_THE_CANDIDATE: [&str; 10] = [
+    "are you",
+    "have you",
+    "did you",
+    "were you",
+    "will you",
+    "would you",
+    "can you",
+    "do you have",
+    "do you need",
+    "do you require",
+];
+/// How an option of a consent list agrees, and how the other one refuses.
+const AGREEMENT: [&str; 5] = ["agree", "consent", "acknowledge", "accept", "understand"];
+const REFUSAL: [&str; 11] = [
+    "not agree",
+    "not consent",
+    "not acknowledge",
+    "not accept",
+    "not understand",
+    "don t agree",
+    "don t consent",
+    "don t accept",
+    "disagree",
+    "decline",
+    "opt out",
 ];
 const MARKETING: [&str; 11] = [
     "marketing",
@@ -478,10 +501,18 @@ impl Me {
             })
         };
 
-        if label.has_any(&SECRETS) || label.has("terminated") {
+        let is_must = field.required && (options.len() == 1 || !label.has_any(&MARKETING));
+        if let Some(at) = agreement(label, options).filter(|_| is_must) {
+            let option = &options[at];
+            return Some(match asks_permit(&Said::new(option)) {
+                true => missing(field),
+                false => Decision::Fill(Fill::Pick(vec![option.clone()]), Source::Rule),
+            });
+        }
+        if label.has_any(&SECRETS) {
             return Some(missing(field));
         }
-        if label.has_any(&PAY) || label.has("pay") {
+        if label.has_any(&PAY) {
             return self.pay(field, label, options);
         }
         if label.has_any(&["notice period", "notice", "days notice"]) {
@@ -633,8 +664,7 @@ impl Me {
             return yes_or_no(false, Source::Rule);
         }
         if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
-            let offers_fact = options.iter().any(|option| is_legal(&Said::new(option)));
-            if is_legal(label) || offers_fact {
+            if options.iter().any(|option| asks_permit(&Said::new(option))) {
                 return Some(missing(field));
             }
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
@@ -1162,11 +1192,22 @@ fn missing(field: &Field) -> Decision {
     }
 }
 
-/// Whether a sentence that the candidate confirms states a legal fact or a pay, and not consent alone.
-fn is_legal(label: &Said) -> bool {
-    let lists: [&[&str]; 6] = [&LEGAL, &SECRETS, &PAY, &STATUS, &RIGHT, &SPONSOR];
-    let is_stem = |word: &str| LEGAL_STEMS.iter().any(|stem| word.starts_with(stem));
-    label.each().any(is_stem) || lists.iter().any(|words| label.has_any(words))
+/// The option that agrees, in a list of 1 answer or of a yes and its refusal. A bare "Yes" agrees only
+/// when the question asks for consent.
+fn agreement(label: &Said, options: &[String]) -> Option<usize> {
+    let refuses = |option: &String| Said::new(option).has_any(&REFUSAL);
+    let refusal = || {
+        let refusal = options.iter().position(refuses);
+        refusal.or_else(|| Want::No.among(options))
+    };
+    let at = match options.len() {
+        1 => return Some(0),
+        2 if !label.has_any(&OF_THE_CANDIDATE) => 1 - refusal()?,
+        _ => return None,
+    };
+    let option = Said::new(&options[at]);
+    let agrees = option.has_any(&AGREEMENT) || option.is("yes") && label.has_any(&ASKS_CONSENT);
+    agrees.then_some(at)
 }
 
 fn tick(field: &Field, label: &Said) -> Decision {

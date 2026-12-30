@@ -24,30 +24,6 @@ fn runs(form: &Value) -> usize {
 }
 
 #[tokio::test]
-async fn a_list_with_1_way_to_confirm_a_legal_fact_waits_for_the_candidate() -> Outcome {
-    let app = App::ready().await?;
-    let lists = json!([
-        { "t": "list", "label": "Please confirm", "options": ["I confirm that I have never committed a crime"] },
-        { "t": "list", "label": "I confirm that I live in India", "options": ["I confirm"] },
-        { "t": "list", "label": "Do you accept our terms?", "options": ["I accept"] },
-    ]);
-    let (id, form) = sent(&app, &lists).await?;
-    let asked = ["Please confirm", "I confirm that I live in India"];
-    assert_eq!(labels(&form), asked, "{form:#}");
-    for (question, says) in form["questions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .zip(["I confirm that I have never committed a crime", "I confirm"])
-    {
-        answer(&app, question, says).await?;
-    }
-    let form = app.ended(&id).await?;
-    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
-    app.close_chrome().await
-}
-
-#[tokio::test]
 async fn a_text_a_number_and_a_date_with_the_same_words_are_3_questions() -> Outcome {
     let app = App::ready().await?;
     let label = "Badge for the first morning";

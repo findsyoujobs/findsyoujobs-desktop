@@ -48,6 +48,31 @@
           "within": ""
         },
         "options": []
+      },
+      {
+        "field": {
+          "about": "With your permission, we may use AI transcription software to transcribe and summarize your interview to help us capture accurate notes. Participation is entirely voluntary, and your decision will not affect the outcome of your application. You can withdraw consent at any time. Do you consent to us using AI to transcribe and summarize your interview?* Select... More information about this optional processing is provided in our Applicant Privacy Notice.",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "With your permission, we may use AI transcription software to transcribe and summarize your interview to help us capture accurate notes. Participation is entirely voluntary, and your decision will not affect the outcome of your application. You can withdraw consent at any time. Do you consent to us using AI to transcribe and summarize your interview?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
       }
     ]
   },
@@ -168,6 +193,235 @@
           "within": ""
         },
         "options": []
+      },
+      {
+        "field": {
+          "about": "Candidate AI Usage Attestation:* Select... By submitting this application, I agree and understand that the use of generative artificial intelligence (“AI”) tools, for example, ChatGPT, Gemini, and GitHub Copilot (“AI Tools”) is strictly prohibited during the interview process, unless Airbnb explicitly permits their use. I further attest that all materials I submit during the interview process including, but not limited to, responses to written or verbal interview questions, written prompts, take-home assignments, and assessments, represent my own original work and were completed without the us",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Candidate AI Usage Attestation",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I agree"
+        ]
+      },
+      {
+        "field": {
+          "about": "Are you currently subject to any non-compete or non-solicitation agreement that would impact your ability to work at Airbnb or prevent you from accepting a job offer from Airbnb? * Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Are you currently subject to any non-compete or non-solicitation agreement that would impact your ability to work at Airbnb or prevent you from accepting a job offer from Airbnb?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.eu.greenhouse.io/convera/jobs/4944452101",
+    "company": "Convera",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Convera requires background checks of all new employees at the appropriate stage of the application procedure, including, in certain countries, the investigation of criminal convictions, in accordance with applicable federal, state and local law. Disclosure of a criminal record will not necessarily disqualify you for employment. Any conviction or guilty plea will be evaluated on its own merit with respect to time, nature, circumstances and seriousness, as well as any other factors required pursuant to applicable federal, state and local law, in relation to the job for which you are indicating ",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Convera requires background checks of all new employees at the appropriate stage of the application procedure, including, in certain countries, the investigation of criminal convictions, in accordance with applicable federal, state and local law. Disclosure of a criminal record will not necessarily disqualify you for employment. Any conviction or guilty plea will be evaluated on its own merit with respect to time, nature, circumstances and seriousness, as well as any other factors required pursuant to applicable federal, state and local law, in relation to the job for which you are indicating interest. However, failure to disclose this information when requested, in accordance with applicable federal, state and local law, will generally result in a disqualification of your application or termination of employment.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I Acknowledge",
+          "I Do Not Acknowledge"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/earnin/jobs/8469961",
+    "company": "EarnIn",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "The interview may be recorded in various formats, including audio, video, and/or transcript, and reviewed by EarnIn’s hiring team for internal evaluation purposes only. These recordings will not be shared outside the company and will be securely stored and deleted in accordance with EarnIn’s Records Retention Policy.* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "The interview may be recorded in various formats, including audio, video, and/or transcript, and reviewed by EarnIn’s hiring team for internal evaluation purposes only. These recordings will not be shared outside the company and will be securely stored and deleted in accordance with EarnIn’s Records Retention Policy.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I understand and provide consent.",
+          "I do not consent to a recorded interview."
+        ]
+      },
+      {
+        "field": {
+          "about": "A Note on AI in the Hiring Process: EarnIn may use Artificial Intelligence (AI)-powered tools during the hiring process, including tools that (i) generate summaries or notes for interviewers, (ii) review resumes, (iii) assist with scheduling interviews, (iv) help identify themes across candidate responses and profiles for a given role, and (v) assist with populating the interview scorecard. Final hiring decisions are made by human interviewers and hiring managers. Opting out will not negatively affect your candidacy or evaluation. * Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "A Note on AI in the Hiring Process: EarnIn may use Artificial Intelligence (AI)-powered tools during the hiring process, including tools that (i) generate summaries or notes for interviewers, (ii) review resumes, (iii) assist with scheduling interviews, (iv) help identify themes across candidate responses and profiles for a given role, and (v) assist with populating the interview scorecard. Final hiring decisions are made by human interviewers and hiring managers. Opting out will not negatively affect your candidacy or evaluation.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I understand and provide consent.",
+          "I do not consent to this type of AI use."
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/canonical/jobs/5569916",
+    "company": "Canonical",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "During this application process I agree to use only my own words. I understand that plagiarism, the use of AI or other generated content will disqualify my application.* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "During this application process I agree to use only my own words. I understand that plagiarism, the use of AI or other generated content will disqualify my application.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/anthropic/jobs/5098025008",
+    "company": "Anthropic",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Agreement to Arbitrate* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Agreement to Arbitrate",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I understand and agree to the terms of the Agreement to Arbitrate set forth above."
+        ]
+      },
+      {
+        "field": {
+          "about": "Please read the arbitration agreement below* Select... Agreement to Arbitrate I understand and agree that both Anthropic and I waive our respective rights to trial by jury in connection with any claims covered by this agreement to arbitrate. Instead, any disputes arising out of or related to my application for employment with Anthropic shall be settled by final and binding arbitration pursuant to the Federal Arbitration Act. I understand and agree that Anthropic’s employees/agents, Anthropic’s clients, and their employees/agents are third-party beneficiaries to this agreement. The arbitration ",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Please read the arbitration agreement below",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I will read the arbitration agreement below."
+        ]
       }
     ]
   },
