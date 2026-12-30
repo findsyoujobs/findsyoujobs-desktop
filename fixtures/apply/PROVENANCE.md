@@ -17,3 +17,16 @@ The recording leaves out these parts of the page:
 - the job's own text
 - the 244 countries in the phone field's list
 - every style rule that matches nothing in what is left, and the fonts
+
+## The cookie banner of Qube Cinema's form
+
+A further file, `jazzhr-cookie-banner.html`, is [Qube Cinema's posting N7n5aXXsLc](https://qubecinema.applytojob.com/apply/N7n5aXXsLc/AI-Engineer-Digital-Transformation) on JazzHR, the system behind applytojob.com, recorded on 2026-12-31 at 03:13:56 IST with its cookie banner up. After a press on "Reject All" the banner fades out for 202 ms. The app pressed it a second time in those 202 ms, and the run ended there. SHA-256: `bb6c98c9c66797c603bcdee2ae57492b7f9e349126343218279f1fa366e8c123`.
+
+Chrome pressed "Reject All" and noted each change of the banner's style with its time. The 1 script in the file plays back those changes at the same times after the same press, in place of the page's own script.
+
+This recording leaves out these parts of the page:
+
+- the page's scripts and handlers, the comments, the frames with the CAPTCHA, the images, and the `meta` and `link` tags
+- the job's own text and the employer's welcome text
+- the employer's host in the form's address, so that a test can send nothing to the employer
+- every style rule that matches nothing in what is left, and the fonts

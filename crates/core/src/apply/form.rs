@@ -288,14 +288,25 @@ impl Sheet {
         Ok(Self::new(self.ctx, tab))
     }
 
-    /// Presses the button of a cookie banner that gives away least.
+    /// Presses the button of a cookie banner that gives away least, and waits until that button is gone.
+    /// JazzHR's banner takes 0.2 s to fade out, and a second press in that time misses it.
     pub async fn end_banner(&self) -> Result<(), BrowserError> {
         let buttons = self.buttons().await?.into_iter();
         let buttons = buttons.filter_map(|(node, one)| Some((one.ends_banner()?, node)));
-        match buttons.min_by_key(|(at, _)| *at) {
-            Some((_, node)) => self.click(&node).await.map(drop),
-            None => Ok(()),
-        }
+        let Some((_, node)) = buttons.min_by_key(|(at, _)| *at) else {
+            return Ok(());
+        };
+        self.click(&node).await?;
+        let script = format!("(verbs, node) => verbs.until(() => ({FORM})(verbs).gone(node))");
+        let clock = &self.ctx.clock;
+        let wait = async |page: Page| {
+            let gone = page.ask::<bool>(&node, &script, vec![]);
+            match clock.within(Deadline::BANNER_GOES, gone).await {
+                Ok(Err(PageError::NodeGone { .. })) | Err(_) => Ok(()),
+                Ok(gone) => gone.map(drop),
+            }
+        };
+        self.act(wait).await
     }
 
     async fn act<T, F>(&self, action: impl FnOnce(Page) -> F) -> Result<T, BrowserError>
@@ -615,3 +626,6 @@ pub(super) fn same_text(read: &str, text: &str) -> bool {
 fn is_number(text: &str) -> bool {
     text.chars().all(|c| c.is_ascii_digit())
 }
+
+#[cfg(all(test, unix))]
+mod banner_test;

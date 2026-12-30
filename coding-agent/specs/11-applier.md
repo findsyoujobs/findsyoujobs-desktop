@@ -187,7 +187,7 @@ Kind `apply`, lane `apply`, priority 0, profile per [R11.27][R11.27]. Input: app
 2. Check liveness ([R11.12][R11.12]). A fact the store lacks never stops the run: the fill guesses the nearest true answer and the question joins "Questions to answer" ([R11.5][R11.5]).
 3. Wait for the tailored resume (its operation), up to 10 minutes; render it to PDF through step 7's PDF profile. A page that asks for a cover letter queues `cover` and waits the same 10 minutes ([R11.11][R11.11]).
 4. Build and store the plan of answers ([R11.31][R11.31]).
-5. Open the posting in the run's own tab; follow Apply to the form.
+5. Open the posting in the run's own tab; follow Apply to the form. On a cookie banner, press the button that gives away least, then wait at most 2 s until the banner is gone. A second press on a banner that fades out misses it ([the attach button and the banner][banner]).
 6. Loop per page: classify; on an account wall, cross it ([R11.17][R11.17], [R11.18][R11.18]); on a CAPTCHA, follow [R11.20][R11.20]; on a form step, run the 2 passes, act, read back, advance ([R11.14][R11.14]).
 7. At the form's last page, the live-page read runs ([R11.32][R11.32]). A clean fill submits at once ([R11.15][R11.15], [R11.16][R11.16]); the switch was checked when the operation was queued ([R11.23][R11.23]).
 8. Record fields, screenshots (1 per page, full page, under `<data>/apply_runs/<id>/`), the outcome and the evidence.
@@ -235,6 +235,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | Upload: an `<input type=file>`, a drag-and-drop zone, a cover letter text area, each filled; a form that asks for no cover letter queues no `cover` and attaches none | Rust integration | [R11.11][R11.11] |
 | A posting closed since its scan: `posting_closed`, no `llm_calls` row | Rust integration | [R11.12][R11.12] |
 | Classification on fixture pages: a passive reCAPTCHA v3 badge isn't a CAPTCHA; an hCaptcha iframe is; a Cloudflare "Just a moment" is; a login wall needs a password field | Rust unit | [R11.13][R11.13] |
+| Qube Cinema's real JazzHR form, recorded with its cookie banner up: once the app has pressed "Reject All", the page has no banner button left | Rust integration, real headless Chrome | [Section 5.3][s5.3], step 5 |
 | Unbuilt. The fixture forms are deleted. A 3-page fixture form advances; a page that never advances ends `no_progress` after 3 redundant actions | Rust integration | [R11.14][R11.14] |
 | Clean fill with the switch on submits; with it off the tick queues no apply and an `apply.start` from Casey or the schedule is refused, while the candidate's Apply with referral and Apply now each fill and submit | Rust integration | [R11.15][R11.15], [R11.23][R11.23] |
 | Unbuilt. The fixture page it names is deleted. Submit settle: a fixture confirmation page gives `sent`; a page with no confirmation and a receipt mail in GreenMail gives `sent` by mail; neither gives `unconfirmed`; a retry of an unconfirmed run reads first and doesn't submit when the receipt arrived | Rust integration | [R11.16][R11.16], [R11.28][R11.28] |
@@ -368,6 +369,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [queueing-5.1]: ../../../finds-you-jobs/docs/internal/queueing.md#51-one-queue-for-each-kind-of-ai-work
 [readme]: README.md
 [roadmap]: ../../../finds-you-jobs/docs/internal/applier/roadmap.md
+[s5.3]: #53-the-apply-operation
 [s5.6]: #56-the-benchmark
 [s6]: #6-tests
 [state]: ../../../finds-you-jobs/docs/internal/applier/STATE.md
@@ -378,6 +380,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [fill]: ../docs/design/applying.md#55-ways-to-fill-the-form
 [facts]: ../docs/design/applying.md#54-missing-facts-decide-more-than-detection
 [ws]: ../docs/design/product-and-build.md#133-workspaces-in-v011
+[banner]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#the-cookie-banner
 [resume-lost]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-30-resume-lost/README.md
 [x36]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
 [ui]: ui.md
