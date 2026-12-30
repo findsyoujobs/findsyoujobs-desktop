@@ -937,19 +937,19 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "scoring.rescore",
-        description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run, and returns the job. A job whose score still stands costs nothing",
+        description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run and at the named price at most, and returns the job. A job whose score still stands costs nothing",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         #[cfg(feature = "schema")]
-        input_schema: schema::<jobs::JobInput>,
+        input_schema: schema::<scoring::ScoreAgain>,
         #[cfg(feature = "schema")]
         output_schema: output_schema::<jobs::Job>,
         call: |ctx, input| json_call(ctx, input, scoring::rescore),
     },
     ActionSpec {
         name: "scoring.run",
-        description: "Scores the jobs of a list that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, and at most as many as the input allows. Returns how far the run is",
+        description: "Scores the named jobs that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, in the order of the names, and no other job. The run stops before a call that could take its cost over the named price of all its jobs, or that goes to another provider or model than the named one. While a run goes on, the jobs join it. Returns how far the run is",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -973,7 +973,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "scoring.status",
-        description: "What scoring still needs, how many jobs of the run are done, and why the last run stopped early",
+        description: "What scoring still needs, how many jobs of the run have their score, what the others wait for, whether the run is from before the app's last start, and why the last run left jobs with no score",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,

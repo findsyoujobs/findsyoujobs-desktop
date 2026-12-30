@@ -4,14 +4,14 @@ import type { Axis, Factor, Fit as FitOf, Job, Missing, Reason, ReasonKind } fro
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { Markdown } from "../resume/Markdown";
-import { eachCost } from "../settings/cost";
+import { mostCost } from "../settings/cost";
 import type { ModelsState } from "../settings/models";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
 import type { DiscoverStore, Failed } from "./store";
 import { moment } from "./words";
 
-export type Setting = "resume" | "models" | "wanted";
+export type Setting = "resume" | "models" | "wanted" | "usage";
 
 const axes = ["location_preference", "hard_requirements", "core_stack", "years", "level", "logistics", "nice_to_haves"] as const satisfies readonly Axis[];
 const kinds = ["fit", "gap"] as const satisfies readonly ReasonKind[];
@@ -121,13 +121,14 @@ function Next({ shell, store, models, job, missing, failed }: Props): ReactNode 
   if (job.scoring !== null) return <p role="status" className="text-[13px] font-semibold text-accText">{t(job.scoring === "running" ? "discover.fit.running" : "discover.score.waiting")}</p>;
   if (!job.can_score) return job.closed_at === null && job.trashed_at === null && !job.is_tracked && <p className="text-[13px] text-ink2">{t("discover.fit.short")}</p>;
   if (job.fit !== null && job.fit.out_of_date === null && job.score_error === null) return null;
-  const again = (): void => store.rescore(job.id);
-  const cost = joined(t("wanted.one_call"), eachCost(shell, models, "score"));
+  const { price } = job;
+  if (price === null) return null;
+  const again = (): void => store.rescore(job.id, price);
+  const cost = joined(t("wanted.one_call"), mostCost(shell, models, price, price.each_usd));
   if (failed?.act === "rescore") return <Failure t={t} title={t("discover.failed.rescore")} error={failed.error} again={t("failed.retry")} retry={again} cost={cost} />;
   if (job.score_error !== null) {
     return <Failure t={t} title={t("discover.failed.rescore")} error={new CoreError("scoring.rescore", job.score_error, job.id)} again={t("failed.retry")} retry={again} cost={cost} />;
   }
-  if (missing !== null) return null;
   const line = job.fit?.out_of_date;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -161,7 +162,7 @@ export function Fit(props: Props) {
   const { fit } = job;
   const isIdle = fit === null && job.scoring === null;
   if (isIdle && (job.closed_at !== null || job.trashed_at !== null || job.is_tracked || job.is_unread)) return null;
-  if (isIdle && job.can_score && missing !== null && job.score_error === null && failed?.act !== "rescore") return null;
+  if (isIdle && job.can_score && missing !== null) return null;
   return (
     <section aria-label={t("discover.fit.title")} className="flex flex-col gap-3.5 rounded-2xl bg-panel px-[18px] py-4 shadow-cardSh">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

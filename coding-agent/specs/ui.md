@@ -276,16 +276,15 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
   | A plan with a key, such as the Z.ai Coding Plan | "Your plan covers the call." | The same |
   | Nobody, for a model on this computer | "This call costs nothing." | The same |
 
-- A press that starts other work names the calls and what each one likely costs, on the screen and in no tooltip. So does each "Try again" after such a press. For a plan with a command the words are the same as in the table, with "Each call" in place of "This call". For a plan with a key they are "Your plan covers each call.", and for a model on this computer "Each call costs nothing." For the rest they are "Each call likely costs less than $0.08." with the amount of the work:
+- A press that starts other work names the calls and what each one likely costs, on the screen and in no tooltip. So does each "Try again" after such a press. For a plan with a command the words are the same as in the table, with "Each call" in place of "This call". For a plan with a key they are "Your plan covers each call.", and for a model on this computer "Each call costs nothing." For the rest they are "Each call likely costs less than $0.17." with the amount of the work:
 
   | Work | Tokens in and out of 1 call | By the dearest listed model, at $8 and $40 a million | The screen says |
   |---|---|---|---|
-  | A score | 5,000 and 800 ([estimate][d-9.1]) | $0.072 | $0.08 |
   | A tailored resume, 1 to 3 calls | 6,000 and 3,000 ([estimate][d-9.1]) | $0.168 | $0.17 |
   | A page of a form | 15,244 and 1,417 ([measured on 1 form][d-9.1]) | $0.179 | $0.18 |
   | A mail | 1,000 and 100, an estimate from the 2,000 characters it sends | $0.012 | $0.02 |
 
-  A small model costs far less: Haiku 5.5 scores a job for $0.0009. A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says.
+  A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. A score has no row, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). The screen says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
 - A call that went beyond a used-up plan says "Your plan is used up, so this call was paid extra usage." and its dollars, in place of "Your plan covers the call."
 - "Check key" says "The check is 1 small call." and its cost. In Settings, "Test" says "Test makes 1 small call." and its cost, until its answer names the real cost.
 - While the app keeps a resume that no model was asked to read, each way to a first model says that the model will read it, and the cost. The form of a key, "Connect" and "Continue with Claude Code" say "When you connect a provider, its model reads your resume 1 time to suggest job titles." "Use for all work" and the row "Reading your resume" say "When you give a model your work, it reads your resume 1 time to suggest job titles." The form of a model on this computer says it too, because the test that finds its model also gives it the work.
@@ -429,7 +428,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - During the first scan, Casey (44 px) sits over the rows on `accSoft` and counts the jobs in the list: "I'm looking for your first jobs.", then "Jobs so far: 23. I'm still looking.". "Close" hides the line, and it goes when the scan ends. A later scan has no such line. The live count of the `OnbDone` board is here, because the app builds no "You're set." screen.
 - The tabs are "All", "New", "Closed" and "Trashed". "Left out" joins them while an open job misses the changed job search, and each of its rows has a chip such as "Misses: Places". "Queued" and "Applied" arrive with step 7. "Sort by" has "Best match" and "Newest".
 - The "+" button and the filters by commute, source and company arrive with the parts that fill them.
-- A bar over the rows reads "Jobs to score: 40" with "Score now", over "Each job is 1 call to your AI model." and what each call likely costs ([section 4.2][s-onb]). The Fit card says the same for 1 job beside "Score this job", "Score it again" and "Try again". During a run it reads "Scoring, 12 of 40 jobs" with "Stop". With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
+- A bar over the rows reads "Jobs to score: 40" with "Score now", over "Each job is 1 call to your AI model. The app can repeat a failed call. After $0.12 in all, it starts no more. A running call can end above that." ([section 4.2][s-onb], [R6.26][sp6-26]). If the press can go over a spend limit, it names the limit and how many calls the limit lets through at this price. The Fit card says the same for 1 job beside "Score this job", "Score it again" and "Try again". During a run it reads "Scoring, 12 of 40 jobs" with "Stop". A second line has "Score now" for the jobs in sight that the run does not hold. A run that waits for the user has the button that lets it go on, and a run that goes on after a quit says so. A run that ended early reads, for example, "This was cancelled. Scored: 3. Left: 7." under "Score now". After 3 tries with no score the bar stays and says what failed. "Sort the list again" shows in the bar after a run, because the rows keep their places while scores arrive. The bar is at least 156 px high, and 176 px in the narrow window, so its text changes and the rows below it stay ([R6.26][sp6-26]). With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
 - The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
 - The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
 - "Start application" is the primary button of a job, and "Apply with referral" is not built. A line under it says that it writes a resume with 1 to 3 calls to the AI model, what each call likely costs, and that it sends nothing. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
@@ -1456,6 +1455,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24
+[sp6-26]: 06-scoring.md#r6-26
 [R7.1]: 07-tailoring.md#r7-1
 [R9.11]: 09-browser.md#r9-11
 [R10.17]: 10-mail.md#r10-17

@@ -30,7 +30,7 @@ pub fn streamed_after(start: Reply, text: &str) -> Reply {
     let end = json!({
         "model": "a-model-2026",
         "choices": [{ "delta": {}, "finish_reason": "stop" }],
-        "usage": { "prompt_tokens": 2400, "completion_tokens": 310, "cost": 0.0042 },
+        "usage": { "prompt_tokens": 2400, "completion_tokens": 310, "cost": 0.0004 },
     });
     let events: String = pieces
         .chain([end])

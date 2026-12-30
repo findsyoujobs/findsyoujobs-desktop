@@ -710,7 +710,7 @@ fn key_missing(provider: Provider) -> CoreError {
 }
 
 #[cfg(feature = "schema")]
-fn dollars(_: &mut SchemaGenerator) -> Schema {
+pub(crate) fn dollars(_: &mut SchemaGenerator) -> Schema {
     json_schema!({ "type": ["number", "null"] })
 }
 

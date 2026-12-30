@@ -11,8 +11,8 @@ use crate::llm::{Kind, Message, Reply, Request, Role};
 /// carries parts of career-ops at `8369b40` (MIT, `THIRD_PARTY_NOTICES.md`).
 const PROMPT: &str = include_str!("score.md");
 
-/// Room for the 4 blocks and for a model that thinks before it writes.
-const MAX_TOKENS: u32 = 8_192;
+/// The longest valid answer has fewer bytes than this, and the rest is room for a model that thinks before it writes.
+const MAX_TOKENS: u32 = 4_096;
 const MOST_REASONS_OF_A_KIND: usize = 3;
 const MOST_TABLE_ROWS: usize = 12;
 const TABLE_HEAD: usize = 2;

@@ -46,7 +46,7 @@ async fn apply_now_starts_an_application_with_a_resume_that_is_there_after_a_res
     assert_eq!(document["markdown"], TAILORED);
     assert_eq!(document["notes"], json!(["Kafka leads."]));
     assert_eq!(document["model"], "a-model-2026");
-    assert_eq!(document["cost_usd"], 0.0042);
+    assert_eq!(document["cost_usd"], 0.0004);
     assert_eq!(document["created_at"], NOW);
     assert_eq!(document["is_out_of_date"], false);
     assert_eq!(
@@ -82,7 +82,7 @@ async fn apply_now_starts_an_application_with_a_resume_that_is_there_after_a_res
     let listed = app.call("jobs.list", json!({})).await?;
     assert_eq!(listed["jobs"], json!([]));
     let paid = "SELECT count(*) FROM llm_calls JOIN operations ON operations.id = operation_id
-        WHERE llm_calls.kind = 'tailor' AND cost_usd = 0.0042 AND application_id IS NOT NULL";
+        WHERE llm_calls.kind = 'tailor' AND cost_usd = 0.0004 AND application_id IS NOT NULL";
     assert_eq!(app.count(paid).await?, 1);
 
     let app = app.restarted().await?;
@@ -346,7 +346,8 @@ async fn goes_on_from_its_second_question(app: App, id: &str) -> Outcome {
     let asked = app.fake.requests();
     assert_eq!(asked.len(), 3);
     assert_eq!(messages(&asked[2]), messages(&asked[1]));
-    assert_eq!(resume["document"]["cost_usd"], 0.0084);
+    let cost = resume["document"]["cost_usd"].as_f64().ok_or("no cost")?;
+    assert!((cost - 0.0008).abs() < 1e-9, "{cost}");
     assert_eq!(
         app.count(ANSWERS_KEPT).await?,
         0,

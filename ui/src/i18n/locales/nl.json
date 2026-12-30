@@ -230,8 +230,10 @@
       "cost": "Elke vacature is 1 aanroep van je AI-model.",
       "going": "Bezig met scoren, {{done}} van {{total}} vacatures",
       "stop": "Stoppen",
-      "stopped": "Het scoren is gestopt",
-      "kept": "De scores die je hebt, blijven.",
+      "tally": "Gescoord: {{scored}}. Over: {{left}}.",
+      "resumed": "De app sloot tijdens dit scoren. Hij gaat alleen verder met de vacatures waar je om vroeg.",
+      "gave_up": "Vacatures zonder score na 3 pogingen: {{number}}. Open een vacature om het opnieuw te proberen, ook met een ander AI-model.",
+      "sort_again": "Lijst opnieuw sorteren",
       "no_resume": "Om vacatures te scoren heeft de app je cv nodig.",
       "add_resume": "Mijn cv openen",
       "no_model": "Om vacatures te scoren heeft de app een AI-model nodig.",
@@ -626,6 +628,10 @@
       "free": "Elke aanroep is gratis.",
       "unknown": "Met een abonnement kost een aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan {{cost}}."
     },
+    "all_cost": {
+      "per_call": "De app kan een mislukte aanroep herhalen. Vanaf {{total}} in totaal start hij er geen meer. Een lopende aanroep kan daarboven eindigen.",
+      "over": "Dit kan over je uitgavenlimiet van {{limit}} gaan. Aanroepen die de limiet bij deze prijs doorlaat: {{number}} van {{total}}."
+    },
     "open_keys": "Sleutels van {{name}} openen",
     "refused": "{{name}} weigerde deze sleutel.",
     "works": "De sleutel werkt.",
@@ -745,6 +751,8 @@
     "unknown_reply": "De AI-aanbieder stuurde een antwoord dat de app niet kent.",
     "cancelled": "Dit is geannuleerd.",
     "no_model": "Er is geen AI-model verbonden.",
+    "provider_changed": "Het werk ging naar een andere AI-aanbieder of een ander model, wat meer of minder kan kosten, dus de app stopte het.",
+    "price_reached": "De volgende aanroep kon meer kosten dan de prijs waarmee je akkoord ging, dus de app stopte.",
     "no_resume": "De app heeft je cv nog niet.",
     "address_invalid": "De app kan dit adres niet gebruiken. Het moet beginnen met http:// of https:// en mag geen wachtwoord bevatten.",
     "key_invalid": "Deze sleutel bevat een spatie of een teken dat in geen enkele sleutel voorkomt. Kopieer hem opnieuw.",

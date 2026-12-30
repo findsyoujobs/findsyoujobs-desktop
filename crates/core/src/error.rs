@@ -48,6 +48,8 @@ pub enum ErrorCode {
     UnknownReply,
     Cancelled,
     NoModel,
+    ProviderChanged,
+    PriceReached,
     NoResume,
     AddressInvalid,
     KeyInvalid,

@@ -230,8 +230,10 @@
       "cost": "Jeder Job ist 1 Aufruf deines KI-Modells.",
       "going": "Bewertung läuft, {{done}} von {{total}} Jobs",
       "stop": "Anhalten",
-      "stopped": "Bewertung angehalten",
-      "kept": "Deine bisherigen Bewertungen bleiben.",
+      "tally": "Bewertet: {{scored}}. Übrig: {{left}}.",
+      "resumed": "Die App wurde während dieser Bewertung geschlossen. Sie macht nur mit den Jobs weiter, die du angefordert hast.",
+      "gave_up": "Jobs ohne Bewertung nach 3 Versuchen: {{number}}. Öffne einen Job, um es noch einmal zu versuchen, auch mit einem anderen KI-Modell.",
+      "sort_again": "Liste neu sortieren",
       "no_resume": "Um Jobs zu bewerten, braucht die App deinen Lebenslauf.",
       "add_resume": "Mein Lebenslauf öffnen",
       "no_model": "Um Jobs zu bewerten, braucht die App ein KI-Modell.",
@@ -626,6 +628,10 @@
       "free": "Jeder Aufruf ist kostenlos.",
       "unknown": "Mit einem Tarif kostet ein Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als {{cost}}."
     },
+    "all_cost": {
+      "per_call": "Die App kann einen gescheiterten Aufruf wiederholen. Ab insgesamt {{total}} startet sie keinen mehr. Ein laufender Aufruf kann darüber enden.",
+      "over": "Das kann über dein Ausgabenlimit von {{limit}} gehen. Aufrufe, die das Limit bei diesem Preis zulässt: {{number}} von {{total}}."
+    },
     "open_keys": "Schlüssel bei {{name}} öffnen",
     "refused": "{{name}} hat diesen Schlüssel abgelehnt.",
     "works": "Der Schlüssel funktioniert.",
@@ -745,6 +751,8 @@
     "unknown_reply": "Der KI-Anbieter hat eine Antwort gesendet, die die App nicht kennt.",
     "cancelled": "Das wurde abgebrochen.",
     "no_model": "Es ist kein KI-Modell verbunden.",
+    "provider_changed": "Die Arbeit ging an einen anderen KI-Anbieter oder ein anderes Modell, was mehr oder weniger kosten kann. Deshalb hat die App sie angehalten.",
+    "price_reached": "Der nächste Aufruf könnte mehr kosten als der Preis, dem du zugestimmt hast. Deshalb hat die App angehalten.",
     "no_resume": "Die App hat deinen Lebenslauf noch nicht.",
     "address_invalid": "Die App kann diese Adresse nicht verwenden. Sie muss mit http:// oder https:// beginnen und darf kein Passwort enthalten.",
     "key_invalid": "Dieser Schlüssel enthält ein Leerzeichen oder ein Zeichen, das in keinem Schlüssel vorkommt. Kopiere ihn noch einmal.",

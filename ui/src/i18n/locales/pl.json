@@ -234,8 +234,10 @@
       "cost": "Każda oferta to 1 wywołanie Twojego modelu AI.",
       "going": "Trwa ocena, {{done}} z {{total}} ofert",
       "stop": "Zatrzymaj",
-      "stopped": "Ocena się zatrzymała",
-      "kept": "Dotychczasowe wyniki zostają.",
+      "tally": "Ocenione: {{scored}}. Pozostało: {{left}}.",
+      "resumed": "Aplikacja zamknęła się podczas tego oceniania. Kontynuuje tylko z ofertami z Twojej prośby.",
+      "gave_up": "Oferty bez oceny po 3 próbach: {{number}}. Otwórz ofertę, aby spróbować ponownie, także z innym modelem AI.",
+      "sort_again": "Posortuj listę ponownie",
       "no_resume": "Aby ocenić oferty, aplikacja potrzebuje Twojego CV.",
       "add_resume": "Otwórz Moje CV",
       "no_model": "Aby ocenić oferty, aplikacja potrzebuje modelu AI.",
@@ -630,6 +632,10 @@
       "free": "Każde wywołanie jest bezpłatne.",
       "unknown": "W ramach planu wywołanie kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany. Jeśli płacisz za każde wywołanie, kosztuje prawdopodobnie mniej niż {{cost}}."
     },
+    "all_cost": {
+      "per_call": "Aplikacja może powtórzyć nieudane wywołanie. Od łącznie {{total}} nie rozpoczyna kolejnych. Trwające wywołanie może skończyć się powyżej tej kwoty.",
+      "over": "To może przekroczyć Twój limit wydatków {{limit}}. Wywołania, na które limit pozwala przy tej cenie: {{number}} z {{total}}."
+    },
     "open_keys": "Otwórz klucze {{name}}",
     "refused": "{{name}} odrzuca ten klucz.",
     "works": "Klucz działa.",
@@ -749,6 +755,8 @@
     "unknown_reply": "Dostawca AI wysłał odpowiedź, której aplikacja nie zna.",
     "cancelled": "To zostało anulowane.",
     "no_model": "Żaden model AI nie jest połączony.",
+    "provider_changed": "Praca przeszła do innego dostawcy lub modelu AI, który może kosztować więcej lub mniej, więc aplikacja ją zatrzymała.",
+    "price_reached": "Następne wywołanie mogłoby kosztować więcej niż zaakceptowana cena, więc aplikacja się zatrzymała.",
     "no_resume": "Aplikacja nie ma jeszcze Twojego CV.",
     "address_invalid": "Aplikacja nie może użyć tego adresu. Musi zaczynać się od http:// lub https:// i nie może zawierać hasła.",
     "key_invalid": "Ten klucz zawiera spację lub znak, którego nie ma żaden klucz. Skopiuj go ponownie.",
