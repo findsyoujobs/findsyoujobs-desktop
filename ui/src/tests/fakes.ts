@@ -3,7 +3,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import html from "../../index.html?raw";
 import type { Input } from "../api/client";
-import type { AppInfo, Application, Missing, Prefs, Resume, Routes, Settings, SettingsPatch, Step } from "../api/types";
+import type { AppInfo, Application, InstalledChrome, Missing, Prefs, Resume, Routes, Settings, SettingsPatch, Step } from "../api/types";
 import { fakeApplying } from "./fake-applying";
 import { fakeMail } from "./fake-mail";
 import { fakeModels } from "./fake-models";
@@ -13,6 +13,7 @@ import { fakeTracker } from "./tracker";
 
 type Sent = { name: string; input: unknown };
 
+export const chrome: InstalledChrome = { version: "143.0.7499.110", path: "/Applications/Google Chrome.app", found_at_start: true };
 const info: AppInfo = { version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "release" };
 
 export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo>; resume?: Resume; applications?: Application[]; step?: Step; prefs?: Partial<Prefs> } = {}) {
@@ -50,6 +51,8 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     switch (name) {
       case "app.info":
         return { ...info, ...kept.info };
+      case "browser.status":
+        return { chrome };
       case "settings.get":
       case "settings.update":
         settings = { ...settings, ...(input as SettingsPatch) };

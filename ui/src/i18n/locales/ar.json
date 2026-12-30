@@ -14,7 +14,6 @@
     "ready_skipped": "{{done}} من {{all}} جاهزة، وتم تخطي {{skipped}}.",
     "saved": "كل خطوة مكتملة محفوظة",
     "continue": "متابعة",
-    "find_jobs": "ابحث عن وظائف",
     "continue_with": "المتابعة مع {{name}}",
     "number": "الخطوة {{number}} من {{all}}",
     "here": "أنت هنا",
@@ -22,7 +21,8 @@
       "language": "اللغة والبلد",
       "model": "نموذج الذكاء الاصطناعي",
       "resume": "سيرتك الذاتية",
-      "wanted": "ما تبحث عنه"
+      "wanted": "ما تبحث عنه",
+      "chrome": "Google Chrome"
     },
     "failed": "لم تكتمل هذه الخطوة",
     "needs_country": "اختر بلدك للمتابعة.",
@@ -37,7 +37,42 @@
     "save_or_leave": "زر «حفظ» يحفظها، وكذلك فتح خطوة أخرى.",
     "then_reads": "بعد الحفظ، يقرأ {{model}} سيرتك الذاتية مرة واحدة ليقترح مسميات وظيفية.",
     "skipped_model": "تم التخطي · لا تحصل الوظائف على تقييم",
-    "wanted_line": "المسميات الوظيفية والأماكن والراتب وأنواع الوظائف"
+    "wanted_line": "المسميات الوظيفية والأماكن والراتب وأنواع الوظائف",
+    "titles_zero": "{{number}} مسمى وظيفي",
+    "titles_one": "{{number}} مسمى وظيفي",
+    "titles_two": "{{number}} مسمى وظيفي",
+    "titles_few": "{{number}} مسميات وظيفية",
+    "titles_many": "{{number}} مسمى وظيفيًا",
+    "titles_other": "{{number}} مسمى وظيفي",
+    "places_zero": "{{number}} مكان",
+    "places_one": "{{number}} مكان",
+    "places_two": "{{number}} مكان",
+    "places_few": "{{number}} أماكن",
+    "places_many": "{{number}} مكانًا",
+    "places_other": "{{number}} مكان",
+    "any_place": "أي مكان",
+    "all_types": "كل أنواع الوظائف",
+    "chrome": {
+      "found": {
+        "macos": "موجود على جهاز Mac هذا · الإصدار {{version}}",
+        "windows": "موجود على جهاز PC هذا · الإصدار {{version}}",
+        "linux": "موجود على هذا الكمبيوتر · الإصدار {{version}}"
+      },
+      "at_start": "وجده التطبيق عند بدء تشغيله",
+      "profile": "يعمل Chrome في الخلفية بملف شخصي خاص به. تبقى نوافذك وعلامات التبويب وتسجيلات الدخول كما هي.",
+      "missing": {
+        "macos": "ليس Google Chrome على جهاز Mac هذا.",
+        "windows": "ليس Google Chrome على جهاز PC هذا.",
+        "linux": "ليس Google Chrome على هذا الكمبيوتر."
+      },
+      "install": "ثبّت Chrome، وستتحقق هذه الخطوة من ذلك تلقائيًا. المتصفحات الأخرى لا تعمل بعد.",
+      "download": "تنزيل Chrome",
+      "check": "تحقق مجددًا",
+      "waits": "يبدأ التقديم بعد العثور على Chrome.",
+      "without": "المتابعة من دون Chrome الآن",
+      "failed": "لم يبدأ Google Chrome",
+      "reinstall": "افتح Chrome بنفسك مرة واحدة. إذا لم يُفتح أيضًا، فثبّته من جديد."
+    }
   },
   "discover": {
     "jobs": "الوظائف التي عُثر عليها",

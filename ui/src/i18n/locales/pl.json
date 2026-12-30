@@ -14,7 +14,6 @@
     "ready_skipped": "Gotowe: {{done}} z {{all}}, pominięte: {{skipped}}.",
     "saved": "Każdy ukończony krok jest zapisany",
     "continue": "Dalej",
-    "find_jobs": "Znajdź oferty",
     "continue_with": "Dalej z {{name}}",
     "number": "Krok {{number}} z {{all}}",
     "here": "Jesteś tutaj",
@@ -22,7 +21,8 @@
       "language": "Język i kraj",
       "model": "Model AI",
       "resume": "Twoje CV",
-      "wanted": "Czego szukasz"
+      "wanted": "Czego szukasz",
+      "chrome": "Google Chrome"
     },
     "failed": "Ten krok nie został ukończony",
     "needs_country": "Wybierz swój kraj, aby przejść dalej.",
@@ -37,7 +37,38 @@
     "save_or_leave": "„Zapisz” je zapisuje, a otwarcie innego kroku też.",
     "then_reads": "Po zapisaniu {{model}} czyta Twoje CV 1 raz, aby zaproponować stanowiska.",
     "skipped_model": "Pominięto · oferty nie dostają oceny",
-    "wanted_line": "Stanowiska, miejsca, wynagrodzenie i rodzaje pracy"
+    "wanted_line": "Stanowiska, miejsca, wynagrodzenie i rodzaje pracy",
+    "titles_one": "{{number}} stanowisko",
+    "titles_few": "{{number}} stanowiska",
+    "titles_many": "{{number}} stanowisk",
+    "titles_other": "{{number}} stanowiska",
+    "places_one": "{{number}} miejsce",
+    "places_few": "{{number}} miejsca",
+    "places_many": "{{number}} miejsc",
+    "places_other": "{{number}} miejsca",
+    "any_place": "każde miejsce",
+    "all_types": "wszystkie rodzaje pracy",
+    "chrome": {
+      "found": {
+        "macos": "Znaleziono na tym Macu · wersja {{version}}",
+        "windows": "Znaleziono na tym PC · wersja {{version}}",
+        "linux": "Znaleziono na tym komputerze · wersja {{version}}"
+      },
+      "at_start": "znaleziono przy starcie aplikacji",
+      "profile": "Chrome działa w tle na własnym profilu. Twoje okna, karty i logowania zostają bez zmian.",
+      "missing": {
+        "macos": "Na tym Macu nie ma Google Chrome.",
+        "windows": "Na tym PC nie ma Google Chrome.",
+        "linux": "Na tym komputerze nie ma Google Chrome."
+      },
+      "install": "Zainstaluj Chrome, a ten krok sam to sprawdzi. Inne przeglądarki jeszcze nie działają.",
+      "download": "Pobierz Chrome",
+      "check": "Sprawdź ponownie",
+      "waits": "Aplikowanie zacznie się, gdy aplikacja znajdzie Chrome.",
+      "without": "Na razie dalej bez Chrome",
+      "failed": "Google Chrome się nie uruchomił",
+      "reinstall": "Otwórz raz Chrome samodzielnie. Jeśli też się nie otworzy, zainstaluj go ponownie."
+    }
   },
   "discover": {
     "jobs": "Znalezione oferty",
