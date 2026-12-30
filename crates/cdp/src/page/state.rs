@@ -5,6 +5,7 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::watch;
 
+use super::Driver;
 use crate::client::{Client, Event, SessionId};
 use crate::commands::browser::DownloadWillBegin;
 use crate::commands::page::{
@@ -59,6 +60,7 @@ pub(super) struct PageState {
     pub asked: Vec<FrameId>,
     /// The app itself leaves the document, so a `beforeunload` dialog is accepted.
     pub leaving: bool,
+    pub driver: Driver,
     pub expected: Option<DialogAnswer>,
     pub dialogs: Vec<Dialog>,
     pub downloads: Vec<String>,

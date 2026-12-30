@@ -1,0 +1,197 @@
+use findsyoujobs_cdp::commands::input::MouseAction::{Move, Press, Release};
+use findsyoujobs_cdp::page::{Driver, Hand, Key, Page, PageError};
+use serde_json::{Value, json};
+
+use crate::rig::{Outcome, Rig, done, path, reads, refused, typed};
+use crate::site::fixture;
+use crate::waits::Failure;
+
+const HEARS: &str = "(() => {
+    const heard = [];
+    for (const name of ['keydown', 'keyup', 'mousemove', 'click']) {
+        addEventListener(name, (event) => {
+            const { type, isTrusted, shiftKey, buttons } = event;
+            heard.push({ type, isTrusted, shiftKey, buttons, on: event.target.id });
+        }, true);
+    }
+    globalThis.heard = heard;
+    globalThis.rolled = new Promise((rolled) => addEventListener('wheel', ({ deltaY }) => rolled(deltaY)));
+})()";
+
+/// What the page heard, of 1 kind of event.
+async fn heard(page: &Page, name: &str) -> Result<Vec<Value>, Failure> {
+    let read = format!("globalThis.heard.filter(({{ type }}) => type === '{name}')");
+    let heard = reads(page, &read).await?;
+    Ok(heard.as_array().cloned().unwrap_or_default())
+}
+
+async fn middle_of(page: &Page, id: &str) -> Result<(f64, f64), Failure> {
+    let read = format!(
+        "(() => {{ const box = document.getElementById('{id}').getBoundingClientRect();
+            return [box.left + box.width / 2, box.top + box.height / 2]; }})()"
+    );
+    Ok(serde_json::from_value(reads(page, &read).await?)?)
+}
+
+fn mouse(action: findsyoujobs_cdp::commands::input::MouseAction, (x, y): (f64, f64)) -> Hand {
+    Hand::Mouse {
+        action,
+        x,
+        y,
+        held: action != Move,
+        clicks: u8::from(action != Move),
+    }
+}
+
+fn key(down: bool, key: &str, code: &str, key_code: u8, text: Option<&str>) -> Hand {
+    Hand::Key {
+        down,
+        key: key.into(),
+        code: code.into(),
+        key_code,
+        text: text.map(str::to_owned),
+        shift: false,
+    }
+}
+
+#[tokio::test]
+async fn r9_5_take_control_stops_typing_at_the_next_key_and_refuses_what_comes_after() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    reads(&page, HEARS).await?;
+    let field = done(page.find("#editable")).await?;
+    let message: String = "a long letter ".chars().cycle().take(600).collect();
+    let typing = tokio::spawn({
+        let (page, field, message) = (page.clone(), field.clone(), message.clone());
+        async move { page.type_text(&field, &typed(&message)).await }
+    });
+    let begun = "() => (document.getElementById('editable').innerText.length > 20 &&
+        document.getElementById('editable').innerText.startsWith('a long')) || null";
+    done(page.wait_until::<bool>(begun)).await?;
+    done(page.take_control()).await?;
+    assert_eq!(page.driver(), Driver::Candidate);
+    let (down, up) = (heard(&page, "keydown").await?, heard(&page, "keyup").await?);
+    assert_eq!(down.len(), up.len(), "a key stayed down");
+    assert_eq!(typing.await?, Err(PageError::TakenOver));
+    let held = reads(&page, "document.getElementById('editable').textContent").await?;
+    let held = held.as_str().ok_or("no text")?.replace('\u{a0}', " ");
+    assert!(message.starts_with(&held) && held.len() < 600, "{held}");
+    assert_eq!(heard(&page, "keydown").await?.len(), down.len());
+
+    let switch = done(page.find("#switch")).await?;
+    let file = done(page.find("#one-file")).await?;
+    let select = done(page.find("#numbers")).await?;
+    let files = [fixture("fields.html")];
+    for refusal in [
+        refused(page.click(&switch, &path())).await?,
+        refused(page.press(&field, Key::Escape)).await?,
+        refused(page.type_text(&field, &typed("more"))).await?,
+        refused(page.set_checked(&switch, true, &path())).await?,
+        refused(page.select_option(&select, "7")).await?,
+        refused(page.upload(&file, &files)).await?,
+        refused(page.drop_file(&field, &files, &path())).await?,
+    ] {
+        assert_eq!(refusal, PageError::TakenOver);
+        assert_eq!(refusal.to_string(), "taken_over");
+    }
+    let untouched = "[document.getElementById('numbers').value, document.getElementById('one-file').files.length]";
+    assert_eq!(reads(&page, untouched).await?, json!(["5", 0]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r9_5_the_candidate_drives_only_between_take_control_and_hand_back() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    reads(&page, HEARS).await?;
+    let on_switch = middle_of(&page, "switch").await?;
+    let early = refused(page.forward(&mouse(Press, on_switch))).await?;
+    assert_eq!(early.to_string(), "not_in_control");
+
+    done(page.take_control()).await?;
+    for hand in [
+        mouse(Move, on_switch),
+        mouse(Press, on_switch),
+        mouse(Release, on_switch),
+    ] {
+        done(page.forward(&hand)).await?;
+    }
+    let clicks = heard(&page, "click").await?;
+    assert_eq!(clicks.len(), 1);
+    assert_eq!(
+        (&clicks[0]["on"], &clicks[0]["isTrusted"]),
+        (&json!("switch"), &json!(true))
+    );
+
+    let on_text = middle_of(&page, "editable").await?;
+    done(page.forward(&mouse(Press, on_text))).await?;
+    let aside = Hand::Mouse {
+        action: Move,
+        x: on_text.0 + 40.0,
+        y: on_text.1,
+        held: true,
+        clicks: 0,
+    };
+    done(page.forward(&aside)).await?;
+    let drag = heard(&page, "mousemove").await?.pop();
+    assert_eq!(drag.map(|drag| drag["buttons"].clone()), Some(json!(1)));
+    done(page.forward(&mouse(Release, on_text))).await?;
+    done(page.forward(&key(true, "z", "KeyZ", 90, Some("z")))).await?;
+    done(page.forward(&key(false, "z", "KeyZ", 90, None))).await?;
+    let tab = |down| Hand::Key {
+        down,
+        key: "Tab".into(),
+        code: "Tab".into(),
+        key_code: 9,
+        text: None,
+        shift: true,
+    };
+    done(page.forward(&tab(true))).await?;
+    done(page.forward(&tab(false))).await?;
+    assert_eq!(heard(&page, "keydown").await?[1]["shiftKey"], json!(true));
+    let wheel = Hand::Wheel {
+        x: on_text.0,
+        y: on_text.1,
+        across: 0.0,
+        down: 120.0,
+    };
+    done(page.forward(&wheel)).await?;
+    assert_eq!(reads(&page, "globalThis.rolled").await?, json!(120));
+
+    done(page.hand_back()).await?;
+    assert_eq!(page.driver(), Driver::HandedBack);
+    let late = refused(page.forward(&mouse(Move, on_switch))).await?;
+    assert_eq!(late, PageError::NotInControl);
+    let field = done(page.find("#editable")).await?;
+    let unread = refused(page.press(&field, Key::Escape)).await?;
+    assert_eq!(unread, PageError::TakenOver, "the run read nothing anew");
+    done(page.handed_back()).await?;
+    assert_eq!(page.driver(), Driver::App);
+    let held = reads(&page, "document.getElementById('editable').innerText").await?;
+    assert!(held.as_str().is_some_and(|held| held.contains('z')));
+    done(page.press(&field, Key::Escape)).await
+}
+
+#[tokio::test]
+async fn r9_5_a_run_hears_that_the_candidate_took_the_page_and_gave_it_back() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.blank().await?;
+    let run = tokio::spawn({
+        let page = page.clone();
+        async move {
+            page.taken().await?;
+            page.handed_back().await
+        }
+    });
+    done(page.hand_back()).await?;
+    assert_eq!(page.driver(), Driver::App, "nobody had taken it");
+    done(page.take_control()).await?;
+    assert!(!run.is_finished());
+    done(page.hand_back()).await?;
+    done(async { run.await.unwrap_or(Err(PageError::TakenOver)) }).await?;
+    let gone = page.clone();
+    done(page.close()).await?;
+    let gone = refused(gone.take_control()).await?;
+    assert_eq!(gone.code(), "window_closed");
+    Ok(())
+}
