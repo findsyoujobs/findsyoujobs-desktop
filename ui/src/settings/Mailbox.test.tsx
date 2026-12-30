@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel } from "../api/types";
 import { violations } from "../tests/axe";
 import { mail } from "../tests/fake-mail";
-import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } from "../tests/fakes";
 import { payers, pays } from "../tests/payers";
 import { application } from "../tests/tracker";
 
@@ -37,7 +37,9 @@ function asked(core: FakeCore, name: string): unknown[] {
   return core.sent.filter((call) => call.name === name).map(({ input }) => input);
 }
 
+/** Opens the form for a mailbox of another provider, and fills it in. */
 async function connect(user: UserEvent): Promise<void> {
+  await press(user, "Other mailbox");
   await user.type(await screen.findByLabelText("Email address"), "asha@example.com");
   await user.type(screen.getByLabelText("IMAP server"), "imap.example.com");
   await user.type(screen.getByLabelText("App password"), password);
@@ -58,7 +60,7 @@ test("the launch and General ask nothing about the mailbox", async () => {
   expect(core.sent.filter(({ name }) => name.startsWith("mail."))).toEqual([]);
 });
 
-test("R10.2: before the user agrees, the screen says what the app reads, keeps and sends, and no form asks for a password", async () => {
+test("R10.2: until a mailbox is connected, the screen says what the app reads, keeps and sends, and only the press that connects one agrees to it", async () => {
   const { core, user } = await launch();
   await screen.findByRole("heading", { name: "Let the app read your job mail" });
   expect(screen.getAllByRole("term").map(({ textContent }) => textContent)).toEqual([
@@ -68,16 +70,21 @@ test("R10.2: before the user agrees, the screen says what the app reads, keeps a
     "How to stop it",
     "Which mailbox",
   ]);
-  expect(screen.queryByLabelText("App password")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Let the app read my mail" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
   expect(await violations()).toEqual([]);
-  await press(user, "Let the app read my mail");
-  expect(await screen.findByLabelText("App password")).toBeTruthy();
+  await press(user, "Other mailbox");
+  expect(await violations()).toEqual([]);
+  expect(asked(core, "mail.enable")).toEqual([]);
+  await press(user, "Use Google or Microsoft instead");
+  await connect(user);
+  await screen.findByText("Waiting for your pick");
   expect(asked(core, "mail.enable")).toHaveLength(1);
+  expect(screen.queryByRole("heading", { name: "Let the app read your job mail" })).toBeNull();
 });
 
 test("a connected mailbox waits until the user picks what the app may read", async () => {
   const { core, user } = await launch();
-  await press(user, "Let the app read my mail");
   await connect(user);
   await screen.findByText("Waiting for your pick");
   expect(asked(core, "mail.connect")).toEqual([{ address: "asha@example.com", host: "imap.example.com", port: 993, password }]);
@@ -94,7 +101,6 @@ test("a server that refuses the password keeps the form and what the user typed,
   const core = fakeCore();
   core.refusals.set("mail.connect", { code: "mail_refused", detail: "asha@example.com" });
   const { user } = await launch(core);
-  await press(user, "Let the app read my mail");
   await connect(user);
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("The mail server refused the address or the app password.");
@@ -185,13 +191,14 @@ test("R10.13: AI sorts unclear mail only once the user turns that on", async () 
   expect(asked(core, "mail.settings.set")).toEqual([{ uses_model: true }]);
 });
 
-test("Turn off brings back the consent, and Disconnect forgets the mailbox and its mails", async () => {
+test("Turn off brings back the consent, and Sign out forgets the mailbox and its mails", async () => {
   const { core, user } = await launch(connected({}, [mail()]));
   await press(user, "Turn off");
   await screen.findByRole("heading", { name: "Let the app read your job mail" });
   await press(user, "Let the app read my mail");
-  await press(user, "Disconnect");
-  await screen.findByLabelText("App password");
+  await press(user, "Sign out");
+  await screen.findByRole("button", { name: "Sign in with Google" });
+  expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
   expect(screen.queryByText("Your application to Tideline")).toBeNull();
   expect(asked(core, "mail.disconnect")).toHaveLength(1);
 });
@@ -200,7 +207,7 @@ test("a change the core refuses says so, and the settings stay as they were", as
   const core = connected();
   core.refusals.set("mail.disconnect", { code: "keychain_unavailable", detail: "locked" });
   const { user } = await launch(core);
-  await press(user, "Disconnect");
+  await press(user, "Sign out");
   expect((await screen.findByRole("alert")).textContent).toContain("keychain_unavailable");
   expect(screen.getByText("asha@example.com")).toBeTruthy();
 });
@@ -215,15 +222,124 @@ test("settings that do not open say why, and Try again opens them", async () => 
   expect(await screen.findByText("asha@example.com")).toBeTruthy();
 });
 
-test("the help for an app password opens in the browser", async () => {
-  const url = "https://support.google.com/accounts/answer/185833";
+test.each([
+  ["", "https://www.google.com/search?q=IMAP%20app%20password"],
+  ["asha@gmail.com", "https://support.google.com/accounts/answer/185833"],
+  ["asha@fastmail.com", "https://www.fastmail.help/hc/en-us/articles/360058752854"],
+  ["asha@example.com", "https://www.google.com/search?q=example.com%20IMAP%20app%20password"],
+])("the help for an app password of \"%s\" opens in the browser", async (address, url) => {
   const core = fakeCore();
   core.answers.set("app.open_external", { url });
   const { user } = await launch(core);
-  await press(user, "Let the app read my mail");
-  await press(user, "How to make one for Gmail");
+  await press(user, "Other mailbox");
+  if (address !== "") await user.type(screen.getByLabelText("Email address"), address);
+  const own = screen.queryByRole("button", { name: "Use an app password instead" });
+  if (own) await user.click(own);
+  await press(user, "How to make one");
   expect(asked(core, "app.open_external")).toEqual([{ url }]);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+const goodbye = "You can close this tab and go back to Finds you jobs.";
+const waiting = { name: "Waiting for Google" };
+
+test("R10.4: the user signs in with Google in their own browser, and the app waits for them", async () => {
+  const core = fakeCore();
+  const yes = hold(core, "mail.sign_in");
+  const { user } = await launch(core);
+  await press(user, "Sign in with Google");
+  const title = await screen.findByRole("heading", waiting);
+  expect(document.activeElement).toBe(title);
+  expect(screen.queryByRole("button", { name: "Sign in with Google" })).toBeNull();
+  expect(await violations()).toEqual([]);
+  yes();
+  await screen.findByText("asha.jobs@gmail.com");
+  expect(asked(core, "mail.sign_in")).toEqual([{ provider: "google", goodbye }]);
+  expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
+  expect(screen.queryByRole("heading", waiting)).toBeNull();
+});
+
+test("a news of the core during the wait does not hide the mailbox that the user then signs in to", async () => {
+  const core = fakeCore();
+  const yes = hold(core, "mail.sign_in");
+  const { user } = await launch(core);
+  await press(user, "Sign in with Google");
+  await screen.findByRole("heading", waiting);
+  await emit(eventChannel, core.mail.end([]));
+  yes();
+  expect(await screen.findByText("asha.jobs@gmail.com")).toBeTruthy();
+});
+
+test("Cancel ends the wait for Google with no error, and the address the user typed stays", async () => {
+  const core = fakeCore();
+  const end = hold(core, "mail.sign_in");
+  core.refusals.set("mail.sign_in", { code: "cancelled", detail: "the sign-in was cancelled" });
+  const { user } = await launch(core);
+  await press(user, "Other mailbox");
+  await user.type(screen.getByLabelText("Email address"), "asha@gmail.com");
+  await press(user, "Sign in with Google");
+  await screen.findByRole("heading", waiting);
+  await press(user, "Cancel");
+  await waitFor(() => expect(asked(core, "mail.cancel_sign_in")).toHaveLength(1));
+  end();
+  expect((await screen.findByLabelText<HTMLInputElement>("Email address")).value).toBe("asha@gmail.com");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(core.reported).toEqual([]);
+});
+
+test.each([
+  ["Sign in with Google", "mail_denied", "You did not let the app read your mail, so no mailbox is connected."],
+  ["Sign in with Microsoft", "mail_unregistered", "This version of the app can't sign in with this provider yet."],
+])("%s that ends in %s says why, and every way stays open", async (name, code, words) => {
+  const core = fakeCore();
+  if (code === "mail_denied") core.refusals.set("mail.sign_in", { code, detail: "access_denied" });
+  const { user } = await launch(core);
+  await press(user, name);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("The mailbox did not connect");
+  expect(alert.textContent).toContain(words);
+  expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeTruthy();
+  await press(user, "Other mailbox");
+  expect(screen.getByLabelText("App password")).toBeTruthy();
+  await press(user, "Use Google or Microsoft instead");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test.each([
+  ["asha@gmail.com", "Google", "google"],
+  [" Asha@GoogleMail.com ", "Google", "google"],
+  ["asha@outlook.com", "Microsoft", "microsoft"],
+  ["asha@hotmail.co.uk", "Microsoft", "microsoft"],
+])("the address %s that the user types goes to the sign-in at %s", async (address, name, provider) => {
+  const { core, user } = await launch();
+  await press(user, "Other mailbox");
+  await user.type(screen.getByLabelText("Email address"), address);
+  expect(screen.getByText(`This address is at ${name}. Sign in there, and you need no app password.`)).toBeTruthy();
+  expect(screen.queryByLabelText("App password")).toBeNull();
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(asked(core, "mail.sign_in")).toEqual([{ provider, address: address.trim(), goodbye }]));
+});
+
+test("a Gmail user who wants an app password gets the form, with Gmail's server in it", async () => {
+  const { core, user } = await launch();
+  await press(user, "Other mailbox");
+  await user.type(screen.getByLabelText("Email address"), "asha@gmail.com");
+  await press(user, "Use an app password instead");
+  expect(screen.getByLabelText<HTMLInputElement>("IMAP server").value).toBe("imap.gmail.com");
+  await user.type(screen.getByLabelText("App password"), password);
+  await press(user, "Connect and check");
+  await screen.findByText("Waiting for your pick");
+  expect(asked(core, "mail.connect")).toEqual([{ address: "asha@gmail.com", host: "imap.gmail.com", port: 993, password }]);
+});
+
+test("a Google that signed the app out says so, and the sign-in names the same mailbox", async () => {
+  const google = { provider: "google", address: "asha@gmail.com", host: null, port: null } as const;
+  const { core, user } = await launch(connected({ ...google, error_code: "mail_refused" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Google signed the app out.");
+  await press(user, "Sign in with Google");
+  await screen.findByText("Working");
+  expect(asked(core, "mail.sign_in")).toEqual([{ provider: "google", address: "asha@gmail.com", goodbye }]);
+  expect(screen.queryByRole("button", { name: "Sign in with Google" })).toBeNull();
 });
 
 test("the mailbox asks again who pays each time it opens, because a plan can be used up since the start", async () => {
