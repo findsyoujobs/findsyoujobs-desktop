@@ -982,6 +982,7 @@ mod tests {
                 "Santa Clara, Cuba",
                 "Santa Clara | Villa Clara Province | Cuba",
             ),
+            ("Bellevue", "Bellevue | Washington | United States"),
             ("Washington", " | Washington | United States"),
             ("Home Based - APAC", ""),
             ("Remote", ""),
