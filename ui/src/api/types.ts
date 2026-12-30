@@ -694,18 +694,25 @@ export type Work =
 /**
  * A message from the core to the UI, tagged by `type`.
  */
-export type Event = {
-  error_code: ErrorCode | null;
-  id: string;
-  kind: string;
-  progress: number | null;
-  progress_note: string | null;
-  state: OperationState;
-  /**
-   * An operation is in a new state, or its run reports how far it is, from 0 to 1.
-   */
-  type: "operation.changed";
-};
+export type Event =
+  | {
+      error_code: ErrorCode | null;
+      id: string;
+      kind: string;
+      progress: number | null;
+      progress_note: string | null;
+      state: OperationState;
+      /**
+       * An operation is in a new state, or its run reports how far it is, from 0 to 1.
+       */
+      type: "operation.changed";
+    }
+  | {
+      /**
+       * The app looked for Google Chrome by itself, and `browser.status` has a new answer.
+       */
+      type: "browser.status_changed";
+    };
 
 /**
  * What the UI and the core send each other. crates/schema writes it from the core's types.
@@ -779,6 +786,10 @@ export interface Contract {
     "apply.start": {
       input: ApplicationInput;
       output: ApplicationForm;
+    };
+    "browser.status": {
+      input: NoInput;
+      output: BrowserStatus;
     };
     "countries.list": {
       input: NoInput;
@@ -1439,6 +1450,32 @@ export interface Settle {
    * Whether the employer has the application.
    */
   sent: boolean;
+}
+/**
+ * The output of `browser.status`.
+ */
+export interface BrowserStatus {
+  /**
+   * `null` when Google Chrome is at none of the places its installer uses.
+   */
+  chrome: InstalledChrome | null;
+}
+/**
+ * A Google Chrome that started and answered.
+ */
+export interface InstalledChrome {
+  /**
+   * Whether it was there when the app started.
+   */
+  found_at_start: boolean;
+  /**
+   * The app on macOS, and the program on any other operating system.
+   */
+  path: string;
+  /**
+   * Its full version, such as `143.0.7499.110`.
+   */
+  version: string;
 }
 /**
  * The output of `countries.list`.
@@ -3095,6 +3132,13 @@ export function readBilling(value: unknown, at: string, fail: Fail): Billing {
   return readOneOf(value, at, fail, ["per_call", "plan", "free"]);
 }
 
+export function readBrowserStatus(value: unknown, at: string, fail: Fail): BrowserStatus {
+  const fields = readFields(value, at, fail, ["chrome"]);
+  return {
+    "chrome": (fields["chrome"] === null ? null : readInstalledChrome(fields["chrome"], child(at, "chrome"), fail)),
+  };
+}
+
 export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
 }
@@ -3240,8 +3284,14 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
       "type": "operation.changed",
     };
     }
+    case "browser.status_changed": {
+  const fields = readFields(value, at, fail, ["type"]);
+    return {
+      "type": "browser.status_changed",
+    };
+    }
     default:
-      return fail(child(at, "type"), "one of \"operation.changed\"");
+      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\"");
   }
 }
 
@@ -3432,6 +3482,15 @@ export function readImportedResume(value: unknown, at: string, fail: Fail): Impo
     "format": readResumeFormat(fields["format"], child(at, "format"), fail),
     "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
     "warnings": readList(fields["warnings"], child(at, "warnings"), fail, (item, at) => readResumeWarning(item, at, fail)),
+  };
+}
+
+export function readInstalledChrome(value: unknown, at: string, fail: Fail): InstalledChrome {
+  const fields = readFields(value, at, fail, ["found_at_start", "path", "version"]);
+  return {
+    "found_at_start": readBoolean(fields["found_at_start"], child(at, "found_at_start"), fail),
+    "path": readString(fields["path"], child(at, "path"), fail),
+    "version": readString(fields["version"], child(at, "version"), fail),
   };
 }
 
@@ -4401,6 +4460,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),
+  "browser.status": (value, fail) => readBrowserStatus(value, "", fail),
   "countries.list": (value, fail) => readCountries(value, "", fail),
   "documents.export_pdf": (value, fail) => readExportedFile(value, "", fail),
   "documents.generate": (value, fail) => readApplicationResume(value, "", fail),

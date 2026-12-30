@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type LastScan, type Operation, type ResumeState, type Scoring } from "../api/types";
+import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type LastScan, type Operation, type OperationState, type ResumeState, type Scoring } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { violations } from "../tests/axe";
 import { payers, pays } from "../tests/payers";
@@ -156,7 +156,7 @@ async function launch(core: FakeCore = full(), width = 1280) {
   return { core, user: userEvent.setup() };
 }
 
-function moved(state: Event["state"], kind = "scan"): Promise<void> {
+function moved(state: OperationState, kind = "scan"): Promise<void> {
   const event: Event = { type: "operation.changed", id: "scan-1", kind, state, progress: null, progress_note: null, error_code: null };
   return emit(eventChannel, event);
 }
