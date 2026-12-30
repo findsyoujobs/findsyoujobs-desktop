@@ -374,7 +374,7 @@ impl Index {
     }
 
     /// The places of a list. The region after a name is around it, so "Plymouth, MI" names no city in England. After the
-    /// first place a code with 2 meanings is none, so "US, CA, MX" does not name California.
+    /// first place a code with 2 meanings is none, so "US, MX, CA" does not name California.
     fn listed(&self, names: &[Name]) -> Vec<Spot> {
         let is_area = |spot: &Spot| matches!(spot, Spot::Area(_));
         let holds = |outer: &Name, spot: &Spot| {
@@ -913,7 +913,7 @@ mod tests {
                 "Crystal City, Virginia, USA; Santa Clara, California, USA",
                 " | Virginia | United States",
             ),
-            ("US, CA, MX", " |  | United States"),
+            ("US, MX, CA", " |  | United States"),
             (
                 "San Francisco Bay Area; New York Metropolitan Area",
                 " | California | United States",
