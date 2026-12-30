@@ -67,8 +67,8 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 [`0017_mail.sql`](../../crates/store/migrations/0017_mail.sql) holds them:
 
 - `mail_account` has 1 row at most: the mailbox, what the app may read, and how the last check ended. The password is in the keychain, under `mail/imap`.
-- `mail_folders` holds the cursor of each folder: its UIDVALIDITY and its last UID.
-- `mails` holds 1 row per mail that the app kept. It has no column for a text.
+- `mail_folders` holds the cursor of each folder: how far the app read it, in the provider's own words. For IMAP it is the UIDVALIDITY and the last UID, such as `7:12`. [`0032_mail_cursors.sql`](../../crates/store/migrations/0032_mail_cursors.sql) made it 1 text, because Gmail and Microsoft Graph name a place in a mailbox by a text.
+- `mails` holds 1 row per mail that the app kept, with the provider's id for it. It has no column for a text.
 - `mail_applications` ties a mail to each application it may be about, with the rule that found it. A mail tied to 2 applications moves neither. `seen_at` takes the mark off the card.
 - `application_events.mail_id` names the mail behind a move. A unique index on it lets 1 mail move an application 1 time only.
 - `settings` gains `mail_agreed_at`, `mail_is_on` and `mail_uses_model`.
