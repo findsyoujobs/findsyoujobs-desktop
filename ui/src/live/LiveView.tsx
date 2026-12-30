@@ -128,7 +128,7 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
           {!isShown && !isOver && <Skeleton />}
           {isOver && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
-              <Casey width={96} />
+              <Casey width={96} isCalm />
               {isIdle && <p className="text-[15px] font-bold">{t("live.none")}</p>}
               <button type="button" onClick={queue} className="h-9 rounded-[9px] bg-acc px-[15px] text-[13px] font-bold text-white">{t("live.queue")}</button>
             </div>

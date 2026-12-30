@@ -154,6 +154,7 @@ test("when the run ends, the view says how, and leads back to the application", 
   expect(screen.getByRole("heading", { name: "Live application" })).toBeTruthy();
   expect(screen.getByText("Nothing is being filled right now.")).toBeTruthy();
   expect(within(theFrame()).getByText("No form is open.")).toBeTruthy();
+  expect(theFrame().querySelector("svg")?.getAttribute("viewBox")).toBe("0 4 158 138");
   expect(screen.queryByText("Watching")).toBeNull();
   expect(screen.queryByText(/frames a second/)).toBeNull();
   expect(theFrame().getAttribute("aria-busy")).toBe("false");
