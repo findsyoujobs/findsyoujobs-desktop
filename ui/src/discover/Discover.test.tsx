@@ -1298,9 +1298,9 @@ test("after a run that a quit cut short, the list says how many are left and why
 });
 
 const eachIs = "Each job is 1 call to your AI model.";
-const stopsAt = (total: string): string => `If a call fails, the app can try it again. Once the calls cost ${total} together, the app starts no more. A call that still runs then can take the total above that.`;
+const stopsAt = (total: string): string => `The app can repeat a failed call. After ${total} in all, it starts no more. A running call can end above that.`;
 const over = (limit: string, number: number, total: number): string => ` This can go over your spend limit of ${limit}. Calls that the limit lets through at this price: ${number} of ${total.toLocaleString("en")}.`;
-const price = async (): Promise<string | null> => (await screen.findByText(new RegExp(`^${eachIs} (If a|Each|The)`))).textContent;
+const price = async (): Promise<string | null> => (await screen.findByText(new RegExp(`^${eachIs} (Each|The)`))).textContent;
 const spends = (core: FakeCore, today: number, month = today): void => {
   const period = { unpriced: 0, resets_at: now };
   core.usage.show({ day: { ...period, spend_usd: today }, month: { ...period, spend_usd: month } } satisfies Partial<Record<keyof UsageSummary, unknown>>);
@@ -1421,7 +1421,7 @@ test("the number of jobs and the price follow the filters, and the press names t
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name }));
     await user.click(press("Done"));
     expect(await screen.findByText(`Jobs to score: ${jobs}`)).toBeTruthy();
-    expect(screen.getByText(new RegExp(`Once the calls cost \\${total} together, the app starts no more\\.`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`After \\${total} in all, it starts no more\\.`))).toBeTruthy();
   }
   await user.click(press("Score now"));
   await vi.waitFor(() => expect(sent(core, "scoring.run")).toHaveLength(1));

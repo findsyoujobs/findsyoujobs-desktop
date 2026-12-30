@@ -629,7 +629,7 @@
       "unknown": "Met een abonnement kost een aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan {{cost}}."
     },
     "all_cost": {
-      "per_call": "Als een aanroep mislukt, kan de app die opnieuw proberen. Zodra de aanroepen samen {{total}} kosten, start de app er geen meer. Een aanroep die dan nog loopt, kan het totaal daarboven brengen.",
+      "per_call": "De app kan een mislukte aanroep herhalen. Vanaf {{total}} in totaal start hij er geen meer. Een lopende aanroep kan daarboven eindigen.",
       "over": "Dit kan over je uitgavenlimiet van {{limit}} gaan. Aanroepen die de limiet bij deze prijs doorlaat: {{number}} van {{total}}."
     },
     "open_keys": "Sleutels van {{name}} openen",

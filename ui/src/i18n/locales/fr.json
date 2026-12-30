@@ -631,7 +631,7 @@
       "unknown": "Avec un forfait, un appel ne coûte un supplément que si le forfait est épuisé. Si vous payez chaque appel, il coûte probablement moins de {{cost}}."
     },
     "all_cost": {
-      "per_call": "Si un appel échoue, l'app peut le refaire. Dès que les appels coûtent {{total}} ensemble, l'app n'en lance plus. Un appel encore en cours peut porter le total au-dessus de ce montant.",
+      "per_call": "L'app peut refaire un appel échoué. À partir de {{total}} au total, elle n'en lance plus. Un appel en cours peut finir au-dessus.",
       "over": "Cela peut dépasser votre limite de dépenses de {{limit}}. Appels que la limite laisse passer à ce prix : {{number}} sur {{total}}."
     },
     "open_keys": "Ouvrir les clés {{name}}",

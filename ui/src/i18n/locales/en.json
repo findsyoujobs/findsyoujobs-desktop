@@ -629,7 +629,7 @@
       "unknown": "On a plan, a call costs extra only if the plan is used up. If you pay for each call, it likely costs less than {{cost}}."
     },
     "all_cost": {
-      "per_call": "If a call fails, the app can try it again. Once the calls cost {{total}} together, the app starts no more. A call that still runs then can take the total above that.",
+      "per_call": "The app can repeat a failed call. After {{total}} in all, it starts no more. A running call can end above that.",
       "over": "This can go over your spend limit of {{limit}}. Calls that the limit lets through at this price: {{number}} of {{total}}."
     },
     "open_keys": "Open {{name}} keys",
