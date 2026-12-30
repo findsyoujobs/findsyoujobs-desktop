@@ -38,10 +38,9 @@ const CHECKED: &str = "UPDATE mail_account SET error_code = ?2,
 const FORGET_ACCOUNT: &str = "DELETE FROM mail_account";
 const FORGET_FOLDERS: &str = "DELETE FROM mail_folders";
 const FORGET_MAILS: &str = "DELETE FROM mails";
-const FOLDER: &str = "SELECT uid_validity, last_uid FROM mail_folders WHERE name = ?1";
-const READ_UP_TO: &str =
-    "INSERT INTO mail_folders (name, uid_validity, last_uid) VALUES (?1, ?2, ?3)
-    ON CONFLICT (name) DO UPDATE SET uid_validity = ?2, last_uid = ?3";
+const FOLDER: &str = "SELECT cursor FROM mail_folders WHERE name = ?1";
+const READ_UP_TO: &str = "INSERT INTO mail_folders (name, cursor) VALUES (?1, ?2)
+    ON CONFLICT (name) DO UPDATE SET cursor = ?2";
 const TRACKED: &str = "SELECT a.id, job.company, job.title, job.location_text, job.canonical_url,
       (SELECT json_group_array(json_array(m.sender, m.sender_name)) FROM mail_applications AS t
         JOIN mails AS m ON m.id = t.mail_id WHERE t.application_id = a.id AND t.rule = 'user')
@@ -49,16 +48,15 @@ const TRACKED: &str = "SELECT a.id, job.company, job.title, job.location_text, j
     WHERE a.removed_at IS NULL
       AND (?1 >= (SELECT min(created_at) FROM application_events WHERE application_id = a.id)
         OR ?1 >= a.applied_at)";
-const HAS: &str =
-    "SELECT EXISTS (SELECT 1 FROM mails WHERE folder = ?1 AND uid_validity = ?2 AND uid = ?3)
-    OR EXISTS (SELECT 1 FROM mails WHERE message_id = ?4 AND sender = ?5 AND subject = ?6)
-    OR (?4 IS NULL AND EXISTS (SELECT 1 FROM mails
-      WHERE received_at = ?7 AND message_id IS NULL AND sender = ?5 AND subject = ?6))";
+const HAS: &str = "SELECT EXISTS (SELECT 1 FROM mails WHERE folder = ?1 AND server_id = ?2)
+    OR EXISTS (SELECT 1 FROM mails WHERE message_id = ?3 AND sender = ?4 AND subject = ?5)
+    OR (?3 IS NULL AND EXISTS (SELECT 1 FROM mails
+      WHERE received_at = ?6 AND message_id IS NULL AND sender = ?4 AND subject = ?5))";
 const INSERT: &str = "INSERT INTO mails
-    (id, message_id, folder, uid_validity, uid, sender, sender_name, subject, received_at, kind,
+    (id, message_id, folder, server_id, sender, sender_name, subject, received_at, kind,
      sorted_by, code, link, due_on)
-    VALUES (:id, :message_id, :folder, :uid_validity, :uid, :sender, :sender_name, :subject,
-     :received_at, :kind, 'rule', :code, :link, :due_on)";
+    VALUES (:id, :message_id, :folder, :server_id, :sender, :sender_name, :subject, :received_at,
+     :kind, 'rule', :code, :link, :due_on)";
 const TIE: &str = "INSERT INTO mail_applications (mail_id, application_id, rule, seen_at)
     VALUES (?1, ?2, ?3, ?4)";
 const UNTIE: &str = "DELETE FROM mail_applications WHERE mail_id = ?1";
@@ -85,7 +83,7 @@ const VERIFICATION: &str = "SELECT m.id, m.code, m.link FROM mails AS m
 macro_rules! mails {
     () => {
         "SELECT m.id, m.sender, m.sender_name, m.subject, m.received_at, m.kind, m.sorted_by, m.code,
-            m.link, m.due_on, m.used_at, m.folder, m.uid_validity, m.uid,
+            m.link, m.due_on, m.used_at, m.folder, m.server_id,
             (SELECT to_stage FROM application_events WHERE mail_id = m.id) AS moved_to
         FROM mails AS m"
     };
@@ -370,25 +368,15 @@ pub fn next_look(now: i64) -> DueAt {
     DueAt::after(now, LOOK_EVERY)
 }
 
-/// How far the app read a folder.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Cursor {
-    pub uid_validity: u32,
-    pub last_uid: u32,
+/// How far the app read a folder, in the words of its provider.
+pub fn cursor(db: &Connection, folder: &str) -> Result<Option<String>, StoreError> {
+    Ok(db
+        .query_row(FOLDER, [folder], |row| row.get(0))
+        .optional()?)
 }
 
-pub fn cursor(db: &Connection, folder: &str) -> Result<Option<Cursor>, StoreError> {
-    let cursor = db.query_row(FOLDER, [folder], |row| {
-        Ok(Cursor {
-            uid_validity: row.get(0)?,
-            last_uid: row.get(1)?,
-        })
-    });
-    Ok(cursor.optional()?)
-}
-
-pub fn read_up_to(db: &Connection, folder: &str, cursor: Cursor) -> Result<(), StoreError> {
-    db.execute(READ_UP_TO, (folder, cursor.uid_validity, cursor.last_uid))?;
+pub fn read_up_to(db: &Connection, folder: &str, cursor: &str) -> Result<(), StoreError> {
+    db.execute(READ_UP_TO, (folder, cursor))?;
     Ok(())
 }
 
@@ -430,8 +418,8 @@ pub struct New {
     pub id: String,
     pub message_id: Option<String>,
     pub folder: String,
-    pub uid_validity: u32,
-    pub uid: u32,
+    /// What the provider calls it.
+    pub server_id: String,
     pub sender: String,
     pub sender_name: String,
     pub subject: String,
@@ -446,20 +434,14 @@ pub struct New {
     pub is_sure: bool,
 }
 
-/// Keeps a mail, moves its application, and marks the folder as read up to it: all of it or nothing.
+/// Keeps a mail and moves its application: both or nothing.
 /// Returns whether the mail is new to the app, which may have it from another folder.
 pub fn take(db: &Connection, new: &New, now: i64) -> Result<bool, StoreError> {
-    let cursor = Cursor {
-        uid_validity: new.uid_validity,
-        last_uid: new.uid,
-    };
-    read_up_to(db, &new.folder, cursor)?;
     let is_kept: bool = db.query_row(
         HAS,
         (
             &new.folder,
-            new.uid_validity,
-            new.uid,
+            &new.server_id,
             &new.message_id,
             &new.sender,
             &new.subject,
@@ -477,8 +459,7 @@ pub fn take(db: &Connection, new: &New, now: i64) -> Result<bool, StoreError> {
             ":id": id,
             ":message_id": new.message_id,
             ":folder": new.folder,
-            ":uid_validity": new.uid_validity,
-            ":uid": new.uid,
+            ":server_id": new.server_id,
             ":sender": new.sender,
             ":sender_name": new.sender_name,
             ":subject": new.subject,
@@ -629,8 +610,7 @@ pub struct Mail {
     pub due_on: Option<String>,
     pub used_at: Option<i64>,
     pub folder: String,
-    pub uid_validity: u32,
-    pub uid: u32,
+    pub server_id: String,
     pub moved_to: Option<Stage>,
     pub beside: Vec<Beside>,
 }
@@ -688,8 +668,7 @@ fn mail(row: &Row<'_>) -> rusqlite::Result<Mail> {
         due_on: row.get("due_on")?,
         used_at: row.get("used_at")?,
         folder: row.get("folder")?,
-        uid_validity: row.get("uid_validity")?,
-        uid: row.get("uid")?,
+        server_id: row.get("server_id")?,
         moved_to: row.get("moved_to")?,
         beside: Vec::new(),
     })

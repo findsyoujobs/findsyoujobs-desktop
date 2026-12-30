@@ -1,8 +1,9 @@
-use findsyoujobs_mail::imap::{Holds, Listed, Mailbox};
+use findsyoujobs_mail::imap::Mailbox;
+use findsyoujobs_mail::mailbox::{Holds, Listed};
 use findsyoujobs_mail::message::{Headers, Mail};
 use findsyoujobs_mail::place::{self, Tracked, is_from_employer};
 use findsyoujobs_mail::sort::{self, is_about_applying};
-use findsyoujobs_store::mail::{self as rows, Account, Cursor, Kind, New, Reads, Rule};
+use findsyoujobs_store::mail::{self as rows, Account, Kind, New, Reads, Rule};
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, StoreError, new_id};
 use serde_json::json;
@@ -15,8 +16,6 @@ use crate::runner::kinds::OpCtx;
 
 /// The first check reads the mail of this many milliseconds.
 const FIRST_READ: i64 = 30 * 24 * 60 * 60 * 1_000;
-/// How many headers the app asks for at once.
-const AT_ONCE: usize = 200;
 
 /// Reads the mail that came since the last check, and moves each application that a mail answers.
 pub(crate) async fn run(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreError> {
@@ -84,35 +83,32 @@ struct Reader<'a> {
 impl Reader<'_> {
     async fn read(&mut self) -> Result<(), CoreError> {
         let ctx = self.ctx;
-        let uid_validity = answered(ctx, self.mailbox.examine(&self.folder)).await?;
         let folder = self.folder.clone();
-        let cursor = ctx.store.read(move |db| rows::cursor(db, &folder)).await?;
-        let last = cursor
-            .filter(|cursor| cursor.uid_validity == uid_validity)
-            .map(|cursor| cursor.last_uid);
+        let mut from = ctx.store.read(move |db| rows::cursor(db, &folder)).await?;
         let since = ctx.clock.now().saturating_sub(FIRST_READ);
-        let uids = answered(ctx, self.mailbox.newer(last, since)).await?;
-        for uids in uids.chunks(AT_ONCE) {
+        loop {
+            let newer = self.mailbox.newer(&self.folder, from.as_deref(), since);
+            let part = answered(ctx, newer).await?;
             let every = ctx.store.read(|db| rows::tracked(db, i64::MAX)).await?;
             let every = known(every);
-            for listed in answered(ctx, self.mailbox.headers(uids)).await? {
+            for listed in part.listed {
                 if self.is_wanted(&listed.headers, &every)
-                    && let Some(mail) = answered(ctx, self.mailbox.mail(listed.uid)).await?
+                    && let Some(mail) =
+                        answered(ctx, self.mailbox.mail(&self.folder, &listed.id)).await?
                 {
-                    self.keep(uid_validity, listed, mail).await?;
+                    self.keep(listed, mail).await?;
                 }
             }
-            if let Some(&last_uid) = uids.last() {
-                let cursor = Cursor {
-                    uid_validity,
-                    last_uid,
-                };
+            if let Some(cursor) = part.cursor {
                 let folder = self.folder.clone();
-                self.write(move |db| rows::read_up_to(db, &folder, cursor))
+                self.write(move |db| rows::read_up_to(db, &folder, &cursor))
                     .await?;
             }
+            if part.next.is_none() {
+                return Ok(());
+            }
+            from = part.next;
         }
-        Ok(())
     }
 
     /// Whether the headers alone say that the mail may answer an application. The app opens no other
@@ -124,20 +120,15 @@ impl Reader<'_> {
                 || is_about_applying(&headers.subject))
     }
 
-    async fn keep(&self, uid_validity: u32, listed: Listed, mail: Mail) -> Result<(), CoreError> {
+    async fn keep(&self, listed: Listed, mail: Mail) -> Result<(), CoreError> {
         let received_at = listed.received_at;
         let under_way = self
             .ctx
             .store
             .read(move |db| rows::tracked(db, received_at));
         let under_way = known(under_way.await?);
-        let Some(new) = signal(listed, &mail, &under_way) else {
+        let Some(new) = signal(&self.folder, listed, &mail, &under_way) else {
             return Ok(());
-        };
-        let new = New {
-            folder: self.folder.clone(),
-            uid_validity,
-            ..new
         };
         let now = self.ctx.clock.now();
         if new.kind != Kind::Unknown || new.beside.is_empty() {
@@ -170,7 +161,7 @@ impl Reader<'_> {
 }
 
 /// What the app keeps of a mail, or `None` for a mail that says nothing about an application.
-fn signal(listed: Listed, mail: &Mail, under_way: &[Tracked]) -> Option<New> {
+fn signal(folder: &str, listed: Listed, mail: &Mail, under_way: &[Tracked]) -> Option<New> {
     let placed = place::place(mail, under_way);
     let sorted = sort::sort(mail, listed.received_at);
     let kind = kind(sorted.kind);
@@ -190,9 +181,8 @@ fn signal(listed: Listed, mail: &Mail, under_way: &[Tracked]) -> Option<New> {
     Some(New {
         id: new_id(),
         message_id: listed.headers.message_id,
-        folder: String::new(),
-        uid_validity: 0,
-        uid: listed.uid,
+        folder: folder.to_owned(),
+        server_id: listed.id,
         sender: listed.headers.sender,
         sender_name: listed.headers.sender_name,
         subject: listed.headers.subject,
