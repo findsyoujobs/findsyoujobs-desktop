@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Resume } from "../api/types";
 import { violations } from "../tests/axe";
-import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } from "../tests/fakes";
 import { amountOf, amountWords } from "./amount";
 
 async function launch(core: FakeCore = fakeCore({ prefs: { titles: ["Cook"] } })) {
@@ -362,6 +362,24 @@ test("a country changed before any pay was typed changes the currency on offer",
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "India");
   await user.click(screen.getByRole("button", { name: "Job search" }));
   await vi.waitFor(() => expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value).toBe("INR"));
+});
+
+test("R4.12: Job search opened while the core still keeps a new country turns to that country's place and currency", async () => {
+  const { core, user } = await launch(fakeCore({ settings: { country: "IN" }, prefs: { titles: ["Cook"] } }));
+  const shown = (): string[] => [
+    ...within(screen.getByRole("list", { name: "Places" })).queryAllByRole("listitem").map((chip) => chip.textContent),
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value,
+  ];
+  await vi.waitFor(() => expect(shown()).toEqual(["India", "INR"]));
+  const keep = hold(core, "settings.update");
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
+  await user.click(screen.getByRole("button", { name: "Job search" }));
+  await vi.waitFor(() => expect(core.sent.filter(({ name }) => name === "prefs.get")).toHaveLength(2));
+  expect(shown()).toEqual(["India", "INR"]);
+  keep();
+  await vi.waitFor(() => expect(shown()).toEqual(["Germany", "EUR"]));
+  expect(saved(core)).toEqual([]);
 });
 
 test.each<[string, number | null | undefined]>([

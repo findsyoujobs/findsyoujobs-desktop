@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type LastScan, type Operation, type OperationState, type ResumeState, type Scoring } from "../api/types";
+import { type CallPrice, type ErrorCode, eventChannel, type Event, type Fit, type Hold, type Job, type JobList, type JobRow, type LastScan, type Operation, type OperationState, type ResumeState, type Scoring, type ScoringRun, type UsageSummary } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { violations } from "../tests/axe";
 import { payers, pays } from "../tests/payers";
@@ -49,6 +49,10 @@ function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
   };
 }
 
+const named = (number: number, from = "job"): string[] => Array.from({ length: number }, (_, at) => `${from}-${at}`);
+const key8: CallPrice = { provider: "openai", model: "gpt-6.3-astra", each_usd: 0.08 };
+const going = (scored: number, total: number, more: Partial<ScoringRun> = {}): ScoringRun => ({ scored, total, most_usd: total * 0.08, waits_for: null, is_resumed: false, ...more });
+
 const rows = [
   row("1", "AI Engineer", { is_new: true, is_duplicate: true, pay: { min: 90_000, max: 120_000, currency: "EUR", text: "€90,000 to €120,000" } }),
   row("2", "Backend Engineer", { company: "Kestrel Data", source: "lever", pay: { min: null, max: null, currency: null, text: "competitive" } }),
@@ -58,7 +62,7 @@ const rows = [
 function list(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
   const older = jobs.filter((job) => job.is_older).length;
   const unclear = jobs.filter((job) => job.is_place_unclear).length;
-  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0, left_out: 0 }, older, hidden: 0, unclear, unclear_unread: 0, to_score: 0, unfiltered: jobs.length, jobs, ...more };
+  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0, left_out: 0 }, older, hidden: 0, unclear, unclear_unread: 0, to_score: [], price: key8, gave_up: 0, gave_up_by: null, unfiltered: jobs.length, jobs, ...more };
 }
 
 function job(more: Partial<Job> = {}): Job {
@@ -87,6 +91,7 @@ function job(more: Partial<Job> = {}): Job {
     fit: null,
     scoring: null,
     score_error: null,
+    price: key8,
     ...more,
   };
 }
@@ -143,7 +148,7 @@ const fit: Fit = {
 };
 
 function scoring(core: FakeCore, more: Partial<Scoring>): void {
-  const status: Scoring = { missing: null, run: null, stopped_by: null, ...more };
+  const status: Scoring = { missing: null, run: null, ended: null, ...more };
   for (const name of ["scoring.status", "scoring.run", "scoring.stop"] as const) core.answers.set(name, status);
 }
 
@@ -482,6 +487,21 @@ test("the count beside Discover follows a job search that changes in Settings", 
   await user.click(press("Job search"));
   core.answers.set("jobs.list", list(rows, { counts: { all: 192, new: 0, closed: 0, trashed: 0, left_out: 0 }, unfiltered: 192 }));
   await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "PM{Enter}");
+  await vi.waitFor(() => expect(press("Discover").textContent).toBe("Discover192"));
+});
+
+test("the count beside Discover follows a new country in Settings, and a new theme asks for no jobs", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { unfiltered: 50 }));
+  const { user } = await launch(core);
+  await openSettings(user);
+  const asked = (): number => core.sent.filter(({ name }) => name === "jobs.list").length;
+  const before = asked();
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await vi.waitFor(() => expect(document.documentElement.dataset["theme"]).toBe("dark"));
+  expect(asked()).toBe(before);
+  core.answers.set("jobs.list", list(rows, { unfiltered: 192 }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
   await vi.waitFor(() => expect(press("Discover").textContent).toBe("Discover192"));
 });
 
@@ -1080,8 +1100,8 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   core.answers.set("settings.get", { ...core.settings(), language });
   core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, fit: { ...fit, out_of_date: "posting" }, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, is_tracked: false, same_percent: 93 }] }));
   scans(core, scan("failed", { error_code: "network" }), scan("succeeded", { id: "scan-0" }));
-  core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 86 }), row("2", "Designer", { score: 40, is_score_old: true }), row("3", "Cook", { has_score_failed: true })], { to_score: 2 }));
-  scoring(core, { stopped_by: "key_missing" });
+  core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 86 }), row("2", "Designer", { score: 40, is_score_old: true }), row("3", "Cook", { has_score_failed: true })], { to_score: named(2) }));
+  scoring(core, { ended: { scored: 1, left: 2, error: "key_missing" } });
   const { user } = await launch(core, language === "ar" ? 1024 : 1280);
   await screen.findByRole("article");
   expect(await violations()).toEqual([]);
@@ -1115,34 +1135,41 @@ test.each([
   expect(within(jobButton("AI Engineer")).getByRole("img", { name }).textContent).toBe(shown);
 });
 
-test("the list says how many jobs a run scores, a press runs those, and Stop ends it", async () => {
+test("the list says how many jobs a run scores, a press names exactly those, and Stop ends it", async () => {
   const core = full();
-  core.answers.set("jobs.list", list(rows, { to_score: 40 }));
+  core.answers.set("jobs.list", list(rows, { to_score: named(40) }));
   const { user } = await launch(core);
-  expect(screen.getByText("Jobs to score: 40")).toBeTruthy();
+  const bar = screen.getByText("Jobs to score: 40").closest("section") as HTMLElement;
   expect(sent(core, "scoring.run")).toEqual([]);
 
-  scoring(core, { run: { done: 0, total: 40, waits_for: null } });
+  scoring(core, { run: going(0, 40) });
+  core.answers.set("jobs.list", list(rows));
   await user.click(press("Score now"));
   expect(await screen.findByText("Scoring, 0 of 40 jobs")).toBeTruthy();
-  expect(sent(core, "scoring.run")).toEqual([{ most: 40, jobs: sent(core, "jobs.list")[0] }]);
+  expect(sent(core, "scoring.run")).toEqual([{ jobs: named(40), price: key8 }]);
   expect(screen.queryByRole("button", { name: "Score now" })).toBeNull();
 
-  scoring(core, { run: { done: 12, total: 40, waits_for: null } });
-  core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 91 })], { to_score: 28 }));
+  scoring(core, { run: going(12, 40) });
+  core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 91 })]));
   await moved("succeeded", "score");
   expect(await screen.findByText("Scoring, 12 of 40 jobs")).toBeTruthy();
   expect(screen.getByRole("img", { name: "Score 91 of 100, Great fit" })).toBeTruthy();
 
   scoring(core, {});
+  core.answers.set("jobs.list", list(rows, { to_score: named(28) }));
   await user.click(press("Stop"));
   expect(await screen.findByText("Jobs to score: 28")).toBeTruthy();
   expect(sent(core, "scoring.stop")).toEqual([{}]);
+
+  core.answers.set("jobs.list", list(rows));
+  await moved("succeeded", "score");
+  expect(await screen.findByText("Jobs to score: 0")).toBeTruthy();
+  expect(bar.isConnected && bar.contains(press("Sort the list again"))).toBe(true);
 });
 
 test("a run that does not start says why", async () => {
   const core = full();
-  core.answers.set("jobs.list", list(rows, { to_score: 2 }));
+  core.answers.set("jobs.list", list(rows, { to_score: named(2) }));
   core.refusals.set("scoring.run", broke);
   const { user } = await launch(core);
   await user.click(press("Score now"));
@@ -1153,7 +1180,7 @@ test("a run that does not start says why", async () => {
 
 test("the list stops asking for an AI model once the user connected their plan with 1 click", async () => {
   const core = full({ resume: { markdown: "# Asha Raman", version: 1, source_format: "md", source_filename: null, updated_at: 0, warnings: [] } });
-  core.answers.set("jobs.list", list(rows, { to_score: 2 }));
+  core.answers.set("jobs.list", list(rows, { to_score: named(2) }));
   core.answers.delete("scoring.status");
   core.models.plans.set("claude", { state: "signed_in" });
   const { user } = await launch(core);
@@ -1170,7 +1197,7 @@ test.each([
   ["model", "To score jobs, the app needs an AI model.", "Open AI models", "AI models"],
 ] as const)("with no %s, the list says what is missing, 1 time, and its button opens the place to set it", async (missing, line, name, title) => {
   const core = full();
-  core.answers.set("jobs.list", list(rows, { to_score: 2 }));
+  core.answers.set("jobs.list", list(rows, { to_score: named(2) }));
   scoring(core, { missing });
   const { user } = await launch(core);
   await screen.findByRole("article");
@@ -1182,31 +1209,311 @@ test.each([
   expect((await screen.findAllByRole("heading", { name: title })).length).toBeGreaterThan(0);
 });
 
+const refusedKey = "The AI provider refused your key or sign-in.";
+
 test.each([
-  ["key_missing", "Open AI models"],
-  ["no_resume", "Open My resume"],
-] as const)("a run that %s stopped says so, with the way to fix it, and the rest can be scored again", async (stopped_by, name) => {
+  ["key_missing", "There is no key for this AI provider. Paste one.", "Open AI models"],
+  ["auth_failed", refusedKey, "Open AI models"],
+  ["no_resume", "The app does not have your resume yet.", "Open My resume"],
+  ["provider_changed", "The work moved to another AI provider or model, which can cost more or less, so the app stopped it.", undefined],
+  ["price_reached", "The next call could cost more than the price you agreed to, so the app stopped.", undefined],
+  ["cancelled", "This was cancelled.", undefined],
+  ["network", "The app could not connect to the network.", undefined],
+] satisfies [ErrorCode, string, string | undefined][])("a run whose calls failed by %s says so and how far it got, and the rest can be scored again", async (error, words, fix) => {
   const core = full();
-  core.answers.set("jobs.list", list(rows, { to_score: 2 }));
-  scoring(core, { stopped_by });
+  core.answers.set("jobs.list", list(rows, { to_score: named(2) }));
+  scoring(core, { ended: { scored: 1234, left: 2, error } });
   await launch(core);
-  const alert = screen.getByRole("alert");
-  expect(alert.textContent).toContain("Scoring stopped");
-  expect(alert.textContent).toContain(stopped_by);
-  expect(within(alert).queryAllByRole("button").map((button) => button.textContent)).toEqual([name]);
-  expect(press("Score now")).toBeTruthy();
+  const line = screen.getByText(`${words} Scored: 1,234. Left: 2.`);
+  const buttons = within(line.closest("section") as HTMLElement).getAllByRole("button");
+  expect(buttons.map((button) => button.textContent)).toEqual(["Score now", ...(fix === undefined ? [] : [fix])]);
 });
+
+test("the button beside a refused key opens the AI models, and the reason stays when no job in sight needs a score", async () => {
+  const core = full();
+  scoring(core, { ended: { scored: 0, left: 3, error: "auth_failed" } });
+  const { user } = await launch(core);
+  expect(screen.getByText(`${refusedKey} Scored: 0. Left: 3.`)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Score now" })).toBeNull();
+  await user.click(press("Open AI models"));
+  expect((await screen.findAllByRole("heading", { name: "AI models" })).length).toBeGreaterThan(0);
+});
+
+test("after 3 failed tries for each job the bar stays, and says what failed and what the user can do", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { gave_up: 3, gave_up_by: "score_unparseable" }));
+  await launch(core);
+  const line = screen.getByText(/^Jobs with no score after 3 tries/);
+  expect(line.textContent).toBe("Jobs with no score after 3 tries: 3. Open a job to try it again, with another AI model if you like. The AI model's answer held no score the app can read.");
+  const buttons = within(line.closest("section") as HTMLElement).getAllByRole("button");
+  expect(buttons.map((button) => button.textContent)).toEqual(["Open AI models"]);
+});
+
+test("while a run goes on, the bar does not say which jobs failed 3 tries, and it says so again after the run", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { gave_up: 3, gave_up_by: "score_unparseable" }));
+  scoring(core, { run: going(1, 3) });
+  await launch(core);
+  expect(screen.getByText("Scoring, 1 of 3 jobs")).toBeTruthy();
+  expect(screen.queryByText(/^Jobs with no score after 3 tries/)).toBeNull();
+  scoring(core, {});
+  await moved("succeeded", "score");
+  expect(await screen.findByText(/^Jobs with no score after 3 tries: 3\./)).toBeTruthy();
+});
+
+test("the bar has 1 least height for each width of the window, so the rows below it stay", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: named(2) }));
+  await launch(core);
+  const bar = screen.getByText("Jobs to score: 2").closest("section") as HTMLElement;
+  expect([...bar.classList]).toEqual(expect.arrayContaining(["min-h-[156px]", "max-[1180px]:min-h-[176px]"]));
+});
+
+const hold ={ reason: "spend_limit_day", provider: null, model: null, detail: "$3.02 of $3.00", until: new Date(2026, 11, 26).getTime(), waiting: 63 } as const;
 
 test("a run that waits for a hold says why and when it goes on, and Stop still ends it", async () => {
   const core = full();
-  core.answers.set("jobs.list", list(rows, { to_score: 63 }));
-  const until = new Date(2026, 11, 26).getTime();
-  const hold = { reason: "spend_limit_day", provider: null, model: null, detail: "$3.02 of $3.00", until, waiting: 63 } as const;
-  scoring(core, { run: { done: 37, total: 100, waits_for: hold } });
+  scoring(core, { run: going(37, 100, { waits_for: hold }) });
   await launch(core);
-  const bar = screen.getByText(/^Scoring waits, 37 of 100 jobs/);
-  expect(bar.textContent).toBe("Scoring waits, 37 of 100 jobsYour daily spend limit is reached. The limit resets: Dec 26, 12:00 AM.");
+  expect(screen.getByText("Scoring waits, 37 of 100 jobs")).toBeTruthy();
+  expect(screen.getByText("Your daily spend limit is reached. The limit resets: Dec 26, 12:00 AM.")).toBeTruthy();
   expect(press("Stop")).toBeTruthy();
+});
+
+test.each([
+  ["a daily limit", hold, "Raise the limit", "Usage"],
+  ["a used-up plan", { ...hold, reason: "quota_exceeded", provider: "claude" }, "Open AI models", "AI models"],
+  ["a plan that would cost extra", { ...hold, reason: "extra_usage_off", provider: "claude" }, "Open AI models", "AI models"],
+  ["a refused key", { ...hold, reason: "auth_failed", provider: "openrouter", until: null }, "Open AI models", "AI models"],
+] satisfies [string, Hold, string, string][])("a run that waits for %s has the 1 button that lets it go on", async (_, waits_for, name, title) => {
+  const core = full();
+  scoring(core, { run: going(37, 100, { waits_for }) });
+  const { user } = await launch(core);
+  await user.click(press(name));
+  expect((await screen.findAllByRole("heading", { name: title })).length).toBeGreaterThan(0);
+});
+
+test("a run that goes on by itself after a pause has only Stop", async () => {
+  const core = full();
+  scoring(core, { run: going(1, 2, { waits_for: { ...hold, reason: "rate_limited", provider: "openrouter" } }) });
+  await launch(core);
+  const bar = screen.getByText(/^Scoring waits/).closest("section") as HTMLElement;
+  expect(within(bar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Stop"]);
+});
+
+test("after a run that a quit cut short, the list says how many are left and why, and Score now takes them", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: named(7) }));
+  scoring(core, { ended: { scored: 3, left: 7, error: null } });
+  await launch(core);
+  const line = screen.getByText("The app closed during the call, so the answer is lost. Scored: 3. Left: 7.");
+  const bar = within(line.closest("section") as HTMLElement);
+  expect(bar.getByText("Jobs to score: 7")).toBeTruthy();
+  expect(bar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Score now"]);
+});
+
+const eachIs = "Each job is 1 call to your AI model.";
+const stopsAt = (total: string): string => `The app can repeat a failed call. After ${total} in all, it starts no more. A running call can end above that.`;
+const over = (limit: string, number: number, total: number): string => ` This can go over your spend limit of ${limit}. Calls that the limit lets through at this price: ${number} of ${total.toLocaleString("en")}.`;
+const price = async (): Promise<string | null> => (await screen.findByText(new RegExp(`^${eachIs} (Each|The)`))).textContent;
+const spends = (core: FakeCore, today: number, month = today): void => {
+  const period = { unpriced: 0, resets_at: now };
+  core.usage.show({ day: { ...period, spend_usd: today }, month: { ...period, spend_usd: month } } satisfies Partial<Record<keyof UsageSummary, unknown>>);
+};
+
+test.each([
+  ["1 job", 1, 0.08, 0, stopsAt("$0.08")],
+  ["10 jobs", 10, 0.08, 0, stopsAt("$0.80")],
+  ["37 jobs, under the daily limit", 37, 0.08, 0, stopsAt("$2.96")],
+  ["38 jobs, over the daily limit", 38, 0.08, 0, `${stopsAt("$3.04")}${over("$3.00", 37, 38)}`],
+  ["2,000 jobs", 2000, 0.08, 0, `${stopsAt("$160.00")}${over("$3.00", 37, 2000)}`],
+  ["50 jobs with a cheap model", 50, 0.0009, 0, stopsAt("$0.05")],
+  ["3 jobs with a dear model near the limit", 3, 0.5, 2.5, `${stopsAt("$1.50")}${over("$3.00", 1, 3)}`],
+  ["1 job for less than a cent", 1, 0.0031, 0, stopsAt("$0.01")],
+  ["50 jobs with a model that no price list has", 50, null, 2.99, "The cost of the call is not known."],
+])("before the press the bar says what %s cost with a key, by the price that the core gives", async (_, jobs, each_usd, today, words) => {
+  const core = full();
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  spends(core, today);
+  core.answers.set("jobs.list", list(rows, { to_score: named(jobs), price: { ...key8, each_usd } }));
+  await launch(core);
+  expect(await price()).toBe(`${eachIs} ${words}`);
+});
+
+test.each([
+  ["under the limit", 3, null, 2.7, 2.7, 3, ""],
+  ["exactly at the limit", 3, null, 2.2, 2.2, 10, ""],
+  ["over the daily limit", 3, null, 2.9, 2.9, 3, over("$3.00", 1, 3)],
+  ["with the daily limit used up", 3, null, 3.2, 3.2, 1, over("$3.00", 0, 1)],
+  ["over the monthly limit", null, 20, 0, 19.8, 10, over("$20.00", 2, 10)],
+  ["over both, the month first", 3, 20, 2, 19.9, 20, over("$20.00", 1, 20)],
+  ["over both, the day first", 3, 20, 2.9, 19, 20, over("$3.00", 1, 20)],
+] as const)("%s, the bar warns before the press only if it goes over, and says how many calls the limit lets through", async (_, day, month, today, thisMonth, jobs, warning) => {
+  const core = full({ settings: { spend_limit_day_usd: day, spend_limit_month_usd: month } });
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  spends(core, today, thisMonth);
+  core.answers.set("jobs.list", list(rows, { to_score: named(jobs) }));
+  await launch(core);
+  expect(await price()).toBe(`${eachIs} ${stopsAt(`$${(jobs * 0.08).toFixed(2)}`)}${warning}`);
+});
+
+test("the text and the price stay the same at the press, and the limit counts what the run still needs", async () => {
+  const core = full();
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  spends(core, 2.5);
+  core.answers.set("jobs.list", list(rows, { to_score: named(10) }));
+  const { user } = await launch(core);
+  const before = await price();
+  expect(before).toContain(over("$3.00", 6, 10));
+  scoring(core, { run: going(0, 10) });
+  core.answers.set("jobs.list", list(rows, { price: { ...key8, each_usd: 0.03 } }));
+  await user.click(press("Score now"));
+  await screen.findByText("Scoring, 0 of 10 jobs");
+  expect(await price()).toBe(before);
+
+  scoring(core, { run: going(8, 10) });
+  core.answers.set("jobs.list", list(rows, { to_score: named(5, "older") }));
+  await moved("succeeded", "score");
+  await screen.findByText("Scoring, 8 of 10 jobs");
+  expect(await price()).toBe(`${eachIs} ${stopsAt("$0.40")}${over("$3.00", 4, 5)}`);
+});
+
+test("while a run goes on, the jobs in sight that it does not hold have their own count, price and press", async () => {
+  const core = full();
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  scoring(core, { run: going(1, 3) });
+  core.answers.set("jobs.list", list(rows, { to_score: named(5, "older") }));
+  const { user } = await launch(core);
+  expect(screen.getByText("Scoring, 1 of 3 jobs")).toBeTruthy();
+  expect(screen.getByText("Jobs to score: 5")).toBeTruthy();
+  expect(await price()).toBe(`${eachIs} ${stopsAt("$0.40")}`);
+  expect(press("Stop")).toBeTruthy();
+
+  scoring(core, { run: going(1, 8) });
+  core.answers.set("jobs.list", list(rows));
+  await user.click(press("Score now"));
+  expect(await screen.findByText("Scoring, 1 of 8 jobs")).toBeTruthy();
+  expect(sent(core, "scoring.run")).toEqual([{ jobs: named(5, "older"), price: key8 }]);
+  expect(screen.queryByText(/^Jobs to score/)).toBeNull();
+});
+
+test("a run that goes on after a quit says that it holds only the jobs the user asked for", async () => {
+  const core = full();
+  scoring(core, { run: going(1, 3, { is_resumed: true }) });
+  await launch(core);
+  expect(screen.getByText("The app closed during this run. It goes on with the jobs that you asked for, and no others.")).toBeTruthy();
+  scoring(core, { run: going(1, 3) });
+  await moved("succeeded", "score");
+  await vi.waitFor(() => expect(screen.queryByText(/^The app closed/)).toBeNull());
+});
+
+test("with no limit the bar names none, and a plan has no price in dollars", async () => {
+  const core = full({ settings: { spend_limit_day_usd: null, spend_limit_month_usd: null } });
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  core.answers.set("jobs.list", list(rows, { to_score: named(2000) }));
+  await launch(core);
+  expect(await price()).toBe(`${eachIs} ${stopsAt("$160.00")}`);
+});
+
+test("on a plan the bar says that the run uses the plan and when it costs extra", async () => {
+  const core = full();
+  await pays(core, { connects: { provider: "claude" }, allowsExtra: true });
+  const onPlan = { provider: "claude", model: "haiku", each_usd: null };
+  core.answers.set("jobs.list", list(rows, { to_score: named(2000), price: onPlan }));
+  await launch(core);
+  expect(await price()).toBe(`${eachIs} Each call uses your plan. It costs extra only if the plan is used up.`);
+});
+
+test("the number of jobs and the price follow the filters, and the press names the jobs that the list named last", async () => {
+  const core = full();
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  core.answers.set("jobs.list", list(rows, { to_score: named(10) }));
+  const { user } = await launch(core);
+  expect(screen.getByText("Jobs to score: 10")).toBeTruthy();
+  for (const [name, jobs, total] of [["24 hours", 3, "$0.24"], ["75", 2, "$0.16"]] as const) {
+    core.answers.set("jobs.list", list(rows, { to_score: named(jobs, name) }));
+    await user.click(screen.getByRole("button", { name: /^Filters/ }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name }));
+    await user.click(press("Done"));
+    expect(await screen.findByText(`Jobs to score: ${jobs}`)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`After \\${total} in all, it starts no more\\.`))).toBeTruthy();
+  }
+  await user.click(press("Score now"));
+  await vi.waitFor(() => expect(sent(core, "scoring.run")).toHaveLength(1));
+  expect(sent(core, "scoring.run")).toEqual([{ jobs: named(2, "75"), price: key8 }]);
+});
+
+test("with no job in sight that needs a score, no bar and no price show", async () => {
+  await launch();
+  expect(screen.queryByText(/^Jobs to score/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Score now" })).toBeNull();
+});
+
+test("the jobs that a scan adds during a run stay out of it, and wait in the bar for their own press", async () => {
+  const core = full();
+  scans(core, scan("running", { progress_note: "1/2/10" }), scan("succeeded", { id: "scan-0" }));
+  core.answers.set("jobs.list", list(rows, { to_score: named(3) }));
+  const { user } = await launch(core);
+  scoring(core, { run: going(0, 3) });
+  core.answers.set("jobs.list", list(rows));
+  await user.click(press("Score now"));
+  await screen.findByText("Scoring, 0 of 3 jobs");
+  scans(core, scan("succeeded"));
+  core.answers.set("jobs.list", list(rows, { to_score: named(33, "new") }));
+  await moved("succeeded");
+  expect(await screen.findByText("Jobs to score: 33")).toBeTruthy();
+  expect(screen.getByText("Scoring, 0 of 3 jobs")).toBeTruthy();
+  expect(sent(core, "scoring.run")).toEqual([{ jobs: named(3), price: key8 }]);
+});
+
+const heldRows = (core: FakeCore): unknown => (sent(core, "jobs.list").at(-1) as { shown?: unknown }).shown;
+
+test("while scores arrive the rows keep their places, and 1 press sorts the list again", async () => {
+  const core = full();
+  const unscored = [row("1", "AI Engineer"), row("2", "Backend Engineer"), row("3", "Data Engineer", { is_older: true })];
+  core.answers.set("jobs.list", list(unscored, { to_score: named(2) }));
+  const { user } = await launch(core);
+  expect(heldRows(core)).toBeUndefined();
+  expect(screen.queryByRole("button", { name: "Sort the list again" })).toBeNull();
+
+  scoring(core, { run: going(0, 2) });
+  await user.click(press("Score now"));
+  await screen.findByText("Scoring, 0 of 2 jobs");
+  expect(heldRows(core)).toEqual(["1", "2"]);
+  expect(screen.queryByRole("button", { name: "Sort the list again" })).toBeNull();
+
+  scoring(core, {});
+  await moved("succeeded", "score");
+  await user.click(await screen.findByRole("button", { name: "Sort the list again" }));
+  await vi.waitFor(() => expect(heldRows(core)).toBeUndefined());
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Sort the list again" })).toBeNull());
+});
+
+test("a run that goes on when the app starts keeps the rows in place too, and a new filter sorts them again", async () => {
+  const core = full();
+  scoring(core, { run: going(1, 3) });
+  const { user } = await launch(core);
+  await moved("succeeded", "score");
+  await vi.waitFor(() => expect(heldRows(core)).toEqual(["1", "2"]));
+  await user.click(press("Highest first"));
+  await vi.waitFor(() => expect(sent(core, "jobs.list").at(-1)).toMatchObject({ reversed: true }));
+  expect(heldRows(core)).toBeUndefined();
+});
+
+test("the list opened again after a run is in order", async () => {
+  const core = full();
+  scoring(core, { run: going(1, 3) });
+  const { user } = await launch(core);
+  await moved("succeeded", "score");
+  await vi.waitFor(() => expect(heldRows(core)).toEqual(["1", "2"]));
+  scoring(core, {});
+  await moved("succeeded", "score");
+  await screen.findByRole("button", { name: "Sort the list again" });
+  const [discover, applications] = within(screen.getAllByRole("navigation")[0] as HTMLElement).getAllByRole("button");
+  await user.click(applications as HTMLElement);
+  await user.click(discover as HTMLElement);
+  await vi.waitFor(() => expect(heldRows(core)).toBeUndefined());
+  expect(screen.queryByRole("button", { name: "Sort the list again" })).toBeNull();
 });
 
 test("the Fit card shows the score, each reason with the posting's words, the factors and what was not judged", async () => {
@@ -1242,7 +1549,7 @@ test("a job with no score can be scored by itself, and the card follows it", asy
   core.answers.set("jobs.get", job({ scoring: "queued" }));
   await user.click(card.getByRole("button", { name: "Score this job" }));
   expect(await card.findByText("Waiting for its score")).toBeTruthy();
-  expect(sent(core, "scoring.rescore")).toEqual([{ id: "1" }]);
+  expect(sent(core, "scoring.rescore")).toEqual([{ id: "1", price: key8 }]);
   core.answers.set("jobs.get", job({ scoring: "running" }));
   await moved("running", "score");
   expect(await card.findByText("The model reads this job now.")).toBeTruthy();
@@ -1419,12 +1726,15 @@ test.each([
   expect(screen.queryByRole("button", { name: "Start application" })).toBeNull();
 });
 
-test.each(payers("$0.08"))("before a press that scores, with %s, the list and the Fit card say how many calls it is and what each one costs", async (_, input, words) => {
+test.each(payers("").map(([who, input, words]) => [who, input, words.includes("less than") ? stopsAt("$0.08") : words] as const))("before a press that scores, with %s, the list and the Fit card say how many calls it is and what it costs", async (_, input, words) => {
   const core = full();
-  core.answers.set("jobs.list", list(rows, { to_score: 40 }));
+  const provider = input.connects?.provider ?? "openai";
+  const its = provider === "openai" ? key8 : { provider, model: "a-model", each_usd: null };
+  core.answers.set("jobs.list", list(rows, { to_score: named(1), price: its }));
+  core.answers.set("jobs.get", job({ price: its }));
   await pays(core, input);
   await launch(core);
-  await vi.waitFor(() => expect(press("Score now").parentElement?.textContent).toBe(`Jobs to score: 40Each job is 1 call to your AI model. ${words}Score now`));
+  await vi.waitFor(() => expect(document.getElementById(press("Score now").getAttribute("aria-describedby") ?? "")?.textContent).toBe(`Each job is 1 call to your AI model. ${words}`));
   const card = await screen.findByRole("region", { name: "Fit" });
   expect(card.textContent).toContain(`This job has no score yet.This is 1 call to your AI model. ${words}`);
 });
@@ -1450,7 +1760,7 @@ test("a score that failed names the call and its cost beside Try again, and also
   await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
   core.answers.set("jobs.get", job({ score_error: "score_unparseable" }));
   const { user } = await launch(core);
-  const cost = "This is 1 call to your AI model. Each call likely costs less than $0.08.";
+  const cost = `This is 1 call to your AI model. ${stopsAt("$0.08")}`;
   await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain(`Try again${cost}`));
   core.refusals.set("scoring.rescore", broke);
   await user.click(press("Try again"));

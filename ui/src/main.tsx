@@ -28,10 +28,14 @@ const chrome = startChrome();
 const applicant = startApplicant();
 const discover = startDiscover(() => applications.refresh());
 const applications = startApplications(applicant, discover.refresh);
+const shell = startShell(() => {
+  wanted.open();
+  discover.refresh();
+});
 createRoot(root).render(
   <StrictMode>
     <App
-      store={startShell()}
+      store={shell}
       onboarding={startOnboarding(models, resume, wanted, chrome, discover)}
       chrome={chrome}
       discover={discover}

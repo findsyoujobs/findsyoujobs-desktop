@@ -15,6 +15,8 @@ mod model;
 mod pages;
 #[path = "scan/preferences.rs"]
 mod preferences;
+#[path = "common/price.rs"]
+mod price;
 #[path = "scan/refresh.rs"]
 mod refresh;
 #[path = "scan/registry.rs"]
@@ -23,6 +25,8 @@ mod registry;
 mod retries;
 #[path = "scan/schedule.rs"]
 mod schedule;
+#[path = "scan/score.rs"]
+mod score;
 #[path = "../../sources/tests/sources/server.rs"]
 #[expect(
     dead_code,
