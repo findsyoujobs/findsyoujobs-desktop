@@ -565,6 +565,14 @@ impl Sheet {
         Ok(shown.is_some())
     }
 
+    /// Whether the page shows a file of this name now.
+    pub async fn shows_file(&self, name: &str) -> Result<bool, BrowserError> {
+        let script = call(&format!("shown({})", json!(name)));
+        let read = async |page: Page| page.survey::<bool>(&script).await;
+        let frames = self.act(read).await?;
+        Ok(frames.into_iter().any(|(_, is_shown)| is_shown))
+    }
+
     /// The year, the month and the day where the candidate is.
     pub async fn today(&self) -> Result<[u32; 3], BrowserError> {
         let read = call("today()");
