@@ -1715,6 +1715,52 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_of_the_candidate_takes_the_only_option_that_can_be_it() {
+        let label = "Location (City)";
+        let list = field(label, Control::Combobox, true);
+        let missouri = "Springfield, Missouri, United States";
+        let illinois = "Springfield, Illinois, United States";
+        let donegal = "Letterkenny, Donegal, Ireland";
+        let ohio = "Brooklyn, Ohio, United States";
+        let london = "London, Ontario, Canada";
+        for (posting, answer, options, picks) in [
+            (
+                "Canada - Ontario",
+                "London",
+                vec!["London, England, United Kingdom", london],
+                Some(london),
+            ),
+            ("Ireland", "Letterkenny", vec![donegal; 2], Some(donegal)),
+            ("Ireland", "Letterkeny", vec![donegal], None),
+            ("Remote - US", "Springfield", vec![missouri, illinois], None),
+            (
+                "Remote - US",
+                "Springfield, IL",
+                vec![missouri, illinois],
+                Some(illinois),
+            ),
+            ("Remote - US", "Brooklyn, NY", vec![ohio], None),
+            (
+                "Remote - US",
+                "Brooklyn, NY",
+                vec!["New York, United States"],
+                None,
+            ),
+        ] {
+            let mut me = Me {
+                place: loaded().locate(posting),
+                ..me(None, "")
+            };
+            let key = me.question(label).0;
+            me.learned = HashMap::from([(key, answer.to_owned())]);
+            let wanted = picks.map_or("asks the candidate".to_owned(), |one| {
+                format!("picks {one}")
+            });
+            assert_eq!(says(&me, &list, &options), wanted, "{answer} in {posting}");
+        }
+    }
+
+    #[test]
     fn a_city_the_candidate_gave_fills_only_the_jobs_there_that_name_no_city() {
         let label = "Location (City)";
         let list = field(label, Control::Combobox, true);
