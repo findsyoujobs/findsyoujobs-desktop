@@ -44,12 +44,12 @@ Keep how the code works out of the map. Name only user paths, stable names, requ
 Each file covers 1 part of the app, named as in [the test plan's list of parts](../../../../coding-agent/docs/test.md#21-the-parts). Add a file when a part gains its first screen.
 
 - [The window and the sidebar](./window.md) covers the launch, the window's title and size, the first screen, the sidebar and the screen that says the app could not start.
-- [Onboarding](./onboarding.md) covers the 5 steps of a first launch in 1 card, a change of a finished step, a computer with no Google Chrome, a quit half way, and Settings' Job search.
+- [Onboarding](./onboarding.md) covers the 6 steps of a first launch in 1 card, a change of a finished step, a computer with no Google Chrome, the job-search mailbox, a quit half way, and Settings' Job search.
 - [Discover](./discover.md) covers the companies a user follows, the scan, the list with its filters, a job's detail and what a restart keeps.
 - [Scoring](./scoring.md) covers what a score needs, a run over the list, the score in each row, the Fit card, the order and the filter by score, and what a restart keeps.
 - [Tailoring](./tailoring.md) covers "Start application", the tailored resume, what changed in it, the edit, a new version with guidance, a version the check holds back, the PDF and what a restart keeps.
 - [Applications](./applications.md) covers logging an application, the board, the search, the stage, the notes, the history and what a restart keeps.
-- [Mail](./mail.md) covers the consent, the mailbox and what the app may read in it, the move of an application by a mail, a mail that fits none, and what a restart keeps.
+- [Mail](./mail.md) covers the consent, a sign-in with Google, a mailbox with an app password and what the app may read in it, the move of an application by a mail, a mail that fits none, and what a restart keeps.
 - [Usage and the spend limits](./usage.md) covers the spend, the calls and the tokens, the 2 limits, a run that waits for a limit or a busy provider, and what a restart keeps.
 - [My resume](./resume.md) covers the upload, the resume check, the editor, the second file and what a restart keeps.
 - [Settings: the language and the theme](./settings.md) covers the nav between the sections, the 13 languages, the 3 themes, the text direction and what a restart keeps.

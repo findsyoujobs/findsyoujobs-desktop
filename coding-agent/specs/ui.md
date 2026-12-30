@@ -343,6 +343,17 @@ The buttons on every page are "Back" and "Next".
 - "Other mailbox" opens "Other mailbox, with an app password" with "Use Google or Microsoft instead", the fields "Email address", "IMAP server", "Port" and "App password", "Connect and check", and the link "Not your normal password. How to make one". An info line follows: "Your resume says **x**. Put this address on your resume, or sign in to that Gmail instead."
 - The footer holds "Skip this step" and "Skip, and you type sign-in codes yourself and move each application by hand."
 
+**Built today** (2026-12-30). The boards draw the first state of this step and its IMAP form. These parts are Decisions taken by the agent, unless the line names another source:
+
+- An address at Gmail or Outlook, typed under "Other mailbox", gets the button of that provider and "Use an app password instead" in place of the server, the port and the password (Decision, maintainer, 2026-12-30).
+- While the page of Google is open in the browser, the step reads "Waiting for Google", with "Cancel" and the words of the sheet "Sign in to Gmail" above.
+- Once the mailbox is connected, the step shows its address, "Working" or "Reading", "Sign out" and "Continue". It waits for "Continue", so the candidate sees that the sign-in worked.
+- A failed sign-in or a refused password shows "The mailbox did not connect" with the reason, over the same buttons. If Google refused the app itself, Google's own words follow.
+- The page in the browser says "Your mailbox is connected", or "The mailbox did not connect" with the reason, and "You can close this tab and go back to Finds you jobs."
+- If the resume's address is not at Gmail, the last line says "that mailbox" and not "that Gmail".
+- "Sign in with Microsoft" answers that this version cannot sign in there yet ([step 10 section 5.7][s10-built]).
+- Step 6 is the last step today, so the title counts 6 steps. The done line and the skipped line of row 6 need a step after it.
+
 **Step 7, "LinkedIn".** The cards "What the app does with it" and "What it never does" sit side by side.
 
 | "What the app does with it", each with a check | "What it never does", each with an x |
@@ -1068,7 +1079,7 @@ The risk group ends with "LinkedIn's rules do not allow tools like this. The app
 
 | Group | Row | Control and line |
 |---|---|---|
-| "Your mailbox" | The address | "Gmail, signed in Nov 18. Last read today at 11:14. Every job site and every application uses this address.", "Working", "Check now", "Sign out" |
+| "Your mailbox" | The address | "Gmail, signed in Nov 18. Last read today at 11:14. Every job site and every application uses this address.", "Working", "Check now", "Sign out". Built: "Last read today at 11:14.", the other controls, and "Sign out" on a row of its own that says what it deletes |
 | "What it reads" | "What it reads" | "All mail", "Only the label findsyoujobs". Tooltip "With all mail, the app finds every receipt, whatever address it comes from." |
 | | "Sign-in codes" | Switch. "16 read from your mailbox and typed in." |
 | | "Receipts and replies" | Switch. "A receipt mail is what confirms a submit." |
@@ -1316,7 +1327,7 @@ Each flow is numbered steps that name the screens and controls of [section 4][s-
 4. A candidate with no resume presses "Fill in my profile by hand" instead. Build my profile's 4 pages end with "Write my resume", then "Use this resume".
 5. Step 4, "What you want". The candidate sets titles, places, the right to work, "Where you work", the lowest pay and the job types, then presses "Continue".
 6. Step 5, "Google Chrome", shows as done when Chrome was found, and the card goes past it. Otherwise the candidate presses "Download Chrome", installs it, and the step checks itself. "Continue without Chrome for now" goes on with no Chrome.
-7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step".
+7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step". A sign-in opens the provider's page in their browser. That page then says how the sign-in ended, and the step shows the mailbox.
 8. Step 7, "LinkedIn", is optional. The candidate presses "Connect LinkedIn" or "Skip this step".
 9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup". Discover opens, and the first scan starts ([section 8.2][s-flow-scan]).
 
@@ -1460,6 +1471,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R9.11]: 09-browser.md#r9-11
 [R10.17]: 10-mail.md#r10-17
 [R10.18]: 10-mail.md#r10-18
+[s10-built]: 10-mail.md#57-what-is-built
 [R11.1]: 11-applier.md#r11-1
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21

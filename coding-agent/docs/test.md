@@ -306,7 +306,7 @@ A test never reads the database, never calls the app's code and never parses its
 | Seam | What the rig does with it |
 |---|---|
 | Data folder | Points the app at an empty folder per test, with `FINDSYOUJOBS_DATA_DIR` |
-| Outside services | Names the base address of each recording server or fake in 1 file, `test-world.json`. A service the file leaves out is the real one. `FINDSYOUJOBS_MAIL_AUTHORITY` names the certificate of a fake mail server, and the user types its address in Settings |
+| Outside services | Names the base address of each recording server or fake in 1 file, `test-world.json`. A service the file leaves out is the real one. `FINDSYOUJOBS_MAIL_AUTHORITY` names the certificate of a fake mail server, and the user types its address in Settings. `FINDSYOUJOBS_GOOGLE` names the address of a stand-in for Google that uses the same certificate, and `FINDSYOUJOBS_LINKS` the address that hears each link in place of the user's browser |
 | Clock | Sets the app's time, moves it forward, and acts out a sleep and a wake, for schedules, ageing and retention ([spec 02 section 5.4][sp2-clock]) |
 | Accessible controls | Finds every control by role and name. A control with no name fails [I8][t-inv] |
 | Chrome path and profile | Points the app at a chosen Chrome, at a hanging fake one, or at none, and at a profile fixture ([section 6.3][t6.3]). `FINDSYOUJOBS_CHROME` names the program, and it is the only place the app then looks |
@@ -765,9 +765,9 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | <a id="j10"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
 | J10.1 | A full session with mail off | The mail fakes receive 0 connections | [R10.3][sp10-3] |
-| J10.2 | Turn mail on and stop at the consent screen | 0 connections until Agree | [R10.2][sp10-2] |
+| J10.2 | Open the Mailbox screen and step 6 of onboarding, and press nothing | 0 connections until a press connects a mailbox | [R10.2][sp10-2] |
 | J10.3 | A week of mail on the fake clock | The mailbox's messages, flags and folders are byte for byte the same after | [R10.1][sp10-1] |
-| J10.4 | Sign in by Google OAuth, Microsoft OAuth and IMAP with an app password | Each reads the fixture mail | [R10.4][sp10-4] |
+| J10.4 | Sign in by Google OAuth, Microsoft OAuth and IMAP with an app password | Each reads the fixture mail. The browser says how the sign-in ended, and a Google that refuses the app is quoted in its own words | [R10.4][sp10-4] |
 | J10.5 | New mail arrives. Then the IMAP folder's id resets | Only new mail is read. After the reset, the folder is read again once | [R10.5][sp10-5] |
 | J10.6 | 100 messages, 5 from ATS senders | Only 5 bodies fetched. No body in any file ([I6][t-inv]) | [R10.6][sp10-6] |
 | J10.7 | Mail matched by posting link, by sender domain, and by neither | Each ties to the right card or to none | [R10.7][sp10-7], [R10.9][sp10-9] |
@@ -776,7 +776,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J10.10 | A receipt arrives for a submit that ended unconfirmed | The submit shows as sent, with mail as its proof | [R10.11][sp10-11] |
 | J10.11 | A rejection, an invite, an assessment and an offer, in each language that has patterns | Each card moves to its stage | [R10.12][sp10-12], [R10.13][sp10-13] |
 | J10.12 | Mail with addresses and app passwords | The logs hold neither | [R10.14][sp10-14] |
-| J10.13 | The password dies | Polling stops, Settings shows Reconnect, and the fake sees at most 1 login per check | [R10.15][sp10-15] |
+| J10.13 | The password dies | Polling stops, Settings shows "Reconnect" or "Sign in with Google", and the fake sees at most 1 login per check | [R10.15][sp10-15] |
 | J10.14 | Move the clock 1 hour | 6 checks | [R10.16][sp10-16] |
 | J10.15 | 1 day on the maintainer's application mailbox | Its messages and flags are unchanged after | Live |
 | J10.16 | A rejection arrives from a sender no application knows. Attach it to the Lumen Health application | Before: an Unmatched mail row in Activity, no card moves. After: Lumen Health moves to Rejected, and the next mail from that sender matches it | [R10.17][sp10-17] |

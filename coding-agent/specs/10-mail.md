@@ -87,10 +87,20 @@ Settings, Data, Mail (and the same screen from the Applier's first account wall 
 1. What's read: the app connects read-only and looks for mail from job-application systems. It reads the full text only of mail that matches. The sign-in allows reading only, or with an app password the app uses only reads.
 2. Where it goes: the sender, subject, a link or code and a status guess, stored on this machine. No server of ours.
 3. What leaves: the connection to the user's mail provider. With LLM classification on (a separate switch), the sender, subject and first 2,000 characters of matched mail go to the user's LLM provider. The switch says that each such mail is 1 call to the AI model, and what it likely costs.
-4. Turning it off stops all reading at once. Disconnect deletes the token or password and every signal.
+4. Turning it off stops all reading at once. "Sign out" deletes the token or password and every signal, and tells Google to end the sign-in.
 5. Which mailbox: the screen suggests a fresh address made only for the job search. The app reads every ATS mail in it, and the ATS accounts it creates (step 11) use it as their identity. A separate mailbox keeps the user's personal mail out of reach. A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]).
 
-Then the connect form: Sign in with Google, Sign in with Microsoft, or Use another mailbox (address, host, port, app password and a link to the provider's app-password page). The app then shows the read setting of R10.4b, and runs 1 check to show what it found.
+Then the 3 ways to connect: "Sign in with Google", "Sign in with Microsoft" and "Other mailbox". "Other mailbox" asks for the address first. An address at Gmail or Outlook gets the button of that provider, and "Use an app password instead" (Decision, maintainer, 2026-12-30). Every other address gets the fields for the host, the port and the app password, and a link that says how to make one. The app then shows the read setting of R10.4b, and runs 1 check to show what it found.
+
+**The sign-in with Google** follows [Google's guide for a desktop app][google-native]:
+
+1. The app opens Google's page in the candidate's own browser, and waits on a port of `127.0.0.1` for at most 10 minutes. The screen reads "Waiting for Google", with "Cancel".
+2. Google sends the browser back to that port with a code. The browser waits while the app gets the tokens, reads the mailbox's address and keeps the mailbox.
+3. The page in the browser then says "Your mailbox is connected", or "The mailbox did not connect" with the same reason as the app shows.
+
+If Google refuses the app itself, the error is `mail_app_refused`, and both screens show Google's own words, such as "invalid_request: client_secret is missing." On 2026-12-30 [a sign-in at the real Google][google-run] ended that way, and the app hid the reason.
+
+The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDSYOUJOBS_GOOGLE_CLIENT_SECRET`. A build without 1 of them opens no page. It answers `mail_unregistered` and names the missing setting.
 
 ### 5.5 Actions
 
@@ -99,7 +109,9 @@ Then the connect form: Sign in with Google, Sign in with Microsoft, or Use anoth
 | `mail.status` | Free, Read | On or off, the mailbox, what the app may read, the last check and its error |
 | `mail.enable`, `mail.disable` | Free, ReversibleWrite | [R10.2][R10.2], [R10.3][R10.3] |
 | `mail.connect` | Free, ReversibleWrite | Signs in 1 time, and saves the mailbox and its password when the server took them |
-| `mail.disconnect` | Free, ReversibleWrite | Deletes the mailbox, its password and every mail. The applications stay where they are |
+| `mail.sign_in` | Free, ReversibleWrite | Opens the provider's page in the candidate's browser, waits for their answer, and saves the mailbox and its token. A second call ends the wait of the first |
+| `mail.cancel_sign_in` | Free, ReversibleWrite | Ends that wait |
+| `mail.disconnect` | Free, ReversibleWrite | Signs out: deletes the mailbox, its password or token and every mail, and tells Google. The applications stay where they are |
 | `mail.folders` | Free, Read | The folders or labels of the mailbox, for the read setting |
 | `mail.settings.set` | Free, ReversibleWrite | The read setting and the switch for the model |
 | `mail.check_now` | Free, Read | Queues `mail_check` |
@@ -111,7 +123,8 @@ Then the connect form: Sign in with Google, Sign in with Microsoft, or Use anoth
 
 ### 5.6 The UI
 
-- **Settings, Data, Mail**: the consent screen, then the account row with its status, Check now, the LLM classification switch, and Disconnect.
+- **Settings, Mailbox**: the consent text with the ways to connect, then the account row with its status, "Check now", the LLM classification switch, and "Sign out".
+- **Onboarding, step 6**: the same ways to connect, with the advice of [R4.23][R4.23] ([`ui.md` section 4.2][ui-4.2]).
 - **The card detail** (step 8) gains "From your mail": the signals tied to the card, newest first, each with its kind and received time. A card that mail moved says, for example, "Moved to Rejected: mail from <sender> on <date>". The candidate undoes the move by dragging the card back.
 - **Applications screen**: a card that mail moved shows a small mail mark until the candidate opens it.
 
@@ -119,9 +132,11 @@ Then the connect form: Sign in with Google, Sign in with Microsoft, or Use anoth
 
 **Built on 2026-12-25:** the IMAP reader, the matching, the moves, the read setting, the model switch, the wait for a code, the Mailbox section of Settings and the mails of an application. The code is in `crates/mail`, `crates/core/src/mail/`, `crates/store/src/mail.rs` and `ui/src/settings/Mailbox.tsx`. `crates/core/tests/mail/` proves it against `crates/fake-mail`, an IMAP server over TLS that runs inside the tests. No run has read a real mailbox yet, so that part is unproven.
 
+**Built on 2026-12-30:** the Gmail API reader, the sign-in with Google, "Sign out", the way from an address to its provider, and step 6 of onboarding. The code is in `crates/mail/src/gmail.rs`, `crates/mail/src/oauth.rs`, `crates/core/src/mail/sign_in.rs`, `ui/src/settings/ConnectMailbox.tsx` and `ui/src/onboarding/MailboxBody.tsx`. `crates/mail/tests/gmail.rs` and `crates/core/tests/mail/google.rs` prove it against a stand-in for Google that runs inside the tests. A sign-in at the real Google reached the consent page and came back, and [ended at the missing client secret][google-run]. No token of the real Google has read a mail yet, so that part is unproven.
+
 The build differs from this spec in these points:
 
-- The app reads nothing until the candidate picks what it may read, all mail or 1 folder. This spec makes all mail the default.
+- In Settings, the app reads nothing until the candidate picks what it may read, all mail or 1 folder. This spec makes all mail the default. Step 6 of onboarding does: it says that the app reads all mail in the mailbox, and the press that connects it agrees to that.
 - The sender list and the phrase lists are Rust tables, in `crates/mail/src/senders.rs` and `crates/mail/src/sort.rs`. No TOML file holds them.
 - A loop in `crates/core/src/mail/watch.rs` starts a check every 10 minutes. The app has no table of schedules yet.
 - A mail moves an application only forward: never out of Rejected, never back, and never past a later move of the candidate.
@@ -132,7 +147,8 @@ The build differs from this spec in these points:
 
 These parts are not built:
 
-- The sign-in with Google and Microsoft ([R10.4][R10.4]). It needs an app that we register with each of them, and Google's check of the restricted scope.
+- The sign-in with Microsoft ([R10.4][R10.4]). Its button answers `mail_unregistered` (Decision, maintainer, 2026-12-30: Google first).
+- Google's check of the restricted scope `gmail.readonly`. Until then, only the test users of our registration can sign in, Google shows them "Google hasn't verified this app", and [their sign-in ends after 7 days][google-expiry].
 - The third rule of [R10.9][R10.9], which uses the time of an apply run.
 - The Applier's use of `wait_for_verification`. A run that needs a code by mail still ends with `email_code_needed`, in `crates/core/src/apply/submit.rs`.
 - The notification of [R10.12][R10.12] and [R10.18][R10.18].
@@ -155,7 +171,7 @@ These parts are not built:
 | LLM classification sends only the sender, subject and 2,000 characters (the fake engine records its input), and only when its switch is on | Rust integration | [R10.13][R10.13] |
 | Logs from a check hold no address and no app password (search the log file) | Rust integration | [R10.14][R10.14] |
 | A wrong password: 1 login attempt, status `auth_failed`, polling stops | Rust integration | [R10.15][R10.15] |
-| OAuth against a local fake provider: a denied consent, an expired refresh token (status `auth_failed`, polling stops), and a Google and a Microsoft check that read only inside the read setting | Rust integration | [R10.4][R10.4], R10.4b |
+| OAuth against a local fake provider: a denied consent, a provider that refuses the app, an expired refresh token (status `mail_refused`, polling stops), what the browser shows at each end, and a Google and a Microsoft check that read only inside the read setting | Rust integration | [R10.4][R10.4], R10.4b |
 | An alert with 3 job links, 1 already stored, adds 2 jobs. A malformed alert keeps its signal and adds no job | Rust integration | R10.12a |
 | The consent screen, connect, each account status, the card's mail section with a mail-moved card. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
 | Live: on the maintainer's inbox, read-only, the last 30 days of ATS mail land as signals with the right applications | live, needs the maintainer | G5's exit |
@@ -211,6 +227,11 @@ These parts are not built:
 [q-alert-mail]: ../docs/design/README.md#18-decisions-made
 [q-mail-access]: ../docs/design/README.md#18-decisions-made
 [R10.4b]: 10-mail.md#r10-4b
+[R4.23]: 04-onboarding.md#r4-23
+[google-native]: https://developers.google.com/identity/protocols/oauth2/native-app
+[google-expiry]: https://developers.google.com/identity/protocols/oauth2#expiration
+[google-run]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-30-google-sign-in
+[ui-4.2]: ui.md#42-onboarding
 [s4.9]: ../docs/design/finding-jobs.md#49-the-job-search-mailbox
 [s5.3]: #53-extraction-and-classification
 [s5.4]: #54-consent
