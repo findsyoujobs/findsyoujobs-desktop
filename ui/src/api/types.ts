@@ -427,18 +427,30 @@ export type Mood =
    * The chat is empty.
    */
   | "calm";
-/**
- * Who a message is from. `tool` is 1 step of Casey's.
- */
-export type ChatRole = "user" | "casey" | "tool";
 export type StepState =
   | "running"
   | "done"
   | "failed"
   /**
+   * A step of a plan that did not start.
+   */
+  | "todo"
+  /**
+   * The tool ended, and the work it queued waits for its turn, such as for credits.
+   */
+  | "waiting"
+  /**
    * The turn ended before the tool did.
    */
   | "stopped";
+/**
+ * The work a call is for. Each kind but the test has a route to a provider and a model.
+ */
+export type Kind = "score" | "tailor" | "cover" | "research" | "extract" | "draft" | "apply" | "chat" | "mail";
+/**
+ * Who a message is from. `tool` is 1 step of Casey's.
+ */
+export type ChatRole = "user" | "casey" | "tool";
 export type FindingCode =
   | "line_twice"
   | "nothing_picked"
@@ -575,10 +587,6 @@ export type CostSource =
    * A model on this computer.
    */
   | "local";
-/**
- * The work a call is for. Each kind but the test has a route to a provider and a model.
- */
-export type Kind = "score" | "tailor" | "cover" | "research" | "extract" | "draft" | "apply" | "chat" | "mail";
 export type SubscriptionState =
   | "missing"
   | "signed_out"
@@ -918,6 +926,10 @@ export interface Contract {
     "chats.set_level": {
       input: ChatLevel;
       output: ChatCard;
+    };
+    "chats.undo": {
+      input: UndoChange;
+      output: Chat;
     };
     "countries.list": {
       input: NoInput;
@@ -1701,12 +1713,20 @@ export interface ChatTurn {
   state: OperationState;
 }
 export interface ChatMessage {
+  /**
+   * What the tool changed, or null when nothing changed that the user can put back.
+   */
+  change: ChatChange | null;
   created_at: number;
   /**
    * Why Casey stopped.
    */
   error_code: ErrorCode | null;
   id: string;
+  /**
+   * The plan of the turn, for the 1 message of Casey's that shows it.
+   */
+  plan: Plan | null;
   role: ChatRole;
   /**
    * The tool that Casey called, for a `tool` message.
@@ -1720,6 +1740,55 @@ export interface ChatMessage {
    * The turn that wrote it, or null for the user's own.
    */
   turn_id: string | null;
+}
+/**
+ * What a tool of Casey's changed.
+ */
+export interface ChatChange {
+  /**
+   * The title and the company of the job, or the board, or nothing for a setting.
+   */
+  about: string[];
+  /**
+   * Whether `chats.undo` puts it back. It does so once.
+   */
+  can_undo: boolean;
+  /**
+   * The old value and the new one of each setting that changed.
+   */
+  fields: FieldChange[];
+}
+/**
+ * 1 value that Casey changed, old and new, each as the words of its entries. An empty one was off or
+ * not set.
+ */
+export interface FieldChange {
+  from: string[];
+  name: string;
+  to: string[];
+}
+/**
+ * What Casey does in 1 turn, in order.
+ */
+export interface Plan {
+  steps: PlanStep[];
+}
+export interface PlanStep {
+  /**
+   * Whether it sends something that nobody can take back.
+   */
+  sends: boolean;
+  state: StepState;
+  text: string;
+  tool: string;
+  /**
+   * What it cost in US dollars, once it ended, or null when the app does not know.
+   */
+  usd: number | null;
+  /**
+   * The work it gives to a model, which says what it likely costs, or null when no model works on it.
+   */
+  work: Kind | null;
 }
 export interface ChatStep {
   error_code: ErrorCode | null;
@@ -1794,6 +1863,16 @@ export interface Sees {
 export interface ChatLevel {
   id: string;
   level: Level;
+}
+/**
+ * The input of `chats.undo`.
+ */
+export interface UndoChange {
+  id: string;
+  /**
+   * The message whose `change` goes back.
+   */
+  message_id: string;
 }
 /**
  * The output of `countries.list`.
@@ -3615,6 +3694,15 @@ export function readChatCard(value: unknown, at: string, fail: Fail): ChatCard {
   };
 }
 
+export function readChatChange(value: unknown, at: string, fail: Fail): ChatChange {
+  const fields = readFields(value, at, fail, ["about", "can_undo", "fields"]);
+  return {
+    "about": readList(fields["about"], child(at, "about"), fail, (item, at) => readString(item, at, fail)),
+    "can_undo": readBoolean(fields["can_undo"], child(at, "can_undo"), fail),
+    "fields": readList(fields["fields"], child(at, "fields"), fail, (item, at) => readFieldChange(item, at, fail)),
+  };
+}
+
 export function readChatInput(value: unknown, at: string, fail: Fail): ChatInput {
   const fields = readFields(value, at, fail, ["id"]);
   return {
@@ -3640,11 +3728,13 @@ export function readChatLevel(value: unknown, at: string, fail: Fail): ChatLevel
 }
 
 export function readChatMessage(value: unknown, at: string, fail: Fail): ChatMessage {
-  const fields = readFields(value, at, fail, ["created_at", "error_code", "id", "role", "step", "text", "turn_id"]);
+  const fields = readFields(value, at, fail, ["change", "created_at", "error_code", "id", "plan", "role", "step", "text", "turn_id"]);
   return {
+    "change": (fields["change"] === null ? null : readChatChange(fields["change"], child(at, "change"), fail)),
     "created_at": readInteger(fields["created_at"], child(at, "created_at"), fail, 0, 9007199254740991),
     "error_code": (fields["error_code"] === null ? null : readErrorCode(fields["error_code"], child(at, "error_code"), fail)),
     "id": readString(fields["id"], child(at, "id"), fail),
+    "plan": (fields["plan"] === null ? null : readPlan(fields["plan"], child(at, "plan"), fail)),
     "role": readChatRole(fields["role"], child(at, "role"), fail),
     "step": (fields["step"] === null ? null : readChatStep(fields["step"], child(at, "step"), fail)),
     "text": readString(fields["text"], child(at, "text"), fail),
@@ -3886,6 +3976,15 @@ export function readFailedWriting(value: unknown, at: string, fail: Fail): Faile
     "findings": readList(fields["findings"], child(at, "findings"), fail, (item, at) => readFinding(item, at, fail)),
     "guidance": readString(fields["guidance"], child(at, "guidance"), fail),
     "state": readOperationState(fields["state"], child(at, "state"), fail),
+  };
+}
+
+export function readFieldChange(value: unknown, at: string, fail: Fail): FieldChange {
+  const fields = readFields(value, at, fail, ["from", "name", "to"]);
+  return {
+    "from": readList(fields["from"], child(at, "from"), fail, (item, at) => readString(item, at, fail)),
+    "name": readString(fields["name"], child(at, "name"), fail),
+    "to": readList(fields["to"], child(at, "to"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 
@@ -4564,6 +4663,25 @@ export function readPlaceKind(value: unknown, at: string, fail: Fail): PlaceKind
   return readOneOf(value, at, fail, ["remote", "area", "country", "region", "city", "typed"]);
 }
 
+export function readPlan(value: unknown, at: string, fail: Fail): Plan {
+  const fields = readFields(value, at, fail, ["steps"]);
+  return {
+    "steps": readList(fields["steps"], child(at, "steps"), fail, (item, at) => readPlanStep(item, at, fail)),
+  };
+}
+
+export function readPlanStep(value: unknown, at: string, fail: Fail): PlanStep {
+  const fields = readFields(value, at, fail, ["sends", "state", "text", "tool", "usd", "work"]);
+  return {
+    "sends": readBoolean(fields["sends"], child(at, "sends"), fail),
+    "state": readStepState(fields["state"], child(at, "state"), fail),
+    "text": readString(fields["text"], child(at, "text"), fail),
+    "tool": readString(fields["tool"], child(at, "tool"), fail),
+    "usd": (fields["usd"] === null ? null : readNumber(fields["usd"], child(at, "usd"), fail)),
+    "work": (fields["work"] === null ? null : readKind(fields["work"], child(at, "work"), fail)),
+  };
+}
+
 export function readPostingText(value: unknown, at: string, fail: Fail): PostingText {
   const fields = readFields(value, at, fail, ["company", "description", "location", "title"]);
   return {
@@ -4904,7 +5022,7 @@ export function readStep(value: unknown, at: string, fail: Fail): Step {
 }
 
 export function readStepState(value: unknown, at: string, fail: Fail): StepState {
-  return readOneOf(value, at, fail, ["running", "done", "failed", "stopped"]);
+  return readOneOf(value, at, fail, ["running", "done", "failed", "todo", "waiting", "stopped"]);
 }
 
 export function readSubscription(value: unknown, at: string, fail: Fail): Subscription {
@@ -4994,6 +5112,14 @@ export function readTyped(value: unknown, at: string, fail: Fail): Typed {
   const fields = readFields(value, at, fail, ["text"]);
   return {
     "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
+export function readUndoChange(value: unknown, at: string, fail: Fail): UndoChange {
+  const fields = readFields(value, at, fail, ["id", "message_id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "message_id": readString(fields["message_id"], child(at, "message_id"), fail),
   };
 }
 
@@ -5122,6 +5248,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "chats.rename": (value, fail) => readChatCard(value, "", fail),
   "chats.send": (value, fail) => readChatCard(value, "", fail),
   "chats.set_level": (value, fail) => readChatCard(value, "", fail),
+  "chats.undo": (value, fail) => readChat(value, "", fail),
   "countries.list": (value, fail) => readCountries(value, "", fail),
   "documents.export_pdf": (value, fail) => readExportedFile(value, "", fail),
   "documents.generate": (value, fail) => readApplicationResume(value, "", fail),

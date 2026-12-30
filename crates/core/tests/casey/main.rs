@@ -5,7 +5,9 @@
 mod model;
 
 mod autonomy;
+mod change;
 mod chats;
+mod plan;
 mod refused;
 mod reply;
 mod sending;
@@ -240,10 +242,12 @@ async fn within<T>(wait: impl Future<Output = Outcome<T>>) -> Outcome<T> {
 }
 
 /// What the chat shows of its messages: who says it, the text, and the step's state or the error's code.
+/// It leaves the plan out.
 fn shown(chat: &Value) -> Vec<(String, String, String)> {
     let word = |value: &Value| value.as_str().unwrap_or_default().to_owned();
     let messages = chat["messages"].as_array().into_iter().flatten();
     messages
+        .filter(|message| message["plan"].is_null())
         .map(|message| {
             let step = &message["step"];
             let how = [&step["error_code"], &step["state"], &message["error_code"]];

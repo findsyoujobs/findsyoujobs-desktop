@@ -1,19 +1,21 @@
 //! 1 turn of a chat: Casey asks the model, runs the tool it names, and asks again
 //! (`coding-agent/specs/13-chat-agent.md` section 5.1).
 
-use findsyoujobs_store::chats::{self, Chat, Message as Kept, New, Role};
+use findsyoujobs_store::chats::{self, CardState, Chat, Message as Kept, New, Role};
 use findsyoujobs_store::{Connection, StoreError, ops, settings};
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use super::change::{self, Change};
 use super::chats::{changing, unknown};
+use super::plan::{self, Plan, PlanStep};
 use super::prompt;
 use super::reply::{Call, Reply};
 use super::step::{Outcome, Ran, settled};
 use super::tools::TOOLS;
 use super::{MOST_CALLS, SYSTEM};
 use crate::app::NoOutput;
-use crate::dispatch::{ACTIONS, Caller, Ctx, Turn, call};
+use crate::dispatch::{ACTIONS, Caller, Ctx, Turn, allowed, call};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{self, Kind, Message, Request, complete};
 use crate::runner::kinds::OpCtx;
@@ -45,6 +47,25 @@ pub(crate) async fn run(run: OpCtx, input: Answer) -> Result<NoOutput, CoreError
         }
         ended = answering.whole() => ended,
     }
+}
+
+/// Runs the tool, and says what it changed of what its action `reads`.
+async fn called(
+    ctx: Ctx,
+    reads: Option<&str>,
+    asked: &Call,
+) -> Result<(Value, Option<Change>), CoreError> {
+    let before = match reads {
+        Some(read) => {
+            let of = asked.args.get("id").map(|id| json!({ "id": id }));
+            call(ACTIONS, ctx.clone(), read, of.unwrap_or(json!({}))).await?
+        }
+        None => Value::Null,
+    };
+    let args = Value::Object(asked.args.clone());
+    let returned = call(ACTIONS, ctx, &asked.tool, args).await?;
+    let changed = change::of(asked, &before, &returned);
+    Ok((returned, changed))
 }
 
 struct Answering {
@@ -97,7 +118,7 @@ impl Answering {
             let now = self.run.core.store.read(read).await?;
             let now = now.ok_or_else(|| unknown(&self.chat_id))?;
             let stands = prompt::now(&now.chat, &now.language, now.applies_on_its_own);
-            let reply = self.ask(prompt::messages(&now.last, &stands)?).await?;
+            let (reply, ahead) = self.ask(prompt::messages(&now.last, &stands)?).await?;
             let Some(call) = reply.call else {
                 let read_up_to = now.last.last().map_or(0, |message| message.place);
                 if self.write(&reply.say, None, read_up_to).await? {
@@ -108,15 +129,20 @@ impl Answering {
             if now.calls == MOST_CALLS {
                 return Ok(Some(ErrorCode::TooManyCalls));
             }
-            if let Some(refused) = self.step(&now.chat, reply.say, call).await? {
-                return Ok(Some(refused));
+            if let Some(stopped) = self.step(now, reply.say, call, ahead).await? {
+                return Ok(Some(stopped));
             }
         }
     }
 
     /// Asks the model. An answer that is no reply gets 1 more try, which says what was wrong.
-    async fn ask(&self, messages: Vec<Message>) -> Result<Reply, CoreError> {
+    async fn ask(&self, messages: Vec<Message>) -> Result<(Reply, Vec<PlanStep>), CoreError> {
         let broken = |error: &String| CoreError::new(ErrorCode::InvalidOutput, error);
+        let read = |answer: &str| {
+            let reply = Reply::read(answer)?;
+            let ahead = plan::ahead(&reply.plan)?;
+            Ok((reply, ahead))
+        };
         let mut request = Request {
             kind: Kind::Chat,
             system: format!("{SYSTEM}\n{}", TOOLS.as_ref().map_err(broken)?),
@@ -124,7 +150,7 @@ impl Answering {
             max_tokens: MAX_TOKENS,
         };
         let answer = complete(&self.run, &request).await?.text;
-        let wrong = match Reply::read(&answer) {
+        let wrong: String = match read(&answer) {
             Ok(reply) => return Ok(reply),
             Err(wrong) => wrong,
         };
@@ -134,60 +160,112 @@ impl Answering {
         prompt::tell(&mut request.messages, llm::Role::Assistant, &answer);
         prompt::tell(&mut request.messages, llm::Role::User, &why);
         let answer = complete(&self.run, &request).await?.text;
-        Reply::read(&answer).map_err(|wrong| CoreError::new(ErrorCode::AgentUnparseable, wrong))
+        read(&answer).map_err(|wrong| CoreError::new(ErrorCode::AgentUnparseable, wrong))
     }
 
-    /// Runs 1 tool as Casey. Returns the code when the user's switch or the chat's level stopped it,
-    /// because the turn ends there.
+    /// Runs 1 tool as Casey, with its plan and its step on the disk first. Returns the code when the
+    /// user's switch or the chat's level stopped it, because the turn ends there.
     async fn step(
         &self,
-        chat: &Chat,
+        now: Now,
         say: String,
         asked: Call,
+        ahead: Vec<PlanStep>,
     ) -> Result<Option<ErrorCode>, CoreError> {
-        let mut ran = Ran {
-            say,
-            tool: asked.tool,
-            args: asked.args,
-            outcome: None,
-        };
-        let (body, turn) = (ran.body()?, self.run.id.clone());
-        let now = self.run.core.clock.now();
-        let start = move |db: &Connection, chat: &str| {
-            let step = New {
-                operation_id: Some(&turn),
-                role: Role::Tool,
-                body: &body,
-                ..New::in_chat(chat)
-            };
-            Ok((chats::add(db, &step, now)?, ops::newest(db)?))
-        };
-        let (id, newest) = changing(&self.run.core, &self.chat_id, start).await?;
         let ctx = Ctx {
             caller: Caller::Agent(Turn {
                 operation_id: self.run.id.clone(),
-                level: chat.level,
+                level: now.chat.level,
             }),
             ..self.run.core.clone()
         };
-        let input = Value::Object(ran.args.clone());
-        let returned = call(ACTIONS, ctx, &ran.tool, input).await;
+        let may_run = allowed(ACTIONS, &ctx, &asked.tool).await.is_ok();
+        let is_plan = |kept: &&Kept| {
+            kept.role == Role::Casey
+                && kept.card.is_some()
+                && kept.operation_id.as_ref() == Some(&self.run.id)
+        };
+        let shown = now.last.iter().find(is_plan);
+        let mut plan = shown.map(Plan::of).transpose()?.unwrap_or_default();
+        plan.take(ahead);
+        if may_run {
+            plan.start(&say, &asked.tool);
+        }
+        let mut ran = Ran {
+            say,
+            call: asked,
+            outcome: None,
+        };
+        let step = (ran.body()?, plan.card());
+        let shown = shown.map(|message| message.id.clone());
+        let (ids, newest) = self.begin(shown, step).await?;
+        let reads = change::reads(&ran.call.tool).filter(|_| may_run);
+        let (returned, changed) = match called(ctx, reads, &ran.call).await {
+            Ok((returned, changed)) => (Ok(returned), changed),
+            Err(error) => (Err(error), None),
+        };
         let work = settled(&self.run, newest).await?;
+        let outcome = Outcome::of(&returned, &work)?;
+        plan.end(
+            outcome.state,
+            work.iter()
+                .filter_map(|work| work.usd)
+                .reduce(|all, usd| all + usd),
+        );
         let limits = [
             ErrorCode::AutopilotOff,
             ErrorCode::NoSending,
             ErrorCode::ReadOnly,
         ];
-        let is_met = |limit: &ErrorCode| match &returned {
-            Err(error) => error.code() == *limit,
-            Ok(_) => work.iter().any(|work| work.code == Some(limit.to_string())),
+        let stopped = outcome.code.filter(|code| limits.contains(code));
+        ran.outcome = Some(outcome);
+        let changed = changed.map(|changed| (json!(changed), CardState::Open));
+        let (body, card) = (ran.body()?, plan.card());
+        let end = move |db: &Connection, _: &str| {
+            let (step, plan) = &ids;
+            if let Some(plan) = plan {
+                chats::rewrite(db, plan, "", card.as_ref())?;
+            }
+            chats::rewrite(db, step, &body, changed.as_ref())
         };
-        let refused = limits.into_iter().find(is_met);
-        ran.outcome = Some(Outcome::of(returned, &work));
-        let body = ran.body()?;
-        let end = move |db: &Connection, _: &str| chats::rewrite(db, &id, &body, None);
         changing(&self.run.core, &self.chat_id, end).await?;
-        Ok(refused)
+        Ok(stopped)
+    }
+
+    /// Keeps the step that starts, after the plan it is of. Returns the ids of both messages, and the
+    /// place that the work of the step comes after.
+    async fn begin(
+        &self,
+        shown: Option<String>,
+        (body, card): (String, Option<(Value, CardState)>),
+    ) -> Result<((String, Option<String>), i64), CoreError> {
+        let (turn, now) = (self.run.id.clone(), self.run.core.clock.now());
+        let start = move |db: &Connection, chat: &str| {
+            let of_turn = New {
+                operation_id: Some(&turn),
+                role: Role::Tool,
+                body: &body,
+                ..New::in_chat(chat)
+            };
+            let plan = match (shown, &card) {
+                (Some(id), _) => {
+                    chats::rewrite(db, &id, "", card.as_ref())?;
+                    Some(id)
+                }
+                (None, Some((card, _))) => {
+                    let plan = New {
+                        role: Role::Casey,
+                        body: "",
+                        card: Some(card),
+                        ..of_turn
+                    };
+                    Some(chats::add(db, &plan, now)?)
+                }
+                (None, None) => None,
+            };
+            Ok(((chats::add(db, &of_turn, now)?, plan), ops::newest(db)?))
+        };
+        changing(&self.run.core, &self.chat_id, start).await
     }
 
     /// Writes the last words of the turn and ends it, unless the user wrote after the place `read_up_to`.

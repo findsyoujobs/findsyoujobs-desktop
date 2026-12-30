@@ -8,16 +8,23 @@ use serde_json::{Map, Value};
 
 use crate::dispatch::{ACTIONS, ActionSpec, Agent, Cost};
 
+fn all() -> impl Iterator<Item = &'static ActionSpec> {
+    let is_tool = |action: &&ActionSpec| !matches!(action.agent, Agent::Excluded(_));
+    ACTIONS.iter().filter(is_tool)
+}
+
+/// The action that Casey calls by this name, or none when it may call none.
+pub(super) fn tool(name: &str) -> Option<&'static ActionSpec> {
+    all().find(|action| action.name == name)
+}
+
 /// The list of tools that ends the system text: each action Casey may call, then the types that their
 /// inputs name.
 pub(super) static TOOLS: LazyLock<Result<String, String>> = LazyLock::new(|| {
     let contract: Value = serde_json::from_str(include_str!("../../../../ui/src/api/schema.json"))
         .map_err(|error| format!("the schema of the actions is broken: {error}"))?;
     let mut types = BTreeMap::new();
-    let tools = ACTIONS
-        .iter()
-        .filter(|action| !matches!(action.agent, Agent::Excluded(_)));
-    let lines = tools
+    let lines = all()
         .map(|action| line(&contract, action, &mut types))
         .collect::<Result<Vec<_>, _>>()?;
     let types: Vec<_> = types
@@ -44,7 +51,7 @@ fn line(
         .ok_or_else(|| format!("the schema of the actions has no input for {name}"))?;
     let cost = match action.cost {
         Cost::Free => "free",
-        Cost::LlmSpend => "a paid model call, or the user's plan",
+        Cost::LlmSpend(_) => "a paid model call, or the user's plan",
         Cost::LinkedInMeter => "the user's LinkedIn limit",
         Cost::Application => "an application sent to an employer",
     };

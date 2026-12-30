@@ -1,18 +1,21 @@
 //! The chats of the window: the list, the messages, and what the user does to them
 //! (`coding-agent/specs/13-chat-agent.md` section 5.3).
 
-use findsyoujobs_store::chats::{self as rows, Level, New, Role};
+use findsyoujobs_store::chats::{self as rows, CardState, Level, New, Role};
 use findsyoujobs_store::ops::{RequestedBy, State};
 use findsyoujobs_store::{Connection, StoreError, holds, jobs, llm};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::step::{Outcome, Ran};
+use super::change::{Change, FieldChange};
+use super::plan::Plan;
+use super::reply::Call;
+use super::step::Ran;
 use super::turn;
 use crate::app::NoOutput;
-use crate::dispatch::Ctx;
+use crate::dispatch::{ACTIONS, Ctx, call};
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::llm::Kind;
@@ -121,6 +124,10 @@ pub struct ChatMessage {
     pub text: String,
     /// The tool that Casey called, for a `tool` message.
     pub step: Option<ChatStep>,
+    /// The plan of the turn, for the 1 message of Casey's that shows it.
+    pub plan: Option<Plan>,
+    /// What the tool changed, or null when nothing changed that the user can put back.
+    pub change: Option<ChatChange>,
     /// Why Casey stopped.
     pub error_code: Option<ErrorCode>,
     #[cfg_attr(feature = "schema", schemars(range(min = 0, max = MOST)))]
@@ -135,11 +142,27 @@ pub struct ChatStep {
     pub error_code: Option<ErrorCode>,
 }
 
-#[derive(Clone, Copy, Serialize)]
+/// What a tool of Casey's changed.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct ChatChange {
+    /// The title and the company of the job, or the board, or nothing for a setting.
+    pub about: Vec<String>,
+    /// The old value and the new one of each setting that changed.
+    pub fields: Vec<FieldChange>,
+    /// Whether `chats.undo` puts it back. It does so once.
+    pub can_undo: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum StepState {
+    /// A step of a plan that did not start.
+    Todo,
     Running,
+    /// The tool ended, and the work it queued waits for its turn, such as for credits.
+    Waiting,
     Done,
     Failed,
     /// The turn ended before the tool did.
@@ -179,6 +202,16 @@ pub struct RenameChat {
 pub struct ChatLevel {
     pub id: String,
     pub level: Level,
+}
+
+/// The input of `chats.undo`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct UndoChange {
+    pub id: String,
+    /// The message whose `change` goes back.
+    pub message_id: String,
 }
 
 /// The input of `chats.send`.
@@ -259,33 +292,48 @@ impl TryFrom<rows::Chat> for ChatCard {
 
 /// `goes_on` is the turn that has not ended.
 fn message(row: rows::Message, goes_on: Option<&str>) -> Result<ChatMessage, CoreError> {
-    let error_code = row.error_code.as_deref();
+    let has_ended = row.operation_id.as_deref() != goes_on;
+    let mut plan = None;
+    let mut change = None;
     let (text, step) = match row.role {
         Role::Tool => {
             let ran = Ran::read(&row.body)?;
+            change = Change::of(&row)?.map(|(change, state)| ChatChange {
+                about: change.about,
+                fields: change.fields,
+                can_undo: state == CardState::Open,
+            });
             let (state, error_code) = match ran.outcome {
-                Some(Outcome::Returned(_)) => (StepState::Done, None),
-                Some(Outcome::Failed { code, .. }) => (StepState::Failed, Some(code)),
-                None if row.operation_id.as_deref() == goes_on => (StepState::Running, None),
-                None => (StepState::Stopped, None),
+                Some(outcome) => (outcome.state, outcome.code),
+                None if has_ended => (StepState::Stopped, None),
+                None => (StepState::Running, None),
             };
-            (
-                ran.say,
-                Some(ChatStep {
-                    tool: ran.tool,
-                    state,
-                    error_code,
-                }),
-            )
+            let step = ChatStep {
+                tool: ran.call.tool,
+                state,
+                error_code,
+            };
+            (ran.say, Some(step))
+        }
+        Role::Casey if row.card.is_some() => {
+            let mut shown = Plan::of(&row)?;
+            if has_ended {
+                shown.end(StepState::Stopped, None);
+            }
+            plan = Some(shown);
+            (row.body, None)
         }
         Role::User | Role::Casey => (row.body, None),
     };
+    let error_code = row.error_code.as_deref();
     Ok(ChatMessage {
         id: row.id,
         turn_id: row.operation_id,
         role: row.role,
         text,
         step,
+        plan,
+        change,
         error_code: error_code
             .map(|code| known("error_code", code))
             .transpose()?,
@@ -391,6 +439,28 @@ pub async fn delete(ctx: Ctx, input: ChatInput) -> Result<NoOutput, CoreError> {
     }
     changing(&ctx, &id, rows::delete).await?;
     Ok(NoOutput {})
+}
+
+/// Puts back what 1 step of Casey's changed, with the calls that its card keeps. They run as the
+/// user's own.
+pub async fn undo(ctx: Ctx, input: UndoChange) -> Result<Chat, CoreError> {
+    let (id, message_id) = (input.id.clone(), input.message_id.clone());
+    let read = move |db: &_| rows::messages(db, &id);
+    let mut messages = ctx.store.read(read).await?.into_iter();
+    let step = messages.find(|message| message.id == message_id);
+    let change = step.as_ref().map(Change::of).transpose()?.flatten();
+    let (Some(step), Some((change, CardState::Open))) = (step, change) else {
+        let detail = format!("the message {} has nothing to undo", input.message_id);
+        return Err(CoreError::new(ErrorCode::InvalidInput, detail));
+    };
+    for Call { tool, args } in &change.undo {
+        call(ACTIONS, ctx.clone(), tool, Value::Object(args.clone())).await?;
+    }
+    let card = (json!(change), CardState::Done);
+    let undone =
+        move |db: &Connection, _: &str| rows::rewrite(db, &step.id, &step.body, Some(&card));
+    changing(&ctx, &input.id, undone).await?;
+    get(ctx, ChatInput { id: input.id }).await
 }
 
 /// Keeps the user's message and queues the turn that answers it. A turn that goes on reads the message

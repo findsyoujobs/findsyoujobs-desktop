@@ -14,7 +14,7 @@ use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::dispatch::{ACTIONS, Cost, Dispatcher, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::identity;
-use findsyoujobs_core::llm::Tools;
+use findsyoujobs_core::llm::{Kind, Tools};
 use findsyoujobs_fake_llm::FakeLlm;
 use model::{connect_to, streamed};
 use price::price;
@@ -108,7 +108,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "applications.restore",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Tailor)),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -163,12 +163,18 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "chats.send",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Chat)),
                 Reversibility::ReversibleWrite,
                 true
             ),
             (
                 "chats.set_level",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.undo",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
@@ -182,7 +188,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "documents.generate",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Tailor)),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -195,7 +201,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "jobs.apply",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Tailor)),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -228,7 +234,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("llm.holds.list", Cost::Free, Reversibility::Read, true),
             (
                 "llm.holds.retry",
-                Cost::LlmSpend,
+                Cost::LlmSpend(None),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -248,7 +254,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("llm.providers.list", Cost::Free, Reversibility::Read, true),
             (
                 "llm.providers.test",
-                Cost::LlmSpend,
+                Cost::LlmSpend(None),
                 Reversibility::Read,
                 true
             ),
@@ -369,17 +375,22 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("scan.run", Cost::Free, Reversibility::ReversibleWrite, true),
             (
                 "scoring.rescore",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Score)),
                 Reversibility::ReversibleWrite,
                 true
             ),
             (
                 "scoring.run",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Score)),
                 Reversibility::ReversibleWrite,
                 true
             ),
-            ("scoring.score", Cost::LlmSpend, Reversibility::Read, true),
+            (
+                "scoring.score",
+                Cost::LlmSpend(Some(Kind::Score)),
+                Reversibility::Read,
+                true
+            ),
             ("scoring.status", Cost::Free, Reversibility::Read, true),
             (
                 "scoring.stop",
@@ -409,7 +420,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "titles.from_resume",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Extract)),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -524,6 +535,16 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                     answer, state)
                 VALUES ('run-1', 1, 0, '', 'Email', 1, 'applicant', 'asha@example.com', 'filled');",
             )?;
+            let trash = json!({ "tool": "jobs.trash", "args": { "id": "job-1" } });
+            let restore = json!({ "tool": "jobs.restore", "args": { "id": "job-1" } });
+            db.execute(
+                "INSERT INTO chat_messages (id, chat_id, operation_id, role, body, card, card_state, created_at)
+                VALUES ('step-1', 'chat-2', 'operation-0', 'tool', ?1, ?2, 'open', 0)",
+                (
+                    json!({ "say": "I tidy up.", "call": trash, "outcome": null }),
+                    json!({ "about": [], "fields": [], "undo": [restore] }),
+                ),
+            )?;
             Ok(())
         })
         .await?;
@@ -574,6 +595,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "chats.rename" => json!({ "id": "chat-2", "title": "a name" }),
             "chats.send" => json!({ "id": "chat-2", "text": "Hello" }),
             "chats.set_level" => json!({ "id": "chat-2", "level": "read_only" }),
+            "chats.undo" => json!({ "id": "chat-2", "message_id": "step-1" }),
             "documents.export_pdf" => json!({ "id": "no-document" }),
             "documents.generate" => json!({ "application_id": "application-1" }),
             "documents.get" => json!({ "id": "application-1" }),

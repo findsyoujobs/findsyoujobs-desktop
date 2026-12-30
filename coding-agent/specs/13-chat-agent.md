@@ -31,7 +31,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | # | Requirement | Label, source |
 |---|---|---|
 | <a id="r13-1"></a>R13.1 | Casey's tools are the dispatcher's actions, each with the description, schemas, cost class and reversibility it already declares (step 1 [R1.3][R1.3]); nothing else | Requirement, [design section 13.1][chatagent-1] |
-| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions. Also excluded, from the build: the mailbox's connect, sign-in, on and off, what a screen reports about itself (`app.ready`, `mail.seen`, `onboarding.complete`, `browser.show`, `browser.hide`), and `chats.*` ([section 5.3](#53-actions)). Casey can't turn "Submit on autopilot" on or off with `settings.update`, because Casey would then lift its own limit | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
+| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions. Also excluded, from the build: the mailbox's connect, sign-in, on and off, which mail the app may read, what a screen reports about itself (`app.ready`, `mail.seen`, `onboarding.complete`, `browser.show`, `browser.hide`), and `chats.*` ([section 5.3](#53-actions)). Casey can't turn "Submit on autopilot" on or off with `settings.update`, because Casey would then lift its own limit | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
 | <a id="r13-3"></a>R13.3 | The model replies with 1 JSON object per turn step: a message, or a message and 1 tool call. Every engine (HTTP and CLI) runs it through `llm::complete` | Requirement, old app D89 |
 | <a id="r13-4"></a>R13.4 | A turn makes at most 8 tool calls; the prompt carries the last 40 messages and at most 6,000 characters of each tool result | Requirement, old app `agent.py` |
 | <a id="r13-5"></a>R13.5 | Before a plan that spends (any cost class but Free), Casey shows the plan card with each step and its cost. The plan then runs at once and the card reports each step as it finishes: there is no Start button (maintainer, 2026-12-14, the screen review) | Requirement, [design section 13.1][chatagent-4], [`ui.md` section 4.8][ui-4.8] |
@@ -65,6 +65,25 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 The whole turn is 1 operation of kind `chat`. It has a lane of its own, `chat`, with a cap of 4. In `ai_requests` 4 turns that wait for their own tailors would hold every slot that the tailors need. Each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn. A message that the user sends while a turn runs joins that turn, which reads it at its next step.
 
 Each step is on the disk before the next one starts. So a turn that waited for a provider goes on from the step it was at. A turn that the app's end cut off ends as interrupted, and its open step shows as stopped.
+
+**The plan card.** 1 message of the turn holds its plan: the steps, each with its tool, how it stands and what it cost. The app writes the plan before the first tool starts and rewrites it when a tool starts or ends, so the window and the model read the same card.
+
+- A plan that names no tool of Casey's is a broken reply, with the 1 retry of item 2.
+- The work of a step, such as `tailor`, says what it likely costs. The ledger says what it did cost.
+- A call that spends and is in no plan becomes a step of the card, so nothing is spent that the card does not show.
+- A second plan in a turn keeps the steps that started and replaces the others.
+- A step is `failed` when the work it queued failed, and `waiting` when that work waits for a hold. The plan is done when every step is done.
+
+**The action card.** A tool that changes something the user can put back leaves the change on its step: what it is about, the old value and the new one of each setting, and the calls that put the old ones back. `chats.undo` runs those calls as the user, once. The model reads that the user undid it.
+
+| What Casey calls | What the undo calls |
+|---|---|
+| `settings.update`, `prefs.save`, `applications.move`, `applications.update` | The same action, with the old values |
+| `llm.routes.set`, `llm.routes.set_all` | `llm.routes.set` for each kind of work that changed |
+| `applications.archive`, `applications.remove` | `applications.restore` |
+| `jobs.trash`, `jobs.restore` | The other of the 2 |
+| `jobs.apply` | `applications.remove`, when the application is new |
+| `sources.follow`, `sources.unfollow` | The other of the 2 |
 
 ### 5.2 The tables
 
@@ -118,6 +137,7 @@ The chat's mood is computed from its turn, its last message and its plan, so no 
 | `chats.rename`, `chats.delete` | Free, ReversibleWrite | A delete stops the turn first |
 | `chats.read` | Free, ReversibleWrite | Keeps that the user read the chat up to now |
 | `chats.set_level` | Free, ReversibleWrite | The chat's level ([R13.18][R13.18]) |
+| `chats.undo` | Free, ReversibleWrite | Puts back what 1 step of Casey's changed ([section 5.1](#51-the-loop)) |
 | `chats.send` | LlmSpend, ReversibleWrite | 1 user message, with what the user sees. Queues the turn |
 | `nudges.next` | Free, Read | Today's nudge, if any |
 

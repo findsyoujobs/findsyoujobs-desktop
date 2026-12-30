@@ -950,6 +950,36 @@
       "title": "ChatCard",
       "type": "object"
     },
+    "ChatChange": {
+      "description": "What a tool of Casey's changed.",
+      "properties": {
+        "about": {
+          "description": "The title and the company of the job, or the board, or nothing for a setting.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "can_undo": {
+          "description": "Whether `chats.undo` puts it back. It does so once.",
+          "type": "boolean"
+        },
+        "fields": {
+          "description": "The old value and the new one of each setting that changed.",
+          "items": {
+            "$ref": "#/$defs/FieldChange"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "about",
+        "fields",
+        "can_undo"
+      ],
+      "title": "ChatChange",
+      "type": "object"
+    },
     "ChatInput": {
       "additionalProperties": false,
       "description": "The chat that an action is about.",
@@ -1004,6 +1034,17 @@
     },
     "ChatMessage": {
       "properties": {
+        "change": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatChange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the tool changed, or null when nothing changed that the user can put back."
+        },
         "created_at": {
           "format": "int64",
           "maximum": 9007199254740991,
@@ -1023,6 +1064,17 @@
         },
         "id": {
           "type": "string"
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Plan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The plan of the turn, for the 1 message of Casey's that shows it."
         },
         "role": {
           "$ref": "#/$defs/ChatRole"
@@ -1056,6 +1108,8 @@
         "role",
         "text",
         "step",
+        "plan",
+        "change",
         "error_code",
         "created_at"
       ],
@@ -1952,6 +2006,33 @@
         "findings"
       ],
       "title": "FailedWriting",
+      "type": "object"
+    },
+    "FieldChange": {
+      "description": "1 value that Casey changed, old and new, each as the words of its entries. An empty one was off or\nnot set.",
+      "properties": {
+        "from": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "to": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "from",
+        "to"
+      ],
+      "title": "FieldChange",
       "type": "object"
     },
     "Finding": {
@@ -4582,6 +4663,68 @@
       "title": "PlaceKind",
       "type": "string"
     },
+    "Plan": {
+      "description": "What Casey does in 1 turn, in order.",
+      "properties": {
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/PlanStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "title": "Plan",
+      "type": "object"
+    },
+    "PlanStep": {
+      "properties": {
+        "sends": {
+          "description": "Whether it sends something that nobody can take back.",
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/StepState"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "usd": {
+          "description": "What it cost in US dollars, once it ended, or null when the app does not know.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "work": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Kind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The work it gives to a model, which says what it likely costs, or null when no model works on it."
+        }
+      },
+      "required": [
+        "text",
+        "tool",
+        "work",
+        "sends",
+        "state",
+        "usd"
+      ],
+      "title": "PlanStep",
+      "type": "object"
+    },
     "PostingText": {
       "additionalProperties": false,
       "description": "A job as its posting words it.",
@@ -5868,6 +6011,16 @@
           "type": "string"
         },
         {
+          "const": "todo",
+          "description": "A step of a plan that did not start.",
+          "type": "string"
+        },
+        {
+          "const": "waiting",
+          "description": "The tool ended, and the work it queued waits for its turn, such as for credits.",
+          "type": "string"
+        },
+        {
           "const": "stopped",
           "description": "The turn ended before the tool did.",
           "type": "string"
@@ -6205,6 +6358,25 @@
         "text"
       ],
       "title": "Typed",
+      "type": "object"
+    },
+    "UndoChange": {
+      "additionalProperties": false,
+      "description": "The input of `chats.undo`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "message_id": {
+          "description": "The message whose `change` goes back.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "message_id"
+      ],
+      "title": "UndoChange",
       "type": "object"
     },
     "Unfollow": {
@@ -7012,6 +7184,22 @@
             },
             "output": {
               "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.undo": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/UndoChange"
+            },
+            "output": {
+              "$ref": "#/$defs/Chat"
             }
           },
           "required": [
@@ -8043,6 +8231,7 @@
         "chats.rename",
         "chats.send",
         "chats.set_level",
+        "chats.undo",
         "countries.list",
         "documents.export_pdf",
         "documents.generate",

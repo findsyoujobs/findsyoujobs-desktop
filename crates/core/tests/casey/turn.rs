@@ -7,7 +7,7 @@ use super::model::{connect_to, streamed, streamed_after};
 use super::{App, Outcome, calls, code, says, shown, within};
 
 /// The chat as the model reads it in 1 request, without the system text.
-fn told(request: &Received) -> Outcome<Vec<(String, String)>> {
+pub fn told(request: &Received) -> Outcome<Vec<(String, String)>> {
     let body = request.json()?;
     let messages = body["messages"].as_array().ok_or("no messages")?;
     let word = |value: &Value| value.as_str().unwrap_or_default().to_owned();

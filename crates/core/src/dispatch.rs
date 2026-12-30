@@ -35,7 +35,7 @@ use crate::event::Event;
 use crate::jobs;
 use crate::link;
 use crate::link::ExternalLink;
-use crate::llm;
+use crate::llm::{self, Kind};
 use crate::mail;
 use crate::onboarding;
 use crate::places;
@@ -61,9 +61,21 @@ pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cost {
     Free,
-    LlmSpend,
+    /// Model calls for this kind of work, or none when it can be for any kind.
+    LlmSpend(Option<Kind>),
     LinkedInMeter,
     Application,
+}
+
+impl Cost {
+    /// The work that a model does for the action.
+    pub(crate) fn work(self) -> Option<Kind> {
+        match self {
+            Self::LlmSpend(work) => work,
+            Self::Application => Some(Kind::Apply),
+            Self::Free | Self::LinkedInMeter => None,
+        }
+    }
 }
 
 /// Whether an action's effect can be taken back.
@@ -297,7 +309,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "applications.restore",
         description: "Brings back 1 application that was removed or archived, as it was. If the removal stopped the writing of its resume, that starts again. It refuses one whose role has another application since",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Tailor)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         agent: Agent::UnlessReadOnly,
@@ -492,7 +504,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "chats.send",
         description: "Keeps 1 message of the user and queues the turn in which Casey answers it. A turn that goes on reads the message at its next step",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Chat)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         agent: CHAT_ITSELF,
@@ -514,6 +526,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<chats::ChatCard>,
         call: |ctx, input| json_call(ctx, input, chats::set_level),
+    },
+    ActionSpec {
+        name: "chats.undo",
+        description: "Puts back what 1 step of Casey's changed, as the step's card names it. Returns the chat",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::UndoChange>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::Chat>,
+        call: |ctx, input| json_call(ctx, input, chats::undo),
     },
     ActionSpec {
         name: "countries.list",
@@ -544,7 +569,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "documents.generate",
         description: "Queues a new tailored resume for 1 application, with the user's guidance. The one before it stays until the new one passes every check",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Tailor)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         agent: Agent::AtEveryLevel,
@@ -583,7 +608,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "jobs.apply",
         description: "Starts an application for 1 job and queues a resume tailored to it from the lines of the user's own. It sends nothing. A job that has an application returns that one and spends nothing",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Tailor)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         agent: Agent::AtEveryLevel,
@@ -687,7 +712,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "llm.holds.retry",
         description: "Lets 1 waiting run try a held provider now. If it answers, the others go on too. A plan that is used up is not tried before it resets, because each try can cost a part. Returns every hold",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(None),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         agent: Agent::UnlessReadOnly,
@@ -752,7 +777,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "llm.providers.test",
         description: "Asks a connected provider for 1 word, as an operation, and returns the operation. How it went is in llm.providers.list. A plan that is used up gets no call before it resets, while extra_usage_allowed is false",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(None),
         reversibility: Reversibility::Read,
         autonomy: None,
         agent: Agent::UnlessReadOnly,
@@ -937,7 +962,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::UnlessReadOnly,
+        agent: Agent::Excluded("only the user says which of their mail the app may read"),
         #[cfg(feature = "schema")]
         input_schema: schema::<mail::MailSettings>,
         #[cfg(feature = "schema")]
@@ -1155,7 +1180,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "scoring.rescore",
         description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run and at the named price at most, and returns the job. A job whose score still stands costs nothing",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Score)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         agent: Agent::UnlessReadOnly,
@@ -1168,7 +1193,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "scoring.run",
         description: "Scores the named jobs that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, in the order of the names, and no other job. The run stops before a call that could take its cost over the named price of all its jobs, or that goes to another provider or model than the named one. While a run goes on, the jobs join it. Returns how far the run is",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Score)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         agent: Agent::UnlessReadOnly,
@@ -1181,7 +1206,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "scoring.score",
         description: "Scores how well 1 job fits a resume, with the connected AI model: a score from 0 to 100, the reasons, a breakdown and the factors. It takes the resume and the posting as text, and stores nothing",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Score)),
         reversibility: Reversibility::Read,
         autonomy: None,
         agent: Agent::AtEveryLevel,
@@ -1285,7 +1310,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "titles.from_resume",
         description: "Queues 1 call that asks the connected model which job titles the kept resume fits, and keeps up to 8. They become the user's titles only when the user has none. Returns every preference, and `titles_call` says how the call goes",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Extract)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         agent: Agent::UnlessReadOnly,
@@ -1441,14 +1466,12 @@ pub fn refusal(
     }
 }
 
-/// Runs the action called `name` on `input`, for the caller that `ctx` names. Every button, Casey and
-/// every test come through here.
-pub async fn call(
+/// The action called `name`, when the caller that `ctx` names may call it now.
+pub(crate) async fn allowed(
     actions: &'static [ActionSpec],
-    ctx: Ctx,
+    ctx: &Ctx,
     name: &str,
-    input: Value,
-) -> Result<Value, CoreError> {
+) -> Result<&'static ActionSpec, CoreError> {
     let action = actions
         .iter()
         .find(|action| action.name == name)
@@ -1462,6 +1485,18 @@ pub async fn call(
             return Err(CoreError::new(code, reason));
         }
     }
+    Ok(action)
+}
+
+/// Runs the action called `name` on `input`, for the caller that `ctx` names. Every button, Casey and
+/// every test come through here.
+pub async fn call(
+    actions: &'static [ActionSpec],
+    ctx: Ctx,
+    name: &str,
+    input: Value,
+) -> Result<Value, CoreError> {
+    let action = allowed(actions, &ctx, name).await?;
     let mut call = pin!(async move { (action.call)(ctx, input).await });
     poll_fn(
         |cx| match panic::catch_unwind(AssertUnwindSafe(|| call.as_mut().poll(cx))) {

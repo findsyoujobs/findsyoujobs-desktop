@@ -184,6 +184,7 @@ impl Chat {
 }
 
 /// A message to keep.
+#[derive(Clone, Copy)]
 pub struct New<'a> {
     pub chat_id: &'a str,
     /// The turn that writes it, or none for the user's own.
