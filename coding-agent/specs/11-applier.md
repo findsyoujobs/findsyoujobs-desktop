@@ -170,7 +170,7 @@ VALUES ('<a fixed UUIDv7 written in the file>', 'autopilot', 30, 0, 1);   -- wit
 
 | Module | Job | From |
 |---|---|---|
-| `observe` | The page's interactive elements as a table: id, control type, label (from `<label>`, `aria-*`, nearby text), required-ness per family, options, current value, visibility, honeypot signals. Runs in an isolated world ([design section 19.7, the CDP client][browser-1]) | Translated from the old app `observe.py` and its Skyvern-derived `upstream/` core, with a provenance note per file (AGPL-3.0, Skyvern pin `28db09c`) |
+| `observe` | The page's interactive elements as a table: id, control type, label (from `<label>`, `aria-*`, nearby text), required-ness per family, options, current value, visibility, honeypot signals. Runs in an isolated world ([design section 19.7, the CDP client][browser-1]). Boxes and radio buttons are 1 question when they share a name or stand in the same `fieldset` or ARIA group. A "Yes" box and a "No" box are also 1 question when the smallest element that holds one of them and another control holds these 2 and no third. That question takes its text and its required mark from the words above the boxes, and it takes 1 answer ([the Yes and No boxes][yes-no-boxes]) | Translated from the old app `observe.py` and its Skyvern-derived `upstream/` core, with a provenance note per file (AGPL-3.0, Skyvern pin `28db09c`) |
 | `classify` | [R11.13][R11.13] | Old app `classifier.py` |
 | `rules` | The code pass's 118 rules as data (`rules.toml`: match on label patterns and control type; ground from a named source; decline when it can't), plus the derivers | Carried from old app `decide.py` with provenance |
 | `passes` | Per page: code pass over every field, then 1 model call for the declined and reported fields ([R11.7][R11.7]), each answer checked against its cited source ([R11.4][R11.4]) | New; the model prompt carried per [Q-PROMPTS][q-prompts] |
@@ -236,6 +236,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | A posting closed since its scan: `posting_closed`, no `llm_calls` row | Rust integration | [R11.12][R11.12] |
 | Classification on fixture pages: a passive reCAPTCHA v3 badge isn't a CAPTCHA; an hCaptcha iframe is; a Cloudflare "Just a moment" is; a login wall needs a password field | Rust unit | [R11.13][R11.13] |
 | Qube Cinema's real JazzHR form, recorded with its cookie banner up: once the app has pressed "Reject All", the page has no banner button left | Rust integration, real headless Chrome | [Section 5.3][s5.3], step 5 |
+| Digital Green's real JazzHR form: Casey asks the candidate each of its 2 questions that have a "Yes" box and a "No" box, and the next run ticks the box that the candidate chose and leaves the other | Rust integration, real headless Chrome | [R11.5][R11.5], [R11.15][R11.15] |
 | Unbuilt. The fixture forms are deleted. A 3-page fixture form advances; a page that never advances ends `no_progress` after 3 redundant actions | Rust integration | [R11.14][R11.14] |
 | Clean fill with the switch on submits; with it off the tick queues no apply and an `apply.start` from Casey or the schedule is refused, while the candidate's Apply with referral and Apply now each fill and submit | Rust integration | [R11.15][R11.15], [R11.23][R11.23] |
 | Unbuilt. The fixture page it names is deleted. Submit settle: a fixture confirmation page gives `sent`; a page with no confirmation and a receipt mail in GreenMail gives `sent` by mail; neither gives `unconfirmed`; a retry of an unconfirmed run reads first and doesn't submit when the receipt arrived | Rust integration | [R11.16][R11.16], [R11.28][R11.28] |
@@ -381,6 +382,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [facts]: ../docs/design/applying.md#54-missing-facts-decide-more-than-detection
 [ws]: ../docs/design/product-and-build.md#133-workspaces-in-v011
 [banner]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#the-cookie-banner
+[yes-no-boxes]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#yes-and-no-boxes
 [resume-lost]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-30-resume-lost/README.md
 [x36]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
 [ui]: ui.md
