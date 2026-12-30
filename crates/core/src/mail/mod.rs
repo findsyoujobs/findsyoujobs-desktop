@@ -6,7 +6,8 @@ mod sort;
 mod wait;
 mod watch;
 
-use findsyoujobs_mail::imap::{Failure, Holds, Mailbox, SignIn, Trust, label};
+use findsyoujobs_mail::imap::{Mailbox, SignIn, Trust, label};
+use findsyoujobs_mail::mailbox::{Failure, Holds};
 use findsyoujobs_store::applications::Stage;
 use findsyoujobs_store::mail::{self as rows, Attached, Kind, SortedBy};
 use findsyoujobs_store::ops::{self, RequestedBy};
@@ -416,7 +417,7 @@ pub async fn folders(ctx: Ctx, _input: NoInput) -> Result<MailFolders, CoreError
     Ok(MailFolders {
         folders: folders
             .map(|folder| MailFolder {
-                label: folder.label(),
+                label: label(&folder.name),
                 name: folder.name,
             })
             .collect(),

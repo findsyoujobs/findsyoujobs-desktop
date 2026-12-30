@@ -2,6 +2,7 @@
 //! mail says, and which application it is about. This crate keeps nothing and changes nothing.
 
 pub mod imap;
+pub mod mailbox;
 pub mod message;
 pub mod place;
 pub mod senders;
