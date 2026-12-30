@@ -1,5 +1,5 @@
 import { call, type Frame, frames, type Input, on } from "../api/client";
-import type { LivePage } from "../api/types";
+import type { Hand, LivePage } from "../api/types";
 
 type Shown = Input<"browser.show">;
 /** The pages that runs work on. `drawn` is the page whose picture is on the canvas. */
@@ -11,7 +11,15 @@ export type LiveStore = {
   open: () => void;
   /** Draws a page on `canvas` until the function it returns runs. */
   watch: (page: number, canvas: HTMLCanvasElement) => () => void;
+  /** Gives a page to the candidate, or back to the app. */
+  drive: (page: number, is_taken: boolean) => void;
+  /** Sends what the candidate does on the canvas to the page they have. */
+  send: (hand: Hand) => void;
 };
+
+function isMove(hand: Hand | undefined): boolean {
+  return hand?.type === "mouse" && hand.action === "mouseMoved";
+}
 
 function isSame(one: Shown | undefined, other: Shown | undefined): boolean {
   return one?.page === other?.page && one?.width === other?.width && one?.height === other?.height;
@@ -29,6 +37,7 @@ export function startLive(): LiveStore {
   let isListening = false;
   let newest: Frame | undefined;
   let isDrawing = false;
+  let hands: Hand[] = [];
 
   function show(next: Partial<LiveState>): void {
     state = { ...state, ...next };
@@ -66,6 +75,17 @@ export function startLive(): LiveStore {
 
   function inTurn(work: () => Promise<void>): void {
     turn = turn.then(work);
+  }
+
+  function drive(page: number, is_taken: boolean): void {
+    inTurn(() => call(is_taken ? "browser.take_control" : "browser.hand_back", { page }).then(load, fail));
+  }
+
+  async function push(): Promise<void> {
+    const events = hands;
+    hands = [];
+    const page = state.pages.find(({ id, is_taken }) => is_taken && id === wanted?.page);
+    if (page !== undefined) await call("browser.input", { page: page.id, events }).catch(fail);
   }
 
   function retry(): void {
@@ -120,6 +140,12 @@ export function startLive(): LiveStore {
       isOpen = true;
       inTurn(load);
     },
+    drive,
+    send(hand) {
+      if (isMove(hand) && isMove(hands.at(-1))) hands.pop();
+      else if (hands.length === 0) inTurn(push);
+      hands.push(hand);
+    },
     watch(page, onto) {
       canvas = onto;
       const room = new ResizeObserver(([entry]) => {
@@ -131,6 +157,7 @@ export function startLive(): LiveStore {
       room.observe(onto);
       return () => {
         room.disconnect();
+        if (state.pages.some(({ id, is_taken }) => is_taken && id === page)) drive(page, false);
         if (canvas !== onto) return;
         canvas = undefined;
         wanted = undefined;
