@@ -254,7 +254,7 @@ pub async fn save(ctx: Ctx, patch: PrefsPatch) -> Result<Prefs, CoreError> {
     }
     if titles.as_ref().is_some_and(Vec::is_empty) {
         let step = ctx.store.read(onboarding::step).await?;
-        if known::<Step>("step", &step)? == Step::Done {
+        if known::<Step>("step", &step)? > Step::Wanted {
             return Err(no_title());
         }
     }

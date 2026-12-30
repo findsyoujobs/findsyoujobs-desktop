@@ -18,7 +18,7 @@ import { Picker } from "./Picker";
 import { findPlaces, findTitles, type Kept, placeName, type WantedStore } from "./store";
 
 const workplaces = ["remote", "hybrid", "onsite"] as const satisfies readonly WantedWorkplace[];
-const jobTypes = ["full_time", "part_time", "contract", "temporary", "internship", "volunteer", "per_diem", "other"] as const satisfies readonly JobType[];
+export const jobTypes = ["full_time", "part_time", "contract", "temporary", "internship", "volunteer", "per_diem", "other"] as const satisfies readonly JobType[];
 const ages = [null, 1, 3, 7, 14, 30] as const satisfies readonly Prefs["freshness_days"][];
 const nothingToAsk: readonly (ErrorCode | undefined)[] = ["no_model", "no_resume"];
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-[13px] text-[13px] font-semibold shadow-flat disabled:opacity-50";
