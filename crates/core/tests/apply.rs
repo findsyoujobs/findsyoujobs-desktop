@@ -138,18 +138,18 @@ impl App {
 
     /// Queues the form of an application and waits until the run ends.
     async fn applied(&self, id: &Value) -> Outcome<Value> {
+        let mut events = self.ctx.events.subscribe();
         self.call("apply.start", json!({ "id": id })).await?;
-        let is_live = async {
+        let is_filling = async {
             loop {
-                let mut events = self.ctx.events.subscribe();
-                let live = self.call("browser.pages", json!({})).await?;
-                if live["pages"] != json!([]) {
+                if let Event::OperationChanged { progress_note, .. } = events.recv().await?
+                    && progress_note.as_deref() == Some("filling")
+                {
                     return Ok(());
                 }
-                while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
-        self.soon(None, is_live).await?;
+        self.soon(None, is_filling).await?;
         let has_ended = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
