@@ -26,9 +26,45 @@ Applications is a board with 1 column per stage. A user logs an application they
 
 ## Driving it with qa.py
 
+These steps open no employer's form and send nothing. The steps that need a form are in [On a live form](#on-a-live-form).
+
 Preconditions:
 
-- A fresh launch, so no application is kept and the language is English.
+- **The fake AI model.** `scores` writes a tailored resume and answers no question of a form.
+
+  ```sh
+  cargo build -p findsyoujobs-fake-llm --example serve
+  log="$(mktemp)"
+  sleep 7200 | ./target/debug/examples/serve titles titles models scores > "$log" &
+  ```
+
+  The file `$log` then holds its address, `<fake>` below.
+- **Fake jobs only.** No screen adds a job that Discover can show. Launch the app, quit it with `qa.py quit --run <run>`, and run this with the run's folder. It turns every job board off, so no scan reads a real one, and it adds 3 jobs.
+
+  ```sh
+  python3 - <run> <<'PY'
+  import sqlite3, sys
+  db = sqlite3.connect(sys.argv[1] + "/data/findsyoujobs.sqlite")
+  db.create_function("split_signs", 1, lambda text: None)
+  db.execute("UPDATE sources SET enabled = 0")
+  pages = {
+      "removed": "https://jobs.example/removed",
+      "stopped": "https://jobs.example/stopped",
+      "account": "https://news.ycombinator.com/login",
+  }
+  for at, (name, page) in enumerate(pages.items()):
+      db.execute(
+          "INSERT INTO jobs (id, canonical_url, title, company, location_text, workplace, description, search_text,"
+          " posted_at, source, origin, ingested_at, feed_since, page_read_at)"
+          " VALUES (?1, ?2, ?3, ?4, 'Pune, India', 'onsite', ?5, ?3, ?6, 'greenhouse', 'scan', ?6, ?6, ?6)",
+          (f"fake-{name}", page, f"Data engineer, {name}", f"Fake {name}", "We run payments on Kafka. " * 9, 1798000000000 + at),
+      )
+  db.commit()
+  PY
+  ```
+
+  `jobs.example` is a name that no computer can have, by [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606#section-2), so its form can't open. The third page is a sign-in page and not an employer's form, so the app stops there before it types.
+- Run `qa.py launch --run <run>`, and take [the short way through](./onboarding.md#the-short-way-through). Discover then lists 3 jobs.
 - `qa.py doctor --run <run>` prints no `FAIL` line.
 
 - **Read the empty screen.** Run `qa.py click --run <run> --role button --name "Applications"`. The snapshot has `- text "No applications yet"` and 1 `- button "Add application"`.
@@ -36,46 +72,35 @@ Preconditions:
 - **Give it the link.** Run `qa.py fill --run <run> --role textbox --name "Link to the posting, or paste the text below" --value "https://tideline.example/jobs/7"`, then `qa.py click --run <run> --role button --name "Log it"` and `qa.py wait --run <run> --line dialog --gone`. The snapshot has `- text "1 in progress"`, and a button that starts with "Backend Engineer Tideline Systems" after the heading "Applied".
 - **Open it and move it.** Run `qa.py click` with the role `button` and the card's whole name from the snapshot, then `qa.py wait --run <run> --line 'textbox "Your notes"'`. Run `qa.py select --run <run> --role combobox --name "Where it stands" --option "Interviewing"`. The history has an item that starts with "Moved to Interviewing From Applied".
 - **Write a note.** Run `qa.py fill --run <run> --role textbox --name "Your notes" --value "Call Rahul on Monday."`, then `qa.py wait --run <run> --line 'text "Saved'`. The history has 3 items, and the first starts with "You wrote a note on this card".
-- **Archive it.** Click "Archive" in the detail and wait for `button "Undo"`. The board has no card. Click the switch "Show archived". The card is back with "Archived". Open it and click "Bring back".
-- **Remove one that was not sent.** Start an application in Discover, as in [Tailoring](./tailoring.md). Open it in Applications and click "Remove". Wait for `button "Undo"`. The card is gone. Click "Undo", and the card is back with the same resume.
-- **Read what goes out.** This step and the 4 after it need the jobs of [the fake employer](#the-fake-employer). Open the application whose company is "Fake captcha" and click "Review and send". The dialog names the job, the company and the host `127.0.0.1`. Click "Cancel". Never click "Send to" when the dialog names another host.
-- **Read what a stopped one needs.** Click "Review and send" again, then "Send to Fake captcha", then "Close". Run `qa.py wait --run <run> --line 'button "Applications: Needs you: 1"' --seconds 120`. The card says "Questions to answer: 8", because `scores` answers no question of a form. Open it. Pick "Yes", "No", "No" and "PostgreSQL" in the 4 lists from the top, and `30`, `30` and `I like payments.` in the 3 fields under them, each with its own button, such as "Save, What is your notice period, in days?". The second field takes a number, so its role is `spinbutton`. The text says "Questions to answer: 1. After the last one, the app fills in and sends the form by itself." Pick "Yes" for "Did you use AI tools to write this application?". Run `qa.py wait --run <run> --line 'text "The page shows a puzzle' --seconds 120`, and click "Close". The group "Working" has `button "Fake captcha: Stopped at a CAPTCHA. Finish it yourself"`, and the card says the same with no "Resume ready". Click the button in the sidebar, which opens the application. The first item of the history says the same words, and the item under it says why the form stopped. Click "I sent it myself". The card moves to Applied and the sidebar's count goes.
-- **Read which forms an answer sends.** Send the applications of "Fake licence" and "Fake unknown" in the same way, and wait for `button "Applications: Needs you: 2"`. Each form asks 1 question, "What is your driving licence number?", because the 8 answers of the step before fill the rest. Click "Settings", then "Applicant details". The question stands there once, with `text "Saving an answer also sends your application to Fake licence and Fake unknown."`. Fill it with `MH12` and click "Save, What is your driving licence number?". A status line names the same 2 employers and ends with "It starts soon." Run `qa.py wait --run <run> --line 'button "Fake unknown:' --gone --seconds 120`. The fake employer's file has 1 new line, for `unknown`, with `MH12` in it.
-- **Leave a form that the user took over alone.** Wait for the sidebar's `button "Fake licence: It asks you something. Questions to answer: 1"`, and click it. It opens the application. The form refused `MH12`, so the question is back with "The form did not take it: MH12 Enter it as MH12 0001." and keeps `MH12` in the field. Click "Finish it yourself". It opens the fake employer's page in the computer's browser. The application says "You finish this form yourself, so no answer sends it." Click "Close", "Settings", then "Applicant details". No line names an employer. Save `MH12 0001` there, and open "Fake licence" again from the sidebar. The button `Send it now` shows, and the fake employer's file has no new line.
-- **Give it back to the app.** Click "Send it now", and wait for `text "Sent. The employer has it."` with `--seconds 120`. The fake employer's file has 1 new line, for `licence`, with `MH12 0001` in it.
-- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Open Applications and the card again. The stage is Interviewing, and the note and the 3 items of history are the same.
+- **Archive it.** Click "Archive" in the detail and wait for `button "Undo"`. The board has no card. Click the switch "Show archived". The card is back with "Archived". Open it, click "Bring back", then "Close".
+- **Start 3 applications.** Click "Discover", then "Open AI models". Connect OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, as in [AI models](./ai-models.md), and wait for `text "The key works.`. Click "Discover". For each of the 3 jobs, click its button in the list, click "Start application", and wait for `button "Open it"`. Leave "Search jobs" empty. Click "Applications", and wait for `button "Data engineer, account Fake account Resume ready`. The snapshot has 3 cards after the heading "Queued".
+- **Remove one that was not sent.** Open the card of "Fake removed" and click "Remove". Wait for `button "Undo"`. The card is gone. Click "Undo", and the card is back with "Resume ready". Remove it again, and click "Close" beside "Undo". Discover has the job again.
+- **Read what goes out.** Open the card of "Fake stopped" and click "Review and send". The dialog names the job, the company and the host `jobs.example`. Click "Cancel". The text says "The app has not opened it yet."
+- **Read what a stopped one needs.** Click "Review and send" again, then "Send to Fake stopped", then "Close". Run `qa.py wait --run <run> --line 'button "Applications: Needs you: 1"' --seconds 60`. From here to the last step, that is the whole name of the sidebar's button, and its number follows the count. The card says "Not sent Try again", and the group "Working" has `button "Fake stopped: Not sent. Try again"`. Click that button. It opens the application, and the first item of the history says "Not sent" with "Try again". Click "Close".
+- **Finish one yourself.** Open the card of "Fake account", click "Review and send", then "Send to Fake account". The dialog names `news.ycombinator.com`. Wait for `text "The app stopped here, because the page wants more."` with `--seconds 60`. Below it stands "The form is behind an account, and the app does not sign in there yet." Run `qa.py click --run <run> --role button --name "Finish it yourself" --first`, because the first item of the history has the same button. The page opens in the computer's browser, in a new tab. Look at it, and close that tab. Click "I sent it myself". The sidebar's button is "Applications: Needs you: 1" again. Click "Close". The card stands under "Applied".
+- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Click "Applications: Needs you: 1", and open the card of "Tideline Systems". The stage is Interviewing, and the note and the 3 items of history are the same.
 
-### The fake employer
+### On a live form
 
-2 servers run beside the app: the fake AI model, whose reply `scores` answers no question of a form, and the fake employer. Both examples have the name `serve`, so copy each one after its build.
+Nobody has driven these steps on a live form yet. The names come from the app's own window. Correct each step that does not match on the first run, then delete this paragraph.
 
-```sh
-fakes="$(mktemp -d)"
-cargo build -p findsyoujobs-fake-llm --example serve && cp target/debug/examples/serve "$fakes/llm"
-cargo build -p findsyoujobs-fake-ats --example serve && cp target/debug/examples/serve "$fakes/ats"
-sleep 7200 | "$fakes/llm" titles titles models scores > "$fakes/llm.log" &
-sleep 7200 | "$fakes/ats" > "$fakes/ats.log" &
-```
+"Send to" fills the employer's form and presses submit by itself, under the name in the run's own resume. So only the run that makes the 1 real submit for a job takes these steps, with the resume and the details of the person who applies. Never take them with the resume of [the short way through](./onboarding.md#the-short-way-through).
 
-1. Take [the short way through](./onboarding.md#the-short-way-through). Then set the model, as in [Scoring](./scoring.md), with the address in `llm.log`. Click "Discover" and wait for the end of the scan.
-2. No screen adds a job of the fake employer. Run `qa.py quit --run <run>`, and point 3 jobs of the scan at it:
-
-   ```sh
-   form="$(head -1 "$fakes/ats.log")"
-   for name in captcha licence unknown; do
-     sqlite3 <run>/data/findsyoujobs.sqlite "UPDATE jobs SET canonical_url = '${form/open/$name}', company = 'Fake $name', location_text = 'Pune, Maharashtra, India' WHERE id = (SELECT id FROM jobs WHERE source = 'greenhouse' AND misses IS NULL AND has_text AND canonical_url NOT LIKE 'http://127.%' ORDER BY posted_at DESC LIMIT 1) RETURNING title"
-   done
-   ```
-
-   Swap `captcha` for `code`, `silent` or `closed` to read the other states.
-3. Run `qa.py launch --run <run>`. For each title that `sqlite3` printed, fill the searchbox "Search jobs" with it, open the job of "Fake captcha", "Fake licence" or "Fake unknown", click "Start application", and wait for `button "Open it"`. Then click "Applications", and wait until the 3 cards say "Resume ready".
+1. Follow the company in Discover, start the application, and click "Review and send". The dialog names the employer's host. Click "Send to" with the company's name.
+2. If the form asks something only the user knows, the card says "It asks you something" and "Questions to answer:" with the count. The sidebar's button is "Applications: Needs you: 1", and the group "Working" has a button that starts with the company's name. Click that button.
+3. The questions stand in the form's order. A list saves the answer that you pick. A text field has its own button, such as "Save, What is your notice period, in days?".
+4. Click "Settings", then "Applicant details". An open question stands there too, with a line that names each company whose application the answer sends.
+5. Give the last answer. The app fills in and sends the form by itself. Wait for `text "Sent. The employer has it."` with `--seconds 180`. The card moves to Applied.
+6. If the form refuses an answer, the question is back with "The form did not take it" and the form's own words.
+7. If you click "Finish it yourself" on a form that asks something, the application says "You finish this form yourself, so no answer sends it." After the last answer it shows "Send it now".
 
 ## Gotchas
 
 - After a rebuild, macOS gives the app no key that the old build saved, and a form stops with "The app could not use this computer's keychain." Start a new run.
 - A card's name holds its title, company, stage and dates, so it changes with each move. Copy it from the snapshot.
+- If "Search jobs" hides the job that you start, the list can come back empty after the click, and the job's own pane goes with it. Then `button "Open it"` never shows, and the application is made.
 - `fill` can't type in "Date you sent it". The field keeps today, so report another date as not driven.
 - A history item is 1 line in the snapshot. Wait for `listitem` or for "Saved", and read the words in the snapshot.
-- "Finish it yourself" and "Open posting" open the computer's browser. Leave them out of a run on someone's computer, and report the form that the user took over as not driven. Then `MH12 0001`, saved in the application, sends "Fake licence" by itself.
+- "Finish it yourself" and "Open posting" open the computer's own browser. Close the tab that your click opened, and no other.
 - "Seeking referral" shows only while it holds a card.
 - The text for `qa.py wait --line` starts with the role. With the spaces and the "-" of the snapshot in front, it matches no line.
