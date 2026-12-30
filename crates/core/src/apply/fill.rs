@@ -339,7 +339,6 @@ impl Filler {
         if !unknown.is_empty() {
             return Err(self.ask_candidate(unknown).await?);
         }
-        self.undecided -= keys.len();
         self.tell();
         self.write().await?;
         for key in keys {
@@ -386,6 +385,7 @@ impl Filler {
             fill,
             state,
         };
+        self.undecided -= usize::from(self.is_new(spot));
         self.plan.insert(spot.key.clone(), planned);
     }
 
@@ -606,6 +606,7 @@ impl Filler {
         if !spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
             self.turn();
         } else {
+            self.undecided = spots.iter().filter(|spot| self.is_new(spot)).count();
             for spot in &spots {
                 let first = self.first.get(&spot.key);
                 if is_by_hand(self.plan.get(&spot.key), first, &spot.field) {
