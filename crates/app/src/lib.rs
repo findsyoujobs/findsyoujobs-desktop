@@ -61,7 +61,6 @@ pub fn with_core<R: Runtime>(builder: Builder<R>, dispatcher: Dispatcher) -> Bui
         .setup(move |app| {
             tauri::async_runtime::spawn(forward_events(app.handle().clone(), events));
             navigation::open_windows(app)?;
-            instance::window_opened(app.handle());
             Ok(())
         })
 }
