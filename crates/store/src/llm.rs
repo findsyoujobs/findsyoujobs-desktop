@@ -49,14 +49,15 @@ const FORGET_ANSWERS: &str = "UPDATE llm_calls SET request_hash = NULL, answer =
 const CALL_OF: &str = "SELECT model, cost_usd, cost_source FROM llm_calls WHERE operation_id = ?1
     ORDER BY created_at DESC, id DESC LIMIT 1";
 /// The calls of the run of operation `?1` and the next one, which costs `?4` at most, and then the price of its press.
-/// A call that nobody knows the cost of counts as the dearest one. With no price, each paid call counts as 1.
+/// A call that nobody knows the cost of counts as the dearest one. With no price, each paid call counts as 1. A call that
+/// the app ended because the plan was used up does not count.
 const SPENT_WITH: &str = "WITH run AS (
         SELECT id, input ->> '$.price.each_usd' AS each_usd FROM operations
         WHERE batch_id = (SELECT batch_id FROM operations WHERE id = ?1)
             AND input ->> '$.price.provider' = ?2 AND input ->> '$.price.model' = ?3)
     SELECT ifnull(?4, 1) + (SELECT total(iif(?4 IS NULL, ifnull(cost_usd > 0, 1),
                 ifnull(cost_usd, max(each_usd, ?4))))
-            FROM run JOIN llm_calls ON operation_id = run.id),
+            FROM run JOIN llm_calls ON operation_id = run.id AND error_code IS NOT 'extra_usage_off'),
         (SELECT total(iif(?4 IS NULL, 1, each_usd)) FROM run)";
 const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'";
 

@@ -161,6 +161,39 @@ async fn r3_6_no_job_that_waits_starts_a_call_once_the_plan_is_used_up() -> Outc
     Ok(())
 }
 
+/// The press named no dollars, so the run holds each job to 1 paid call. Without that, a tool that fails would be paid
+/// again and again.
+#[tokio::test]
+async fn r6_26_a_run_on_paid_extra_usage_makes_1_paid_call_at_most_for_each_job() -> Outcome {
+    let app = App::new().await?;
+    let allow = json!({ "extra_usage_allowed": true });
+    app.call("settings.update", allow).await?;
+    let mut fails = answer("no");
+    fails[1]["rate_limit_info"] = json!({ "status": "allowed", "isUsingOverage": true });
+    fails[2]["error"] = json!("server_error");
+    fails[3]["is_error"] = json!(true);
+    app.folder.install(CLAUDE, &plays(call(&lines(&fails))))?;
+    app.connect(CLAUDE).await?;
+    score_many(&app).await?;
+    let mut ended = Value::Null;
+    for _ in 0..31 * 60 {
+        for _ in 0..200 {
+            let status = app.call("scoring.status", json!({})).await?;
+            if status["run"].is_null() {
+                ended = status["ended"].clone();
+            }
+            tokio::task::yield_now().await;
+        }
+        if !ended.is_null() {
+            break;
+        }
+        app.seam.run(Duration::from_mins(1));
+    }
+    assert_eq!(ended["left"], MANY, "{} calls, {ended}", started(&app)?);
+    assert!(started(&app)? <= MANY, "{} calls", started(&app)?);
+    Ok(())
+}
+
 /// The call left while the app did not pay for more, and it finds the plan used up after the user said yes.
 #[tokio::test]
 async fn r3_6_a_call_that_runs_while_the_user_allows_extra_usage_goes_again_and_holds_nothing()

@@ -173,7 +173,8 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 - Before each call of a run, the app adds the cost of the run's calls so far and the most that the next call can cost. If the sum is over the price of the press, the call does not start. The check is in the same write that records the call, so 2 calls at once can't both take the last cent.
 - A call whose cost nobody knows, such as 1 whose connection broke, counts as the dearest one. A call that the provider refused costs nothing.
 - The run starts a job's second and third try only if the price has room for them. If it does not, the job keeps the error of its last try. A job with no try at all ends with `price_reached`.
-- On a plan `each_usd` is null, and the run has no price to keep. For a model that the price list does not have, a run makes 1 paid call at most for each job.
+- On a plan `each_usd` is null, and a call that the plan covers costs nothing. A call on paid extra usage, or with a model that the price list does not have, has no price to add up. So a run makes 1 such call at most for each job.
+- While "Paid extra usage" is off, the app ends a call as soon as the command says that the plan is used up. That call does not count as the paid call of its job. When the user allows paid extra usage, each job that waits gets its call.
 
 ## 6. Tests
 
