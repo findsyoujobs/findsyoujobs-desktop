@@ -101,8 +101,8 @@ async fn r10_5_the_same_mail_in_2_folders_or_under_a_new_number_counts_once() ->
     app.mail.renumber("INBOX")?;
     app.check().await?;
     assert_eq!(app.count("SELECT count(*) FROM mails").await?, 2);
-    let validity = "SELECT uid_validity FROM mail_folders WHERE name = 'INBOX'";
-    assert_eq!(app.count(validity).await?, 8);
+    let renumbered = "SELECT count(*) FROM mail_folders WHERE cursor = '8:42'";
+    assert_eq!(app.count(renumbered).await?, 1);
     let application = app.application(&id).await?;
     assert_eq!(application["history"].as_array().map(Vec::len), Some(2));
     Ok(())
