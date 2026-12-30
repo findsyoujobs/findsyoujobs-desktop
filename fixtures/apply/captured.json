@@ -567,6 +567,99 @@
     ]
   },
   {
+    "source": "https://job-boards.greenhouse.io/zocdoc/jobs/8448639",
+    "company": "Zocdoc",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Have you used AI-powered tools such as ChatGPT, Microsoft Copilot, Gemini, or similar platforms for research, data analysis, or operational tasks? If yes, please provide examples.*",
+          "choices": [],
+          "control": "text",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Have you used AI-powered tools such as ChatGPT, Microsoft Copilot, Gemini, or similar platforms for research, data analysis, or operational tasks? If yes, please provide examples.",
+          "limit": 255,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/anthropic/jobs/5391016008",
+    "company": "Anthropic",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Have you built or deployed an application using LLMs in a enterprise production environment?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Have you built or deployed an application using LLMs in a enterprise production environment?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://motorolasolutions.wd5.myworkdayjobs.com/en-US/Careers/job/Bangalore-India/Software-Engineer-I_R69349",
+    "company": "Motorola Solutions",
+    "read": "2026-12-01",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "Would you like Motorola Solutions to retain your application to consider you for",
+          "within": "",
+          "label": "Would you like Motorola Solutions to retain your application to consider you for future job opportunities and contact you should a possible match arise? Motorola Solutions may use artificial intelligence (AI) to create insights on how your prior submitted candidate information compares to the requirements of an open position. For more information, please see the Motorola Solutions Job Applicant Privacy Policy.*",
+          "control": "combobox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
     "source": "https://jobs.smartrecruiters.com/NielsenIQ/744000157961499",
     "company": "NielsenIQ",
     "read": "2026-11-20",

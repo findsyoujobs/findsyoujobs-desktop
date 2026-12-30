@@ -188,7 +188,6 @@ async fn the_questions_stand_in_the_order_of_the_form() -> Outcome {
         "Do you have 8+ years of experience with Kafka?",
         "What is your notice period, in days?",
         "What is your expected annual CTC, in LPA?",
-        "Did you use AI tools to write this application?",
         LICENCE,
     ];
     let known: Vec<_> = order

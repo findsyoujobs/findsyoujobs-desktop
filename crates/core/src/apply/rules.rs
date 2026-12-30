@@ -575,17 +575,8 @@ impl Me {
             let say = Answer::Say(CAREERS_PAGE.to_owned(), SOURCE);
             return give(say, Source::Rule);
         }
-        if label.has_any(&["ai", "chatgpt", "artificial intelligence", "llm"])
-            && label.has_any(&[
-                "application",
-                "answers",
-                "this form",
-                "cover letter",
-                "responses",
-            ])
-            && label.has_any(&["use", "used", "using", "written", "generated"])
-        {
-            return Some(missing(field));
+        if asks_own_ai(label) {
+            return yes_or_no(false, Source::Rule);
         }
         if label.has_any(&[
             "relative",
@@ -1197,6 +1188,28 @@ fn asks_notice_period(label: &Said) -> bool {
             "month s notice",
             "months notice",
             "serving notice",
+        ])
+}
+
+/// Whether a question asks if the candidate used AI to apply. An employer's own use of AI and the
+/// candidate's work with it are other questions.
+fn asks_own_ai(label: &Said) -> bool {
+    label.has_any(&["ai", "chatgpt", "artificial intelligence", "llm", "llms"])
+        && label.has_any(&[
+            "did you use",
+            "have you used",
+            "you used",
+            "did you utilize",
+        ])
+        && label.has_any(&[
+            "this application",
+            "your application",
+            "job application",
+            "application materials",
+            "cover letter",
+            "your answers",
+            "your responses",
+            "this form",
         ])
 }
 

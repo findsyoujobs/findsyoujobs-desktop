@@ -169,3 +169,20 @@ fn only_a_question_about_a_notice_period_gets_the_days_of_notice() -> Outcome {
         ("opengov", "Notice period in days", "picks 30 days"),
     ])
 }
+
+#[test]
+fn a_question_on_other_uses_of_ai_is_not_about_the_candidates_own_use() -> Outcome {
+    each_gets(&[
+        (
+            "motorola",
+            "Would you like Motorola Solutions to retain your application",
+            "asks a model",
+        ),
+        ("zocdoc", "Have you used AI-powered tools", "asks a model"),
+        (
+            "jobs/5391016008",
+            "Have you built or deployed an application using LLMs",
+            "asks a model",
+        ),
+    ])
+}

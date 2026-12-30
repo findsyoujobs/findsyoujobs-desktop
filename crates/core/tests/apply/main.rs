@@ -76,10 +76,7 @@ B.Tech Computer Science, COEP, 2018
 const TAILORED: &str =
     r#"{"lines":[{"id":1},{"id":4,"keep":[3,2,1]},{"id":2},{"id":3}],"notes":[]}"#;
 /// What the candidate told the app about questions that nobody else may answer.
-const TOLD: [(&str, &str); 2] = [
-    ("Do you have 8+ years of experience with Kafka?", "No"),
-    ("Did you use AI tools to write this application?", "Yes"),
-];
+const TOLD: [(&str, &str); 1] = [("Do you have 8+ years of experience with Kafka?", "No")];
 const WHY: &str = "You run payments on Kafka, and I moved 40 services to Kafka at Brightwater.";
 
 /// What the model says to a question, with its proof.

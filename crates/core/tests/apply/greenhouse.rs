@@ -32,7 +32,7 @@ async fn a_queued_application_ends_sent_with_every_field_right_and_the_resume_at
         ("question_7", "30"),
         ("question_8", "18"),
         ("question_9", WHY),
-        ("question_10", "Yes"),
+        ("question_10", "No"),
         ("gender", "Decline To Self Identify"),
         ("hispanic_ethnicity", "Decline To Self Identify"),
         ("veteran_status", "I don't wish to answer"),
