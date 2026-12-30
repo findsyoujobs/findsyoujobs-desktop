@@ -292,9 +292,10 @@ impl App {
         self.call("apply.start", json!({ "id": id })).await?;
         let wait = async {
             loop {
-                if let Event::OperationChanged { progress_note, .. } = events.recv().await?
-                    && progress_note.as_deref() == Some("sending")
-                {
+                let Event::OperationChanged { progress_note, .. } = events.recv().await? else {
+                    continue;
+                };
+                if progress_note.as_deref() == Some("sending") {
                     return Ok(());
                 }
             }

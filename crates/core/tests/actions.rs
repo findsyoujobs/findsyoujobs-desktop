@@ -8,6 +8,7 @@ use std::ffi::OsString;
 use std::sync::Arc;
 
 use common::{Started, context, start};
+use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::dispatch::{ACTIONS, Cost, Dispatcher, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::identity;
@@ -130,6 +131,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("browser.hide", Cost::Free, Reversibility::Read, true),
             ("browser.pages", Cost::Free, Reversibility::Read, true),
             ("browser.show", Cost::Free, Reversibility::Read, true),
+            ("browser.status", Cost::Free, Reversibility::Read, true),
             ("countries.list", Cost::Free, Reversibility::Read, true),
             (
                 "documents.export_pdf",
@@ -419,6 +421,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
     let (mut ctx, folder) = context()?;
     ctx.open_link = Arc::new(|_link| Ok(()));
     ctx.tools = Arc::new(Tools::in_folders(OsString::new(), folder.path()));
+    ctx.browser = Arc::new(Host::new(
+        vec![folder.path().join("no-chrome")],
+        folder.path(),
+        Arc::clone(&ctx.clock),
+    ));
     ctx.store
         .write(|db| {
             db.execute(

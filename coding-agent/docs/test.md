@@ -309,7 +309,7 @@ A test never reads the database, never calls the app's code and never parses its
 | Outside services | Names the base address of each recording server or fake in 1 file, `test-world.json`. A service the file leaves out is the real one. `FINDSYOUJOBS_MAIL_AUTHORITY` names the certificate of a fake mail server, and the user types its address in Settings |
 | Clock | Sets the app's time, moves it forward, and acts out a sleep and a wake, for schedules, ageing and retention ([spec 02 section 5.4][sp2-clock]) |
 | Accessible controls | Finds every control by role and name. A control with no name fails [I8][t-inv] |
-| Chrome path and profile | Points the app at a chosen Chrome, at a hanging fake one, or at none, and at a profile fixture ([section 6.3][t6.3]) |
+| Chrome path and profile | Points the app at a chosen Chrome, at a hanging fake one, or at none, and at a profile fixture ([section 6.3][t6.3]). `FINDSYOUJOBS_CHROME` names the program, and it is the only place the app then looks |
 | Secret store | Uses the OS keychain on macOS and Windows CI, and Secret Service on Linux, plus 1 Linux leg with none ([R2.19][sp2-19]) |
 | Network | Runs a CI test where only the servers in `test-world.json` answer ([section 4.2][t4.2]) |
 

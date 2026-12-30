@@ -4,6 +4,7 @@
 mod chrome;
 mod error;
 mod hang;
+mod installed;
 pub mod live;
 mod tab;
 
@@ -17,11 +18,13 @@ pub use findsyoujobs_cdp::page::{
 
 pub use chrome::installed_at;
 pub use error::BrowserError;
+pub use installed::{BrowserStatus, InstalledChrome, status};
 pub use live::{Frame, Live, Watched};
 pub use tab::Tab;
 
 use crate::clock::{Clock, Deadline};
 use chrome::Profile;
+use tokio::sync::Mutex;
 
 /// Whose cookies a tab has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +41,8 @@ pub struct Host {
     clock: Arc<Clock>,
     sites: Arc<Profile>,
     printer: Arc<Profile>,
+    found_at_start: Option<PathBuf>,
+    search: Arc<Mutex<()>>,
 }
 
 impl Host {
@@ -48,9 +53,12 @@ impl Host {
             let (chromes, clock) = (chromes.clone(), Arc::clone(&clock));
             Arc::new(Profile::new(chromes, data_dir, name, clock))
         };
+        let printer = profile("chrome-pdf");
         Self {
             sites: profile("chrome"),
-            printer: profile("chrome-pdf"),
+            found_at_start: printer.installed().ok().map(Path::to_owned),
+            printer,
+            search: Arc::default(),
             clock,
         }
     }
@@ -73,7 +81,8 @@ impl Host {
         Ok(pdf)
     }
 
-    /// Closes every Chrome, and returns once each is gone. The next use starts it again.
+    /// Closes every Chrome, and returns once each is gone. The next use starts it again. The app calls this
+    /// as it quits, so the next start finds the profiles free.
     pub async fn close(&self) {
         tokio::join!(self.sites.close(), self.printer.close());
     }

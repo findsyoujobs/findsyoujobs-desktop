@@ -698,6 +698,27 @@
       ],
       "title": "Billing"
     },
+    "BrowserStatus": {
+      "description": "The output of `browser.status`.",
+      "properties": {
+        "chrome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstalledChrome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`null` when Google Chrome is at none of the places its installer uses."
+        }
+      },
+      "required": [
+        "chrome"
+      ],
+      "title": "BrowserStatus",
+      "type": "object"
+    },
     "Build": {
       "description": "How the running binary was built.",
       "enum": [
@@ -1303,6 +1324,19 @@
             "progress",
             "progress_note",
             "error_code"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The app looked for Google Chrome by itself, and `browser.status` has a new answer.",
+          "properties": {
+            "type": {
+              "const": "browser.status_changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
           ],
           "type": "object"
         },
@@ -2070,6 +2104,30 @@
         "warnings"
       ],
       "title": "ImportedResume",
+      "type": "object"
+    },
+    "InstalledChrome": {
+      "description": "A Google Chrome that started and answered.",
+      "properties": {
+        "found_at_start": {
+          "description": "Whether it was there when the app started.",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "The app on macOS, and the program on any other operating system.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Its full version, such as `143.0.7499.110`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "path",
+        "found_at_start"
+      ],
+      "title": "InstalledChrome",
       "type": "object"
     },
     "Job": {
@@ -6059,6 +6117,22 @@
           ],
           "type": "object"
         },
+        "browser.status": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/BrowserStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "countries.list": {
           "additionalProperties": false,
           "properties": {
@@ -7041,6 +7115,7 @@
         "browser.hide",
         "browser.pages",
         "browser.show",
+        "browser.status",
         "countries.list",
         "documents.export_pdf",
         "documents.generate",

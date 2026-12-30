@@ -2,15 +2,15 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{Arc, Mutex as Lock, PoisonError, Weak};
+use std::sync::{Arc, Weak};
 
-use findsyoujobs_cdp::commands::browser::{Close, GetVersion, SetDownloadBehavior};
+use findsyoujobs_cdp::commands::browser::{Close, GetVersion, SetDownloadBehavior, Version};
 use findsyoujobs_cdp::{Chrome, Client, LaunchError, launch};
 use tokio::process::Child;
 use tokio::sync::{Mutex, watch};
 
 use super::BrowserError;
-use crate::clock::{Clock, Deadline};
+use crate::clock::{Clock, Deadline, TimedOut};
 
 const PROFILE_IN_USE: i32 = 21;
 const NOT_FOUND_OR_NOT_A_PROGRAM: [i32; 2] = [126, 127];
@@ -62,7 +62,8 @@ pub(super) struct Profile {
 /// A Chrome that answered.
 pub(super) struct Running {
     pub client: Client,
-    child: Lock<Child>,
+    pub version: String,
+    child: Mutex<Child>,
     tabs: watch::Sender<usize>,
 }
 
@@ -83,9 +84,9 @@ impl Drop for InUse {
 }
 
 impl Running {
-    pub fn kill(&self) {
-        let mut child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Err(error) = child.start_kill() {
+    /// Kills Chrome, and returns once its process is gone.
+    pub async fn kill(&self) {
+        if let Err(error) = self.child.lock().await.kill().await {
             eprintln!("Chrome ended before the app killed it: {error}");
         }
     }
@@ -98,18 +99,19 @@ impl Running {
         )
     }
 
-    async fn close(&self, clock: &Clock) {
-        let closed = async {
-            match self.client.call(None, &Close {}).await {
-                Ok(_) => self.client.closed().await,
-                Err(error) => eprintln!("Chrome ended before the app closed it: {error}"),
-            }
-        };
-        if clock.within(Deadline::BROWSER_END, closed).await.is_err() {
-            eprintln!("close_forced: Chrome did not close in time, so the app killed it");
-            self.kill();
-            self.client.closed().await;
+    /// Asks Chrome to close, and returns once its process is gone.
+    async fn close(&self) {
+        if let Err(error) = self.client.call(None, &Close {}).await {
+            eprintln!("Chrome did not answer the app's close: {error}");
         }
+        if let Err(error) = self.child.lock().await.wait().await {
+            eprintln!("the app cannot tell whether Chrome closed: {error}");
+        }
+    }
+
+    async fn force_close(&self) {
+        eprintln!("close_forced: Chrome did not close in time, so the app killed it");
+        self.kill().await;
     }
 }
 
@@ -142,26 +144,46 @@ impl Profile {
         Ok(in_use)
     }
 
+    /// Closes its Chrome, and returns once that is gone. At the deadline it kills a Chrome that still runs.
+    /// One that still starts ends once the app is gone, because its pipe ends then.
     pub async fn close(&self) {
-        let running = self.running.lock().await.take();
-        if let Some(running) = running {
-            running.close(&self.clock).await;
+        let mut chrome = None;
+        let closed = async {
+            chrome = self.running.lock().await.take();
+            if let Some(running) = &chrome {
+                running.close().await;
+            }
+        };
+        let closed = self.clock.within(Deadline::BROWSER_QUIT, closed).await;
+        if closed.is_ok() {
+            return;
+        }
+        match chrome {
+            Some(running) => running.force_close().await,
+            None => eprintln!("Chrome did not start in time, so the app did not close it"),
         }
     }
 
+    /// Chrome's program, at the first place that has 1.
+    pub fn installed(&self) -> Result<&Path, BrowserError> {
+        let found = self.chromes.iter().find(|chrome| chrome.is_file());
+        found.map(PathBuf::as_path).ok_or_else(|| self.missing())
+    }
+
     async fn start(&self) -> Result<Running, BrowserError> {
-        let Some(chrome) = self.chromes.iter().find(|chrome| chrome.is_file()) else {
-            return Err(self.missing());
-        };
+        let chrome = self.installed()?;
         let log = self.empty_log().map_err(|error| failed(&error))?;
         let start = async {
             let Chrome { client, child } = launch(chrome, self.flags(), log).await?;
             let refuse = SetDownloadBehavior::refuse(None);
             let refused = client.call(None, &refuse).await;
             refused.map_err(LaunchError::NoAnswer)?;
+            let version = client.call(None, &GetVersion {}).await;
+            let Version { product, .. } = version.map_err(LaunchError::NoAnswer)?;
             Ok(Running {
                 client,
-                child: Lock::new(child),
+                version: product.split('/').next_back().unwrap_or_default().into(),
+                child: Mutex::new(child),
                 tabs: watch::Sender::new(0),
             })
         };
@@ -246,7 +268,9 @@ async fn close_when_idle(
                 let mut running = profile.running.lock().await;
                 let idle = *started.tabs.borrow() == 0;
                 if idle && let Some(same) = running.take_if(|now| Arc::ptr_eq(now, &started)) {
-                    same.close(&clock).await;
+                    if let Err(TimedOut) = clock.within(Deadline::BROWSER_END, same.close()).await {
+                        same.force_close().await;
+                    }
                     eprintln!("Chrome closed after 5 minutes with no tab");
                     return;
                 }
