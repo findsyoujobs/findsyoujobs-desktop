@@ -237,20 +237,21 @@ impl App {
         self.until(|status| status["run"] == Value::Null).await
     }
 
-    /// Asks where the scoring stands after each event, until `is_there` says so.
+    /// Asks where the scoring stands after each event, until `is_there` says so. Only 30 s with no
+    /// event is a failure, because each step of a run waits for the disk, and a slow disk makes a
+    /// long run longer.
     async fn until(&self, is_there: impl Fn(&Value) -> bool) -> Result<Value, Box<dyn Error>> {
-        let wait = async {
-            loop {
-                let mut events = self.ctx.events.subscribe();
-                let status = self.call("scoring.status", json!({})).await?;
-                if is_there(&status) {
-                    return Ok(status);
-                }
-                events.recv().await?;
+        let clock = Clock::start(0);
+        let silence = Deadline::lasting(Duration::from_secs(30));
+        loop {
+            let mut events = self.ctx.events.subscribe();
+            let status = self.call("scoring.status", json!({})).await?;
+            if is_there(&status) {
+                return Ok(status);
             }
-        };
-        let limit = Deadline::lasting(Duration::from_secs(30));
-        Clock::start(0).within(limit, wait).await?
+            let heard = clock.within(silence, events.recv()).await;
+            heard.map_err(|late| format!("{late}, and the scoring stands at {status}"))??;
+        }
     }
 
     async fn list(&self, query: Value) -> Result<Value, CoreError> {
