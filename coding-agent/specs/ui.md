@@ -1357,6 +1357,8 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 
 ### 8.5 A question for the candidate
 
+**Built today.** The app ticks a required box, such as "I agree to the privacy policy" or "I certify that my answers are true". A box about the right to work, a visa or citizenship gets the answer that the candidate gave, or it is a question for the candidate. The words that the app knows are English only. A required list that asks for consent works the same. It has 1 answer, or a yes and its refusal, such as "I acknowledge" and "I do not acknowledge".
+
 1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row stays in Working with a badge, such as "CAPTCHA".
 2. The Casey bubble's badge counts 1 more unread chat, and that chat's face carries the rim dot ([section 4.8][s-casey]).
 3. The candidate opens Casey and that chat. Casey shows the question as a card, such as the notice card, or the "Your turn" alert with "Open the live view" and "Stop this application".

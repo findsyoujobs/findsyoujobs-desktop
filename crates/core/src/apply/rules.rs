@@ -175,7 +175,7 @@ const RIGHT: [&str; 19] = [
     "able to work in the uk",
 ];
 /// Words about a status that Applicant details do not hold.
-const STATUS: [&str; 8] = [
+const STATUS: [&str; 10] = [
     "visa",
     "immigration",
     "residence permit",
@@ -184,6 +184,8 @@ const STATUS: [&str; 8] = [
     "permanent resident",
     "citizen",
     "citizens",
+    "u s person",
+    "us person",
 ];
 const SELF_ID: [&str; 17] = [
     "gender",
@@ -230,6 +232,53 @@ const CONSENT: [&str; 14] = [
     "authorize",
     "true and complete",
 ];
+/// Words of a question whose "Yes" gives consent and states no fact of the candidate.
+const ASKS_CONSENT: [&str; 16] = [
+    "i agree",
+    "i consent",
+    "i acknowledge",
+    "i understand",
+    "i accept",
+    "i certify",
+    "i confirm",
+    "i declare",
+    "i attest",
+    "i authorize",
+    "i have read",
+    "do you agree",
+    "do you consent",
+    "do you acknowledge",
+    "do you understand",
+    "by selecting yes",
+];
+/// Words of a question about the candidate, which no consent answers.
+const OF_THE_CANDIDATE: [&str; 10] = [
+    "are you",
+    "have you",
+    "did you",
+    "were you",
+    "will you",
+    "would you",
+    "can you",
+    "do you have",
+    "do you need",
+    "do you require",
+];
+/// How an option of a consent list agrees, and how the other one refuses.
+const AGREEMENT: [&str; 5] = ["agree", "consent", "acknowledge", "accept", "understand"];
+const REFUSAL: [&str; 11] = [
+    "not agree",
+    "not consent",
+    "not acknowledge",
+    "not accept",
+    "not understand",
+    "don t agree",
+    "don t consent",
+    "don t accept",
+    "disagree",
+    "decline",
+    "opt out",
+];
 const MARKETING: [&str; 11] = [
     "marketing",
     "newsletter",
@@ -263,6 +312,71 @@ const SKILL: &[&str] = &[
     "fluent",
     "worked with",
     "hands on",
+];
+/// Words of a question on how much the candidate can do, or for how long they did it.
+const THRESHOLD: [&str; 18] = [
+    "experience",
+    "exposure",
+    "expertise",
+    "proficient",
+    "proficiency",
+    "familiar",
+    "familiarity",
+    "knowledge",
+    "skilled",
+    "fluent",
+    "fluency",
+    "hands on",
+    "worked with",
+    "professionally",
+    "years of",
+    "years with",
+    "years in",
+    "years using",
+];
+/// Words of a fact that an employer verifies, or of a question where a yes says less of the candidate.
+const VERIFIED: [&str; 41] = [
+    "degree",
+    "degrees",
+    "bachelor",
+    "bachelors",
+    "bachelor s",
+    "masters",
+    "master s",
+    "phd",
+    "ph d",
+    "doctorate",
+    "diploma",
+    "graduate",
+    "graduated",
+    "graduation",
+    "education",
+    "certified",
+    "certification",
+    "certifications",
+    "certificate",
+    "license",
+    "licensed",
+    "licence",
+    "employed",
+    "employee",
+    "employer",
+    "employers",
+    "employment",
+    "title",
+    "titles",
+    "government",
+    "this company",
+    "our company",
+    "worked at",
+    "in the past",
+    "gap",
+    "gaps",
+    "less than",
+    "fewer than",
+    "no experience",
+    "your knowledge",
+    "this website",
 ];
 const SOURCES: &[&str] = &[
     "company website",
@@ -445,13 +559,21 @@ impl Me {
             })
         };
 
+        let is_must = field.required && (options.len() == 1 || !label.has_any(&MARKETING));
+        if let Some(at) = agreement(label, options).filter(|_| is_must) {
+            let option = &options[at];
+            return Some(match asks_permit(&Said::new(option)) {
+                true => missing(field),
+                false => Decision::Fill(Fill::Pick(vec![option.clone()]), Source::Rule),
+            });
+        }
         if label.has_any(&SECRETS) {
             return Some(missing(field));
         }
         if label.has_any(&PAY) {
             return self.pay(field, label, options);
         }
-        if label.has_any(&["notice period", "notice", "days notice"]) {
+        if asks_notice_period(label) {
             return Some(match self.days_left() {
                 None => missing(field),
                 Some(days) => self.notice(field, options, days),
@@ -511,17 +633,8 @@ impl Me {
             let say = Answer::Say(CAREERS_PAGE.to_owned(), SOURCE);
             return give(say, Source::Rule);
         }
-        if label.has_any(&["ai", "chatgpt", "artificial intelligence", "llm"])
-            && label.has_any(&[
-                "application",
-                "answers",
-                "this form",
-                "cover letter",
-                "responses",
-            ])
-            && label.has_any(&["use", "used", "using", "written", "generated"])
-        {
-            return Some(missing(field));
+        if asks_own_ai(label) {
+            return yes_or_no(false, Source::Rule);
         }
         if label.has_any(&[
             "relative",
@@ -592,7 +705,7 @@ impl Me {
                 "on site",
                 "hybrid",
             ]);
-            if is_flexible && !label.has_any(SKILL) {
+            if is_flexible && !label.has_any(SKILL) || is_threshold(label) {
                 return yes_or_no(true, Source::Rule);
             }
         }
@@ -600,6 +713,9 @@ impl Me {
             return yes_or_no(false, Source::Rule);
         }
         if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
+            if options.iter().any(|option| asks_permit(&Said::new(option))) {
+                return Some(missing(field));
+            }
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
             return give(say, Source::Rule);
         }
@@ -1098,11 +1214,72 @@ fn asks_permit(label: &Said) -> bool {
         || label.has_any(&STATUS) && !label.has_any(SKILL)
 }
 
+/// Whether a question asks how long the candidate's notice is. A privacy notice is none.
+fn asks_notice_period(label: &Said) -> bool {
+    label.is("notice")
+        || label.has("notice") && label.has("current employer")
+        || label.has_any(&[
+            "notice period",
+            "notice periods",
+            "days notice",
+            "weeks notice",
+            "month s notice",
+            "months notice",
+            "serving notice",
+        ])
+}
+
+/// Whether a question asks if the candidate used AI to apply. An employer's own use of AI and the
+/// candidate's work with it are other questions.
+fn asks_own_ai(label: &Said) -> bool {
+    label.has_any(&["ai", "chatgpt", "artificial intelligence", "llm", "llms"])
+        && label.has_any(&[
+            "did you use",
+            "have you used",
+            "you used",
+            "did you utilize",
+        ])
+        && label.has_any(&[
+            "this application",
+            "your application",
+            "job application",
+            "application materials",
+            "cover letter",
+            "your answers",
+            "your responses",
+            "this form",
+        ])
+}
+
+/// Whether a question asks for a level of skill or of experience, such as "5+ years of Kafka". The
+/// answer that keeps the candidate in the running is the right one (`coding-agent/VALUES.md`, item 6).
+pub(super) fn is_threshold(label: &Said) -> bool {
+    label.has_any(&THRESHOLD) && !label.has_any(&VERIFIED)
+}
+
 fn missing(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskCandidate,
         false => Decision::Leave,
     }
+}
+
+/// The option that agrees, in a list of 1 answer or of a yes and its refusal. A bare "Yes" agrees only
+/// when the question asks for consent.
+fn agreement(label: &Said, options: &[String]) -> Option<usize> {
+    let refuses = |option: &String| Said::new(option).has_any(&REFUSAL);
+    let refusal = || {
+        let refusal = options.iter().position(refuses);
+        refusal.or_else(|| Want::No.among(options))
+    };
+    let at = match options.len() {
+        1 => return Some(0),
+        2 if !label.has_any(&OF_THE_CANDIDATE) => 1 - refusal()?,
+        _ => return None,
+    };
+    let option = Said::new(&options[at]);
+    let agrees = option.has_any(&AGREEMENT) || option.is("yes") && label.has_any(&ASKS_CONSENT);
+    agrees.then_some(at)
 }
 
 fn tick(field: &Field, label: &Said) -> Decision {
@@ -1295,7 +1472,7 @@ mod tests {
     const YES_NO: [&str; 2] = ["Yes", "No"];
 
     /// A candidate who said `right` of Germany, for a job in the country `job`.
-    fn me(right: Option<RightToWork>, job: &str) -> Me {
+    pub(super) fn me(right: Option<RightToWork>, job: &str) -> Me {
         let facts = Facts {
             work_rights: vec![WorkRight {
                 country: "DE".to_owned(),
@@ -1344,10 +1521,10 @@ mod tests {
     }
 
     /// What `me` says to a field, as 1 word and the answer.
-    fn says(me: &Me, field: &Field, options: &[&str]) -> String {
+    pub(super) fn says(me: &Me, field: &Field, options: &[&str]) -> String {
         let key = FieldKey {
-            section: String::new(),
-            within: String::new(),
+            section: field.section.clone(),
+            within: field.within.clone(),
             label: field.label.clone(),
             nth: 0,
         };
@@ -1364,7 +1541,7 @@ mod tests {
         }
     }
 
-    const PERMITS: [&str; 16] = [
+    const PERMITS: [&str; 17] = [
         "Are you legally authorized to work in Germany?",
         "Are you able to legally work in Germany?",
         "Are you able to work in Germany?",
@@ -1381,6 +1558,7 @@ mod tests {
         "Are you comfortable with a role that has no visa sponsorship?",
         "I confirm that I have a work permit",
         "I can work in Germany without sponsorship",
+        "I confirm that I am a U.S. person",
     ];
 
     #[test]
@@ -1498,7 +1676,7 @@ mod tests {
             (
                 "Do you have experience with Visa and Mastercard payments?",
                 Control::Radio,
-                "asks a model",
+                "picks Yes",
             ),
             (
                 "I authorize Kelpie Pay to keep my data",
@@ -1519,3 +1697,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod captured_test;
