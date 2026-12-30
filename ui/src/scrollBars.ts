@@ -1,13 +1,12 @@
 const shownFor = 1000;
 const fadesFor = 240;
-const color = "var(--ringStrong)";
 const bars = new WeakMap<Element, Animation>();
 let pointed: Element | undefined;
 
 function fade(area: Element): Animation {
   const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const duration = shownFor + fadesFor;
-  return area.animate({ "--bar": [color, color, "transparent"], offset: [0, shownFor / duration, 1], easing: isCalm ? "step-end" : "ease" }, duration);
+  return area.animate({ "--bar": [1, 1, 0], offset: [0, shownFor / duration, 1], easing: isCalm ? "step-end" : "ease" }, duration);
 }
 
 /** Shows the scroll bars of `area`. They fade once it rests and the pointer is off them. */
@@ -38,7 +37,7 @@ function point(area: Element | undefined): void {
   if (area) show(area);
 }
 
-/** Hides every scroll bar until its area scrolls or the pointer is on it. index.css draws a bar in the colour `--bar`. */
+/** Hides every scroll bar until its area scrolls or the pointer is on it. index.css draws a bar as strongly as `--bar` says, from 0 to 1. */
 export function quietScrollBars(): void {
   document.addEventListener("scroll", ({ target }) => {
     if (target instanceof Element) show(target);

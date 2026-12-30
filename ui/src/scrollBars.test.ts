@@ -50,7 +50,7 @@ test("ui.md section 3.3: at rest no bar shows, and a scroll shows the bar of its
 
   list.dispatchEvent(new Event("scroll"));
   expect(bars).toMatchObject([{ area: list, lasts: 1240, state: "plays" }]);
-  expect(bars[0]?.frames).toMatchObject({ "--bar": ["var(--ringStrong)", "var(--ringStrong)", "transparent"], offset: [0, 1000 / 1240, 1], easing: "ease" });
+  expect(bars[0]?.frames).toMatchObject({ "--bar": [1, 1, 0], offset: [0, 1000 / 1240, 1], easing: "ease" });
 
   other.dispatchEvent(new Event("scroll"));
   expect(bars.map(({ area }) => area)).toEqual([list, other]);

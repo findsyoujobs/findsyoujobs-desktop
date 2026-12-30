@@ -152,13 +152,14 @@ test("the app bundles a font file for each weight, and a text that names no weig
   expect(/^ {2}html \{[^}]*\}/m.exec(css)?.[0]).toContain("font-weight: 400;");
 });
 
-test("ui.md section 3.3: a scroll bar is clear at rest, and takes its colour from --bar alone", () => {
+test("ui.md section 3.3: a scroll bar is clear at rest, and its colour follows the theme the app has now", () => {
   const css = read("ui/src/index.css");
   const bars = [...css.matchAll(/^([^\s{}][^{}]*scrollbar[^{}]*) \{([^}]*)\}/gm)].map(([, selector, rules]) => [selector, rules]);
   expect(bars.map(([selector]) => selector)).toEqual(["::-webkit-scrollbar", "::-webkit-scrollbar-thumb"]);
-  expect(bars[1][1]).toContain("background: var(--bar) content-box;");
-  expect(css).toContain("@property --bar {\n  syntax: \"<color>\";\n  inherits: true;\n  initial-value: transparent;\n}");
-  expect(css).toContain("  * {\n    --bar: transparent;\n  }");
+  expect(bars[1][1]).toContain("background: color-mix(in srgb, var(--ringStrong) calc(var(--bar) * 100%), transparent) content-box;");
+  expect(bars[1][1]).toContain("min-width: 36px;\n  min-height: 36px;\n  border: 3px solid transparent;");
+  expect(css).toContain("@property --bar {\n  syntax: \"<number>\";\n  inherits: true;\n  initial-value: 0;\n}");
+  expect(css).toContain("  * {\n    --bar: 0;\n  }");
 });
 
 test.each([
