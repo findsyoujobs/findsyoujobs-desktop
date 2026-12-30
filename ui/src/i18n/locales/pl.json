@@ -1094,6 +1094,10 @@
   },
   "code": {
     "waiting": "Czeka na kod",
+    "reading": "Czeka na kod.",
+    "sent": "Wysłano na adres {{email}} (godz. {{time}}). Aplikacja przestanie czekać o {{until}}.",
+    "none": "Aplikacja nie dostała kodu z Twojej skrzynki.",
+    "connect": "Połącz swoją skrzynkę",
     "title": "Twoja kolej: kod od {{company}}",
     "line": "{{company}} wysyła kod na adres {{email}} (godz. {{time}}). Wpisz go poniżej, a aplikacja dokończy formularz.",
     "refused": "Strona nie przyjęła ostatniego kodu:",

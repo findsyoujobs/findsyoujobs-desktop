@@ -1090,6 +1090,10 @@
   },
   "code": {
     "waiting": "等待验证码",
+    "reading": "等待验证码。",
+    "sent": "已于 {{time}} 发送至 {{email}}。应用会等到 {{until}}。",
+    "none": "应用没有从您的邮箱收到验证码。",
+    "connect": "连接您的邮箱",
     "title": "轮到您了：{{company}} 的验证码",
     "line": "{{company}} 于 {{time}} 向 {{email}} 发送了验证码。请在下方输入，应用会完成表单。",
     "refused": "页面没有接受上一个验证码：",

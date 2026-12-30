@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { ApplicationsStore } from "../applications/tracker";
-import { CodeCard } from "../applications/CodeCard";
+import { CodeCard, type Go } from "../applications/CodeCard";
 import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
@@ -25,7 +25,7 @@ function Picture({ store, page }: { store: LiveStore; page: number }) {
 }
 
 /** The form that the app fills now for the application the user opened, as it stands in the app's own Chrome. */
-export function LiveView({ shell, store, applications, leave }: { shell: Ready; store: LiveStore; applications: ApplicationsStore; leave: () => void }) {
+export function LiveView({ shell, store, applications, go }: { shell: Ready; store: LiveStore; applications: ApplicationsStore; go: Go }) {
   const { t } = shell;
   const { pages, drawn, failed } = useSyncExternalStore(store.subscribe, store.read);
   const { opened, list } = useSyncExternalStore(applications.subscribe, applications.read);
@@ -55,7 +55,7 @@ export function LiveView({ shell, store, applications, leave }: { shell: Ready; 
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
               <Casey width={96} />
               <p role="status" className="text-[15px] font-bold">{t(`sending.status.${run.status}`)}</p>
-              <button type="button" onClick={leave} className="h-9 rounded-[9px] bg-acc px-[15px] text-[13px] font-bold text-white">{t("discover.applied.open")}</button>
+              <button type="button" onClick={() => go("applications")} className="h-9 rounded-[9px] bg-acc px-[15px] text-[13px] font-bold text-white">{t("discover.applied.open")}</button>
             </div>
           )}
           {failed && (
@@ -64,7 +64,7 @@ export function LiveView({ shell, store, applications, leave }: { shell: Ready; 
             </div>
           )}
         </section>
-        {card && <CodeCard shell={shell} store={applications.sending} company={card.company} />}
+        {card && <CodeCard shell={shell} store={applications.sending} company={card.company} go={go} />}
       </div>
     </main>
   );

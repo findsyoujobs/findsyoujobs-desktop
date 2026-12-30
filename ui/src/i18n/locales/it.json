@@ -1092,6 +1092,10 @@
   },
   "code": {
     "waiting": "In attesa di un codice",
+    "reading": "In attesa di un codice.",
+    "sent": "Inviato a {{email}} alle {{time}}. L'app smette di aspettare alle {{until}}.",
+    "none": "L'app non ha ricevuto alcun codice dalla tua casella di posta.",
+    "connect": "Collega la tua casella di posta",
     "title": "Tocca a te: il codice di {{company}}",
     "line": "{{company}} ha inviato un codice a {{email}} alle {{time}}. Scrivilo qui sotto e l'app finisce il modulo.",
     "refused": "La pagina non ha accettato l'ultimo codice:",

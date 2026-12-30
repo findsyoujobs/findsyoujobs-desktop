@@ -1090,6 +1090,10 @@
   },
   "code": {
     "waiting": "Wartet auf einen Code",
+    "reading": "Wartet auf einen Code.",
+    "sent": "Um {{time}} an {{email}} gesendet. Die App gibt um {{until}} auf.",
+    "none": "Die App hat keinen Code aus deinem Postfach bekommen.",
+    "connect": "Dein Postfach verbinden",
     "title": "Du bist dran: der Code von {{company}}",
     "line": "{{company}} hat um {{time}} einen Code an {{email}} gesendet. Gib ihn unten ein, dann schließt die App das Formular ab.",
     "refused": "Die Seite hat den letzten Code nicht angenommen:",

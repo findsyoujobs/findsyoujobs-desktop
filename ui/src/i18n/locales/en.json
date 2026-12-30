@@ -1090,6 +1090,10 @@
   },
   "code": {
     "waiting": "Waiting for a code",
+    "reading": "Waiting for a code.",
+    "sent": "Sent to {{email}} at {{time}}. The app gives up at {{until}}.",
+    "none": "The app got no code from your mailbox.",
+    "connect": "Connect your mailbox",
     "title": "Your turn: the code from {{company}}",
     "line": "{{company}} sent a code to {{email}} at {{time}}. Type it below and the app finishes the form.",
     "refused": "The page did not take the last code:",
