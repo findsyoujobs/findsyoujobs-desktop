@@ -11,6 +11,7 @@ mod processes;
 mod ashby;
 mod greenhouse;
 mod lever;
+mod live;
 mod unclear;
 mod workday;
 
@@ -286,8 +287,9 @@ impl App {
         self.call("apply.start", json!({ "id": id })).await?;
         let wait = async {
             loop {
-                let Event::OperationChanged { progress_note, .. } = events.recv().await?;
-                if progress_note.as_deref() == Some("sending") {
+                if let Event::OperationChanged { progress_note, .. } = events.recv().await?
+                    && progress_note.as_deref() == Some("sending")
+                {
                     return Ok(());
                 }
             }

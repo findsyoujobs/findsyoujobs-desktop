@@ -17,13 +17,13 @@ use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 
 use crate::app;
 use crate::applicant;
 use crate::applications;
 use crate::apply;
-use crate::browser::{Host, installed_at};
+use crate::browser::{Frame, Host, Live, installed_at, live};
 use crate::clock::Clock;
 use crate::countries;
 use crate::documents;
@@ -298,6 +298,42 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<apply::ApplicationForm>,
         call: |ctx, input| json_call(ctx, input, apply::start),
+    },
+    ActionSpec {
+        name: "browser.hide",
+        description: "Ends the pictures of the live page on screen. The run on it goes on",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::hide_page),
+    },
+    ActionSpec {
+        name: "browser.pages",
+        description: "The pages that runs work on now, each with its application and its address",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<live::LivePages>,
+        call: |ctx, input| json_call(ctx, input, live::pages),
+    },
+    ActionSpec {
+        name: "browser.show",
+        description: "Sends the pictures of 1 live page to the window, no larger than the room it has, and ends those of the page before it",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<live::ShowPage>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::show_page),
     },
     ActionSpec {
         name: "countries.list",
@@ -1043,6 +1079,8 @@ pub struct Ctx {
     /// Reads every job board. It remembers which hosts asked the app to wait.
     pub http: Arc<Http>,
     pub browser: Arc<Host>,
+    /// The pages that runs work on, for the candidate to watch.
+    pub live: Arc<Live>,
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
@@ -1061,6 +1099,7 @@ impl Ctx {
         );
         let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
         Ok(Self {
+            live: Arc::new(Live::new(Arc::clone(&clock), events.clone())),
             events,
             llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
             tools: Arc::new(llm::Tools::of_this_computer(&data_dir)),
@@ -1153,6 +1192,11 @@ impl Dispatcher {
     /// A receiver of every event the core sends from now on.
     pub fn subscribe(&self) -> broadcast::Receiver<Event> {
         self.ctx.events.subscribe()
+    }
+
+    /// The newest picture of the live page on screen, or `None` while the window shows none.
+    pub fn frames(&self) -> watch::Receiver<Option<Frame>> {
+        self.ctx.live.frames()
     }
 }
 

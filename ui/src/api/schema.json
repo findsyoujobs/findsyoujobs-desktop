@@ -1193,6 +1193,7 @@
         "browser_missing",
         "browser_failed",
         "browser_timed_out",
+        "page_closed",
         "file_not_written",
         "titles_unparseable",
         "no_title",
@@ -1302,6 +1303,19 @@
             "progress",
             "progress_note",
             "error_code"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A live page came, went or moved to another address. `browser.pages` names those that are left.",
+          "properties": {
+            "type": {
+              "const": "browser.pages_changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
           ],
           "type": "object"
         }
@@ -3079,6 +3093,43 @@
         "currency"
       ],
       "title": "ListedCountry",
+      "type": "object"
+    },
+    "LivePage": {
+      "description": "1 page that a run works on.",
+      "properties": {
+        "application_id": {
+          "description": "The application whose form it holds.",
+          "type": "string"
+        },
+        "id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "application_id"
+      ],
+      "title": "LivePage",
+      "type": "object"
+    },
+    "LivePages": {
+      "description": "Every page the candidate can watch.",
+      "properties": {
+        "pages": {
+          "description": "The oldest first.",
+          "items": {
+            "$ref": "#/$defs/LivePage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "pages"
+      ],
+      "title": "LivePages",
       "type": "object"
     },
     "LogApplication": {
@@ -4880,6 +4931,35 @@
       "title": "Shortened",
       "type": "object"
     },
+    "ShowPage": {
+      "additionalProperties": false,
+      "description": "The input of `browser.show`.",
+      "properties": {
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "page": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width": {
+          "description": "The room for the picture, in the display's own pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "width",
+        "height"
+      ],
+      "title": "ShowPage",
+      "type": "object"
+    },
     "SortedBy": {
       "description": "Who found out what a mail says.",
       "enum": [
@@ -5931,6 +6011,54 @@
           ],
           "type": "object"
         },
+        "browser.hide": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.pages": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/LivePages"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.show": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ShowPage"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "countries.list": {
           "additionalProperties": false,
           "properties": {
@@ -6910,6 +7038,9 @@
         "apply.get",
         "apply.settle",
         "apply.start",
+        "browser.hide",
+        "browser.pages",
+        "browser.show",
         "countries.list",
         "documents.export_pdf",
         "documents.generate",
