@@ -769,6 +769,7 @@
     "browser_missing": "Google Chrome is not on this computer. The app needs it to make a PDF.",
     "browser_failed": "Google Chrome could not make the PDF.",
     "browser_timed_out": "Google Chrome took too long to make the PDF.",
+    "page_closed": "The app is done with this page and closed it.",
     "file_not_written": "The app could not write the file to your Downloads folder.",
     "paused": "The AI provider kept failing, so the app paused its calls.",
     "unknown_question": "The app no longer has this question.",
@@ -1057,6 +1058,11 @@
       "send": "Send to {{company}}"
     },
     "calls": "The app can call your AI model for some answers."
+  },
+  "live": {
+    "open": "Open live view",
+    "page": "The page the app is working on",
+    "failed": "The page did not show"
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",

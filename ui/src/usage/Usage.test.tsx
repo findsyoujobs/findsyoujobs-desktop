@@ -4,7 +4,8 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Event, eventChannel, type Hold } from "../api/types";
+import type { EventOf } from "../api/client";
+import { eventChannel, type Hold } from "../api/types";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { midnight, nothingUsed } from "../tests/fake-usage";
@@ -57,8 +58,8 @@ async function open(core?: FakeCore, width?: number) {
   return { user, ...rest };
 }
 
-function moved(state: Event["state"], progress: number | null = null): Promise<void> {
-  const event: Event = { type: "operation.changed", id: "1", kind: "score", state, progress, progress_note: null, error_code: null };
+function moved(state: EventOf<"operation.changed">["state"], progress: number | null = null): Promise<void> {
+  const event: EventOf<"operation.changed"> = { type: "operation.changed", id: "1", kind: "score", state, progress, progress_note: null, error_code: null };
   return emit(eventChannel, event);
 }
 

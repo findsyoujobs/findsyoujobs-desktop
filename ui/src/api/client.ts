@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
   type Contract,
@@ -94,6 +94,17 @@ export async function call<A extends ActionName>(name: A, input: Input<A>): Prom
     throw refusal(name, refused);
   });
   return readOutput[name](answer, malformed(name, answer));
+}
+
+/** 1 picture of a live page. */
+export type Frame = { page: number; jpeg: Blob };
+
+/** Calls `handler` with each picture of the live page that `browser.show` named last. */
+export async function frames(handler: (frame: Frame) => void): Promise<void> {
+  const channel = new Channel<ArrayBuffer>((message) => {
+    handler({ page: new DataView(message).getUint32(0), jpeg: new Blob([message.slice(4)], { type: "image/jpeg" }) });
+  });
+  await invoke("frames", { channel });
 }
 
 /** Calls `handler` with each core event of `type` until the returned function stops it. */

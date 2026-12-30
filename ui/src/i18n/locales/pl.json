@@ -769,6 +769,7 @@
     "browser_missing": "Na tym komputerze nie ma Google Chrome. Aplikacja potrzebuje go do utworzenia pliku PDF.",
     "browser_failed": "Google Chrome nie zdołał utworzyć pliku PDF.",
     "browser_timed_out": "Google Chrome zbyt długo tworzył plik PDF.",
+    "page_closed": "Aplikacja skończyła pracę z tą stroną i ją zamknęła.",
     "file_not_written": "Aplikacja nie mogła zapisać pliku w folderze Pobrane.",
     "paused": "Dostawca AI wciąż zawodził, więc aplikacja wstrzymała wywołania.",
     "unknown_question": "Aplikacja nie ma już tego pytania.",
@@ -1057,6 +1058,11 @@
       "send": "Wyślij do {{company}}"
     },
     "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI."
+  },
+  "live": {
+    "open": "Otwórz podgląd na żywo",
+    "page": "Strona, nad którą pracuje aplikacja",
+    "failed": "Strona się nie pokazała"
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",

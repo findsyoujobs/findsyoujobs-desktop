@@ -769,6 +769,7 @@
     "browser_missing": "Google Chrome ist nicht auf diesem Computer. Die App braucht es für ein PDF.",
     "browser_failed": "Google Chrome konnte das PDF nicht erstellen.",
     "browser_timed_out": "Google Chrome brauchte zu lange für das PDF.",
+    "page_closed": "Die App ist mit dieser Seite fertig und hat sie geschlossen.",
     "file_not_written": "Die App konnte die Datei nicht in deinen Ordner Downloads schreiben.",
     "paused": "Der KI-Anbieter hat wiederholt versagt, daher pausiert die App ihre Aufrufe.",
     "unknown_question": "Die App hat diese Frage nicht mehr.",
@@ -1057,6 +1058,11 @@
       "send": "An {{company}} senden"
     },
     "calls": "Für manche Antworten kann die App dein KI-Modell fragen."
+  },
+  "live": {
+    "open": "Live-Ansicht öffnen",
+    "page": "Die Seite, an der die App arbeitet",
+    "failed": "Die Seite wurde nicht angezeigt"
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",

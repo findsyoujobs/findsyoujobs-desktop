@@ -769,6 +769,7 @@
     "browser_missing": "このコンピューターにGoogle Chromeがありません。PDFを作るのに必要です。",
     "browser_failed": "Google ChromeはPDFを作れませんでした。",
     "browser_timed_out": "Google ChromeのPDF作成に時間がかかりすぎました。",
+    "page_closed": "アプリはこのページでの作業を終えて閉じました。",
     "file_not_written": "アプリはダウンロードフォルダにファイルを書き込めませんでした。",
     "paused": "AIプロバイダーの失敗が続いたため、アプリは呼び出しを一時停止しました。",
     "unknown_question": "この質問はもうアプリにありません。",
@@ -1057,6 +1058,11 @@
       "send": "{{company}}に送信"
     },
     "calls": "一部の答えでAIモデルを呼び出すことがあります。"
+  },
+  "live": {
+    "open": "ライブ表示を開く",
+    "page": "アプリが作業しているページ",
+    "failed": "ページを表示できませんでした"
   },
   "mailbox": {
     "line": "仕事探し全体で使う 1 つのアドレスです。",

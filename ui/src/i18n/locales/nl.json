@@ -769,6 +769,7 @@
     "browser_missing": "Google Chrome staat niet op deze computer. De app heeft het nodig om een pdf te maken.",
     "browser_failed": "Google Chrome kon de pdf niet maken.",
     "browser_timed_out": "Google Chrome deed te lang over de pdf.",
+    "page_closed": "De app is klaar met deze pagina en heeft die gesloten.",
     "file_not_written": "De app kon het bestand niet in je map Downloads schrijven.",
     "paused": "De AI-aanbieder bleef falen, dus de app heeft de aanroepen gepauzeerd.",
     "unknown_question": "De app heeft deze vraag niet meer.",
@@ -1057,6 +1058,11 @@
       "send": "Versturen naar {{company}}"
     },
     "calls": "Voor sommige antwoorden kan de app je AI-model vragen."
+  },
+  "live": {
+    "open": "Live weergave openen",
+    "page": "De pagina waar de app aan werkt",
+    "failed": "De pagina verscheen niet"
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",

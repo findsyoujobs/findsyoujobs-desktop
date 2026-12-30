@@ -242,8 +242,8 @@ test("R1.2: an event the core does not declare fails loud as a MalformedAnswer, 
   const heard = vi.fn();
   const stop = await on("operation.changed", heard);
   for (const [payload, field, expected] of [
-    [{ type: "test.happened" }, "type", 'one of "operation.changed"'],
-    [{ kind: "test.happened" }, "type", 'one of "operation.changed"'],
+    [{ type: "test.happened" }, "type", 'one of "operation.changed", "browser.pages_changed"'],
+    [{ kind: "test.happened" }, "type", 'one of "operation.changed", "browser.pages_changed"'],
     ["test.happened", "", "an object"],
     [null, "", "an object"],
   ]) {
@@ -311,4 +311,15 @@ test("R2.16: each action on operations answers whole, and a broken answer is a M
   for (const action of ["operations.get", "operations.cancel", "operations.retry"] as const) {
     expect(await failure(call(action, { id: "op-1" }))).toMatchObject({ from: action, field: "total", expected: "no such field" });
   }
+});
+
+test("R1.2: a handler hears only the events of its own type", async () => {
+  fakeCore(() => null);
+  const heard = vi.fn();
+  const stop = await on("browser.pages_changed", heard);
+  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "scan", state: "queued", progress: null, progress_note: null, error_code: null });
+  expect(heard).not.toHaveBeenCalled();
+  await emit(eventChannel, { type: "browser.pages_changed" });
+  expect(heard).toHaveBeenCalledTimes(1);
+  await stop();
 });
