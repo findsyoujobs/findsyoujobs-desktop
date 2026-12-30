@@ -574,6 +574,21 @@ export type PlaceKind = "remote" | "area" | "country" | "region" | "city" | "typ
 export type JobType =
   "full_time" | "part_time" | "contract" | "temporary" | "internship" | "volunteer" | "per_diem" | "other";
 /**
+ * How often the app scans by itself.
+ */
+export type ScanEvery =
+  | "hour"
+  | "four_hours"
+  | "day"
+  /**
+   * 1 scan each time the app opens, and none later.
+   */
+  | "app_open"
+  /**
+   * Only the user starts a scan.
+   */
+  | "off";
+/**
  * Where the work happens.
  */
 export type WantedWorkplace = "remote" | "hybrid" | "onsite";
@@ -2375,6 +2390,7 @@ export interface Prefs {
    * The user's country until they pick a place, and empty when any place will do.
    */
   places: WantedPlace[];
+  scan_every: ScanEvery;
   /**
    * What a model suggested from the resume, or null before the first time.
    */
@@ -2432,6 +2448,7 @@ export interface PrefsPatch {
   job_types?: JobType[];
   pay_floor?: PayFloor | null;
   places?: WantedPlace[];
+  scan_every?: ScanEvery;
   titles?: string[];
   workplaces?: WantedWorkplace[];
 }
@@ -2692,6 +2709,12 @@ export interface Sources {
    * Null until a scan finished.
    */
   last_scan: LastScan | null;
+  /**
+   * When the app starts the next scan by itself, in milliseconds since 1970, UTC. Null while a scan is
+   * queued or runs, and when the user picked no interval.
+   */
+  next_scan_at: number | null;
+  scan_every: ScanEvery;
   sources: FollowedSource[];
 }
 /**
@@ -2707,9 +2730,17 @@ export interface LastScan {
    */
   is_search_old: boolean;
   /**
+   * How many jobs it found that fit the user's search and that the app did not have.
+   */
+  new_jobs: number;
+  /**
    * How many new jobs the app left out, because they miss what the user looks for.
    */
   not_wanted: number;
+  /**
+   * How many boards the app read whole.
+   */
+  read: number;
   /**
    * Whether the app read no board at all, so the scan failed.
    */
@@ -3664,11 +3695,13 @@ export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
 }
 
 export function readLastScan(value: unknown, at: string, fail: Fail): LastScan {
-  const fields = readFields(value, at, fail, ["empty_titles", "is_search_old", "not_wanted", "read_none", "unread"]);
+  const fields = readFields(value, at, fail, ["empty_titles", "is_search_old", "new_jobs", "not_wanted", "read", "read_none", "unread"]);
   return {
     "empty_titles": readList(fields["empty_titles"], child(at, "empty_titles"), fail, (item, at) => readEmptyTitle(item, at, fail)),
     "is_search_old": readBoolean(fields["is_search_old"], child(at, "is_search_old"), fail),
+    "new_jobs": readInteger(fields["new_jobs"], child(at, "new_jobs"), fail, 0, 4294967295),
     "not_wanted": readInteger(fields["not_wanted"], child(at, "not_wanted"), fail, 0, 4294967295),
+    "read": readInteger(fields["read"], child(at, "read"), fail, 0, 4294967295),
     "read_none": readBoolean(fields["read_none"], child(at, "read_none"), fail),
     "unread": readList(fields["unread"], child(at, "unread"), fail, (item, at) => readUnreadBoard(item, at, fail)),
   };
@@ -3980,7 +4013,7 @@ export function readPostingText(value: unknown, at: string, fail: Fail): Posting
 }
 
 export function readPrefs(value: unknown, at: string, fail: Fail): Prefs {
-  const fields = readFields(value, at, fail, ["default_currency", "exclude_companies", "exclude_keywords", "freshness_days", "job_types", "pay_floor", "places", "suggested", "titles", "titles_call", "workplaces"]);
+  const fields = readFields(value, at, fail, ["default_currency", "exclude_companies", "exclude_keywords", "freshness_days", "job_types", "pay_floor", "places", "scan_every", "suggested", "titles", "titles_call", "workplaces"]);
   return {
     "default_currency": (fields["default_currency"] === null ? null : readString(fields["default_currency"], child(at, "default_currency"), fail)),
     "exclude_companies": readList(fields["exclude_companies"], child(at, "exclude_companies"), fail, (item, at) => readString(item, at, fail)),
@@ -3989,6 +4022,7 @@ export function readPrefs(value: unknown, at: string, fail: Fail): Prefs {
     "job_types": readList(fields["job_types"], child(at, "job_types"), fail, (item, at) => readJobType(item, at, fail)),
     "pay_floor": (fields["pay_floor"] === null ? null : readPayFloor(fields["pay_floor"], child(at, "pay_floor"), fail)),
     "places": readList(fields["places"], child(at, "places"), fail, (item, at) => readWantedPlace(item, at, fail)),
+    "scan_every": readScanEvery(fields["scan_every"], child(at, "scan_every"), fail),
     "suggested": (fields["suggested"] === null ? null : readFromResume(fields["suggested"], child(at, "suggested"), fail)),
     "titles": readList(fields["titles"], child(at, "titles"), fail, (item, at) => readString(item, at, fail)),
     "titles_call": (fields["titles_call"] === null ? null : readTitlesCall(fields["titles_call"], child(at, "titles_call"), fail)),
@@ -3997,7 +4031,7 @@ export function readPrefs(value: unknown, at: string, fail: Fail): Prefs {
 }
 
 export function readPrefsPatch(value: unknown, at: string, fail: Fail): PrefsPatch {
-  const fields = readFields(value, at, fail, ["exclude_companies", "exclude_keywords", "freshness_days", "job_types", "pay_floor", "places", "titles", "workplaces"]);
+  const fields = readFields(value, at, fail, ["exclude_companies", "exclude_keywords", "freshness_days", "job_types", "pay_floor", "places", "scan_every", "titles", "workplaces"]);
   return {
     ...(fields["exclude_companies"] === undefined ? {} : { "exclude_companies": readList(fields["exclude_companies"], child(at, "exclude_companies"), fail, (item, at) => readString(item, at, fail)) }),
     ...(fields["exclude_keywords"] === undefined ? {} : { "exclude_keywords": readList(fields["exclude_keywords"], child(at, "exclude_keywords"), fail, (item, at) => readString(item, at, fail)) }),
@@ -4005,6 +4039,7 @@ export function readPrefsPatch(value: unknown, at: string, fail: Fail): PrefsPat
     ...(fields["job_types"] === undefined ? {} : { "job_types": readList(fields["job_types"], child(at, "job_types"), fail, (item, at) => readJobType(item, at, fail)) }),
     ...(fields["pay_floor"] === undefined ? {} : { "pay_floor": (fields["pay_floor"] === null ? null : readPayFloor(fields["pay_floor"], child(at, "pay_floor"), fail)) }),
     ...(fields["places"] === undefined ? {} : { "places": readList(fields["places"], child(at, "places"), fail, (item, at) => readWantedPlace(item, at, fail)) }),
+    ...(fields["scan_every"] === undefined ? {} : { "scan_every": readScanEvery(fields["scan_every"], child(at, "scan_every"), fail) }),
     ...(fields["titles"] === undefined ? {} : { "titles": readList(fields["titles"], child(at, "titles"), fail, (item, at) => readString(item, at, fail)) }),
     ...(fields["workplaces"] === undefined ? {} : { "workplaces": readList(fields["workplaces"], child(at, "workplaces"), fail, (item, at) => readWantedWorkplace(item, at, fail)) }),
   };
@@ -4115,6 +4150,10 @@ export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResu
     ...(fields["source_filename"] === undefined ? {} : { "source_filename": (fields["source_filename"] === null ? null : readString(fields["source_filename"], child(at, "source_filename"), fail)) }),
     "source_format": readSourceFormat(fields["source_format"], child(at, "source_format"), fail),
   };
+}
+
+export function readScanEvery(value: unknown, at: string, fail: Fail): ScanEvery {
+  return readOneOf(value, at, fail, ["hour", "four_hours", "day", "app_open", "off"]);
 }
 
 export function readScoreAgain(value: unknown, at: string, fail: Fail): ScoreAgain {
@@ -4247,9 +4286,11 @@ export function readSourceFormat(value: unknown, at: string, fail: Fail): Source
 }
 
 export function readSources(value: unknown, at: string, fail: Fail): Sources {
-  const fields = readFields(value, at, fail, ["last_scan", "sources"]);
+  const fields = readFields(value, at, fail, ["last_scan", "next_scan_at", "scan_every", "sources"]);
   return {
     "last_scan": (fields["last_scan"] === null ? null : readLastScan(fields["last_scan"], child(at, "last_scan"), fail)),
+    "next_scan_at": (fields["next_scan_at"] === null ? null : readInteger(fields["next_scan_at"], child(at, "next_scan_at"), fail, 0, 9007199254740991)),
+    "scan_every": readScanEvery(fields["scan_every"], child(at, "scan_every"), fail),
     "sources": readList(fields["sources"], child(at, "sources"), fail, (item, at) => readFollowedSource(item, at, fail)),
   };
 }

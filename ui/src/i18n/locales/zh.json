@@ -46,6 +46,10 @@
     "never": "还没有扫描过",
     "updated": "更新于 {{when}}",
     "scan_failed": "扫描失败:{{when}}",
+    "next_scan": "下次扫描:{{when}}。",
+    "next_open": "下次扫描会在你打开应用时开始。",
+    "next_press": "按下“{{scan}}”后，下次扫描才会开始。",
+    "by_schedule": "这次扫描由定时计划启动。",
     "scan_broke": "{{when}} 的扫描失败了",
     "interrupted": "应用在扫描过程中关闭了。",
     "no_network": "应用无法连接到任何招聘网站。请检查网络。",
@@ -477,7 +481,17 @@
     "add_word": "添加词",
     "unopened": "你的求职条件未能打开",
     "unsaved": "你的求职条件未保存",
-    "next_scan": "更改后立即保存。不符合条件的职位会马上离开列表，下次扫描会查找新职位。"
+    "next_scan": "更改后立即保存。不符合条件的职位会马上离开列表，下次扫描会查找新职位。",
+    "how_often": "扫描频率",
+    "look": "查找新职位",
+    "last_scan": "上次扫描用 {{time}} 读取了 {{number}} 个来源。新职位:{{found}}。",
+    "every": {
+      "hour": "每小时",
+      "four_hours": "每 4 小时",
+      "day": "每天",
+      "app_open": "打开应用时",
+      "off": "从不"
+    }
   },
   "settings": {
     "sections": "设置分类",

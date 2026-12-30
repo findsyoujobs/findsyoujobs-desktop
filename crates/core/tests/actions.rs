@@ -380,7 +380,7 @@ fn r1_3_app_ready_says_the_ui_mounted_its_first_screen_and_claims_no_paint() {
     assert_eq!(
         description,
         Some(
-            "The UI sends it once, when it has mounted its first screen. It keeps nothing and returns {}"
+            "The UI sends it once, when it has mounted its first screen. From then on the app starts the scans that are due. Returns {}"
         )
     );
 }

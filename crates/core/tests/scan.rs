@@ -23,6 +23,8 @@ mod refresh;
 mod registry;
 #[path = "scan/retries.rs"]
 mod retries;
+#[path = "scan/schedule.rs"]
+mod schedule;
 #[path = "scan/score.rs"]
 mod score;
 #[path = "../../sources/tests/sources/server.rs"]
@@ -51,7 +53,7 @@ use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::scan;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_sources::http::{Http, Network};
-use findsyoujobs_store::Store;
+use findsyoujobs_store::{Connection, Store};
 use serde_json::{Value, json};
 use server::{Answer, Server, ok, reply};
 use tempfile::TempDir;

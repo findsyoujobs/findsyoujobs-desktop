@@ -5,13 +5,14 @@ use crate::StoreError;
 
 const GET: &str = "SELECT titles, CASE WHEN places_picked THEN places END,
       workplace_remote, workplace_hybrid, workplace_onsite,
-      job_types, salary_min, salary_currency, freshness_days, exclude_companies, exclude_keywords
+      job_types, salary_min, salary_currency, freshness_days, exclude_companies, exclude_keywords,
+      scan_every
     FROM search_prefs";
 const SET: &str = "UPDATE search_prefs
     SET titles = ?1, places = coalesce(?2, '[]'), places_picked = ?2 IS NOT NULL,
       workplace_remote = ?3, workplace_hybrid = ?4,
       workplace_onsite = ?5, job_types = ?6, salary_min = ?7, salary_currency = ?8,
-      freshness_days = ?9, exclude_companies = ?10, exclude_keywords = ?11";
+      freshness_days = ?9, exclude_companies = ?10, exclude_keywords = ?11, scan_every = ?12";
 const SUGGESTED: &str =
     "SELECT suggested_titles, suggested_from IS NOT (SELECT version FROM resume)
     FROM search_prefs WHERE suggested_from IS NOT NULL";
@@ -36,6 +37,8 @@ pub struct Preferences {
     pub freshness_days: Option<u16>,
     pub exclude_companies: Value,
     pub exclude_keywords: Value,
+    /// How often the app scans by itself. The core owns the words.
+    pub scan_every: String,
 }
 
 /// The job titles that a model suggested from the user's resume.
@@ -61,6 +64,7 @@ pub fn get(db: &Connection) -> Result<Preferences, StoreError> {
             freshness_days: row.get(8)?,
             exclude_companies: row.get(9)?,
             exclude_keywords: row.get(10)?,
+            scan_every: row.get(11)?,
         })
     })?)
 }
@@ -81,6 +85,7 @@ pub fn set(db: &Connection, preferences: &Preferences) -> Result<(), StoreError>
             preferences.freshness_days,
             &preferences.exclude_companies,
             &preferences.exclude_keywords,
+            &preferences.scan_every,
         ),
     )?;
     Ok(())

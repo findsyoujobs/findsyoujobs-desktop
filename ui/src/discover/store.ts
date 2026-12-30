@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { CallPrice, FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobRow, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
+import type { CallPrice, FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobRow, JobSort, JobTab, LastScan, Operation, Scoring, Sources, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -22,7 +22,7 @@ export const noFilters: Filters = { days: null, without: [], onlyWithPay: false,
 /** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
 export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
 /** `view` is the one that the list is of. The user can already ask for another. */
-export type Shown = { phase: "shown"; view: View; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring };
+export type Shown = { phase: "shown"; view: View; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring } & Pick<Sources, "scan_every" | "next_scan_at">;
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
 export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
@@ -95,6 +95,12 @@ export function inSight(list: JobList, view: View): JobRow[] {
   return view.older || !folds(list, view) ? list.jobs : list.jobs.filter((job) => !job.is_older);
 }
 
+/** The scan that ended with nothing to show for it, when no other one waits or runs. */
+export function brokenScan({ scans: { going, ended }, lastScan }: Shown): Scans["ended"] {
+  if (going !== undefined || (ended?.state === "succeeded" && lastScan?.read_none !== true)) return undefined;
+  return ended;
+}
+
 /** Tells if a job of this tab is under "Left out" now, because its page or a new job search says that it misses a part. */
 export function leaves({ misses }: Job, tab: JobTab): boolean {
   return misses !== null && (tab === "all" || tab === "new");
@@ -146,14 +152,14 @@ export function startDiscover(tracked: () => void): DiscoverStore {
         });
         listening = true;
       }
-      const [list, { operations }, { sources, last_scan }, scoring] = await Promise.all([
+      const [list, { operations }, { last_scan, ...boards }, scoring] = await Promise.all([
         call("jobs.list", wantedList()),
         call("operations.list", { kind: "scan", limit: 20 }),
         call("sources.list", {}),
         call("scoring.status", {}),
       ]);
       if (view !== state.view) return;
-      show({ jobs: { phase: "shown", view, list, scans: scansOf(operations), sources, lastScan: last_scan, scoring }, isHeld: state.isHeld || scoring.run !== null });
+      show({ jobs: { phase: "shown", view, list, scans: scansOf(operations), ...boards, lastScan: last_scan, scoring }, isHeld: state.isHeld || scoring.run !== null });
       if (list.jobs.length === 0 && shown !== view) show({ detail: undefined });
       shown = view;
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;

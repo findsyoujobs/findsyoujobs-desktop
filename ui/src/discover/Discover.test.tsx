@@ -16,7 +16,8 @@ const broke = { code: "store_failed", detail: "the disk is full" };
 const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "greenhouse", company: "Halcyon Labs", last_read: { at: now, jobs: 3, not_wanted: 0, failure: null } };
 const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, not_wanted: 0, failure: "board_closed" } };
 
-const lastScan: LastScan = { unread: [], read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
+const lastScan: LastScan = { read: 2, new_jobs: 3, unread: [], read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
+const daily = { scan_every: "day", next_scan_at: null } as const;
 const unreadBoards = (number: number): LastScan["unread"] => Array.from({ length: number }, (_, at) => ({ url: `https://jobs.lever.co/acme${at}`, source: "lever", company: `Acme ${at}`, failure: "board_unreachable" }));
 
 function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
@@ -123,7 +124,7 @@ function full(kept: Parameters<typeof fakeCore>[0] = {}): FakeCore {
   const core = fakeCore(kept);
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
-  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: lastScan });
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: lastScan, ...daily });
   scans(core, scan("succeeded"));
   scoring(core, {});
   return core;
@@ -221,7 +222,7 @@ test("the user follows a company by its name or its link, the app says which one
   expect(dialog.getByText(/^The app reads job boards on Ashby, BambooHR, .* and Workday\.$/)).toBeTruthy();
   core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse", company: "Halcyon Labs", was_followed: false });
   core.answers.set("scan.run", scan("queued"));
-  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: null }], last_scan: null });
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: null }], last_scan: null, ...daily });
   await user.type(field, " halcyon {Enter}");
   expect(await dialog.findByText("You follow Halcyon Labs now.")).toBeTruthy();
   expect(dialog.getByText("Greenhouse · Not read yet")).toBeTruthy();
@@ -238,7 +239,7 @@ test("the user follows a company by its name or its link, the app says which one
 
 test("when the scan left out every job, Discover says none matches, and its button opens Job search", async () => {
   const core = fakeCore();
-  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }], last_scan: { ...lastScan, not_wanted: 900 } });
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }], last_scan: { ...lastScan, not_wanted: 900 }, ...daily });
   scans(core, scan("succeeded"));
   const { user } = await launch(core);
   expect(screen.getByText("No new job matches your job search")).toBeTruthy();
@@ -502,7 +503,7 @@ test("a search that finds nothing empties the right side too, and the next one o
 
 test("R5.10: after the job search changes, Discover shows the jobs it leaves out with what they miss, and scans", async () => {
   const core = full();
-  core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, is_search_old: true } });
+  core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, is_search_old: true }, ...daily });
   const counts = { all: 1, new: 0, closed: 0, trashed: 0, left_out: 2 };
   core.answers.set("jobs.list", list(rows.slice(0, 1), { counts }));
   const { user } = await launch(core);
@@ -724,7 +725,7 @@ test("a title that no job has says so, and 1 click looks for the title nearest t
   ];
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
-  core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, empty_titles: empty } });
+  core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, empty_titles: empty }, ...daily });
   scans(core, scan("succeeded"));
   const { user } = await launch(core);
   expect(screen.getByText("No posting has the title “EM”.")).toBeTruthy();
@@ -879,7 +880,7 @@ test.each([
   ["read no board", scan("succeeded"), { ...lastScan, unread: unreadBoards(356), read_none: true }, "The app could not read any of the 356 job boards."],
 ])("a first scan that %s says so in place of an empty list, and Try again runs another", async (_, ended, last_scan, why) => {
   const core = fakeCore();
-  core.answers.set("sources.list", { sources: [], last_scan });
+  core.answers.set("sources.list", { sources: [], last_scan, ...daily });
   scans(core, ended);
   const { user } = await launch(core);
   const alert = screen.getByRole("alert");
@@ -900,7 +901,7 @@ test.each([
 
 test("the end of a scan counts and names the sources it could not read, and says that the next scan reads them again", async () => {
   const core = full();
-  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { ...lastScan, unread: unreadBoards(1200) } });
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { ...lastScan, unread: unreadBoards(1200) }, ...daily });
   const { user } = await launch(core);
   const words = "Sources not fully read: 1,200. The next scan reads them again.";
   await user.click(press(words));
@@ -924,7 +925,7 @@ test("the count of the sources not read opens the list of them, each with its re
     { url: "https://jobs.ashbyhq.com/halcyon", source: "ashby", company: "Halcyon", failure: "board_unreadable" },
     { url: "https://salesforce.wd12.myworkdayjobs.com/External", source: "workday", company: "Salesforce", failure: "board_incomplete" },
   ];
-  core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, unread: boards } });
+  core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, unread: boards }, ...daily });
   const { user } = await launch(core);
   expect(screen.queryByRole("dialog")).toBeNull();
   await user.click(press("Sources not fully read: 5. The next scan reads them again."));
@@ -947,7 +948,7 @@ test("a followed company whose board is closed says so in the companies, and the
   await user.click(press("Companies you follow"));
   const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
   expect(dialog.getByText("This job board is closed, or it does not exist.")).toBeTruthy();
-  core.answers.set("sources.list", { sources: [greenhouse], last_scan: null });
+  core.answers.set("sources.list", { sources: [greenhouse], last_scan: null, ...daily });
   await user.click(dialog.getByRole("button", { name: "Stop following Kestrel Data" }));
   await vi.waitFor(() => expect(dialog.queryByText("Kestrel Data")).toBeNull());
   expect(await dialog.findByText("You no longer follow Kestrel Data. Its jobs stay in your list.")).toBeTruthy();
@@ -1757,4 +1758,38 @@ test("Discover and Applications ask again who pays each time they open, because 
   await user.click(await screen.findByRole("button", { name: /^AI Engineer/ }));
   await user.click(await screen.findByRole("button", { name: "Review and send" }));
   expect(await screen.findByText(/The app can call your AI model for some answers\. Each call uses your plan\./)).toBeTruthy();
+});
+
+const nine = new Date(2026, 11, 28, 9, 0).getTime();
+
+test.each([
+  ["the time of the next scan", { scan_every: "day", next_scan_at: nine }, "Next scan: Dec 28, 9:00 AM."],
+  ["that the next scan comes with the next start", { scan_every: "app_open", next_scan_at: null }, "The next scan starts when you open the app."],
+  ["that a press starts the next scan", { scan_every: "off", next_scan_at: null }, "The next scan starts when you press Scan now."],
+] as const)("R5.20: under the time of the last scan Discover says %s", async (_, schedule, words) => {
+  const core = full();
+  core.answers.set("sources.list", { sources: [greenhouse], last_scan: lastScan, ...schedule });
+  await launch(core);
+  expect(screen.getByText(/^Updated /)).toBeTruthy();
+  expect(screen.getByText(words)).toBeTruthy();
+  expect(screen.queryByText(/The schedule started/)).toBeNull();
+});
+
+test("R5.20: a scan that the schedule started says so while it runs, when it ends and when it fails", async () => {
+  const core = full();
+  const by = { requested_by: "schedule" } as const;
+  scans(core, scan("running", { ...by, progress_note: "0/2/0" }));
+  await launch(core);
+  expect(screen.getByText("The schedule started this scan.")).toBeTruthy();
+  expect(screen.queryByText(/Next scan/)).toBeNull();
+
+  core.answers.set("sources.list", { sources: [], last_scan: lastScan, scan_every: "day", next_scan_at: nine });
+  scans(core, scan("succeeded", by));
+  await moved("succeeded");
+  expect(await screen.findByText("The schedule started this scan. Next scan: Dec 28, 9:00 AM.")).toBeTruthy();
+
+  scans(core, scan("failed", { ...by, error_code: "network" }));
+  await moved("failed");
+  expect((await screen.findByRole("alert")).textContent).toContain("The app could not reach any job board.");
+  expect(screen.getByText("The schedule started this scan. Next scan: Dec 28, 9:00 AM.")).toBeTruthy();
 });

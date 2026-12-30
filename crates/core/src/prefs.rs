@@ -19,6 +19,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::onboarding::{Step, no_title};
 use crate::places::{self, Index, PlaceKind, WantedPlace};
+use crate::schedule::ScanEvery;
 use crate::search;
 use crate::settings::{known, named, stored};
 use crate::titles::{FromResume, TitlesCall, last_call};
@@ -84,6 +85,7 @@ pub struct Prefs {
     pub freshness_days: Option<u16>,
     pub exclude_companies: Vec<String>,
     pub exclude_keywords: Vec<String>,
+    pub scan_every: ScanEvery,
     /// The currency of the user's country, or null until they pick a country.
     pub default_currency: Option<&'static str>,
     /// What a model suggested from the resume, or null before the first time.
@@ -153,6 +155,13 @@ pub struct PrefsPatch {
     )]
     #[cfg_attr(feature = "schema", schemars(with = "Vec<String>"))]
     pub exclude_keywords: Option<Vec<String>>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "ScanEvery"))]
+    pub scan_every: Option<ScanEvery>,
 }
 
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Prefs, CoreError> {
@@ -186,6 +195,7 @@ pub(crate) fn read(db: &Connection) -> Result<Prefs, CoreError> {
         freshness_days: row.freshness_days,
         exclude_companies: stored("exclude_companies", row.exclude_companies)?,
         exclude_keywords: stored("exclude_keywords", row.exclude_keywords)?,
+        scan_every: known("scan_every", &row.scan_every)?,
         default_currency: country.map(|country| country.currency),
         suggested,
         titles_call: call.map(TitlesCall::try_from).transpose()?,
@@ -276,9 +286,13 @@ pub async fn save(ctx: Ctx, patch: PrefsPatch) -> Result<Prefs, CoreError> {
         if let Some(keywords) = keywords {
             row.exclude_keywords = json!(keywords);
         }
+        if let Some(every) = patch.scan_every {
+            row.scan_every = every.to_string();
+        }
         search::set(db, index, &row)
     };
     ctx.store.write(write).await??;
+    ctx.schedule.changed.notify_one();
     get(ctx, NoInput {}).await
 }
 

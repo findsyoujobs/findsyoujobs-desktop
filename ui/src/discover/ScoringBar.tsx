@@ -48,8 +48,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
   const { to_score, gave_up_by, price } = list;
   const number = (value: number): string => count(settings.language, value);
   const act = (["score", "stop"] as const).find((name) => name === failed?.act);
-  const ended = run === null ? scoring.ended : null;
-  const gaveUp = run === null ? gave_up_by : null;
+  const [ended, gaveUp] = run === null ? [scoring.ended, gave_up_by] : [null, null];
   const hold = run?.waits_for ?? null;
   const isShown = run !== null || to_score.length > 0 || gaveUp !== null || isHeld || ended !== null;
 

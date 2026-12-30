@@ -62,7 +62,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | <a id="r5-17"></a>R5.17 | The user adds a job by pasting a link or the posting's text. A link from a known source is read through that source; else the page's JSON-LD `JobPosting`; else the user fills the fields | Requirement, [`url-less-jobs.md`][urllessjobs] 5.8 |
 | <a id="r5-18"></a>R5.18 | Adding a link to a URL-less job checks the match in 4 steps (same text: accept; same company, title and 90% similar: accept; else show both and let the user confirm; unreadable link: accept on the user's word). A link already on another job writes nothing and names that job | Requirement, [`url-less-jobs.md`][urllessjobs] 5.4, 5.5 |
 | <a id="r5-19"></a>R5.19 | The user follows a company by its name or by a link: its job board, 1 of its jobs, or its own site when the registry has the company. A name or a link that names no board the app knows is refused, and the app says what to paste. Following adds the company's bare ATS board URL (no query string) to the sources, marked followed. An ATS board that looks wrong gets a warning, and the follow still happens | Requirement, [`watch-company.md` section 3][watchcompany-3] |
-| <a id="r5-20"></a>R5.20 | The scan runs on the interval the candidate picks in onboarding: every hour, every 4 hours, every day (the default), or on each app open. Each choice names its number on screen. "On each app open" leaves the schedule off and queues 1 scan at launch | Requirement, [design section 18][decisions] (maintainer, 2026-11-18) |
+| <a id="r5-20"></a>R5.20 | The scan runs on the interval the candidate picks in onboarding: every hour, every 4 hours, every day (the default), or on each app open. Each choice names its number on screen. "On each app open" leaves the schedule off and queues 1 scan at launch. "Never" leaves every start to the user | Requirement, [design section 18][decisions] (maintainer, 2026-11-18) |
 | <a id="r5-21"></a>R5.21 | The keyed sources' keys live in the keychain (`source/brave`, `source/apify`); a scan never writes a key into an operation's input or result | Requirement, old app F-P6 |
 | <a id="r5-22"></a>R5.22 | A scan writes jobs in transactions of at most 200 rows, so the database thread never holds a write for more than about 50 ms | Requirement, [`AGENTS.md`][agents] async-first |
 | <a id="r5-23"></a>R5.23 | A row with no description never counts in discovery numbers as a 0 | Requirement, old app D31 |
@@ -230,10 +230,9 @@ CREATE TABLE search_query_ledger (               -- 1 row per keyed search query
   sent_at    INTEGER NOT NULL
 );
 CREATE INDEX ix_search_query_ledger ON search_query_ledger (source, sent_at);
-
-INSERT INTO schedules (id, kind, interval_minutes, next_due_at, enabled)
-VALUES ('<a fixed UUIDv7 written in the file>', 'scan', 1440, 0, 0);   -- every day, R5.20; onboarding sets the interval and turns it on
 ```
+
+The scan interval is a column of `search_prefs`, `scan_every`, with `day` as its default ([R5.20][R5.20]). No row stores the next due time.
 
 The CHECK keeps the url-less rule: a scanned row has a URL, a pasted row has a hash, and a promoted row keeps its hash beside its new URL. The registry's rows are in `sources` with `origin = 'registry'` ([where they come from][notice-registry]), and every family starts enabled.
 
@@ -288,7 +287,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 
 **Built today: the job boards that ship with the app, and those of the companies the candidate follows.** A scan reads all of them, so a candidate who follows no company gets jobs. These parts differ from the sections above or are not built yet (Decisions taken by the agent):
 
-- The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql`, [`0018_registry.sql`][m18], `0022_every_title_match.sql`, `0025_place_unclear.sql`, `0026_plain_digits.sql`, `0027_text_error.sql`, `0028_place_states.sql` and `0031_linked_places.sql`. It holds the jobs, the boards and the duplicate pairs. Tombstones, the schedule, the search ledger and the 3 lifecycle windows are not in it.
+- The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql`, [`0018_registry.sql`][m18], `0022_every_title_match.sql`, `0025_place_unclear.sql`, `0026_plain_digits.sql`, `0027_text_error.sql`, `0028_place_states.sql`, `0029_linked_places.sql` and `0030_scan_schedule.sql`. It holds the jobs, the boards and the duplicate pairs. Tombstones, the search ledger and the 3 lifecycle windows are not in it.
 - The registry has 356 boards of all 11 kinds: 200 Greenhouse, 46 Ashby, 36 Lever, 22 SmartRecruiters, 15 Teamtailor, 11 Workable, 10 Workday, 7 Personio, 6 Recruitee, 2 BambooHR and 1 Breezy. Each had at least 1 job on 2026-12-25 and answered the first full scan that day.
 - A scan reads the followed boards first, then the registry in the order of its rows. The 321 boards that answer in 1 request come first. The 35 on SmartRecruiters, Workday, BambooHR and Breezy come last, because they need a request for each page of the list or for each posting.
 - A full scan for "Software Engineer" and "Product Manager" in a release build on 2026-12-25 found its first 169 jobs in 0.9 s and 4,119 jobs in 32 s. It read all 356 boards in 255 s and kept 4,987 of the 52,290 jobs they listed. The process used at most 157 MB of memory. With 4,987 jobs, `jobs.list` answered in 27 to 86 ms. The [proof folder][registry-scan] has the scans and the screenshots of the app.
@@ -298,6 +297,13 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - A board gets at most 2 tries in a scan. The second one comes after the first try of every other board, and goes on where the first one stopped: at the same page of the list, or at the same posting. A turn that sends no request, because the host still cools, is no try. A board that is closed, that the app does not know, or that sent only what it would send again, gets 1 try.
 - A board's jobs land when its list is read to the end, or after its last try. So a board that fails half way shows its first jobs at the end of the scan.
 - The last step of onboarding starts the first scan ([`04-onboarding.md`][04onboarding]). If the end of the app cuts a scan short, the next start queues it again 1 time. If that one is cut short too, Discover says so and waits for the candidate, so a scan that ends the app can't run at every start. The jobs a scan kept before the end stay.
+- The app scans by itself ([R5.20][R5.20]). `crates/core/src/schedule.rs` queues the same `scan` operation as the button, with `requested_by = schedule`. It makes no model call, because a score still needs a press.
+- The next scan is due 1 interval after the last one ended, whatever its end. So a scan that failed, or that the user stopped, waits 1 interval too. The app computes that time each time it needs it.
+- The first look comes after the window drew, which the UI says with `app.ready`. A scan that is overdue then starts, 1 time. None starts before the user finished onboarding.
+- The write that queues a scheduled scan refuses it when another scan is queued or runs, or when one ended since the due time was computed.
+- After a clock set back by less than 1 interval, the next scan starts 1 interval of time awake later at the latest while the app runs. When the last end sits 1 interval or more ahead of the clock, the next scan starts at once ([R2.45][R2.45]).
+- The app looks at the clock again when a window gets the focus, so a scan that fell due in a sleep starts when the user comes back. The wake signal of each OS is not built, so with no focus that scan is late by the time the computer slept.
+- The question about the interval in onboarding is not built. The app starts with every day, and Settings, Job search changes it.
 - A board that fails does not stop the scan. When the scan ends, Discover counts the boards it did not read in full, and the next scan reads them again. A click on that line opens the list of those boards, each with its company and its reason.
 - A board that lists jobs and has none the app can read counts as not read, with the reason `board_unreadable`.
 - If the first 16 tries of a scan, or all of them when there are fewer, reach no board, the scan ends with the error `network`. So a scan with no network sends at most 24 requests.
@@ -457,6 +463,7 @@ CREATE TABLE company_facts (
 [R5.18]: 05-discovery.md#r5-18
 [R5.19]: 05-discovery.md#r5-19
 [R5.2]: 05-discovery.md#r5-2
+[R5.20]: 05-discovery.md#r5-20
 [R5.21]: 05-discovery.md#r5-21
 [R5.22]: 05-discovery.md#r5-22
 [R5.23]: 05-discovery.md#r5-23
@@ -505,6 +512,7 @@ CREATE TABLE company_facts (
 [R5.37]: 05-discovery.md#r5-37
 [linkedin]: ../docs/design/finding-jobs.md#43-linkedin-as-a-source
 [gmaps-exit]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-gmaps-by-exit/README.md
+[R2.45]: 02-store-and-runner.md#r2-45
 [R2.19]: 02-store-and-runner.md#r2-19
 [R9.11]: 09-browser.md#r9-11
 [build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step

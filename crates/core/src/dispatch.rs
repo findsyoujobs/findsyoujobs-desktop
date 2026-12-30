@@ -43,6 +43,7 @@ use crate::runner::kinds::KINDS;
 use crate::runner::lanes::LANES;
 use crate::runner::{self, Runner};
 use crate::scan;
+use crate::schedule;
 use crate::scoring;
 use crate::secrets::Secrets;
 use crate::settings;
@@ -120,7 +121,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "app.ready",
-        description: "The UI sends it once, when it has mounted its first screen. It keeps nothing and returns {}",
+        description: "The UI sends it once, when it has mounted its first screen. From then on the app starts the scans that are due. Returns {}",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -792,7 +793,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "prefs.get",
-        description: "What the user looks for: job titles, places, workplaces, job types, the least pay, the age of a posting, and what to skip. A scan keeps only the new jobs that match",
+        description: "What the user looks for: job titles, places, workplaces, job types, the least pay, the age of a posting, what to skip, and how often the app scans by itself. A scan keeps only the new jobs that match",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -804,7 +805,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "prefs.save",
-        description: "Changes what the user looks for. A field it leaves out stays, and jobs the app already has stay too. Returns every preference",
+        description: "Changes what the user looks for, and how often the app scans by itself. A field it leaves out stays, and jobs the app already has stay too. Returns every preference",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -960,7 +961,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "sources.list",
-        description: "The job boards the candidate follows, each with what the last finished scan got from it, and what that scan could not read or find",
+        description: "The job boards the candidate follows, each with what the last finished scan got from it, what that scan could not read or find, and when the next scan starts by itself",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -1043,6 +1044,7 @@ pub struct Ctx {
     pub http: Arc<Http>,
     pub browser: Arc<Host>,
     pub mail: Arc<mail::Postbox>,
+    pub schedule: Arc<schedule::Signals>,
     /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
     pub downloads: Option<PathBuf>,
 }
@@ -1071,6 +1073,7 @@ impl Ctx {
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
             mail: Arc::default(),
+            schedule: Arc::default(),
             downloads: None,
         })
     }
