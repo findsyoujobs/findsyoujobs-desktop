@@ -51,6 +51,9 @@ const ways: Readonly<Record<Way, string>> = {
   skip: "min-h-[38px] bg-fill px-3.5 text-[13.5px] font-semibold text-ink2",
 };
 
+/** Scrolls the page and not the open step, and starts at the end, so a message that shows above a button leaves the button in sight. */
+const toItsEnd = "flex-col-reverse overflow-y-auto [scrollbar-gutter:stable_both-edges]";
+
 /** Tells if the user has been at the step of this mark. */
 function hasEnded(mark: Mark): boolean {
   return mark === "done" || mark === "skipped" || mark === "failed";
@@ -95,7 +98,7 @@ type StepProps = Props & {
   children: ReactNode;
 };
 
-/** The step the card has open: its body, which alone scrolls, and the way on, which stays in sight. */
+/** The step the card has open: its body, which scrolls where the card fills the window, and the way on, which stays in sight. */
 function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, other, failure, way = "on", cancel, children }: StepProps) {
   const { t, settings } = shell;
   const id = useId();
@@ -439,6 +442,7 @@ export function Onboarding(props: Props) {
   const number = (value: number): string => count(settings.language, value);
   const skipped = marked("skipped");
   const ready = { done: number(marked("done")), all: number(steps.length) };
+  const isWhole = going.view === "mailbox";
   return (
     <div ref={sendReady} className="flex h-screen flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 px-6">
@@ -449,8 +453,8 @@ export function Onboarding(props: Props) {
           {t("onboarding.saved")}
         </span>
       </header>
-      <main className="flex min-h-0 flex-1 flex-col">
-        <div className="mx-auto flex min-h-0 w-full max-w-[808px] flex-col gap-4 px-6 pt-[18px] pb-7">
+      <main className={`flex min-h-0 flex-1 ${isWhole ? toItsEnd : "flex-col"}`}>
+        <div className={`mx-auto flex w-full max-w-[808px] flex-col gap-4 px-6 pt-[18px] ${isWhole ? "mb-auto shrink-0 pb-2" : "min-h-0 pb-7"}`}>
           <h1 id="setup" className="text-[28px] leading-[1.2] font-extrabold tracking-[-0.02em]">
             {`${t("onboarding.title")} `}
             <span className="text-ink3">{skipped === 0 ? t("onboarding.ready", ready) : t("onboarding.ready_skipped", { ...ready, skipped: number(skipped) })}</span>
