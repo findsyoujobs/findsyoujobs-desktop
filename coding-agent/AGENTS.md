@@ -43,7 +43,7 @@ Read a web page in a real browser, from screenshots. Most sites draw their text 
 
 ## Build flow, board and pull requests
 
-Before a build step, a board move or a pull request, read [`agents/build-flow.md`](agents/build-flow.md).
+Before a build step, a board move or a pull request, read [`agents/build-flow.md`](agents/build-flow.md). When you coordinate the build, read [`agents/manager.md`](agents/manager.md) first.
 
 ## How I work
 

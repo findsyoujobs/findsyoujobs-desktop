@@ -133,7 +133,9 @@ impl App {
 async fn ended(events: &mut Receiver<Event>) -> Outcome {
     let end = async {
         loop {
-            let Event::OperationChanged { state, .. } = events.recv().await?;
+            let Event::OperationChanged { state, .. } = events.recv().await? else {
+                continue;
+            };
             if !matches!(state, State::Queued | State::Running) {
                 return Ok(());
             }

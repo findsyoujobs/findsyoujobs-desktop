@@ -22,4 +22,7 @@ pub enum Event {
         progress_note: Option<String>,
         error_code: Option<ErrorCode>,
     },
+    /// The app looked for Google Chrome by itself, and `browser.status` has a new answer.
+    #[serde(rename = "browser.status_changed")]
+    BrowserStatusChanged,
 }

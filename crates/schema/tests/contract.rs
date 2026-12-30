@@ -191,7 +191,13 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;
     let changed = &events["oneOf"][0];
-    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(1));
+    let browser = &events["oneOf"][1];
+    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(2));
+    assert_eq!(
+        browser["properties"]["type"]["const"],
+        json!("browser.status_changed")
+    );
+    assert_eq!(keys(&browser["properties"]), BTreeSet::from(["type"]));
     assert_eq!(
         changed["properties"]["type"]["const"],
         json!("operation.changed")

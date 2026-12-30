@@ -112,7 +112,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
 /// Opens the store, starts the core, opens the window, then ends the tools and marks the operations that
 /// the last app left running, and runs the queue. Every way the app quits ends in [`RunEvent::Exit`], which closes the store,
-/// then ends the tools that run.
+/// then ends the tools and the Chrome that run.
 /// `before_launch` gets the built app before the event loop starts, the last point where a macOS
 /// activation policy holds through the launch.
 pub fn start<R: Runtime>(
@@ -144,6 +144,14 @@ pub fn start<R: Runtime>(
         },
         None => ctx,
     };
+    #[cfg(feature = "test-seams")]
+    let ctx = match std::env::var_os(seams::CHROME) {
+        Some(chrome) => Ctx {
+            browser: seams::browser(chrome, data_folder, &ctx.clock),
+            ..ctx
+        },
+        None => ctx,
+    };
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);
@@ -153,7 +161,8 @@ pub fn start<R: Runtime>(
         scan::recover(&ctx).await?;
         apply::recover(&ctx).await
     })?;
-    let (tools, clock) = (Arc::clone(&ctx.tools), Arc::clone(&ctx.clock));
+    let (tools, browser) = (Arc::clone(&ctx.tools), Arc::clone(&ctx.browser));
+    let clock = Arc::clone(&ctx.clock);
     tauri::async_runtime::spawn(mail::watch(ctx.clone()));
     tauri::async_runtime::spawn(schedule::watch(ctx.clone()));
     tauri::async_runtime::spawn(dispatch_loop(ctx));
@@ -165,7 +174,9 @@ pub fn start<R: Runtime>(
             if let Err(error) = store.close() {
                 eprintln!("the store did not close: {error}");
             }
-            tauri::async_runtime::block_on(tools.quit(&clock));
+            tauri::async_runtime::block_on(async {
+                tokio::join!(tools.quit(&clock), browser.close())
+            });
         }
         _ => {}
     });
