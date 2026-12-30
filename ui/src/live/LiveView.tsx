@@ -86,15 +86,16 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
   const page = pages.find(({ application_id }) => application_id === opened?.id);
   const url = page?.url ?? (opened?.detail.phase === "found" ? opened.detail.application.url : null);
   const going = form.phase === "shown" ? form.form.going : undefined;
-  const isOver = going === null;
+  const isClosed = page === undefined && (step === "filling" || step === "sending");
+  const isOver = going === null || isClosed;
   const isIdle = isOver && pages.length === 0;
   const isShown = page !== undefined && drawn === page.id;
   const isWatching = isShown && page.answers !== null;
 
   function told(): Told {
-    const run = form.phase === "shown" ? form.form.runs[0] : undefined;
-    if (isOver && run === undefined) return { tone: "plain", icon: "clock", title: t("live.nothing") };
-    if (isOver && run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: leave } };
+    const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
+    if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: leave } };
+    if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };
     if (!isWatching || page.answers === null) return { tone: "plain", icon: "clock", title: t("live.form") };
     const { filled, left } = page.answers;
@@ -115,7 +116,7 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
             {t(isWatching ? "live.watching" : "live.opening")}
           </span>
         )}
-        {going && step !== "sending" && (
+        {going && !isOver && step !== "sending" && (
           <button type="button" title={t("live.stop_tip")} onClick={() => applications.sending.stop(going.operation_id)} className="h-[34px] shrink-0 rounded-[9px] bg-fill px-[13px] text-[13px] font-semibold">
             {t("live.stop")}
           </button>

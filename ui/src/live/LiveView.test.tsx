@@ -164,6 +164,17 @@ test("when the run ends, the view says how, and leads back to the application", 
   expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
 });
 
+test("a form that just closed does not look like one that opens, while the app writes down how the run ended", async () => {
+  const { core } = await launch(page);
+  await runGoes("filling");
+  await waitFor(() => expect(core.live.shown()?.page).toBe(7));
+  await pagesChange(core);
+  expect(await screen.findByText("No form is open.")).toBeTruthy();
+  expect(screen.getByText("Nothing to show.")).toBeTruthy();
+  expect(screen.queryByText("Opening the page")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
+});
+
 test("a run that stopped before it opened a form leaves nothing to show, and the queue is 1 click away", async () => {
   const { core, user } = await launch();
   await runEnds(core);
