@@ -5,6 +5,7 @@ import html from "../../index.html?raw";
 import type { Input } from "../api/client";
 import type { AppInfo, Application, InstalledChrome, Missing, Prefs, Resume, Routes, Settings, SettingsPatch, Step } from "../api/types";
 import { fakeApplying } from "./fake-applying";
+import { fakeChats } from "./fake-chats";
 import { fakeLive } from "./fake-live";
 import { fakeMail } from "./fake-mail";
 import { fakeModels } from "./fake-models";
@@ -29,6 +30,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const usage = fakeUsage();
   const applying = fakeApplying();
   const live = fakeLive();
+  const chats = fakeChats();
   const mail = fakeMail();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
   const models = fakeModels(() => resume !== null && wanted.prefs().titles_call === null);
@@ -100,7 +102,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         askForTitles();
         return models.run(name === "llm.providers.connect" ? "llm.providers.list" : "llm.routes.get", {});
       default:
-        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? live.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
+        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? live.run(name, input) ?? chats.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
   }
 
@@ -116,6 +118,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     wanted,
     usage,
     applying,
+    chats,
     settings: () => settings,
     resume: () => resume,
     updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),
