@@ -3,7 +3,7 @@ import type { Chat, ChatCard, Sees } from "../api/types";
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
-type Listed = { phase: "listed"; chats: readonly ChatCard[]; unread: number };
+type Listed = { phase: "listed"; chats: readonly ChatCard[]; total: number; unread: number };
 type Found = { phase: "found"; chat: Chat };
 export type Opened = { id: string; detail: Loading | Unopened | Found };
 
@@ -23,6 +23,15 @@ export type ChatsStore = {
   close: () => void;
   /** Opens a new chat. An empty one is as good. */
   start: () => void;
+  /** Opens the window on the chat about a job. */
+  about: (job: string) => void;
+  /** Asks once more for the chat that did not open: the one about the job, or a new one. */
+  again: () => void;
+  /** Asks for the next page of older chats. */
+  more: () => void;
+  rename: (id: string, title: string) => void;
+  /** Deletes a chat for good. The newest one takes its place on the screen. */
+  remove: (id: string) => void;
   select: (id: string) => void;
   write: (id: string, text: string) => void;
   /** Sends what the user typed. `sees` is what the screen behind the window shows. */
@@ -30,11 +39,15 @@ export type ChatsStore = {
   stop: (operation: string) => void;
 };
 
+const page = 30;
+
 /** Keeps the chats in step with the core, which says each time that 1 changed or that a turn waits or ends, and marks the chat on the screen as read. */
 export function startChats(): ChatsStore {
   const watchers = new Set<() => void>();
   let state: ChatsState = { list: { phase: "loading" }, isOpen: false, opened: undefined, drafts: new Map(), failed: undefined };
   let turn = Promise.resolve();
+  let pages = 1;
+  let wanted: string | undefined;
 
   function show(next: Partial<ChatsState>): void {
     state = { ...state, ...next };
@@ -53,8 +66,8 @@ export function startChats(): ChatsStore {
 
   async function load(): Promise<void> {
     try {
-      const { chats, unread } = await call("chats.list", {});
-      show({ list: { phase: "listed", chats, unread } });
+      const [first, ...rest] = await Promise.all([call("chats.list", {}), ...Array.from({ length: pages - 1 }, (_, at) => call("chats.list", { offset: (at + 1) * page }))]);
+      show({ list: { ...first, phase: "listed", chats: [first, ...rest].flatMap(({ chats }) => chats) } });
     } catch (error: unknown) {
       reportError(error);
       show({ list: { phase: "unopened", error } });
@@ -84,13 +97,22 @@ export function startChats(): ChatsStore {
     }
   }
 
+  async function remove(id: string): Promise<void> {
+    await act(async () => {
+      await call("chats.delete", { id });
+      await load();
+      await openNewest();
+    });
+  }
+
   function select(id: string): void {
     show({ opened: { id, detail: { phase: "loading" } }, failed: undefined });
     inTurn(loadOpened);
   }
 
-  async function start(): Promise<void> {
-    await act(async () => select((await call("chats.new", {})).id));
+  async function start(job?: string): Promise<void> {
+    wanted = job;
+    await act(async () => select((await call("chats.new", job === undefined ? {} : { job_id: job })).id));
   }
 
   /** Opens the newest chat, or the first one. */
@@ -129,6 +151,17 @@ export function startChats(): ChatsStore {
       show({ opened: undefined, failed: undefined });
       inTurn(start);
     },
+    about(job) {
+      show({ isOpen: true, opened: undefined, failed: undefined });
+      inTurn(() => start(job));
+    },
+    again: () => inTurn(() => start(wanted)),
+    more() {
+      pages += 1;
+      inTurn(load);
+    },
+    rename: (id, title) => inTurn(() => act(() => call("chats.rename", { id, title }))),
+    remove: (id) => inTurn(() => remove(id)),
     select,
     write: setDraft,
     send(id, sees) {

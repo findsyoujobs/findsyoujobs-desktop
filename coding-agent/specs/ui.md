@@ -100,8 +100,8 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 | Step | Values |
 |---|---|
 | Size, in px | 28, 26, 24, 23, 22, 20, 19, 18, 17, 16, 15, 14.5, 14, 13.5, 13, 12.5, 12, 11.5, 11, 10.5 |
-| Line height | normal, 1, 1.2, 1.25, 1.3, 1.4, 1.45, 1.5, 1.55, 1.6 |
-| Letter spacing | title -0.02em, panel -0.01em, name 0.02em, figure 0.07em, label 0.08em, group 0.09em, paper 0.12em |
+| Line height | normal, 1, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6 |
+| Letter spacing | title -0.02em, panel -0.01em, name 0.02em, menu 0.06em, figure 0.07em, label 0.08em, group 0.09em, paper 0.12em |
 | Weight | normal 400, medium 500, semibold 600, bold 700, extrabold 800 |
 
 **The roles.** A text of the same role has the same type on every screen.

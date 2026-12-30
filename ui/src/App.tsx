@@ -46,7 +46,7 @@ type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications
 
 type Place = Exclude<Screen, "settings"> | Section | "live";
 
-function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, ask, wide, place, open }: Stores & { shell: Ready; ask: (job: string) => void; wide: boolean; place: Place; open: (place: Place) => void }) {
   function track(id: string): void {
     applications.open(id);
     open("applications");
@@ -54,7 +54,7 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
 
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} models={models} usage={usage} wide={wide} set={open} applications={applications} track={track} />;
+      return <Discover shell={shell} store={discover} models={models} usage={usage} wide={wide} set={open} applications={applications} track={track} ask={ask} />;
     case "applications":
       return <Applications shell={shell} store={applications} models={models} applicant={applicant} watch={() => open("live")} />;
     case "live":
@@ -116,9 +116,9 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
         <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
-        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} ask={chats.about} wide={wide} place={place} open={open} />
       </div>
-      <CaseyWindow shell={shell} store={chats} view={viewOf(shell.t, screen, found, tracked)} />
+      <CaseyWindow shell={shell} store={chats} view={viewOf(shell.t, screen, found, tracked)} wide={wide} />
     </div>
   );
 }

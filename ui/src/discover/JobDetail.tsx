@@ -147,12 +147,12 @@ function NotApplied({ shell: { t }, error, set }: { shell: Ready; error: unknown
 }
 
 /** The applications, and the way to 1 of them. */
-export type Tracking = { applications: ApplicationsStore; track: (id: string) => void };
+export type Tracking = { applications: ApplicationsStore; track: (id: string) => void; ask: (job: string) => void };
 
 const written = { writing: "discover.applied.writing", ready: "discover.applied.ready", out_of_date: "discover.applied.ready", not_written: "discover.applied.not_written" } as const;
 
 /** The application of this job: how far its resume is, the way to it and the way back. */
-function Started({ shell: { t }, job, applications, track }: { shell: Ready; job: Job } & Tracking) {
+function Started({ shell: { t }, job, applications, track }: { shell: Ready; job: Job } & Omit<Tracking, "ask">) {
   const { list, moved } = useSyncExternalStore(applications.subscribe, applications.read);
   const card = list.phase === "listed" ? list.cards.find(({ job_id }) => job_id === job.id) : undefined;
   if (card === undefined) return null;
@@ -174,7 +174,7 @@ function Started({ shell: { t }, job, applications, track }: { shell: Ready; job
 }
 
 export function JobDetail(props: Props & Tracking & { models: ModelsStore; moved: boolean; failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void; starting: boolean }) {
-  const { shell, store, models, job, moved, failed, missing, set, starting, applications, track } = props;
+  const { shell, store, models, job, moved, failed, missing, set, starting, applications, track, ask } = props;
   const { t, settings } = shell;
   const known = useSyncExternalStore(models.subscribe, models.read);
   const { language } = settings;
@@ -218,6 +218,10 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; moved
             {t("discover.open")}
           </button>
         )}
+        <button type="button" onClick={() => ask(job.id)} className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-accSoft px-3.5 text-13.5 font-bold text-accText">
+          <Icon name="spark" size={16} />
+          {t("casey.ask_about")}
+        </button>
         {job.trashed_at === null && !job.is_tracked && (
           <button type="button" onClick={() => store.trash(job.id)} className={quiet}>
             <Icon name="trash" size={16} />

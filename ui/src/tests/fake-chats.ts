@@ -1,5 +1,5 @@
 import type { Input } from "../api/client";
-import type { Chat, ChatCard, ChatMessage, Event } from "../api/types";
+import type { Chat, ChatCard, ChatJob, ChatMessage, Event } from "../api/types";
 
 let last = 0;
 
@@ -14,9 +14,11 @@ export function chat(id: string, card: Partial<ChatCard> = {}, messages: ChatMes
   return { card: { id, title: id, face: 0, mood: "happy", level: "autopilot", job: null, turn: null, is_unread: false, last_text: null, last_error: null, updated_at: Date.now(), ...card }, messages, waits_for: null };
 }
 
-/** The chats of a fake core. A message starts a turn that goes on until the test ends it. */
+/** The chats of a fake core, which knows the jobs in `jobs`. A message starts a turn that goes on until the test ends it. */
 export function fakeChats() {
   let chats: Chat[] = [];
+  let jobs: ChatJob[] = [];
+  const page = 30;
 
   function find(id: string): Chat {
     const found = chats.find(({ card }) => card.id === id);
@@ -31,15 +33,22 @@ export function fakeChats() {
     return changed.card;
   }
 
-  function create(): ChatCard {
-    const empty = chats.find(({ messages }) => messages.length === 0) ?? chat(`chat-${chats.length + 1}`, { title: "", mood: "calm" });
-    chats = [empty, ...chats.filter((one) => one !== empty)];
-    return empty.card;
+  /** The chat about the job, or an empty one. */
+  function create(id: string | null): ChatCard {
+    const about = id === null ? null : jobs.find((job) => job.id === id);
+    if (about === undefined) throw new Error(`the fake core has no job ${id}`);
+    const found = chats.find(({ card: { job }, messages }) => (about === null ? job === null && messages.length === 0 : job?.id === about.id));
+    const opened = found ?? chat(`chat-${chats.length + 1}`, { title: "", mood: "calm", job: about });
+    chats = [opened, ...chats.filter((one) => one !== opened)];
+    return opened.card;
   }
 
   return {
     keep(...kept: Chat[]): void {
       chats = kept;
+    },
+    know(...known: ChatJob[]): void {
+      jobs = known;
     },
     /** Ends the turn of a chat with what Casey says. */
     say(id: string, text: string, more: Partial<ChatMessage> = {}): { type: "chat.changed"; id: string } {
@@ -55,10 +64,21 @@ export function fakeChats() {
     },
     run(name: string, input: unknown): unknown {
       switch (name) {
-        case "chats.list":
-          return { chats: chats.map(({ card }) => card), total: chats.length, unread: chats.filter(({ card }) => card.is_unread).length };
+        case "chats.list": {
+          const start = (input as Input<"chats.list">).offset ?? 0;
+          return { chats: chats.slice(start, start + page).map(({ card }) => card), total: chats.length, unread: chats.filter(({ card }) => card.is_unread).length };
+        }
         case "chats.new":
-          return create();
+          return create((input as Input<"chats.new">).job_id ?? null);
+        case "chats.rename": {
+          const { id, title } = input as Input<"chats.rename">;
+          return change(id, { title });
+        }
+        case "chats.delete": {
+          const gone = find((input as Input<"chats.delete">).id);
+          chats = chats.filter((one) => one !== gone);
+          return {};
+        }
         case "chats.get":
           return find((input as Input<"chats.get">).id);
         case "chats.read":

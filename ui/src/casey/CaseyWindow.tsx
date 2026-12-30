@@ -1,30 +1,20 @@
 import { type CSSProperties, useState, useSyncExternalStore } from "react";
 import type { ChatCard, ChatMessage } from "../api/types";
-import { Casey, Face, type FaceState, type Pose } from "../Casey";
+import { Casey, Face, type Pose } from "../Casey";
 import { count } from "../discover/words";
 import { Dialog } from "../Dialog";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
+import { cardsOf, nameOf } from "./cards";
 import type { ChatsState, ChatsStore } from "./chats";
 import { Composer } from "./Composer";
+import { List } from "./List";
 import { Messages } from "./Messages";
+import { Rail, type Side } from "./Rail";
 import type { View } from "./view";
 
-type Props = { shell: Ready; store: ChatsStore; view: View };
-
-function cardsOf({ list }: ChatsState): readonly ChatCard[] {
-  return list.phase === "listed" ? list.chats : [];
-}
-
-function stateOf({ turn, is_unread }: ChatCard): FaceState {
-  if (turn !== null) return "working";
-  return is_unread ? "unread" : "idle";
-}
-
-function nameOf(t: Translate, { title }: ChatCard): string {
-  return title === "" ? t("casey.new") : title;
-}
+type Props = { shell: Ready; store: ChatsStore; view: View; wide: boolean };
 
 /** When the user asked for what the turn does now. */
 function askedAt(messages: readonly ChatMessage[], turn: string): number | undefined {
@@ -46,12 +36,16 @@ function Working({ t, since }: { t: Translate; since: number }) {
   );
 }
 
-type HeaderProps = { t: Translate; card: ChatCard | undefined; messages: readonly ChatMessage[] | undefined; close: () => void };
+type HeaderProps = { t: Translate; card: ChatCard | undefined; messages: readonly ChatMessage[] | undefined; isBig: boolean; resize: (() => void) | undefined; close: () => void };
 
-/** `messages` are undefined while the chat loads. */
-function Header({ t, card, messages, close }: HeaderProps) {
+const button = "grid size-8 shrink-0 place-items-center rounded-lg text-ink3";
+
+/** `messages` are undefined while the chat loads. A narrow window has no `resize`. */
+function Header({ t, card, messages, isBig, resize, close }: HeaderProps) {
+  const size = t(isBig ? "casey.shrink" : "casey.expand");
   const since = card?.turn && messages ? askedAt(messages, card.turn.operation_id) : undefined;
   const state = !messages ? "idle" : card?.turn ? "working" : "open";
+  const line = !messages ? t("casey.opening") : card?.job ? t("casey.about", { company: card.job.company }) : t("casey.idle");
   return (
     <div className="flex min-h-[63px] items-center gap-2.5 border-b border-line ps-4 pe-3 pt-3 pb-2.5">
       {card && (
@@ -60,38 +54,20 @@ function Header({ t, card, messages, close }: HeaderProps) {
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <h2 dir="auto" className="truncate text-15 font-extrabold">{card ? nameOf(t, card) : t("casey.new")}</h2>
+        <h2 dir="auto" className="truncate text-15 font-extrabold">{card ? (card.job?.title ?? nameOf(t, card)) : t("casey.new")}</h2>
         <p className="-me-1.5 flex items-center gap-1.5 text-12 text-mute">
-          <span aria-hidden="true" className={`size-[7px] shrink-0 rounded-full ${since === undefined ? "bg-mute" : "bg-accText"}`} />
-          <span className="truncate">{since === undefined ? t(messages ? "casey.idle" : "casey.opening") : <Working key={since} t={t} since={since} />}</span>
+          <span aria-hidden="true" className={`size-[7px] shrink-0 rounded-full ${since === undefined && !card?.job ? "bg-mute" : "bg-accText"}`} />
+          <span className="truncate">{since === undefined ? line : <Working key={since} t={t} since={since} />}</span>
         </p>
       </div>
-      <button type="button" aria-label={t("casey.close")} title={t("casey.close")} onClick={close} className="grid size-8 shrink-0 place-items-center rounded-lg text-ink3">
+      {resize && (
+        <button type="button" aria-label={size} title={size} onClick={resize} className={button}>
+          <Icon name={isBig ? "minus" : "expand"} size={15} />
+        </button>
+      )}
+      <button type="button" aria-label={t("casey.close")} title={t("casey.close")} onClick={close} className={button}>
         <Icon name="minus" size={15} />
       </button>
-    </div>
-  );
-}
-
-function Rail({ t, store, state }: { t: Translate; store: ChatsStore; state: ChatsState }) {
-  return (
-    <div className="relative w-[69px] shrink-0 border-e border-line bg-listBg">
-      <div className="scroll-pane absolute inset-y-0 start-0 z-[1] flex w-[78px] flex-col items-center gap-2 py-3.5">
-        <button type="button" aria-label={t("casey.new")} title={t("casey.new")} onClick={store.start} className="mb-1 grid size-10 shrink-0 place-items-center rounded-xl bg-panel text-ink2 ring-1 ring-line">
-          <Icon name="plus" size={17} />
-        </button>
-        {state.list.phase === "loading" && [0, 1, 2, 3].map((face) => <span key={face} className="size-10 shrink-0 rounded-full bg-fill" />)}
-        {cardsOf(state).map((card) => {
-          const isOpen = card.id === state.opened?.id;
-          const face = isOpen ? "open" : stateOf(card);
-          const name = face === "idle" ? nameOf(t, card) : t(`casey.face.${face}`, { chat: nameOf(t, card) });
-          return (
-            <button key={card.id} type="button" aria-label={name} title={name} aria-current={isOpen} onClick={() => store.select(card.id)} className={`grid shrink-0 place-items-center rounded-full ${isOpen ? "" : "h-[45px] pb-0.5"}`}>
-              <Face face={card.face} size={40} state={face} />
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -122,23 +98,32 @@ function Bubble({ shell: { t, settings }, store, state }: { shell: Ready; store:
   );
 }
 
+type Size = "rail" | "list" | "big";
+
+const widths = { rail: "w-[452px] [--mine-most:316px] [--casey-most:326px]", list: "w-[600px] [--mine-most:316px] [--casey-most:326px]", big: "w-[916px] [--mine-most:346px] [--casey-most:366px]" };
+
 /** Casey's bubble on every screen, and its window over the screen behind it. */
-export function CaseyWindow({ shell, store, view }: Props) {
+export function CaseyWindow({ shell, store, view, wide }: Props) {
   const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
+  const [picked, setSize] = useState<Size>("rail");
+  const [showsOlder, showOlder] = useState(false);
+  const size = wide ? picked : "rail";
   const { opened, isOpen, failed } = state;
   const chat = opened?.detail.phase === "found" ? opened.detail.chat : undefined;
   const card = chat?.card ?? cardsOf(state).find(({ id }) => id === opened?.id);
+  const side: Side = { shell, store, state, showsOlder, showOlder };
   return (
     <>
       <Bubble shell={shell} store={store} state={state} />
       {isOpen && (
-        <Dialog name={t("applications.by.agent")} popover panel="absolute inset-y-3 end-3 flex w-[452px] overflow-hidden rounded-[22px]" close={store.close}>
-          <Rail t={t} store={store} state={state} />
+        <Dialog name={t("applications.by.agent")} popover panel={`absolute inset-y-3 end-3 flex overflow-hidden rounded-[22px] ${widths[size]}`} close={store.close}>
+          {size === "rail" ? <Rail {...side} /> : <List {...side} job={view.sees.job_id ?? null} collapse={() => setSize("rail")} />}
           <div className="flex min-w-0 flex-1 flex-col bg-win">
-            <Header t={t} card={card} messages={chat?.messages} close={store.close} />
+            <Header t={t} card={card} messages={chat?.messages} isBig={size === "big"} resize={wide ? () => setSize(size === "big" ? "list" : "big") : undefined} close={store.close} />
             <div role="log" aria-label={t("applications.by.agent")} tabIndex={0} className="scroll-pane flex min-h-0 flex-1 flex-col gap-2 py-2.5 ps-3.5 pe-1">
-              <Messages t={t} store={store} opened={opened} failed={failed} />
+              {size !== "big" && chat && (chat.messages.length > 0 || chat.card.job) && <div className="mt-auto" />}
+              <Messages t={t} store={store} opened={opened} failed={failed} view={view} />
             </div>
             <Composer shell={shell} store={store} state={state} id={opened?.id} operation={card?.turn?.operation_id} view={view} />
           </div>
