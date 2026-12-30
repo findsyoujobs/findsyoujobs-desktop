@@ -1100,6 +1100,8 @@
     "answer": "{{number}} Antwort ist drin, auf dieser Seite fehlen noch {{left}}.",
     "answers": "{{number}} Antworten sind drin, auf dieser Seite fehlen noch {{left}}.",
     "form": "Das Formular wird geöffnet.",
+    "queued": "Wartet auf den Autopiloten.",
+    "turn": "Der Autopilot füllt 1 Formular nach dem anderen aus.",
     "title": "Live-Bewerbung",
     "idle": "Gerade wird nichts ausgefüllt.",
     "none": "Kein Formular ist offen.",

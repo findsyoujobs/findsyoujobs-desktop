@@ -86,9 +86,11 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
   const page = pages.find(({ application_id }) => application_id === opened?.id);
   const url = page?.url ?? (opened?.detail.phase === "found" ? opened.detail.application.url : null);
   const going = form.phase === "shown" ? form.form.going : undefined;
-  const isClosed = page === undefined && (step === "filling" || step === "sending");
+  const isQueued = going?.state === "queued";
+  const isClosed = page === undefined && !isQueued && (step === "filling" || step === "sending");
   const isOver = going === null || isClosed;
   const isIdle = isOver && pages.length === 0;
+  const isResting = isOver || isQueued;
   const isShown = page !== undefined && drawn === page.id;
   const isWatching = isShown && page.answers !== null;
 
@@ -96,6 +98,7 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
     const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
     if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: leave } };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
+    if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
     if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };
     if (!isWatching || page.answers === null) return { tone: "plain", icon: "clock", title: t("live.form") };
     const { answers } = page;
@@ -111,9 +114,9 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
           {isIdle && <p className="mt-px truncate text-[12px] text-ink3">{t("live.idle")}</p>}
         </div>
         {!isOver && (
-          <span role="status" className="inline-flex h-[30px] shrink-0 items-center gap-[7px] rounded-full bg-accSoft px-3 text-[12.5px] font-bold text-accText">
-            <span className="size-2 rounded-full bg-acc" />
-            {t(isWatching ? "live.watching" : "live.opening")}
+          <span role="status" className={`inline-flex h-[30px] shrink-0 items-center gap-[7px] rounded-full px-3 text-[12.5px] font-bold ${isQueued ? "bg-fill text-ink2" : "bg-accSoft text-accText"}`}>
+            <span className={`size-2 rounded-full ${isQueued ? "bg-mute" : "bg-acc"}`} />
+            {isQueued ? t("applications.stage.queued") : t(isWatching ? "live.watching" : "live.opening")}
           </span>
         )}
         {going && !isOver && step !== "sending" && (
@@ -123,11 +126,11 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
         )}
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
-        {!isOver && url !== null && <Address shell={shell} url={url} frames={page?.frames_a_second ?? 0} />}
-        <section aria-label={t("live.page")} aria-busy={!isShown && !isOver && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isOver ? "shadow-flat" : "shadow-glow"}`}>
+        {!isResting && url !== null && <Address shell={shell} url={url} frames={page?.frames_a_second ?? 0} />}
+        <section aria-label={t("live.page")} aria-busy={!isShown && !isResting && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isResting ? "shadow-flat" : "shadow-glow"}`}>
           {page && <Picture key={page.id} store={store} page={page.id} />}
-          {!isShown && !isOver && <Skeleton />}
-          {isOver && (
+          {!isShown && !isResting && <Skeleton />}
+          {isResting && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
               <Casey width={96} isCalm />
               {isIdle && <p className="text-[15px] font-bold">{t("live.none")}</p>}

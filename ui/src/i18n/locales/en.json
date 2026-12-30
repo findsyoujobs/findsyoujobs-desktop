@@ -1100,6 +1100,8 @@
     "answer": "{{number}} answer in, {{left}} to go on this page.",
     "answers": "{{number}} answers in, {{left}} to go on this page.",
     "form": "Opening the form.",
+    "queued": "Queued for autopilot.",
+    "turn": "Autopilot fills 1 form at a time.",
     "title": "Live application",
     "idle": "Nothing is being filled right now.",
     "none": "No form is open.",

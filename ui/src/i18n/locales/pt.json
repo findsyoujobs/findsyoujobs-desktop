@@ -1102,6 +1102,8 @@
     "answer": "{{number}} resposta preenchida, faltam {{left}} nesta página.",
     "answers": "{{number}} respostas preenchidas, faltam {{left}} nesta página.",
     "form": "Abrindo o formulário.",
+    "queued": "Na fila do piloto automático.",
+    "turn": "O piloto automático preenche 1 formulário por vez.",
     "title": "Candidatura ao vivo",
     "idle": "Nada está sendo preenchido agora.",
     "none": "Nenhum formulário está aberto.",

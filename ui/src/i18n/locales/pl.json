@@ -1104,6 +1104,8 @@
     "answer": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
     "answers": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
     "form": "Otwieranie formularza.",
+    "queued": "W kolejce do autopilota.",
+    "turn": "Autopilot wypełnia 1 formularz naraz.",
     "title": "Aplikacja na żywo",
     "idle": "Teraz nic nie jest wypełniane.",
     "none": "Żaden formularz nie jest otwarty.",

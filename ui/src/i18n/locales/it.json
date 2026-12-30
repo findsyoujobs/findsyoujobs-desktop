@@ -1102,6 +1102,8 @@
     "answer": "{{number}} risposta inserita, ne mancano {{left}} in questa pagina.",
     "answers": "{{number}} risposte inserite, ne mancano {{left}} in questa pagina.",
     "form": "Apertura del modulo.",
+    "queued": "In coda per il pilota automatico.",
+    "turn": "Il pilota automatico compila 1 modulo alla volta.",
     "title": "Candidatura dal vivo",
     "idle": "Ora non si compila nulla.",
     "none": "Nessun modulo è aperto.",

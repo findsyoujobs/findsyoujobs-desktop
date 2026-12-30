@@ -1102,6 +1102,8 @@
     "answer": "{{number}} réponse saisie, encore {{left}} sur cette page.",
     "answers": "{{number}} réponses saisies, encore {{left}} sur cette page.",
     "form": "Ouverture du formulaire.",
+    "queued": "En attente du pilote automatique.",
+    "turn": "Le pilote automatique remplit 1 formulaire à la fois.",
     "title": "Candidature en direct",
     "idle": "Rien n'est en cours de saisie.",
     "none": "Aucun formulaire n'est ouvert.",
