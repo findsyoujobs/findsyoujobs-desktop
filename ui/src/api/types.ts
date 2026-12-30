@@ -2342,16 +2342,41 @@ export interface SignInMailbox {
    * The mailbox that the provider's page offers first.
    */
   address?: string | null;
-  /**
-   * What the user's browser shows once they answered, in their language.
-   */
-  goodbye: string;
+  goodbye: Goodbye;
   provider: SignInAt;
   /**
    * What the app may read. Without it, the app signs in and reads nothing until
    * `mail.settings.set` names it.
    */
   reads?: PickedScope | null;
+}
+/**
+ * What the user's browser shows once the sign-in ended, in their language.
+ */
+export interface Goodbye {
+  /**
+   * What the user can do now.
+   */
+  back: string;
+  /**
+   * The title once the mailbox is connected.
+   */
+  connected: string;
+  /**
+   * The title when it is not.
+   */
+  failed: string;
+  /**
+   * What each error code means.
+   */
+  reasons: ErrorWords[];
+}
+/**
+ * What an error code means, in the user's language.
+ */
+export interface ErrorWords {
+  code: ErrorCode;
+  words: string;
 }
 /**
  * The newest mails that the app kept, at most 200.
@@ -3325,6 +3350,14 @@ export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode
   return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
 }
 
+export function readErrorWords(value: unknown, at: string, fail: Fail): ErrorWords {
+  const fields = readFields(value, at, fail, ["code", "words"]);
+  return {
+    "code": readErrorCode(fields["code"], child(at, "code"), fail),
+    "words": readString(fields["words"], child(at, "words"), fail),
+  };
+}
+
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
   switch (readTag(value, at, fail)) {
     case "operation.changed": {
@@ -3504,6 +3537,16 @@ export function readGenerate(value: unknown, at: string, fail: Fail): Generate {
   return {
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
     ...(fields["guidance"] === undefined ? {} : { "guidance": readString(fields["guidance"], child(at, "guidance"), fail) }),
+  };
+}
+
+export function readGoodbye(value: unknown, at: string, fail: Fail): Goodbye {
+  const fields = readFields(value, at, fail, ["back", "connected", "failed", "reasons"]);
+  return {
+    "back": readString(fields["back"], child(at, "back"), fail),
+    "connected": readString(fields["connected"], child(at, "connected"), fail),
+    "failed": readString(fields["failed"], child(at, "failed"), fail),
+    "reasons": readList(fields["reasons"], child(at, "reasons"), fail, (item, at) => readErrorWords(item, at, fail)),
   };
 }
 
@@ -4303,7 +4346,7 @@ export function readSignInMailbox(value: unknown, at: string, fail: Fail): SignI
   const fields = readFields(value, at, fail, ["address", "goodbye", "provider", "reads"]);
   return {
     ...(fields["address"] === undefined ? {} : { "address": (fields["address"] === null ? null : readString(fields["address"], child(at, "address"), fail)) }),
-    "goodbye": readString(fields["goodbye"], child(at, "goodbye"), fail),
+    "goodbye": readGoodbye(fields["goodbye"], child(at, "goodbye"), fail),
     "provider": readSignInAt(fields["provider"], child(at, "provider"), fail),
     ...(fields["reads"] === undefined ? {} : { "reads": (fields["reads"] === null ? null : readPickedScope(fields["reads"], child(at, "reads"), fail)) }),
   };

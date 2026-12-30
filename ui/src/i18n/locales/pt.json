@@ -1140,6 +1140,7 @@
     "differs_gmail": "Seu currículo diz {{address}}. Coloque este endereço no currículo ou entre naquele Gmail.",
     "waiting": "Esperando o Google",
     "waiting_line": "A página de login do Google abriu no seu navegador. Escolha lá a caixa de e-mail da sua busca de emprego e permita a leitura dos e-mails. O app nunca envia e-mails.",
+    "connected": "Sua caixa de e-mail está conectada",
     "goodbye": "Você pode fechar esta aba e voltar ao Finds you jobs.",
     "signed_out": "O Google desconectou o app. Entre de novo, e o app lê os e-mails que perdeu.",
     "yours": "Sua caixa de e-mail",

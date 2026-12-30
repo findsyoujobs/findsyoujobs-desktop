@@ -5,10 +5,10 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { violations } from "../tests/axe";
 import { asked, button, card, foot, heading, press } from "../tests/card";
+import { goodbye } from "../tests/fake-mail";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage } from "../tests/fakes";
 
 const skip = "Skip this step";
-const goodbye = "You can close this tab and go back to Finds you jobs.";
 const reads = { folder: null };
 const onResume = "asha.raman.jobs@gmail.com";
 const google = { provider: "google", address: onResume, host: null, port: null } as const;
@@ -22,7 +22,7 @@ async function launch(core: FakeCore) {
 }
 
 /** A core whose user is at step 6, with `email` on their resume. */
-function atMailbox(email = onResume, language: "en" | "ar" = "en"): FakeCore {
+function atMailbox(email = onResume, language: "en" | "ar" | "de" = "en"): FakeCore {
   const core = fakeCore({ settings: { country: "IN", language }, prefs: { titles: ["Cook"] }, step: "mailbox" });
   core.applying.resumeSays({ email });
   return core;
@@ -194,4 +194,13 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation in a
   await user.keyboard("{Enter}");
   await vi.waitFor(() => expect(asked(core, "mail.sign_in")).toHaveLength(1));
   expect(await violations()).toEqual([]);
+});
+
+test("the user's browser gets the same words for a failure as the app shows, in the user's language", async () => {
+  const core = atMailbox(onResume, "de");
+  const user = await launch(core);
+  await press(user, "Mit Google anmelden");
+  const [{ goodbye: shown }] = asked(core, "mail.sign_in") as [{ goodbye: typeof goodbye }];
+  expect(shown.connected).toBe("Dein Postfach ist verbunden");
+  expect(shown.reasons).toContainEqual({ code: "mail_denied", words: "Du hast der App nicht erlaubt, deine Mails zu lesen. Deshalb ist kein Postfach verbunden." });
 });

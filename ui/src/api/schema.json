@@ -1275,6 +1275,24 @@
       "title": "ErrorCode",
       "type": "string"
     },
+    "ErrorWords": {
+      "additionalProperties": false,
+      "description": "What an error code means, in the user's language.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "words": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "words"
+      ],
+      "title": "ErrorWords",
+      "type": "object"
+    },
     "Event": {
       "description": "A message from the core to the UI, tagged by `type`.",
       "oneOf": [
@@ -1935,6 +1953,39 @@
         "application_id"
       ],
       "title": "Generate",
+      "type": "object"
+    },
+    "Goodbye": {
+      "additionalProperties": false,
+      "description": "What the user's browser shows once the sign-in ended, in their language.",
+      "properties": {
+        "back": {
+          "description": "What the user can do now.",
+          "type": "string"
+        },
+        "connected": {
+          "description": "The title once the mailbox is connected.",
+          "type": "string"
+        },
+        "failed": {
+          "description": "The title when it is not.",
+          "type": "string"
+        },
+        "reasons": {
+          "description": "What each error code means.",
+          "items": {
+            "$ref": "#/$defs/ErrorWords"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "connected",
+        "failed",
+        "reasons",
+        "back"
+      ],
+      "title": "Goodbye",
       "type": "object"
     },
     "Hold": {
@@ -4990,8 +5041,7 @@
           ]
         },
         "goodbye": {
-          "description": "What the user's browser shows once they answered, in their language.",
-          "type": "string"
+          "$ref": "#/$defs/Goodbye"
         },
         "provider": {
           "$ref": "#/$defs/SignInAt"

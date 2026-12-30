@@ -1138,6 +1138,7 @@
     "differs_gmail": "Op je cv staat {{address}}. Zet dit adres op je cv, of log in bij dat Gmail-adres.",
     "waiting": "Wachten op Google",
     "waiting_line": "De inlogpagina van Google is geopend in je browser. Kies daar de mailbox van je zoektocht naar werk en sta het lezen van mail toe. De app verstuurt nooit mail.",
+    "connected": "Je mailbox is verbonden",
     "goodbye": "Je kunt dit tabblad sluiten en teruggaan naar Finds you jobs.",
     "signed_out": "Google heeft de app uitgelogd. Log opnieuw in, dan leest de app de gemiste mail.",
     "yours": "Je mailbox",

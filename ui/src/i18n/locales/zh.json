@@ -1138,6 +1138,7 @@
     "differs_gmail": "你的简历上写的是 {{address}}。请把这个地址写进简历，或改为登录那个 Gmail。",
     "waiting": "正在等待 Google",
     "waiting_line": "Google 的登录页面已在你的浏览器中打开。请在那里选择你求职用的邮箱，并允许读取邮件。应用从不发送邮件。",
+    "connected": "你的邮箱已连接",
     "goodbye": "你可以关闭此标签页，回到 Finds you jobs。",
     "signed_out": "Google 已让应用退出登录。请重新登录，应用会读取错过的邮件。",
     "yours": "你的邮箱",

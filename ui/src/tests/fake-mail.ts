@@ -1,10 +1,19 @@
+import { expect } from "vitest";
 import type { Input } from "../api/client";
-import type { ErrorCode, MailboxStatus, MailFolder, MailSignal, MailStatus } from "../api/types";
+import { type ErrorCode, errorCodes, type MailboxStatus, type MailFolder, type MailSignal, type MailStatus } from "../api/types";
 
 const folders: readonly MailFolder[] = [
   { name: "INBOX", label: "INBOX" },
   { name: "Jobs &ANw-", label: "Jobs Ü" },
 ];
+
+/** What the app gives the user's browser to show in English, whichever way a sign-in ends. */
+export const goodbye = {
+  connected: "Your mailbox is connected",
+  failed: "The mailbox did not connect",
+  reasons: errorCodes.map((code) => ({ code, words: expect.any(String) })),
+  back: "You can close this tab and go back to Finds you jobs.",
+};
 
 /** A rejection at 9:40 UTC on Dec 9 2026, which the app ties to no application. */
 export function mail(more: Partial<MailSignal> = {}): MailSignal {

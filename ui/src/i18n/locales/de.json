@@ -1138,6 +1138,7 @@
     "differs_gmail": "In deinem Lebenslauf steht {{address}}. Trage diese Adresse in den Lebenslauf ein oder melde dich bei jenem Gmail-Postfach an.",
     "waiting": "Warten auf Google",
     "waiting_line": "Die Anmeldeseite von Google ist in deinem Browser offen. Wähle dort das Postfach deiner Jobsuche und erlaube das Lesen von Mails. Die App verschickt nie Mails.",
+    "connected": "Dein Postfach ist verbunden",
     "goodbye": "Du kannst diesen Tab schließen und zu Finds you jobs zurückkehren.",
     "signed_out": "Google hat die App abgemeldet. Melde dich wieder an, dann liest die App die verpassten Mails.",
     "yours": "Dein Postfach",

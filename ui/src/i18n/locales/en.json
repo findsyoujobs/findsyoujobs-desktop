@@ -1138,6 +1138,7 @@
     "differs_gmail": "Your resume says {{address}}. Put this address on your resume, or sign in to that Gmail instead.",
     "waiting": "Waiting for Google",
     "waiting_line": "Google's sign-in page opened in your browser. Pick your job-search mailbox there, and allow reading mail. The app never sends mail.",
+    "connected": "Your mailbox is connected",
     "goodbye": "You can close this tab and go back to Finds you jobs.",
     "signed_out": "Google signed the app out. Sign in again, and the app reads the mail it missed.",
     "yours": "Your mailbox",

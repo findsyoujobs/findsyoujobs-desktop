@@ -1140,6 +1140,7 @@
     "differs_gmail": "Votre CV indique {{address}}. Mettez cette adresse sur votre CV, ou connectez-vous plutôt à ce compte Gmail.",
     "waiting": "En attente de Google",
     "waiting_line": "La page de connexion de Google s'est ouverte dans votre navigateur. Choisissez-y la boîte mail de votre recherche d'emploi et autorisez la lecture des mails. L'app n'envoie jamais de mail.",
+    "connected": "Votre boîte mail est connectée",
     "goodbye": "Vous pouvez fermer cet onglet et revenir à Finds you jobs.",
     "signed_out": "Google a déconnecté l'app. Reconnectez-vous, et l'app lira les mails manqués.",
     "yours": "Votre boîte mail",

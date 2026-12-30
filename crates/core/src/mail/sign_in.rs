@@ -1,10 +1,11 @@
 use findsyoujobs_mail::gmail;
 use findsyoujobs_mail::mailbox::Failure;
-use findsyoujobs_mail::oauth::{App, SignIn};
+use findsyoujobs_mail::oauth::{App, Browser, SignIn};
 use findsyoujobs_store::mail::{self as rows, Provider};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::Deserialize;
+use url::Url;
 
 use super::{MailStatus, PickedScope, answered, keep, off, status, trust};
 use crate::app::NoInput;
@@ -38,8 +39,51 @@ pub struct SignInMailbox {
     /// What the app may read. Without it, the app signs in and reads nothing until
     /// `mail.settings.set` names it.
     pub reads: Option<PickedScope>,
-    /// What the user's browser shows once they answered, in their language.
-    pub goodbye: String,
+    pub goodbye: Goodbye,
+}
+
+/// What the user's browser shows once the sign-in ended, in their language.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Goodbye {
+    /// The title once the mailbox is connected.
+    pub connected: String,
+    /// The title when it is not.
+    pub failed: String,
+    /// What each error code means.
+    pub reasons: Vec<ErrorWords>,
+    /// What the user can do now.
+    pub back: String,
+}
+
+/// What an error code means, in the user's language.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ErrorWords {
+    pub code: ErrorCode,
+    pub words: String,
+}
+
+impl Goodbye {
+    /// Ends the wait of the user's browser with the page that says how the sign-in ended.
+    async fn say(&self, browser: Browser, error: Option<&CoreError>) {
+        let mut lines = Vec::new();
+        if let Some(error) = error {
+            let reasons = self.reasons.iter();
+            let reasons = reasons.filter(|reason| reason.code == error.code());
+            lines.extend(reasons.map(|reason| reason.words.as_str()));
+            if error.code() == ErrorCode::MailAppRefused {
+                lines.push(error.detail());
+            }
+        }
+        lines.push(&self.back);
+        let title = error.map_or(&self.connected, |_| &self.failed);
+        if let Err(error) = browser.show(title, &lines).await {
+            eprintln!("the browser left before the sign-in ended: {error}");
+        }
+    }
 }
 
 pub(super) fn google(ctx: &Ctx) -> Result<App, CoreError> {
@@ -72,25 +116,43 @@ pub async fn sign_in(ctx: Ctx, input: SignInMailbox) -> Result<MailStatus, CoreE
         SignInAt::Microsoft => return Err(unregistered("the app has no reader for Microsoft yet")),
     };
     let ended = ctx.mail.wait();
-    let trust = trust(&ctx)?;
     let waiting = SignIn::start(&app).await?;
     let url = waiting.page(input.address.as_deref()).into();
     open_external(ctx.clone(), OpenExternal { url }).await?;
-    let limit = Deadline::MAIL_SIGN_IN;
-    let tokens = tokio::select! {
-        () = ended.cancelled() => {
-            return Err(CoreError::new(ErrorCode::Cancelled, "the sign-in was cancelled"));
-        }
-        tokens = ctx.clock.within(limit, waiting.finish(&trust, &input.goodbye)) => tokens,
-    };
     let late = |TimedOut| CoreError::new(ErrorCode::Timeout, "nobody answered on the page");
-    let tokens = tokens.map_err(late)??;
+    let cancelled = || CoreError::new(ErrorCode::Cancelled, "the sign-in was cancelled");
+    let (browser, code) = tokio::select! {
+        () = ended.cancelled() => return Err(cancelled()),
+        answer = ctx.clock.within(Deadline::MAIL_SIGN_IN, waiting.answer()) => answer.map_err(late)??,
+    };
+    let signed_in = tokio::select! {
+        () = ended.cancelled() => Err(cancelled()),
+        signed_in = redeem(&ctx, &waiting, app.api.clone(), code) => signed_in,
+    };
+    let kept = match signed_in {
+        Ok((address, refresh)) => {
+            keep(&ctx, Provider::Google, address, None, refresh, input.reads).await
+        }
+        Err(error) => Err(error),
+    };
+    input.goodbye.say(browser, kept.as_ref().err()).await;
+    kept
+}
+
+/// The address of the mailbox that the candidate said yes for, and the token that reads it.
+async fn redeem(
+    ctx: &Ctx,
+    waiting: &SignIn<'_>,
+    api: Url,
+    code: Result<String, Failure>,
+) -> Result<(String, String), CoreError> {
+    let trust = trust(ctx)?;
+    let tokens = answered(ctx, waiting.tokens(&trust, &code?)).await?;
     let refresh = tokens.refresh.ok_or_else(|| {
         Failure::Unreadable("it gave no token that outlives this hour".to_owned())
     })?;
-    let mailbox = gmail::Mailbox::new(&trust, app.api, tokens.access)?;
-    let address = answered(&ctx, mailbox.address()).await?;
-    keep(&ctx, Provider::Google, address, None, refresh, input.reads).await
+    let mailbox = gmail::Mailbox::new(&trust, api, tokens.access)?;
+    Ok((answered(ctx, mailbox.address()).await?, refresh))
 }
 
 /// Ends a sign-in that waits for the candidate's answer.

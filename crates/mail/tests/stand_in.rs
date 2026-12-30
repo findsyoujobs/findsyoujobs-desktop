@@ -126,9 +126,18 @@ async fn signs_in(
     drop(browser);
     assert_eq!(said.recv().await, Some(format!("opened {page}")));
     tell.send(answer.to_owned())?;
-    let (tokens, shown) = tokio::join!(waiting.finish(trust, "Go back."), said.recv());
+    let end = async {
+        let (browser, code) = waiting.answer().await?;
+        let tokens = match code {
+            Ok(code) => waiting.tokens(trust, &code).await,
+            Err(failure) => Err(failure),
+        };
+        browser.show("The end", &["Go back."]).await?;
+        Outcome::Ok(tokens)
+    };
+    let (tokens, shown) = tokio::join!(end, said.recv());
     assert!(shown.is_some_and(|shown| shown.contains("Go back.")));
-    Ok(tokens)
+    tokens
 }
 
 async fn a_yes_signs_the_app_in_and_a_no_does_not(

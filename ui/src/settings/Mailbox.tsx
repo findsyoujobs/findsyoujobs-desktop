@@ -9,7 +9,7 @@ import type { Ready } from "../shell";
 import { Switch } from "../Switch";
 import { joined } from "../usage/holds";
 import { Card, Group, Row } from "./Card";
-import { ConnectMailbox } from "./ConnectMailbox";
+import { ConnectMailbox, goodbye } from "./ConnectMailbox";
 import { quiet, strong } from "./controls";
 import { eachCost } from "./cost";
 import type { Folders, Kept, MailboxStore } from "./mail";
@@ -82,7 +82,7 @@ function Account({ shell, store, kept: { status }, mailbox }: KeptProps & { mail
           </button>
         )}
         {provider === "google" && isRefused && (
-          <button type="button" onClick={() => store.signIn({ provider, address, goodbye: t("mailbox.goodbye") })} className={strong}>
+          <button type="button" onClick={() => store.signIn({ provider, address, goodbye: goodbye(t) })} className={strong}>
             {t("mailbox.sign_in", { provider: "Google" })}
           </button>
         )}

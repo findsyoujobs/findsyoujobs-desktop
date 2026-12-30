@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useState } from "react";
 import type { Input } from "../api/client";
-import type { SignInAt } from "../api/types";
+import { errorCodes, type SignInAt } from "../api/types";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
@@ -47,6 +47,16 @@ function helpFor(address: string): string {
   if (providerOf(address) === "google") return "https://support.google.com/accounts/answer/185833";
   if (domain === "fastmail.com") return "https://www.fastmail.help/hc/en-us/articles/360058752854";
   return `https://www.google.com/search?q=${encodeURIComponent(`${domain} IMAP app password`.trim())}`;
+}
+
+/** What the user's browser shows once the sign-in ended. The core picks the words of a failure by its code. */
+export function goodbye(t: Translate): Input<"mail.sign_in">["goodbye"] {
+  return {
+    connected: t("mailbox.connected"),
+    failed: t("mailbox.form.unconnected"),
+    reasons: errorCodes.map((code) => ({ code, words: t(`error.${code}`) })),
+    back: t("mailbox.goodbye"),
+  };
 }
 
 export function Note({ icon, look, ink, children }: { icon: "info" | "spark"; look: string; ink: string; children: ReactNode }) {
@@ -200,7 +210,7 @@ export function ConnectMailbox(props: Props) {
   const isAgain = status.mailbox !== null;
   const [isOther, setIsOther] = useState(status.mailbox?.provider === "imap");
   const [address, setAddress] = useState(status.mailbox?.address ?? "");
-  const signIn: SignIn = (provider, hint) => store.signIn({ provider, address: hint, reads, goodbye: t("mailbox.goodbye") });
+  const signIn: SignIn = (provider, hint) => store.signIn({ provider, address: hint, reads, goodbye: goodbye(t) });
 
   function back(): void {
     store.reconnect(isAgain);

@@ -179,19 +179,9 @@ impl<'a> SignIn<'a> {
         page
     }
 
-    /// Waits for the candidate's answer, shows `goodbye` in their browser, and gets the tokens.
-    pub async fn finish(self, trust: &Trust, goodbye: &str) -> Result<Tokens, Failure> {
-        let code = self.code(goodbye).await?;
-        let grant = [
-            ("grant_type", "authorization_code"),
-            ("code", &code),
-            ("redirect_uri", &self.back),
-            ("code_verifier", &self.verifier),
-        ];
-        self.app.ask(trust, &grant).await
-    }
-
-    async fn code(&self, goodbye: &str) -> Result<String, Failure> {
+    /// Waits for the candidate's answer: the code that `tokens` takes, or why there is none. Their
+    /// browser then waits to hear how the sign-in ended.
+    pub async fn answer(&self) -> Result<(Browser, Result<String, Failure>), Failure> {
         let mut visits = FuturesUnordered::new();
         loop {
             tokio::select! {
@@ -200,47 +190,30 @@ impl<'a> SignIn<'a> {
                     Err(error) => return Err(Failure::Unreachable(error.to_string())),
                 },
                 Some(visit) = visits.next() => {
-                    let answer = match visit {
-                        Ok((stream, path)) => self.answer(stream, &path, goodbye).await,
+                    let missed = match visit {
+                        Ok((stream, path)) => match self.read(&path) {
+                            Some(code) => return Ok((Browser(stream), code)),
+                            None => send(stream, "404 Not Found", "").await,
+                        },
                         Err(error) => Err(error),
                     };
-                    match answer {
-                        Ok(Some(code)) => return code,
-                        Ok(None) => {}
-                        Err(error) => eprintln!("a browser left before its answer: {error}"),
+                    if let Err(error) = missed {
+                        eprintln!("a browser left before its answer: {error}");
                     }
                 }
             }
         }
     }
 
-    /// Answers 1 request, and returns what it says about this sign-in, if it is about it.
-    async fn answer(
-        &self,
-        mut stream: TcpStream,
-        path: &str,
-        goodbye: &str,
-    ) -> io::Result<Option<Result<String, Failure>>> {
-        let code = self.read(path);
-        let (status, words) = match code {
-            Some(_) => ("200 OK", goodbye),
-            None => ("404 Not Found", ""),
-        };
-        let words = words.replace('&', "&amp;").replace('<', "&lt;");
-        let page = format!(
-            "<!doctype html><meta charset=\"utf-8\"><title>Finds you jobs</title>\
-             <p dir=\"auto\" style=\"font:18px system-ui;margin:4rem;text-align:center\">{words}</p>"
-        );
-        let head = format!(
-            "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n\
-             Content-Length: {}\r\nConnection: close\r\n\r\n",
-            page.len()
-        );
-        let sent = stream.write_all((head + &page).as_bytes()).await;
-        match (code, sent) {
-            (Some(code), _) => Ok(Some(code)),
-            (None, sent) => sent.map(|()| None),
-        }
+    /// The tokens for the code of a yes.
+    pub async fn tokens(&self, trust: &Trust, code: &str) -> Result<Tokens, Failure> {
+        let grant = [
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", &self.back),
+            ("code_verifier", &self.verifier),
+        ];
+        self.app.ask(trust, &grant).await
     }
 
     fn read(&self, path: &str) -> Option<Result<String, Failure>> {
@@ -259,6 +232,40 @@ impl<'a> SignIn<'a> {
             (None, None) => Err(unreadable("it gave no code")),
         })
     }
+}
+
+/// The candidate's browser. It waits for the page that says how their sign-in ended.
+pub struct Browser(TcpStream);
+
+impl Browser {
+    pub async fn show(self, title: &str, lines: &[&str]) -> io::Result<()> {
+        let safe = |words: &str| {
+            let words = words.replace('&', "&amp;");
+            words.replace('<', "&lt;").replace('>', "&gt;")
+        };
+        let lines = lines
+            .iter()
+            .map(|line| format!("<p dir=\"auto\">{}</p>", safe(line)));
+        let page = format!(
+            "<!doctype html><meta charset=\"utf-8\"><title>Finds you jobs</title>\
+             <meta name=\"color-scheme\" content=\"light dark\">\
+             <style>body{{font:18px/1.5 system-ui;margin:4rem auto;max-width:36rem;padding:0 1rem;\
+             overflow-wrap:anywhere;text-align:center}}</style>\
+             <body><h1 dir=\"auto\">{}</h1>{}</body>",
+            safe(title),
+            lines.collect::<String>()
+        );
+        send(self.0, "200 OK", &page).await
+    }
+}
+
+async fn send(mut stream: TcpStream, status: &str, page: &str) -> io::Result<()> {
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n\
+         Content-Length: {}\r\nConnection: close\r\n\r\n",
+        page.len()
+    );
+    stream.write_all((head + page).as_bytes()).await
 }
 
 /// The path that a browser asks this computer for.

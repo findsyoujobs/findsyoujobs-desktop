@@ -6,7 +6,7 @@ import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel } from "../api/types";
 import { violations } from "../tests/axe";
-import { mail } from "../tests/fake-mail";
+import { goodbye, mail } from "../tests/fake-mail";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } from "../tests/fakes";
 import { payers, pays } from "../tests/payers";
 import { application } from "../tests/tracker";
@@ -240,7 +240,6 @@ test.each([
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-const goodbye = "You can close this tab and go back to Finds you jobs.";
 const waiting = { name: "Waiting for Google" };
 
 test("R10.4: the user signs in with Google in their own browser, and the app waits for them", async () => {

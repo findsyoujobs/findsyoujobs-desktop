@@ -1142,6 +1142,7 @@
     "differs_gmail": "W Twoim CV jest {{address}}. Wpisz ten adres do CV albo zaloguj się do tamtego konta Gmail.",
     "waiting": "Czekam na Google",
     "waiting_line": "Strona logowania Google otworzyła się w Twojej przeglądarce. Wybierz tam skrzynkę do szukania pracy i zezwól na czytanie poczty. Aplikacja nigdy nie wysyła poczty.",
+    "connected": "Twoja skrzynka jest połączona",
     "goodbye": "Możesz zamknąć tę kartę i wrócić do Finds you jobs.",
     "signed_out": "Google wylogowało aplikację. Zaloguj się ponownie, a aplikacja przeczyta pominiętą pocztę.",
     "yours": "Twoja skrzynka",

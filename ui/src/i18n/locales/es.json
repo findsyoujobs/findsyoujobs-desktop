@@ -1140,6 +1140,7 @@
     "differs_gmail": "Tu currículum dice {{address}}. Pon esta dirección en tu currículum o inicia sesión en ese Gmail.",
     "waiting": "Esperando a Google",
     "waiting_line": "La página de inicio de sesión de Google se abrió en tu navegador. Elige allí el buzón de tu búsqueda de empleo y permite leer el correo. La app nunca envía correos.",
+    "connected": "Tu buzón está conectado",
     "goodbye": "Puedes cerrar esta pestaña y volver a Finds you jobs.",
     "signed_out": "Google cerró la sesión de la app. Inicia sesión de nuevo y la app leerá los correos que se perdió.",
     "yours": "Tu buzón",
