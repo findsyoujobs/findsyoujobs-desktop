@@ -231,33 +231,33 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | The same forms under the model pass with recorded plans: 137 or more; each answer's cited source holds the value | Rust integration with the replay engine | [R11.4][R11.4], [R11.10][R11.10] |
 | The product path calls the code pass then the model pass, in order, on every page (a spy on the passes) | Rust integration | [R11.8][R11.8] |
 | A field the code pass declines and the model fills (a format-bound salary range); a required threshold question ("5+ years of Kafka?" with 3 on the resume) gets "yes"; "Did you use AI?" gets "no"; a required work-authorization field with nothing on file gets the nearest true answer, the run goes on to Submit, and the question joins "Questions to answer" once; an unset self-ID question gets "I don't wish to answer" | Rust integration | [R11.4][R11.4], [R11.5][R11.5], [R11.7][R11.7] |
-| A React-controlled fixture form: a value set through `Input.*` reads back from the form's state; one set by assigning `.value` doesn't (the test proves the trap is real, and the handler avoids it) | Rust integration | [R11.9][R11.9] |
+| A React-controlled real form: a value set through `Input.*` reads back from the form's state; one set by assigning `.value` doesn't (the test proves the trap is real, and the handler avoids it) | live | [R11.9][R11.9] |
 | Upload: an `<input type=file>`, a drag-and-drop zone, a cover letter text area, each filled; a form that asks for no cover letter queues no `cover` and attaches none | Rust integration | [R11.11][R11.11] |
 | A posting closed since its scan: `posting_closed`, no `llm_calls` row | Rust integration | [R11.12][R11.12] |
 | Classification on fixture pages: a passive reCAPTCHA v3 badge isn't a CAPTCHA; an hCaptcha iframe is; a Cloudflare "Just a moment" is; a login wall needs a password field | Rust unit | [R11.13][R11.13] |
-| A 3-page fixture form advances; a page that never advances ends `no_progress` after 3 redundant actions | Rust integration | [R11.14][R11.14] |
+| Unbuilt. The fixture forms are deleted. A 3-page fixture form advances; a page that never advances ends `no_progress` after 3 redundant actions | Rust integration | [R11.14][R11.14] |
 | Clean fill with the switch on submits; with it off the tick queues no apply and an `apply.start` from Casey or the schedule is refused, while the candidate's Apply with referral and Apply now each fill and submit | Rust integration | [R11.15][R11.15], [R11.23][R11.23] |
-| Submit settle: a fixture confirmation page gives `sent`; a page with no confirmation and a receipt mail in GreenMail gives `sent` by mail; neither gives `unconfirmed`; a retry of an unconfirmed run reads first and doesn't submit when the receipt arrived | Rust integration | [R11.16][R11.16], [R11.28][R11.28] |
-| A Workday-shaped fixture tenant: create account (6-rule password, terms, honeypot empty), the verification mail in GreenMail, the link opened in the run's context, the 3-step form; 2 queued runs on 1 tenant never both create | Rust integration | [R11.17][R11.17], [R11.18][R11.18], [R11.27][R11.27] |
+| Unbuilt. The fixture page it names is deleted. Submit settle: a fixture confirmation page gives `sent`; a page with no confirmation and a receipt mail in GreenMail gives `sent` by mail; neither gives `unconfirmed`; a retry of an unconfirmed run reads first and doesn't submit when the receipt arrived | Rust integration | [R11.16][R11.16], [R11.28][R11.28] |
+| Unbuilt. The fixture it names is deleted. A Workday-shaped fixture tenant: create account (6-rule password, terms, honeypot empty), the verification mail in GreenMail, the link opened in the run's context, the 3-step form; 2 queued runs on 1 tenant never both create | Rust integration | [R11.17][R11.17], [R11.18][R11.18], [R11.27][R11.27] |
 | A verification link from an unknown host, or 2 hours old, or matching no run: never opened | Rust unit | [R11.18][R11.18] |
-| CAPTCHA fixture: the run parks, the view opens, 1 notification | Rust integration | [R11.20][R11.20] |
+| Unbuilt. The fixture it names is deleted. CAPTCHA fixture: the run parks, the view opens, 1 notification | Rust integration | [R11.20][R11.20] |
 | An email-only posting sends 1 LinkedIn message with the resume. With LinkedIn off, autopilot skips it and the card names the address | Rust integration | [R11.21][R11.21] |
 | The tick: 30 jobs over 75: 30 cards and 30 applies queued; switch off: none | Rust integration | [R11.22][R11.22] |
 | 6 parked runs in a day make 1 notification row with count 6 | Rust integration | [R11.24][R11.24] |
 | An interrupted run resumes; a submitted one never runs again | Rust integration | [R11.26][R11.26] |
-| A run's plan rows exist before the fixture form's page opens; a killed run replays the same answers; a field the plan lacks makes 1 model call and joins the plan | Rust integration | [R11.31][R11.31] |
-| A fixture form with a required field and a consent box that its fixture API omits: the run stops before the click and names both | Rust integration | [R11.32][R11.32] |
+| A run's plan rows exist before a real form's page opens; a killed run replays the same answers; a field the plan lacks makes 1 model call and joins the plan | live | [R11.31][R11.31] |
+| Unbuilt. The fixture forms are deleted. A fixture form with a required field and a consent box that its fixture API omits: the run stops before the click and names both | Rust integration | [R11.32][R11.32] |
 | 2 workspaces answer 1 label differently and each keeps its own; an edited answer reaches the next form; the lookup order picks the same employer's answer first | Rust integration | [R11.33][R11.33] |
-| A PAN field on a known ATS fixture is filled; on a free form builder's fixture it stops and asks | Rust integration | [R11.34][R11.34] |
-| A fixture page that says "You have already applied" settles as Already applied, with no retry | Rust integration | [R11.35][R11.35] |
-| The autopilot day on fixtures: 20 jobs go from card to submitted on fixture forms with 0 duplicates and every operation terminal | Rust integration, nightly CI | G13 |
+| Unbuilt. The fixture it names is deleted. A PAN field on a known ATS fixture is filled; on a free form builder's fixture it stops and asks | Rust integration | [R11.34][R11.34] |
+| Unbuilt. The fixture page it names is deleted. A fixture page that says "You have already applied" settles as Already applied, with no retry | Rust integration | [R11.35][R11.35] |
+| Unbuilt. The fixture forms are deleted. The autopilot day on fixtures: 20 jobs go from card to submitted on fixture forms with 0 duplicates and every operation terminal | Rust integration, nightly CI | G13 |
 | Settings, Applying; Settings, Applicant details; the card's apply states; the runs panel; notifications. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
 | The benchmark on 60 live postings, fill-only, and its reach table on the comparison sheet | live, agent-runnable after the maintainer's permission rule for live sites | [R11.10][R11.10], G1 |
 | 1 real submitted application with its evidence chain on each of Greenhouse, Lever, Ashby, Workday, SmartRecruiters and iCIMS, under the maintainer's real details, for jobs they'd apply to anyway | live, needs the maintainer | G14, [design section 19][brief] done bar |
 | 1 live autopilot week on the maintainer's real search: dollars and minutes per application sent, reach by family, every failure classified | live, needs the maintainer | G13, the comparison sheet |
-| Onboard, then fill 3 fake forms: 2 ask the PAN, 1 asks "Why this company?" | Playwright, fake ATS | [R11.1][R11.1] |
-| A round of 4 queued fake forms, 2 first-time questions each; the candidate tells Casey "take the nearest guess for the rest of this round" | Rust integration, fake ATS | [R11.43][R11.43] |
-| 2 fake forms with an optional talent-pool box and 1 with a marketing box | Rust integration, fake ATS | [R11.44][R11.44] |
+| Onboard, then fill 3 real forms: 2 ask the PAN, 1 asks "Why this company?" | live | [R11.1][R11.1] |
+| A round of 4 queued real forms, 2 first-time questions each; the candidate tells Casey "take the nearest guess for the rest of this round" | live | [R11.43][R11.43] |
+| 2 real forms with an optional talent-pool box and 1 with a marketing box | live | [R11.44][R11.44] |
 | A Naukri fixture posting with its own Apply and a Seek Quick apply fixture | Rust integration, fixture pages | [R11.45][R11.45] |
 
 **Faults seen in the lab, each needs a test.** The lab's runners hit each fault below on real forms ([X26][x26], [X36][x36], [X42][x42], [X43][x43]). Each one gets a fixture test that fails on the recorded case:
@@ -296,7 +296,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | T11.6 | The `apply` operation: liveness, documents, the stored plan, pages, the live-page read, clean fill, screenshots, resume after restart, the answer memory, the PAN rule, Already applied | T11.5 | The operation tests pass, [R11.31][R11.31] to [R11.35][R11.35] included |
 | T11.7 | Submit with settle and the 3-step verify read | T11.6 | The settle tests pass |
 | T11.8 | The benchmark binary, run live; the reach table on the comparison sheet | T11.6; permission for live sites | `results.json` and the README committed |
-| T11.9 | Accounts: the Workday driver, the ledger, verification through mail | T11.7 | The Workday fixture test passes |
+| T11.9 | Accounts: the Workday driver, the ledger, verification through mail | T11.7 | None yet. The Workday fixture is deleted |
 | T11.10 | 1 live Workday tenant from posting URL to filled form with no human step, the ledger and the mailbox agreeing | T11.9; needs the maintainer | Recorded on the issue |
 | T11.11 | iCIMS, Oracle Recruiting Cloud, SuccessFactors, Taleo: each crossed once live and measured, then a driver and a fixture each | T11.10; needs the maintainer | 4 fixture tests and 4 measurements |
 | T11.12 | The CAPTCHA policy as ruled; the email draft | T11.1, T11.6 | Their tests pass |
