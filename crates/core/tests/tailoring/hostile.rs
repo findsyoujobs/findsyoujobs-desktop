@@ -138,7 +138,8 @@ async fn the_model_hears_what_was_wrong_and_its_next_answer_counts() -> Outcome 
     let id = app.applied().await?;
     let resume = app.settled(&id).await?;
     assert_eq!(resume["failed"], Value::Null);
-    assert_eq!(resume["document"]["cost_usd"], 0.0126);
+    let cost = resume["document"]["cost_usd"].as_f64().ok_or("no cost")?;
+    assert!((cost - 0.0012).abs() < 1e-9, "{cost}");
     let requests = app.fake.requests();
     assert_eq!(requests.len(), 3);
     let last = messages(&requests[2]);

@@ -39,6 +39,8 @@ pub struct Runner {
     priorities: String,
     store: Arc<Store>,
     clock: Arc<Clock>,
+    /// An operation that is older than this waited through a start of the app.
+    pub(crate) started_at: i64,
     news: Arc<News>,
 }
 
@@ -59,6 +61,7 @@ impl Runner {
             lanes,
             priorities: Value::Object(priorities).to_string(),
             store,
+            started_at: clock.now(),
             clock,
             news: Arc::new(News {
                 events,

@@ -3,6 +3,8 @@
 
 #[path = "common/model.rs"]
 mod model;
+#[path = "common/price.rs"]
+mod price;
 
 use std::error::Error;
 use std::process::Command;
@@ -21,6 +23,7 @@ use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::llm::{self as calls, Sent, Settled};
 use findsyoujobs_store::{Connection, Store, StoreError, new_id};
 use model::{connect_to, streamed, streamed_after};
+use price::price;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::task::JoinHandle;
@@ -71,7 +74,7 @@ impl App {
         })
     }
 
-    /// With a resume, a model that only scores, every job 70 for $0.0042, and `jobs` jobs, which the app
+    /// With a resume, a model that only scores, every job 70 for $0.0004, and `jobs` jobs, which the app
     /// scores 1 at a time.
     async fn with(jobs: u32) -> Result<Self, Box<dyn Error>> {
         Self::at(NOW, jobs).await
@@ -113,9 +116,16 @@ impl App {
         self.call("settings.update", change).await
     }
 
+    async fn scores_with_the_dearest_model(&self) -> Result<Value, CoreError> {
+        let model = "anthropic/claude-fable-5.2";
+        let route = json!({ "kind": "score", "provider": "openrouter", "model": model });
+        self.call("llm.routes.set", route).await
+    }
+
     async fn score(&self) -> Result<Value, CoreError> {
-        self.call("scoring.run", json!({ "jobs": {}, "most": 1_000 }))
-            .await
+        let list = self.call("jobs.list", json!({})).await?;
+        let press = json!({ "jobs": list["to_score"], "price": price(&list) });
+        self.call("scoring.run", press).await
     }
 
     /// Asks where the scoring stands after each event, until `is_there` says so. Only 30 s with no
@@ -285,6 +295,7 @@ fn costing(dollars: f64) -> Reply {
 async fn r3_8_a_retry_after_of_60_s_holds_60_s_and_then_1_call_goes_out() -> Outcome {
     let app = App::with(20).await?;
     app.set(json!({ "scoring_cap": 4 })).await?;
+    app.fake.script(streamed(ANSWER));
     let mut asked = Vec::new();
     for _ in 0..4 {
         let (reply, reached, go) = Reply::nothing().hold();
@@ -306,10 +317,10 @@ async fn r3_8_a_retry_after_of_60_s_holds_60_s_and_then_1_call_goes_out() -> Out
     assert_eq!(hold["reason"], "rate_limited");
     assert_eq!(hold["provider"], "openrouter");
     assert_eq!(hold["until"], NOW + MINUTE);
-    assert_eq!(hold["waiting"], 20, "no job failed");
+    assert_eq!(hold["waiting"], 19, "no job failed");
     app.seam.run(Duration::from_secs(59));
     assert!(
-        !app.hears(5).await?,
+        !app.hears(6).await?,
         "a call left before the 60 s were over"
     );
 
@@ -317,7 +328,7 @@ async fn r3_8_a_retry_after_of_60_s_holds_60_s_and_then_1_call_goes_out() -> Out
     app.fake.script(streamed_after(probe, ANSWER));
     app.seam.run(Duration::from_secs(1));
     reached.await?;
-    assert_eq!(app.fake.requests().len(), 5, "more than 1 call went out");
+    assert_eq!(app.fake.requests().len(), 6, "more than 1 call went out");
     go.send(()).map_err(|()| "the server let go of the reply")?;
     app.settled().await?;
     assert_eq!(app.scored().await?, 20);
@@ -442,13 +453,13 @@ async fn r3_9_a_failing_provider_is_paused_and_try_again_sends_1_call_at_once() 
 #[tokio::test]
 async fn r2_33_a_lost_network_holds_the_run_and_is_tried_at_its_times_and_after_a_sleep() -> Outcome
 {
-    let app = App::with(3).await?;
+    let app = App::with(10).await?;
     app.fake.otherwise(|_| Reply::nothing());
     app.score().await?;
     app.seconds_until(3, 12).await?;
     let hold = app.held().await?;
     assert_eq!(hold["reason"], "network");
-    assert_eq!(hold["waiting"], 3, "no job failed for a lost network");
+    assert_eq!(hold["waiting"], 10, "no job failed for a lost network");
     app.seam.run(Duration::from_secs(15));
     assert!(app.hears(4).await?);
     assert!(!app.hears(5).await?);
@@ -457,12 +468,13 @@ async fn r2_33_a_lost_network_holds_the_run_and_is_tried_at_its_times_and_after_
     app.held().await?;
     app.seam.sleep(Duration::from_secs(1));
     app.settled().await?;
-    assert_eq!(app.scored().await?, 3);
+    assert_eq!(app.scored().await?, 10);
     Ok(())
 }
 
 #[tokio::test]
-async fn r3_17_a_hold_stops_its_provider_alone_and_moving_the_work_frees_its_runs() -> Outcome {
+async fn r3_17_a_hold_stops_its_provider_alone_and_moving_the_work_ends_its_scoring_run() -> Outcome
+{
     let app = App::with(4).await?;
     let other = FakeLlm::start().await?;
     other.otherwise(|_| streamed(ANSWER));
@@ -474,6 +486,10 @@ async fn r3_17_a_hold_stops_its_provider_alone_and_moving_the_work_frees_its_run
 
     let route = json!({ "kind": "score", "provider": "local", "model": "a-model" });
     app.call("llm.routes.set", route).await?;
+    let ended = app.settled().await?["ended"].clone();
+    assert_eq!(ended["error"], "provider_changed", "{ended}");
+    assert_eq!((app.fake.requests().len(), other.requests().len()), (1, 0));
+    app.score().await?;
     app.settled().await?;
     assert_eq!(app.scored().await?, 4);
     assert_eq!((app.fake.requests().len(), other.requests().len()), (1, 4));
@@ -497,6 +513,9 @@ async fn r3_17_a_model_that_is_gone_holds_that_model_alone() -> Outcome {
     assert!(hold["model"].is_string());
     let route = json!({ "kind": "score", "provider": "openrouter", "model": "another" });
     app.call("llm.routes.set", route).await?;
+    let ended = app.settled().await?["ended"].clone();
+    assert_eq!(ended["error"], "provider_changed", "{ended}");
+    app.score().await?;
     app.settled().await?;
     assert_eq!(app.scored().await?, 2);
     Ok(())
@@ -534,7 +553,7 @@ async fn r2_24_a_clock_set_back_during_a_hold_makes_it_no_longer() -> Outcome {
     app.score().await?;
     app.held().await?;
     app.seam.move_wall(-24 * HOUR);
-    let waited = app.seconds_until(2, 3_600).await?;
+    let waited = app.seconds_until(2, 24 * 3_600).await?;
     assert!(waited >= 60, "a call after {waited} s");
     app.settled().await?;
     assert_eq!(app.scored().await?, 1);
@@ -553,7 +572,8 @@ async fn r3_17_stop_ends_the_runs_that_wait_for_a_hold() -> Outcome {
     app.seam.run(Duration::from_mins(2));
     assert_eq!(app.holds().await?, Vec::<Value>::new());
     assert!(!app.hears(2).await?);
-    assert_eq!(app.call("jobs.list", json!({})).await?["to_score"], 3);
+    let list = app.call("jobs.list", json!({})).await?;
+    assert_eq!(list["to_score"].as_array().map(Vec::len), Some(3));
     Ok(())
 }
 
@@ -602,6 +622,7 @@ async fn r3_10_a_test_goes_through_a_hold_and_an_answer_ends_it() -> Outcome {
 #[tokio::test]
 async fn r3_20_a_run_of_100_jobs_stops_at_the_job_that_reaches_the_limit() -> Outcome {
     let app = App::with(100).await?;
+    app.scores_with_the_dearest_model().await?;
     app.fake.otherwise(|_| costing(0.1));
     app.set(json!({ "spend_limit_day_usd": 3.7 })).await?;
     app.score().await?;
@@ -618,7 +639,7 @@ async fn r3_20_a_run_of_100_jobs_stops_at_the_job_that_reaches_the_limit() -> Ou
     assert_eq!(hold["until"], usage["day"]["resets_at"]);
 
     app.set(json!({ "spend_limit_day_usd": 5 })).await?;
-    app.until(|status| status["run"]["done"] == 50 && status["run"]["waits_for"].is_object())
+    app.until(|status| status["run"]["scored"] == 50 && status["run"]["waits_for"].is_object())
         .await?;
     app.set(json!({ "spend_limit_day_usd": null })).await?;
     app.settled().await?;
@@ -629,8 +650,9 @@ async fn r3_20_a_run_of_100_jobs_stops_at_the_job_that_reaches_the_limit() -> Ou
 #[tokio::test]
 async fn r3_20_4_calls_at_once_pass_the_limit_by_no_more_than_the_calls_in_flight() -> Outcome {
     let app = App::with(30).await?;
-    app.fake.otherwise(|_| costing(0.5));
-    app.set(json!({ "scoring_cap": 4, "spend_limit_day_usd": 5 }))
+    app.scores_with_the_dearest_model().await?;
+    app.fake.otherwise(|_| costing(0.2));
+    app.set(json!({ "scoring_cap": 4, "spend_limit_day_usd": 2 }))
         .await?;
     app.score().await?;
     app.held().await?;
@@ -649,15 +671,17 @@ async fn r3_20_a_call_the_user_asks_for_goes_on_at_the_limit_and_so_does_a_free_
     assert_eq!(app.fake.requests().len(), 0);
 
     let list = app.call("jobs.list", json!({})).await?;
-    let rescore = json!({ "id": list["jobs"][0]["id"] });
+    let rescore = json!({ "id": list["jobs"][0]["id"], "price": price(&list) });
     app.call("scoring.rescore", rescore).await?;
-    app.until(|status| status["run"]["done"] == 1).await?;
+    app.until(|status| status["run"]["scored"] == 1).await?;
     assert_eq!(app.scored().await?, 1);
 
     let local = json!({ "provider": "local", "key": null, "base_url": app.fake.url() });
     app.call("llm.providers.connect", local).await?;
     let route = json!({ "kind": "score", "provider": "local", "model": "a-model" });
     app.call("llm.routes.set", route).await?;
+    app.settled().await?;
+    app.score().await?;
     app.settled().await?;
     assert_eq!(app.scored().await?, 2);
     Ok(())
@@ -699,7 +723,7 @@ async fn r3_18_usage_adds_up_by_kind_by_model_and_by_column() -> Outcome {
     assert_eq!(row["provider"], "openrouter");
     assert_eq!(row["cost_sources"], json!(["provider"]));
     let spend = usage["total"]["spend_usd"].as_f64().ok_or("no spend")?;
-    assert!((spend - 0.0126).abs() < 1e-9, "{spend}");
+    assert!((spend - 0.0012).abs() < 1e-9, "{spend}");
 
     for (by, columns, first) in [("day", 24, 0.0), ("week", 4, 0.0), ("month", 2, 2.0)] {
         let usage = app.call("usage.summary", json!({ "by": by })).await?;
@@ -808,12 +832,12 @@ async fn a_zone(start: i64, day_end: i64, month_end: i64) -> Outcome {
 
     app.set(json!({ "spend_limit_month_usd": 1 })).await?;
     let list = app.call("jobs.list", json!({})).await?;
-    assert_eq!(list["to_score"], 0);
+    assert_eq!(list["to_score"], json!([]));
     let usage = app.call("usage.summary", json!({ "by": "day" })).await?;
     assert_eq!(usage["month"]["resets_at"], month_end);
     let day = usage["day"]["spend_usd"].as_f64().ok_or("no spend")?;
     assert!(
-        (day - 0.0084).abs() < 1e-9,
+        (day - 0.0008).abs() < 1e-9,
         "the new day starts at 0, not {day}"
     );
     Ok(())
@@ -822,7 +846,8 @@ async fn a_zone(start: i64, day_end: i64, month_end: i64) -> Outcome {
 #[tokio::test]
 async fn r3_13_calls_at_once_is_how_many_jobs_the_app_scores_together() -> Outcome {
     for (cap, at_once) in [(json!(2), 2), (json!(8), 8), (Value::Null, 12)] {
-        let app = App::with(12).await?;
+        let app = App::with(13).await?;
+        app.fake.script(streamed(ANSWER));
         let mut waits = Vec::new();
         for _ in 0..12 {
             let (reply, reached, go) = Reply::stream().hold();
@@ -834,9 +859,9 @@ async fn r3_13_calls_at_once_is_how_many_jobs_the_app_scores_together() -> Outco
         for (reached, _) in &mut waits[..at_once] {
             reached.await?;
         }
-        let running = "SELECT count(*) FROM operations WHERE state = 'running'";
-        assert_eq!(app.count(running).await?, i64::try_from(at_once)?);
-        assert_eq!(app.fake.requests().len(), at_once);
+        let open = "SELECT count(*) FROM llm_calls WHERE state = 'sent'";
+        assert_eq!(app.count(open).await?, i64::try_from(at_once)?);
+        assert_eq!(app.fake.requests().len(), 1 + at_once);
     }
     Ok(())
 }
@@ -857,7 +882,7 @@ async fn r3_17_a_run_that_waits_says_so_and_its_job_can_not_be_queued_twice() ->
     }
     assert_eq!(states, ["queued", "running", "waiting"]);
     let list = app.call("jobs.list", json!({})).await?;
-    assert_eq!(list["to_score"], 0);
+    assert_eq!(list["to_score"], json!([]));
     assert_eq!(list["jobs"][0]["is_scoring"], true);
     app.score().await?;
     let operations = "SELECT count(*) FROM operations WHERE kind = 'score'";

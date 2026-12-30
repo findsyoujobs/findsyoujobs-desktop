@@ -92,8 +92,9 @@ async fn score_many(app: &App) -> Outcome {
     let keep =
         |db: &_| (0..MANY).try_for_each(|job| jobs::insert(db, &posting(job), START).map(drop));
     app.ctx.store.write(keep).await?;
-    app.call("scoring.run", json!({ "jobs": {}, "most": MANY }))
-        .await?;
+    let list = app.call("jobs.list", json!({})).await?;
+    let press = json!({ "jobs": list["to_score"], "price": list["price"] });
+    app.call("scoring.run", press).await?;
     Ok(())
 }
 
@@ -157,6 +158,45 @@ async fn r3_6_no_job_that_waits_starts_a_call_once_the_plan_is_used_up() -> Outc
     };
     soon(done).await??;
     assert_eq!(started(&app)? - before, MANY);
+    Ok(())
+}
+
+/// The press named no dollars, so the run holds each job to 1 paid call. Without that, a tool that fails would be paid
+/// again and again.
+#[tokio::test]
+async fn r6_26_a_run_on_paid_extra_usage_makes_1_paid_call_at_most_for_each_job() -> Outcome {
+    let app = App::new().await?;
+    let allow = json!({ "extra_usage_allowed": true });
+    app.call("settings.update", allow).await?;
+    let mut fails = answer("no");
+    fails[1]["rate_limit_info"] = json!({ "status": "allowed", "isUsingOverage": true });
+    fails[2]["error"] = json!("server_error");
+    fails[3]["is_error"] = json!(true);
+    app.folder.install(CLAUDE, &plays(call(&lines(&fails))))?;
+    app.connect(CLAUDE).await?;
+    score_many(&app).await?;
+    let works = "SELECT count(*) FROM operations WHERE state = 'running' AND id NOT IN
+        (SELECT operation_id FROM llm_calls WHERE operation_id IS NOT NULL AND retry_at > ?1)";
+    let end = async {
+        loop {
+            let status = app.call("scoring.status", json!({})).await?;
+            if status["run"].is_null() {
+                return Ok::<_, Box<dyn Error>>(status);
+            }
+            let now = app.ctx.clock.now();
+            let read = move |db: &Connection| Ok(db.query_row(works, [now], |row| row.get(0))?);
+            let working: i64 = app.ctx.store.read(read).await?;
+            if working == 0 {
+                app.seam.run(Duration::from_mins(1));
+            }
+            tokio::task::yield_now().await;
+        }
+    };
+    let status = soon(end).await??;
+    let calls = started(&app)?;
+    assert!(calls <= MANY, "{calls} calls, {status}");
+    let ended = json!({ "scored": 0, "left": MANY, "error": "price_reached" });
+    assert_eq!(status["ended"], ended, "{calls} calls");
     Ok(())
 }
 

@@ -35,6 +35,10 @@ const NEXT: &str =
     "SELECT o.id FROM operations AS o JOIN kind_lanes AS l USING (kind, requested_by)
     LEFT JOIN json_each(?2) AS p ON p.key = o.kind
     WHERE o.state = 'queued' AND l.lane = ?1
+        AND ifnull(o.batch_id <> (SELECT batch_id FROM operations AS first WHERE state = 'running'
+            AND input ->> '$.price.each_usd' > 0 AND NOT EXISTS (SELECT 1 FROM operations AS b
+                JOIN llm_calls AS c ON c.operation_id = b.id
+                WHERE b.batch_id = first.batch_id AND c.state = 'ok')), 1)
     ORDER BY o.requested_by IN ('user', 'agent') DESC, p.value, o.rowid LIMIT 1";
 const CLAIM: &str = "UPDATE operations SET state = 'running', started_at = ?2
     WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input";
@@ -53,10 +57,12 @@ const PASS_A_LIMIT: &str = "UPDATE operations SET state = 'queued', hold_id = NU
         AND hold_id IN (SELECT id FROM llm_holds WHERE provider IS NULL)";
 const UNFINISHED: &str = "SELECT id FROM operations
     WHERE kind = ?1 AND job_id = ?2 AND finished_at IS NULL";
-const LAST_BATCH: &str = "SELECT batch_id, error_code, count(*), count(finished_at) FROM operations
+const LAST_BATCH: &str = "SELECT batch_id, iif(state = 'cancelled', state, error_code) AS code, count(*),
+        sum(count(*)) OVER (), sum(count(finished_at)) OVER (), sum(total(state = 'interrupted')) OVER () > 0,
+        min(min(created_at)) OVER () FROM operations
     WHERE batch_id = (SELECT batch_id FROM operations
         WHERE kind = ?1 AND batch_id IS NOT NULL ORDER BY rowid DESC LIMIT 1)
-    GROUP BY error_code";
+    GROUP BY code";
 const LAST_RESULT: &str = "SELECT finished_at, result FROM operations
     WHERE kind = ?1 AND state = 'succeeded' ORDER BY rowid DESC LIMIT 1";
 const IS_OPEN: &str = "SELECT EXISTS (SELECT 1 FROM operations
@@ -195,7 +201,11 @@ pub struct Batch {
     pub total: u32,
     /// How many ended, whatever their end.
     pub done: u32,
-    /// Each error code of those that failed, with how many got it.
+    /// Whether the end of the app cut 1 of them short.
+    pub is_cut: bool,
+    /// When the first of them was asked for.
+    pub created_at: i64,
+    /// Each error code of those that failed, and `cancelled` for those that were, with how many got it.
     pub errors: Vec<(String, u32)>,
 }
 
@@ -273,7 +283,7 @@ pub fn enqueue(db: &Connection, new: &New) -> Result<(), StoreError> {
 /// The id of the queued operation that starts next in `lane`: the candidate's and Casey's first,
 /// then by `priorities`, a JSON object of each kind's number with the lowest first, then the oldest.
 /// The order of the rows says which is oldest, because a clock set back gives a newer row an older
-/// `created_at`.
+/// `created_at`. A run with a price starts 1 operation, and the others only once a call said what the provider takes.
 pub fn next(db: &Connection, lane: &str, priorities: &str) -> Result<Option<String>, StoreError> {
     let mut next = db.prepare_cached(NEXT)?;
     Ok(next
@@ -367,8 +377,10 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
     let groups = groups.query_map([kind], |row| {
         Ok(Batch {
             id: row.get(0)?,
-            total: row.get(2)?,
-            done: row.get(3)?,
+            total: row.get(3)?,
+            done: row.get(4)?,
+            is_cut: row.get(5)?,
+            created_at: row.get(6)?,
             errors: match row.get(1)? {
                 Some(code) => vec![(code, row.get(2)?)],
                 None => Vec::new(),
@@ -379,11 +391,7 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
     for group in groups {
         let group = group?;
         match &mut last {
-            Some(batch) => {
-                batch.total += group.total;
-                batch.done += group.done;
-                batch.errors.extend(group.errors);
-            }
+            Some(batch) => batch.errors.extend(group.errors),
             None => last = Some(group),
         }
     }

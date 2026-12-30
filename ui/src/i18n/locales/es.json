@@ -232,8 +232,10 @@
       "cost": "Cada empleo es 1 llamada a tu modelo de IA.",
       "going": "Puntuando, {{done}} de {{total}} empleos",
       "stop": "Detener",
-      "stopped": "La puntuación se detuvo",
-      "kept": "Las puntuaciones que tienes se conservan.",
+      "tally": "Puntuados: {{scored}}. Quedan: {{left}}.",
+      "resumed": "La app se cerró durante esta puntuación. Sigue solo con los empleos que pediste.",
+      "gave_up": "Empleos sin puntuación tras 3 intentos: {{number}}. Abre un empleo para intentarlo de nuevo, con otro modelo de IA si quieres.",
+      "sort_again": "Ordenar la lista de nuevo",
       "no_resume": "Para puntuar empleos, la app necesita tu currículum.",
       "add_resume": "Abrir Mi currículum",
       "no_model": "Para puntuar empleos, la app necesita un modelo de IA.",
@@ -628,6 +630,10 @@
       "free": "Cada llamada es gratis.",
       "unknown": "Con un plan, una llamada solo cuesta más si el plan está agotado. Si pagas por cada llamada, probablemente cuesta menos de {{cost}}."
     },
+    "all_cost": {
+      "per_call": "La app puede repetir una llamada fallida. A partir de {{total}} en total no inicia más. Una llamada en curso puede acabar por encima.",
+      "over": "Esto puede superar tu límite de gasto de {{limit}}. Llamadas que el límite deja pasar a este precio: {{number}} de {{total}}."
+    },
     "open_keys": "Abrir las claves de {{name}}",
     "refused": "{{name}} rechazó esta clave.",
     "works": "La clave funciona.",
@@ -747,6 +753,8 @@
     "unknown_reply": "El proveedor de IA envió una respuesta que la app no conoce.",
     "cancelled": "Esto se canceló.",
     "no_model": "No hay ningún modelo de IA conectado.",
+    "provider_changed": "El trabajo pasó a otro proveedor o modelo de IA, que puede costar más o menos, así que la app lo detuvo.",
+    "price_reached": "La siguiente llamada podría costar más que el precio que aceptaste, así que la app se detuvo.",
     "no_resume": "La app no tiene tu currículum todavía.",
     "address_invalid": "La app no puede usar esta dirección. Debe empezar por http:// o https:// y no llevar contraseña.",
     "key_invalid": "Esta clave tiene un espacio o un carácter que ninguna clave tiene. Cópiala otra vez.",
