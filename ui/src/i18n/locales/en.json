@@ -1062,7 +1062,23 @@
   "live": {
     "open": "Open live view",
     "page": "The page the app is working on",
-    "failed": "The page did not show"
+    "failed": "The page did not show",
+    "watching": "Watching",
+    "opening": "Opening the page",
+    "stop": "Stop this application",
+    "stop_tip": "Close the form and leave it unsent",
+    "frame": "Live, {{number}} frame a second",
+    "frames": "Live, {{number}} frames a second",
+    "typing": "Autopilot is typing.",
+    "answer": "{{number}} answer in, {{left}} to go on this page.",
+    "answers": "{{number}} answers in, {{left}} to go on this page.",
+    "form": "Opening the form.",
+    "title": "Live application",
+    "idle": "Nothing is being filled right now.",
+    "none": "No form is open.",
+    "queue": "Open the queue",
+    "nothing": "Nothing to show.",
+    "application": "Open the application"
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",

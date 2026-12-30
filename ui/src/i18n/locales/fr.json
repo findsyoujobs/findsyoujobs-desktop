@@ -1062,7 +1062,23 @@
   "live": {
     "open": "Ouvrir la vue en direct",
     "page": "La page sur laquelle l'app travaille",
-    "failed": "La page ne s'est pas affichée"
+    "failed": "La page ne s'est pas affichée",
+    "watching": "Vous regardez",
+    "opening": "Ouverture de la page",
+    "stop": "Arrêter cette candidature",
+    "stop_tip": "Ferme le formulaire sans l'envoyer",
+    "frame": "En direct, {{number}} image par seconde",
+    "frames": "En direct, {{number}} images par seconde",
+    "typing": "Le pilote automatique écrit.",
+    "answer": "{{number}} réponse saisie, encore {{left}} sur cette page.",
+    "answers": "{{number}} réponses saisies, encore {{left}} sur cette page.",
+    "form": "Ouverture du formulaire.",
+    "title": "Candidature en direct",
+    "idle": "Rien n'est en cours de saisie.",
+    "none": "Aucun formulaire n'est ouvert.",
+    "queue": "Ouvrir la file d'attente",
+    "nothing": "Rien à montrer.",
+    "application": "Ouvrir la candidature"
   },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",

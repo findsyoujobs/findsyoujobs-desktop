@@ -14,6 +14,7 @@ import { application } from "../tests/tracker";
 const id = "Backend Engineer";
 const going = { operation_id: "op-1", state: "running", waits_for: null } as const;
 const page: LivePage = { id: 7, application_id: id, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 } };
+const run: FormRun = { id: "run-1", status: "submitted", code: null, detail: "", final_url: "", evidence_from: "page", evidence: "Thank you.", folder: "/data/run-1", screenshots: 0, started_at: 1, submitted_at: 2 };
 
 async function launch(...pages: LivePage[]) {
   const made = application(id, "Tideline", "queued");
@@ -39,6 +40,18 @@ function theFrame(): HTMLElement {
 async function pagesChange(core: FakeCore, ...pages: LivePage[]): Promise<void> {
   core.live.hold(...pages);
   await emit(eventChannel, { type: "browser.pages_changed" });
+}
+
+/** The run stands at `step`, or with no step it came to its end. */
+async function runGoes(step: string | null): Promise<void> {
+  const now = step === null ? { state: "succeeded", progress: null } : { state: "running", progress: 0.3 };
+  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", ...now, progress_note: step, error_code: null });
+}
+
+async function runEnds(core: FakeCore, ...runs: FormRun[]): Promise<void> {
+  core.answers.set("apply.get", formOf(id, { runs }));
+  await pagesChange(core);
+  await runGoes(null);
 }
 
 function sent(core: FakeCore, action: string): unknown[] {
@@ -74,19 +87,101 @@ test("a view that opens before the form does shows the page as soon as there is 
   await waitFor(() => expect(core.live.shown()?.page).toBe(7));
 });
 
+test("the bar names the address and the pictures of the last second, and the strip counts the answers", async () => {
+  const { core } = await launch({ ...page, answers: null, frames_a_second: 0 });
+  expect(await screen.findByText("https://boards.tideline.example/jobs/7")).toBeTruthy();
+  expect(screen.getByText("Live, 0 frames a second")).toBeTruthy();
+  core.live.send(7, "the empty form");
+  await waitFor(() => expect(theFrame().getAttribute("aria-busy")).toBe("false"));
+  expect(screen.getByText("Opening the page")).toBeTruthy();
+  expect(screen.getByText("Opening the form.")).toBeTruthy();
+
+  await pagesChange(core, page);
+  expect(await screen.findByText("Watching")).toBeTruthy();
+  expect(screen.getByText("Live, 28 frames a second")).toBeTruthy();
+  expect(screen.getByText("Autopilot is typing.").parentElement?.textContent).toBe("Autopilot is typing. 19 answers in, 2 to go on this page.");
+  expect(await violations()).toEqual([]);
+
+  await pagesChange(core, { ...page, url: "http://boards.tideline.example/next", frames_a_second: 1, answers: { filled: 1, left: 1200 } });
+  expect((await screen.findByText("http://boards.tideline.example/next")).parentElement?.querySelector("svg")).toBeNull();
+  expect(screen.getByText("Live, 1 frame a second")).toBeTruthy();
+  expect(screen.getByText(/1 answer in, 1,200 to go on this page\./)).toBeTruthy();
+});
+
+test("a view with no page yet names the posting it opens", async () => {
+  await launch();
+  const address = await screen.findByText("https://tideline.example/jobs/7");
+  expect(address.parentElement?.querySelector("svg")).toBeTruthy();
+  expect(screen.getByText("Opening the page")).toBeTruthy();
+});
+
+test("Stop this application cancels the run, and the view then says that nothing went out", async () => {
+  const { core, user } = await launch(page);
+  core.refusals.set("operations.cancel", { code: "store_busy", detail: "" });
+  const stop = screen.getByRole("button", { name: "Stop this application" });
+  expect(stop.title).toBe("Close the form and leave it unsent");
+  await user.click(stop);
+  const failure = within(await screen.findByRole("alert"));
+  expect(failure.getByText("The app did not stop")).toBeTruthy();
+  expect(screen.getByText("Opening the page")).toBeTruthy();
+  core.refusals.clear();
+  core.answers.set("operations.cancel", {
+    id: "op-1", kind: "apply", state: "running", requested_by: "user", created_at: 1, started_at: 1, finished_at: null, progress: null, progress_note: null,
+    error_code: null, retried_as: null, application_id: id, contact_id: null, job_id: null,
+  });
+  await user.click(failure.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(sent(core, "operations.cancel")).toEqual([{ id: "op-1" }, { id: "op-1" }]));
+  await runEnds(core, { ...run, status: "cancelled", code: "cancelled" });
+  expect(await screen.findByText("Not sent. You stopped it.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("after the submit click the view promises no unsent form", async () => {
+  await launch(page);
+  await runGoes("filling");
+  expect(screen.getByRole("button", { name: "Stop this application" })).toBeTruthy();
+  await runGoes("sending");
+  expect(await screen.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
+});
+
 test("when the run ends, the view says how, and leads back to the application", async () => {
   const { core, user } = await launch(page);
   await waitFor(() => expect(core.live.shown()?.page).toBe(7));
-  const run: FormRun = { id: "run-1", status: "submitted", code: null, detail: "", final_url: "", evidence_from: "page", evidence: "Thank you.", folder: "/data/run-1", screenshots: 0, started_at: 1, submitted_at: 2 };
-  core.answers.set("apply.get", formOf(id, { refused: "already_sent", runs: [run] }));
-  await pagesChange(core);
-  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null });
-  expect(await within(theFrame()).findByText("Sent. The employer has it.")).toBeTruthy();
+  await runEnds(core, run);
+  expect(await screen.findByText("Sent. The employer has it.")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Live application" })).toBeTruthy();
+  expect(screen.getByText("Nothing is being filled right now.")).toBeTruthy();
+  expect(within(theFrame()).getByText("No form is open.")).toBeTruthy();
+  expect(screen.queryByText("Watching")).toBeNull();
+  expect(screen.queryByText(/frames a second/)).toBeNull();
   expect(theFrame().getAttribute("aria-busy")).toBe("false");
   expect(core.live.shown()).toBeUndefined();
   expect(await violations()).toEqual([]);
-  await user.click(screen.getByRole("button", { name: "Open it" }));
+  await user.click(screen.getByRole("button", { name: "Open the application" }));
   expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
+});
+
+test("a run that stopped before it opened a form leaves nothing to show, and the queue is 1 click away", async () => {
+  const { core, user } = await launch();
+  await runEnds(core);
+  expect(await screen.findByText("Nothing to show.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open the application" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Open the queue" }));
+  expect(await screen.findByRole("button", { name: /Backend Engineer/ })).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("while another form is open, the view of an ended run does not say that none is", async () => {
+  const { core } = await launch(page);
+  core.answers.set("apply.get", formOf(id, { runs: [{ ...run, status: "failed", code: "form_stuck" }] }));
+  await pagesChange(core, { ...page, id: 8, application_id: "another" });
+  await runGoes(null);
+  expect(await screen.findByText("Not sent. The app could not fill the form.")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Backend Engineer, Tideline" })).toBeTruthy();
+  expect(screen.queryByText("No form is open.")).toBeNull();
+  expect(screen.queryByText("Nothing is being filled right now.")).toBeNull();
 });
 
 test("a window that changes its size asks for pictures of the new size, and a hidden one asks for none", async () => {

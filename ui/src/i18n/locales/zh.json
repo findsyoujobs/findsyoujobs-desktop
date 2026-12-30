@@ -1062,7 +1062,23 @@
   "live": {
     "open": "打开实时画面",
     "page": "应用正在处理的页面",
-    "failed": "页面没有显示"
+    "failed": "页面没有显示",
+    "watching": "正在观看",
+    "opening": "正在打开页面",
+    "stop": "停止这份申请",
+    "stop_tip": "关闭申请表，不发送",
+    "frame": "实时，每秒 {{number}} 帧",
+    "frames": "实时，每秒 {{number}} 帧",
+    "typing": "自动投递正在输入。",
+    "answer": "已填 {{number}} 项，本页还剩 {{left}} 项。",
+    "answers": "已填 {{number}} 项，本页还剩 {{left}} 项。",
+    "form": "正在打开申请表。",
+    "title": "实时申请",
+    "idle": "现在没有在填写任何内容。",
+    "none": "没有打开的申请表。",
+    "queue": "打开队列",
+    "nothing": "没有可显示的内容。",
+    "application": "打开这份申请"
   },
   "mailbox": {
     "line": "你整个求职过程使用的唯一地址。",

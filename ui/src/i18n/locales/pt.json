@@ -1062,7 +1062,23 @@
   "live": {
     "open": "Abrir a visão ao vivo",
     "page": "A página em que o app trabalha",
-    "failed": "A página não apareceu"
+    "failed": "A página não apareceu",
+    "watching": "Você está vendo",
+    "opening": "Abrindo a página",
+    "stop": "Parar esta candidatura",
+    "stop_tip": "Fecha o formulário sem enviar",
+    "frame": "Ao vivo, {{number}} imagem por segundo",
+    "frames": "Ao vivo, {{number}} imagens por segundo",
+    "typing": "O piloto automático está digitando.",
+    "answer": "{{number}} resposta preenchida, faltam {{left}} nesta página.",
+    "answers": "{{number}} respostas preenchidas, faltam {{left}} nesta página.",
+    "form": "Abrindo o formulário.",
+    "title": "Candidatura ao vivo",
+    "idle": "Nada está sendo preenchido agora.",
+    "none": "Nenhum formulário está aberto.",
+    "queue": "Abrir a fila",
+    "nothing": "Nada para mostrar.",
+    "application": "Abrir a candidatura"
   },
   "mailbox": {
     "line": "O único endereço que toda a sua busca de emprego usa.",

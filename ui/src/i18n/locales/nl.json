@@ -1062,7 +1062,23 @@
   "live": {
     "open": "Live weergave openen",
     "page": "De pagina waar de app aan werkt",
-    "failed": "De pagina verscheen niet"
+    "failed": "De pagina verscheen niet",
+    "watching": "Je kijkt mee",
+    "opening": "De pagina gaat open",
+    "stop": "Deze sollicitatie stoppen",
+    "stop_tip": "Sluit het formulier zonder het te versturen",
+    "frame": "Live, {{number}} beeld per seconde",
+    "frames": "Live, {{number}} beelden per seconde",
+    "typing": "De automatische piloot typt.",
+    "answer": "{{number}} antwoord ingevuld, nog {{left}} op deze pagina.",
+    "answers": "{{number}} antwoorden ingevuld, nog {{left}} op deze pagina.",
+    "form": "Het formulier gaat open.",
+    "title": "Live sollicitatie",
+    "idle": "Er wordt nu niets ingevuld.",
+    "none": "Er is geen formulier open.",
+    "queue": "De wachtrij openen",
+    "nothing": "Niets te tonen.",
+    "application": "De sollicitatie openen"
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",

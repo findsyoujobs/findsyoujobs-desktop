@@ -1062,7 +1062,23 @@
   "live": {
     "open": "Live-Ansicht öffnen",
     "page": "Die Seite, an der die App arbeitet",
-    "failed": "Die Seite wurde nicht angezeigt"
+    "failed": "Die Seite wurde nicht angezeigt",
+    "watching": "Du siehst zu",
+    "opening": "Die Seite wird geöffnet",
+    "stop": "Diese Bewerbung anhalten",
+    "stop_tip": "Schließt das Formular, ohne es zu senden",
+    "frame": "Live, {{number}} Bild pro Sekunde",
+    "frames": "Live, {{number}} Bilder pro Sekunde",
+    "typing": "Der Autopilot tippt.",
+    "answer": "{{number}} Antwort ist drin, auf dieser Seite fehlen noch {{left}}.",
+    "answers": "{{number}} Antworten sind drin, auf dieser Seite fehlen noch {{left}}.",
+    "form": "Das Formular wird geöffnet.",
+    "title": "Live-Bewerbung",
+    "idle": "Gerade wird nichts ausgefüllt.",
+    "none": "Kein Formular ist offen.",
+    "queue": "Warteschlange öffnen",
+    "nothing": "Nichts zu sehen.",
+    "application": "Die Bewerbung öffnen"
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",
