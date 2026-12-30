@@ -259,7 +259,7 @@ Most J rows first run at host level in a pull request above, then through the wi
 | J9.33 | P9.9 | Step 11 |
 | J9.34 | P9.9 | P9.9 |
 | J9.35 | none | P9.5, on a signed-in screen on macOS and Windows, and on Linux under the rig's X display with its window manager |
-| J9.36 | P9.2 | Step 11, through the Applier on its fixture forms |
+| J9.36 | P9.2 | Step 11, through the Applier on real forms |
 
 ## The calls later steps may make
 
