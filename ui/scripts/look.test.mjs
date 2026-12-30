@@ -140,7 +140,7 @@ test("no component sets a font, a size, a line height, a letter spacing or a wei
   };
   const styles = /(?<![\w-])(?:(text|leading|tracking|font)-(\[[^\]]*\]|[\w.]*\w)|(?:fontSize|fontFamily|fontWeight|lineHeight|letterSpacing)\b)/g;
   const files = globSync("ui/src/**/*.{ts,tsx}", { cwd: root }).map((file) => file.replaceAll("\\", "/"));
-  const found = files.filter((file) => !/\.test\.|\/i18n\/|\/tests\//.test(file)).flatMap((file) => [...read(file).matchAll(styles)].map(([style, family, step]) => ({ file, style, isKnown: known[family]?.includes(step) ?? false })));
+  const found = files.filter((file) => ![".test.", "/i18n/", "/tests/"].some((part) => file.includes(part))).flatMap((file) => [...read(file).matchAll(styles)].map(([style, family, step]) => ({ file, style, isKnown: known[family]?.includes(step) ?? false })));
   expect(found.length).toBeGreaterThan(300);
   expect(found.filter(({ isKnown }) => !isKnown).map(({ file, style }) => `${file}: ${style}`)).toEqual([]);
 });
