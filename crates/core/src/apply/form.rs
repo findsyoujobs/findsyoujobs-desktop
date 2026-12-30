@@ -559,8 +559,14 @@ impl Sheet {
         self.tab.run(limit.plus(LONGEST_TYPING), wait).await
     }
 
-    /// Puts a file in the form and waits until the form shows it.
+    /// Puts a file in the form and waits until the form shows it. JazzHR, the system behind
+    /// applytojob.com, hides its file input until a press on "Attach resume".
     pub async fn upload(&self, node: &Node, file: &Path) -> Result<bool, BrowserError> {
+        let openers = call("openers()");
+        let openers = async |page: Page| page.survey::<()>(&openers).await;
+        if let Some((opener, ())) = self.act(openers).await?.first() {
+            self.click(opener).await?;
+        }
         let files = [file.to_path_buf()];
         match self.act(async |page| page.upload(node, &files).await).await {
             Err(BrowserError::Page(PageError::NodeGone { .. })) => {}

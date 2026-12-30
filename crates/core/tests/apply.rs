@@ -32,7 +32,8 @@ use tokio::select;
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 const NOW: i64 = 1_798_102_800_000;
-const POSTING: &str = "/inmobi/jobs/8410783";
+const INMOBI: &str = "/inmobi/jobs/8410783";
+const QUBE: &str = "/apply/N7n5aXXsLc/AI-Engineer-Digital-Transformation";
 const RESUME: &str = "\
 # Asha Verma
 
@@ -52,7 +53,7 @@ fn facts() -> Value {
         "last_name": "Verma",
         "preferred_name": "",
         "email": "asha@example.com",
-        "phone": "",
+        "phone": "+91 98765 43210",
         "street": "",
         "city": "",
         "region": "",
@@ -195,27 +196,33 @@ impl App {
     }
 }
 
-/// InMobi's form drew no resume after the app put it in, and its file input still held it.
-async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
+/// How a run ends on a recorded form, and how it says that the field `label` of the form is. Nothing but
+/// the page itself is ever asked of the employer.
+async fn end_on(path: &str, form: &'static str, label: &str) -> Outcome<([Value; 3], Value)> {
     let (app, employer) = (App::ready().await?, FakeLlm::start().await?);
     let page = [("Content-Type", "text/html; charset=utf-8")];
     employer.otherwise(move |_| Reply::new(200, &page).chunk(form));
-    let posting = format!("{}{POSTING}", employer.url());
-    let id = app.application(posting).await?;
+    let id = app.application(format!("{}{path}", employer.url())).await?;
     let form = app.applied(&id).await?;
 
     let asked = employer.requests().into_iter();
-    let asked = asked.filter(|one| one.path.starts_with(POSTING)).count();
+    let asked = asked.filter(|one| one.path.starts_with(path)).count();
     assert_eq!(asked, 1, "the app pressed Submit: {:#}", form["runs"][0]);
-    let run = &form["runs"][0];
-    let ended = [&run["status"], &run["code"], &run["detail"]];
-    assert_eq!(ended, ["failed", "field_not_filled", "Resume/CV"]);
     let answers = form["answers"].as_array().cloned().unwrap_or_default();
-    let resume = answers.iter().find(|one| one["label"] == "Resume/CV");
-    let resume = resume.ok_or("the record has no resume")?;
-    assert_eq!(resume["state"], "failed");
+    let field = answers.iter().find(|one| one["label"] == label);
+    let field = field.ok_or_else(|| format!("no {label} in {:#}", form["runs"][0]))?;
     app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    chrome_is_gone(app.folder.path()).await?;
+    let ended = ["status", "code", "detail"].map(|part| form["runs"][0][part].clone());
+    Ok((ended, field["state"].clone()))
+}
+
+/// InMobi's form drew no resume after the app put it in, and its file input still held it.
+async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
+    let (ended, resume) = end_on(INMOBI, form, "Resume/CV").await?;
+    assert_eq!(ended, ["failed", "field_not_filled", "Resume/CV"]);
+    assert_eq!(resume, "failed");
+    Ok(())
 }
 
 #[tokio::test]
@@ -228,4 +235,13 @@ async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
 async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
     let form = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
     never_goes_out_without_its_resume(form).await
+}
+
+/// Qube Cinema's form hides its file input until a press on "Attach resume".
+#[tokio::test]
+async fn r11_32_a_resume_goes_in_behind_the_button_that_hides_its_field() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-attach-resume.html");
+    let (ended, resume) = end_on(QUBE, form, "Resume").await?;
+    assert_eq!(resume, "filled", "the run ended with {ended:?}");
+    Ok(())
 }
