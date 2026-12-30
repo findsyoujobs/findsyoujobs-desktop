@@ -166,7 +166,7 @@
 .more-below {
   background:
     linear-gradient(var(--panel), var(--panel)) bottom / 100% 1px no-repeat local,
-    linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat scroll;
+    linear-gradient(var(--line), var(--line)) bottom / calc(100% - 20px) 1px no-repeat scroll;
 }
 
 @utility scroll-pane {
