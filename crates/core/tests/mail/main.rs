@@ -25,7 +25,7 @@ use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::FakeLlm;
 use findsyoujobs_fake_mail::{FakeMail, HOST};
-use findsyoujobs_mail::imap::Trust;
+use findsyoujobs_mail::trust::Trust;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, Store, StoreError, applications};

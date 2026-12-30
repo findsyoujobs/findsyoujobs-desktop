@@ -40,11 +40,7 @@ pub(crate) async fn run(run: OpCtx, input: Unsorted) -> Result<NoOutput, CoreErr
         return Ok(NoOutput {});
     };
     let mut mailbox = open(ctx, &sign_in(ctx, &account).await?).await?;
-    let is_same = answered(ctx, mailbox.examine(&row.folder)).await? == row.uid_validity;
-    let mail = match is_same {
-        true => answered(ctx, mailbox.mail(row.uid)).await?,
-        false => None,
-    };
+    let mail = answered(ctx, mailbox.mail(&row.folder, &row.server_id)).await?;
     close(ctx, mailbox).await;
     let Some(mail) = mail else {
         return Ok(NoOutput {});

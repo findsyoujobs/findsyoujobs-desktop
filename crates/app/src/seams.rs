@@ -11,7 +11,7 @@ use std::{error, fmt, fs, process, thread};
 use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Seam};
 use findsyoujobs_core::mail::Postbox;
-use findsyoujobs_mail::imap::Trust;
+use findsyoujobs_mail::trust::Trust;
 
 pub use findsyoujobs_core::seams::{CHROME, CLOCK, MAIL_AUTHORITY};
 
