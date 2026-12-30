@@ -1298,15 +1298,93 @@ async fn r6_26_a_call_that_still_runs_counts_as_much_as_the_dearest_call_of_the_
 }
 
 #[tokio::test]
+async fn r6_26_a_second_try_starts_only_if_the_longest_answer_still_fits() -> Outcome {
+    let app = App::dear(&["A 1"]).await?;
+    let list = app.list(json!({})).await?;
+    let named = cap(&list);
+    app.fake.script(ending("", "stop", 0.5 * named));
+    app.fake.otherwise(move |_| ending("", "stop", named));
+    app.run(json!({}), 1).await?;
+    app.ends_by_itself().await?;
+    let spent = app.spent().await?;
+    assert!(spent <= named, "${spent} of ${named}");
+    assert_eq!(app.job("A 1").await?["score_error"], "empty_reply");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_what_a_run_did_not_spend_is_not_for_the_next_run() -> Outcome {
+    let app = App::dear(&["A 1", "B 2", "C 3"]).await?;
+    app.fake.otherwise(|_| ending(&text_of(50), "stop", 0.001));
+    app.run(json!({}), 3).await?;
+    app.ends_by_itself().await?;
+    let before = app.spent().await?;
+    app.keep(&["D 4"]).await?;
+    let list = app.list(json!({})).await?;
+    let named = cap(&list);
+    app.fake.otherwise(move |_| ending("", "stop", 0.9 * named));
+    app.run(json!({}), 1).await?;
+    app.ends_by_itself().await?;
+    let spent = app.spent().await? - before;
+    assert!(spent <= named, "${spent} of ${named}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_the_reached_price_is_why_the_run_ended_and_no_job_without_a_call_gets_an_error()
+-> Outcome {
+    let app = App::dear(&["A 1", "B 2", "C 3"]).await?;
+    let list = app.list(json!({})).await?;
+    let each = list["price"]["each_usd"].as_f64().ok_or("no price")?;
+    app.fake
+        .otherwise(move |_| ending("I can't score this job.", "stop", 1.4 * each));
+    app.run(json!({}), 3).await?;
+    assert_eq!(
+        app.ends_by_itself().await?,
+        json!({ "scored": 0, "left": 3, "error": "price_reached" })
+    );
+    assert_eq!(app.asked().len(), 2);
+    assert_eq!(app.job("B 2").await?["score_error"], "score_unparseable");
+    assert_eq!(app.job("C 3").await?["score_error"], Value::Null);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_job_that_keeps_an_old_score_counts_as_left() -> Outcome {
+    let app = App::with(&["A 80"]).await?;
+    app.run(json!({}), 1).await?;
+    app.settled().await?;
+    app.seam.move_wall(DAY);
+    app.save(&format!("# Asha Verma\n\n- {}", "a".repeat(400)))
+        .await?;
+    app.fake.otherwise(|_| streamed("I can't score this job."));
+    app.run(json!({}), 1).await?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 0, "left": 1, "error": "score_unparseable" })
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn r6_26_a_press_makes_no_call_with_another_provider_or_model_than_the_bar_showed() -> Outcome
 {
-    for (what, other_provider) in [("another provider", true), ("another model", false)] {
+    for (what, other_provider, same_model) in [
+        ("another provider", true, false),
+        ("the same model at another provider", true, true),
+        ("another model", false, false),
+    ] {
         let app = App::with(&["A 1", "B 2"]).await?;
         let bar = app.list(json!({})).await?;
         let other = match other_provider {
             true => Some(app.moves_to_another_provider().await?),
             false => app.scores_with(DEAREST).await.map(|_| None)?,
         };
+        if same_model {
+            let model = &bar["price"]["model"];
+            let route = json!({ "kind": "score", "provider": "openai", "model": model });
+            app.call("llm.routes.set", route).await?;
+        }
         app.press(&names(&bar), &bar).await?;
         let ended = app.settled().await?["ended"].clone();
         let elsewhere = other.map_or(0, |other| other.requests().len());
@@ -1426,7 +1504,8 @@ async fn r6_26_the_price_covers_each_byte_of_the_longest_prompt_and_every_token_
         let texts = [0, 1].map(|at| body["messages"][at]["content"].as_str().map_or(0, str::len));
         let bytes = f64::from(u32::try_from(texts[0] + texts[1])?);
         let answer = body["max_tokens"].as_f64().ok_or("no limit")? * output;
-        let worst = (bytes * input + answer) / 1e6;
+        let around_the_messages = 64.0;
+        let worst = ((bytes + around_the_messages) * input + answer) / 1e6;
         let each = list["price"]["each_usd"].as_f64().ok_or("no price")?;
         assert!(each >= worst, "{what}: ${each} for ${worst}");
         assert!(
@@ -1450,6 +1529,19 @@ async fn r6_26_a_model_that_no_price_list_has_gets_1_paid_call_for_each_job() ->
     let ended = app.ends_by_itself().await?;
     assert_eq!((&ended["scored"], &ended["left"]), (&json!(0), &json!(3)));
     assert_eq!(app.asked().len(), 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_free_call_is_not_the_paid_call_of_its_job() -> Outcome {
+    let app = App::dear(&["A 1"]).await?;
+    app.scores_with("a-maker/a-model").await?;
+    app.fake.script(refused(500));
+    app.fake.otherwise(|_| ending(&text_of(50), "stop", 0.07));
+    app.run(json!({}), 1).await?;
+    assert_eq!(app.ends_by_itself().await?, Value::Null);
+    assert_eq!(app.job("A 1").await?["fit"]["score"], 50);
+    assert_eq!(app.asked().len(), 2);
     Ok(())
 }
 

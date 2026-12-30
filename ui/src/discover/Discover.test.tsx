@@ -1338,7 +1338,7 @@ test("the text and the price stay the same at the press, and the limit counts wh
   const before = await price();
   expect(before).toContain(over("$3.00", 6, 10));
   scoring(core, { run: going(0, 10) });
-  core.answers.set("jobs.list", list(rows));
+  core.answers.set("jobs.list", list(rows, { price: { ...key8, each_usd: 0.03 } }));
   await user.click(press("Score now"));
   await screen.findByText("Scoring, 0 of 10 jobs");
   expect(await price()).toBe(before);

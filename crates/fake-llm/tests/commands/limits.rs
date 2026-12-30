@@ -175,22 +175,28 @@ async fn r6_26_a_run_on_paid_extra_usage_makes_1_paid_call_at_most_for_each_job(
     app.folder.install(CLAUDE, &plays(call(&lines(&fails))))?;
     app.connect(CLAUDE).await?;
     score_many(&app).await?;
-    let mut ended = Value::Null;
-    for _ in 0..31 * 60 {
-        for _ in 0..200 {
+    let works = "SELECT count(*) FROM operations WHERE state = 'running' AND id NOT IN
+        (SELECT operation_id FROM llm_calls WHERE operation_id IS NOT NULL AND retry_at > ?1)";
+    let end = async {
+        loop {
             let status = app.call("scoring.status", json!({})).await?;
             if status["run"].is_null() {
-                ended = status["ended"].clone();
+                return Ok::<_, Box<dyn Error>>(status);
+            }
+            let now = app.ctx.clock.now();
+            let read = move |db: &Connection| Ok(db.query_row(works, [now], |row| row.get(0))?);
+            let working: i64 = app.ctx.store.read(read).await?;
+            if working == 0 {
+                app.seam.run(Duration::from_mins(1));
             }
             tokio::task::yield_now().await;
         }
-        if !ended.is_null() {
-            break;
-        }
-        app.seam.run(Duration::from_mins(1));
-    }
-    assert_eq!(ended["left"], MANY, "{} calls, {ended}", started(&app)?);
-    assert!(started(&app)? <= MANY, "{} calls", started(&app)?);
+    };
+    let status = soon(end).await??;
+    let calls = started(&app)?;
+    assert!(calls <= MANY, "{calls} calls, {status}");
+    let ended = json!({ "scored": 0, "left": MANY, "error": "price_reached" });
+    assert_eq!(status["ended"], ended, "{calls} calls");
     Ok(())
 }
 
