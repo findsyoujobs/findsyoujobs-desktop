@@ -231,7 +231,11 @@ pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
     (now.can_submit && !now.errors.is_empty()).then(|| Verdict::Wrong(now.errors.clone()))
 }
 
-fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> {
+fn ended(
+    verdict: Verdict,
+    url: String,
+    failed: Option<&BrowserError>,
+) -> Result<End, Vec<(FieldKey, String)>> {
     let end = |status, code: Option<ErrorCode>, detail: String, evidence: String| End {
         status,
         code: code.map(|code| code.to_string()),
@@ -254,7 +258,10 @@ fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> 
         Verdict::Unclear(words) => end(
             Status::Unconfirmed,
             Some(ErrorCode::SubmitUnconfirmed),
-            words,
+            match failed {
+                Some(error) => format!("{words}, and the click ended with {error}"),
+                None => words,
+            },
             nothing,
         ),
         Verdict::Wrong(fields) => return Err(fields),
@@ -390,16 +397,15 @@ async fn clicked(
             "the run was cancelled",
         ));
     }
-    match sheet.click(button).await {
+    let failed = match sheet.click(button).await {
         Err(error) if proves_no_press(&error) => {
             back().await?;
             return Ok(Clicked::Not(error));
         }
-        Err(error) => eprintln!("the submit click ended with {error}, so the app reads the page"),
-        Ok(_) => {}
-    }
+        clicked => clicked.err(),
+    };
     let (verdict, url) = settled(ctx, sheet, before, told).await;
-    match ended(verdict, url) {
+    match ended(verdict, url, failed.as_ref()) {
         Err(fields) => {
             back().await?;
             Ok(Clicked::Wrong(fields))
@@ -494,6 +500,18 @@ mod tests {
             );
             assert_eq!(judge(&before, &now), wanted, "{url} {line}");
         }
+    }
+
+    #[test]
+    fn r11_16_an_unclear_end_names_the_error_of_its_click() {
+        let detail = |failed: Option<&BrowserError>| {
+            let silence = Verdict::Unclear("the page said nothing in time".to_owned());
+            ended(silence, FORM.to_owned(), failed).map(|end| end.detail)
+        };
+        let missed = BrowserError::Page(PageError::ClickNotReceived);
+        let both = "the page said nothing in time, and the click ended with click_not_received";
+        assert_eq!(detail(Some(&missed)), Ok(both.to_owned()));
+        assert_eq!(detail(None), Ok("the page said nothing in time".to_owned()));
     }
 
     #[test]
