@@ -216,8 +216,10 @@ fn place_of(job: &Job, facts: &Facts, places: &Index) -> (Option<Located>, Sourc
         region: own(&facts.region),
         country,
     });
-    let posted = places.locate(&job.location_text);
-    match posted.filter(|posted| !home.as_ref().is_some_and(|home| posted.holds(home))) {
+    let text = &job.location_text;
+    let is_around = |home: &Located| places.names_only_around(text, home);
+    let posted = places.locate(text);
+    match posted.filter(|_| !home.as_ref().is_some_and(is_around)) {
         Some(posted) => (Some(posted), Source::Posting),
         None => (home, Source::Applicant),
     }

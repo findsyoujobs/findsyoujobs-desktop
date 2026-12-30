@@ -45,6 +45,7 @@ asha@example.com | +91 98765 43210 | Pune, India
 
 - Moved 40 services to Kafka with no lost message
 ";
+const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
 fn facts() -> Value {
@@ -239,14 +240,19 @@ async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
     never_goes_out_without_its_resume(form).await
 }
 
-/// Together AI's form asks for a city, and its posting names only `country`. What the app has for that
-/// field, the run, and what the app asks the candidate.
-async fn asked_for_a_city(country: &str) -> Outcome<(Value, Value, Vec<Value>)> {
+/// Together AI's form asks a candidate who lives in `home` for a city, and its posting names `place`. What
+/// the app has for that field, the run, and what the app asks the candidate.
+async fn asked_for_a_city(home: [&str; 3], place: &str) -> Outcome<(Value, Value, Vec<Value>)> {
     let form = include_str!("../../../fixtures/apply/greenhouse-asks-a-city.html");
     let (app, employer) = (App::ready().await?, FakeLlm::start().await?);
+    let mut facts = facts();
+    for (fact, value) in ["city", "region", "country"].iter().zip(home) {
+        facts[fact] = json!(value);
+    }
+    app.call("applicant.save", facts).await?;
     employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
     let posting = format!("{}/togetherai/jobs/5309323007", employer.url());
-    let id = app.application(posting, country).await?;
+    let id = app.application(posting, place).await?;
     let city = |form: &Value| {
         let answers = form["answers"].as_array().into_iter().flatten();
         let mut city = answers.filter(|one| one["label"] == "Location (City)");
@@ -265,17 +271,34 @@ async fn asked_for_a_city(country: &str) -> Outcome<(Value, Value, Vec<Value>)> 
 
 #[tokio::test]
 async fn r11_3_a_job_in_the_candidates_country_gets_the_candidates_city() -> Outcome {
-    let (city, ..) = asked_for_a_city("Remote - India").await?;
+    let (city, ..) = asked_for_a_city(PUNE_BY_THE_RESUME, "Remote - India").await?;
     assert_eq!([&city["answer"], &city["source"]], ["Pune", "applicant"]);
     Ok(())
 }
 
 #[tokio::test]
-async fn r11_3_a_job_in_another_country_asks_the_candidate_for_a_city() -> Outcome {
-    let (_, run, questions) = asked_for_a_city("United States").await?;
-    let ended = [&run["status"], &run["code"]];
-    assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
-    let city = json!("Location (City) (United States)");
-    assert!(questions.contains(&city), "{questions:?}");
+async fn r11_3_a_job_elsewhere_with_no_city_asks_the_candidate_for_one() -> Outcome {
+    for (place, asked) in [
+        ("United States", "Location (City) (United States)"),
+        (
+            "San Francisco Bay Area; New York Metropolitan Area",
+            "Location (City) (California, United States)",
+        ),
+    ] {
+        let (_, run, questions) = asked_for_a_city(PUNE_BY_THE_RESUME, place).await?;
+        let ended = [&run["status"], &run["code"]];
+        assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+        assert!(questions.contains(&json!(asked)), "{questions:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_3_a_posting_with_a_city_beats_the_candidates_own_city() -> Outcome {
+    let place =
+        "Remote-Friendly, United States; San Francisco, CA | New York City, NY | Washington, DC";
+    let (city, ..) = asked_for_a_city(["Austin", "Texas", "US"], place).await?;
+    let filled = [&city["answer"], &city["source"]];
+    assert_eq!(filled, ["San Francisco", "posting"]);
     Ok(())
 }

@@ -95,15 +95,6 @@ pub(crate) struct Located {
     pub country: &'static Country,
 }
 
-impl Located {
-    /// Whether it names no city, and `home` is in its country and its region.
-    pub(crate) fn holds(&self, home: &Self) -> bool {
-        self.city.is_none()
-            && self.country.code == home.country.code
-            && (self.region.is_none() || self.region == home.region)
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Spot {
     Country(u16),
@@ -615,7 +606,43 @@ impl Index {
         self.form_names.get(&city).copied().unwrap_or(own)
     }
 
+    /// The smallest region or country around an area, such as California for "Bay Area". An area of several
+    /// countries has none, and any other place is itself.
+    fn around(&self, spot: Spot) -> Option<Spot> {
+        let Spot::Area(at) = spot else {
+            return Some(spot);
+        };
+        let part = self.parts(at).next()?;
+        let division = match part {
+            Spot::City(at) => self.cities[at as usize].division,
+            _ => None,
+        };
+        let country = self.country_of(part).map(Spot::Country);
+        let around = [division.map(Spot::Division), country];
+        let mut around = around.into_iter().flatten();
+        around.find(|outer| self.holds(*outer, spot))
+    }
+
+    /// Where a place is in the index by its names. A city that is not there counts as its region, or else as its
+    /// country.
+    fn spot_of(&self, place: &Located) -> Option<Spot> {
+        let country = *self.by_id.get(&place.country.geonames_id)?;
+        let largest = |text: &str, is_kind: fn(&Spot) -> bool| {
+            let spots = self.meant(text).into_iter();
+            let spots = spots.filter(|spot| is_kind(spot) && self.holds(country, *spot));
+            spots.max_by_key(|spot| self.weight(*spot))
+        };
+        let region = place.region.as_deref();
+        let city = place.city.as_deref().and_then(|city| {
+            let city = region.map_or(city.to_owned(), |region| format!("{city}, {region}"));
+            largest(&city, |spot| matches!(spot, Spot::City(_)))
+        });
+        let region = region.map(|region| largest(region, |spot| matches!(spot, Spot::Division(_))));
+        city.or(region.flatten()).or(Some(country))
+    }
+
     fn located(&self, spot: Spot) -> Option<Located> {
+        let spot = self.around(spot)?;
         let division = match spot {
             Spot::Division(at) => Some(at),
             Spot::City(at) => self.cities[at as usize].division,
