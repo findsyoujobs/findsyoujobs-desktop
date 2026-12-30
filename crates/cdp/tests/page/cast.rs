@@ -29,7 +29,7 @@ async fn looks(page: &Page, jpeg: &[u8]) -> Result<Value, Failure> {
 async fn a_cast_shows_the_page_now_and_again_after_each_change_no_larger_than_the_view() -> Outcome
 {
     let rig = Rig::start().await?;
-    let page = rig.at("blur.html").await?;
+    let page = rig.blank().await?;
     let beside = rig.blank().await?;
     let mut cast = done(page.cast(600, 400)).await?;
     let first = done(cast.next()).await?;
@@ -56,7 +56,7 @@ async fn a_cast_shows_the_page_now_and_again_after_each_change_no_larger_than_th
 #[tokio::test]
 async fn a_second_cast_of_a_page_shows_it_too() -> Outcome {
     let rig = Rig::start().await?;
-    let page = rig.at("blur.html").await?;
+    let page = rig.blank().await?;
     for _ in 0..2 {
         let mut cast = done(page.cast(600, 400)).await?;
         assert!(done(cast.next()).await?.starts_with(b"\xff\xd8"));
@@ -68,7 +68,7 @@ async fn a_second_cast_of_a_page_shows_it_too() -> Outcome {
 #[tokio::test]
 async fn a_cast_ends_with_its_page() -> Outcome {
     let rig = Rig::start().await?;
-    let page = rig.at("blur.html").await?;
+    let page = rig.blank().await?;
     let mut cast = done(page.cast(600, 400)).await?;
     done(page.close()).await?;
     let ended = loop {
