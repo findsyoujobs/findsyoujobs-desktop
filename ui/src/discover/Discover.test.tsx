@@ -1234,6 +1234,18 @@ test("after 3 failed tries for each job the bar stays, and says what failed and 
   expect(buttons.map((button) => button.textContent)).toEqual(["Open AI models"]);
 });
 
+test("while a run goes on, the bar does not say which jobs failed 3 tries, and it says so again after the run", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { gave_up: 3, gave_up_by: "score_unparseable" }));
+  scoring(core, { run: going(1, 3) });
+  await launch(core);
+  expect(screen.getByText("Scoring, 1 of 3 jobs")).toBeTruthy();
+  expect(screen.queryByText(/^Jobs with no score after 3 tries/)).toBeNull();
+  scoring(core, {});
+  await moved("succeeded", "score");
+  expect(await screen.findByText(/^Jobs with no score after 3 tries: 3\./)).toBeTruthy();
+});
+
 test("the bar has 1 least height for each width of the window, so the rows below it stay", async () => {
   const core = full();
   core.answers.set("jobs.list", list(rows, { to_score: named(2) }));
