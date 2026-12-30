@@ -45,6 +45,8 @@ struct State {
     /// Gmail forgot what came before this place in the history.
     forgot: u64,
     codes: HashMap<String, (String, String)>,
+    /// The secret that the app must know.
+    secret: String,
     /// The tokens that count now.
     access: String,
     refresh: String,
@@ -82,7 +84,7 @@ impl State {
         }
         match asked.field("client_secret") {
             "" => return refused(400, "invalid_request", "client_secret is missing."),
-            SECRET => {}
+            secret if secret == self.secret => {}
             _ => {
                 let words = "The provided client secret is invalid.";
                 return refused(401, "invalid_client", words);
@@ -300,6 +302,7 @@ impl FakeGoogle {
         let state = Arc::new(Mutex::new(State {
             address: ADDRESS.to_owned(),
             scope: SCOPE.to_owned(),
+            secret: SECRET.to_owned(),
             ..State::default()
         }));
         let kept = Arc::clone(&state);
@@ -380,6 +383,11 @@ impl FakeGoogle {
     /// The scope that the candidate leaves checked.
     pub fn grants(&self, scope: &str) {
         scope.clone_into(&mut self.state().scope);
+    }
+
+    /// Refuses the app from now on, as Google does once its registration has another secret.
+    pub fn refuse_app(&self) {
+        "another-secret".clone_into(&mut self.state().secret);
     }
 
     /// Ends the sign-in, as Google does when the candidate takes the access back.

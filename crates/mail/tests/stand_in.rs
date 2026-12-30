@@ -4,8 +4,9 @@
 //! With `FINDSYOUJOBS_QA_GOOGLE` set to a file, it writes its certificate there and prints the 2
 //! addresses that the app takes from `FINDSYOUJOBS_GOOGLE` and `FINDSYOUJOBS_LINKS`. It then prints each
 //! link that the app opens, and follows each line of its input: `yes` and `no` answer Google's page for
-//! the user, `deliver <name>` puts the mail `fixtures/mail/<name>.eml` in the inbox, and `end` ends the
-//! sign-in as Google does when the user takes the access back. It shows no page.
+//! the user, `deliver <name>` puts the mail `fixtures/mail/<name>.eml` in the inbox, `end` ends the
+//! sign-in as Google does when the user takes the access back, and `refuse` makes Google refuse the app
+//! itself from then on. It shows no page.
 //!
 //! With the variable unset, it is the test of that.
 
@@ -94,7 +95,11 @@ async fn follow(google: &FakeGoogle, page: Option<&Url>, line: &str) -> Outcome<
             google.sign_out();
             Ok("the sign-in ended".to_owned())
         }
-        _ => Err("it is none of yes, no, deliver <name> and end".into()),
+        _ if line == "refuse" => {
+            google.refuse_app();
+            Ok("Google refuses the app".to_owned())
+        }
+        _ => Err("it is none of yes, no, deliver <name>, end and refuse".into()),
     }
 }
 
@@ -153,6 +158,10 @@ async fn a_yes_signs_the_app_in_and_a_no_does_not(
         assert!(yes.is_ok_and(|tokens| tokens.refresh.is_some()));
         let no = signs_in(&app, &trust, address, &tell, &mut said, "no").await?;
         assert!(matches!(no, Err(Failure::Denied)));
+        tell.send("refuse".to_owned())?;
+        assert!(said.recv().await.is_some());
+        let refused = signs_in(&app, &trust, address, &tell, &mut said, "yes").await?;
+        assert!(matches!(refused, Err(Failure::AppRefused(_))));
         drop(tell);
         Outcome::Ok(())
     };

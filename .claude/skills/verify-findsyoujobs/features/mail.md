@@ -83,6 +83,7 @@ FINDSYOUJOBS_MAIL_AUTHORITY="$box/authority" FINDSYOUJOBS_GOOGLE="<google>" FIND
 6. Run `echo end > "$box/say"`, which takes the access back at Google. Click "Check now", and wait for `alert`. It has `Google signed the app out` and `mail_refused`. Run `qa.py shot --run <run> google-4-ended`.
 7. Click "Sign in with Google", wait for the heading, and run `echo yes > "$box/say"`. Wait for `text "Working"`. The mail is still in the list.
 8. Click "Sign out". The 3 buttons are back. Click "Other mailbox" and fill "Email address" with `asha@gmail.com`. The form has "Sign in with Google" and "Use an app password instead", and no field for a password. Run `qa.py shot --run <run> google-5-route`.
+9. Run `echo refuse > "$box/say"`, which makes Google refuse the app itself. Click "Sign in with Google", wait for the heading, and run `echo yes > "$box/say"`. The alert has `The mail provider refused this copy of the app`, `invalid_client: The provided client secret is invalid.` and `mail_app_refused`. `$box/said` has the same sentence and the same words of Google. Run `qa.py shot --run <run> google-6-app-refused`.
 
 ## Gotchas
 
