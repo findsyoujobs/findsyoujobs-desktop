@@ -1,5 +1,4 @@
-use findsyoujobs_mail::imap::Mailbox;
-use findsyoujobs_mail::mailbox::{Holds, Listed};
+use findsyoujobs_mail::mailbox::{Holds, Listed, Mailbox};
 use findsyoujobs_mail::message::{Headers, Mail};
 use findsyoujobs_mail::place::{self, Tracked, is_from_employer};
 use findsyoujobs_mail::sort::{self, is_about_applying};
@@ -8,7 +7,7 @@ use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, StoreError, new_id};
 use serde_json::json;
 
-use super::{SORT, answered, close, open, sign_in, sort::can_ask};
+use super::{SORT, answered, close, open, sort::can_ask};
 use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -40,7 +39,7 @@ pub(crate) async fn run(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreErr
 }
 
 async fn check(ctx: &Ctx, account: &Account, reads: &Reads) -> Result<(), CoreError> {
-    let mut mailbox = open(ctx, &sign_in(ctx, account).await?).await?;
+    let mut mailbox = open(ctx, account).await?;
     let folders = match reads {
         Reads::Folder(name) => vec![name.clone()],
         Reads::All => every_folder(ctx, &mut mailbox).await?,
@@ -108,6 +107,8 @@ impl Reader<'_> {
                 return Ok(());
             }
             from = part.next;
+            let next = rows::next_part(ctx.clock.now(), part.rest);
+            ctx.clock.until(next).await;
         }
     }
 

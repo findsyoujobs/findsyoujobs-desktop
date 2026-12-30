@@ -819,6 +819,8 @@
     "mail_off": "A leitura de e-mails está desativada. Ative em Configurações, em Caixa de e-mail.",
     "no_mailbox": "Nenhuma caixa de e-mail está pronta. Conecte uma e escolha o que o app pode ler.",
     "mail_refused": "O servidor de e-mail recusou o endereço ou a senha de app.",
+    "mail_denied": "Você não permitiu que o app lesse seus e-mails, então nenhuma caixa de e-mail está conectada.",
+    "mail_unregistered": "Esta versão do app ainda não consegue entrar com este provedor. Escolha outra forma de conectar uma caixa de e-mail.",
     "mail_unreachable": "O app não conseguiu acessar o servidor de e-mail. Verifique o nome dele, a porta e sua rede.",
     "mail_unreadable": "O app não conseguiu ler o que o servidor de e-mail enviou.",
     "mail_timeout": "Nenhum e-mail com código ou link chegou a tempo.",

@@ -233,6 +233,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "mail.cancel_sign_in",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("mail.check_now", Cost::Free, Reversibility::Read, true),
             (
                 "mail.connect",
@@ -267,6 +273,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "mail.settings.set",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.sign_in",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
@@ -539,6 +551,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "address": "asha@example.com", "host": "localhost", "port": 1, "password": "a-password",
             }),
             "mail.seen" => json!({ "id": "application-1" }),
+            "mail.sign_in" => json!({ "provider": "microsoft", "goodbye": "Go back." }),
             "onboarding.complete" => json!({ "step": "language" }),
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
@@ -577,6 +590,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "mail.attach" => Some(ErrorCode::UnknownMail),
             "mail.check_now" | "mail.connect" => Some(ErrorCode::MailOff),
             "mail.folders" => Some(ErrorCode::NoMailbox),
+            "mail.sign_in" => Some(ErrorCode::MailUnregistered),
             _ => None,
         };
         if refused.is_some() {

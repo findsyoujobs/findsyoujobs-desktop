@@ -79,7 +79,7 @@ function ConnectForm({ shell: { t }, store, kept: { form, status } }: KeptProps)
       </Labelled>
       <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
         <Labelled words={t("mailbox.form.host")}>
-          <input name="host" required autoComplete="off" readOnly={saving} defaultValue={mailbox?.host} placeholder={exampleHost} dir="ltr" className={field} />
+          <input name="host" required autoComplete="off" readOnly={saving} defaultValue={mailbox?.host ?? undefined} placeholder={exampleHost} dir="ltr" className={field} />
         </Labelled>
         <Labelled words={t("mailbox.form.port")}>
           <input name="port" type="number" required min={1} max={65535} readOnly={saving} defaultValue={mailbox?.port ?? 993} dir="ltr" className={field} />
