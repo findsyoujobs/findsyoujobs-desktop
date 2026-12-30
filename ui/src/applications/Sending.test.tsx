@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Application, type ApplicationCard, type ApplicationForm, eventChannel, type Event, type FormQuestion, type FormRun } from "../api/types";
+import { type Application, type ApplicationCard, type ApplicationForm, type AskedQuestion, eventChannel, type Event, type FormRun } from "../api/types";
 import { violations } from "../tests/axe";
 import { formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -36,8 +36,12 @@ function run(more: Partial<FormRun> = {}): FormRun {
   };
 }
 
-function question(more: Partial<FormQuestion> = {}): FormQuestion {
-  return { key: "licence", label: "What is your driving licence number?", options: [], answer: null, application_id: id, ...more };
+function question(more: Partial<AskedQuestion> = {}): AskedQuestion {
+  return { key: "licence", label: "What is your driving licence number?", kind: "text", options: [], answer: null, refused: null, is_open: more.answer == null, ...more };
+}
+
+function waiting(...questions: AskedQuestion[]): Partial<ApplicationForm> {
+  return { runs: [run({ status: "waiting_for_user", code: "needs_answer", detail: "What is your driving licence number?", evidence: "" })], questions };
 }
 
 async function launch(form: Partial<ApplicationForm> = {}, core: FakeCore = fakeCore({ applications: [discovered()] })) {
@@ -156,30 +160,85 @@ test("Stop cancels the run", async () => {
   expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
-test("a question that only the user can answer shows under the form that asked it, and the answer is kept", async () => {
-  const core = fakeCore({ applications: [discovered()] });
-  core.applying.ask(
-    question(),
-    question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] }),
-    question({ key: "other", label: "Another form's question", application_id: null }),
-  );
-  const { user, form } = await launch(
-    { runs: [run({ status: "waiting_for_user", code: "needs_answer", detail: "What is your driving licence number?", evidence: "" })] },
-    core,
-  );
+test("the questions keep the order of the form, and after the last answer the user can send it", async () => {
+  const relative = question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] });
+  const { core, user, form } = await launch(waiting(question(), relative));
   expect(form.getByText("Not sent. The form asks something only you know.")).toBeTruthy();
-  const text = await form.findByRole("textbox", { name: "What is your driving licence number?" });
-  expect(form.queryByText("Another form's question")).toBeNull();
-  await user.type(text, "MH12 0001");
-  await user.click(form.getByRole("button", { name: "Save" }));
-  await user.selectOptions(form.getByRole("combobox", { name: "Do you have a relative here?" }), "No");
-  await waitFor(() =>
-    expect(sent(core, "applicant.answer")).toEqual([
-      { key: "licence", answer: "MH12 0001" },
-      { key: "relative", answer: "No" },
-    ]),
-  );
-  expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
+  const order = () => within(form.getByRole("list", { name: "What forms asked you" })).getAllByRole("listitem").map((item) => item.querySelector("p")?.textContent);
+  expect(order()).toEqual(["What is your driving licence number?", "Do you have a relative here?"]);
+  await user.type(form.getByRole("textbox"), "MH12");
+  core.answers.set("apply.get", formOf(id, waiting(question(), { ...relative, answer: "No", is_open: false })));
+  await user.selectOptions(form.getByRole("combobox"), "No");
+  await waitFor(() => expect(form.getByRole<HTMLSelectElement>("combobox").value).toBe("No"));
+  expect(order()).toEqual(["What is your driving licence number?", "Do you have a relative here?"]);
+  expect(form.queryByRole("button", { name: "Review and send" })).toBeNull();
+  await user.type(form.getByRole("textbox"), " 0001");
+  core.answers.set("apply.get", formOf(id, waiting(question({ answer: "MH12 0001" }), { ...relative, answer: "No", is_open: false })));
+  await user.click(form.getByRole("button", { name: "Save, What is your driving licence number?" }));
+  expect(await form.findByRole("button", { name: "Review and send" })).toBeTruthy();
+  expect(sent(core, "applicant.answer")).toEqual([
+    { key: "relative", answer: "No" },
+    { key: "licence", answer: "MH12 0001" },
+  ]);
+});
+
+test("an answer that the form refused stands on its question with the words of the form", async () => {
+  const refused = question({ refused: { answer: "none", error: "Enter it as MH12 0001." } });
+  const silent = question({ key: "kafka", label: "Kafka?", options: ["Yes", "No"], refused: { answer: "Almost", error: "" } });
+  const { form } = await launch(waiting(refused, silent));
+  const [first, second] = within(form.getByRole("list", { name: "What forms asked you" })).getAllByRole("listitem");
+  expect(first?.textContent).toContain("The form did not take it: none");
+  expect(first?.textContent).toContain("Enter it as MH12 0001.");
+  expect(second?.textContent).toContain("The form did not take it: Almost");
+  const text = form.getByRole<HTMLTextAreaElement>("textbox", { description: /The form did not take it: none/ });
+  expect(text.value).toBe("none");
+  expect(await violations()).toEqual([]);
+});
+
+test("an answer that the form refused stays in its field, and the form still waits for it", async () => {
+  const text = question({ answer: "MH12", is_open: true, refused: { answer: "MH12", error: "" } });
+  const list = question({ key: "shift", label: "Which shift?", options: ["Day", "Night"], answer: "Day", is_open: true, refused: { answer: "Day", error: "" } });
+  const { form } = await launch(waiting(text, list));
+  expect(form.queryByRole("button", { name: "Review and send" })).toBeNull();
+  expect(form.getByRole<HTMLTextAreaElement>("textbox", { description: "The form did not take it: MH12" }).value).toBe("MH12");
+  expect(form.getByRole<HTMLSelectElement>("combobox", { description: "The form did not take it: Day" }).value).toBe("Day");
+});
+
+test("2 questions with the same words and other lists each show their own list", async () => {
+  const day = question({ key: "1", label: "Which shift?", options: ["Day", "Night"] });
+  const { form } = await launch(waiting(day, { ...day, key: "2", options: ["Mornings"] }));
+  const lists = form.getAllByRole("combobox", { name: "Which shift?" }).map((list) => within(list).getAllByRole("option").map((option) => option.textContent));
+  expect(lists).toEqual([["Pick an answer", "Day", "Night"], ["Pick an answer", "Mornings"]]);
+});
+
+test("an answer that did not save says so and saves again", async () => {
+  const { core, user, form } = await launch(waiting(question()));
+  core.refusals.set("applicant.answer", { code: "internal", detail: "locked", actions: [] });
+  await user.type(form.getByRole("textbox"), "MH12 0001");
+  await user.click(form.getByRole("button", { name: "Save, What is your driving licence number?" }));
+  expect(await form.findByText("Your answer did not save")).toBeTruthy();
+  core.refusals.clear();
+  await user.click(form.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(form.queryByText("Your answer did not save")).toBeNull());
+  expect(sent(core, "applicant.answer")).toHaveLength(2);
+});
+
+test("the history holds each try with the reason and the page's words", async () => {
+  const made = discovered();
+  const tried = { kind: "form_tried", from_stage: null, to_stage: null, made_by: "app", mail: null } as const;
+  const history = [
+    { ...tried, at: 9, form: { status: "blocked", code: "email_code_needed", evidence: "Enter the code we sent" } },
+    { ...tried, at: 8, form: { status: "blocked", code: "captcha_shown", evidence: "" } },
+    ...made.history,
+  ] as const;
+  await launch({}, fakeCore({ applications: [{ ...made, history: [...history] }] }));
+  const rows = within(screen.getByRole("region", { name: "History" })).getAllByRole("listitem");
+  expect(rows).toHaveLength(3);
+  expect(rows[0]?.textContent).toContain("The app stopped here, because the page wants more.");
+  expect(rows[0]?.textContent).toContain("The page wants a code from your email.");
+  expect(rows[0]?.textContent).toContain("Enter the code we sent");
+  expect(rows[1]?.textContent).toContain("The page shows a puzzle");
+  expect(await violations()).toEqual([]);
 });
 
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {
@@ -221,9 +280,7 @@ test("a state that does not open says so and opens again on request", async () =
 });
 
 test("the form breaks no rule of accessibility", async () => {
-  const core = fakeCore({ applications: [discovered()] });
-  core.applying.ask(question(), question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] }));
-  const { form } = await launch({ runs: [run({ status: "waiting_for_user", code: "needs_answer", evidence: "" })] }, core);
+  const { form } = await launch(waiting(question(), question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] })));
   await form.findByRole("textbox");
   expect(await violations()).toEqual([]);
 });

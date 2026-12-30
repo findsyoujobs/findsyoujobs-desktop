@@ -1,8 +1,9 @@
 //! The `apply` operation, from a queued application to a settled one.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use findsyoujobs_docs::about;
+use findsyoujobs_store::applicant::Question;
 use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::{applicant, applications, documents, resume};
@@ -67,48 +68,32 @@ struct Found {
     /// The candidate's own resume, which the tailored one is a choice of.
     own: String,
     facts: Facts,
-    learned: Vec<(String, String)>,
+    learned: Vec<Question>,
     applied_to: Vec<String>,
 }
 
 pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
-    let started = Arc::new(OnceLock::new());
-    let (cancel, core) = (run.cancel.clone(), run.core.clone());
-    let ended = select! {
+    let cancel = run.cancel.clone();
+    select! {
         biased;
-        () = cancel.cancelled() => None,
-        ended = whole(run, input, &started) => Some(ended),
-    };
-    if let Some(ended) = ended {
-        return ended;
+        () = cancel.cancelled() => Err(CoreError::new(
+            ErrorCode::Cancelled,
+            "the run was cancelled",
+        )),
+        ended = whole(run, input) => ended,
     }
-    if let Some(id) = started.get().cloned() {
-        let now = core.clock.now();
-        core.store
-            .write(move |db| apply::cancelled(db, &id, now))
-            .await?;
-    }
-    Err(CoreError::new(
-        ErrorCode::Cancelled,
-        "the run was cancelled",
-    ))
 }
 
-async fn whole(
-    run: OpCtx,
-    input: ApplyTo,
-    started: &OnceLock<String>,
-) -> Result<NoOutput, CoreError> {
+async fn whole(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
     let id = input.application_id;
     run.progress(0.0, "resume");
     let found = found(&run, &id).await?;
     let ctx = run.core.clone();
-    let (application, operation, now) = (id.clone(), run.id.clone(), ctx.clock.now());
+    let (application, operation, now) = (id, run.id.clone(), ctx.clock.now());
     let (document, link) = (found.document_id.clone(), found.link.clone());
     let start = move |db: &_| apply::start(db, &application, &operation, &document, &link, now);
     let run_id = ctx.store.write(start).await?;
-    started.get_or_init(|| run_id.clone());
-    let end = match sent(run, &run_id, id, found).await {
+    let end = match sent(run, &run_id, found).await {
         Ok(end) => end,
         Err(stop) => {
             let end = End {
@@ -179,11 +164,9 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         ) else {
             return missing("its job, its resume or its link is gone");
         };
-        let questions = applicant::questions(db)?.into_iter();
-        let learned = questions.filter_map(|question| Some((question.key, question.answer?)));
         Ok(Ok((
             (job, document, own, link),
-            (learned.collect(), apply::applied_to(db, &id)?),
+            (applicant::questions(db)?, apply::applied_to(db, &id)?),
             applicant::facts(db)?,
         )))
     };
@@ -219,7 +202,7 @@ async fn place_of(job: &Job, facts: &Facts) -> Result<Option<Located>, CoreError
     }))
 }
 
-async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Result<End, Stop> {
+async fn sent(run: OpCtx, run_id: &str, found: Found) -> Result<End, Stop> {
     let ctx = run.core.clone();
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
@@ -233,7 +216,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         facts,
         about: person,
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
-        learned: found.learned.into_iter().collect(),
+        learned: found.learned,
         company: found.job.company.clone(),
         applied_to: found.applied_to,
         today: [1970, 1, 1],
@@ -265,8 +248,8 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
             found.job.description.trim()
         ),
     };
-    let ids = (run_id.to_owned(), application);
-    through(Filler::new(run, ids, folder, sheet, me, material)).await
+    let id = run_id.to_owned();
+    through(Filler::new(run, id, folder, sheet, me, material)).await
 }
 
 /// What stops the app on a page, whatever fields it has.
@@ -295,6 +278,7 @@ async fn to_the_form(mut sheet: Sheet) -> Result<Sheet, Stop> {
             spot.field.control == super::form::Control::File || label.has_any(&["email", "e mail"])
         });
         if !spots.is_empty() && asks_contact || spots.len() >= FEWEST_FIELDS {
+            stopped(&sheet).await?;
             return Ok(sheet);
         }
         let sights = sheet.sights().await?;
@@ -369,10 +353,10 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
                 continue;
             }
             idle += 1;
-            if idle == MOST_IDLE {
+            if idle > MOST_IDLE || idle == MOST_IDLE && errors.is_empty() {
                 return Err(stuck(&format!("\"{}\" opens no next page", button.text)));
             }
-            filler.put_right(errors);
+            filler.put_right(errors, idle == MOST_IDLE);
             continue;
         }
         let refused = sheet.refusals().await?;
@@ -386,7 +370,7 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
         }
         if !refused.is_empty() {
             clicks += 1;
-            filler.put_right(refused);
+            filler.put_right(refused, clicks == MOST_CLICKS);
             continue;
         }
         filler.picture().await?;
@@ -399,7 +383,7 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
             Clicked::Ended(end) => return Ok(end),
             Clicked::Wrong(fields) => {
                 clicks += 1;
-                filler.put_right(fields);
+                filler.put_right(fields, clicks == MOST_CLICKS);
             }
             Clicked::Not(error) => {
                 blocked += 1;

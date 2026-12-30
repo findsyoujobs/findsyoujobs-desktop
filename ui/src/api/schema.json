@@ -1,5 +1,21 @@
 {
   "$defs": {
+    "AnswerKind": {
+      "description": "How a field takes its answer. Each but the 2 choices is the type of an HTML input.",
+      "enum": [
+        "text",
+        "number",
+        "date",
+        "month",
+        "week",
+        "time",
+        "datetime-local",
+        "choice",
+        "choices"
+      ],
+      "title": "AnswerKind",
+      "type": "string"
+    },
     "AnswerQuestion": {
       "additionalProperties": false,
       "description": "The input of `applicant.answer`.",
@@ -112,7 +128,7 @@
           "description": "What the resume says. A form gets it where `facts` says nothing."
         },
         "questions": {
-          "description": "What forms asked that only the candidate can answer, the ones with no answer first.",
+          "description": "What forms asked that only the candidate can answer, those of the newest form first.",
           "items": {
             "$ref": "#/$defs/FormQuestion"
           },
@@ -282,6 +298,17 @@
           "minimum": -9007199254740991,
           "type": "integer"
         },
+        "form": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TriedForm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the try ended, of a `form_tried`."
+        },
         "from_stage": {
           "anyOf": [
             {
@@ -326,7 +353,8 @@
         "to_stage",
         "made_by",
         "at",
-        "mail"
+        "mail",
+        "form"
       ],
       "title": "ApplicationEvent",
       "type": "object"
@@ -351,6 +379,11 @@
         {
           "const": "resume_written",
           "description": "The app wrote a tailored resume.",
+          "type": "string"
+        },
+        {
+          "const": "form_tried",
+          "description": "A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.",
           "type": "string"
         }
       ],
@@ -380,6 +413,13 @@
           ],
           "description": "The operation that fills the form now."
         },
+        "questions": {
+          "description": "What the newest try asked the candidate, in the form's order.",
+          "items": {
+            "$ref": "#/$defs/AskedQuestion"
+          },
+          "type": "array"
+        },
         "refused": {
           "anyOf": [
             {
@@ -403,6 +443,7 @@
         "application_id",
         "going",
         "runs",
+        "questions",
         "answers",
         "refused"
       ],
@@ -631,6 +672,60 @@
         }
       ],
       "title": "ApplyStatus"
+    },
+    "AskedQuestion": {
+      "description": "1 question that a form waits for.",
+      "properties": {
+        "answer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is_open": {
+          "description": "Whether the form still waits for an answer that it did not refuse.",
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AnswerKind"
+        },
+        "label": {
+          "description": "The words of the form.",
+          "type": "string"
+        },
+        "options": {
+          "description": "The answers the form offers, or empty when it takes any of its kind.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RefusedAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The answer that the form did not take, or null when it had none."
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "kind",
+        "options",
+        "answer",
+        "refused",
+        "is_open"
+      ],
+      "title": "AskedQuestion",
+      "type": "object"
     },
     "At": {
       "additionalProperties": false,
@@ -1778,22 +1873,18 @@
             "null"
           ]
         },
-        "application_id": {
-          "description": "The application that waits for it.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "key": {
           "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AnswerKind"
         },
         "label": {
           "description": "The words of the form.",
           "type": "string"
         },
         "options": {
-          "description": "The answers the form offers, or empty when it takes any text.",
+          "description": "The answers the form offers, or empty when it takes any of its kind.",
           "items": {
             "type": "string"
           },
@@ -1803,9 +1894,9 @@
       "required": [
         "key",
         "label",
+        "kind",
         "options",
-        "answer",
-        "application_id"
+        "answer"
       ],
       "title": "FormQuestion",
       "type": "object"
@@ -4274,6 +4365,23 @@
       "title": "ReasonKind",
       "type": "string"
     },
+    "RefusedAnswer": {
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "error": {
+          "description": "The form's own words for it, or empty when it said nothing.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer",
+        "error"
+      ],
+      "title": "RefusedAnswer",
+      "type": "object"
+    },
     "RequestedBy": {
       "description": "Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.",
       "enum": [
@@ -5357,6 +5465,35 @@
         "waits_for"
       ],
       "title": "TitlesCall",
+      "type": "object"
+    },
+    "TriedForm": {
+      "description": "How 1 try to send a form ended.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "description": "The page's own words for it.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ApplyStatus"
+        }
+      },
+      "required": [
+        "status",
+        "code",
+        "evidence"
+      ],
+      "title": "TriedForm",
       "type": "object"
     },
     "Typed": {

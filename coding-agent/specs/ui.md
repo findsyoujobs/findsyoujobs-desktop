@@ -1357,7 +1357,15 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 
 ### 8.5 A question for the candidate
 
-**Built today.** The app ticks a required box, such as "I agree to the privacy policy" or "I certify that my answers are true". A box about the right to work, a visa or citizenship gets the answer that the candidate gave, or it is a question for the candidate. The words that the app knows are English only. A required list that asks for consent works the same. It has 1 answer, or a yes and its refusal, such as "I acknowledge" and "I do not acknowledge".
+**Built today.** The application asks its questions itself, because no chat of Casey's exists yet. The questions keep the order of the form through every answer. After the last answer, the candidate presses "Review and send" again. The run starts from the top of the form and not on the same page, because no page stays open while it waits.
+
+A question is its words, its kind of answer, its list of answers and its place among the same words in 1 form. The kinds are text, number, date, month, week, time, date with time, 1 choice and several choices. If 1 of these differs, it is another question with an answer of its own. The field in the app takes the same kind of answer. The second field of a form with the same words carries " (2)". The app never clears or changes an answer that the candidate gave.
+
+If the form refuses an answer, the question opens again with "The form did not take it", the refused answer and the form's own words.
+
+The app ticks a required box, such as "I agree to the privacy policy" or "I certify that my answers are true". A box about the right to work, a visa or citizenship gets the answer that the candidate gave, or it is a question for the candidate. The words that the app knows are English only. A required list that asks for consent works the same. It has 1 answer, or a yes and its refusal, such as "I acknowledge" and "I do not acknowledge".
+
+The app also asks when the form refused every answer of its own, so a refused field ends no application. A refused file still ends the run with "Not sent". The steps below are the boards'.
 
 1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row stays in Working with a badge, such as "CAPTCHA".
 2. The Casey bubble's badge counts 1 more unread chat, and that chat's face carries the rim dot ([section 4.8][s-casey]).

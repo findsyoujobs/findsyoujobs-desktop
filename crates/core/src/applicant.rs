@@ -3,6 +3,7 @@
 
 use findsyoujobs_docs::{About, about};
 use findsyoujobs_store::applicant::{self, Question};
+use findsyoujobs_store::apply::Kind;
 use findsyoujobs_store::{Connection, StoreError, resume};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -109,7 +110,7 @@ pub struct Applicant {
     pub facts: Facts,
     /// What the resume says. A form gets it where `facts` says nothing.
     pub from_resume: Facts,
-    /// What forms asked that only the candidate can answer, the ones with no answer first.
+    /// What forms asked that only the candidate can answer, those of the newest form first.
     pub questions: Vec<FormQuestion>,
 }
 
@@ -119,11 +120,10 @@ pub struct FormQuestion {
     pub key: String,
     /// The words of the form.
     pub label: String,
-    /// The answers the form offers, or empty when it takes any text.
+    pub kind: Kind,
+    /// The answers the form offers, or empty when it takes any of its kind.
     pub options: Vec<String>,
     pub answer: Option<String>,
-    /// The application that waits for it.
-    pub application_id: Option<String>,
 }
 
 /// The input of `applicant.answer`.
@@ -321,22 +321,19 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
     Ok(Applicant {
         facts: saved(facts)?,
         from_resume: about.map_or(Facts::default(), |about| Facts::of_resume(&about)),
-        questions: questions
-            .into_iter()
-            .map(FormQuestion::of)
-            .collect::<Result<_, _>>()?,
+        questions: questions.into_iter().map(FormQuestion::of).collect(),
     })
 }
 
 impl FormQuestion {
-    fn of(question: Question) -> Result<Self, CoreError> {
-        Ok(Self {
+    pub(crate) fn of(question: Question) -> Self {
+        Self {
             key: question.key,
-            label: question.label,
-            options: stored("options", question.options)?,
+            label: question.asking.label,
+            kind: question.asking.kind,
+            options: question.asking.options,
             answer: question.answer,
-            application_id: question.application_id,
-        })
+        }
     }
 }
 

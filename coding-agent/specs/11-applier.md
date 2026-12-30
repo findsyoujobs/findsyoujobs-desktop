@@ -215,6 +215,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 - **Settings, Applying**: 1 switch, "Apply on its own", with its consequence in 1 line ("Applications go out under your name, with no click, for every job at or above your minimum score"); minimum score; "Location on your documents" (shared with Documents, old app D70); the account ledger (tenant, email, status, created); and a link to Applicant details.
 - **Settings, Applicant details**: its own section, listed after Applying, because 26 answers in 2 tables don't fit a pane of switches (Decision, maintainer, 2026-12-14, the screen review). It holds the [R11.1][R11.1] facts, and the table of what each form asked, what the app answered and where that answer came from ([R11.5][R11.5], [R11.33][R11.33]).
 - **The card's apply segment and detail**: "Review and send", which names what goes out and to whom before the run starts ([`ui.md` section 8.3][ui-8.3]), the run's live state, "Watch" (opens the live view), the fields with their source and pass, the screenshots, the evidence, "I submitted it", Retry.
+- **Built today, answers.** `apply.get` answers with `questions`, what the newest run asked, in the form's order. Table `run_questions` (migration 0032) keeps which questions each run asked, so 1 question that 2 forms asked counts for both. Migration 0033 adds the refused answer and the form's words to it. In migration 0034 a question is its words, its kind of answer, its list of answers and its place among the same words in 1 form, and only the candidate changes its answer. `run_questions` says what each form still waits for: a question with no answer, or with the answer that this form refused. A required box is ticked, whether it asks for consent or certifies something ([R11.4][R11.4], [R11.44][R11.44]). A box about the right to work, a visa or citizenship gets the candidate's own answer, or it is a question. [`ui.md` section 8.5][ui-8.5] has the words.
 - **The runs panel** from the Applications header: today's counts (sent, need you, failed) and the run list grouped by those 3, each with its reason in plain words.
 - **Notifications**: a bell in the sidebar footer with the unread count; a panel listing rows by kind with their action.
 - **Casey's chat footer** states the "Apply on its own" setting ([`ui.md` section 2][ui-2]).
@@ -379,6 +380,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [x36]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
 [ui]: ui.md
 [ui-2]: ui.md#2-where-the-design-disagrees-with-the-values
+[ui-8.5]: ui.md#85-a-question-for-the-candidate
 [ui-8.3]: ui.md#83-apply-now
 [values]: ../VALUES.md
 [window]: ../../../finds-you-jobs/docs/internal/applier/window.md

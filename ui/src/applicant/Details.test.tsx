@@ -227,12 +227,36 @@ test("the kept answer typed again takes the place of a refused one", async () =>
 
 test("the questions of every form stand first, and an answer can change", async () => {
   const core = fakeCore();
-  core.applying.ask({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"], answer: "No", application_id: null });
+  core.applying.ask({ key: "relative", label: "Do you have a relative here?", kind: "choice", options: ["Yes", "No"], answer: "No" });
   const { user, details } = await launch(core);
   const pick = await details.findByRole<HTMLSelectElement>("combobox", { name: "Do you have a relative here?" });
   expect(pick.value).toBe("No");
   await user.selectOptions(pick, "Yes");
   await waitFor(() => expect(core.sent.at(-1)).toEqual({ name: "applicant.answer", input: { key: "relative", answer: "Yes" } }));
+});
+
+test("SRI-82: a text, a number and a date with the same words each take their own kind of answer", async () => {
+  const core = fakeCore();
+  const label = "Badge for the first morning";
+  const asked = (["text", "number", "date"] as const).map((kind) => ({ key: kind, label, kind, options: [], answer: null }));
+  core.applying.ask(...asked);
+  const { user, details } = await launch(core);
+  await details.findAllByLabelText(label);
+  const fields = details.getAllByLabelText<HTMLInputElement>(label);
+  expect(fields.map(({ type }) => type)).toEqual(["textarea", "number", "date"]);
+  for (const [at, says] of ["In 3 weeks", "21", "2027-02-01"].entries()) {
+    const field = details.getAllByLabelText(label)[at];
+    if (field === undefined) throw new Error(`no field ${at}`);
+    await user.type(field, says);
+    await user.click(details.getAllByRole("button", { name: `Save, ${label}` })[at] as HTMLElement);
+  }
+  const saved = core.sent.filter(({ name }) => name === "applicant.answer").map(({ input }) => input);
+  await waitFor(() => expect(core.sent.filter(({ name }) => name === "applicant.answer")).toHaveLength(3));
+  expect(saved).toEqual([
+    { key: "text", answer: "In 3 weeks" },
+    { key: "number", answer: "21" },
+    { key: "date", answer: "2027-02-01" },
+  ]);
 });
 
 test("the details break no rule of accessibility", async () => {

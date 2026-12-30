@@ -4,6 +4,7 @@ use findsyoujobs_sources::words::words;
 use findsyoujobs_store::applications::{
     self, Application as Row, Event, EventKind, Logged, Origin, Stage,
 };
+use findsyoujobs_store::apply::{self, Run, Status};
 use findsyoujobs_store::jobs::ManualJob;
 use findsyoujobs_store::mail::Kind;
 use findsyoujobs_store::ops::{RequestedBy, State};
@@ -16,6 +17,7 @@ use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::mail::{self, MailSignal};
+use crate::settings::known as known_name;
 
 /// The output of `applications.list`: every application, the one that changed its stage last first.
 #[derive(Serialize)]
@@ -130,6 +132,18 @@ pub struct ApplicationEvent {
     pub at: i64,
     /// The mail that made the app write it, or null.
     pub mail: Option<CausingMail>,
+    /// How the try ended, of a `form_tried`.
+    pub form: Option<TriedForm>,
+}
+
+/// How 1 try to send a form ended.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct TriedForm {
+    pub status: Status,
+    pub code: Option<ErrorCode>,
+    /// The page's own words for it.
+    pub evidence: String,
 }
 
 /// The mail behind a change.
@@ -219,41 +233,101 @@ impl From<Row> for ApplicationCard {
     }
 }
 
-/// The rows of an application, its history and its mails.
-pub(crate) type Found = (Row, Vec<Event>, Vec<MailSignal>);
-
-pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreError> {
-    let Some((row, history)) = applications::get(db, id)? else {
-        return Ok(None);
-    };
-    Ok(Some((row, history, mail::of(db, id)?)))
+/// The rows of an application, its history, its tries to send its form and its mails.
+pub(crate) struct Found {
+    row: Row,
+    events: Vec<Event>,
+    runs: Vec<Run>,
+    mails: Vec<MailSignal>,
 }
 
-impl From<Found> for Application {
-    fn from((mut row, history, mails): Found) -> Self {
+pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreError> {
+    let Some((row, events)) = applications::get(db, id)? else {
+        return Ok(None);
+    };
+    Ok(Some(Found {
+        row,
+        events,
+        runs: apply::of_application(db, id)?,
+        mails: mail::of(db, id)?,
+    }))
+}
+
+impl From<Event> for ApplicationEvent {
+    fn from(event: Event) -> Self {
         Self {
-            mails,
+            kind: event.kind,
+            from_stage: event.from_stage,
+            to_stage: event.to_stage,
+            made_by: event.made_by,
+            at: event.created_at,
+            mail: event.mail.map(|mail| CausingMail {
+                sender: mail.sender,
+                sender_name: mail.sender_name,
+                subject: mail.subject,
+                received_at: mail.received_at,
+            }),
+            form: None,
+        }
+    }
+}
+
+fn tried(run: Run) -> Result<Option<ApplicationEvent>, CoreError> {
+    let Some(at) = run.ended_at else {
+        return Ok(None);
+    };
+    let code = run.code.as_deref();
+    Ok(Some(ApplicationEvent {
+        kind: EventKind::FormTried,
+        from_stage: None,
+        to_stage: None,
+        made_by: RequestedBy::App,
+        at,
+        mail: None,
+        form: Some(TriedForm {
+            status: run.status,
+            code: code.map(|code| known_name("code", code)).transpose()?,
+            evidence: run.evidence,
+        }),
+    }))
+}
+
+/// The events and the tries together, the newest first. Each keeps its own order, whatever the clock
+/// did. A stage that a try changed stands above the try.
+fn history(events: Vec<Event>, runs: Vec<Run>) -> Result<Vec<ApplicationEvent>, CoreError> {
+    let tries: Vec<_> = runs
+        .into_iter()
+        .filter_map(|run| tried(run).transpose())
+        .collect::<Result<_, _>>()?;
+    let mut tries = tries.into_iter().peekable();
+    let mut history = Vec::new();
+    for event in events {
+        let is_change = event.kind == EventKind::StageChange;
+        let is_above = |one: &ApplicationEvent| {
+            one.at > event.created_at || (one.at == event.created_at && !is_change)
+        };
+        while let Some(one) = tries.next_if(is_above) {
+            history.push(one);
+        }
+        history.push(event.into());
+    }
+    history.extend(tries);
+    Ok(history)
+}
+
+impl TryFrom<Found> for Application {
+    type Error = CoreError;
+
+    fn try_from(found: Found) -> Result<Self, CoreError> {
+        let mut row = found.row;
+        Ok(Self {
+            mails: found.mails,
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
             card: row.into(),
-            history: history
-                .into_iter()
-                .map(|event| ApplicationEvent {
-                    kind: event.kind,
-                    from_stage: event.from_stage,
-                    to_stage: event.to_stage,
-                    made_by: event.made_by,
-                    at: event.created_at,
-                    mail: event.mail.map(|mail| CausingMail {
-                        sender: mail.sender,
-                        sender_name: mail.sender_name,
-                        subject: mail.subject,
-                        received_at: mail.received_at,
-                    }),
-                })
-                .collect(),
-        }
+            history: history(found.events, found.runs)?,
+        })
     }
 }
 
@@ -279,8 +353,8 @@ pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, 
         .write(move |db| applications::log(db, &logged, now)?.map_or(Ok(None), |id| find(db, &id)));
     added
         .await?
-        .map(Application::from)
-        .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, title))
+        .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, title))?
+        .try_into()
 }
 
 pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Application, CoreError> {
@@ -333,8 +407,8 @@ pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
 
 pub(crate) fn known(found: Option<Found>, id: String) -> Result<Application, CoreError> {
     found
-        .map(Application::from)
-        .ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))
+        .ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))?
+        .try_into()
 }
 
 fn logged(input: LogApplication, now: i64) -> Result<Logged, CoreError> {

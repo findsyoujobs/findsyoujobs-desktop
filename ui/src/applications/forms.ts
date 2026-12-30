@@ -1,6 +1,5 @@
 import { call } from "../api/client";
 import type { ApplicationForm } from "../api/types";
-import type { ApplicantStore } from "../applicant/store";
 
 type Act = "start" | "stop" | "settle";
 type Form = { phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; form: ApplicationForm };
@@ -15,10 +14,12 @@ export type SendingStore = {
   start: () => void;
   stop: (operation: string) => void;
   settle: (run: string, sent: boolean) => void;
+  /** Keeps the answer to a question of the form. */
+  answer: (key: string, words: string) => void;
 };
 
 /** Asks the core about 1 form, 1 question at a time, so that the last answer is the newest. */
-export function startSending(applicant: ApplicantStore): SendingStore {
+export function startSending(): SendingStore {
   const watchers = new Set<() => void>();
   let state: SendingState = { form: { phase: "loading" } };
   let turn = Promise.resolve();
@@ -42,7 +43,6 @@ export function startSending(applicant: ApplicantStore): SendingStore {
     try {
       const form = await call("apply.get", { id });
       showForm(id, { form: { phase: "shown", form } });
-      if (form.runs[0]?.status === "waiting_for_user") applicant.open();
     } catch (error: unknown) {
       reportError(error);
       showForm(id, { form: { phase: "unopened", error } });
@@ -92,5 +92,11 @@ export function startSending(applicant: ApplicantStore): SendingStore {
       });
     },
     settle: (run_id, sent) => act("settle", () => call("apply.settle", { run_id, sent })),
+    answer(key, words) {
+      act("settle", async (id) => {
+        await call("applicant.answer", { key, answer: words });
+        return call("apply.get", { id });
+      });
+    },
   };
 }

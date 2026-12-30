@@ -1,5 +1,4 @@
 import type { Application, ApplicationCard, ApplicationEvent, ApplicationStage, MailSignal, RequestedBy } from "../api/types";
-import type { ApplicantStore } from "../applicant/store";
 import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
@@ -178,9 +177,14 @@ function Mails({ shell, store, application: { card, mails } }: { shell: Ready; s
 }
 
 function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: ApplicationEvent }) {
-  const { kind, from_stage, to_stage, made_by, at, mail } = event;
+  const { kind, from_stage, to_stage, made_by, at, mail, form } = event;
   const { name, look } = mail ? byMail : makers[made_by];
-  const title = kind === "stage_change" ? t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) }) : t(`applications.history.${kind}`);
+  const reason = form?.code;
+  let title: string;
+  if (form !== null) title = t(`sending.status.${form.status}`);
+  else if (kind === "stage_change") title = t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) });
+  else if (kind !== "form_tried") title = t(`applications.history.${kind}`);
+  else throw new Error("the core sent a form_tried with no form");
   const isFree = name === "user" && kind !== "started" && kind !== "resume_written";
   return (
     <li className="flex gap-2.5 border-t border-line py-[9px]">
@@ -188,6 +192,12 @@ function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: Ap
       <div className="min-w-0 flex-1">
         <p className="text-[13px] leading-[1.4] font-semibold">{title}</p>
         {from_stage && <p className="mt-0.5 text-[12px] text-ink3">{t("applications.history.from", { stage: t(`applications.stage.${from_stage}`) })}</p>}
+        {reason && reason !== "cancelled" && reason !== "submit_unconfirmed" && <p className="mt-0.5 text-[12px] leading-[1.45] text-ink3">{t(`error.${reason}`)}</p>}
+        {form && form.evidence !== "" && (
+          <p dir="auto" className="mt-0.5 text-[12px] wrap-anywhere text-ink3">
+            {form.evidence}
+          </p>
+        )}
         {mail && (
           <p className="mt-0.5 text-[12px] wrap-anywhere text-ink3">
             {t("applications.mail.caused", { sender: mail.sender_name || mail.sender, date: shortDay(settings.language, mail.received_at), subject: mail.subject })}
@@ -224,7 +234,7 @@ function History({ shell, application: { card, history } }: { shell: Ready; appl
   );
 }
 
-export function Detail({ shell, store, models, applicant, opened, draft }: Props & { models: ModelsStore; applicant: ApplicantStore }) {
+export function Detail({ shell, store, models, opened, draft }: Props & { models: ModelsStore }) {
   const { t } = shell;
   const { detail, unsaved } = opened;
   const card = detail.phase === "found" ? detail.application.card : undefined;
@@ -249,7 +259,7 @@ export function Detail({ shell, store, models, applicant, opened, draft }: Props
             <Failure t={t} title={t("applications.detail.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(opened.id)} />
           )}
           {card?.origin === "discovered" && <ResumeRow shell={shell} card={card} open={(again) => store.tailored.open(card, again)} />}
-          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} models={models} applicant={applicant} card={card} url={detail.phase === "found" ? detail.application.url : null} again={() => store.tailored.open(card, true)} />}
+          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} models={models} card={card} url={detail.phase === "found" ? detail.application.url : null} again={() => store.tailored.open(card, true)} />}
           {detail.phase === "found" && <Mails shell={shell} store={store} application={detail.application} />}
           {detail.phase === "found" && <Notes shell={shell} store={store} draft={draft} application={detail.application} />}
         </div>

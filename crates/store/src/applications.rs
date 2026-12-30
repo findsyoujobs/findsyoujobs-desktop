@@ -163,6 +163,8 @@ pub enum EventKind {
     /// The app wrote a tailored resume.
     ResumeWritten,
     ResumeEdited,
+    /// A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.
+    FormTried,
 }
 
 impl fmt::Display for Stage {

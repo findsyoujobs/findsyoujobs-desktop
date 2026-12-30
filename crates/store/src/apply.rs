@@ -7,6 +7,7 @@ use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 
+use crate::applicant::{self, Question};
 use crate::applications::{Stage, change_stage};
 use crate::ops::{RequestedBy, named};
 use crate::{StoreError, new_id};
@@ -33,7 +34,7 @@ const NOT_SENT: &str = "UPDATE apply_runs SET status = 'filling', submitted_at =
     WHERE id = ?1 AND status = 'submitting'";
 const CANCELLED: &str =
     "UPDATE apply_runs SET status = 'cancelled', code = 'cancelled', ended_at = ?2
-    WHERE id = ?1 AND status = 'filling'";
+    WHERE operation_id = ?1 AND status = 'filling'";
 const PICTURED: &str = "UPDATE apply_runs SET screenshots = ?2 WHERE id = ?1";
 const END: &str = "UPDATE apply_runs SET code = :code, detail = :detail,
         status = CASE WHEN status = 'submitting' AND :status NOT IN
@@ -42,7 +43,8 @@ const END: &str = "UPDATE apply_runs SET code = :code, detail = :detail,
         final_url = :final_url, evidence_from = :evidence_from, evidence = :evidence,
         ended_at = :now
     WHERE id = :id AND ended_at IS NULL RETURNING application_id";
-const TELL: &str = "UPDATE apply_runs SET status = ?2, evidence_from = 'user', ended_at = ?3
+const TELL: &str = "UPDATE apply_runs SET status = ?2, code = NULL, detail = '',
+        evidence_from = 'user', ended_at = ?3
     WHERE id = ?1 AND status = 'unconfirmed' RETURNING application_id";
 const TELL_BY_MAIL: &str = "UPDATE apply_runs SET status = 'submitted', code = NULL, detail = '',
         evidence_from = 'mail', evidence = mail.subject, ended_at = ?2
@@ -71,6 +73,9 @@ const PLAN: &str = "INSERT INTO form_answers
         answer = excluded.answer, state = excluded.state";
 const ANSWERS: &str = "SELECT page, position, section, label, required, source, answer, state
     FROM form_answers WHERE run_id = ?1 ORDER BY page, position";
+const ASKS: &str = "INSERT INTO run_questions (run_id, key, position, refused, error)
+    VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING";
+const QUESTIONS: &str = "SELECT * FROM asks WHERE run_id = ?1 ORDER BY position";
 const COMPANIES: &str = "SELECT DISTINCT job.company FROM applications AS a
     JOIN jobs AS job ON job.id = a.job_id
     WHERE a.id <> ?1 AND a.applied_at IS NOT NULL";
@@ -92,6 +97,8 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TO_RESUME,
     PLAN,
     ANSWERS,
+    ASKS,
+    QUESTIONS,
     COMPANIES,
 ];
 
@@ -181,6 +188,26 @@ pub enum AnswerState {
     Failed,
 }
 
+/// How a field takes its answer. Each but the 2 choices is the type of an HTML input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "AnswerKind")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Kind {
+    Text,
+    Number,
+    Date,
+    Month,
+    Week,
+    Time,
+    DatetimeLocal,
+    Choice,
+    Choices,
+}
+
 macro_rules! stored_by_name {
     ($($name:ty),*) => {$(
         impl fmt::Display for $name {
@@ -197,7 +224,7 @@ macro_rules! stored_by_name {
     )*};
 }
 
-stored_by_name!(Status, EvidenceFrom, Source, AnswerState);
+stored_by_name!(Status, EvidenceFrom, Source, AnswerState, Kind);
 
 /// 1 try to fill and send the form of an application.
 #[derive(Clone, Debug)]
@@ -251,6 +278,23 @@ pub struct Answer {
     pub state: AnswerState,
 }
 
+/// An answer of the candidate that a form did not take.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refused {
+    pub answer: String,
+    /// The form's own words for it, or empty when it said nothing.
+    pub error: String,
+}
+
+/// 1 question that a run asked the candidate.
+#[derive(Clone, Debug)]
+pub struct Ask {
+    pub question: Question,
+    pub refused: Option<Refused>,
+    /// Whether the form still waits for its answer.
+    pub is_open: bool,
+}
+
 /// Starts a run and returns its id. A run that waited for a model provider starts again from the top,
 /// so the one it left open before the click ends here. The database refuses a second run beside one
 /// that is past the click.
@@ -281,10 +325,10 @@ pub fn not_sent(db: &Connection, id: &str) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Ends a run that the candidate stopped before the click. One past the click stays open, because the
-/// app still reads what became of it.
-pub fn cancelled(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
-    db.execute(CANCELLED, (id, now))?;
+/// Ends the run of an operation that the candidate stopped before the click. One past the click stays
+/// open, because the app still reads what became of it.
+pub fn cancelled(db: &Connection, operation_id: &str, now: i64) -> Result<(), StoreError> {
+    db.execute(CANCELLED, (operation_id, now))?;
     Ok(())
 }
 
@@ -438,6 +482,37 @@ pub fn answers(db: &Connection, run_id: &str) -> Result<Vec<Answer>, StoreError>
             source: row.get(5)?,
             answer: row.get(6)?,
             state: row.get(7)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Keeps which questions a run asked the candidate, in the form's order, each with the answer that
+/// the form refused. A form that asks 1 thing twice asks 1 question.
+pub fn asks(
+    db: &Connection,
+    run_id: &str,
+    questions: &[(String, Option<Refused>)],
+) -> Result<(), StoreError> {
+    let mut ask = db.prepare(ASKS)?;
+    for (position, (key, refused)) in (0_u32..).zip(questions) {
+        let answer = refused.as_ref().map(|refused| &refused.answer);
+        let error = refused.as_ref().map_or("", |refused| &refused.error);
+        ask.execute((run_id, key, position, answer, error))?;
+    }
+    Ok(())
+}
+
+/// What a run asked the candidate, in the form's order.
+pub fn questions(db: &Connection, run_id: &str) -> Result<Vec<Ask>, StoreError> {
+    let mut query = db.prepare(QUESTIONS)?;
+    let rows = query.query_map([run_id], |row| {
+        let error = row.get("error")?;
+        let answer: Option<String> = row.get("refused")?;
+        Ok(Ask {
+            question: applicant::question(row)?,
+            refused: answer.map(|answer| Refused { answer, error }),
+            is_open: row.get("is_open")?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
