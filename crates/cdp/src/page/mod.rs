@@ -1,6 +1,7 @@
 //! 1 tab, and what the app does in it: load, read, fill, press and print. Every act ends by reading
 //! its effect in the page, never by the reply to its command.
 
+mod cast;
 mod error;
 mod keys;
 mod read;
@@ -31,6 +32,7 @@ use crate::commands::target::{
 use crate::error::CdpError;
 use state::{Document, Listener, PageState};
 
+pub use cast::Cast;
 pub use error::PageError;
 pub use keys::{Key, Keystroke, Leave, TypingPlan};
 pub use read::{AxEntry, Paper, PdfOptions};
