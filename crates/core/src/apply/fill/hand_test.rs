@@ -112,3 +112,19 @@ fn r9_5_a_field_that_the_candidate_changed_is_theirs_and_a_half_typed_one_is_the
     }
     Ok(())
 }
+
+#[test]
+fn r11_32_a_file_that_the_page_lost_in_their_hands_is_still_the_apps() -> Outcome {
+    let resume = Fill::File("/runs/1/Asha Verma resume.pdf".into());
+    let filled = planned(Some(resume), AnswerState::Filled);
+    for (value, is_theirs) in [
+        ("Asha Verma resume.pdf", false),
+        ("", false),
+        ("my own.pdf", true),
+    ] {
+        let field = field("file", value, &json!([]))?;
+        let theirs = is_by_hand(Some(&filled), Some(&String::new()), &field);
+        assert_eq!(theirs, is_theirs, "{value}");
+    }
+    Ok(())
+}

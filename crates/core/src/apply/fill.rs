@@ -135,13 +135,14 @@ fn read(field: &Field) -> String {
     held(field).as_ref().map(said).unwrap_or_default()
 }
 
-/// Whether the candidate changed a field. A text that the app was still typing is the app's.
+/// Whether the candidate changed a field. A half-typed text or a lost file is still the app's.
 fn is_by_hand(planned: Option<&Planned>, first: Option<&String>, field: &Field) -> bool {
     let now = read(field);
     let is_new = first.map_or(!now.is_empty(), |first| *first != now);
     let filled = planned.and_then(|planned| Some((planned.fill.as_ref()?, planned.state)));
     filled.map_or(is_new, |(fill, state)| {
-        let is_filled = state == AnswerState::Filled;
+        let is_lost = field.control == Control::File && now.is_empty();
+        let is_filled = state == AnswerState::Filled && !is_lost;
         !holds(field, fill) && (is_filled || is_new && !said(fill).starts_with(&now))
     })
 }
