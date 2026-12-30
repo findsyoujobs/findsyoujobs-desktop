@@ -14,7 +14,6 @@
     "ready_skipped": "{{done}} of {{all}} ready, {{skipped}} skipped.",
     "saved": "Each finished step is saved",
     "continue": "Continue",
-    "find_jobs": "Find jobs",
     "continue_with": "Continue with {{name}}",
     "number": "Step {{number}} of {{all}}",
     "here": "You are here",
@@ -22,7 +21,8 @@
       "language": "Language and country",
       "model": "AI model",
       "resume": "Your resume",
-      "wanted": "What you want"
+      "wanted": "What you want",
+      "chrome": "Google Chrome"
     },
     "failed": "This step did not finish",
     "needs_country": "Pick your country to go on.",
@@ -37,7 +37,34 @@
     "save_or_leave": "Save keeps it, and so does opening another step.",
     "then_reads": "After the save, {{model}} reads your resume 1 time to suggest job titles.",
     "skipped_model": "Skipped · jobs get no score",
-    "wanted_line": "Titles, places, pay and job types"
+    "wanted_line": "Titles, places, pay and job types",
+    "titles_one": "{{number}} title",
+    "titles_other": "{{number}} titles",
+    "places_one": "{{number}} place",
+    "places_other": "{{number}} places",
+    "any_place": "any place",
+    "all_types": "all job types",
+    "chrome": {
+      "found": {
+        "macos": "Found on this Mac · version {{version}}",
+        "windows": "Found on this PC · version {{version}}",
+        "linux": "Found on this computer · version {{version}}"
+      },
+      "at_start": "found when the app started",
+      "profile": "Chrome runs in the background on a profile of its own. Your own windows, tabs and sign-ins stay as they are.",
+      "missing": {
+        "macos": "Google Chrome isn't on this Mac.",
+        "windows": "Google Chrome isn't on this PC.",
+        "linux": "Google Chrome isn't on this computer."
+      },
+      "install": "Install Chrome, and this step checks itself. Other browsers don't work yet.",
+      "download": "Download Chrome",
+      "check": "Check again",
+      "waits": "Applications start once Chrome is found.",
+      "without": "Continue without Chrome for now",
+      "failed": "Google Chrome did not start",
+      "reinstall": "Open Chrome once yourself. If it does not open either, install it again."
+    }
   },
   "discover": {
     "jobs": "Jobs found",

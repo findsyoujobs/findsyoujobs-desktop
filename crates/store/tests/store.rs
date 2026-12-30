@@ -1911,6 +1911,25 @@ async fn r4_21_suggested_titles_are_old_when_the_resume_changed_after_them() -> 
 }
 
 #[tokio::test]
+async fn r4_18_an_update_keeps_the_step_the_user_is_at_and_takes_the_steps_it_adds() -> Outcome {
+    for at in ["wanted", "done"] {
+        let folder = TempDir::new()?;
+        let old = Store::open_with(folder.path(), &MIGRATIONS[..30])?;
+        old.write(move |db| onboarding::set_step(db, at)).await?;
+        old.close()?;
+        let store = Store::open(folder.path())?;
+        assert_eq!(store.read(onboarding::step).await?, at);
+        for step in ["chrome", "mailbox", "linked_in", "autopilot", "done"] {
+            store
+                .write(move |db| onboarding::set_step(db, step))
+                .await?;
+            assert_eq!(store.read(onboarding::step).await?, step);
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn r4_18_onboarding_starts_at_the_language_and_keeps_the_step_across_a_restart() -> Outcome {
     let folder = TempDir::new()?;
     let store = Store::open(folder.path())?;

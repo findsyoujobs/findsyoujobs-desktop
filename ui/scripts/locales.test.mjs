@@ -29,6 +29,7 @@ const sameInEnglish = {
   "models.name.zai": codes,
   "models.name.zai-coding": codes,
   "models.work.chat": codes,
+  "onboarding.step.chrome": codes,
   "settings.general": ["es"],
   "settings.mailbox": ["nl"],
 };
@@ -48,6 +49,14 @@ function texts(code) {
   return new Map(flat(words(code)));
 }
 
+/** The keys of a language: those of English, and 1 for each other plural form that the language has of a counted word. */
+function keysOf(code) {
+  const forms = new Intl.PluralRules(code).resolvedOptions().pluralCategories;
+  const keys = [...texts("en").keys()];
+  const counted = keys.filter((key) => key.endsWith("_other")).map((key) => key.slice(0, -"other".length));
+  return [...new Set([...keys, ...counted.flatMap((word) => forms.map((form) => word + form))])].sort();
+}
+
 function placeholders(text) {
   return [...text.matchAll(/\{\{(.*?)\}\}/g)].map(([, name]) => name).sort();
 }
@@ -58,8 +67,8 @@ test("R1.5: there is 1 locale file for each language the core offers", () => {
 });
 
 describe.each(codes)("R1.5: %s.json", (code) => {
-  test("holds every key English holds, and no other", () => {
-    expect([...texts(code).keys()].sort()).toEqual([...texts("en").keys()].sort());
+  test("holds every key English holds, every plural form of its own, and no other", () => {
+    expect([...texts(code).keys()].sort()).toEqual(keysOf(code));
   });
 
   test("holds words for every key, with no space at either end", () => {
@@ -67,8 +76,12 @@ describe.each(codes)("R1.5: %s.json", (code) => {
   });
 
   test("keeps each sentence's placeholders", () => {
-    const found = [...texts(code)].map(([key, text]) => [key, placeholders(text)]);
-    expect(found.sort()).toEqual([...texts("en")].map(([key, text]) => [key, placeholders(text)]).sort());
+    const english = texts("en");
+    const wrong = [...texts(code)].filter(([key, text]) => {
+      const same = english.get(key) ?? english.get(key.replace(/_[a-z]+$/, "_other"));
+      return String(placeholders(text)) !== String(placeholders(same));
+    });
+    expect(wrong).toEqual([]);
   });
 
   test("holds words for every error code of the core", () => {
@@ -77,7 +90,7 @@ describe.each(codes)("R1.5: %s.json", (code) => {
 
   test("R1.20: names a Mac only for macOS", () => {
     const named = [...texts(code)].filter(([, text]) => /\bMac/.test(text)).map(([key]) => key);
-    expect(named.sort()).toEqual(["about.system.macos", "settings.computer.macos"]);
+    expect(named.sort()).toEqual(["about.system.macos", "onboarding.chrome.found.macos", "onboarding.chrome.missing.macos", "settings.computer.macos"]);
   });
 });
 
