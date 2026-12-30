@@ -134,6 +134,35 @@ test("a view with no page yet names the posting it opens", async () => {
   expect(screen.getByText("Opening the page")).toBeTruthy();
 });
 
+test("an application that waits behind another form says so, and nothing says that it opens", async () => {
+  const { core, user } = await launch({ ...page, application_id: "another" });
+  const change = { type: "operation.changed", id: "op-1", kind: "apply", progress: null, progress_note: null, error_code: null };
+  core.answers.set("apply.get", formOf(id, { going: { ...going, state: "queued" } }));
+  await emit(eventChannel, { ...change, state: "queued" });
+  expect(await screen.findByText("Queued")).toBeTruthy();
+  expect(screen.getByText("Queued for autopilot.").parentElement?.textContent).toBe("Queued for autopilot. Autopilot fills 1 form at a time.");
+  expect(screen.getByRole("heading", { name: "Backend Engineer, Tideline" })).toBeTruthy();
+  expect(screen.queryByText(/Opening/)).toBeNull();
+  expect(screen.queryByText(/frames a second/)).toBeNull();
+  expect(theFrame().getAttribute("aria-busy")).toBe("false");
+  expect(within(theFrame()).getByRole("button", { name: "Open the queue" })).toBeTruthy();
+  expect(await violations()).toEqual([]);
+
+  core.answers.set("apply.get", formOf(id, { going }));
+  await emit(eventChannel, { ...change, state: "running" });
+  expect(await screen.findByText("Opening the page")).toBeTruthy();
+  expect(screen.queryByText("Queued")).toBeNull();
+  expect(theFrame().getAttribute("aria-busy")).toBe("true");
+
+  await runGoes("filling");
+  expect(await screen.findByText("Nothing to show.")).toBeTruthy();
+  core.answers.set("apply.get", formOf(id, { going: { ...going, state: "queued" } }));
+  await emit(eventChannel, { ...change, state: "queued" });
+  expect(await screen.findByText("Queued for autopilot.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Stop this application" }));
+  await waitFor(() => expect(sent(core, "operations.cancel")).toEqual([{ id: "op-1" }]));
+});
+
 test("Stop this application cancels the run, and the view then says that nothing went out", async () => {
   const { core, user } = await launch(page);
   core.refusals.set("operations.cancel", { code: "store_busy", detail: "" });
@@ -179,9 +208,9 @@ test("when the run ends, the view says how, and leads back to the application", 
   expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
 });
 
-test("a form that just closed does not look like one that opens, while the app writes down how the run ended", async () => {
+test.each(["filling", "captcha", "sending"])("a form that just closed at the step %s does not look like one that opens, while the app writes down how the run ended", async (step) => {
   const { core } = await launch(page);
-  await runGoes("filling");
+  await runGoes(step);
   await waitFor(() => expect(core.live.shown()?.page).toBe(7));
   await pagesChange(core);
   expect(await screen.findByText("No form is open.")).toBeTruthy();

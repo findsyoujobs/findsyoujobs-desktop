@@ -1103,6 +1103,8 @@
     "answer": "{{number}} respuesta puesta, faltan {{left}} en esta página.",
     "answers": "{{number}} respuestas puestas, faltan {{left}} en esta página.",
     "form": "Abriendo el formulario.",
+    "queued": "En cola para el piloto automático.",
+    "turn": "El piloto automático rellena 1 formulario a la vez.",
     "take": "Tomar el control",
     "hand_back": "Devolver el control",
     "taken": "Tienes el control",

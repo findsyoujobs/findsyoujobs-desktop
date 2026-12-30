@@ -1101,6 +1101,8 @@
     "answer": "已填 {{number}} 项，本页还剩 {{left}} 项。",
     "answers": "已填 {{number}} 项，本页还剩 {{left}} 项。",
     "form": "正在打开申请表。",
+    "queued": "正在等待自动投递。",
+    "turn": "自动投递一次填写 1 份申请表。",
     "take": "接管",
     "hand_back": "交还",
     "taken": "由你控制",

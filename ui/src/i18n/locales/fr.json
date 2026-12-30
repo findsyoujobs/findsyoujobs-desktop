@@ -1103,6 +1103,8 @@
     "answer": "{{number}} réponse saisie, encore {{left}} sur cette page.",
     "answers": "{{number}} réponses saisies, encore {{left}} sur cette page.",
     "form": "Ouverture du formulaire.",
+    "queued": "En attente du pilote automatique.",
+    "turn": "Le pilote automatique remplit 1 formulaire à la fois.",
     "take": "Prendre la main",
     "hand_back": "Rendre la main",
     "taken": "Vous avez la main",

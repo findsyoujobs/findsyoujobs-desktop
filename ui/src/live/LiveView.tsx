@@ -122,9 +122,11 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
   const page = pages.find(({ application_id }) => application_id === opened?.id);
   const url = page?.url ?? (opened?.detail.phase === "found" ? opened.detail.application.url : null);
   const going = form.phase === "shown" ? form.form.going : undefined;
-  const isClosed = page === undefined && (step === "filling" || step === "sending");
+  const isQueued = going?.state === "queued";
+  const isClosed = page === undefined && !isQueued && ["filling", "captcha", "sending"].includes(step ?? "");
   const isOver = going === null || isClosed;
   const isIdle = isOver && pages.length === 0;
+  const isResting = isOver || isQueued;
   const isShown = page !== undefined && drawn === page.id;
   const isWatching = isShown && page.answers !== null;
   const isTaken = page?.is_taken === true;
@@ -134,11 +136,13 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
   let pill: { tone: keyof typeof tones; words: string } = { tone: "acc", words: t(isWatching ? "live.watching" : "live.opening") };
   if (isPuzzle) pill = { tone: "warn", words: t("live.asked") };
   if (isTaken) pill = { tone: "good", words: t("live.taken") };
+  if (isQueued) pill = { tone: "plain", words: t("applications.stage.queued") };
 
   function told(): Told {
     const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
     if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: leave } };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
+    if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
     if (isTaken) return { tone: "good", icon: "eye", title: t("live.taken_title"), line: t("live.taken_line"), act: hand };
     if (isPuzzle) return { tone: "warn", icon: "alert", title: t("live.captcha"), line: t("live.captcha_line"), act: hand };
     if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };
@@ -169,11 +173,11 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
         )}
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
-        {!isOver && url !== null && <Address url={url} says={isTaken ? t("live.by_hand") : t(frames === 1 ? "live.frame" : "live.frames", { number: count(settings.language, frames) })} />}
-        <section aria-label={t("live.page")} aria-busy={!isShown && !isOver && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isOver || isTaken || isPuzzle ? "shadow-flat" : "shadow-glow"}`}>
+        {!isResting && url !== null && <Address url={url} says={isTaken ? t("live.by_hand") : t(frames === 1 ? "live.frame" : "live.frames", { number: count(settings.language, frames) })} />}
+        <section aria-label={t("live.page")} aria-busy={!isShown && !isResting && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isResting || isTaken || isPuzzle ? "shadow-flat" : "shadow-glow"}`}>
           {page && <Picture key={page.id} t={t} store={store} page={page} />}
-          {!isShown && !isOver && <Skeleton />}
-          {isOver && (
+          {!isShown && !isResting && <Skeleton />}
+          {isResting && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
               <Casey width={96} isCalm />
               {isIdle && <p className="text-[15px] font-bold">{t("live.none")}</p>}

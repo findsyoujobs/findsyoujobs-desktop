@@ -1101,6 +1101,8 @@
     "answer": "{{number}} antwoord ingevuld, nog {{left}} op deze pagina.",
     "answers": "{{number}} antwoorden ingevuld, nog {{left}} op deze pagina.",
     "form": "Het formulier gaat open.",
+    "queued": "In de wachtrij voor de automatische piloot.",
+    "turn": "De automatische piloot vult 1 formulier tegelijk in.",
     "take": "Overnemen",
     "hand_back": "Teruggeven",
     "taken": "Jij hebt de besturing",

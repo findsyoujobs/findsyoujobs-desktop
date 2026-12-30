@@ -1105,6 +1105,8 @@
     "answer": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
     "answers": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
     "form": "Otwieranie formularza.",
+    "queued": "W kolejce do autopilota.",
+    "turn": "Autopilot wypełnia 1 formularz naraz.",
     "take": "Przejmij stronę",
     "hand_back": "Oddaj stronę",
     "taken": "Ty sterujesz",
