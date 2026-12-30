@@ -275,6 +275,30 @@
           "I Acknowledge",
           "I Do Not Acknowledge"
         ]
+      },
+      {
+        "field": {
+          "about": "I have read and understand the Convera Privacy Notice* Select... I have read and understand the Convera Privacy Notice",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "I have read and understand the Convera Privacy Notice",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes"
+        ]
       }
     ]
   },
@@ -366,6 +390,30 @@
           "Yes",
           "No"
         ]
+      },
+      {
+        "field": {
+          "about": "Please confirm that you have read and agree to Canonical's Recruitment Privacy Notice and Privacy Policy.* Select... Recruitment Privacy Notice Privacy Policy",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Please confirm that you have read and agree to Canonical's Recruitment Privacy Notice and Privacy Policy.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Acknowledge/Confirm"
+        ]
       }
     ]
   },
@@ -426,6 +474,99 @@
     ]
   },
   {
+    "source": "https://job-boards.greenhouse.io/capco/jobs/8401798",
+    "company": "Capco",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "What is your official Notice Period?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "What is your official Notice Period?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "60 Days - 90 Days - Non Negotiable",
+          "45 Days - Non Negotiable",
+          "≤30 Days - Non Negotiable",
+          "60 Days - 90 Days - Negotiable",
+          "45 Days - Negotiable",
+          "≤30 Days - Negotiable",
+          "Currently not working",
+          "Currently serving NP"
+        ]
+      },
+      {
+        "field": {
+          "about": "Capco Job Candidate Privacy Notice Acknowledgement* Select... Capco Job Candidate Privacy Notice Acknowledgement I acknowledge that the information I provide will be processed and used for the purposes described in Capco’s Job Candidate Privacy Notice.",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Capco Job Candidate Privacy Notice Acknowledgement",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Acknowledge"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/yipitdata/jobs/8237621",
+    "company": "YipitData",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "When is the earliest you can start this position? If you do not have a date in mind, please share with us what kind of notice you would need to give your current employer. (Note: your desired start date will NOT affect your candidacy).*",
+          "choices": [],
+          "control": "text",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "When is the earliest you can start this position? If you do not have a date in mind, please share with us what kind of notice you would need to give your current employer. (Note: your desired start date will NOT affect your candidacy).",
+          "limit": 255,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
     "source": "https://jobs.smartrecruiters.com/NielsenIQ/744000157961499",
     "company": "NielsenIQ",
     "read": "2026-11-20",
@@ -452,6 +593,118 @@
           "twins": 0
         },
         "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://pwc.wd3.myworkdayjobs.com/en-US/Global_Experienced_Careers/job/Kolkata-AC---Bangalore---RMZ-Hebbal/Managed-Services---AI-Solution-Developer_762478WD-2",
+    "company": "PwC",
+    "read": "2026-11-21",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "How much notice must you provide your current employer before leaving (if applic",
+          "within": "",
+          "label": "How much notice must you provide your current employer before leaving (if applicable)?*",
+          "control": "long_text",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/onetrust/jobs/8327115",
+    "company": "OneTrust",
+    "read": "2026-11-22",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "Phone",
+          "within": "",
+          "label": "Data Protection Notice *",
+          "control": "combobox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.ashbyhq.com/opengov/d9dc621c-2ae9-4d7c-9479-920f47d10a67",
+    "company": "OpenGov",
+    "read": "2026-11-05",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "",
+          "within": "",
+          "label": "Notice period in days:",
+          "control": "radio",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [
+            {
+              "label": "15 days or less",
+              "on": false
+            },
+            {
+              "label": "30 days",
+              "on": false
+            },
+            {
+              "label": "60 days",
+              "on": false
+            },
+            {
+              "label": "90 days",
+              "on": false
+            }
+          ],
+          "twins": 0
+        },
+        "options": [
+          "15 days or less",
+          "30 days",
+          "60 days",
+          "90 days"
+        ]
       }
     ]
   }

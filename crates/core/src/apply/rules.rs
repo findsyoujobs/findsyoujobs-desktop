@@ -515,7 +515,7 @@ impl Me {
         if label.has_any(&PAY) {
             return self.pay(field, label, options);
         }
-        if label.has_any(&["notice period", "notice", "days notice"]) {
+        if asks_notice_period(label) {
             return Some(match self.days_left() {
                 None => missing(field),
                 Some(days) => self.notice(field, options, days),
@@ -1183,6 +1183,21 @@ fn asks_permit(label: &Said) -> bool {
         || label.has_any(&RIGHT)
         || is_able(label)
         || label.has_any(&STATUS) && !label.has_any(SKILL)
+}
+
+/// Whether a question asks how long the candidate's notice is. A privacy notice is none.
+fn asks_notice_period(label: &Said) -> bool {
+    label.is("notice")
+        || label.has("notice") && label.has("current employer")
+        || label.has_any(&[
+            "notice period",
+            "notice periods",
+            "days notice",
+            "weeks notice",
+            "month s notice",
+            "months notice",
+            "serving notice",
+        ])
 }
 
 fn missing(field: &Field) -> Decision {

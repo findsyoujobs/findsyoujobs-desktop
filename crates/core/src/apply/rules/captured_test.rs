@@ -42,6 +42,10 @@ fn each_gets(questions: &[(&str, &str, &str)]) -> Outcome {
         let (form, read) = reads.next().ok_or(format!("{source} asks no {starts}"))?;
         let me = Me {
             company: form.company.clone(),
+            facts: Facts {
+                notice: Some(Notice::Working { days: Some(30) }),
+                ..Facts::default()
+            },
             ..me(None, "IN")
         };
         let options: Vec<&str> = read.options.iter().map(String::as_str).collect();
@@ -129,5 +133,39 @@ fn a_required_list_that_asks_for_consent_gets_it() -> Outcome {
             "Are you currently subject to any non-compete",
             "asks the candidate",
         ),
+    ])
+}
+
+#[test]
+fn only_a_question_about_a_notice_period_gets_the_days_of_notice() -> Outcome {
+    each_gets(&[
+        ("onetrust", "Data Protection Notice", "asks a model"),
+        (
+            "convera",
+            "I have read and understand the Convera Privacy Notice",
+            "picks Yes",
+        ),
+        (
+            "canonical",
+            "Please confirm that you have read",
+            "picks Acknowledge/Confirm",
+        ),
+        (
+            "capco",
+            "Capco Job Candidate Privacy Notice",
+            "picks Acknowledge",
+        ),
+        (
+            "capco",
+            "What is your official Notice Period",
+            "picks ≤30 Days - Non Negotiable",
+        ),
+        ("pwc", "How much notice must you provide", "writes 30 days"),
+        (
+            "yipitdata",
+            "When is the earliest you can start",
+            "writes 30 days",
+        ),
+        ("opengov", "Notice period in days", "picks 30 days"),
     ])
 }
