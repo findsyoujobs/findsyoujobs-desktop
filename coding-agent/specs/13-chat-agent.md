@@ -31,7 +31,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | # | Requirement | Label, source |
 |---|---|---|
 | <a id="r13-1"></a>R13.1 | Casey's tools are the dispatcher's actions, each with the description, schemas, cost class and reversibility it already declares (step 1 [R1.3][R1.3]); nothing else | Requirement, [design section 13.1][chatagent-1] |
-| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
+| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions. Also excluded, from the build: the mailbox's connect, sign-in, on and off, what a screen reports about itself (`app.ready`, `mail.seen`, `onboarding.complete`, `browser.show`, `browser.hide`), and `chats.*` ([section 5.3](#53-actions)). Casey can't turn "Submit on autopilot" on or off with `settings.update`, because Casey would then lift its own limit | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
 | <a id="r13-3"></a>R13.3 | The model replies with 1 JSON object per turn step: a message, or a message and 1 tool call. Every engine (HTTP and CLI) runs it through `llm::complete` | Requirement, old app D89 |
 | <a id="r13-4"></a>R13.4 | A turn makes at most 8 tool calls; the prompt carries the last 40 messages and at most 6,000 characters of each tool result | Requirement, old app `agent.py` |
 | <a id="r13-5"></a>R13.5 | Before a plan that spends (any cost class but Free), Casey shows the plan card with each step and its cost. The plan then runs at once and the card reports each step as it finishes: there is no Start button (maintainer, 2026-12-14, the screen review) | Requirement, [design section 13.1][chatagent-4], [`ui.md` section 4.8][ui-4.8] |
@@ -57,12 +57,18 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 
 1. Build the prompt: the system text (carried per [Q-PROMPTS][q-prompts], with the interview rule and the cost rule), the tool list (each tool's name, description, input schema, cost class), the last 40 messages, the user's message.
 2. Call `llm::complete` with kind `chat`. Parse 1 JSON object. A reply that isn't 1 valid object gets 1 retry naming the error, then the turn ends with `agent_unparseable`.
-3. A call goes through `dispatch(ctx, Caller::Agent, tool, args)`. The result, or the coded error, goes back into the next prompt, cut to 6,000 characters.
+3. A call goes through `dispatch::call` with a `Ctx` whose caller is `Caller::Agent(Turn { operation_id, level })`. The result, or the coded error, goes back into the next prompt, cut to 6,000 characters.
 4. Stop at a reply with no call, at 8 calls, or on cancel.
 
 The whole turn is 1 operation of kind `chat` (lane `ai_requests`); each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn.
 
 ### 5.2 Migration 0011
+
+Migration 0034 adds the switch "Submit on autopilot" to `settings`, on by default, because this step is the first to read it ([R13.6][R13.6]):
+
+```sql
+ALTER TABLE settings ADD COLUMN autopilot_apply INTEGER NOT NULL DEFAULT 1 CHECK (autopilot_apply IN (0, 1));
+```
 
 Step 3's migration creates `chats` and `chat_messages` as written below, plus `operation_id` on `chat_messages` ([spec 02 section 5.10][s02-chats]), so migration 0011 creates only `nudges`.
 

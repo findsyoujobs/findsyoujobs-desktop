@@ -7,7 +7,8 @@ use common::{context, start};
 
 use findsyoujobs_core::app::NoInput;
 use findsyoujobs_core::dispatch::{
-    ACTIONS, ActionSpec, Cost, Ctx, Dispatcher, NoAutonomyRule, Reversibility, json_call, schema,
+    ACTIONS, ActionSpec, Agent, Cost, Ctx, Dispatcher, NoAutonomyRule, Reversibility, json_call,
+    schema,
 };
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use schemars::JsonSchema;
@@ -59,6 +60,7 @@ const ECHO: ActionSpec = ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<Echo>,
     output_schema: schema::<Echoed>,
     call: |ctx, input| json_call(ctx, input, echo),
@@ -70,6 +72,7 @@ const HUGE: ActionSpec = ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<NoInput>,
     output_schema: schema::<u128>,
     call: |ctx, input| json_call(ctx, input, huge),
@@ -81,6 +84,7 @@ const SEND: ActionSpec = ActionSpec {
     cost: Cost::Application,
     reversibility: Reversibility::Irreversible,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<Echo>,
     output_schema: schema::<Echoed>,
     call: |ctx, input| json_call(ctx, input, echo),
@@ -92,6 +96,7 @@ const BREAKS: ActionSpec = ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<NoInput>,
     output_schema: schema::<bool>,
     call: |ctx, input| json_call(ctx, input, breaks),
@@ -103,6 +108,7 @@ const BREAKS_WITH: ActionSpec = ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<Echo>,
     output_schema: schema::<bool>,
     call: |ctx, input| json_call(ctx, input, breaks_with),
@@ -114,6 +120,7 @@ const BREAKS_ODDLY: ActionSpec = ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<NoInput>,
     output_schema: schema::<bool>,
     call: |ctx, input| json_call(ctx, input, breaks_oddly),
@@ -129,6 +136,7 @@ const BREAKS_AT_ONCE: ActionSpec = ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<NoInput>,
     output_schema: schema::<bool>,
     call: |_ctx, _input| panic!("the call broke at once"),

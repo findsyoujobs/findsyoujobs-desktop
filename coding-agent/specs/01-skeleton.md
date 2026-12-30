@@ -89,6 +89,7 @@ pub struct ActionSpec {
     pub cost: Cost,                         // Free | LlmSpend | LinkedInMeter | Application
     pub reversibility: Reversibility,       // Read | ReversibleWrite | Irreversible
     pub autonomy: Option<AutonomyRule>,     // the autopilot switch an irreversible action needs
+    pub agent: Agent,                       // whether Casey may call it, and at which levels of a chat
     #[cfg(feature = "schema")]
     pub input_schema: fn() -> schemars::Schema,
     #[cfg(feature = "schema")]
@@ -106,7 +107,7 @@ impl Dispatcher {
 
 - `Dispatcher::start` fails when an irreversible action's `autonomy` is `None`, and the error names that action ([R1.4][R1.4]). The app shows no window then. `start` calls `ctx` only after the check passes, so a refused start builds no context. P11 proves the check through `start` itself ([`verify.md`][verify-p11]). Kani can't build a `Ctx`, because the event channel takes a std mutex. So the proof's `ctx` closure asserts that the table passed, then ends the path.
 - `dispatch` looks the name up, deserializes the input, runs the call and serializes the output. An unknown name is `UnknownAction`. An input that is not a JSON object, lacks a field or adds one is `InvalidInput`. The Tauri command reads the call's raw body, so a call with no `name` or no `input`, or a body that is not a JSON object, is `InvalidInput` too.
-- Step 11 adds `Caller { User, Agent, Schedule }` to `dispatch`, and the check of each call against its caller's autopilot switch. `AutonomyRule` gets its first variant then.
+- `Ctx` names who calls, as `Caller { User, Agent(Turn) }`. `Dispatcher::dispatch` is the user's way in. Casey calls the same function under it, `dispatch::call`, with a `Ctx` that names the turn. `call` checks a call of Casey's against the action's `agent` flag, the chat's level and the autopilot switch, in the pure function `refusal` ([R13.6][sp13-6], [R13.18][sp13-18]). `AutonomyRule` has 1 variant, `ApplyOnItsOwn`, from step 11.
 - `Ctx` carries the handles later steps add, such as the store and the runner. In step 1 it holds the event sender, the data folder and the call that hands a link to the OS. Step 2 adds the store.
 - Plain function pointers in a static table: 1 dispatcher, no trait ([`AGENTS.md`][agents] rule 6).
 - `CoreError { code: ErrorCode, detail: String }`. Its fields are private, so only `CoreError::new` builds one. `ErrorCode` is an enum serialized in snake_case. Step 1 has 6 codes: `unknown_action`, `invalid_input`, `invalid_output`, `action_panicked`, `link_refused` and `link_not_opened`. `dispatch` catches a panic in an action and returns `action_panicked` with the action's name and the panic message, so the window gets an answer. `CoreError::new` keeps the first 200 characters of a longer detail and adds how many it had, so a detail never echoes a long name whole. `detail` goes to the log, never to a screen. The UI shows `t("error." + code)`.
@@ -311,3 +312,5 @@ Each task names the pull request of [the step 1 plan][plan] that builds it.
 [values-items]: ../VALUES.md#what-we-stand-for
 [verify-p11]: ../docs/verify.md#p11
 [agents-rules]: ../AGENTS.md#rules-and-what-enforces-them
+[sp13-6]: 13-chat-agent.md#r13-6
+[sp13-18]: 13-chat-agent.md#r13-18

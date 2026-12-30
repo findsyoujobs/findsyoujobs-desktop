@@ -9,7 +9,9 @@ use std::sync::Arc;
 use std::task::Poll;
 
 use findsyoujobs_sources::http::Http;
-use findsyoujobs_store::Store;
+use findsyoujobs_store::chats::Level;
+use findsyoujobs_store::ops::RequestedBy;
+use findsyoujobs_store::{Store, settings as switches};
 #[cfg(feature = "schema")]
 use schemars::generate::SchemaSettings;
 #[cfg(feature = "schema")]
@@ -41,7 +43,7 @@ use crate::prefs;
 use crate::resume;
 use crate::runner::kinds::KINDS;
 use crate::runner::lanes::LANES;
-use crate::runner::{self, Runner};
+use crate::runner::{self, OperationId, Runner};
 use crate::scan;
 use crate::schedule;
 use crate::scoring;
@@ -72,10 +74,45 @@ pub enum Reversibility {
 }
 
 /// The autopilot switch that must allow an irreversible action when somebody other than the user asks
-/// for it. Until the autopilot or Casey calls the dispatcher, every call is the user's own.
+/// for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AutonomyRule {
     ApplyOnItsOwn,
+}
+
+/// Whether Casey may call an action, and at which levels of a chat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Agent {
+    /// It reads the user's data or writes a document.
+    AtEveryLevel,
+    /// It changes something else, or opens a site.
+    UnlessReadOnly,
+    /// Only the user may call it, for this reason.
+    Excluded(&'static str),
+}
+
+/// Who calls an action.
+#[derive(Clone, Debug, Default)]
+pub enum Caller {
+    #[default]
+    User,
+    Agent(Turn),
+}
+
+/// The turn of a chat in which Casey calls.
+#[derive(Clone, Debug)]
+pub struct Turn {
+    pub operation_id: OperationId,
+    pub level: Level,
+}
+
+impl Caller {
+    pub fn requested_by(&self) -> RequestedBy {
+        match self {
+            Self::User => RequestedBy::User,
+            Self::Agent(_) => RequestedBy::Agent,
+        }
+    }
 }
 
 /// 1 action: what the UI, Casey and the tests can call through [`Dispatcher::dispatch`].
@@ -85,6 +122,7 @@ pub struct ActionSpec {
     pub cost: Cost,
     pub reversibility: Reversibility,
     pub autonomy: Option<AutonomyRule>,
+    pub agent: Agent,
     /// Only `crates/schema` turns on the `schema` feature, so the app links no schemars.
     #[cfg(feature = "schema")]
     pub input_schema: fn() -> Schema,
@@ -101,6 +139,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -113,6 +152,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<link::OpenExternal>,
         #[cfg(feature = "schema")]
@@ -125,6 +165,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::Excluded("the window sends it when it has drawn"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -137,6 +178,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applicant::AnswerQuestion>,
         #[cfg(feature = "schema")]
@@ -149,6 +191,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -161,6 +204,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("the applicant details are the user's own answers"),
         #[cfg(feature = "schema")]
         input_schema: schema::<applicant::Facts>,
         #[cfg(feature = "schema")]
@@ -173,6 +217,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::LogApplication>,
         #[cfg(feature = "schema")]
@@ -185,6 +230,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -197,6 +243,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -209,6 +256,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -221,6 +269,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::MoveApplication>,
         #[cfg(feature = "schema")]
@@ -233,6 +282,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -245,6 +295,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -257,6 +308,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationNotes>,
         #[cfg(feature = "schema")]
@@ -269,6 +321,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -281,6 +334,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Irreversible,
         autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        agent: Agent::Excluded("only the user knows whether the employer has it"),
         #[cfg(feature = "schema")]
         input_schema: schema::<apply::Settle>,
         #[cfg(feature = "schema")]
@@ -293,6 +347,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Application,
         reversibility: Reversibility::Irreversible,
         autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -305,6 +360,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::Excluded("the window sends it when it hides the page"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -317,6 +373,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -329,6 +386,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::Excluded("the window sends it when it shows the page"),
         #[cfg(feature = "schema")]
         input_schema: schema::<live::ShowPage>,
         #[cfg(feature = "schema")]
@@ -341,6 +399,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -353,6 +412,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -365,6 +425,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<documents::DocumentInput>,
         #[cfg(feature = "schema")]
@@ -377,6 +438,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<documents::Generate>,
         #[cfg(feature = "schema")]
@@ -389,6 +451,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -401,6 +464,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<documents::EditDocument>,
         #[cfg(feature = "schema")]
@@ -413,6 +477,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -425,6 +490,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobPair>,
         #[cfg(feature = "schema")]
@@ -437,6 +503,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -449,6 +516,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobQuery>,
         #[cfg(feature = "schema")]
@@ -461,6 +529,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -473,6 +542,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -485,6 +555,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -497,6 +568,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -509,6 +581,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -521,6 +594,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -533,6 +607,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects an AI provider and handles its key"),
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::Connect>,
         #[cfg(feature = "schema")]
@@ -545,6 +620,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects an AI provider and handles its key"),
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -557,6 +633,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -569,6 +646,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::LlmSpend,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -581,6 +659,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -593,6 +672,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::SetRoute>,
         #[cfg(feature = "schema")]
@@ -605,6 +685,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::SetAllRoutes>,
         #[cfg(feature = "schema")]
@@ -617,6 +698,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -629,6 +711,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<mail::AttachMail>,
         #[cfg(feature = "schema")]
@@ -641,6 +724,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -653,6 +737,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -665,6 +750,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<mail::ConnectMailbox>,
         #[cfg(feature = "schema")]
@@ -677,6 +763,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -689,6 +776,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -701,6 +789,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -713,6 +802,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -725,6 +815,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user knows which mail they saw"),
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -737,6 +828,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<mail::MailSettings>,
         #[cfg(feature = "schema")]
@@ -749,6 +841,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<mail::SignInMailbox>,
         #[cfg(feature = "schema")]
@@ -761,6 +854,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -773,6 +867,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -785,6 +880,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("the user goes through onboarding themselves"),
         #[cfg(feature = "schema")]
         input_schema: schema::<onboarding::At>,
         #[cfg(feature = "schema")]
@@ -797,6 +893,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -809,6 +906,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<runner::OperationInput>,
         #[cfg(feature = "schema")]
@@ -821,6 +919,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<runner::OperationInput>,
         #[cfg(feature = "schema")]
@@ -833,6 +932,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<runner::ListInput>,
         #[cfg(feature = "schema")]
@@ -845,6 +945,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<runner::OperationInput>,
         #[cfg(feature = "schema")]
@@ -857,6 +958,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<places::Typed>,
         #[cfg(feature = "schema")]
@@ -869,6 +971,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -881,6 +984,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<prefs::PrefsPatch>,
         #[cfg(feature = "schema")]
@@ -893,6 +997,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -905,6 +1010,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::Excluded("it takes a file from the user"),
         #[cfg(feature = "schema")]
         input_schema: schema::<resume::ResumeFile>,
         #[cfg(feature = "schema")]
@@ -917,6 +1023,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user edits their resume"),
         #[cfg(feature = "schema")]
         input_schema: schema::<resume::SaveResume>,
         #[cfg(feature = "schema")]
@@ -929,6 +1036,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -941,6 +1049,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<scoring::ScoreAgain>,
         #[cfg(feature = "schema")]
@@ -953,6 +1062,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<scoring::ScoreJobs>,
         #[cfg(feature = "schema")]
@@ -965,6 +1075,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::LlmSpend,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<scoring::ScoreInput>,
         #[cfg(feature = "schema")]
@@ -977,6 +1088,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -989,6 +1101,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -997,10 +1110,11 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "settings.get",
-        description: "The app's language and theme, and how many days it keeps finished runs and step logs",
+        description: "The user's settings: language, theme, country, the most jobs a scan scores, the spend limits, whether a used-up plan may cost extra, \"Submit on autopilot\", and how many days the app keeps finished runs and step logs",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -1013,6 +1127,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<settings::SettingsPatch>,
         #[cfg(feature = "schema")]
@@ -1025,6 +1140,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<sources::Follow>,
         #[cfg(feature = "schema")]
@@ -1037,6 +1153,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -1049,6 +1166,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<sources::Unfollow>,
         #[cfg(feature = "schema")]
@@ -1061,6 +1179,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -1073,6 +1192,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<places::Typed>,
         #[cfg(feature = "schema")]
@@ -1085,6 +1205,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<usage::UsageInput>,
         #[cfg(feature = "schema")]
@@ -1098,9 +1219,10 @@ const EVENT_CAPACITY: usize = 1024;
 /// Hands a checked link to the operating system, which opens it in the user's browser or mail app.
 pub type OpenLink = Arc<dyn Fn(&ExternalLink) -> io::Result<()> + Send + Sync>;
 
-/// The handles every action receives.
+/// The handles every action receives, and who calls it.
 #[derive(Clone)]
 pub struct Ctx {
+    pub caller: Caller,
     pub events: broadcast::Sender<Event>,
     pub data_dir: PathBuf,
     /// Asks every model. `llm::complete` is the way in.
@@ -1136,6 +1258,7 @@ impl Ctx {
         let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
         Ok(Self {
             live: Arc::new(Live::new(Arc::clone(&clock), events.clone())),
+            caller: Caller::User,
             events,
             llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
             tools: Arc::new(llm::Tools::of_this_computer(&data_dir)),
@@ -1184,7 +1307,65 @@ fn check_autonomy_rules(actions: &[ActionSpec]) -> Result<(), NoAutonomyRule> {
     }
 }
 
-/// The 1 path from a caller to an action.
+/// Why Casey may not call this action at this level, or `None` when it may. `is_on` says whether the
+/// user has an autopilot switch on.
+pub fn refusal(
+    action: &ActionSpec,
+    level: Level,
+    is_on: impl Fn(AutonomyRule) -> bool,
+) -> Option<(ErrorCode, &'static str)> {
+    let sends = action.reversibility == Reversibility::Irreversible;
+    match (action.agent, level) {
+        (Agent::Excluded(reason), _) => Some((ErrorCode::OnlyTheUser, reason)),
+        (Agent::UnlessReadOnly, Level::ReadOnly) => {
+            Some((ErrorCode::ReadOnly, "the chat is at Read only"))
+        }
+        _ if action.autonomy.is_some_and(|rule| !is_on(rule)) => Some((
+            ErrorCode::AutopilotOff,
+            "\"Submit on autopilot\" is off in Settings, Applying",
+        )),
+        (_, Level::NoSending | Level::ReadOnly) if sends => {
+            Some((ErrorCode::NoSending, "nothing is sent at the chat's level"))
+        }
+        _ => None,
+    }
+}
+
+/// Runs the action called `name` on `input`, for the caller that `ctx` names. Every button, Casey and
+/// every test come through here.
+pub async fn call(
+    actions: &'static [ActionSpec],
+    ctx: Ctx,
+    name: &str,
+    input: Value,
+) -> Result<Value, CoreError> {
+    let action = actions
+        .iter()
+        .find(|action| action.name == name)
+        .ok_or_else(|| CoreError::new(ErrorCode::UnknownAction, name))?;
+    if let Caller::Agent(turn) = &ctx.caller {
+        let applies = ctx.store.read(switches::get).await?.autopilot_apply;
+        let is_on = |rule| match rule {
+            AutonomyRule::ApplyOnItsOwn => applies,
+        };
+        if let Some((code, reason)) = refusal(action, turn.level, is_on) {
+            return Err(CoreError::new(code, reason));
+        }
+    }
+    let mut call = pin!(async move { (action.call)(ctx, input).await });
+    poll_fn(
+        |cx| match panic::catch_unwind(AssertUnwindSafe(|| call.as_mut().poll(cx))) {
+            Ok(poll) => poll,
+            Err(payload) => Poll::Ready(Err(CoreError::new(
+                ErrorCode::ActionPanicked,
+                panicked(action.name, payload.as_ref()),
+            ))),
+        },
+    )
+    .await
+}
+
+/// The window's path to the actions.
 pub struct Dispatcher {
     actions: &'static [ActionSpec],
     ctx: Ctx,
@@ -1204,25 +1385,9 @@ impl Dispatcher {
         })
     }
 
-    /// Runs the action called `name` on `input`.
+    /// Runs the action called `name` on `input`, as the user.
     pub async fn dispatch(&self, name: &str, input: Value) -> Result<Value, CoreError> {
-        let action = self
-            .actions
-            .iter()
-            .find(|action| action.name == name)
-            .ok_or_else(|| CoreError::new(ErrorCode::UnknownAction, name))?;
-        let ctx = self.ctx.clone();
-        let mut call = pin!(async move { (action.call)(ctx, input).await });
-        poll_fn(
-            |cx| match panic::catch_unwind(AssertUnwindSafe(|| call.as_mut().poll(cx))) {
-                Ok(poll) => poll,
-                Err(payload) => Poll::Ready(Err(CoreError::new(
-                    ErrorCode::ActionPanicked,
-                    panicked(action.name, payload.as_ref()),
-                ))),
-            },
-        )
-        .await
+        call(self.actions, self.ctx.clone(), name, input).await
     }
 
     /// A receiver of every event the core sends from now on.

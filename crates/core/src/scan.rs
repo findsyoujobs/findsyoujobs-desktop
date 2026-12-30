@@ -156,7 +156,7 @@ pub async fn run(ctx: Ctx, _input: NoInput) -> Result<Operation, CoreError> {
     let nothing = Subject::default();
     let id = ctx
         .runner
-        .submit(KIND, RequestedBy::User, nothing, json!({}))
+        .submit(KIND, &ctx.caller, nothing, json!({}))
         .await?;
     runner::get(ctx, OperationInput { id }).await
 }

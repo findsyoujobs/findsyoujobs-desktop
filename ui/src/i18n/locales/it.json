@@ -835,7 +835,11 @@
     "mail_timeout": "Non è arrivata in tempo nessuna email con un codice o un link.",
     "mail_unparseable": "La risposta del modello di IA su questa email non aveva la forma che l'app sa leggere.",
     "mail_moved": "Questa email ha già spostato una candidatura, quindi resta con quella.",
-    "unknown_mail": "L'app non ha più questa email."
+    "unknown_mail": "L'app non ha più questa email.",
+    "only_the_user": "Solo tu puoi farlo. Casey non può.",
+    "autopilot_off": "L'invio con pilota automatico è disattivato in Impostazioni, Candidature, quindi Casey non lo invia.",
+    "no_sending": "Questa chat è su Nessun invio, quindi Casey non invia nulla.",
+    "read_only": "Questa chat è su Sola lettura, quindi Casey cambia solo documenti."
   },
   "tailored": {
     "title": "Curriculum su misura",

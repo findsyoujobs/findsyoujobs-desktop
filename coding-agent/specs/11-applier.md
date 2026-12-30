@@ -155,7 +155,6 @@ CREATE TABLE notifications (
   UNIQUE (kind, day)
 );
 
-ALTER TABLE settings ADD COLUMN autopilot_apply INTEGER NOT NULL DEFAULT 1 CHECK (autopilot_apply IN (0,1));   -- "Apply on its own", on by default, R11.15 and R4.24
 ALTER TABLE settings ADD COLUMN autopilot_min_score INTEGER NOT NULL DEFAULT 75;   -- R11.22
 
 INSERT INTO schedules (id, kind, interval_minutes, next_due_at, enabled)

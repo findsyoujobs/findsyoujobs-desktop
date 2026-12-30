@@ -284,18 +284,18 @@ pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, 
 }
 
 pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Application, CoreError> {
-    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
     let moved = ctx.store.write(move |db| {
-        applications::change_stage(db, &id, input.stage, RequestedBy::User, now)?;
+        applications::change_stage(db, &id, input.stage, by, now)?;
         find(db, &id)
     });
     known(moved.await?, input.id)
 }
 
 pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, CoreError> {
-    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
     let written = ctx.store.write(move |db| {
-        applications::write_notes(db, &id, &input.notes, RequestedBy::User, now)?;
+        applications::write_notes(db, &id, &input.notes, by, now)?;
         find(db, &id)
     });
     known(written.await?, input.id)

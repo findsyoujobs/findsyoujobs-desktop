@@ -28,8 +28,8 @@ macro_rules! filtered {
 
 const ENQUEUE: &str = "INSERT INTO operations
     (id, kind, state, requested_by, job_id, application_id, contact_id, input, retry_of, created_at,
-        batch_id)
-    SELECT ?1, kind, 'queued', requested_by, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+        batch_id, parent_id)
+    SELECT ?1, kind, 'queued', requested_by, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
     FROM kind_lanes WHERE kind = ?2 AND requested_by = ?3";
 const NEXT: &str =
     "SELECT o.id FROM operations AS o JOIN kind_lanes AS l USING (kind, requested_by)
@@ -191,6 +191,8 @@ pub struct New {
     pub retry_of: Option<String>,
     /// What the operations of 1 request share.
     pub batch_id: Option<String>,
+    /// The turn of a chat that asked for it.
+    pub parent_id: Option<String>,
     pub created_at: i64,
 }
 
@@ -270,6 +272,7 @@ pub fn enqueue(db: &Connection, new: &New) -> Result<(), StoreError> {
         &new.retry_of,
         new.created_at,
         &new.batch_id,
+        &new.parent_id,
     ))?;
     if added == 0 {
         return Err(StoreError::NoLane {

@@ -833,7 +833,11 @@
     "mail_timeout": "Er kwam niet op tijd een mail met een code of link.",
     "mail_unparseable": "Het antwoord van het AI-model over deze mail had niet de vorm die de app kan lezen.",
     "mail_moved": "Deze mail heeft al een sollicitatie verplaatst en blijft daarom daarbij.",
-    "unknown_mail": "De app heeft deze mail niet meer."
+    "unknown_mail": "De app heeft deze mail niet meer.",
+    "only_the_user": "Alleen jij kunt dit doen. Casey kan het niet.",
+    "autopilot_off": "Versturen op de automatische piloot staat uit in Instellingen, Solliciteren, dus Casey verstuurt dit niet.",
+    "no_sending": "Deze chat staat op Niets versturen, dus Casey verstuurt niets.",
+    "read_only": "Deze chat staat op Alleen lezen, dus Casey wijzigt alleen documenten."
   },
   "tailored": {
     "title": "Cv op maat",

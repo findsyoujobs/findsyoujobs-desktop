@@ -19,7 +19,7 @@ use tokio::sync::{Notify, broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::clock::Clock;
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::llm;
@@ -31,6 +31,35 @@ use lanes::Lane;
 pub type OperationId = String;
 
 const PAGE: u8 = 50;
+
+/// Who asks for an operation, and the turn of a chat it is part of.
+#[derive(Clone)]
+pub struct Asker {
+    requested_by: RequestedBy,
+    turn: Option<OperationId>,
+}
+
+impl From<RequestedBy> for Asker {
+    fn from(requested_by: RequestedBy) -> Self {
+        Self {
+            requested_by,
+            turn: None,
+        }
+    }
+}
+
+impl From<&Caller> for Asker {
+    fn from(caller: &Caller) -> Self {
+        let turn = match caller {
+            Caller::User => None,
+            Caller::Agent(turn) => Some(turn.operation_id.clone()),
+        };
+        Self {
+            requested_by: caller.requested_by(),
+            turn,
+        }
+    }
+}
 
 /// The queue's 1 way in, and what [`dispatch_loop`] needs to run it.
 pub struct Runner {
@@ -76,11 +105,11 @@ impl Runner {
     pub async fn submit(
         &self,
         kind: &str,
-        requested_by: RequestedBy,
+        asker: impl Into<Asker>,
         subject: Subject,
         input: Value,
     ) -> Result<OperationId, CoreError> {
-        let new = self.new_operation(kind, requested_by, subject, input)?;
+        let new = self.new_operation(kind, asker.into(), subject, input)?;
         let id = new.id.clone();
         self.enqueue(|_| Ok(vec![new])).await?;
         Ok(id)
@@ -91,11 +120,11 @@ impl Runner {
     pub async fn submit_if(
         &self,
         kind: &str,
-        requested_by: RequestedBy,
+        asker: impl Into<Asker>,
         input: Value,
         claim: impl FnOnce(&Connection, &str) -> Result<bool, StoreError> + Send + 'static,
     ) -> Result<(), CoreError> {
-        let new = self.new_operation(kind, requested_by, Subject::default(), input)?;
+        let new = self.new_operation(kind, asker.into(), Subject::default(), input)?;
         self.enqueue(move |db| Ok(claim(db, &new.id)?.then_some(new).into_iter().collect()))
             .await
     }
@@ -105,12 +134,13 @@ impl Runner {
     pub async fn submit_many(
         &self,
         kind: &str,
-        requested_by: RequestedBy,
+        asker: impl Into<Asker>,
         items: Vec<(Subject, Value)>,
     ) -> Result<Vec<OperationId>, CoreError> {
+        let asker = asker.into();
         let new = items
             .into_iter()
-            .map(|(subject, input)| self.new_operation(kind, requested_by, subject, input))
+            .map(|(subject, input)| self.new_operation(kind, asker.clone(), subject, input))
             .collect::<Result<Vec<_>, _>>()?;
         let ids = new.iter().map(|new| new.id.clone()).collect();
         self.enqueue(|_| Ok(new)).await?;
@@ -123,10 +153,10 @@ impl Runner {
     pub async fn submit_batch(
         &self,
         kind: &str,
-        requested_by: RequestedBy,
+        asker: impl Into<Asker>,
         find: impl FnOnce(&Connection) -> Result<Vec<(Subject, Value)>, StoreError> + Send + 'static,
     ) -> Result<(), CoreError> {
-        let model = self.new_operation(kind, requested_by, Subject::default(), Value::Null)?;
+        let model = self.new_operation(kind, asker.into(), Subject::default(), Value::Null)?;
         self.enqueue(move |db| {
             let batch_id = match ops::last_batch(db, &model.kind)? {
                 Some(batch) if batch.done < batch.total => batch.id,
@@ -236,11 +266,7 @@ impl Runner {
     }
 
     /// Queues a failed, cancelled or interrupted operation again, as a new one that asks the same.
-    pub async fn retry(
-        &self,
-        id: &str,
-        requested_by: RequestedBy,
-    ) -> Result<OperationId, CoreError> {
+    pub async fn retry(&self, id: &str, asker: impl Into<Asker>) -> Result<OperationId, CoreError> {
         let asked = id.to_owned();
         let old = self.store.read(move |db| {
             let Some(row) = ops::get(db, &asked)? else {
@@ -263,7 +289,7 @@ impl Runner {
         }
         let retry = New {
             retry_of: Some(old.id),
-            ..self.new_operation(&old.kind, requested_by, old.subject, input)?
+            ..self.new_operation(&old.kind, asker.into(), old.subject, input)?
         };
         let id = retry.id.clone();
         self.enqueue(|_| Ok(vec![retry])).await?;
@@ -273,18 +299,19 @@ impl Runner {
     fn new_operation(
         &self,
         kind: &str,
-        requested_by: RequestedBy,
+        asker: Asker,
         subject: Subject,
         input: Value,
     ) -> Result<New, CoreError> {
         Ok(New {
             id: new_id(),
             kind: self.kind(kind)?.name.to_owned(),
-            requested_by,
+            requested_by: asker.requested_by,
             subject,
             input,
             retry_of: None,
             batch_id: None,
+            parent_id: asker.turn,
             created_at: self.clock.now(),
         })
     }
@@ -539,7 +566,7 @@ pub async fn cancel(ctx: Ctx, input: OperationInput) -> Result<Operation, CoreEr
 }
 
 pub async fn retry(ctx: Ctx, input: OperationInput) -> Result<Operation, CoreError> {
-    let id = ctx.runner.retry(&input.id, RequestedBy::User).await?;
+    let id = ctx.runner.retry(&input.id, &ctx.caller).await?;
     get(ctx, OperationInput { id }).await
 }
 

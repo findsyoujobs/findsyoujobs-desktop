@@ -837,7 +837,11 @@
     "mail_timeout": "Wiadomość z kodem lub linkiem nie przyszła na czas.",
     "mail_unparseable": "Odpowiedź modelu AI o tej wiadomości nie miała formy, którą aplikacja potrafi odczytać.",
     "mail_moved": "Ta wiadomość już przeniosła zgłoszenie, więc przy nim zostaje.",
-    "unknown_mail": "Aplikacja nie ma już tej wiadomości."
+    "unknown_mail": "Aplikacja nie ma już tej wiadomości.",
+    "only_the_user": "Tylko ty możesz to zrobić. Casey nie może.",
+    "autopilot_off": "Wysyłanie na autopilocie jest wyłączone w Ustawieniach, Aplikowanie, więc Casey tego nie wysyła.",
+    "no_sending": "Ten czat ma poziom Bez wysyłania, więc Casey niczego nie wysyła.",
+    "read_only": "Ten czat ma poziom Tylko odczyt, więc Casey zmienia tylko dokumenty."
   },
   "tailored": {
     "title": "Dopasowane CV",

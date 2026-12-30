@@ -129,6 +129,10 @@ pub enum ErrorCode {
     UnknownMail,
     EmailInvalid,
     PhoneInvalid,
+    OnlyTheUser,
+    AutopilotOff,
+    NoSending,
+    ReadOnly,
 }
 
 impl fmt::Display for ErrorCode {

@@ -4,6 +4,7 @@ pub mod applicant;
 pub mod applications;
 pub mod apply;
 mod backup;
+pub mod chats;
 pub mod documents;
 mod due;
 pub mod holds;
