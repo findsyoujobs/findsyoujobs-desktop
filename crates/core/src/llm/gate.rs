@@ -101,6 +101,8 @@ pub(super) fn enter(
         && kind == Kind::Score
         && Billing::of(provider, pays_extra(db, &call.provider)?) == Billing::PerCall
     {
+        let dearest = rows::dearest_score(db, &call.provider, &call.model)?;
+        let next_usd = next_usd.map(|usd| usd.max(dearest));
         let (spent, most) = rows::spent_with(db, id, call, next_usd)?;
         if millionths(spent) > millionths(most) {
             return Ok(Gate::Spent);

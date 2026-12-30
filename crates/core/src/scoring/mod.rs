@@ -303,7 +303,8 @@ pub(crate) fn price(db: &Connection, ids: &[String]) -> Result<Option<CallPrice>
         ..ScoreInput::default()
     });
     let bytes = jobs::longest(db, ids)?;
-    let each_usd = at_most(&provider, &model, &request, bytes);
+    let dearest = models::dearest_score(db, &provider, &model)?;
+    let each_usd = at_most(&provider, &model, &request, bytes).map(|usd| usd.max(dearest));
     Ok(Some(CallPrice {
         provider,
         model,

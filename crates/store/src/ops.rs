@@ -35,6 +35,10 @@ const NEXT: &str =
     "SELECT o.id FROM operations AS o JOIN kind_lanes AS l USING (kind, requested_by)
     LEFT JOIN json_each(?2) AS p ON p.key = o.kind
     WHERE o.state = 'queued' AND l.lane = ?1
+        AND ifnull(o.batch_id <> (SELECT batch_id FROM operations AS first WHERE state = 'running'
+            AND input ->> '$.price.each_usd' > 0 AND NOT EXISTS (SELECT 1 FROM operations AS b
+                JOIN llm_calls AS c ON c.operation_id = b.id
+                WHERE b.batch_id = first.batch_id AND (c.state = 'ok' OR c.cost_usd > 0))), 1)
     ORDER BY o.requested_by IN ('user', 'agent') DESC, p.value, o.rowid LIMIT 1";
 const CLAIM: &str = "UPDATE operations SET state = 'running', started_at = ?2
     WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input";
@@ -279,7 +283,7 @@ pub fn enqueue(db: &Connection, new: &New) -> Result<(), StoreError> {
 /// The id of the queued operation that starts next in `lane`: the candidate's and Casey's first,
 /// then by `priorities`, a JSON object of each kind's number with the lowest first, then the oldest.
 /// The order of the rows says which is oldest, because a clock set back gives a newer row an older
-/// `created_at`.
+/// `created_at`. A run with a price starts 1 operation, and the others only once a call said what the provider takes.
 pub fn next(db: &Connection, lane: &str, priorities: &str) -> Result<Option<String>, StoreError> {
     let mut next = db.prepare_cached(NEXT)?;
     Ok(next

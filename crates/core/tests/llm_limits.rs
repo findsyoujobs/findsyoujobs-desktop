@@ -295,6 +295,7 @@ fn costing(dollars: f64) -> Reply {
 async fn r3_8_a_retry_after_of_60_s_holds_60_s_and_then_1_call_goes_out() -> Outcome {
     let app = App::with(20).await?;
     app.set(json!({ "scoring_cap": 4 })).await?;
+    app.fake.script(streamed(ANSWER));
     let mut asked = Vec::new();
     for _ in 0..4 {
         let (reply, reached, go) = Reply::nothing().hold();
@@ -316,10 +317,10 @@ async fn r3_8_a_retry_after_of_60_s_holds_60_s_and_then_1_call_goes_out() -> Out
     assert_eq!(hold["reason"], "rate_limited");
     assert_eq!(hold["provider"], "openrouter");
     assert_eq!(hold["until"], NOW + MINUTE);
-    assert_eq!(hold["waiting"], 20, "no job failed");
+    assert_eq!(hold["waiting"], 19, "no job failed");
     app.seam.run(Duration::from_secs(59));
     assert!(
-        !app.hears(5).await?,
+        !app.hears(6).await?,
         "a call left before the 60 s were over"
     );
 
@@ -327,7 +328,7 @@ async fn r3_8_a_retry_after_of_60_s_holds_60_s_and_then_1_call_goes_out() -> Out
     app.fake.script(streamed_after(probe, ANSWER));
     app.seam.run(Duration::from_secs(1));
     reached.await?;
-    assert_eq!(app.fake.requests().len(), 5, "more than 1 call went out");
+    assert_eq!(app.fake.requests().len(), 6, "more than 1 call went out");
     go.send(()).map_err(|()| "the server let go of the reply")?;
     app.settled().await?;
     assert_eq!(app.scored().await?, 20);
@@ -845,7 +846,8 @@ async fn a_zone(start: i64, day_end: i64, month_end: i64) -> Outcome {
 #[tokio::test]
 async fn r3_13_calls_at_once_is_how_many_jobs_the_app_scores_together() -> Outcome {
     for (cap, at_once) in [(json!(2), 2), (json!(8), 8), (Value::Null, 12)] {
-        let app = App::with(12).await?;
+        let app = App::with(13).await?;
+        app.fake.script(streamed(ANSWER));
         let mut waits = Vec::new();
         for _ in 0..12 {
             let (reply, reached, go) = Reply::stream().hold();
@@ -857,9 +859,9 @@ async fn r3_13_calls_at_once_is_how_many_jobs_the_app_scores_together() -> Outco
         for (reached, _) in &mut waits[..at_once] {
             reached.await?;
         }
-        let running = "SELECT count(*) FROM operations WHERE state = 'running'";
-        assert_eq!(app.count(running).await?, i64::try_from(at_once)?);
-        assert_eq!(app.fake.requests().len(), at_once);
+        let open = "SELECT count(*) FROM llm_calls WHERE state = 'sent'";
+        assert_eq!(app.count(open).await?, i64::try_from(at_once)?);
+        assert_eq!(app.fake.requests().len(), 1 + at_once);
     }
     Ok(())
 }
