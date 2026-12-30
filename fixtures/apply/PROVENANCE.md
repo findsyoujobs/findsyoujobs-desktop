@@ -22,7 +22,7 @@ The recording leaves out these parts of the page:
 
 ## Qube Cinema on JazzHR
 
-`jazzhr-attach-resume.html` is [Qube Cinema's posting N7n5aXXsLc](https://qubecinema.applytojob.com/apply/N7n5aXXsLc/AI-Engineer-Digital-Transformation), "AI Engineer — Digital Transformation", recorded on 2026-12-31 at 02:44:27 IST. JazzHR runs applytojob.com. Its form hides the file input until a press on "Attach resume", so a file that goes in before that press shows nowhere on the page. SHA-256: `1bad31e55f9d0480a89a67a851aee88ab6e494da5200791863d4528a003dc219`.
+`jazzhr-attach-resume.html` is [Qube Cinema's posting N7n5aXXsLc](https://qubecinema.applytojob.com/apply/N7n5aXXsLc/AI-Engineer-Digital-Transformation), for an AI engineer in Chennai, recorded on 2026-12-31 at 02:44:27 IST. JazzHR runs applytojob.com. Its form hides the file input until a press on "Attach resume", so a file that goes in before that press shows nowhere on the page. SHA-256: `1bad31e55f9d0480a89a67a851aee88ab6e494da5200791863d4528a003dc219`.
 
 Chrome first pressed "Reject All" on the cookie banner, as the app does, and the recording is the page after that. Then Chrome pressed "Attach resume" and noted each change to the page. There were 2: `#resumator-resume-upload-wrapper` lost its class `none`, and `#resumator-resume-options` got `display: none`. The 1 script in the file plays back these 2 changes at the same press, in place of the page's own script.
 
