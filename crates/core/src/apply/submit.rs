@@ -175,6 +175,25 @@ fn arrivals(url: &str) -> Vec<String> {
     parts.filter(is_arrival).collect()
 }
 
+/// Whether a mark stands inside a mail address, as the dots of `asha.raman@example.com` do.
+fn is_in_address((before, after): (&str, &str)) -> bool {
+    let start = before.rsplit(char::is_whitespace).next();
+    let rest = after.split(char::is_whitespace).next().unwrap_or_default();
+    rest.len() > 1 && (rest.contains('@') || start.is_some_and(|start| start.contains('@')))
+}
+
+fn sentences(line: &str) -> Vec<&str> {
+    let (mut all, mut from) = (Vec::new(), 0);
+    for (at, _) in line.match_indices(['.', '!', '?']) {
+        if !is_in_address(line.split_at(at)) {
+            all.push(&line[from..=at]);
+            from = at + 1;
+        }
+    }
+    all.extend((from < line.len()).then(|| &line[from..]));
+    all
+}
+
 /// Reads what became of a form from what the page shows that it did not show before the click.
 /// `None` says that nothing tells yet.
 pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
@@ -186,7 +205,7 @@ pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
     let lines = now.sights.iter().flat_map(|sight| &sight.lines);
     let news: Vec<(&str, Said)> = lines
         .filter(|line| !old.contains(line))
-        .flat_map(|line| line.split_inclusive(['.', '!', '?']))
+        .flat_map(|line| sentences(line))
         .map(|sentence| (sentence.trim(), Said::new(sentence)))
         .filter(|(_, said)| said.count() <= LONGEST_NEWS)
         .collect();
@@ -512,6 +531,26 @@ mod tests {
         let both = "the page said nothing in time, and the click ended with click_not_received";
         assert_eq!(detail(Some(&missed)), Ok(both.to_owned()));
         assert_eq!(detail(None), Ok("the page said nothing in time".to_owned()));
+    }
+
+    #[test]
+    fn r11_16_a_sentence_of_the_page_keeps_its_whole_mail_address() {
+        let before = shown(FORM, &["Email"], true);
+        let asks = "A verification code was sent to asha.raman@example.com.";
+        let now = shown(
+            FORM,
+            &["Email", &format!("{asks} To submit, enter it.")],
+            true,
+        );
+        let end = Verdict::Wants(ErrorCode::EmailCodeNeeded, asks.to_owned());
+        assert_eq!(judge(&before, &now), Some(end));
+        let glued = shown(
+            FORM,
+            &["Thank you for applying.We will write to you."],
+            false,
+        );
+        let sent = Verdict::Sent("Thank you for applying.".to_owned());
+        assert_eq!(judge(&before, &glued), Some(sent));
     }
 
     #[test]
