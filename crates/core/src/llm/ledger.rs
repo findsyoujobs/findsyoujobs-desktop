@@ -14,9 +14,7 @@ use super::gate::{self, Asker, Gate, LONGEST_ASKED, MOST_ATTEMPTS, Next};
 use super::prices::{Cost, at_most, cost};
 use super::settings::{Target, routed};
 use super::subscriptions::on_a_plan;
-use super::{
-    Call, CallPrice, Engine, Progress, Provider, Reach, Reply, Request, Role, Usage, holds,
-};
+use super::{Call, Engine, Progress, Provider, Reach, Reply, Request, Role, Usage, holds};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -27,7 +25,6 @@ pub struct Caller<'a> {
     pub(super) ctx: &'a Ctx,
     run: Option<&'a OpCtx>,
     cancel: CancellationToken,
-    agreed: Option<&'a CallPrice>,
 }
 
 impl<'a> From<&'a Ctx> for Caller<'a> {
@@ -36,7 +33,6 @@ impl<'a> From<&'a Ctx> for Caller<'a> {
             ctx,
             run: None,
             cancel: CancellationToken::new(),
-            agreed: None,
         }
     }
 }
@@ -47,20 +43,11 @@ impl<'a> From<&'a OpCtx> for Caller<'a> {
             ctx: &run.core,
             run: Some(run),
             cancel: run.cancel.clone(),
-            agreed: None,
         }
     }
 }
 
-impl<'a> Caller<'a> {
-    /// Fails with `provider_changed` if the work went to another provider or model than the user agreed to.
-    pub(crate) fn at(self, agreed: &'a CallPrice) -> Self {
-        Self {
-            agreed: Some(agreed),
-            ..self
-        }
-    }
-
+impl Caller<'_> {
     fn asker(&self) -> Asker {
         self.run
             .map_or(Asker::Press, |run| Asker::Run(run.id.clone()))
@@ -126,13 +113,6 @@ pub async fn complete<'a>(
         && let Some(reply) = kept_answer(run, request).await?
     {
         return Ok(reply);
-    }
-    let now = (target.provider.name(), &target.model);
-    if let Some(agreed) = caller.agreed
-        && (agreed.provider.as_str(), &agreed.model) != now
-    {
-        let detail = format!("the work went from {} to {now:?}", agreed.model);
-        return Err(CoreError::new(ErrorCode::ProviderChanged, detail));
     }
     let mut attempt = 1;
     let mut failed = None;

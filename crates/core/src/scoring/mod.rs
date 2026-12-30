@@ -15,7 +15,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::{Job, JobInput, get};
 use crate::llm::holds::Hold;
-use crate::llm::{CallPrice, Caller, Kind, at_most, complete};
+use crate::llm::{CallPrice, Kind, at_most, complete};
 use crate::runner::kinds::OpCtx;
 use crate::settings::{known, stored};
 
@@ -457,10 +457,11 @@ pub(crate) async fn run_one(run: OpCtx, input: Asked) -> Result<NoOutput, CoreEr
 async fn score_kept(run: &OpCtx, Asked { id, price }: Asked) -> Result<NoOutput, CoreError> {
     let (wanted, operation) = (id.clone(), run.id.clone());
     let read = move |db: &_| {
+        let route = models::route(db, Kind::Score.name())?;
         let asked_by = ops::requested_by(db, &operation)?;
-        Ok((jobs::get(db, &wanted)?, resume::get(db)?, asked_by))
+        Ok((jobs::get(db, &wanted)?, resume::get(db)?, route, asked_by))
     };
-    let (job, resume, asked_by) = run.core.store.read(read).await?;
+    let (job, resume, route, asked_by) = run.core.store.read(read).await?;
     let Some((job, _)) = job else {
         return Err(CoreError::new(ErrorCode::UnknownJob, id));
     };
@@ -469,6 +470,11 @@ async fn score_kept(run: &OpCtx, Asked { id, price }: Asked) -> Result<NoOutput,
         return Ok(NoOutput {});
     }
     let resume = resume.ok_or_else(no_resume)?;
+    let now = route.provider.zip(route.model);
+    if now.is_some_and(|now| now != (price.provider, price.model)) {
+        let detail = "the work went to another provider or model";
+        return Err(CoreError::new(ErrorCode::ProviderChanged, detail));
+    }
     let input = ScoreInput {
         resume: resume.source.markdown,
         posting: PostingText {
@@ -479,8 +485,7 @@ async fn score_kept(run: &OpCtx, Asked { id, price }: Asked) -> Result<NoOutput,
         },
         preferences: String::new(),
     };
-    let caller = Caller::from(run).at(&price);
-    let reply = complete(caller, &llm::request(&input)).await?;
+    let reply = complete(run, &llm::request(&input)).await?;
     let fit = llm::read(reply, &input.posting)?;
     let score = Score {
         score: fit.score,
