@@ -52,7 +52,9 @@ const ways: Readonly<Record<Way, string>> = {
 };
 
 /** Scrolls the page and not the open step, and starts at the end, so a message that shows above a button leaves the button in sight. */
-const toItsEnd = "flex-col-reverse overflow-y-auto [scrollbar-gutter:stable_both-edges]";
+const toItsEnd = "flex-col-reverse overflow-y-auto";
+/** The middle of the window, where a scroll bar beside the page does not move the card. */
+const inTheMiddle = "ms-[calc(50vw-404px)] mb-auto shrink-0 pb-2";
 
 /** Tells if the user has been at the step of this mark. */
 function hasEnded(mark: Mark): boolean {
@@ -454,7 +456,7 @@ export function Onboarding(props: Props) {
         </span>
       </header>
       <main className={`flex min-h-0 flex-1 ${isWhole ? toItsEnd : "flex-col"}`}>
-        <div className={`mx-auto flex w-full max-w-[808px] flex-col gap-4 px-6 pt-[18px] ${isWhole ? "mb-auto shrink-0 pb-2" : "min-h-0 pb-7"}`}>
+        <div className={`flex w-full max-w-[808px] flex-col gap-4 px-6 pt-[18px] ${isWhole ? inTheMiddle : "mx-auto min-h-0 pb-7"}`}>
           <h1 id="setup" className="text-[28px] leading-[1.2] font-extrabold tracking-[-0.02em]">
             {`${t("onboarding.title")} `}
             <span className="text-ink3">{skipped === 0 ? t("onboarding.ready", ready) : t("onboarding.ready_skipped", { ...ready, skipped: number(skipped) })}</span>
