@@ -61,7 +61,7 @@ fn facts() -> Value {
         "last_name": "Verma",
         "preferred_name": "",
         "email": "asha@example.com",
-        "phone": "",
+        "phone": "+91 98765 43210",
         "street": "",
         "city": "",
         "region": "",
@@ -116,6 +116,18 @@ impl App {
 
     async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {
         self.dispatcher.dispatch(action, input).await
+    }
+
+    /// What the app told the model of a question.
+    fn told_the_model(&self, question: &str) -> Option<Value> {
+        let requests = self.llm.requests().into_iter();
+        let tables = requests.filter_map(|one| {
+            let body = one.json().ok()?;
+            let prompt = body["messages"].as_array()?.last()?["content"].as_str()?;
+            let (_, rest) = prompt.split_once("=== QUESTIONS ===\n")?;
+            serde_json::from_str::<Vec<Value>>(rest.lines().next()?).ok()
+        });
+        tables.flatten().find(|one| one["question"] == question)
     }
 
     /// An application for the job at `posting`, with its resume written.
@@ -263,10 +275,168 @@ async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
     chrome_is_gone(app.folder.path()).await
 }
 
+/// Digital Green's form asks 2 questions that each have a "Yes" box and a "No" box. A rule knows the
+/// answer to one of them.
+#[tokio::test]
+async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome {
+    const SKILL: &str = "Do you have at least a basic understanding of embeddings, similarity search, or how LLMs retrieve relevant information?";
+    const VISIT: &str = "Are you willing to come for an in person interview ?";
+    let form = include_str!("../../../fixtures/apply/jazzhr-yes-no-boxes.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let told = app.told_the_model(SKILL);
+    let told = told.ok_or_else(|| format!("no model saw it: {:#}", form["runs"][0]))?;
+    assert_eq!(told["options"], json!(["Yes", "No"]));
+    assert_eq!(told["several"], Value::Null);
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    let skill = asked.iter().find(|one| one["label"] == SKILL);
+    let skill = skill.ok_or("Casey never asked about embeddings")?;
+    assert_eq!(skill["options"], json!(["Yes", "No"]));
+    for question in &asked {
+        let answer = if question["label"] == SKILL {
+            "No"
+        } else {
+            "30"
+        };
+        let input = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", input).await?;
+    }
+
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    for (label, source, answer) in [(SKILL, "candidate", "No"), (VISIT, "rule", "Yes")] {
+        let field = filled.iter().find(|one| one["label"] == label);
+        let field = field.ok_or_else(|| format!("the record has no {label}"))?;
+        let held = [&field["source"], &field["answer"], &field["state"]];
+        assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
+    }
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// The question or the field whose label ends in `words`.
+fn that_asks<'a>(all: &'a [Value], words: &str) -> Outcome<&'a Value> {
+    let found = all.iter().find(|one| {
+        let label = one["label"].as_str();
+        label.is_some_and(|label| label.ends_with(words))
+    });
+    Ok(found.ok_or_else(|| format!("nothing asks {words}"))?)
+}
+
+/// Executive Aviation's form asks "PT" or "FT" with 2 boxes, and whether the candidate would pass a
+/// background check. The search first takes all 8 job types, and then full-time jobs alone.
+#[tokio::test]
+async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Outcome {
+    const HOURS: &str = "Are you looking for a part-time or full-time position?";
+    const CHECK: &str = "would you pass this background check?";
+    let form = include_str!("../../../fixtures/apply/jazzhr-box-sets.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    for (words, options) in [(HOURS, ["PT", "FT"]), (CHECK, ["Yes", "No"])] {
+        let question = that_asks(&asked, words)?;
+        assert_eq!(question["options"], json!(options));
+        let label = question["label"].as_str().unwrap_or_default();
+        assert_eq!(app.told_the_model(label), None, "a model saw {label}");
+    }
+    app.call("prefs.save", json!({ "job_types": ["full_time"] }))
+        .await?;
+    for question in asked.iter().filter(|one| one["label"] != HOURS) {
+        let answer = question["options"].as_array().and_then(|all| all.last());
+        let answer = answer.cloned().unwrap_or(json!("30"));
+        let input = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", input).await?;
+    }
+
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    for (words, source, answer) in [(HOURS, "search", "FT"), (CHECK, "candidate", "No")] {
+        let field = that_asks(&filled, words)?;
+        let held = [&field["source"], &field["answer"], &field["state"]];
+        assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
+    }
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// Clarisights' form has 2 consent boxes next to each other, and only the first is required. It writes
+/// "Required" for screen readers beside "First name", so the app once asked the candidate their name.
+#[tokio::test]
+async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/teamtailor-consent-boxes.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().cloned().unwrap_or_default();
+    let consents: Vec<_> = answers
+        .iter()
+        .filter(|one| {
+            one["label"]
+                .as_str()
+                .is_some_and(|label| label.contains("Clarisights"))
+        })
+        .map(|one| (&one["required"], &one["answer"], &one["state"]))
+        .collect();
+    let agrees = (&json!(true), &json!("Yes"), &json!("filled"));
+    let is_open = (&json!(false), &json!(""), &json!("empty"));
+    assert_eq!(consents, [agrees, is_open], "{form:#}");
+    let asked = "Years of Experience; Which BI tools have you used hands-on to build reports or dashboards?; Why do you think this role is great for you ?";
+    assert_eq!(form["runs"][0]["detail"], asked);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// The date field on IPinfo's JazzHR form drops each letter that a person types.
+#[tokio::test]
+async fn r11_9_a_date_goes_in_the_way_jazzhr_writes_one() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-date-field.html");
+    let (app, _employer, id) = posted(form).await?;
+    let mut facts = facts();
+    facts["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", facts).await?;
+    let pay = json!({ "pay_floor": { "amount": 90_000, "currency": "USD" } });
+    app.call("prefs.save", pay).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    let start = that_asks(&filled, "Earliest start date?")?;
+    assert_eq!(start["state"], "filled", "{:#}", form["runs"][0]);
+    let date = start["answer"].as_str().unwrap_or_default();
+    assert!(
+        date.chars().all(|c| c.is_ascii_digit() || c == '-'),
+        "{date}"
+    );
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 #[tokio::test]
 async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
     let form = include_str!("../../../fixtures/apply/greenhouse-resume-refused.html");
     never_goes_out_without_its_resume(form).await
+}
+
+/// Qube Cinema's form hides its file input until a press on "Attach resume".
+#[tokio::test]
+async fn r11_32_a_resume_goes_in_behind_the_button_that_hides_its_field() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-attach-resume.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().cloned().unwrap_or_default();
+    let resume = answers.iter().find(|one| one["label"] == "Resume");
+    let resume = resume.ok_or("the record has no resume")?;
+    assert_eq!(resume["state"], "filled", "{:#}", form["runs"][0]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
 }
 
 #[tokio::test]

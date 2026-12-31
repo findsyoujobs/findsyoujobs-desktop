@@ -12,6 +12,7 @@
   const BUTTONS = new Set(["button", "image", "reset", "submit", "hidden"]);
   const MARK = /[*✱＊]/g;
   const OPTIONAL = /\(\s*optional\s*\)|\boptional\b/i;
+  const SPOKEN_MARK = /^\W*required\W*$/i;
   const TRAP =
     /(^|[^a-z])hp_|honey-?pot|beecatcher|hpcsaf|leave-blank|resumator-resumetext-value|resumator-xml-value|for robots only|leave (this|it) (field )?(blank|empty)/i;
   const NO_LABEL =
@@ -46,6 +47,10 @@
       if (at.nodeType !== Node.ELEMENT_NODE && at.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return true;
       if (at !== node && at.nodeType === Node.ELEMENT_NODE && at.matches(UNREAD)) return !(before && at.contains(before));
       if (at.nodeType === Node.ELEMENT_NODE && getComputedStyle(at).display === "none") return !(before && at.contains(before));
+      if (at !== node && SPOKEN_MARK.test(at.textContent) && !seen(at)) {
+        parts.push("(required)");
+        return !(before && at.contains(before));
+      }
       return [...at.childNodes].every(walk);
     };
     walk(node);
@@ -57,6 +62,8 @@
       .split(/\s+/)
       .map((id) => (id ? node.getRootNode().getElementById(id) : null))
       .filter(Boolean);
+
+  const unmarked = (text) => clean(text.replace(MARK, "").replace(/\(\s*(required|optional)\s*\)/gi, ""));
 
   const readable = (text) => (text && !NO_LABEL.test(clean(text.replace(MARK, ""))) ? text : "");
 
@@ -194,6 +201,7 @@
     return own ? own.validationMessage || "invalid" : null;
   };
 
+  const JAZZHR_DATE = ".resumator-datepicker";
   const TYPEAHEAD = /location-input|typeahead|autocomplete|pac-target/i;
 
   const controlOf = (node, question) => {
@@ -240,6 +248,20 @@
     return must.length > 0 && must.every((label) => CONSENT.test(label) && !REFUSAL.test(label));
   };
 
+  const isYesNo = (group) => group.map((one) => said(one).toLowerCase()).sort().join() === "no,yes";
+
+  const isBox = (node) => node.type === "checkbox" || node.getAttribute("role") === "checkbox";
+
+  const boxesOf = (box) => {
+    for (let up = parentOf(box); up && !up.matches(WHOLE); up = parentOf(up)) {
+      const all = controlsIn(up);
+      if (!all.every(isBox)) return [];
+      const { text } = questionText(all);
+      if (all.length > 1 && text) return isYesNo(all) || isMarked([], text, []) ? all : [];
+    }
+    return [];
+  };
+
   const describe = (group, control, choices) => {
     const [node] = group;
     const isGroup = GROUPS.has(control);
@@ -248,19 +270,21 @@
     const box = !isGroup && node.closest("[role=group], fieldset");
     const name = box && (box.querySelectorAll(CONTROL).length > 1 || node.getAttribute("role") === "spinbutton") && (byId(box, "aria-labelledby")[0] ?? box.querySelector(":scope > legend"));
     const around = name ? readable(words(name)) : "";
-    const label = clean(text.replace(MARK, "").replace(/\(\s*(required|optional)\s*\)/gi, "")).replace(/\s*:$/, "");
+    const label = unmarked(text).replace(/\s*:$/, "");
     return {
       section: sectionOf(node, around && !question.contains(box) ? box : question),
-      within: clean(around.replace(MARK, "")),
+      within: unmarked(around),
       label,
       control,
       kind: node.type ?? "",
       required: !OPTIONAL.test(text) && (isMarked(group, text, from) || isMarked([], around, [])),
-      multiple: node.multiple === true || node.getAttribute("aria-multiselectable") === "true" || /\[\]$/.test(node.id) || control === "checkboxes",
+      multiple:
+        !isYesNo(group) &&
+        (node.multiple === true || node.getAttribute("aria-multiselectable") === "true" || /\[\]$/.test(node.id) || control === "checkboxes"),
       value: isGroup ? "" : holds(node, control, question),
       on: !isGroup && control === "checkbox" && isOn(node),
       limit: node.maxLength > 0 ? node.maxLength : null,
-      format: clean(node.placeholder),
+      format: clean(node.placeholder) || (node.matches(JAZZHR_DATE) ? "YYYY-MM-DD" : ""),
       trap: isTrap(node, text),
       error: errorOf(group, question, label),
       refusal: refusalOf(group),
@@ -301,19 +325,19 @@
       const isSettled = node.readOnly && role !== "combobox" && !(isRequired(node) && node.value === "");
       if (taken.has(node) || node.disabled || isSettled) continue;
       const isRadio = node.type === "radio" || role === "radio";
-      const isBox = node.type === "checkbox" || role === "checkbox";
-      if (!isRadio && !isBox) {
+      if (!isRadio && !isBox(node)) {
         groups.push([node, "one"]);
         continue;
       }
-      const same = nodes.filter((other) => {
-        if (other.type !== node.type || other.getAttribute("role") !== role || other.getRootNode() !== node.getRootNode()) return false;
+      const asked = isBox(node) ? boxesOf(node) : [];
+      const same = asked.length ? asked : nodes.filter((other) => {
+        if (taken.has(other) || other.type !== node.type || other.getAttribute("role") !== role || other.getRootNode() !== node.getRootNode()) return false;
         if (node.name && node.name === other.name && node.form === other.form) return true;
         const box = node.closest(isRadio ? "[role=radiogroup], fieldset" : "fieldset, [role=group]");
         return box !== null && box.contains(other);
       });
       for (const other of same) taken.add(other);
-      if (isBox && (same.length === 1 || areConsents(same))) groups.push(...same.map((box) => [box, "one"]));
+      if (isBox(node) && (same.length === 1 || areConsents(same))) groups.push(...same.map((box) => [box, "one"]));
       else groups.push([node, isRadio ? "radio" : "checkboxes", same]);
     }
     for (const pair of pairs) if (!pair[0].closest(OUTSIDE)) groups.push([pair[0], "buttons", pair]);
@@ -441,9 +465,11 @@
     options,
     below,
     page,
+    gone: (node) => (seen(node) ? null : true),
     changed: (known) => (known.includes(mark()) ? null : page()),
     listed: () => (globalThis.asked ? listOf(globalThis.asked).map((option) => [option, clean(option.innerText)]) : []),
     still: () => (busy() ? null : true),
+    openers: () => find("#resumator-choose-upload").filter(seen).map((node) => [node, null]),
     filed: (name) => (busy() || !holdsFile(name) ? null : true),
     shown: (name) => [[document.body ?? document.documentElement, holdsFile(name)]],
     today: () => {

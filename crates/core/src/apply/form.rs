@@ -200,11 +200,12 @@ const ADDS: [&str; 5] = [
     "add education",
 ];
 /// The buttons of a cookie banner, the ones that give away least first.
-const NO_COOKIES: [&str; 16] = [
+const NO_COOKIES: [&str; 17] = [
     "reject all",
     "reject",
     "decline all",
     "decline",
+    "decline all non necessary cookies",
     "deny",
     "only necessary",
     "necessary only",
@@ -312,14 +313,25 @@ impl Sheet {
         Ok(Self::new(self.ctx, tab))
     }
 
-    /// Presses the button of a cookie banner that gives away least.
+    /// Presses the button of a cookie banner that gives away least, and waits until that button is gone.
+    /// JazzHR's banner takes 0.2 s to fade out, and a second press in that time misses it.
     pub async fn end_banner(&self) -> Result<(), BrowserError> {
         let buttons = self.buttons().await?.into_iter();
         let buttons = buttons.filter_map(|(node, one)| Some((one.ends_banner()?, node)));
-        match buttons.min_by_key(|(at, _)| *at) {
-            Some((_, node)) => self.click(&node).await.map(drop),
-            None => Ok(()),
-        }
+        let Some((_, node)) = buttons.min_by_key(|(at, _)| *at) else {
+            return Ok(());
+        };
+        self.click(&node).await?;
+        let script = format!("(verbs, node) => verbs.until(() => ({FORM})(verbs).gone(node))");
+        let clock = &self.ctx.clock;
+        let wait = async |page: Page| {
+            let gone = page.ask::<bool>(&node, &script, vec![]);
+            match clock.within(Deadline::BANNER_GOES, gone).await {
+                Ok(Err(PageError::NodeGone { .. })) | Err(_) => Ok(()),
+                Ok(gone) => gone.map(drop),
+            }
+        };
+        self.act(wait).await
     }
 
     async fn act<T, F>(&self, action: impl FnOnce(Page) -> F) -> Result<T, BrowserError>
@@ -601,8 +613,14 @@ impl Sheet {
         self.tab.run(limit.plus(LONGEST_TYPING), wait).await
     }
 
-    /// Puts a file in the form and waits until the form shows it.
+    /// Puts a file in the form and waits until the form shows it. JazzHR, the system behind
+    /// applytojob.com, hides its file input until a press on "Attach resume".
     pub async fn upload(&self, node: &Node, file: &Path) -> Result<bool, BrowserError> {
+        let openers = call("openers()");
+        let openers = async |page: Page| page.survey::<()>(&openers).await;
+        if let Some((opener, ())) = self.act(openers).await?.first() {
+            self.click(opener).await?;
+        }
         let files = [file.to_path_buf()];
         match self.act(async |page| page.upload(node, &files).await).await {
             Err(BrowserError::Page(PageError::NodeGone { .. })) => {}
@@ -707,5 +725,73 @@ mod tests {
         ] {
             assert_eq!(same_text(read, text), is_same, "\"{read}\" for \"{text}\"");
         }
+    }
+}
+
+#[cfg(test)]
+#[cfg(unix)]
+mod tests {
+    use std::error::Error;
+    use std::sync::Arc;
+
+    use findsyoujobs_fake_llm::{FakeLlm, Reply};
+    use findsyoujobs_store::Store;
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::browser::Jar;
+    use crate::clock::Clock;
+    use crate::secrets::Secrets;
+
+    /// Qube Cinema's real form with its cookie banner, which takes 0.2 s to fade out after the press.
+    const FORM: &str = include_str!("../../../../fixtures/apply/jazzhr-cookie-banner.html");
+
+    #[tokio::test]
+    async fn a_cookie_banner_is_gone_once_the_app_has_ended_it() -> Result<(), Box<dyn Error>> {
+        let (folder, employer) = (TempDir::new()?, FakeLlm::start().await?);
+        let page = [("Content-Type", "text/html; charset=utf-8")];
+        employer.otherwise(move |_| Reply::new(200, &page).chunk(FORM));
+        let store = Arc::new(Store::open(folder.path())?);
+        let ctx = Ctx {
+            secrets: Secrets::in_memory()?,
+            ..Ctx::new(folder.path().to_owned(), store, Arc::new(Clock::start(0)))?
+        };
+        let sheet = Sheet::new(ctx.clone(), ctx.browser.open(Jar::Profile).await?);
+        sheet.load(employer.url()).await?;
+        let shown = async || -> Result<Vec<String>, BrowserError> {
+            let buttons = sheet.buttons().await?.into_iter();
+            let ends = buttons.filter(|(_, one)| one.ends_banner().is_some());
+            Ok(ends.map(|(_, one)| one.text).collect())
+        };
+
+        assert_eq!(shown().await?, ["Dismiss", "REJECT ALL"]);
+        sheet.end_banner().await?;
+        assert_eq!(shown().await?, [""; 0]);
+        ctx.browser.close().await;
+        Ok(())
+    }
+
+    #[test]
+    fn the_button_that_declines_ends_teamtailors_cookie_banner() {
+        let ends = |text: &&str| {
+            let button = Button {
+                text: (*text).to_owned(),
+                submits: false,
+                link: false,
+                outside: false,
+                off: false,
+                section: String::new(),
+                over: "This website uses cookies to ensure you get the best experience.".to_owned(),
+            };
+            button.ends_banner().is_some()
+        };
+        let buttons = [
+            "Cookie Policy",
+            "Accept all cookies",
+            "Decline all non-necessary cookies",
+            "Cookie preferences",
+        ];
+        let ended: Vec<&str> = buttons.into_iter().filter(ends).collect();
+        assert_eq!(ended, ["Decline all non-necessary cookies"]);
     }
 }

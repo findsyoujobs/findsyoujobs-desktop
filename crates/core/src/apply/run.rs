@@ -234,6 +234,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         place: place_of(&found.job, &facts).await?,
         facts,
         about: person,
+        job_types: prefs.narrowed_types(),
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
         learned: found.learned.into_iter().collect(),
         company: found.job.company.clone(),

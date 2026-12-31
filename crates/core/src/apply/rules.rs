@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use findsyoujobs_docs::About;
+use findsyoujobs_sources::posting::JobType;
 use findsyoujobs_store::apply::Source;
 
 use super::form::{Choice, Control, Field, FieldKey};
@@ -21,6 +22,8 @@ pub(super) struct Me {
     pub place: Option<Located>,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
+    /// The kinds of work the candidate looks for, or none while their search takes every kind.
+    pub job_types: Vec<JobType>,
     /// The candidate's own answers to earlier forms, by the question's words.
     pub learned: HashMap<String, String>,
     pub company: String,
@@ -108,7 +111,7 @@ enum Answer {
     Day([u32; 3]),
 }
 
-const SECRETS: [&str; 34] = [
+const SECRETS: [&str; 38] = [
     "social security",
     "ssn",
     "passport",
@@ -123,8 +126,6 @@ const SECRETS: [&str; 34] = [
     "tax id",
     "licence number",
     "license number",
-    "driving licence",
-    "driver s license",
     "marital status",
     "nationality",
     "citizenship",
@@ -132,6 +133,11 @@ const SECRETS: [&str; 34] = [
     "father s name",
     "mother s name",
     "convicted",
+    "conviction",
+    "convictions",
+    "arrested",
+    "been investigated",
+    "excluded from",
     "criminal",
     "felony",
     "misdemeanor",
@@ -140,9 +146,43 @@ const SECRETS: [&str; 34] = [
     "non solicitation",
     "restrictive covenant",
     "debarred",
-    "security clearance",
+    "clearance",
+    "medical certificate",
     "reason for leaving",
     "terminated",
+];
+/// What an employer has checked of a candidate.
+const CHECKS: [&str; 11] = [
+    "background check",
+    "background checks",
+    "background screening",
+    "background verification",
+    "background investigation",
+    "drug test",
+    "drug tests",
+    "drug screen",
+    "drug screening",
+    "police check",
+    "credit check",
+];
+/// Words that ask the candidate to accept a check, and not whether they would pass it.
+const ACCEPT: [&str; 6] = [
+    "agree",
+    "consent",
+    "acknowledge",
+    "understand",
+    "authorize",
+    "authorise",
+];
+/// Words of a question about work the candidate has or had, and not about work they look for.
+const PAST: [&str; 7] = [
+    "previous",
+    "previously",
+    "past",
+    "ever",
+    "current",
+    "currently",
+    "experience",
 ];
 /// Words that ask whether the candidate needs a visa from the employer.
 const SPONSOR: [&str; 10] = [
@@ -158,13 +198,14 @@ const SPONSOR: [&str; 10] = [
     "require a work visa",
 ];
 /// Words that ask whether the candidate may work in a country now.
-const RIGHT: [&str; 19] = [
+const RIGHT: [&str; 20] = [
     "authorized to work",
     "authorised to work",
     "legally authorized",
     "legally authorised",
     "right to work",
     "eligible to work",
+    "entitled to work",
     "permitted to work",
     "legally able to work",
     "legally work",
@@ -190,7 +231,7 @@ const STATUS: [&str; 8] = [
     "citizen",
     "citizens",
 ];
-const SELF_ID: [&str; 17] = [
+const SELF_ID: [&str; 19] = [
     "gender",
     "sex",
     "race",
@@ -208,6 +249,8 @@ const SELF_ID: [&str; 17] = [
     "pronouns",
     "protected veteran",
     "age range",
+    "vaccinated",
+    "vaccination",
 ];
 const PAY: [&str; 12] = [
     "salary",
@@ -461,7 +504,7 @@ impl Me {
             true => Said::new(&field.within),
             false => label.saying(&Said::new(&self.company), "this company"),
         };
-        if asked.has_any(&SECRETS) {
+        if asked.has_any(&SECRETS) || asks_record(&asked) {
             return missing(field);
         }
         let is_own_terms = asked.has_any(&PAY) || asked.has_any(&NOTICE);
@@ -628,6 +671,9 @@ impl Me {
             })
         };
 
+        if let Some(kinds) = kinds(options).filter(|_| !label.has_any(&PAST)) {
+            return Some(self.kind_of_work(field, &kinds));
+        }
         let is_pay_and_notice =
             label.has_any(&NOTICE) && label.has_any(&["current expected", "current and expected"]);
         if label.has_any(&PAY) || is_pay_and_notice {
@@ -1256,6 +1302,20 @@ impl Me {
         named
     }
 
+    /// The kinds of work the candidate looks for. A field that takes 1 and offers 2 of them is theirs.
+    fn kind_of_work(&self, field: &Field, kinds: &[(&String, JobType)]) -> Decision {
+        let wanted = kinds
+            .iter()
+            .filter(|(_, kind)| self.job_types.contains(kind));
+        let wanted: Vec<String> = wanted.map(|(option, _)| (*option).clone()).collect();
+        match wanted.len() {
+            0 => missing(field),
+            1 => Decision::Fill(Fill::Pick(wanted), Source::Search),
+            _ if field.multiple => Decision::Fill(Fill::Pick(wanted), Source::Search),
+            _ => missing(field),
+        }
+    }
+
     fn phone_country(&self) -> Option<&'static Country> {
         let code = &self.facts.country;
         let home = COUNTRIES
@@ -1364,6 +1424,29 @@ fn asks_permit(label: &Said) -> bool {
         || label.has_any(&RIGHT)
         || is_able(label)
         || label.has_any(&STATUS) && !label.has_any(SKILL)
+}
+
+/// Whether a question asks for a licence to drive, or whether the candidate would pass a check.
+fn asks_record(label: &Said) -> bool {
+    let drives = label.has_any(&["driver", "drivers", "driving"]);
+    let accepts = label.has_any(&ACCEPT) || label.has("willing") && !label.has("pass");
+    drives && label.has_any(&["license", "licence"])
+        || label.has_any(&CHECKS) && !accepts && !label.has("experience")
+}
+
+/// The options that name 1 kind of work and nothing else, when 2 or more do.
+fn kinds(options: &[String]) -> Option<Vec<(&String, JobType)>> {
+    let kind = |option: &String| match Said::new(option) {
+        said if said.is("ft") => Some(JobType::FullTime),
+        said if said.is("pt") => Some(JobType::PartTime),
+        said if said.count() > 2 => None,
+        _ => JobType::from_text(option).first().copied(),
+    };
+    let named = options
+        .iter()
+        .filter_map(|option| Some((option, kind(option)?)));
+    let named: Vec<(&String, JobType)> = named.collect();
+    (named.len() > 1).then_some(named)
 }
 
 fn missing(field: &Field) -> Decision {
@@ -1608,6 +1691,7 @@ mod tests {
                 country,
             }),
             floor: None,
+            job_types: Vec::new(),
             learned: HashMap::new(),
             company: "Kelpie Pay".to_owned(),
             applied_to: Vec::new(),
@@ -1660,9 +1744,10 @@ mod tests {
         }
     }
 
-    const PERMITS: [&str; 16] = [
+    const PERMITS: [&str; 17] = [
         "Are you legally authorized to work in Germany?",
         "Are you able to legally work in Germany?",
+        "Are you legally entitled to work in Germany?",
         "Are you able to work in Germany?",
         "Do you have the legal right to work here?",
         "Do you have authorization to work in this country?",
@@ -1813,5 +1898,142 @@ mod tests {
                 "{label}"
             );
         }
+    }
+
+    const RECORD: [&str; 15] = [
+        "This position requires you to obtain a Restricted Area Identification Card (RAIC), which involves a full background check, would you pass this background check?",
+        "Can you pass a mandatory background check?",
+        "Are you willing and able to pass a drug test?",
+        "Do you have a valid drivers License?",
+        "Do you possess a valid driver's license?",
+        "Do you have TS/SCI clearance?",
+        "Do you have an active Secret or Top Secret clearance?",
+        "Do you have an active Top Secret clearance as well as a full scope polygraph?",
+        "Do you currently hold an active US security clearance?",
+        "Have you ever been convicted of a felony?",
+        "Have you ever been convicted of a DUI?",
+        "Are you excluded from working at a company that participates in the Medicare, Medicaid, or other federal health care programs?",
+        "Have you ever been investigated, disciplined, or cited for a breach of ethics for unprofessional conduct?",
+        "Do you currently hold a valid FAA First-Class Medical Certificate and meet its requirements?",
+        "What is your current status of your COVID vaccination?",
+    ];
+
+    #[test]
+    fn a_question_on_the_candidates_record_goes_to_the_candidate() {
+        let me = me(None, "US");
+        for label in RECORD {
+            for (control, options) in [(Control::Radio, &YES_NO[..]), (Control::LongText, &[])] {
+                let asked = says(&me, &field(label, control, true), options);
+                assert_eq!(asked, "asks the candidate", "{label} {control:?}");
+                let left = says(&me, &field(label, control, false), options);
+                assert_eq!(left, "leaves it", "{label} {control:?}");
+            }
+        }
+        let told = me.question(RECORD[0]).0;
+        let told = Me {
+            learned: HashMap::from([(told, "No".to_owned())]),
+            ..me
+        };
+        let field = field(RECORD[0], Control::Radio, true);
+        assert_eq!(says(&told, &field, &YES_NO), "picks No");
+    }
+
+    #[test]
+    fn consent_to_a_check_and_work_with_checks_are_no_question_on_a_record() {
+        let me = me(None, "US");
+        for (label, answer) in [
+            (
+                "Are you willing to submit a background check during the hiring process?",
+                "picks Yes",
+            ),
+            (
+                "Are you willing to submit a drug screen and background check?",
+                "picks Yes",
+            ),
+            (
+                "This is a full-time role through an Employer of Record, with background verification and no concurrent employment. Do you agree?",
+                "picks Yes",
+            ),
+            (
+                "I understand that any offer of employment I receive will be conditional on passing a background check, references, other pre-employment screening, and a drug test (at sites where required).",
+                "picks Yes",
+            ),
+            (
+                "Do you have experience with background checks?",
+                "asks a model",
+            ),
+        ] {
+            let field = field(label, Control::Radio, true);
+            assert_eq!(says(&me, &field, &YES_NO), answer, "{label}");
+        }
+    }
+
+    #[test]
+    fn the_kind_of_work_comes_from_the_search() {
+        const HOURS: &str = "Are you looking for a part-time or full-time position?";
+        const DESIRED: &str = "Employment desired - check all that apply.";
+        let any = me(None, "US");
+        let looks_for = |job_types: &[JobType]| Me {
+            job_types: job_types.to_vec(),
+            ..me(None, "US")
+        };
+        let full = looks_for(&[JobType::FullTime]);
+        let two = looks_for(&[JobType::FullTime, JobType::PartTime]);
+        let intern = looks_for(&[JobType::Internship]);
+        let kinds = ["Full Time", "Part Time", "Temporary"];
+        for (me, label, control, options, answer) in [
+            (
+                &full,
+                HOURS,
+                Control::Checkboxes,
+                &["PT", "FT"][..],
+                "picks FT",
+            ),
+            (
+                &two,
+                DESIRED,
+                Control::Checkboxes,
+                &kinds,
+                "picks Full Time, Part Time",
+            ),
+            (
+                &full,
+                "Work Type",
+                Control::Select,
+                &["Full-Time", "Contractor", "Internship"],
+                "picks Full-Time",
+            ),
+            (
+                &two,
+                "Work Type",
+                Control::Select,
+                &["Full-Time", "Part-Time"],
+                "asks the candidate",
+            ),
+            (
+                &intern,
+                HOURS,
+                Control::Checkboxes,
+                &["PT", "FT"],
+                "asks the candidate",
+            ),
+            (
+                &any,
+                HOURS,
+                Control::Checkboxes,
+                &["PT", "FT"],
+                "asks the candidate",
+            ),
+        ] {
+            let field = field(label, control, true);
+            assert_eq!(says(me, &field, options), answer, "{label} {options:?}");
+        }
+        let past = field(
+            "Have you ever worked at Adobe in the following capacity",
+            Control::Checkboxes,
+            true,
+        );
+        let past_kinds = ["Employee", "Intern", "Other"];
+        assert_eq!(says(&full, &past, &past_kinds), "asks a model");
     }
 }
