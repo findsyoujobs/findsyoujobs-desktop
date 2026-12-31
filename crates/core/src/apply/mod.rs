@@ -269,12 +269,9 @@ pub(crate) fn next(db: &Connection, ended: &Moved, now: i64) -> Result<Option<Ne
     Ok(None)
 }
 
-/// The employers whose form waits for the answer to 1 question alone.
 #[derive(Default)]
 pub(crate) struct Waiting {
-    /// Those whose form an answer sends.
     pub sends: Vec<String>,
-    /// Those whose form is not on its way, though the answer it waited for is kept.
     pub ready: Vec<String>,
 }
 

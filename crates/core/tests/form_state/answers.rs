@@ -121,7 +121,6 @@ impl Opened {
         Ok(self.store.read(read).await?)
     }
 
-    /// The question `key` as Applicant details has it.
     async fn in_details(&self, key: &str) -> Outcome<Value> {
         let details = self.dispatcher.dispatch("applicant.get", json!({})).await?;
         let mut questions = details["questions"].as_array().into_iter().flatten();

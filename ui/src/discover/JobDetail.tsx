@@ -180,7 +180,6 @@ export type Tracking = { applications: ApplicationsStore; track: (id: string) =>
 
 const written = { writing: "discover.applied.writing", ready: "discover.applied.ready", out_of_date: "discover.applied.ready", not_written: "discover.applied.not_written" } as const;
 
-/** What "Start application" does, and what each of its calls costs. */
 function startWords(shell: Ready, known: ModelsState): string {
   const { t, settings } = shell;
   const writes = t("discover.apply_line");
@@ -189,7 +188,6 @@ function startWords(shell: Ready, known: ModelsState): string {
   return joined(writes, cost, t("sending.review.how"), t("sending.calls"), eachCost(shell, known, "apply"));
 }
 
-/** How far the application of this job is: its form once the app started on it, and its resume before that. */
 function progress(shell: Ready, card: ApplicationCard): string {
   if (card.is_sent) return shell.t("error.already_sent");
   const now = standing(shell, card);

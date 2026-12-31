@@ -76,7 +76,7 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
   );
 }
 
-/** What the form asked the user, how many answers it lacks, and what the app does after the last one. The answers can change until the form goes out. */
+/** What the form asked the user, how many answers it lacks, and what the app does after the last one. */
 function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows) {
   const { t, settings } = shell;
   const open = questions.filter(({ is_open }) => is_open);
