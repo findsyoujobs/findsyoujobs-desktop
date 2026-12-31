@@ -2,7 +2,8 @@
 //! `test-seams` feature, so a release build holds none of this code.
 
 use std::ffi::{OsStr, OsString};
-use std::io::{self, BufRead};
+use std::io::{self, BufRead, Write};
+use std::net::TcpStream;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,10 +11,12 @@ use std::{error, fmt, fs, process, thread};
 
 use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Seam};
+use findsyoujobs_core::dispatch::OpenLink;
 use findsyoujobs_core::mail::Postbox;
+use findsyoujobs_mail::oauth::App;
 use findsyoujobs_mail::trust::Trust;
 
-pub use findsyoujobs_core::seams::{CHROME, CLOCK, MAIL_AUTHORITY};
+pub use findsyoujobs_core::seams::{CHROME, CLOCK, GOOGLE, LINKS, MAIL_AUTHORITY};
 
 #[derive(Debug)]
 pub enum SeamError {
@@ -42,19 +45,25 @@ impl fmt::Display for SeamError {
 
 impl std::error::Error for SeamError {}
 
-/// The clock seam. `start` is the value of `FINDSYOUJOBS_CLOCK`: the wall time in ms since 1970
-/// that the app's clock stands at until a line of `lines` moves it. When the variable is unset,
-/// the app keeps `real`. A wrong line ends the app, because the test that sent it means nothing.
-pub fn clock(
-    real: Clock,
-    start: Option<OsString>,
-    lines: impl BufRead + Send + 'static,
-) -> Result<Clock, SeamError> {
-    let Some(start) = start else {
-        return Ok(real);
+/// The start of the clock seam. `value` is the value of `FINDSYOUJOBS_CLOCK`, a wall time in ms since
+/// 1970, and `None` when the variable is unset. The app reads it before it opens its store, so a start
+/// it refuses changes nothing in the data folder.
+pub fn start(value: Option<OsString>) -> Result<Option<i64>, SeamError> {
+    let Some(value) = value else {
+        return Ok(None);
     };
-    let Some(now_ms) = start.to_str().and_then(|ms| ms.parse().ok()) else {
-        return Err(SeamError::NotATime(start));
+    match value.to_str().and_then(|ms| ms.parse().ok()) {
+        Some(now_ms) => Ok(Some(now_ms)),
+        None => Err(SeamError::NotATime(value)),
+    }
+}
+
+/// The clock seam. The app's clock stands at `start` until a line of `lines` moves it. With no
+/// `start`, the app keeps `real`. A wrong line ends the app, because the test that sent it means
+/// nothing.
+pub fn clock(real: Clock, start: Option<i64>, lines: impl BufRead + Send + 'static) -> Clock {
+    let Some(now_ms) = start else {
+        return real;
     };
     let (clock, seam) = Clock::seam(now_ms, real.running());
     thread::spawn(move || {
@@ -63,13 +72,31 @@ pub fn clock(
             process::exit(1);
         }
     });
-    Ok(clock)
+    clock
 }
 
 /// The mail seam. `file` is the value of `FINDSYOUJOBS_MAIL_AUTHORITY`: the certificate, as DER, of the
-/// only authority whose mail server the app trusts.
-pub fn postbox(file: &OsStr) -> Result<Postbox, Box<dyn error::Error>> {
-    Ok(Postbox::trusting(Trust::only(&fs::read(file)?)?))
+/// only authority whose mail server the app trusts. `google` is the value of `FINDSYOUJOBS_GOOGLE`: the
+/// address of the program that stands in for Google, with a slash at its end.
+pub fn postbox(file: &OsStr, google: Option<String>) -> Result<Postbox, Box<dyn error::Error>> {
+    let postbox = Postbox::trusting(Trust::only(&fs::read(file)?)?);
+    let Some(google) = google else {
+        return Ok(postbox);
+    };
+    Ok(postbox.at_google(App {
+        id: "an-app.apps.googleusercontent.com".to_owned(),
+        secret: "an-app-secret".to_owned(),
+        consent: format!("{google}o/oauth2/v2/auth").parse()?,
+        tokens: format!("{google}token").parse()?,
+        revoke: format!("{google}revoke").parse()?,
+        api: format!("{google}gmail/v1/users/me/").parse()?,
+    }))
+}
+
+/// The link seam. `listener` is the value of `FINDSYOUJOBS_LINKS`: the address of the program that
+/// hears each link on a line of its own, in place of the user's browser.
+pub fn links(listener: String) -> OpenLink {
+    Arc::new(move |link| writeln!(TcpStream::connect(&listener)?, "{}", link.as_str()))
 }
 
 /// The Chrome path seam. `chrome` is the value of `FINDSYOUJOBS_CHROME`: the only place where the app

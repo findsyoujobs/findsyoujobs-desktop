@@ -6,7 +6,8 @@
     "resume": "Mon CV",
     "settings": "Réglages",
     "usage": "Utilisation",
-    "spent": "{{spend}} en 7 jours"
+    "spent": "{{spend}} en 7 jours",
+    "working": "En cours"
   },
   "onboarding": {
     "title": "Préparez votre recherche d'emploi.",
@@ -17,12 +18,14 @@
     "continue_with": "Continuer avec {{name}}",
     "number": "Étape {{number}} sur {{all}}",
     "here": "Vous êtes ici",
+    "optional": "Facultatif",
     "step": {
       "language": "Langue et pays",
       "model": "Modèle d'IA",
       "resume": "Votre CV",
       "wanted": "Ce que vous cherchez",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Boîte mail de recherche d'emploi"
     },
     "failed": "Cette étape n'est pas terminée",
     "needs_country": "Choisissez votre pays pour continuer.",
@@ -66,6 +69,16 @@
       "without": "Continuer sans Chrome pour l'instant",
       "failed": "Google Chrome n'a pas démarré",
       "reinstall": "Ouvrez Chrome une fois vous-même. S'il ne s'ouvre pas non plus, réinstallez-le."
+    },
+    "mailbox": {
+      "before": "Codes de connexion, accusés de réception et réponses",
+      "line": "L'app saisit les codes de connexion pour vous, confirme chaque candidature grâce à son accusé de réception et la déplace quand l'employeur répond. Si vous passez cette étape, chaque candidature reste « Non confirmée » jusqu'à ce que vous la marquiez.",
+      "best": "Le mieux : une nouvelle adresse réservée à votre recherche d'emploi.",
+      "best_line": "L'app lit tous les mails de la boîte, alors gardez vos mails personnels ailleurs.",
+      "make": "Créer une adresse Gmail",
+      "resume": "Votre CV indique {{address}}. Connectez-vous à cette boîte mail, pour n'avoir qu'1 adresse partout.",
+      "skip": "Passer cette étape",
+      "skip_line": "Sans elle, vous saisissez vous-même les codes de connexion et déplacez chaque candidature à la main."
     }
   },
   "discover": {
@@ -414,6 +427,26 @@
       "remove": "La candidature n'a pas été retirée",
       "archive": "La candidature n'a pas été archivée",
       "restore": "La candidature n'est pas revenue"
+    },
+    "needs": {
+      "count": "À vous de jouer : {{number}}",
+      "is": {
+        "questions": "Le formulaire vous pose une question",
+        "answered": "Tout est répondu, pas encore envoyée",
+        "captcha": "Arrêtée sur un CAPTCHA",
+        "email_code": "Il faut un code reçu par e-mail",
+        "account": "Il faut un compte",
+        "file": "Il faut un autre fichier",
+        "closed": "L’offre est fermée",
+        "unconfirmed": "A-t-elle été envoyée ?",
+        "not_sent": "Pas envoyée",
+        "stopped": "Arrêtée",
+        "filling": "Candidature en cours…"
+      },
+      "answer": "Questions à répondre : {{number}}",
+      "send": "Envoyer maintenant",
+      "finish": "Terminer vous-même",
+      "tell": "Le dire à l’app"
     }
   },
   "resume": {
@@ -805,23 +838,26 @@
     "unknown_document": "L'app n'a plus ce CV.",
     "document_superseded": "Une version plus récente a remplacé celle-ci.",
     "browser_missing": "Google Chrome n'est pas sur cet ordinateur. L'app en a besoin.",
-    "browser_failed": "Google Chrome s'est arrêté sur une erreur.",
-    "browser_timed_out": "Google Chrome a mis trop de temps à créer le PDF.",
+    "browser_failed": "Google Chrome s'est arrêté, ou n'a pas pu ouvrir ou imprimer la page.",
+    "browser_timed_out": "Google Chrome a mis trop de temps à ouvrir ou à imprimer la page.",
     "page_closed": "L'app a fini avec cette page et l'a fermée.",
     "file_not_written": "L'app n'a pas pu écrire le fichier dans votre dossier Téléchargements.",
     "paused": "Le fournisseur d'IA a échoué plusieurs fois, l'app a donc suspendu ses appels.",
     "unknown_question": "L'app n'a plus cette question.",
     "needs_answer": "Le formulaire pose une question à laquelle vous seul pouvez répondre.",
+    "answer_not_offered": "La liste du formulaire ne propose pas cette réponse. Donnez-en une autre.",
     "file_needed": "Le formulaire demande un fichier que l'app n'a pas.",
     "account_needed": "Le formulaire exige un compte, et l'app ne s'y connecte pas encore.",
     "captcha_shown": "La page montre un test pour humains. L'app ne le résout pas encore.",
-    "email_code_needed": "La page demande un code reçu par e-mail. L'app ne le lit pas encore.",
+    "email_code_needed": "La page demande un code reçu par e-mail et ne l'a pas eu.",
     "form_not_found": "L'app n'a trouvé aucun formulaire de candidature sur la page.",
     "form_stuck": "Le formulaire n'est pas passé à la page suivante.",
+    "banner_stays": "Une bannière de cookies est restée sur la page après que l'app a appuyé sur son bouton.",
     "field_not_filled": "Un champ du formulaire n'a pas gardé la réponse.",
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",
+    "form_on_its_way": "L'appli remplit ce formulaire en ce moment. Arrêtez-la d'abord, puis finissez-le vous-même.",
     "application_rejected": "Cette candidature est dans Refusée, donc l'app ne l'envoie pas. Déplacez-la d'abord vers En attente.",
     "no_link": "L'app n'a pas de lien vers cette offre.",
     "resume_not_written": "Cette candidature n'a pas encore de CV. Écrivez-le d'abord.",
@@ -830,13 +866,23 @@
     "no_mailbox": "Aucune boîte mail n'est prête. Connectez-en une et choisissez ce que l'app peut lire.",
     "mail_refused": "Le serveur de messagerie a refusé l'adresse ou le mot de passe d'application.",
     "mail_denied": "Vous n'avez pas autorisé l'app à lire vos mails, donc aucune boîte mail n'est connectée.",
+    "mail_app_refused": "Le fournisseur de messagerie a refusé cette copie de l'app, pas votre compte. Connectez une boîte mail autrement, ou réessayez après une mise à jour de l'app.",
     "mail_unregistered": "Cette version de l'app ne peut pas encore se connecter chez ce fournisseur. Choisissez une autre façon de connecter une boîte mail.",
-    "mail_unreachable": "L'app n'a pas pu joindre le serveur de messagerie. Vérifiez son nom, le port et votre réseau.",
+    "mail_unreachable": "L'app n'a pas pu joindre le serveur de messagerie. Vérifiez votre réseau, ainsi que le nom et le port du serveur si vous les avez saisis.",
     "mail_unreadable": "L'app n'a pas pu lire ce que le serveur de messagerie a envoyé.",
     "mail_timeout": "Aucun mail avec un code ou un lien n'est arrivé à temps.",
     "mail_unparseable": "La réponse du modèle d'IA sur ce mail n'avait pas la forme que l'app peut lire.",
     "mail_moved": "Ce mail a déjà déplacé une candidature, il reste donc avec elle.",
-    "unknown_mail": "L'app n'a plus ce mail."
+    "unknown_mail": "L'app n'a plus ce mail.",
+    "unknown_chat": "L'app n'a plus cette conversation.",
+    "agent_unparseable": "La réponse de Casey n'avait pas une forme que l'app peut lire.",
+    "too_many_calls": "Casey s'est arrêté après 8 actions en 1 tour. Dis-lui de continuer.",
+    "only_the_user": "Toi seul peux faire cela. Casey ne le peut pas.",
+    "autopilot_off": "L'envoi en pilote automatique est désactivé dans Réglages, Candidatures, donc Casey n'envoie pas ceci.",
+    "no_sending": "La conversation de Casey est sur Aucun envoi, donc rien n'a été envoyé.",
+    "read_only": "Cette conversation est en Lecture seule, donc Casey ne modifie que des documents.",
+    "no_page": "Casey n'a aucune page ouverte.",
+    "element_expired": "La page a changé avant que Casey ait pu agir."
   },
   "tailored": {
     "title": "CV adapté",
@@ -1039,7 +1085,8 @@
     "unopened": "Vos informations ne se sont pas ouvertes",
     "unsaved": "Vos informations n'ont pas été enregistrées",
     "refused": "Non enregistré.",
-    "unanswered": "Votre réponse n'a pas été enregistrée"
+    "unanswered": "Votre réponse n'a pas été enregistrée",
+    "sends": "Enregistrer une réponse envoie aussi votre candidature à {{companies}}."
   },
   "sending": {
     "title": "Le formulaire de l'employeur",
@@ -1052,7 +1099,9 @@
       "resume": "L'app prépare votre CV.",
       "opening": "L'app ouvre le formulaire.",
       "filling": "L'app remplit le formulaire.",
-      "sending": "L'app a appuyé sur Envoyer et lit ce que dit la page."
+      "captcha": "Un CAPTCHA en images a arrêté le formulaire. Résolvez-le dans la vue en direct et l'app termine.",
+      "sending": "L'app a appuyé sur Envoyer et lit ce que dit la page.",
+      "code": "Le formulaire attend un code reçu par e-mail."
     },
     "status": {
       "filling": "L'app remplit le formulaire.",
@@ -1086,7 +1135,8 @@
     "failed": {
       "start": "L'app n'a pas commencé le formulaire",
       "stop": "L'app ne s'est pas arrêtée",
-      "settle": "Votre réponse n'a pas été enregistrée"
+      "settle": "Votre réponse n'a pas été enregistrée",
+      "code": "Le code n'est pas arrivé au formulaire"
     },
     "review": {
       "title": "Envoyer cette candidature ?",
@@ -1097,12 +1147,56 @@
       "waits": "Le CV n'est pas encore fini. L'app l'attend d'abord.",
       "send": "Envoyer à {{company}}"
     },
-    "calls": "L'app peut appeler votre modèle d'IA pour certaines réponses."
+    "calls": "L'app peut appeler votre modèle d'IA pour certaines réponses.",
+    "sent_myself": "Je l’ai envoyée moi-même",
+    "goes_on": "Après la dernière, l'app remplit et envoie le formulaire toute seule.",
+    "yours": "Vous terminez ce formulaire vous-même, donc aucune réponse ne l'envoie."
+  },
+  "code": {
+    "waiting": "En attente d'un code",
+    "reading": "En attente d'un code.",
+    "sent": "Envoyé à {{email}} à {{time}}. L'app abandonne à {{until}}.",
+    "none": "L'app n'a reçu aucun code de votre boîte mail.",
+    "connect": "Connecter votre boîte mail",
+    "title": "À vous : le code de {{company}}",
+    "line": "{{company}} a envoyé un code à {{email}} à {{time}}. Saisissez-le ci-dessous et l'app termine le formulaire.",
+    "refused": "La page n'a pas accepté le dernier code :",
+    "type": "Saisissez le code de {{company}}",
+    "send": "Envoyer le code",
+    "meanwhile": "Rien n'est encore parti chez {{company}}. L'app garde la page ouverte jusqu'à {{time}}."
   },
   "live": {
     "open": "Ouvrir la vue en direct",
     "page": "La page sur laquelle l'app travaille",
-    "failed": "La page ne s'est pas affichée"
+    "failed": "La page ne s'est pas affichée",
+    "watching": "Vous regardez",
+    "opening": "Ouverture de la page",
+    "stop": "Arrêter cette candidature",
+    "stop_tip": "Ferme le formulaire sans l'envoyer",
+    "frame": "En direct, {{number}} image par seconde",
+    "frames": "En direct, {{number}} images par seconde",
+    "typing": "Le pilote automatique écrit.",
+    "answer": "{{number}} réponse saisie, encore {{left}} sur cette page.",
+    "answers": "{{number}} réponses saisies, encore {{left}} sur cette page.",
+    "form": "Ouverture du formulaire.",
+    "queued": "En attente du pilote automatique.",
+    "turn": "Le pilote automatique remplit 1 formulaire à la fois.",
+    "take": "Prendre la main",
+    "take_tip": "Écrivez vous-même dans la page. Le pilote automatique attend.",
+    "hand_back": "Rendre la main",
+    "hand_back_tip": "Rend la page au pilote automatique",
+    "taken": "Vous avez la main",
+    "taken_strip": "Vous avez la main.\nLe pilote automatique s'est arrêté après le champ en cours et garde ce que vous écrivez.",
+    "by_hand": "Vous écrivez",
+    "hands": "Vos touches et vos clics vont à cette page",
+    "asked": "Casey vous le demande",
+    "captcha_strip": "L'app n'a pas pu passer ce test.\nRésolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
+    "title": "Candidature en direct",
+    "idle": "Rien n'est en cours de saisie.",
+    "none": "Aucun formulaire n'est ouvert.",
+    "queue": "Ouvrir la file d'attente",
+    "nothing": "Rien à montrer.",
+    "application": "Ouvrir la candidature"
   },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",
@@ -1116,23 +1210,35 @@
       "leaves": "Ce qui quitte cet ordinateur",
       "leaves_text": "Seulement la connexion à votre fournisseur de messagerie. Si vous laissez aussi l'IA trier les mails peu clairs, l'expéditeur, l'objet et les 2 000 premiers caractères de ces mails vont à votre fournisseur d'IA.",
       "stops": "Comment l'arrêter",
-      "stops_text": "Désactivez la lecture, et l'app s'arrête aussitôt. Déconnecter supprime le mot de passe et tous les mails que l'app a gardés.",
+      "stops_text": "Désactivez la lecture, et l'app s'arrête aussitôt. Se déconnecter supprime le mot de passe ou la connexion, et tous les mails que l'app a gardés.",
       "which": "Quelle boîte mail",
       "which_text": "Le mieux est une nouvelle adresse réservée à votre recherche d'emploi. Si vous connectez une autre boîte mail, choisissez 1 dossier ou libellé que l'app peut lire."
     },
     "turn_on": "Laisser l'app lire mes mails",
     "form": {
-      "title": "Votre boîte mail, avec un mot de passe d'application",
+      "title": "Autre boîte mail, avec un mot de passe d'application",
       "address": "Adresse e-mail",
       "host": "Serveur IMAP",
       "port": "Port",
       "password": "Mot de passe d'application",
-      "password_note": "Ce n'est pas votre mot de passe habituel. Votre fournisseur de messagerie en crée un pour vous.",
-      "how": "Comment en créer un pour Gmail",
+      "password_note": "Ce n'est pas votre mot de passe habituel.",
+      "how": "Comment en créer un",
       "connect": "Connecter et vérifier",
       "connecting": "Connexion…",
       "unconnected": "La boîte mail ne s'est pas connectée"
     },
+    "sign_in": "Se connecter avec {{provider}}",
+    "other": "Autre boîte mail",
+    "instead": "Utiliser plutôt Google ou Microsoft",
+    "at": "Cette adresse est chez {{provider}}. Connectez-vous là-bas, sans mot de passe d'application.",
+    "by_password": "Utiliser plutôt un mot de passe d'application",
+    "differs": "Votre CV indique {{address}}. Mettez cette adresse sur votre CV, ou connectez-vous plutôt à cette autre boîte mail.",
+    "differs_gmail": "Votre CV indique {{address}}. Mettez cette adresse sur votre CV, ou connectez-vous plutôt à ce compte Gmail.",
+    "waiting": "En attente de Google",
+    "waiting_line": "La page de connexion de Google s'est ouverte dans votre navigateur. Choisissez-y la boîte mail de votre recherche d'emploi et autorisez la lecture des mails. L'app n'envoie jamais de mail.",
+    "connected": "Votre boîte mail est connectée",
+    "goodbye": "Vous pouvez fermer cet onglet et revenir à Finds you jobs.",
+    "signed_out": "Google a déconnecté l'app. Reconnectez-vous, et l'app lira les mails manqués.",
     "yours": "Votre boîte mail",
     "last_read": "Dernière lecture : {{time}}.",
     "never_read": "Pas encore lue.",
@@ -1144,8 +1250,8 @@
     },
     "check_now": "Vérifier maintenant",
     "reconnect": "Reconnecter",
-    "disconnect": "Déconnecter",
-    "disconnect_line": "Supprime le mot de passe et tous les mails que l'app a gardés. Vos candidatures restent où elles sont.",
+    "sign_out": "Se déconnecter",
+    "sign_out_line": "Supprime le mot de passe ou la connexion, et tous les mails que l'app a gardés. Vos candidatures restent où elles sont.",
     "not_read": "L'app n'a pas pu lire votre boîte mail",
     "reads": "Ce qu'elle lit",
     "reads_line": "Avec tous les mails, l'app trouve chaque accusé de réception, quelle que soit l'adresse d'envoi.",

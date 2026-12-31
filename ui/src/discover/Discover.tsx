@@ -26,7 +26,7 @@ const orders = { best_match: ["highest", "lowest"], newest: ["newest", "oldest"]
 const sorts = ["best_match", "newest"] as const satisfies readonly JobSort[];
 
 const box = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill px-3 py-2";
-const quiet = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat";
+const quiet = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat";
 
 type Props = { shell: Ready; store: DiscoverStore; state: DiscoverState };
 type Open = "filters" | "companies" | "unread";
@@ -95,7 +95,7 @@ function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans 
   return (
     <div className="flex items-center gap-2.5 rounded-xl bg-accSoft px-3 py-2">
       <Casey width={44} />
-      <p className="min-w-0 flex-1 text-[13px] leading-[1.45] font-semibold text-accText">
+      <p className="min-w-0 flex-1 text-13 leading-1.45 font-semibold text-accText">
         {list.unfiltered === 0 ? t("discover.first_look") : t("discover.so_far", { number: count(settings.language, list.unfiltered) })}
       </p>
       <button type="button" aria-label={t("discover.follow.close")} title={t("discover.follow.close")} onClick={store.hush} className="grid size-[30px] shrink-0 place-items-center rounded-lg text-accText">
@@ -112,7 +112,7 @@ function ScanNotes({ shell: { t, settings }, store, lastScan, missing, openUnrea
   return (
     <>
       {unread.length > 0 && (
-        <button type="button" aria-haspopup="dialog" onClick={openUnread} className="flex items-center gap-2 rounded-[9px] bg-warnSoft px-3 py-2 text-start text-[12.5px] font-semibold text-warnInk">
+        <button type="button" aria-haspopup="dialog" onClick={openUnread} className="flex items-center gap-2 rounded-[9px] bg-warnSoft px-3 py-2 text-start text-12.5 font-semibold text-warnInk">
           <Icon name="alert" size={14} />
           <span className="min-w-0 flex-1">{t("discover.unread", { number: number(unread.length) })}</span>
           <span className="-rotate-90 rtl:rotate-90">
@@ -121,13 +121,13 @@ function ScanNotes({ shell: { t, settings }, store, lastScan, missing, openUnrea
         </button>
       )}
       {missing.map(({ country, boards }) => (
-        <p key={country} className="text-[12.5px] text-ink3">
+        <p key={country} className="text-12.5 text-ink3">
           {t("discover.missing", { country: countryName(settings.language, country), boards: new Intl.ListFormat(settings.language).format(boards.map(boardName)) })}
         </p>
       ))}
       {is_search_old && (
         <div role="status" className={box}>
-          <p className="min-w-0 flex-1 text-[13px] font-semibold">{t("discover.search_old")}</p>
+          <p className="min-w-0 flex-1 text-13 font-semibold">{t("discover.search_old")}</p>
           <button type="button" onClick={store.scan} className={quiet}>
             {t("discover.scan")}
           </button>
@@ -135,7 +135,7 @@ function ScanNotes({ shell: { t, settings }, store, lastScan, missing, openUnrea
       )}
       {empty_titles.map(({ title, postings, nearest }) => (
         <div key={title} className={box}>
-          <p className="min-w-0 flex-[1_1_200px] text-[13px] font-semibold">
+          <p className="min-w-0 flex-[1_1_200px] text-13 font-semibold">
             {postings === 0 ? t("discover.no_title", { title }) : t("discover.title_elsewhere", { title, number: number(postings) })}
           </p>
           {nearest.map((other) => (
@@ -158,7 +158,7 @@ function Sort({ shell: { t }, store, view }: Omit<Props, "state"> & { view: Disc
           aria-label={t("discover.sort")}
           value={view.sort}
           onChange={({ target }) => store.look({ sort: sorts[target.selectedIndex], reversed: false })}
-          className="h-[30px] appearance-none rounded-lg bg-transparent ps-2 pe-6 text-[12px] font-semibold text-ink2"
+          className="h-[30px] appearance-none rounded-lg bg-transparent ps-2 pe-6 text-12.5 font-semibold"
         >
           {sorts.map((sort) => (
             <option key={sort} value={sort}>
@@ -184,7 +184,7 @@ function Sort({ shell: { t }, store, view }: Omit<Props, "state"> & { view: Disc
 }
 
 function Chip({ words, fresh, why }: { words: string; fresh?: boolean; why?: string }) {
-  return <span title={why} className={`shrink-0 rounded-[7px] px-1.5 py-px text-[10.5px] font-bold ${fresh ? "bg-accSoft text-accText" : "bg-fill text-ink3"}`}>{words}</span>;
+  return <span title={why} className={`shrink-0 rounded-[7px] px-1.5 py-px text-10.5 font-bold ${fresh ? "bg-accSoft text-accText" : "bg-fill text-ink2"}`}>{words}</span>;
 }
 
 function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { job: JobRow; selected: boolean; reached: boolean }) {
@@ -205,11 +205,11 @@ function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { 
         onClick={() => store.select(job.id)}
         className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-start outline-offset-[-2px] ${selected ? "bg-rowSel" : ""} ${faded ? "opacity-60" : ""}`}
       >
-        <Avatar company={job.company} size="detail" />
+        <Avatar company={job.company} size="row" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span dir="auto" className="line-clamp-2 text-[14px] leading-[1.3] font-semibold">{job.title}</span>
-          <span dir="auto" className="truncate text-[12.5px] text-ink2">{place(t, job, false)}</span>
-          <span className="flex items-center gap-1.5 text-[11.5px] text-ink3">
+          <span dir="auto" className="line-clamp-2 text-14 font-semibold">{job.title}</span>
+          <span dir="auto" className={`truncate text-12.5 ${selected ? "text-ink2" : "text-ink3"}`}>{place(t, job, false)}</span>
+          <span className={`flex items-center gap-1.5 text-11.5 ${selected ? "text-ink2" : "text-mute"}`}>
             <span className="truncate">{facts.filter((fact) => fact !== "").join(" · ")}</span>
             {job.is_new && <Chip fresh words={t("discover.chip.new")} />}
             {job.is_closed && <Chip words={t("discover.chip.closed")} />}
@@ -242,7 +242,7 @@ function step(event: KeyboardEvent<HTMLElement>, store: DiscoverStore, jobs: rea
 /** How many jobs of the tab have no row or have an unclear place, and the press that shows or hides them. */
 function Tally({ words, action, press }: { words: string; action: string; press: () => void }) {
   return (
-    <p className="flex items-center gap-2 text-[12.5px] text-ink2">
+    <p className="flex items-center gap-2 text-12.5 text-ink3">
       {words}
       <button type="button" aria-label={`${words} ${action}`} onClick={press} className="min-h-[24px] shrink-0 font-bold text-accText">
         {action}
@@ -261,7 +261,7 @@ function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
     if (scrollTop + clientHeight > scrollHeight - nearTheEnd) store.more();
   };
   return (
-    <div onScroll={loadMore} onKeyDown={(event) => step(event, store, jobs)} className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
+    <div onScroll={loadMore} onKeyDown={(event) => step(event, store, jobs)} className="scroll-pane min-h-0 flex-1 ps-2.5 pb-3">
       <ul aria-label={t("discover.jobs")}>
         {jobs.map((job) => (
           <Row key={job.id} shell={shell} store={store} job={job} selected={job.id === state.detail?.id} reached={job.id === reached} />
@@ -273,13 +273,13 @@ function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
           aria-expanded={older}
           title={t("discover.older_tip")}
           onClick={() => store.look({ older: !older })}
-          className="mt-1 flex min-h-[38px] w-full items-center gap-2 rounded-[10px] px-3 text-[13px] font-semibold text-ink2"
+          className="mt-1 flex min-h-[38px] w-full items-center gap-2 rounded-[10px] px-3 text-13 font-semibold text-ink2"
         >
           <span className={older ? "" : "-rotate-90 rtl:rotate-90"}>
             <Icon name="down" size={15} />
           </span>
           {t(older ? "discover.older_hide" : "discover.older")}
-          <span className="text-ink3">{count(settings.language, list.older)}</span>
+          <span className="font-medium text-mute">{count(settings.language, list.older)}</span>
         </button>
       )}
     </div>
@@ -290,9 +290,9 @@ function Empty({ words, action, press, disabled }: { words: string; action?: str
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
       <Casey width={104} />
-      <p className="text-[15px] font-extrabold">{words}</p>
+      <p className="text-17 font-extrabold">{words}</p>
       {action !== undefined && (
-        <button type="button" disabled={disabled} onClick={press} className="min-h-10 rounded-[10px] bg-acc px-5 text-[14px] font-bold text-white disabled:opacity-50">
+        <button type="button" disabled={disabled} onClick={press} className="min-h-10 rounded-[10px] bg-acc px-5 text-13.5 font-bold text-white disabled:opacity-50">
           {action}
         </button>
       )}
@@ -372,14 +372,14 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
       <div className="flex flex-col gap-2.5 px-[18px] pt-[18px] pb-2.5">
         <div>
           <div className="flex items-start gap-2">
-            <h1 className="min-w-0 flex-1 text-[26px] font-extrabold tracking-[-0.02em]">{t("nav.discover")}</h1>
+            <h1 className="min-w-0 flex-1 text-26 font-extrabold tracking-title">{t("nav.discover")}</h1>
             <IconButton icon="briefcase" name={t("discover.companies")} press={() => open("companies")} />
             {hasScanned && noted?.is_search_old !== true && <IconButton icon="refresh" name={t("discover.scan")} disabled={scans.going !== undefined} press={store.scan} />}
           </div>
-          <p role="status" className="text-[12.5px] text-ink3">
+          <p role="status" className="text-12.5 font-medium text-mute">
             <Status shell={shell} shown={shown} />
           </p>
-          <p className="text-[12.5px] text-ink3">{schedule(shell, shown)}</p>
+          <p className="text-12.5 font-medium text-mute">{schedule(shell, shown)}</p>
         </div>
         {noted !== null && <ScanNotes shell={shell} store={store} lastScan={noted} missing={shown.missing} openUnread={() => open("unread")} />}
         <ScanFailure shell={shell} store={store} shown={shown} />
@@ -395,17 +395,17 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
             spellCheck={false}
             value={view.search}
             onChange={({ target }) => store.look({ search: target.value })}
-            className="h-[38px] min-w-0 flex-1 rounded-[10px] bg-fill px-3 text-[13.5px] placeholder:text-ink3"
+            className="h-[38px] min-w-0 flex-1 rounded-[10px] bg-fill px-3 text-14 placeholder:text-ink3"
           />
           <button
             type="button"
             aria-haspopup="dialog"
             onClick={() => open("filters")}
-            className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-fill px-3 text-[13px] font-semibold text-ink2"
+            className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-fill px-3 text-13.5 font-semibold"
           >
             <Icon name="filter" size={16} />
             {t("discover.filters")}
-            {on > 0 && <span className="rounded-full bg-acc px-1.5 text-[11px] font-bold text-white">{count(settings.language, on)}</span>}
+            {on > 0 && <span className="rounded-full bg-acc px-1.5 text-11 font-semibold text-white">{count(settings.language, on)}</span>}
           </button>
         </div>
         <div className="flex items-start gap-2">
@@ -423,20 +423,20 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
         {list.unclear > 0 && !shown.view.hideUnclear && (
           <Tally words={unclearWords(t, settings.language, list, list.counts[shown.view.tab] - list.unclear)} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />
         )}
-        <div role="group" aria-label={t("discover.states")} className="flex justify-between gap-0.5">
-          {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              title={t(`discover.tab.${tab}`)}
-              aria-pressed={view.tab === tab}
-              onClick={() => store.look({ tab })}
-              className={`flex flex-col items-center rounded-[9px] px-1.5 py-1 text-[12.5px] leading-tight ${view.tab === tab ? "shrink-0 bg-accSoft font-bold text-accText" : "min-w-0 font-semibold text-ink2"}`}
-            >
-              <span className="max-w-full truncate">{t(`discover.tab.${tab}`)}</span>
-              <span className="text-[11.5px] font-medium">{count(settings.language, list.counts[tab])}</span>
-            </button>
-          ))}
+        <div className="-mx-[18px] overflow-x-auto">
+          <div role="group" aria-label={t("discover.states")} className="flex min-w-max border-b border-line ps-3">
+            {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={view.tab === tab}
+                onClick={() => store.look({ tab })}
+                className={`shrink-0 border-b-2 px-[5px] pt-[7px] pb-2 text-12.5 ${view.tab === tab ? "border-acc font-bold" : "border-transparent font-medium text-ink3"}`}
+              >
+                {t(`discover.tab.${tab}`)} <span className="font-medium text-mute">{count(settings.language, list.counts[tab])}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <FirstLook shell={shell} store={store} state={state} shown={shown} />
       </div>
@@ -474,7 +474,7 @@ export function Discover({ shell, store, models, usage, wide, set, applications,
           <Column shell={shell} store={store} models={models} usage={usage} state={state} shown={jobs} open={setOpen} set={set} />
         ) : (
           <>
-            <h1 className="px-[18px] py-[18px] text-[26px] font-extrabold tracking-[-0.02em]">{t("nav.discover")}</h1>
+            <h1 className="px-[18px] py-[18px] text-26 font-extrabold tracking-title">{t("nav.discover")}</h1>
             {jobs.phase === "loading" ? (
               <RowsSkeleton />
             ) : (
@@ -485,7 +485,7 @@ export function Discover({ shell, store, models, usage, wide, set, applications,
           </>
         )}
       </div>
-      <div key={detail?.id} className="min-h-0 overflow-y-auto px-8 pt-6 pb-12">
+      <div key={detail?.id} className="scroll-pane min-h-0 ps-8 pe-[22px] pt-6 pb-12">
         <Pane shell={shell} store={store} models={models} state={state} set={set} applications={applications} track={track} />
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}

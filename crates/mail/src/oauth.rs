@@ -30,9 +30,10 @@ const SCOPE: &str = "https://www.googleapis.com/auth/gmail.readonly";
 #[derive(Clone)]
 pub struct App {
     pub id: String,
-    /// What Google calls a client secret. It ships inside the app, so it keeps nothing secret
+    /// What Google calls a client secret, and wants with each question for tokens. It ships inside the
+    /// app, so it keeps nothing secret
     /// (<https://developers.google.com/identity/protocols/oauth2/native-app>).
-    pub secret: Option<String>,
+    pub secret: String,
     /// The page where the candidate says yes.
     pub consent: Url,
     /// The server that gives the tokens.
@@ -57,14 +58,15 @@ struct Said {
     refresh_token: Option<String>,
     scope: Option<String>,
     error: Option<String>,
+    error_description: Option<String>,
 }
 
 impl App {
-    pub fn google(id: &str, secret: Option<&str>) -> Result<Self, Failure> {
+    pub fn google(id: &str, secret: &str) -> Result<Self, Failure> {
         let url = |url| Url::parse(url).map_err(unreadable);
         Ok(Self {
             id: id.to_owned(),
-            secret: secret.map(str::to_owned),
+            secret: secret.to_owned(),
             consent: url("https://accounts.google.com/o/oauth2/v2/auth")?,
             tokens: url("https://oauth2.googleapis.com/token")?,
             revoke: url("https://oauth2.googleapis.com/revoke")?,
@@ -88,13 +90,11 @@ impl App {
     }
 
     async fn ask(&self, trust: &Trust, grant: &[(&str, &str)]) -> Result<Tokens, Failure> {
-        let mut fields = vec![("client_id", self.id.as_str())];
-        fields.extend(
-            self.secret
-                .iter()
-                .map(|secret| ("client_secret", secret.as_str())),
-        );
-        fields.extend(grant);
+        let app = [
+            ("client_id", self.id.as_str()),
+            ("client_secret", self.secret.as_str()),
+        ];
+        let fields = [&app, grant].concat();
         let answer = post(trust, &self.tokens, &fields).await?;
         let said: Said = json(answer).await?;
         match (said.access_token, said.error.as_deref()) {
@@ -106,9 +106,16 @@ impl App {
                 refresh: said.refresh_token,
             }),
             (None, Some("invalid_grant")) => Err(Failure::Refused),
-            (None, error) => Err(unreadable(error.unwrap_or("it gave no token"))),
+            (None, Some(error)) => Err(refused(error, said.error_description)),
+            (None, None) => Err(unreadable("it gave no token")),
         }
     }
+}
+
+/// Google refused the app, with an error code and maybe a sentence.
+fn refused(error: &str, description: Option<String>) -> Failure {
+    let words = [Some(error.to_owned()), description];
+    Failure::AppRefused(words.into_iter().flatten().collect::<Vec<_>>().join(": "))
 }
 
 async fn post(trust: &Trust, to: &Url, fields: &[(&str, &str)]) -> Result<Response, Failure> {
@@ -172,19 +179,9 @@ impl<'a> SignIn<'a> {
         page
     }
 
-    /// Waits for the candidate's answer, shows `goodbye` in their browser, and gets the tokens.
-    pub async fn finish(self, trust: &Trust, goodbye: &str) -> Result<Tokens, Failure> {
-        let code = self.code(goodbye).await?;
-        let grant = [
-            ("grant_type", "authorization_code"),
-            ("code", &code),
-            ("redirect_uri", &self.back),
-            ("code_verifier", &self.verifier),
-        ];
-        self.app.ask(trust, &grant).await
-    }
-
-    async fn code(&self, goodbye: &str) -> Result<String, Failure> {
+    /// Waits for the candidate's answer: the code that `tokens` takes, or why there is none. Their
+    /// browser then waits to hear how the sign-in ended.
+    pub async fn answer(&self) -> Result<(Browser, Result<String, Failure>), Failure> {
         let mut visits = FuturesUnordered::new();
         loop {
             tokio::select! {
@@ -193,47 +190,30 @@ impl<'a> SignIn<'a> {
                     Err(error) => return Err(Failure::Unreachable(error.to_string())),
                 },
                 Some(visit) = visits.next() => {
-                    let answer = match visit {
-                        Ok((stream, path)) => self.answer(stream, &path, goodbye).await,
+                    let missed = match visit {
+                        Ok((stream, path)) => match self.read(&path) {
+                            Some(code) => return Ok((Browser(stream), code)),
+                            None => send(stream, "404 Not Found", "").await,
+                        },
                         Err(error) => Err(error),
                     };
-                    match answer {
-                        Ok(Some(code)) => return code,
-                        Ok(None) => {}
-                        Err(error) => eprintln!("a browser left before its answer: {error}"),
+                    if let Err(error) = missed {
+                        eprintln!("a browser left before its answer: {error}");
                     }
                 }
             }
         }
     }
 
-    /// Answers 1 request, and returns what it says about this sign-in, if it is about it.
-    async fn answer(
-        &self,
-        mut stream: TcpStream,
-        path: &str,
-        goodbye: &str,
-    ) -> io::Result<Option<Result<String, Failure>>> {
-        let code = self.read(path);
-        let (status, words) = match code {
-            Some(_) => ("200 OK", goodbye),
-            None => ("404 Not Found", ""),
-        };
-        let words = words.replace('&', "&amp;").replace('<', "&lt;");
-        let page = format!(
-            "<!doctype html><meta charset=\"utf-8\"><title>Finds you jobs</title>\
-             <p dir=\"auto\" style=\"font:18px system-ui;margin:4rem;text-align:center\">{words}</p>"
-        );
-        let head = format!(
-            "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n\
-             Content-Length: {}\r\nConnection: close\r\n\r\n",
-            page.len()
-        );
-        let sent = stream.write_all((head + &page).as_bytes()).await;
-        match (code, sent) {
-            (Some(code), _) => Ok(Some(code)),
-            (None, sent) => sent.map(|()| None),
-        }
+    /// The tokens for the code of a yes.
+    pub async fn tokens(&self, trust: &Trust, code: &str) -> Result<Tokens, Failure> {
+        let grant = [
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", &self.back),
+            ("code_verifier", &self.verifier),
+        ];
+        self.app.ask(trust, &grant).await
     }
 
     fn read(&self, path: &str) -> Option<Result<String, Failure>> {
@@ -248,9 +228,44 @@ impl<'a> SignIn<'a> {
         Some(match (value("code"), value("error").as_deref()) {
             (Some(code), _) => Ok(code),
             (None, Some("access_denied")) => Err(Failure::Denied),
-            (None, error) => Err(unreadable(error.unwrap_or("it gave no code"))),
+            (None, Some(error)) => Err(refused(error, value("error_description"))),
+            (None, None) => Err(unreadable("it gave no code")),
         })
     }
+}
+
+/// The candidate's browser. It waits for the page that says how their sign-in ended.
+pub struct Browser(TcpStream);
+
+impl Browser {
+    pub async fn show(self, title: &str, lines: &[&str]) -> io::Result<()> {
+        let safe = |words: &str| {
+            let words = words.replace('&', "&amp;");
+            words.replace('<', "&lt;").replace('>', "&gt;")
+        };
+        let lines = lines
+            .iter()
+            .map(|line| format!("<p dir=\"auto\">{}</p>", safe(line)));
+        let page = format!(
+            "<!doctype html><meta charset=\"utf-8\"><title>Finds you jobs</title>\
+             <meta name=\"color-scheme\" content=\"light dark\">\
+             <style>body{{font:18px/1.5 system-ui;margin:4rem auto;max-width:36rem;padding:0 1rem;\
+             overflow-wrap:anywhere;text-align:center}}</style>\
+             <body><h1 dir=\"auto\">{}</h1>{}</body>",
+            safe(title),
+            lines.collect::<String>()
+        );
+        send(self.0, "200 OK", &page).await
+    }
+}
+
+async fn send(mut stream: TcpStream, status: &str, page: &str) -> io::Result<()> {
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n\
+         Content-Length: {}\r\nConnection: close\r\n\r\n",
+        page.len()
+    );
+    stream.write_all((head + page).as_bytes()).await
 }
 
 /// The path that a browser asks this computer for.

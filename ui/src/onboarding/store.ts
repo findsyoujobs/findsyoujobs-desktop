@@ -1,12 +1,14 @@
 import { call } from "../api/client";
 import type { Provider, Step } from "../api/types";
+import type { ApplicantStore } from "../applicant/store";
 import type { DiscoverStore } from "../discover/store";
 import type { ResumeStore } from "../resume/resume";
+import type { MailboxStore } from "../settings/mail";
 import type { ModelsStore } from "../settings/models";
 import type { WantedStore } from "../wanted/store";
 import type { ChromeStore } from "./chrome";
 
-export const steps = ["language", "model", "resume", "wanted", "chrome"] as const satisfies readonly Step[];
+export const steps = ["language", "model", "resume", "wanted", "chrome", "mailbox"] as const satisfies readonly Step[];
 export type OpenStep = (typeof steps)[number];
 
 type Loading = { phase: "loading" };
@@ -31,7 +33,7 @@ export function isPast(step: OpenStep, at: OpenStep): boolean {
 }
 
 /** Keeps the step the user is at in step with the core, and loads what the card shows. A Chrome the app found leaves nothing to do at its step, so the way from the job search leads past it. After the last one it loads who pays for each kind of work, which the app's screens say before a paid call. The last step starts the first scan, so Discover then opens on it. */
-export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted: WantedStore, chrome: ChromeStore, discover: DiscoverStore): OnboardingStore {
+export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted: WantedStore, chrome: ChromeStore, mailbox: MailboxStore, applicant: ApplicantStore, discover: DiscoverStore): OnboardingStore {
   const watchers = new Set<() => void>();
   let state: OnboardingState = { phase: "loading" };
 
@@ -46,13 +48,17 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
     if (state.phase === "going") show({ ...state, ...next });
   }
 
-  /** Loads `view` into the card, and closes the form of a provider. The rows of the AI model and of the job search name what the user picked, so both load for them too. */
+  /** Loads `view` into the card, and closes the form of a provider. The rows of the AI model and of the job search name what the user picked, so both load for them too. The step of the mailbox names the address on the resume, which is among what the app knows of the applicant. */
   function load(view: OpenStep): void {
     if (state.phase !== "going") return;
     change({ view, saving: false, error: undefined });
     models.edit(undefined);
     if (view === "model" || (isPast("model", state.step) && models.read().phase === "loading")) models.open();
     if (view === "wanted" || (isPast("wanted", state.step) && wanted.read().phase === "loading")) wanted.open();
+    if (view === "mailbox") {
+      mailbox.open();
+      applicant.open();
+    }
   }
 
   /** Opens the step the core says the user is at, or the app after the last one. */

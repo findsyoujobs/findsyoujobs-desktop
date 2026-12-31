@@ -62,19 +62,25 @@ impl Drop for Rig {
     }
 }
 
-pub async fn done<T>(act: impl Future<Output = Result<T, PageError>>) -> Result<T, Failure> {
-    Ok(within(MINUTE, act).await??)
-}
-
-pub async fn refused<T>(
+#[track_caller]
+pub fn done<T>(
     act: impl Future<Output = Result<T, PageError>>,
-) -> Result<PageError, Failure> {
-    let ended = within(MINUTE, act).await?;
-    ended.err().ok_or("the act succeeded".into())
+) -> impl Future<Output = Result<T, Failure>> {
+    let ended = within(MINUTE, act);
+    async { Ok(ended.await??) }
 }
 
-pub async fn reads(page: &Page, expression: &str) -> Result<Value, Failure> {
-    done(page.read(expression)).await
+#[track_caller]
+pub fn refused<T>(
+    act: impl Future<Output = Result<T, PageError>>,
+) -> impl Future<Output = Result<PageError, Failure>> {
+    let ended = within(MINUTE, act);
+    async { ended.await?.err().ok_or("the act succeeded".into()) }
+}
+
+#[track_caller]
+pub fn reads(page: &Page, expression: &str) -> impl Future<Output = Result<Value, Failure>> {
+    done(page.read(expression))
 }
 
 pub async fn click(page: &Page, selector: &str) -> Outcome {

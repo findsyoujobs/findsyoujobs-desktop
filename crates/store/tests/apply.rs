@@ -1,14 +1,13 @@
 use std::error::Error;
 
-use findsyoujobs_store::applicant::{self, Question};
+use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::applications::{self, Stage};
-use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Refused, Status};
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::mail::{self, Kind, New, Rule};
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{MIGRATIONS, StoreError, add_functions};
-use rusqlite::Connection;
-use serde_json::json;
+use rusqlite::{Connection, StatementStatus};
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -36,13 +35,22 @@ fn database() -> Outcome<(Connection, String)> {
 }
 
 fn start(db: &Connection, application: &str, now: i64) -> Result<String, StoreError> {
+    start_at(db, application, true, now)
+}
+
+fn start_at(
+    db: &Connection,
+    application: &str,
+    sends: bool,
+    now: i64,
+) -> Result<String, StoreError> {
     db.execute(
         "INSERT OR IGNORE INTO documents (id, application_id, operation_id, markdown, model,
             resume_markdown, resume_version, created_at)
         VALUES ('paper', ?1, 'tailored', '# Asha', 'a-model', '# Asha', 1, 1)",
         [application],
     )?;
-    apply::start(db, application, "an-operation", "paper", FORM, now)
+    apply::start(db, application, "an-operation", "paper", FORM, sends, now)
 }
 
 fn ended(status: Status) -> End {
@@ -70,12 +78,15 @@ fn an_application_that_went_out_or_may_have_takes_no_second_submit() -> Outcome 
     ] {
         let (db, application) = database()?;
         let first = start(&db, &application, 2)?;
-        assert!(apply::submitting(&db, &first, 3)?);
-        assert!(!apply::submitting(&db, &first, 4)?, "1 click passes once");
+        assert!(apply::submitting(&db, &first, 3, true)?);
+        assert!(
+            !apply::submitting(&db, &first, 4, true)?,
+            "1 click passes once"
+        );
         apply::end(&db, &first, &ended(status), 5)?;
         assert!(apply::is_sent(&db, &application)?, "{status}");
         let second = start(&db, &application, 6)?;
-        let refused = apply::submitting(&db, &second, 7);
+        let refused = apply::submitting(&db, &second, 7, true);
         let moved = status != Status::Unconfirmed;
         if moved {
             assert!(!refused?, "{status}: it stands in Applied");
@@ -102,7 +113,7 @@ fn an_application_that_did_not_go_out_can_be_sent_later() -> Outcome {
         apply::end(&db, &first, &ended(status), 5)?;
         assert!(!apply::is_sent(&db, &application)?, "{status}");
         let second = start(&db, &application, 6)?;
-        assert!(apply::submitting(&db, &second, 7)?, "{status}");
+        assert!(apply::submitting(&db, &second, 7, true)?, "{status}");
         assert_eq!(stage(&db, &application)?, Stage::Queued);
     }
     Ok(())
@@ -113,14 +124,14 @@ fn an_application_that_was_removed_or_left_the_queue_never_passes_the_click() ->
     let (db, application) = database()?;
     let run = start(&db, &application, 2)?;
     applications::remove(&db, &application, 3)?;
-    assert!(!apply::submitting(&db, &run, 4)?);
+    assert!(!apply::submitting(&db, &run, 4, true)?);
     applications::restore(&db, &application)?;
     for stage in [Stage::Rejected, Stage::Interviewing, Stage::Applied] {
         applications::change_stage(&db, &application, stage, RequestedBy::User, 5)?;
-        assert!(!apply::submitting(&db, &run, 6)?, "{stage}");
+        assert!(!apply::submitting(&db, &run, 6, true)?, "{stage}");
     }
     applications::change_stage(&db, &application, Stage::Queued, RequestedBy::User, 7)?;
-    assert!(apply::submitting(&db, &run, 8)?);
+    assert!(apply::submitting(&db, &run, 8, true)?);
     Ok(())
 }
 
@@ -131,7 +142,7 @@ fn a_new_run_takes_the_place_of_one_before_the_click_and_never_of_one_past_it() 
     let second = start(&db, &application, 3)?;
     let left = apply::get(&db, &first)?.ok_or("no run")?;
     assert_eq!((left.status, left.ended_at), (Status::Interrupted, Some(3)));
-    assert!(apply::submitting(&db, &second, 4)?);
+    assert!(apply::submitting(&db, &second, 4, true)?);
     assert!(start(&db, &application, 5).is_err(), "2 runs at once");
     Ok(())
 }
@@ -141,8 +152,8 @@ fn a_run_that_breaks_off_past_the_click_is_unconfirmed() -> Outcome {
     for status in [Status::Failed, Status::Cancelled, Status::WaitingForUser] {
         let (db, application) = database()?;
         let run = start(&db, &application, 2)?;
-        assert!(apply::submitting(&db, &run, 3)?);
-        apply::cancelled(&db, &run, 4)?;
+        assert!(apply::submitting(&db, &run, 3, true)?);
+        apply::cancelled(&db, "an-operation", 4)?;
         assert_eq!(apply::get(&db, &run)?.ok_or("no run")?.ended_at, None);
         apply::end(&db, &run, &ended(status), 5)?;
         let left = apply::get(&db, &run)?.ok_or("no run")?;
@@ -156,11 +167,11 @@ fn a_run_that_breaks_off_past_the_click_is_unconfirmed() -> Outcome {
 fn a_refusal_the_form_showed_gives_the_run_1_more_click() -> Outcome {
     let (db, application) = database()?;
     let run = start(&db, &application, 2)?;
-    assert!(apply::submitting(&db, &run, 3)?);
+    assert!(apply::submitting(&db, &run, 3, true)?);
     apply::not_sent(&db, &run)?;
     let open = apply::get(&db, &run)?.ok_or("no run")?;
     assert_eq!((open.status, open.submitted_at), (Status::Filling, None));
-    assert!(apply::submitting(&db, &run, 4)?);
+    assert!(apply::submitting(&db, &run, 4, true)?);
     let open = apply::get(&db, &run)?.ok_or("no run")?;
     assert_eq!((open.clicks, open.submitted_at), (2, Some(4)));
     Ok(())
@@ -174,7 +185,7 @@ fn a_restart_leaves_a_run_past_the_click_unconfirmed_until_the_candidate_tells()
     ] {
         let (db, application) = database()?;
         let run = start(&db, &application, 2)?;
-        assert!(apply::submitting(&db, &run, 3)?);
+        assert!(apply::submitting(&db, &run, 3, true)?);
         apply::recover(&db, "submit_unconfirmed", 9)?;
         let left = apply::get(&db, &run)?.ok_or("no run")?;
         assert_eq!(left.status, Status::Unconfirmed);
@@ -185,8 +196,36 @@ fn a_restart_leaves_a_run_past_the_click_unconfirmed_until_the_candidate_tells()
         let told = apply::get(&db, &run)?.ok_or("no run")?;
         assert_eq!(told.status, status);
         assert_eq!(told.evidence_from, Some(EvidenceFrom::User));
+        assert_eq!(
+            told.code, None,
+            "the candidate knows, so nothing is unclear"
+        );
         assert_eq!(stage(&db, &application)?, applied);
     }
+    Ok(())
+}
+
+#[test]
+fn r9_5_a_form_in_the_hands_of_the_candidate_may_be_out_until_the_app_has_read_it() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(apply::submitting(&db, &run, 3, false)?);
+    let open = apply::get(&db, &run)?.ok_or("no run")?;
+    assert_eq!((open.status, open.clicks), (Status::Submitting, 0));
+    assert_eq!((open.submitted_at, open.ended_at), (Some(3), None));
+    assert!(
+        !apply::submitting(&db, &run, 4, true)?,
+        "the app clicked too"
+    );
+    apply::not_sent(&db, &run)?;
+    assert!(apply::submitting(&db, &run, 5, true)?);
+    apply::not_sent(&db, &run)?;
+    assert!(apply::submitting(&db, &run, 7, false)?);
+    assert_eq!(apply::get(&db, &run)?.ok_or("no run")?.clicks, 1);
+    apply::recover(&db, "submit_unconfirmed", 9)?;
+    let left = apply::get(&db, &run)?.ok_or("no run")?;
+    assert_eq!(left.status, Status::Unconfirmed);
+    assert!(apply::to_resume(&db)?.is_empty(), "it could go out twice");
     Ok(())
 }
 
@@ -195,34 +234,98 @@ fn a_run_cut_off_before_the_click_resumes_once() -> Outcome {
     let (db, application) = database()?;
     start(&db, &application, 2)?;
     apply::recover(&db, "submit_unconfirmed", 3)?;
-    let resumed: Vec<String> = apply::to_resume(&db)?
-        .into_iter()
-        .map(|(id, _)| id)
-        .collect();
-    assert_eq!(resumed, [application.as_str()]);
+    applications::archive(&db, &application, 3)?;
+    assert!(apply::to_resume(&db)?.is_empty(), "it is archived");
+    applications::restore(&db, &application)?;
+    apply::take_over(&db, &application, Some(3))?;
+    assert!(apply::to_resume(&db)?.is_empty(), "the user has the form");
+    apply::take_over(&db, &application, None)?;
+    assert_eq!(resumed(&db)?, [(application.clone(), true)]);
     start(&db, &application, 4)?;
     apply::recover(&db, "submit_unconfirmed", 5)?;
     assert!(apply::to_resume(&db)?.is_empty());
     Ok(())
 }
 
+/// The applications whose form the app fills again after a restart, and whether it sends each.
+fn resumed(db: &Connection) -> Outcome<Vec<(String, bool)>> {
+    let forms = apply::to_resume(db)?.into_iter();
+    Ok(forms
+        .map(|form| (form.application_id, form.sends))
+        .collect())
+}
+
+fn asking(words: &str, options: &[&str]) -> Asking {
+    Asking {
+        words: words.to_owned(),
+        label: format!("{words}?"),
+        kind: if options.is_empty() {
+            apply::Kind::Text
+        } else {
+            apply::Kind::Choice
+        },
+        options: options.iter().map(|&one| one.to_owned()).collect(),
+        nth: 0,
+    }
+}
+
 #[test]
-fn a_question_keeps_its_answer_until_a_form_asks_it_again() -> Outcome {
+fn r13_18_a_run_that_only_fills_never_passes_the_click_and_a_restart_keeps_it_so() -> Outcome {
     let (db, application) = database()?;
-    let question = Question {
-        key: "notice".to_owned(),
-        label: "Notice?".to_owned(),
-        options: json!([]),
-        answer: None,
-        application_id: Some(application),
-    };
-    applicant::ask(&db, &question, 1)?;
-    assert!(applicant::answer(&db, "notice", "30 days", 2)?);
-    assert!(!applicant::answer(&db, "another", "30 days", 2)?);
-    let kept = applicant::questions(&db)?;
-    assert_eq!(kept[0].answer.as_deref(), Some("30 days"));
-    applicant::ask(&db, &question, 3)?;
-    assert_eq!(applicant::questions(&db)?[0].answer, None);
+    let run = start_at(&db, &application, false, 2)?;
+    assert!(!apply::submitting(&db, &run, 3, true)?);
+    assert!(
+        apply::submitting(&db, &run, 3, false)?,
+        "the candidate's own press is theirs to settle"
+    );
+    apply::not_sent(&db, &run)?;
+    apply::recover(&db, "submit_unconfirmed", 4)?;
+    let left = resumed(&db)?;
+    assert_eq!(
+        left,
+        [(application.clone(), false)],
+        "it starts again as it was"
+    );
+    let own = start(&db, &application, 5)?;
+    assert!(apply::submitting(&db, &own, 6, true)?, "the next one sends");
+    Ok(())
+}
+
+#[test]
+fn a_question_is_its_words_its_kind_its_list_and_its_place_and_no_ask_takes_its_answer_away()
+-> Outcome {
+    let (db, _) = database()?;
+    let days = ["Day", "Night"];
+    let key = applicant::ask(&db, &asking("shift", &days), 1)?;
+    assert!(applicant::answer(&db, &key, "Night", 2)?);
+    assert!(!applicant::answer(&db, "another", "Night", 2)?);
+    let same = applicant::ask(&db, &asking("shift", &["Night", "Day"]), 3)?;
+    assert_eq!(same, key, "the order of a list is no other question");
+    let mut others = Vec::new();
+    for options in [&["Day"][..], &["Day", "Night", "Any"], &["Mornings"], &[]] {
+        others.push(applicant::ask(&db, &asking("shift", options), 4)?);
+    }
+    for (words, options, kind, nth) in [
+        ("notice", &days[..], apply::Kind::Choice, 0),
+        ("shift", &days, apply::Kind::Choices, 0),
+        ("shift", &days, apply::Kind::Choice, 1),
+        ("shift", &[], apply::Kind::Number, 0),
+        ("shift", &[], apply::Kind::Date, 0),
+    ] {
+        let one = Asking {
+            kind,
+            nth,
+            ..asking(words, options)
+        };
+        others.push(applicant::ask(&db, &one, 4)?);
+    }
+    let all = applicant::questions(&db)?;
+    assert_eq!(all.len(), 10);
+    for one in all {
+        let answer = (one.key == key).then_some("Night");
+        assert_eq!(one.answer.as_deref(), answer, "{one:?}");
+        assert_eq!(others.contains(&one.key), one.key != key);
+    }
     Ok(())
 }
 
@@ -249,7 +352,7 @@ const CLICK: i64 = 1_000_000;
 
 fn clicked(db: &Connection, application: &str) -> Outcome<String> {
     let run = start(db, application, CLICK - 1)?;
-    assert!(apply::submitting(db, &run, CLICK)?);
+    assert!(apply::submitting(db, &run, CLICK, true)?);
     Ok(run)
 }
 
@@ -296,5 +399,461 @@ fn r10_11_a_mail_from_before_the_click_or_one_the_app_is_not_sure_of_confirms_no
         let told = apply::get(&db, &run)?.ok_or("no run")?;
         assert_eq!(told.status, Status::Unconfirmed, "{received_at}");
     }
+    Ok(())
+}
+
+fn key(db: &Connection, words: &str) -> Outcome<String> {
+    let mut all = applicant::questions(db)?.into_iter();
+    let found = all
+        .find(|one| one.asking.words == words)
+        .ok_or("no question")?;
+    Ok(found.key)
+}
+
+fn say(db: &Connection, words: &str, answer: &str, now: i64) -> Outcome {
+    assert!(applicant::answer(db, &key(db, words)?, answer, now)?);
+    Ok(())
+}
+
+fn asked(db: &Connection, run: &str, words: &[&str], now: i64) -> Outcome {
+    let mut asks = Vec::new();
+    for one in words {
+        let key = applicant::ask(db, &asking(one, &[]), now)?;
+        asks.push((key, None));
+    }
+    apply::asks(db, run, &asks)?;
+    apply::end(db, run, &ended(Status::WaitingForUser), now)?;
+    Ok(())
+}
+
+fn open_questions(db: &Connection, application: &str) -> Outcome<u32> {
+    let (application, _) = applications::get(db, application)?.ok_or("no application")?;
+    Ok(application.last_run.ok_or("no run")?.open_questions)
+}
+
+#[test]
+fn a_form_waits_for_each_question_it_asked_until_the_candidate_answers_it() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    asked(&db, &run, &["notice", "licence", "notice"], 3)?;
+    assert_eq!(open_questions(&db, &application)?, 2);
+    say(&db, "notice", "30 days", 4)?;
+    assert_eq!(open_questions(&db, &application)?, 1);
+    say(&db, "licence", "MH12", 5)?;
+    assert_eq!(open_questions(&db, &application)?, 0);
+    let second = start(&db, &application, 6)?;
+    asked(&db, &second, &["pay"], 7)?;
+    assert_eq!(open_questions(&db, &application)?, 1);
+    Ok(())
+}
+
+#[test]
+fn a_question_that_2_forms_asked_is_open_for_both_and_1_answer_closes_it_for_both() -> Outcome {
+    let (db, first) = database()?;
+    let job = ManualJob {
+        canonical_url: Some("https://jobs.example/another".to_owned()),
+        content_hash: None,
+        fingerprint: None,
+        title: "Another engineer".to_owned(),
+        company: "Harbour Bank".to_owned(),
+        description: String::new(),
+        search_text: String::new(),
+        role_key: None,
+    };
+    let job = jobs::find_or_insert(&db, &job, 1)?;
+    let second = applications::start(&db, &job, RequestedBy::User, 1)?.ok_or("no application")?;
+    for (application, now) in [(&first, 2), (&second, 4)] {
+        let run = start(&db, application, now)?;
+        asked(&db, &run, &["notice"], now + 1)?;
+    }
+    assert_eq!(open_questions(&db, &first)?, 1);
+    assert_eq!(open_questions(&db, &second)?, 1);
+    say(&db, "notice", "30 days", 6)?;
+    assert_eq!(open_questions(&db, &first)?, 0);
+    assert_eq!(open_questions(&db, &second)?, 0);
+    Ok(())
+}
+
+#[test]
+fn the_questions_of_a_run_keep_the_order_of_its_form_whatever_is_answered_first() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    asked(&db, &run, &["notice", "licence", "pay", "team"], 3)?;
+    let shown = |db: &Connection| -> Outcome<Vec<(String, Option<String>)>> {
+        let questions = apply::questions(db, &run)?.into_iter();
+        let questions = questions.map(|one| one.question);
+        Ok(questions
+            .map(|one| (one.asking.words, one.answer))
+            .collect())
+    };
+    let mut wanted = ["notice", "licence", "pay", "team"].map(|key| (key.to_owned(), None));
+    assert_eq!(shown(&db)?, wanted);
+    for (at, now) in [(2, 4), (0, 5), (3, 6), (1, 7)] {
+        say(&db, &wanted[at].0.clone(), "said", now)?;
+        wanted[at].1 = Some("said".to_owned());
+        assert_eq!(shown(&db)?, wanted);
+    }
+    let details = applicant::questions(&db)?.into_iter();
+    let details: Vec<_> = details.map(|one| one.asking.words).collect();
+    assert_eq!(details, ["notice", "licence", "pay", "team"]);
+    Ok(())
+}
+
+#[test]
+fn a_question_whose_answer_the_form_refused_holds_that_answer_and_the_words_of_the_form() -> Outcome
+{
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    asked(&db, &run, &["licence", "team"], 3)?;
+    say(&db, "licence", "MH12", 4)?;
+    say(&db, "team", "Data", 4)?;
+    let second = start(&db, &application, 5)?;
+    let refused = Refused {
+        answer: "MH12".to_owned(),
+        error: "Enter all 11 letters.".to_owned(),
+    };
+    let ask = (key(&db, "licence")?, Some(refused.clone()));
+    apply::asks(&db, &second, &[ask])?;
+    apply::end(&db, &second, &ended(Status::WaitingForUser), 6)?;
+    let shown = apply::questions(&db, &second)?;
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].refused, Some(refused));
+    assert_eq!(shown[0].question.answer.as_deref(), Some("MH12"));
+    assert_eq!(apply::questions(&db, &run)?[0].refused, None);
+    for (answer, open, now) in [("MH12", 1, 7), ("MH12 0001", 0, 8)] {
+        say(&db, "licence", answer, now)?;
+        assert_eq!(open_questions(&db, &application)?, open, "{answer}");
+        assert_eq!(apply::questions(&db, &second)?[0].is_open, open == 1);
+        assert_eq!(is_answered(&db, &application)?, open == 0);
+    }
+    Ok(())
+}
+
+fn sent_by(db: &Connection, words: &str) -> Outcome<Vec<String>> {
+    let sent = apply::sent_by(db, &key(db, words)?)?.into_iter();
+    Ok(sent.map(|form| form.application_id).collect())
+}
+
+fn is_answered(db: &Connection, application: &str) -> Result<bool, StoreError> {
+    Ok(apply::answered(db, application)?.is_some())
+}
+
+#[test]
+fn r13_18_an_answer_finds_a_form_that_was_only_filled_as_1_that_sends_nothing() -> Outcome {
+    for sends in [true, false] {
+        let (db, application) = database()?;
+        let run = start_at(&db, &application, sends, 2)?;
+        asked(&db, &run, &["notice"], 3)?;
+        let [before] = &apply::sent_by(&db, &key(&db, "notice")?)?[..] else {
+            return Err("1 form waits".into());
+        };
+        assert_eq!(before.sends, sends);
+        say(&db, "notice", "30 days", 4)?;
+        let after = apply::answered(&db, &application)?;
+        assert_eq!(after.as_ref(), Some(before));
+    }
+    Ok(())
+}
+
+#[test]
+fn only_an_application_whose_newest_run_waits_for_nothing_more_can_go_on() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    asked(&db, &run, &["notice", "licence"], 3)?;
+    assert!(sent_by(&db, "notice")?.is_empty(), "2 questions are open");
+    say(&db, "notice", "30 days", 4)?;
+    assert!(sent_by(&db, "notice")?.is_empty(), "1 question is open");
+    assert_eq!(sent_by(&db, "licence")?, [application.as_str()]);
+    assert!(!is_answered(&db, &application)?);
+    say(&db, "licence", "MH12", 5)?;
+    assert!(is_answered(&db, &application)?);
+    assert_eq!(sent_by(&db, "notice")?, [application.as_str()]);
+    applicant::ask(&db, &asking("another", &[]), 5)?;
+    assert!(sent_by(&db, "another")?.is_empty());
+    let second = start(&db, &application, 6)?;
+    assert!(sent_by(&db, "licence")?.is_empty(), "a run fills the form");
+    apply::end(&db, &second, &ended(Status::Cancelled), 7)?;
+    assert!(sent_by(&db, "licence")?.is_empty(), "the user stopped it");
+    Ok(())
+}
+
+fn operation(db: &Connection, id: &str, application: &str, state: &str) -> Outcome {
+    db.execute(
+        "INSERT INTO operations (id, kind, state, requested_by, application_id, created_at)
+        VALUES (?1, 'apply', ?3, 'user', ?2, 4)",
+        (id, application, state),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_form_the_candidate_took_over_or_stopped_goes_on_by_no_answer_and_no_restart() -> Outcome {
+    let resumes = |db: &Connection| -> Outcome<usize> { Ok(apply::to_resume(db)?.len()) };
+    for (state, is_resumed) in [
+        ("interrupted", true),
+        ("cancelled", false),
+        ("failed", false),
+    ] {
+        let (db, application) = database()?;
+        let run = start(&db, &application, 2)?;
+        asked(&db, &run, &["licence"], 3)?;
+        operation(&db, "after-the-answer", &application, state)?;
+        assert_eq!(resumes(&db)?, 0, "the question is open");
+        say(&db, "licence", "MH12", 5)?;
+        assert_eq!(resumes(&db)?, usize::from(is_resumed), "{state}");
+        let goes_on = is_answered(&db, &application)?;
+        assert_eq!(goes_on, state != "cancelled");
+        assert!(!apply::is_taken_over(&db, &application)?);
+        apply::take_over(&db, &application, Some(6))?;
+        assert!(apply::is_taken_over(&db, &application)?);
+        assert!(!is_answered(&db, &application)?);
+        assert!(sent_by(&db, "licence")?.is_empty());
+        assert_eq!(resumes(&db)?, 0);
+        apply::take_over(&db, &application, None)?;
+        assert_eq!(is_answered(&db, &application)?, goes_on);
+    }
+    Ok(())
+}
+
+/// The version before the questions of a run had a table of their own.
+const NO_ASKS: usize = 38;
+
+fn old_run(db: &Connection, run: &str, id: &str, status: &str, detail: &str) -> Outcome {
+    let job = ManualJob {
+        canonical_url: Some(format!("https://jobs.example/{id}")),
+        content_hash: None,
+        fingerprint: None,
+        title: "Engineer".to_owned(),
+        company: "Kelpie Pay".to_owned(),
+        description: String::new(),
+        search_text: String::new(),
+        role_key: None,
+    };
+    let job = jobs::find_or_insert(db, &job, 1)?;
+    db.execute(
+        "INSERT OR IGNORE INTO applications (id, job_id, stage, origin)
+        VALUES (?1, ?2, 'queued', 'discovered')",
+        (id, job),
+    )?;
+    db.execute(
+        "INSERT INTO apply_runs (id, application_id, operation_id, status, detail, source_url,
+            started_at, ended_at) VALUES (?1, ?2, 'an-operation', ?3, ?4, 'x', 1, 1)",
+        (run, id, status, detail),
+    )?;
+    Ok(())
+}
+
+fn old_question(
+    db: &Connection,
+    key: &str,
+    label: &str,
+    answer: Option<&str>,
+    application: &str,
+) -> Outcome {
+    db.execute(
+        "INSERT INTO questions (key, label, options, answer, application_id, asked_at, answered_at)
+        VALUES (?1, ?2, '[]', ?3, ?4, 1, iif(?3 IS NULL, NULL, 2))",
+        (key, label, answer, application),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn the_update_keeps_an_ask_whose_words_hold_a_semicolon() -> Outcome {
+    let db = Connection::open_in_memory()?;
+    add_functions(&db)?;
+    db.execute_batch(&MIGRATIONS[..NO_ASKS].concat())?;
+    let badge = "Name your badge; then its colour";
+    let permit = "May you work; and live here?";
+    let all = format!("Pay?; {badge}; {permit}; Notice?");
+    old_run(&db, "run-1", "first", "waiting_for_user", &all)?;
+    old_run(
+        &db,
+        "run-2",
+        "second",
+        "waiting_for_user",
+        "Name your badge",
+    )?;
+    old_run(&db, "run-3", "third", "waiting_for_user", badge)?;
+    for (key, label) in [
+        ("pay", "Pay?"),
+        ("name your badge then its colour", badge),
+        ("may you work", &format!("{permit} (India)")),
+        ("notice", "Notice?"),
+        ("then its colour", "then its colour"),
+    ] {
+        old_question(&db, key, label, None, "first")?;
+    }
+    old_question(&db, "name your badge", "Name your badge", None, "second")?;
+    db.execute_batch(&MIGRATIONS[NO_ASKS..].concat())?;
+    for (run, wanted) in [
+        (
+            "run-1",
+            &[
+                "pay",
+                "name your badge then its colour",
+                "may you work",
+                "notice",
+            ][..],
+        ),
+        ("run-2", &["name your badge"]),
+        ("run-3", &["name your badge then its colour"]),
+    ] {
+        let asks = apply::questions(&db, run)?.into_iter();
+        let words: Vec<String> = asks.map(|one| one.question.asking.words).collect();
+        assert_eq!(words, wanted, "{run}");
+    }
+    Ok(())
+}
+
+/// An answer of an older version, which kept no kind of field, for a question with `options`.
+fn told_before(options: &[&str], answer: &str) -> Outcome<Connection> {
+    let db = Connection::open_in_memory()?;
+    add_functions(&db)?;
+    db.execute_batch(&MIGRATIONS[..NO_ASKS].concat())?;
+    old_run(&db, "run-1", "first", "waiting_for_user", "Skill?")?;
+    old_question(&db, "skill", "Skill?", Some(answer), "first")?;
+    db.execute(
+        "UPDATE questions SET options = ?1",
+        [serde_json::json!(options)],
+    )?;
+    db.execute_batch(&MIGRATIONS[NO_ASKS..].concat())?;
+    Ok(db)
+}
+
+#[test]
+fn an_answer_of_an_older_version_serves_the_kind_of_field_that_asks_it() -> Outcome {
+    use apply::Kind::{Choice, Choices, Date, Month, Number, Text};
+    let list = ["Kafka", "PostgreSQL"];
+    for (options, answer, kinds) in [
+        (&list[..], "Kafka", &[Choice, Choices][..]),
+        (&[], "21", &[Text, Number, Date, Month]),
+    ] {
+        for kind in kinds {
+            let db = told_before(options, answer)?;
+            let mut asked = asking("skill", options);
+            asked.kind = *kind;
+            let [old] = &applicant::questions(&db)?[..] else {
+                return Err("1 question was kept".into());
+            };
+            assert_eq!(old.asking.kind, kinds[0]);
+            assert!(old.is_asked_by(&asked), "{kind}");
+            assert_eq!(old.answer.as_deref(), Some(answer));
+            let mut another = asked.clone();
+            another.options = vec!["Kafka".to_owned()];
+            assert!(!old.is_asked_by(&another), "{kind}");
+            assert_eq!(applicant::ask(&db, &asked, 5)?, "skill", "{kind}");
+            let [now] = &applicant::questions(&db)?[..] else {
+                return Err("the question was asked twice".into());
+            };
+            assert_eq!(now.asking.kind, *kind);
+            assert_eq!(now.answer.as_deref(), Some(answer));
+            for other in kinds.iter().filter(|other| *other != kind) {
+                asked.kind = *other;
+                assert!(!now.is_asked_by(&asked), "{kind} is no {other}");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// How many steps of its machine SQLite takes to carry over the asks of `count` applications.
+fn steps_to_carry(count: u32) -> Outcome<i32> {
+    let db = Connection::open_in_memory()?;
+    add_functions(&db)?;
+    db.execute_batch(&MIGRATIONS[..NO_ASKS].concat())?;
+    for at in 0..count {
+        let id = format!("application-{at}");
+        let detail = format!("Badge {at}?; Permit {at}?; Notice?");
+        old_run(&db, &format!("run-{at}"), &id, "waiting_for_user", &detail)?;
+        old_question(
+            &db,
+            &format!("badge {at}"),
+            &format!("Badge {at}?"),
+            None,
+            &id,
+        )?;
+        let label = format!("Permit {at}? (India)");
+        old_question(&db, &format!("permit {at}"), &label, None, &id)?;
+    }
+    old_question(&db, "notice", "Notice?", None, "application-0")?;
+    let update = MIGRATIONS[NO_ASKS..].concat();
+    let (before, carry) = update.split_once("WITH RECURSIVE").ok_or("no carry")?;
+    let (carry, after) = carry.split_once(";\n").ok_or("no end")?;
+    db.execute_batch(before)?;
+    let mut carry = db.prepare(&format!("WITH RECURSIVE{carry}"))?;
+    let asks = carry.execute([])?;
+    assert_eq!(asks, usize::try_from(3 * count)?);
+    let steps = carry.get_status(StatementStatus::VmStep);
+    drop(carry);
+    db.execute_batch(after)?;
+    Ok(steps)
+}
+
+#[test]
+fn the_update_takes_4_times_the_steps_for_4_times_the_applications() -> Outcome {
+    let (few, many) = (steps_to_carry(100)?, steps_to_carry(400)?);
+    assert!(many < 5 * few, "{few} steps for 100, {many} for 400");
+    Ok(())
+}
+
+#[test]
+fn the_update_carries_over_what_each_waiting_form_asked() -> Outcome {
+    let db = Connection::open_in_memory()?;
+    add_functions(&db)?;
+    db.execute_batch(&MIGRATIONS[..NO_ASKS].concat())?;
+    db.execute_batch("PRAGMA foreign_keys = ON")?;
+    let mut run = 0;
+    let mut waits = |id: &str, status: &str, detail: &str| -> Outcome {
+        run += 1;
+        old_run(&db, &format!("run-{run}"), id, status, detail)
+    };
+    let both = "Licence?; May you work here?";
+    waits("first", "waiting_for_user", "Pay?")?;
+    waits("first", "waiting_for_user", both)?;
+    waits("second", "waiting_for_user", "Licence?; Notice?")?;
+    waits("third", "waiting_for_user", "Nobody knows it")?;
+    waits("fourth", "blocked", "Licence?")?;
+    for (key, label, answer, application) in [
+        ("notice", "Notice?", Some("30 days"), "second"),
+        (
+            "may you work here in in",
+            "May you work here? (India)",
+            None,
+            "first",
+        ),
+        (
+            "may you work here in de",
+            "May you work here? (Germany)",
+            None,
+            "second",
+        ),
+        ("licence", "Licence?", None, "second"),
+        ("pay", "Pay?", None, "first"),
+    ] {
+        old_question(&db, key, label, answer, application)?;
+    }
+    db.execute_batch(&MIGRATIONS[NO_ASKS..].concat())?;
+    let shown = |run: &str| -> Outcome<Vec<(String, bool)>> {
+        let asks = apply::questions(&db, run)?.into_iter();
+        Ok(asks
+            .map(|one| (one.question.asking.words, one.is_open))
+            .collect())
+    };
+    let words = |words: &str, is_open: bool| (words.to_owned(), is_open);
+    assert_eq!(shown("run-1")?, [], "an old run asks nothing any more");
+    let first = [
+        words("licence", true),
+        words("may you work here in in", true),
+    ];
+    assert_eq!(shown("run-2")?, first);
+    let second = [words("licence", true), words("notice", false)];
+    assert_eq!(shown("run-3")?, second);
+    for run in ["run-4", "run-5"] {
+        assert_eq!(shown(run)?, [], "{run}");
+    }
+    say(&db, "licence", "MH12", 3)?;
+    assert!(is_answered(&db, "second")?);
+    assert!(!is_answered(&db, "first")?);
     Ok(())
 }

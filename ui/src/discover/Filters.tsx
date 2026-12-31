@@ -38,7 +38,7 @@ export function Chips({ shell, store, view }: Props) {
       aria-label={shell.t("discover.remove", { filter: name })}
       title={shell.t("discover.remove", { filter: name })}
       onClick={() => store.look(off)}
-      className="flex min-h-7 items-center gap-1 rounded-full bg-accSoft ps-2.5 pe-1.5 text-[11.5px] font-semibold text-accText"
+      className="flex min-h-7 items-center gap-1 rounded-full bg-fill ps-2.5 pe-1.5 text-12.5 font-medium text-ink2"
     >
       {name}
       <Icon name="x" size={13} />
@@ -57,19 +57,19 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
       panel={`absolute top-[132px] w-80 rounded-[14px] ${wide ? "start-[260px]" : "start-[84px]"}`}
     >
       <div className="flex flex-col gap-4 p-4">
-        <h2 className="text-[15px] font-extrabold">{t("discover.filters")}</h2>
+        <h2 className="text-15 font-extrabold">{t("discover.filters")}</h2>
         <fieldset>
-          <legend className="float-start w-full pb-1.5 text-[12.5px] font-semibold text-ink2">{t("discover.within")}</legend>
+          <legend className="float-start w-full pb-1.5 text-12 font-bold text-ink3">{t("discover.within")}</legend>
           <div className="clear-both flex flex-wrap gap-1.5">
             {spans.map((days) => (
-              <button key={days} type="button" aria-pressed={view.days === days} onClick={() => store.look({ days })} className={`${pill} ${chosen(view.days === days)}`}>
+              <button key={days} type="button" aria-pressed={view.days === days} onClick={() => store.look({ days })} className={`${pill} text-12 ${chosen(view.days === days)}`}>
                 {days === null ? t("discover.any") : daysWords(language, days)}
               </button>
             ))}
           </div>
         </fieldset>
         <fieldset>
-          <legend className="float-start w-full pb-1.5 text-[12.5px] font-semibold text-ink2">{t("discover.score.at_least")}</legend>
+          <legend className="float-start w-full pb-1.5 text-12 font-bold text-ink3">{t("discover.score.at_least")}</legend>
           <div className="clear-both flex flex-wrap gap-1.5">
             {scores.map((minScore) => (
               <button
@@ -77,16 +77,16 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
                 type="button"
                 aria-pressed={view.minScore === minScore}
                 onClick={() => store.look({ minScore })}
-                className={`${pill} ${chosen(view.minScore === minScore)}`}
+                className={`${pill} text-12 ${chosen(view.minScore === minScore)}`}
               >
                 {minScore === null ? t("discover.any") : count(language, minScore)}
               </button>
             ))}
           </div>
-          <p className="pt-1.5 text-[12px] text-ink3">{t("discover.score.stay")}</p>
+          <p className="pt-1.5 text-11.5 text-mute">{t("discover.score.stay")}</p>
         </fieldset>
         <fieldset>
-          <legend className="float-start w-full pb-1.5 text-[12.5px] font-semibold text-ink2">{t("discover.where")}</legend>
+          <legend className="float-start w-full pb-1.5 text-12 font-bold text-ink3">{t("discover.where")}</legend>
           <div className="clear-both flex flex-wrap gap-1.5">
             {workplaces.map((workplace) => {
               const on = !view.without.includes(workplace);
@@ -97,7 +97,7 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
                   type="button"
                   aria-pressed={on}
                   onClick={() => store.look({ without })}
-                  className={`${pill} flex items-center gap-1.5 ${chosen(on)}`}
+                  className={`${pill} flex items-center gap-1.5 text-12.5 ${chosen(on)}`}
                 >
                   <Icon name={on ? "check" : "plus"} size={13} />
                   {t(`discover.workplace.${workplace}`)}
@@ -105,28 +105,28 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
               );
             })}
           </div>
-          <p className="pt-1.5 text-[12px] text-ink3">{t("discover.where_stay")}</p>
+          <p className="pt-1.5 text-11.5 text-mute">{t("discover.where_stay")}</p>
         </fieldset>
-        <label className="flex items-center justify-between gap-3 text-[13px] font-semibold">
+        <label className="flex items-center justify-between gap-3 text-13 font-semibold">
           {t("discover.only_pay")}
           <Switch on={view.onlyWithPay} turn={(onlyWithPay) => store.look({ onlyWithPay })} />
         </label>
         <div>
-          <label className="flex items-center justify-between gap-3 text-[13px] font-semibold">
+          <label className="flex items-center justify-between gap-3 text-13 font-semibold">
             {t("discover.unclear.show")}
             <Switch on={!view.hideUnclear} turn={(on) => store.look({ hideUnclear: !on })} />
           </label>
-          <p className="pt-1.5 text-[12px] text-ink3">{t("discover.unclear.means")}</p>
-          {list.unclear > 0 && <p className="pt-1.5 text-[12px] text-ink3">{unclearWords(t, language, list, 0)}</p>}
+          <p className="pt-1.5 text-11.5 text-mute">{t("discover.unclear.means")}</p>
+          {list.unclear > 0 && <p className="pt-1.5 text-11.5 text-mute">{unclearWords(t, language, list, 0)}</p>}
         </div>
         <div className="flex items-center gap-2 border-t border-line pt-3">
-          <p role="status" className="min-w-0 flex-1 text-[12px] text-ink3">
+          <p role="status" className="min-w-0 flex-1 text-12.5 text-mute">
             {t("discover.shows", { shown: count(language, list.counts.all), all: count(language, list.unfiltered) })}
           </p>
-          <button type="button" onClick={() => store.look(noFilters)} className="min-h-[34px] rounded-[9px] bg-fill px-3 text-[13px] font-semibold">
+          <button type="button" onClick={() => store.look(noFilters)} className="min-h-[34px] rounded-[9px] bg-fill px-3 text-13 font-semibold">
             {t("discover.clear")}
           </button>
-          <button type="button" onClick={close} className="min-h-[34px] rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
+          <button type="button" onClick={close} className="min-h-[34px] rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white">
             {t("discover.done")}
           </button>
         </div>

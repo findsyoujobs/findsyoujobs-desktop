@@ -49,6 +49,8 @@ struct Refusal {
 #[derive(Default, Deserialize)]
 struct Reasons {
     #[serde(default)]
+    message: String,
+    #[serde(default)]
     errors: Vec<Reason>,
 }
 
@@ -87,25 +89,22 @@ impl Api {
             StatusCode::OK => Ok(Some(answer)),
             StatusCode::NOT_FOUND | StatusCode::GONE => Ok(None),
             StatusCode::UNAUTHORIZED => Err(Failure::Refused),
-            StatusCode::FORBIDDEN if is_over_quota(answer).await? => {
-                Err(Failure::Unreachable("it takes no question now".to_owned()))
-            }
-            StatusCode::FORBIDDEN => Err(Failure::Refused),
+            StatusCode::FORBIDDEN => Err(forbidden(json(answer).await?)),
             status if is_busy(status) => Err(Failure::Unreachable(status.to_string())),
             status => Err(unreadable(status)),
         }
     }
 }
 
-/// Gmail answers 403 both to a token that may not read and to 1 question too many
+/// Gmail answers 403 to 1 question too many, to a token that may not read, and to an app that may not ask
 /// (<https://developers.google.com/workspace/gmail/api/guides/handle-errors>).
-async fn is_over_quota(answer: Response) -> Result<bool, Failure> {
-    let refusal: Refusal = json(answer).await?;
-    let reasons = [
-        "rateLimitExceeded",
-        "userRateLimitExceeded",
-        "dailyLimitExceeded",
-    ];
-    let mut said = refusal.error.errors.iter();
-    Ok(said.any(|said| reasons.contains(&said.reason.as_str())))
+fn forbidden(Refusal { error }: Refusal) -> Failure {
+    match error.errors.first().map(|first| first.reason.as_str()) {
+        Some("rateLimitExceeded" | "userRateLimitExceeded" | "dailyLimitExceeded") => {
+            Failure::Unreachable("it takes no question now".to_owned())
+        }
+        Some("insufficientPermissions") => Failure::Refused,
+        Some(reason) => Failure::AppRefused(format!("{reason}: {}", error.message)),
+        None => Failure::AppRefused(error.message),
+    }
 }

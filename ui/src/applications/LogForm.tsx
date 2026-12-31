@@ -11,14 +11,14 @@ import { fieldDay, startOfDay } from "./dates";
 type Props = { shell: Ready; store: ApplicationsStore; logging: Logging };
 
 const sentStages: readonly ApplicationStage[] = ["applied", "interviewing", "offer", "rejected"];
-const box = "w-full rounded-[10px] bg-fill px-3 text-[13.5px] placeholder:text-ink3";
-const line = `${box} h-10`;
-const area = `${box} resize-none py-2.5 leading-normal`;
+const box = "w-full rounded-[10px] bg-fill px-3 placeholder:text-ink3";
+const line = `${box} h-10 text-13.5`;
+const area = `${box} resize-none py-2.5 text-13 leading-1.5`;
 
 function Field({ name, children }: { name: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <span className="text-[12.5px] font-bold">{name}</span>
+      <span className="text-12.5 font-bold">{name}</span>
       {children}
     </label>
   );
@@ -55,12 +55,12 @@ export function LogForm({ shell: { t }, store, logging: { saving, error } }: Pro
       >
         <div className="flex items-start gap-3 pt-[18px] pb-3.5 ps-5 pe-3.5">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[18px] font-extrabold">{name}</h2>
-            <p className="mt-1 text-[13px] leading-normal text-ink3">{t("applications.form.sub")}</p>
+            <h2 className="text-18 font-extrabold">{name}</h2>
+            <p className="mt-1 text-13 leading-1.5 text-ink3">{t("applications.form.sub")}</p>
           </div>
           <CloseButton words={t("applications.detail.close")} close={close} />
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 pt-1 pb-4">
+        <div className="scroll-pane flex min-h-0 flex-1 flex-col gap-3.5 ps-5 pe-2.5 pt-1 pb-4">
           {error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("applications.detail.name") })} error={error} />}
           <Field name={t("applications.form.link")}>
             <input {...field("url")} type="text" inputMode="url" dir="ltr" autoComplete="off" spellCheck={false} className={line} />
@@ -105,11 +105,11 @@ export function LogForm({ shell: { t }, store, logging: { saving, error } }: Pro
           </Field>
         </div>
         <div className="flex items-center gap-2 border-t border-line px-5 pt-3 pb-4">
-          <p className="flex-1 text-[12px] text-ink3">{t("applications.form.local")}</p>
-          <button type="button" disabled={saving} onClick={close} className="min-h-[38px] rounded-[10px] bg-panel px-3.5 text-[13.5px] font-semibold shadow-flat disabled:opacity-50">
+          <p className="flex-1 text-12 text-mute">{t("applications.form.local")}</p>
+          <button type="button" disabled={saving} onClick={close} className="min-h-[38px] rounded-[10px] bg-panel px-3.5 text-13.5 font-semibold shadow-flat disabled:opacity-50">
             {t("resume.cancel")}
           </button>
-          <button type="submit" disabled={saving || !ready} className="min-h-[38px] rounded-[10px] bg-acc px-[18px] text-[13.5px] font-bold text-white disabled:opacity-50">
+          <button type="submit" disabled={saving || !ready} className="min-h-[38px] rounded-[10px] bg-acc px-[18px] text-13.5 font-bold text-white disabled:opacity-50">
             {t("applications.form.log")}
           </button>
         </div>

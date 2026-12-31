@@ -19,7 +19,7 @@ export function Segments<T extends string>({ name, label, labelledBy, value: cho
       {segments.map(({ value, words, icon }) => (
         <label
           key={value}
-          className={`relative flex items-center justify-center gap-1.5 rounded-[7px] px-3 py-1.5 text-center text-[12.5px] font-semibold outline-offset-2 outline-acc has-focus:outline-2 ${
+          className={`relative flex items-center justify-center gap-1.5 rounded-[7px] px-3 py-1.5 text-center text-12.5 font-semibold outline-offset-2 outline-acc has-focus:outline-2 ${
             value === chosen ? "text-ink" : "text-ink2"
           }`}
         >

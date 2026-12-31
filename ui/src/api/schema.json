@@ -1,5 +1,21 @@
 {
   "$defs": {
+    "AnswerKind": {
+      "description": "How a field takes its answer. Each but the 2 choices is the type of an HTML input.",
+      "enum": [
+        "text",
+        "number",
+        "date",
+        "month",
+        "week",
+        "time",
+        "datetime-local",
+        "choice",
+        "choices"
+      ],
+      "title": "AnswerKind",
+      "type": "string"
+    },
     "AnswerQuestion": {
       "additionalProperties": false,
       "description": "The input of `applicant.answer`.",
@@ -72,6 +88,50 @@
       ],
       "title": "AnswerState"
     },
+    "Answered": {
+      "description": "The output of `applicant.answer`.",
+      "properties": {
+        "applicant": {
+          "$ref": "#/$defs/Applicant"
+        },
+        "sends": {
+          "description": "The employers whose form the app sends because of this answer, as of the write that kept it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "applicant",
+        "sends"
+      ],
+      "title": "Answered",
+      "type": "object"
+    },
+    "Answers": {
+      "description": "How many answers a form has got and still wants.",
+      "properties": {
+        "filled": {
+          "description": "On every page of the form so far.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "left": {
+          "description": "On the page that the app fills now.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "filled",
+        "left"
+      ],
+      "title": "Answers",
+      "type": "object"
+    },
     "AppInfo": {
       "description": "The output of `app.info`.",
       "properties": {
@@ -112,7 +172,7 @@
           "description": "What the resume says. A form gets it where `facts` says nothing."
         },
         "questions": {
-          "description": "What forms asked that only the candidate can answer, the ones with no answer first.",
+          "description": "What forms asked that only the candidate can answer, those of the newest form first.",
           "items": {
             "$ref": "#/$defs/FormQuestion"
           },
@@ -187,6 +247,17 @@
         "company": {
           "type": "string"
         },
+        "form": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where its form stands and what that needs, or null when the form needs nothing."
+        },
         "has_new_mail": {
           "description": "Whether a mail came that the candidate did not see yet.",
           "type": "boolean"
@@ -215,6 +286,12 @@
             }
           ],
           "description": "What the newest mail says that is about this application and no other."
+        },
+        "open_questions": {
+          "description": "How many questions its form waits for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         },
         "origin": {
           "$ref": "#/$defs/ApplicationOrigin"
@@ -252,6 +329,17 @@
         },
         "title": {
           "type": "string"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What stops the model calls for its form now, or null when nothing does."
         }
       },
       "required": [
@@ -267,6 +355,9 @@
         "is_sent",
         "is_archived",
         "resume",
+        "form",
+        "waits_for",
+        "open_questions",
         "news",
         "has_new_mail"
       ],
@@ -281,6 +372,17 @@
           "maximum": 9007199254740991,
           "minimum": -9007199254740991,
           "type": "integer"
+        },
+        "form": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TriedForm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the try ended, of a `form_tried`."
         },
         "from_stage": {
           "anyOf": [
@@ -326,7 +428,8 @@
         "to_stage",
         "made_by",
         "at",
-        "mail"
+        "mail",
+        "form"
       ],
       "title": "ApplicationEvent",
       "type": "object"
@@ -352,6 +455,11 @@
           "const": "resume_written",
           "description": "The app wrote a tailored resume.",
           "type": "string"
+        },
+        {
+          "const": "form_tried",
+          "description": "A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.",
+          "type": "string"
         }
       ],
       "title": "ApplicationEventKind"
@@ -369,6 +477,17 @@
         "application_id": {
           "type": "string"
         },
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CodeWanted"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mailed code that the form waits for now. The run goes on once `apply.code` brings it."
+        },
         "going": {
           "anyOf": [
             {
@@ -379,6 +498,17 @@
             }
           ],
           "description": "The operation that fills the form now."
+        },
+        "is_taken_over": {
+          "description": "Whether the user went to finish it by hand. Then no answer sends it.",
+          "type": "boolean"
+        },
+        "questions": {
+          "description": "What the newest try asked the candidate, in the form's order.",
+          "items": {
+            "$ref": "#/$defs/AskedQuestion"
+          },
+          "type": "array"
         },
         "refused": {
           "anyOf": [
@@ -402,9 +532,12 @@
       "required": [
         "application_id",
         "going",
+        "code",
         "runs",
+        "questions",
         "answers",
-        "refused"
+        "refused",
+        "is_taken_over"
       ],
       "title": "ApplicationForm",
       "type": "object"
@@ -601,7 +734,7 @@
         },
         {
           "const": "submitting",
-          "description": "The app is past the submit click and reads what the page answers.",
+          "description": "The app is past the submit click, or the candidate has the page, so the form may be out.",
           "type": "string"
         },
         {
@@ -631,6 +764,68 @@
         }
       ],
       "title": "ApplyStatus"
+    },
+    "AskedQuestion": {
+      "description": "1 question that a form waits for.",
+      "properties": {
+        "answer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is_open": {
+          "description": "Whether the form still waits for an answer that it did not refuse.",
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AnswerKind"
+        },
+        "label": {
+          "description": "The words of the form.",
+          "type": "string"
+        },
+        "options": {
+          "description": "The answers the form offers, or empty when it takes any of its kind.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RefusedAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The answer that the form did not take, or null when it had none."
+        },
+        "sends": {
+          "description": "The employers whose waiting form the app sends by itself when the user saves an answer here.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "kind",
+        "options",
+        "answer",
+        "sends",
+        "refused",
+        "is_open"
+      ],
+      "title": "AskedQuestion",
+      "type": "object"
     },
     "At": {
       "additionalProperties": false,
@@ -828,6 +1023,532 @@
         "left_out"
       ],
       "title": "Changes",
+      "type": "object"
+    },
+    "Chat": {
+      "description": "1 chat with its messages, the oldest first.",
+      "properties": {
+        "card": {
+          "$ref": "#/$defs/ChatCard"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          },
+          "type": "array"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the turn waits for before it goes on, or null."
+        }
+      },
+      "required": [
+        "card",
+        "waits_for",
+        "messages"
+      ],
+      "title": "Chat",
+      "type": "object"
+    },
+    "ChatCard": {
+      "description": "1 chat in the list.",
+      "properties": {
+        "face": {
+          "description": "Which of Casey's 12 faces it wears, from 0 to 11, for life.",
+          "format": "uint8",
+          "maximum": 11,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_unread": {
+          "type": "boolean"
+        },
+        "job": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatJob"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The job it is about, or null."
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_text": {
+          "description": "The newest message's text, or null when there is none or it is an error.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/Level"
+        },
+        "mood": {
+          "$ref": "#/$defs/Mood"
+        },
+        "title": {
+          "description": "The user's own name for it, or the start of their first message. Empty before that.",
+          "type": "string"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatTurn"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The operation that answers now, or null while Casey does nothing."
+        },
+        "updated_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "face",
+        "mood",
+        "level",
+        "job",
+        "turn",
+        "is_unread",
+        "last_text",
+        "last_error",
+        "updated_at"
+      ],
+      "title": "ChatCard",
+      "type": "object"
+    },
+    "ChatChange": {
+      "description": "What a tool of Casey's changed.",
+      "properties": {
+        "about": {
+          "description": "The title and the company of the job, or the board, or nothing for a setting.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "can_undo": {
+          "description": "Whether `chats.undo` puts it back. It does so once.",
+          "type": "boolean"
+        },
+        "fields": {
+          "description": "The old value and the new one of each setting that changed.",
+          "items": {
+            "$ref": "#/$defs/FieldChange"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "about",
+        "fields",
+        "can_undo"
+      ],
+      "title": "ChatChange",
+      "type": "object"
+    },
+    "ChatInput": {
+      "additionalProperties": false,
+      "description": "The chat that an action is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ChatInput",
+      "type": "object"
+    },
+    "ChatJob": {
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "company"
+      ],
+      "title": "ChatJob",
+      "type": "object"
+    },
+    "ChatLevel": {
+      "additionalProperties": false,
+      "description": "The input of `chats.set_level`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/Level"
+        }
+      },
+      "required": [
+        "id",
+        "level"
+      ],
+      "title": "ChatLevel",
+      "type": "object"
+    },
+    "ChatMessage": {
+      "properties": {
+        "change": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatChange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the tool changed, or null when nothing changed that the user can put back."
+        },
+        "created_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why Casey stopped."
+        },
+        "id": {
+          "type": "string"
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Plan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The plan of the turn, for the 1 message of Casey's that shows it."
+        },
+        "role": {
+          "$ref": "#/$defs/ChatRole"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatStep"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tool that Casey called, for a `tool` message."
+        },
+        "text": {
+          "description": "What the user or Casey says, or empty when `error_code` says it.",
+          "type": "string"
+        },
+        "turn_id": {
+          "description": "The turn that wrote it, or null for the user's own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "turn_id",
+        "role",
+        "text",
+        "step",
+        "plan",
+        "change",
+        "error_code",
+        "created_at"
+      ],
+      "title": "ChatMessage",
+      "type": "object"
+    },
+    "ChatRole": {
+      "description": "Who a message is from. `tool` is 1 step of Casey's.",
+      "enum": [
+        "user",
+        "casey",
+        "tool"
+      ],
+      "title": "ChatRole",
+      "type": "string"
+    },
+    "ChatSend": {
+      "additionalProperties": false,
+      "description": "The input of `chats.send`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sees": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sees"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the user looks at, or null when the screen says nothing of use."
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "ChatSend",
+      "type": "object"
+    },
+    "ChatStep": {
+      "properties": {
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/StepState"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "state",
+        "error_code"
+      ],
+      "title": "ChatStep",
+      "type": "object"
+    },
+    "ChatTurn": {
+      "properties": {
+        "operation_id": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        }
+      },
+      "required": [
+        "operation_id",
+        "state"
+      ],
+      "title": "ChatTurn",
+      "type": "object"
+    },
+    "Chats": {
+      "description": "1 page of the chats, the one that changed last first.",
+      "properties": {
+        "chats": {
+          "items": {
+            "$ref": "#/$defs/ChatCard"
+          },
+          "type": "array"
+        },
+        "total": {
+          "description": "How many chats there are, on every page together.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unread": {
+          "description": "How many of them hold a message of Casey's that the user has not read.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "unread",
+        "chats"
+      ],
+      "title": "Chats",
+      "type": "object"
+    },
+    "ChatsPage": {
+      "additionalProperties": false,
+      "description": "The input of `chats.list`.",
+      "properties": {
+        "limit": {
+          "description": "The most chats to return, 30 when it is left out.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "How many chats to skip, 0 when it is left out.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "title": "ChatsPage",
+      "type": "object"
+    },
+    "Choose": {
+      "additionalProperties": false,
+      "description": "The input of `browser.choose`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "option": {
+          "description": "The words of the option, or `on` or `off` for a box to tick.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "option"
+      ],
+      "title": "Choose",
+      "type": "object"
+    },
+    "CodeMailbox": {
+      "description": "What the connected mailbox does for a code.",
+      "oneOf": [
+        {
+          "const": "off",
+          "description": "The app may read no mailbox.",
+          "type": "string"
+        },
+        {
+          "const": "reading",
+          "description": "The app looks for the code there now.",
+          "type": "string"
+        },
+        {
+          "const": "passed",
+          "description": "The mailbox gave no code that the page took, so the app asks the candidate.",
+          "type": "string"
+        }
+      ],
+      "title": "CodeMailbox"
+    },
+    "CodeWanted": {
+      "description": "A code that a form waits for. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "gives_up_at": {
+          "description": "When the app stops waiting in this way.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "length": {
+          "description": "How many characters it has.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mail_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the mailbox gave no code, or null when nothing went wrong there."
+        },
+        "mailbox": {
+          "$ref": "#/$defs/CodeMailbox"
+        },
+        "pressed_at": {
+          "description": "When the app last sent the form, or last gave the page to the candidate who sent it.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "refused": {
+          "description": "What the page says of the code that it did not take, or null before the first one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sent_to": {
+          "description": "The address that the site mailed it to.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sent_to",
+        "length",
+        "refused",
+        "mailbox",
+        "mail_error",
+        "pressed_at",
+        "gives_up_at"
+      ],
+      "title": "CodeWanted",
       "type": "object"
     },
     "Column": {
@@ -1089,6 +1810,22 @@
       "title": "DocumentInput",
       "type": "object"
     },
+    "DrivePage": {
+      "additionalProperties": false,
+      "description": "The input of `browser.take_control` and `browser.hand_back`.",
+      "properties": {
+        "page": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page"
+      ],
+      "title": "DrivePage",
+      "type": "object"
+    },
     "Duplicate": {
       "description": "Another job that may be the same role.",
       "properties": {
@@ -1147,6 +1884,97 @@
       ],
       "title": "EditDocument",
       "type": "object"
+    },
+    "Element": {
+      "description": "1 element of the page.",
+      "properties": {
+        "error": {
+          "description": "What the page says is wrong with it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_off": {
+          "description": "Whether the page takes no act on it now.",
+          "type": "boolean"
+        },
+        "is_required": {
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/ElementKind"
+        },
+        "label": {
+          "type": "string"
+        },
+        "options": {
+          "description": "What it offers. A list that opens on demand says it only when a choice fails.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "value": {
+          "description": "What it holds.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "label"
+      ],
+      "title": "Element",
+      "type": "object"
+    },
+    "ElementInput": {
+      "additionalProperties": false,
+      "description": "An element of the page, by its id in the newest look.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ElementInput",
+      "type": "object"
+    },
+    "ElementKind": {
+      "description": "Which action an element takes.",
+      "oneOf": [
+        {
+          "const": "button",
+          "description": "`browser.click`",
+          "type": "string"
+        },
+        {
+          "const": "link",
+          "description": "`browser.click`",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "`browser.type`",
+          "type": "string"
+        },
+        {
+          "const": "choice",
+          "description": "`browser.choose`",
+          "type": "string"
+        },
+        {
+          "const": "file",
+          "description": "`browser.upload`",
+          "type": "string"
+        }
+      ],
+      "title": "ElementKind"
     },
     "EmptyTitle": {
       "description": "A wanted title that the last scan found no job for.",
@@ -1272,16 +2100,19 @@
         "unknown_application",
         "unknown_question",
         "needs_answer",
+        "answer_not_offered",
         "file_needed",
         "account_needed",
         "captcha_shown",
         "email_code_needed",
         "form_not_found",
         "form_stuck",
+        "banner_stays",
         "field_not_filled",
         "submit_refused",
         "submit_unconfirmed",
         "already_sent",
+        "form_on_its_way",
         "application_rejected",
         "no_link",
         "resume_not_written",
@@ -1290,6 +2121,7 @@
         "no_mailbox",
         "mail_refused",
         "mail_denied",
+        "mail_app_refused",
         "mail_unregistered",
         "mail_unreachable",
         "mail_unreadable",
@@ -1298,10 +2130,37 @@
         "mail_moved",
         "unknown_mail",
         "email_invalid",
-        "phone_invalid"
+        "phone_invalid",
+        "unknown_chat",
+        "agent_unparseable",
+        "too_many_calls",
+        "only_the_user",
+        "autopilot_off",
+        "no_sending",
+        "read_only",
+        "no_page",
+        "element_expired"
       ],
       "title": "ErrorCode",
       "type": "string"
+    },
+    "ErrorWords": {
+      "additionalProperties": false,
+      "description": "What an error code means, in the user's language.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "words": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "words"
+      ],
+      "title": "ErrorWords",
+      "type": "object"
     },
     "Event": {
       "description": "A message from the core to the UI, tagged by `type`.",
@@ -1380,6 +2239,23 @@
           },
           "required": [
             "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A chat has a new message, name, level or turn.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "const": "chat.changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
           ],
           "type": "object"
         }
@@ -1557,6 +2433,33 @@
         "findings"
       ],
       "title": "FailedWriting",
+      "type": "object"
+    },
+    "FieldChange": {
+      "description": "1 value that Casey changed, old and new, each as the words of its entries. An empty one was off or\nnot set.",
+      "properties": {
+        "from": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "to": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "from",
+        "to"
+      ],
+      "title": "FieldChange",
       "type": "object"
     },
     "Finding": {
@@ -1822,22 +2725,25 @@
             "null"
           ]
         },
-        "application_id": {
-          "description": "The application that waits for it.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "key": {
           "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AnswerKind"
         },
         "label": {
           "description": "The words of the form.",
           "type": "string"
         },
         "options": {
-          "description": "The answers the form offers, or empty when it takes any text.",
+          "description": "The answers the form offers, or empty when it takes any of its kind.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sends": {
+          "description": "The employers whose waiting form the app sends by itself when the user saves an answer here.",
           "items": {
             "type": "string"
           },
@@ -1847,9 +2753,10 @@
       "required": [
         "key",
         "label",
+        "kind",
         "options",
         "answer",
-        "application_id"
+        "sends"
       ],
       "title": "FormQuestion",
       "type": "object"
@@ -1939,6 +2846,64 @@
       "title": "FormRun",
       "type": "object"
     },
+    "FormState": {
+      "description": "Where the form of an application stands that is not sent yet. Each name but `filling` and\n`stopped` waits for the candidate.",
+      "oneOf": [
+        {
+          "enum": [
+            "captcha",
+            "not_sent"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "filling",
+          "description": "The app fills it, or is about to.",
+          "type": "string"
+        },
+        {
+          "const": "questions",
+          "description": "It asked what only the candidate can answer.",
+          "type": "string"
+        },
+        {
+          "const": "answered",
+          "description": "The candidate answered every question of it, and it is not sent yet.",
+          "type": "string"
+        },
+        {
+          "const": "email_code",
+          "description": "The page wants a code that it sent by mail.",
+          "type": "string"
+        },
+        {
+          "const": "account",
+          "description": "The page wants an account.",
+          "type": "string"
+        },
+        {
+          "const": "file",
+          "description": "The page wants a file that the app does not have.",
+          "type": "string"
+        },
+        {
+          "const": "closed",
+          "description": "The posting closed before the form went out.",
+          "type": "string"
+        },
+        {
+          "const": "unconfirmed",
+          "description": "The app sent it and cannot tell whether it arrived.",
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "The candidate stopped it.",
+          "type": "string"
+        }
+      ],
+      "title": "FormState"
+    },
     "FromResume": {
       "description": "The titles a model suggested, for the screen that shows the preferences.",
       "properties": {
@@ -1977,6 +2942,116 @@
       ],
       "title": "Generate",
       "type": "object"
+    },
+    "Goodbye": {
+      "additionalProperties": false,
+      "description": "What the user's browser shows once the sign-in ended, in their language.",
+      "properties": {
+        "back": {
+          "description": "What the user can do now.",
+          "type": "string"
+        },
+        "connected": {
+          "description": "The title once the mailbox is connected.",
+          "type": "string"
+        },
+        "failed": {
+          "description": "The title when it is not.",
+          "type": "string"
+        },
+        "reasons": {
+          "description": "What each error code means.",
+          "items": {
+            "$ref": "#/$defs/ErrorWords"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "connected",
+        "failed",
+        "reasons",
+        "back"
+      ],
+      "title": "Goodbye",
+      "type": "object"
+    },
+    "Hand": {
+      "description": "What the candidate's hand does on the page. `x` and `y` go from 0 to 1 across what the page shows.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "$ref": "#/$defs/MouseAction"
+            },
+            "held": {
+              "description": "Whether the left button is down. No other button goes to the page.",
+              "type": "boolean"
+            },
+            "type": {
+              "const": "mouse",
+              "type": "string"
+            },
+            "wheel": {
+              "description": "How many pixels down the wheel turns.",
+              "format": "double",
+              "type": "number"
+            },
+            "x": {
+              "format": "double",
+              "type": "number"
+            },
+            "y": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "action",
+            "x",
+            "y",
+            "held",
+            "wheel"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Presses or lifts a key, by its names in the browser's own events.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "down": {
+              "type": "boolean"
+            },
+            "key": {
+              "type": "string"
+            },
+            "key_code": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "key",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "down",
+            "key",
+            "code",
+            "key_code"
+          ],
+          "type": "object"
+        }
+      ],
+      "title": "Hand"
     },
     "Hold": {
       "description": "Why calls wait, and for how long.",
@@ -3139,6 +4214,28 @@
       "title": "LastTest",
       "type": "object"
     },
+    "Level": {
+      "description": "What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.",
+      "oneOf": [
+        {
+          "enum": [
+            "autopilot"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "no_sending",
+          "description": "Plans, tailors and fills, and sends no invite, message or application.",
+          "type": "string"
+        },
+        {
+          "const": "read_only",
+          "description": "Reads the user's data and writes documents. Opens no site.",
+          "type": "string"
+        }
+      ],
+      "title": "Level"
+    },
     "LimitUse": {
       "description": "How far 1 spend limit is used.",
       "properties": {
@@ -3240,19 +4337,48 @@
     "LivePage": {
       "description": "1 page that a run works on.",
       "properties": {
+        "answers": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Answers"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How far the form is, or null while the app has not read it yet."
+        },
         "application_id": {
           "description": "The application whose form it holds.",
           "type": "string"
+        },
+        "frames_a_second": {
+          "description": "How many pictures of it the window got in the last second. A page that stands still sends none.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         },
         "id": {
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "is_taken": {
+          "description": "Whether the candidate drives it now, and not the app.",
+          "type": "boolean"
+        },
+        "url": {
+          "description": "Its address.",
+          "type": "string"
         }
       },
       "required": [
         "id",
-        "application_id"
+        "application_id",
+        "url",
+        "frames_a_second",
+        "answers",
+        "is_taken"
       ],
       "title": "LivePage",
       "type": "object"
@@ -3769,6 +4895,44 @@
       "title": "Models",
       "type": "object"
     },
+    "Mood": {
+      "description": "How Casey looks in a chat.",
+      "oneOf": [
+        {
+          "enum": [
+            "happy"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "joy",
+          "description": "A plan is done.",
+          "type": "string"
+        },
+        {
+          "const": "think",
+          "description": "A turn goes on.",
+          "type": "string"
+        },
+        {
+          "const": "calm",
+          "description": "The chat is empty.",
+          "type": "string"
+        }
+      ],
+      "title": "Mood"
+    },
+    "MouseAction": {
+      "description": "What the mouse does.",
+      "enum": [
+        "mouseMoved",
+        "mousePressed",
+        "mouseReleased",
+        "mouseWheel"
+      ],
+      "title": "MouseAction",
+      "type": "string"
+    },
     "MoveApplication": {
       "additionalProperties": false,
       "description": "The input of `applications.move`.",
@@ -3785,6 +4949,35 @@
         "stage"
       ],
       "title": "MoveApplication",
+      "type": "object"
+    },
+    "Navigate": {
+      "additionalProperties": false,
+      "description": "The input of `browser.navigate`.",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "Navigate",
+      "type": "object"
+    },
+    "NewChat": {
+      "additionalProperties": false,
+      "description": "The input of `chats.new`.",
+      "properties": {
+        "job_id": {
+          "description": "The job the chat is about.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "NewChat",
       "type": "object"
     },
     "NoInput": {
@@ -4053,6 +5246,96 @@
       "title": "Operations",
       "type": "object"
     },
+    "PageElements": {
+      "description": "What a person can act on in the page.",
+      "properties": {
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/Element"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "title",
+        "elements"
+      ],
+      "title": "PageElements",
+      "type": "object"
+    },
+    "PageInput": {
+      "additionalProperties": false,
+      "description": "The input of `browser.input`.",
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/Hand"
+          },
+          "type": "array"
+        },
+        "page": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "events"
+      ],
+      "title": "PageInput",
+      "type": "object"
+    },
+    "PageNow": {
+      "description": "Where the page stands after an act.",
+      "properties": {
+        "has_changed": {
+          "description": "Whether the page shows something else than before.",
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "title",
+        "has_changed"
+      ],
+      "title": "PageNow",
+      "type": "object"
+    },
+    "PageText": {
+      "description": "The words of the page.",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "title",
+        "text"
+      ],
+      "title": "PageText",
+      "type": "object"
+    },
     "Pay": {
       "description": "The pay a posting states.",
       "properties": {
@@ -4144,6 +5427,68 @@
       ],
       "title": "PlaceKind",
       "type": "string"
+    },
+    "Plan": {
+      "description": "What Casey does in 1 turn, in order.",
+      "properties": {
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/PlanStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "title": "Plan",
+      "type": "object"
+    },
+    "PlanStep": {
+      "properties": {
+        "sends": {
+          "description": "Whether it sends something that nobody can take back.",
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/StepState"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "usd": {
+          "description": "What it cost in US dollars, once it ended, or null when the app does not know.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "work": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Kind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The work it gives to a model, which says what it likely costs, or null when no model works on it."
+        }
+      },
+      "required": [
+        "text",
+        "tool",
+        "work",
+        "sends",
+        "state",
+        "usd"
+      ],
+      "title": "PlanStep",
+      "type": "object"
     },
     "PostingText": {
       "additionalProperties": false,
@@ -4458,6 +5803,41 @@
       ],
       "title": "ReasonKind",
       "type": "string"
+    },
+    "RefusedAnswer": {
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "error": {
+          "description": "The form's own words for it, or empty when it said nothing.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer",
+        "error"
+      ],
+      "title": "RefusedAnswer",
+      "type": "object"
+    },
+    "RenameChat": {
+      "additionalProperties": false,
+      "description": "The input of `chats.rename`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "title": "RenameChat",
+      "type": "object"
     },
     "RequestedBy": {
       "description": "Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.",
@@ -4970,6 +6350,32 @@
       "title": "SearchPart",
       "type": "string"
     },
+    "Sees": {
+      "additionalProperties": false,
+      "description": "The screen the user is on, and what is open on it.",
+      "properties": {
+        "application_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "screen": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "screen"
+      ],
+      "title": "Sees",
+      "type": "object"
+    },
     "SetAllRoutes": {
       "additionalProperties": false,
       "description": "The input of `llm.routes.set_all`. With no model, each kind of work gets the provider's default for it.",
@@ -5023,6 +6429,10 @@
     "Settings": {
       "description": "The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.",
       "properties": {
+        "autopilot_apply": {
+          "description": "\"Submit on autopilot\": whether the app and Casey may send an application on their own. The user's\nown press on \"Apply now\" always may.",
+          "type": "boolean"
+        },
         "country": {
           "description": "ISO 3166-1 alpha-2, or null until the user picks 1.",
           "type": [
@@ -5091,7 +6501,8 @@
         "scoring_cap",
         "spend_limit_month_usd",
         "spend_limit_day_usd",
-        "extra_usage_allowed"
+        "extra_usage_allowed",
+        "autopilot_apply"
       ],
       "title": "Settings",
       "type": "object"
@@ -5100,6 +6511,9 @@
       "additionalProperties": false,
       "description": "The input of `settings.update`. A field it leaves out stays as it is.",
       "properties": {
+        "autopilot_apply": {
+          "type": "boolean"
+        },
         "country": {
           "type": "string"
         },
@@ -5240,8 +6654,7 @@
           ]
         },
         "goodbye": {
-          "description": "What the user's browser shows once they answered, in their language.",
-          "type": "string"
+          "$ref": "#/$defs/Goodbye"
         },
         "provider": {
           "$ref": "#/$defs/SignInAt"
@@ -5369,12 +6782,45 @@
           "type": "string"
         },
         {
+          "const": "mailbox",
+          "description": "The mailbox of the job search, which the user may skip.",
+          "type": "string"
+        },
+        {
           "const": "done",
           "description": "The user finished, and sees onboarding no more.",
           "type": "string"
         }
       ],
       "title": "Step"
+    },
+    "StepState": {
+      "oneOf": [
+        {
+          "enum": [
+            "running",
+            "done",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "todo",
+          "description": "A step of a plan that did not start.",
+          "type": "string"
+        },
+        {
+          "const": "waiting",
+          "description": "The tool ended, and the work it queued waits for its turn, such as for credits.",
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "The turn ended before the tool did.",
+          "type": "string"
+        }
+      ],
+      "title": "StepState"
     },
     "Subscription": {
       "description": "How a plan's tool stands on this computer.",
@@ -5694,6 +7140,53 @@
       "title": "TitlesCall",
       "type": "object"
     },
+    "TriedForm": {
+      "description": "How 1 try to send a form ended.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "description": "The page's own words for it.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ApplyStatus"
+        }
+      },
+      "required": [
+        "status",
+        "code",
+        "evidence"
+      ],
+      "title": "TriedForm",
+      "type": "object"
+    },
+    "TypeText": {
+      "additionalProperties": false,
+      "description": "The input of `browser.type`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "TypeText",
+      "type": "object"
+    },
     "Typed": {
       "additionalProperties": false,
       "description": "The input of `places.suggest` and `titles.suggest`: what the user typed so far.",
@@ -5706,6 +7199,44 @@
         "text"
       ],
       "title": "Typed",
+      "type": "object"
+    },
+    "TypedCode": {
+      "additionalProperties": false,
+      "description": "The input of `apply.code`. It has no `Debug`, because it holds the code.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "description": "The application whose form waits for the code.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "code"
+      ],
+      "title": "TypedCode",
+      "type": "object"
+    },
+    "UndoChange": {
+      "additionalProperties": false,
+      "description": "The input of `chats.undo`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "message_id": {
+          "description": "The message whose `change` goes back.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "message_id"
+      ],
+      "title": "UndoChange",
       "type": "object"
     },
     "Unfollow": {
@@ -5750,6 +7281,25 @@
         "failure"
       ],
       "title": "UnreadBoard",
+      "type": "object"
+    },
+    "Upload": {
+      "additionalProperties": false,
+      "description": "The input of `browser.upload`.",
+      "properties": {
+        "document_id": {
+          "description": "`resume` for the user's own resume, or the id of a resume written for an application.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "document_id"
+      ],
+      "title": "Upload",
       "type": "object"
     },
     "UsageBy": {
@@ -6112,7 +7662,7 @@
               "$ref": "#/$defs/AnswerQuestion"
             },
             "output": {
-              "$ref": "#/$defs/Applicant"
+              "$ref": "#/$defs/Answered"
             }
           },
           "required": [
@@ -6281,6 +7831,22 @@
           ],
           "type": "object"
         },
+        "apply.code": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/TypedCode"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "apply.get": {
           "additionalProperties": false,
           "properties": {
@@ -6329,6 +7895,70 @@
           ],
           "type": "object"
         },
+        "apply.take_over": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.choose": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Choose"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.click": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ElementInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PageNow"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.hand_back": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/DrivePage"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "browser.hide": {
           "additionalProperties": false,
           "properties": {
@@ -6345,6 +7975,54 @@
           ],
           "type": "object"
         },
+        "browser.input": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/PageInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.navigate": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Navigate"
+            },
+            "output": {
+              "$ref": "#/$defs/PageNow"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.observe": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PageElements"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "browser.pages": {
           "additionalProperties": false,
           "properties": {
@@ -6353,6 +8031,22 @@
             },
             "output": {
               "$ref": "#/$defs/LivePages"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.read_text": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PageText"
             }
           },
           "required": [
@@ -6385,6 +8079,198 @@
             },
             "output": {
               "$ref": "#/$defs/BrowserStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.take_control": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/DrivePage"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.type": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/TypeText"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.upload": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Upload"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.delete": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Chat"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatsPage"
+            },
+            "output": {
+              "$ref": "#/$defs/Chats"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.new": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NewChat"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.read": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.rename": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/RenameChat"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.send": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatSend"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.set_level": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatLevel"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.undo": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/UndoChange"
+            },
+            "output": {
+              "$ref": "#/$defs/Chat"
             }
           },
           "required": [
@@ -7401,13 +9287,34 @@
         "applications.remove",
         "applications.restore",
         "applications.update",
+        "apply.code",
         "apply.get",
         "apply.settle",
         "apply.start",
+        "apply.take_over",
+        "browser.choose",
+        "browser.click",
+        "browser.hand_back",
         "browser.hide",
+        "browser.input",
+        "browser.navigate",
+        "browser.observe",
         "browser.pages",
+        "browser.read_text",
         "browser.show",
         "browser.status",
+        "browser.take_control",
+        "browser.type",
+        "browser.upload",
+        "chats.delete",
+        "chats.get",
+        "chats.list",
+        "chats.new",
+        "chats.read",
+        "chats.rename",
+        "chats.send",
+        "chats.set_level",
+        "chats.undo",
         "countries.list",
         "documents.export_pdf",
         "documents.generate",

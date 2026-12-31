@@ -38,7 +38,7 @@ export function TitledDialog({ name, closes, close, children }: Pick<Props, "nam
     <Dialog name={name} close={close} panel="w-full max-w-[620px] rounded-[18px]">
       <div className="flex min-h-0 flex-col gap-4 p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[18px] font-extrabold tracking-[-0.01em]">{name}</h2>
+          <h2 className="text-18 font-extrabold">{name}</h2>
           <button type="button" aria-label={closes} title={closes} onClick={close} className="grid size-[34px] place-items-center rounded-[9px] bg-fill text-ink2">
             <Icon name="x" size={16} />
           </button>
