@@ -88,7 +88,7 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
             let is_new = returned["was_followed"] == false;
             let (_, unfollow) = was(is_new, "sources.unfollow", "url", &returned["url"]);
             let (fields, switch) = switched(before, &returned["source"], &json!(true));
-            (fields, [unfollow, switch].concat())
+            (fields, unfollow)
         }
         "sources.unfollow" => {
             let asked = Board::find(url.as_str().unwrap_or_default());
