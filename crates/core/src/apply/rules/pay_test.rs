@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use super::super::form::{Control, Field};
 use super::super::words::Said;
 use super::Me;
-use super::tests::{field, known_well, me, says};
+use super::facts_test::known_well;
+use super::tests::{field, me, says};
 use crate::applicant::Notice;
 
 const EXPECTED_IN_USD: &str =
