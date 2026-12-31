@@ -109,6 +109,18 @@ impl App {
         self.dispatcher.dispatch(action, input).await
     }
 
+    /// What the app told the model of a question.
+    fn told_the_model(&self, question: &str) -> Option<Value> {
+        let requests = self.llm.requests().into_iter();
+        let tables = requests.filter_map(|one| {
+            let body = one.json().ok()?;
+            let prompt = body["messages"].as_array()?.last()?["content"].as_str()?;
+            let (_, rest) = prompt.split_once("=== QUESTIONS ===\n")?;
+            serde_json::from_str::<Vec<Value>>(rest.lines().next()?).ok()
+        });
+        tables.flatten().find(|one| one["question"] == question)
+    }
+
     /// An application for the job at `posting`, with its resume written.
     async fn application(&self, posting: String) -> Outcome<Value> {
         let job = ScannedJob {
@@ -165,18 +177,6 @@ impl App {
             }
         };
         self.soon(Some(Duration::from_mins(1)), has_ended).await
-    }
-
-    /// What the app told the model of a question.
-    fn told_the_model(&self, question: &str) -> Option<Value> {
-        let requests = self.llm.requests().into_iter();
-        let tables = requests.filter_map(|one| {
-            let body = one.json().ok()?;
-            let prompt = body["messages"].as_array()?.last()?["content"].as_str()?;
-            let (_, rest) = prompt.split_once("=== QUESTIONS ===\n")?;
-            serde_json::from_str::<Vec<Value>>(rest.lines().next()?).ok()
-        });
-        tables.flatten().find(|one| one["question"] == question)
     }
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
@@ -239,18 +239,6 @@ async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
     assert_eq!(resume["state"], "failed");
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
-}
-
-#[tokio::test]
-async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
-    let form = include_str!("../../../fixtures/apply/greenhouse-resume-refused.html");
-    never_goes_out_without_its_resume(form).await
-}
-
-#[tokio::test]
-async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
-    let form = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
-    never_goes_out_without_its_resume(form).await
 }
 
 /// Digital Green's form asks 2 questions that each have a "Yes" box and a "No" box. A rule knows the
@@ -317,4 +305,16 @@ async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome
     assert_eq!(consents, [agrees, is_open], "{form:#}");
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
+async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-resume-refused.html");
+    never_goes_out_without_its_resume(form).await
+}
+
+#[tokio::test]
+async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
+    never_goes_out_without_its_resume(form).await
 }
