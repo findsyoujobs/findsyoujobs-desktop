@@ -224,6 +224,21 @@ const PAY: [&str; 12] = [
     "monthly rate",
 ];
 const NOTICE: [&str; 3] = ["notice period", "how much notice", "days notice"];
+const START: [&str; 13] = [
+    "start date",
+    "available to start",
+    "start work",
+    "can you start",
+    "could you start",
+    "available from",
+    "available to join",
+    "date available",
+    "date of availability",
+    "earliest start",
+    "earliest date",
+    "joining date",
+    "how soon",
+];
 /// What a form calls a currency when it does not write the code in capitals.
 const MONEY: [(&str, [&str; 4]); 4] = [
     ("USD", ["$", "dollar", "dollars", "usd"]),
@@ -516,7 +531,9 @@ impl Me {
             })
         };
 
-        if label.has_any(&PAY) {
+        let is_pay_and_notice =
+            label.has_any(&NOTICE) && label.has_any(&["current expected", "current and expected"]);
+        if label.has_any(&PAY) || is_pay_and_notice {
             return self.pay(field, label, options);
         }
         if label.has_any(&["when is your last", "what will be your official last"]) {
@@ -532,25 +549,13 @@ impl Me {
                 Some(days) => self.notice(field, options, days),
             });
         }
-        if label.has_any(&[
-            "start date",
-            "available to start",
-            "start work",
-            "can you start",
-            "could you start",
-            "available from",
-            "date available",
-            "date of availability",
-            "earliest start",
-            "earliest date",
-            "how soon",
-        ]) && !label.has_any(&["month", "year"])
-        {
+        if label.has_any(&START) && !label.has_any(&["month", "year"]) {
             return Some(match self.days_left() {
                 None => missing(field),
                 Some(days) => {
                     let start = later(self.today, days);
-                    match fitted(field, options, Answer::Day(start)) {
+                    let day = fitted(field, options, Answer::Day(start));
+                    match day.filter(|_| label.unit().is_none()) {
                         Some(fill) => Decision::Fill(fill, Source::Applicant),
                         None if is_choice || label.unit().is_some() => {
                             self.notice(field, options, days)
@@ -972,12 +977,12 @@ impl Me {
     }
 
     fn notice(&self, field: &Field, options: &[String], days: u32) -> Decision {
-        let unit = Said::new(&field.label).unit();
+        let label = Said::new(&field.label);
+        let unit = label.unit();
         let text = match days {
             _ if field.kind == "number" => days.div_ceil(unit.unwrap_or(1)).to_string(),
             _ if unit == Some(1) => days.to_string(),
-            0 => "Available immediately".to_owned(),
-            days => format!("{days} days"),
+            _ => self.notice_said(&label, days),
         };
         let at_once = Want::FirstOf(&["immediate", "immediately", "available now", "none"]);
         let want = match days {
@@ -987,6 +992,25 @@ impl Me {
         match fitted(field, options, Answer::Say(text, want)) {
             Some(fill) => Decision::Fill(fill, Source::Applicant),
             None => Decision::AskModel,
+        }
+    }
+
+    /// The notice in words, with the date that a question asks for beside it.
+    fn notice_said(&self, label: &Said, days: u32) -> String {
+        if days == 0 {
+            return "Available immediately".to_owned();
+        }
+        let dated = |name: &str, [year, month, day]: [u32; 3]| {
+            format!("{days} days. {name}: {day} {} {year}", month_name(month))
+        };
+        match &self.facts.notice {
+            Some(Notice::Serving { .. }) if label.has("last working day") => {
+                dated("Last working day", later(self.today, days))
+            }
+            _ if label.has_any(&START) && label.has_any(&NOTICE) => {
+                dated("Earliest start date", later(self.today, days))
+            }
+            _ => format!("{days} days"),
         }
     }
 
@@ -1005,8 +1029,11 @@ impl Me {
             && label.has_any(&["requirement", "requirements", "minimum", "require", "range"]);
         let current = self.facts.current_pay.as_ref();
         let current = current.map(|pay| (pay.amount, pay.currency.clone()));
-        let named = self.currency_in(&format!("{} {}", field.label, field.format));
-        let named = named.or_else(|| self.currency_in(&options.join(" ")));
+        let examples = self.currencies_in(&format!("{} {}", field.label, field.format));
+        let named = match (&examples[..], &self.currencies_in(&options.join(" "))[..]) {
+            ([one], _) | ([], [one]) => Some(*one),
+            _ => None,
+        };
         let asks_part =
             label.has("variable pay") && !label.has_any(&["ctc", "fixed and variable pay"]);
         if asks_part
@@ -1028,28 +1055,42 @@ impl Me {
             .or(in_lakhs.then_some("INR"))
             .or(self.local_currency().filter(|_| is_local));
 
+        let asks_notice = label.has_any(&NOTICE);
+        let facts = [is_current, is_wanted, asks_notice];
+        let is_in_parts = facts.into_iter().filter(|is_asked| *is_asked).count() > 1;
+        if is_in_parts && (is_exact || examples.len() > 1) {
+            return Some(missing(field));
+        }
+        let notice = match (asks_notice, self.days_left()) {
+            (true, None) => return Some(missing(field)),
+            (true, Some(days)) => Some(self.notice_said(label, days)),
+            (false, _) => None,
+        };
         let mut pays = Vec::new();
         let mut unknown = Vec::new();
         for (name, is_asked, saved) in [
-            ("current", is_current, current),
-            ("expected", is_wanted, self.floor.clone()),
+            ("Current", is_current, current),
+            ("Expected", is_wanted, self.floor.clone()),
         ] {
             if !is_asked {
                 continue;
             }
-            let Some((yearly, currency)) = saved else {
-                return options.is_empty().then(|| missing(field));
-            };
-            let Some(other) = counts_in.filter(|asked| *asked != currency) else {
-                pays.push((yearly, currency));
-                continue;
+            let is_fit = |(_, own): &(u32, String)| counts_in.is_none_or(|asked| asked == own);
+            let other = match (saved.filter(is_fit), counts_in) {
+                (Some((yearly, currency)), _) => {
+                    pays.push((name, yearly, currency));
+                    continue;
+                }
+                (None, Some(other)) => other,
+                (None, None) => return options.is_empty().then(|| missing(field)),
             };
             let asked = format!(
-                "What is your {name} pay a year in {other}, before tax? Write the number alone."
+                "What is your {} pay a year in {other}, before tax? Write the number alone.",
+                name.to_lowercase()
             );
             let given = self.learned.get(Said::new(&asked).key());
             match given.and_then(|answer| number_alone(answer, other)) {
-                Some(yearly) => pays.push((yearly, other.to_owned())),
+                Some(yearly) => pays.push((name, yearly, other.to_owned())),
                 None => unknown.push(asked),
             }
         }
@@ -1060,7 +1101,7 @@ impl Me {
             });
         }
         let is_monthly = label.has_any(&["monthly", "per month", "a month"]);
-        let written = pays.iter().map(|(yearly, currency)| {
+        let written = pays.into_iter().map(|(name, yearly, currency)| {
             let amount = yearly / if is_monthly { 12 } else { 1 };
             let text = match in_lakhs {
                 true => tenths(amount / 10_000),
@@ -1068,15 +1109,18 @@ impl Me {
                 false => format!("{currency} {}", grouped(amount)),
             };
             let unit = if in_lakhs { 100_000.0 } else { 1.0 };
-            (text, f64::from(amount) / unit)
+            (name, text, f64::from(amount) / unit)
         });
-        let say = match &written.collect::<Vec<_>>()[..] {
-            [(text, amount)] => Answer::Say(text.clone(), Want::Number(*amount)),
-            [(current, _), (wanted, _)] if !is_exact => {
-                let both = format!("Current: {current}. Expected: {wanted}");
-                Answer::Say(both.clone(), Want::Named(both))
+        let say = match (&written.collect::<Vec<_>>()[..], notice) {
+            ([(_, text, amount)], None) => Answer::Say(text.clone(), Want::Number(*amount)),
+            (written, notice) => {
+                let pays = written
+                    .iter()
+                    .map(|(name, text, _)| format!("{name}: {text}"));
+                let notice = notice.map(|notice| format!("Notice period: {notice}"));
+                let all = pays.chain(notice).collect::<Vec<_>>().join(". ");
+                Answer::Say(all.clone(), Want::Named(all))
             }
-            _ => return None,
         };
         let source = match is_current {
             true => Source::Applicant,
@@ -1090,10 +1134,10 @@ impl Me {
         self.place.as_ref().map(|place| place.country.currency)
     }
 
-    /// The currency that a text names. A text that names several gives examples, and asks for none.
-    fn currency_in(&self, text: &str) -> Option<&'static str> {
+    /// The currencies that a text names. A question for 1 amount that names several gives examples.
+    fn currencies_in(&self, text: &str) -> Vec<&'static str> {
         let words = text.split(|c: char| !c.is_alphanumeric());
-        let mut named: Vec<&str> = words
+        let mut named: Vec<&'static str> = words
             .filter(|word| !NOT_MONEY.contains(word))
             .filter_map(|word| COUNTRIES.iter().find(|one| one.currency == word))
             .map(|country| country.currency)
@@ -1113,11 +1157,9 @@ impl Me {
                 }
             }
         }
+        named.sort_unstable();
         named.dedup();
-        match named[..] {
-            [one] => Some(one),
-            _ => None,
-        }
+        named
     }
 
     fn phone_country(&self) -> Option<&'static Country> {

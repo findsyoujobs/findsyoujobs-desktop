@@ -4,6 +4,7 @@ use super::super::form::{Control, Field};
 use super::super::words::Said;
 use super::Me;
 use super::tests::{field, known_well, me, says};
+use crate::applicant::Notice;
 
 const EXPECTED_IN_USD: &str =
     "What is your expected pay a year in USD, before tax? Write the number alone.";
@@ -100,6 +101,7 @@ fn r11_4_an_amount_in_1_currency_goes_in_no_field_that_asks_for_another() {
         "Expected day rate (USD)",
         "Would you accept a salary of 90,000 USD?",
         "What is your salary in USD?",
+        "What is your current salary in INR and your expected salary in USD?",
     ] {
         let asked = says(&indian, &text(label), &[]);
         assert_eq!(asked, "asks the candidate", "{label}");
@@ -139,6 +141,28 @@ fn r11_4_an_amount_that_the_candidate_gave_in_a_currency_fills_every_later_form(
         let wanted = format!("asks once: {EXPECTED_IN_USD}");
         assert_eq!(says(&me, &text(monthly), &[]), wanted, "{given}");
     }
+}
+
+#[test]
+fn r11_4_pay_that_is_not_on_file_is_asked_once_in_the_currency_of_the_field() {
+    let mut me = known_well();
+    me.facts.current_pay = None;
+    let in_rupees = CURRENT_IN_USD.replace("USD", "INR");
+    let ranges = ["₹10,00,000 - ₹20,00,000", "₹20,00,000 - ₹30,00,000"];
+    for (asked, options, question) in [
+        (text("Current CTC (US$)"), &[][..], CURRENT_IN_USD),
+        (text("Current CTC (in LPA)"), &[], &in_rupees),
+        (
+            field("Current CTC", Control::Select, true),
+            &ranges,
+            &in_rupees,
+        ),
+    ] {
+        let wanted = format!("asks once: {question}");
+        assert_eq!(says(&me, &asked, options), wanted, "{}", asked.label);
+    }
+    let asked = says(&me, &text("Current CTC"), &[]);
+    assert_eq!(asked, "asks the candidate");
 }
 
 #[test]
@@ -198,4 +222,70 @@ fn r11_4_the_candidates_own_pay_and_notice_go_in_under_a_heading_of_jobs_too() {
             assert_eq!(says(&me, &asked, &[]), answer, "{section}: {label}");
         }
     }
+}
+
+#[test]
+fn r11_4_a_question_for_several_facts_gets_all_of_them() {
+    let working = known_well();
+    let mut free = known_well();
+    free.facts.notice = Some(Notice::Available);
+    let mut serving = known_well();
+    serving.facts.notice = Some(Notice::Serving {
+        last_day: Some("2027-01-15".to_owned()),
+    });
+    let of_all = "What is your current and expected salary? Please provide a specific amount. What is your notice period?";
+    let with_last_day = "What is your official notice period? If you are currently serving notice, please mention your last working day.";
+    let with_start = "What is your notice period? When would you be available to join if hired?";
+    for (me, label, answer) in [
+        (
+            &working,
+            of_all,
+            "writes Current: INR 2,500,000. Expected: INR 5,000,000. Notice period: 30 days",
+        ),
+        (
+            &free,
+            of_all,
+            "writes Current: INR 2,500,000. Expected: INR 5,000,000. Notice period: Available immediately",
+        ),
+        (
+            &working,
+            "What is your current, expected and notice period? Please provide a specific number",
+            "writes Current: INR 2,500,000. Expected: INR 5,000,000. Notice period: 30 days",
+        ),
+        (
+            &working,
+            "How much is your salary expectations and Notice period?",
+            "writes Expected: INR 5,000,000. Notice period: 30 days",
+        ),
+        (
+            &working,
+            "Outline your notice period and current compensation",
+            "writes Current: INR 2,500,000. Notice period: 30 days",
+        ),
+        (&working, with_last_day, "writes 30 days"),
+        (
+            &serving,
+            with_last_day,
+            "writes 21 days. Last working day: 15 January 2027",
+        ),
+        (
+            &working,
+            with_start,
+            "writes 30 days. Earliest start date: 24 January 2027",
+        ),
+        (&free, with_start, "writes Available immediately"),
+        (
+            &working,
+            "If selected, how soon can you join us? (in weeks)",
+            "writes 30 days",
+        ),
+    ] {
+        assert_eq!(says(me, &text(label), &[]), answer, "{label}");
+    }
+    let mut unsaid = known_well();
+    unsaid.facts.notice = None;
+    assert_eq!(says(&unsaid, &text(of_all), &[]), "asks the candidate");
+    assert_eq!(says(&working, &number(of_all), &[]), "asks the candidate");
+    let both = number("What is your current and expected CTC?");
+    assert_eq!(says(&working, &both, &[]), "asks the candidate");
 }
