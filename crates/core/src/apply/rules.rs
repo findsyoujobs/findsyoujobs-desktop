@@ -122,7 +122,7 @@ enum Answer {
     Day([u32; 3]),
 }
 
-const SECRETS: [&str; 38] = [
+const SECRETS: [&str; 40] = [
     "social security",
     "ssn",
     "passport",
@@ -161,6 +161,8 @@ const SECRETS: [&str; 38] = [
     "medical certificate",
     "reason for leaving",
     "terminated",
+    "forced to resign",
+    "been fired",
 ];
 /// What an employer has checked of a candidate.
 const CHECKS: [&str; 11] = [
@@ -707,7 +709,11 @@ impl Me {
         if let Some(signed) = line.and_then(|line| self.signed(field, line)) {
             return signed;
         }
-        if let Some(answer) = self.told(&self.asking(key, field, options)) {
+        let asking = self.asking(key, field, options);
+        if let Some(answer) = self.told(&asking) {
+            if let Some(taken) = taken(field, options, answer) {
+                return Decision::Fill(taken, Source::Candidate);
+            }
             let say = match answer.to_lowercase().as_str() {
                 "yes" => Answer::Say(answer.clone(), Want::Yes),
                 "no" => Answer::Say(answer.clone(), Want::No),
@@ -719,7 +725,10 @@ impl Me {
             if let Some(fill) = fitted(field, options, say) {
                 return Decision::Fill(fill, Source::Candidate);
             }
-            return missing(field);
+            return match asking.options.is_empty() {
+                true => missing(field),
+                false => Decision::AskCandidate,
+            };
         }
         if let Some(permit) = self.permit(field, &label, options) {
             return permit;
@@ -1037,7 +1046,14 @@ impl Me {
         if label.has_any(&["referred", "referral", "referrer", "who referred you"])
             && !label.has_any(&["how did you hear", "hear about", "referred to as"])
         {
-            return yes_or_no(false, Source::Rule);
+            let is_text = matches!(field.control, Control::Text | Control::LongText);
+            if !is_text || label.has_any(&["were you", "are you", "have you", "did you"]) {
+                return yes_or_no(false, Source::Rule);
+            }
+            return match field.required {
+                true => give(Answer::Say("N/A".to_owned(), Want::No), Source::Rule),
+                false => Some(Decision::Leave),
+            };
         }
         if label.has_any(&[
             "how did you hear",
@@ -1797,6 +1813,18 @@ fn kinds(options: &[String], most: usize) -> Option<Vec<(&String, JobType)>> {
         .filter_map(|option| Some((option, kind(option)?)));
     let named: Vec<(&String, JobType)> = named.collect();
     (named.len() > 1).then_some(named)
+}
+
+/// The options that the candidate took by their exact words, or `None` when they said something else.
+/// An answer of several options has each on a line.
+fn taken(field: &Field, options: &[String], answer: &str) -> Option<Fill> {
+    let said: Vec<&str> = match field.multiple {
+        true => answer.lines().collect(),
+        false => vec![answer],
+    };
+    let mut taken = options.to_vec();
+    taken.retain(|option| said.contains(&option.as_str()));
+    (taken.len() == said.len()).then_some(Fill::Pick(taken))
 }
 
 /// Whether a field asks for a city, so that a country or a region is no answer to it.
@@ -2844,7 +2872,7 @@ mod tests {
         }
     }
 
-    const RECORD: [&str; 27] = [
+    const RECORD: [&str; 33] = [
         "This position requires you to obtain a Restricted Area Identification Card (RAIC), which involves a full background check, would you pass this background check?",
         "Can you pass a mandatory background check?",
         "Are you willing and able to pass a drug test?",
@@ -2872,6 +2900,12 @@ mod tests {
         "Do you have a car and a full clean licence?",
         "Active Security Clearance(s)",
         "This position requires a Secret clearance. Do you hold one?",
+        "Have you ever been terminated or asked to resign by any former employer for the following reasons:",
+        "Have you ever been terminated from a job?",
+        "Have you ever been involuntarily terminated or asked to resign from any job?",
+        "Have you ever been discharged, or forced to resign from a position?",
+        "Were you ever discharged or forced to resign from any position?",
+        "Have you ever been fired from a job? Answer NO if you were let go due to layoff or downsizing.",
     ];
 
     #[test]
@@ -2891,6 +2925,81 @@ mod tests {
             ..me
         };
         assert_eq!(says(&me, &field, &YES_NO), "picks No");
+    }
+
+    #[test]
+    fn an_answer_of_2_options_goes_only_where_a_field_takes_both() {
+        const SHIFTS: &str = "What shifts are you applying for?";
+        const OFFERED: [&str; 3] = ["Evenings", "Nights", "Days"];
+        const REORDERED: [&str; 3] = ["Days", "Nights", "Evenings"];
+        for (control, answer, offered, said) in [
+            (
+                Control::Checkboxes,
+                "Evenings\nDays",
+                OFFERED,
+                "picks Evenings, Days",
+            ),
+            (
+                Control::Checkboxes,
+                "Evenings\nDays",
+                REORDERED,
+                "picks Days, Evenings",
+            ),
+            (Control::Checkboxes, "Nights", OFFERED, "picks Nights"),
+            (
+                Control::Checkboxes,
+                "Evenings\nWeekends",
+                OFFERED,
+                "asks the candidate",
+            ),
+            (
+                Control::Radio,
+                "Evenings\nDays",
+                OFFERED,
+                "asks the candidate",
+            ),
+        ] {
+            for required in [true, false] {
+                let shifts = field(SHIFTS, control, required);
+                let mut nurse = me(None, "US");
+                nurse.learned = vec![told(&nurse, &shifts, &OFFERED, answer)];
+                let says = says(&nurse, &shifts, &offered);
+                assert_eq!(says, said, "{control:?} {answer} {required}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_saved_text_that_an_optional_field_has_no_room_for_leaves_it_empty() {
+        let website = Field {
+            limit: Some(255),
+            ..field("Website", Control::Text, false)
+        };
+        let mut writer = me(None, "US");
+        writer.learned = vec![told(
+            &writer,
+            &website,
+            &[],
+            &"https://asha.dev ".repeat(20),
+        )];
+        assert_eq!(says(&writer, &website, &[]), "leaves it");
+    }
+
+    #[test]
+    fn the_option_with_the_candidates_exact_words_comes_first() {
+        const START: &str = "How fast would you be able to start once offered a role?";
+        const TOOLS: &str = "Which languages have you used at work?";
+        const MONTHS: [&str; 2] = [">2 Months", "<2 Months"];
+        const LANGUAGES: [&str; 3] = ["C", "C++", "C#"];
+        let start = field(START, Control::Select, true);
+        let tools = field(TOOLS, Control::Checkboxes, true);
+        let mut kept = me(None, "US");
+        kept.learned = vec![
+            told(&kept, &start, &MONTHS, "<2 Months"),
+            told(&kept, &tools, &LANGUAGES, "C++\nC#"),
+        ];
+        assert_eq!(says(&kept, &start, &MONTHS), "picks <2 Months");
+        assert_eq!(says(&kept, &tools, &LANGUAGES), "picks C++, C#");
     }
 
     #[test]
@@ -3178,6 +3287,27 @@ mod tests {
                 assert!(!said.contains("Lovelace"), "{label}: {said}");
             }
         }
+    }
+
+    #[test]
+    fn a_field_for_the_referrers_name_does_not_get_no() {
+        const WHO: &str =
+            "Who referred you to this position? Enter their first and last name here.";
+        const IF_REFERRED: &str = "If you were referred by a Kobie employee, please list their name. If not referred, put N/A";
+        const WHETHER: &str = "Were you referred by an employee? If so, please give their name.";
+        let me = me(None, "US");
+        for (label, required, answer) in [
+            (WHO, false, "leaves it"),
+            (WHO, true, "writes N/A"),
+            (IF_REFERRED, true, "writes N/A"),
+            ("Referred by", false, "leaves it"),
+            (WHETHER, true, "writes No"),
+        ] {
+            let field = field(label, Control::Text, required);
+            assert_eq!(says(&me, &field, &[]), answer, "{label}");
+        }
+        let choice = field("Were you referred to Certa?", Control::Buttons, true);
+        assert_eq!(says(&me, &choice, &YES_NO), "picks No");
     }
 
     #[test]

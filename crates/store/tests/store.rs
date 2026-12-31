@@ -362,6 +362,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "mail_applications",
             "mail_folders",
             "mails",
+            "nudges",
             "onboarding",
             "operations",
             "questions",

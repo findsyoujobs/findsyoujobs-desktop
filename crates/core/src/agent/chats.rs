@@ -1,8 +1,10 @@
 //! The chats of the window: the list, the messages, and what the user does to them
 //! (`coding-agent/specs/13-chat-agent.md` section 5.3).
 
+use std::collections::{HashMap, HashSet};
+
 use findsyoujobs_store::chats::{self as rows, CardState, Level, New, Role};
-use findsyoujobs_store::ops::{RequestedBy, State};
+use findsyoujobs_store::ops::{self, RequestedBy, State, Work};
 use findsyoujobs_store::{Connection, StoreError, holds, jobs, llm};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -12,7 +14,7 @@ use serde_json::{Value, json};
 use super::change::{Change, FieldChange};
 use super::plan::Plan;
 use super::reply::Call;
-use super::step::Ran;
+use super::step::{Ran, stands};
 use super::turn;
 use crate::app::NoOutput;
 use crate::dispatch::{ACTIONS, Ctx, call};
@@ -108,7 +110,7 @@ pub struct ChatTurn {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Chat {
     pub card: ChatCard,
-    /// What the turn waits for before it goes on, or null.
+    /// What the turn, or the work that a turn queued, waits for before it goes on, or null.
     pub waits_for: Option<Hold>,
     pub messages: Vec<ChatMessage>,
 }
@@ -290,8 +292,12 @@ impl TryFrom<rows::Chat> for ChatCard {
     }
 }
 
-/// `goes_on` is the turn that has not ended.
-fn message(row: rows::Message, goes_on: Option<&str>) -> Result<ChatMessage, CoreError> {
+/// `goes_on` is the turn that has not ended, and `work` is what the message's own turn queued.
+fn message(
+    row: rows::Message,
+    goes_on: Option<&str>,
+    work: &[Work],
+) -> Result<ChatMessage, CoreError> {
     let has_ended = row.operation_id.as_deref() != goes_on;
     let mut plan = None;
     let mut change = None;
@@ -304,6 +310,7 @@ fn message(row: rows::Message, goes_on: Option<&str>) -> Result<ChatMessage, Cor
                 can_undo: state == CardState::Open,
             });
             let (state, error_code) = match ran.outcome {
+                Some(outcome) if outcome.state == StepState::Waiting => stands(work)?,
                 Some(outcome) => (outcome.state, outcome.code),
                 None if has_ended => (StepState::Stopped, None),
                 None => (StepState::Running, None),
@@ -317,6 +324,7 @@ fn message(row: rows::Message, goes_on: Option<&str>) -> Result<ChatMessage, Cor
         }
         Role::Casey if row.card.is_some() => {
             let mut shown = Plan::of(&row)?;
+            shown.settle(stands(work)?.0);
             if has_ended {
                 shown.end(StepState::Stopped, None);
             }
@@ -359,18 +367,23 @@ pub async fn get(ctx: Ctx, input: ChatInput) -> Result<Chat, CoreError> {
         let Some(chat) = rows::get(db, &id)? else {
             return Ok(None);
         };
-        let hold = match &chat.turn {
-            Some((turn, _)) => holds::of(db, turn)?,
-            None => None,
-        };
-        Ok(Some((chat, hold, rows::messages(db, &id)?)))
+        let messages = rows::messages(db, &id)?;
+        let turns = messages.iter().filter_map(|row| row.operation_id.clone());
+        let turns: HashSet<_> = turns.collect();
+        let work = |turn: String| Ok((ops::work_of(db, &turn, 0)?, turn));
+        let works: Result<Vec<_>, StoreError> = turns.into_iter().map(work).collect();
+        let works = works?.into_iter().map(|(work, turn)| (turn, work));
+        let works: HashMap<_, _> = works.collect();
+        Ok(Some((chat, holds::of_chat(db, &id)?, messages, works)))
     };
     let read = ctx.store.read(read).await?;
-    let (chat, hold, messages) = read.ok_or_else(|| unknown(&input.id))?;
+    let (chat, hold, messages, works) = read.ok_or_else(|| unknown(&input.id))?;
     let turn = chat.turn.as_ref().map(|(id, _)| id.clone());
-    let messages = messages
-        .into_iter()
-        .map(|row| message(row, turn.as_deref()));
+    let messages = messages.into_iter().map(|row| {
+        let work = row.operation_id.as_ref().and_then(|turn| works.get(turn));
+        let work = work.map(Vec::as_slice).unwrap_or_default();
+        message(row, turn.as_deref(), work)
+    });
     Ok(Chat {
         messages: messages.collect::<Result<_, _>>()?,
         waits_for: hold.map(Hold::of).transpose()?,

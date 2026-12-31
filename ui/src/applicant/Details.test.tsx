@@ -237,6 +237,15 @@ test("the questions of every form stand first, and an answer can change", async 
   await waitFor(() => expect(core.sent.at(-1)).toEqual({ name: "applicant.answer", input: { key: "relative", answer: "Yes" } }));
 });
 
+test("an answer of several options shows each one ticked", async () => {
+  const core = fakeCore();
+  core.applying.ask({ key: "shifts", label: "What shifts are you applying for?", kind: "choices", options: ["Evenings", "Nights", "Days"], answer: "Evenings\nDays", sends: [] });
+  const { details } = await launch(core);
+  const shifts = within(await details.findByRole("group", { name: "What shifts are you applying for?" }));
+  const ticked = shifts.getAllByRole<HTMLInputElement>("checkbox").map(({ checked }) => checked);
+  expect(ticked).toEqual([true, false, true]);
+});
+
 test("a question says which waiting form its answer sends, before the user saves it", async () => {
   const core = fakeCore();
   const licence = { key: "licence", label: "Your licence?", kind: "text" as const, options: [], answer: null };

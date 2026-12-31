@@ -182,12 +182,20 @@ class Workflows(unittest.TestCase):
         for name in keep:
             self.assertIn("          cache-bin: false\n", dict(steps(job(name)))[RUST_CACHE], name)
 
+    def test_a_new_build_profile_or_a_new_build_command_starts_new_kept_dependencies(self):
+        for name, key in (
+            (CACHE_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
+            (MATRIX_JOBS[0], "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
+            (REACH_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
+            (APP_JOB, "app-${{ hashFiles('Cargo.toml') }}"),
+        ):
+            self.assertIn(f"          shared-key: {key}\n", dict(steps(job(name)))[RUST_CACHE], name)
+
     def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
         self.assertEqual(triggers("cache.yml"), "  push:\n    branches: [main]")
         self.assertEqual(matrix(job(CACHE_JOB)), matrix(job(MATRIX_JOBS[0])))
         for name in (CACHE_JOB, MATRIX_JOBS[0], REACH_JOB):
             step = dict(steps(job(name)))[RUST_CACHE]
-            self.assertIn("          shared-key: rust\n", step, name)
             self.assertEqual("          save-if: false\n" in step, name != CACHE_JOB, name)
 
     def test_a_push_to_main_builds_only_when_the_dependencies_changed_since_the_merge_group_tested_it(self):

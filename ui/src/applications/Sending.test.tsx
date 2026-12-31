@@ -375,6 +375,28 @@ test("a form to sign for a candidate with no name on file says where to add it, 
   expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
+test("a question that takes several options keeps every ticked one, and only on Save", async () => {
+  const shift = question({ key: "shifts", label: "What shifts are you applying for?", kind: "choices", options: ["Evenings", "Nights", "Days"] });
+  const { core, user, form } = await launch(waiting(shift));
+  const shifts = within(await form.findByRole("group", { name: "What shifts are you applying for?" }));
+  await user.click(shifts.getByRole("button", { name: `Save, ${shift.label}` }));
+  await user.click(shifts.getByRole("checkbox", { name: "Days" }));
+  await user.click(shifts.getByRole("checkbox", { name: "Nights" }));
+  await user.click(shifts.getByRole("checkbox", { name: "Evenings" }));
+  await user.click(shifts.getByRole("checkbox", { name: "Nights" }));
+  expect(sent(core, "applicant.answer")).toEqual([]);
+  await user.click(shifts.getByRole("button", { name: `Save, ${shift.label}` }));
+  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "shifts", answer: "Evenings\nDays" }]));
+});
+
+test("a refused answer of several options keeps its ticks, so the user changes only what is wrong", async () => {
+  const refused = { answer: "Evenings\nDays", error: "Please select 1 shift" };
+  const { form } = await launch(waiting(question({ label: "What shifts are you applying for?", kind: "choices", options: ["Evenings", "Nights", "Days"], refused, is_open: true })));
+  const shifts = within(await form.findByRole("group", { name: "What shifts are you applying for?", description: /Please select 1 shift/ }));
+  const ticked = shifts.getAllByRole<HTMLInputElement>("checkbox").map(({ checked }) => checked);
+  expect(ticked).toEqual([true, false, true]);
+});
+
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {
   const { core, user, form } = await launch({
     refused: "already_sent",
@@ -416,7 +438,13 @@ test("a state that does not open says so and opens again on request", async () =
 });
 
 test("the form breaks no rule of accessibility", async () => {
-  const { form } = await launch(waiting(question(), question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] })));
+  const { form } = await launch(
+    waiting(
+      question(),
+      question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] }),
+      question({ key: "shifts", label: "What shifts are you applying for?", kind: "choices", options: ["Evenings", "Days"] }),
+    ),
+  );
   await form.findByRole("textbox");
   expect(await violations()).toEqual([]);
 });

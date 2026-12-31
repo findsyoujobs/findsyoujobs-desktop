@@ -30,7 +30,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-bin: false
-          shared-key: app
+          shared-key: app-${{ hashFiles('Cargo.toml') }}
       - name: The bundle
         run: pnpm tauri build --debug --bundles app
       - name: 1 archive, since an artifact keeps no file modes
