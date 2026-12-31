@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use findsyoujobs_core::apply::page::OpenPage;
 use findsyoujobs_core::dispatch::{ACTIONS, Agent, Caller, Ctx, Turn, call};
 use findsyoujobs_core::error::ErrorCode;
@@ -60,6 +62,78 @@ async fn r13_6_with_the_switch_off_only_the_users_own_press_applies() -> Outcome
         own.err().map(|error| error.code()),
         Some(ErrorCode::UnknownApplication)
     );
+    Ok(())
+}
+
+/// It sends an application too, so it stands under the same switch and the same levels.
+#[tokio::test]
+async fn r13_6_casey_starts_a_referral_only_while_submit_on_autopilot_is_on() -> Outcome {
+    use ErrorCode::{AutopilotOff, NoSending, PeopleOff, ReadOnly};
+    let (ctx, _folder) = context()?;
+    let job = json!({ "id": "a-job" });
+    for (is_on, at_each_level) in [
+        (true, [PeopleOff, NoSending, ReadOnly]),
+        (false, [AutopilotOff, AutopilotOff, ReadOnly]),
+    ] {
+        let switch = json!({ "autopilot_apply": is_on });
+        call(ACTIONS, ctx.clone(), "settings.update", switch).await?;
+        for (level, expected) in LEVELS.into_iter().zip(at_each_level) {
+            let refused = code(&ctx, level, "referrals.start", job.clone()).await;
+            assert_eq!(refused, Some(expected), "{level:?}, the switch is {is_on}");
+        }
+        let own = call(ACTIONS, ctx.clone(), "referrals.start", job.clone()).await;
+        let own = own.err().map(|error| error.code());
+        assert_eq!(own, Some(PeopleOff), "the switch is not for the user");
+    }
+    Ok(())
+}
+
+/// Each choice of Settings, Referrals, by its name in the schema. Casey changes every one of them but the
+/// first, because that one turns the asks on and off.
+#[tokio::test]
+async fn r13_2_casey_changes_how_the_app_asks_and_never_whether_it_asks() -> Outcome {
+    let (ctx, _folder) = context()?;
+    let choices = [
+        ("asks_first", json!(false)),
+        ("back_off", json!("moderate")),
+        (
+            "limit",
+            json!({ "meter": "invites", "span": "day", "most": 5 }),
+        ),
+        ("membership", json!("premium")),
+        ("note_asks", json!(false)),
+        ("people_per_job", json!(4)),
+        ("risk_pct", json!(50)),
+        ("wait_days", json!(0)),
+    ];
+    let action = ACTIONS.iter().find(|action| action.name == "people.set");
+    let schema = json!((action.ok_or("no people.set")?.input_schema)());
+    let known = schema["properties"].as_object().ok_or("no properties")?;
+    let known: BTreeSet<_> = known.keys().map(String::as_str).collect();
+    let named: BTreeSet<_> = choices.iter().map(|(name, _)| *name).collect();
+    assert_eq!(known, named);
+    let read = async || call(ACTIONS, ctx.clone(), "people.get", json!({})).await;
+    for (name, value) in choices {
+        let choice = json!({ name: value });
+        let refused = code(&ctx, Level::ReadOnly, "people.set", choice.clone()).await;
+        let is_theirs = name == "asks_first";
+        assert_eq!(refused, Some(ErrorCode::ReadOnly), "{name}");
+        for level in [Level::Autopilot, Level::NoSending] {
+            let ended = casey(&ctx, level, "people.set", choice.clone()).await;
+            let ended = ended.map(|account| account["settings"].clone());
+            let kept = read().await?["settings"].clone();
+            if is_theirs {
+                let code = ended.err().map(|(code, _)| code);
+                assert_eq!(code, Some(ErrorCode::OnlyTheUser), "{name}");
+                assert_eq!(kept[name], true);
+            } else {
+                assert_eq!(ended.as_ref(), Ok(&kept), "{name}");
+                if name != "limit" {
+                    assert_eq!(kept[name], value, "{name}");
+                }
+            }
+        }
+    }
     Ok(())
 }
 
