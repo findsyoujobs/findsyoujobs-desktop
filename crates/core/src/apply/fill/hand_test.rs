@@ -18,10 +18,12 @@ fn planned(fill: Option<Fill>, state: AnswerState) -> Planned {
         position: 0,
         section: String::new(),
         label: "Notice period".to_owned(),
+        asked: "Notice period".to_owned(),
         required: true,
         source: Source::Applicant,
         fill,
         state,
+        is_not_offered: false,
     }
 }
 
