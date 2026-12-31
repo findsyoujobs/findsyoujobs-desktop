@@ -836,7 +836,11 @@
       "removed": "Bewerbung entfernt",
       "restored": "Job zurückgeholt",
       "followed": "Firma gefolgt",
-      "unfollowed": "Firma nicht mehr gefolgt"
+      "unfollowed": "Firma nicht mehr gefolgt",
+      "board_on": "Jobbörse eingeschaltet",
+      "board_off": "Jobbörse ausgeschaltet",
+      "board_followed": "Jobbörse gefolgt",
+      "board_unfollowed": "Jobbörse nicht mehr gefolgt"
     },
     "plan": {
       "title": "Das ist mein Plan",

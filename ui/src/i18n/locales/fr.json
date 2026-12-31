@@ -842,7 +842,11 @@
       "removed": "Candidature retirée",
       "restored": "Offre récupérée",
       "followed": "Entreprise suivie",
-      "unfollowed": "Entreprise plus suivie"
+      "unfollowed": "Entreprise plus suivie",
+      "board_on": "Site d'emploi activé",
+      "board_off": "Site d'emploi désactivé",
+      "board_followed": "Site d'emploi suivi",
+      "board_unfollowed": "Site d'emploi plus suivi"
     },
     "plan": {
       "title": "Voici mon plan",

@@ -23,10 +23,21 @@ const kinds = {
   "jobs.restore": "casey.did.restored",
   "sources.follow": "casey.did.followed",
   "sources.unfollow": "casey.did.unfollowed",
-  "sources.set_enabled": "casey.did.setting",
 } as const;
 
 const boardNames = new Map(Object.entries(boards));
+
+/** What a tool did to a job board. */
+function didToBoard(tool: string, fields: readonly FieldChange[]) {
+  switch (tool) {
+    case "sources.follow":
+      return "casey.did.board_followed";
+    case "sources.unfollow":
+      return "casey.did.board_unfollowed";
+    default:
+      return fields.some(({ to: [word] }) => word === "true") ? "casey.did.board_on" : "casey.did.board_off";
+  }
+}
 
 type Field = Exclude<keyof SettingsPatch, "autopilot_apply"> | keyof PrefsPatch | Kind | "stage" | "notes" | "is_enabled";
 
@@ -60,8 +71,7 @@ const labels = {
   mail: "models.work.mail",
   stage: "applications.detail.stage",
   notes: "applications.detail.notes",
-  is_enabled: "wanted.boards.title",
-} as const satisfies Record<Field, string>;
+} as const satisfies Record<Exclude<Field, "is_enabled">, string>;
 
 /** The value of a field, which comes as the core's own words. */
 function valueOf({ t, settings: { language } }: Ready, name: Field, words: readonly string[]): string {
@@ -116,9 +126,11 @@ export function ChangeCard({ shell, tool, change: { about, fields, can_undo }, a
   const [title, company] = about;
   const lines = fields.map(({ name, from, to }: FieldChange) => {
     const field = name as Field;
-    return { label: t(labels[field]), line: t("casey.was", { from: valueOf(shell, field, from), to: valueOf(shell, field, to) }) };
+    return { name, label: field === "is_enabled" ? undefined : t(labels[field]), line: t("casey.was", { from: valueOf(shell, field, from), to: valueOf(shell, field, to) }) };
   });
-  const heading = title === undefined ? lines.map(({ label }) => label).join(" · ") : company === undefined ? (boardNames.get(title) ?? title.replace("https://", "")) : t("casey.at", { title, company });
+  const board = company === undefined && title !== undefined ? boardNames.get(title) : undefined;
+  const did = board === undefined ? kinds[tool as keyof typeof kinds] : didToBoard(tool, fields);
+  const heading = title === undefined ? lines.map(({ label }) => label).join(" · ") : company === undefined ? (board ?? title.replace("https://", "")) : t("casey.at", { title, company });
   return (
     <section aria-label={heading} className="flex flex-col gap-[7px] rounded-[14px] bg-panel p-2.5 ps-3 ring-1 ring-line">
       <div className="flex items-center gap-2.5">
@@ -126,7 +138,7 @@ export function ChangeCard({ shell, tool, change: { about, fields, can_undo }, a
           <Icon name={iconOf(tool)} size={16} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-12 text-mute">{`${t(kinds[tool as keyof typeof kinds])}, ${when(language, at)}`}</p>
+          <p className="text-12 text-mute">{`${t(did)}, ${when(language, at)}`}</p>
           <h3 dir="auto" className="text-13.5 leading-1.35 font-semibold break-words">{heading}</h3>
         </div>
         {can_undo ? (
@@ -138,8 +150,8 @@ export function ChangeCard({ shell, tool, change: { about, fields, can_undo }, a
           <span className="shrink-0 px-2.5 text-12.5 text-mute">{t("casey.undone")}</span>
         )}
       </div>
-      {lines.map(({ label, line }) => (
-        <p key={label} dir="auto" className="line-clamp-4 text-12 leading-1.45 break-words text-mute">{lines.length > 1 || title !== undefined ? `${label}. ${line}` : line}</p>
+      {lines.map(({ name, label, line }) => (
+        <p key={name} dir="auto" className="line-clamp-4 text-12 leading-1.45 break-words text-mute">{label !== undefined && (lines.length > 1 || title !== undefined) ? `${label}. ${line}` : line}</p>
       ))}
     </section>
   );

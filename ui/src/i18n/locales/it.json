@@ -842,7 +842,11 @@
       "removed": "Candidatura rimossa",
       "restored": "Lavoro recuperato",
       "followed": "Azienda seguita",
-      "unfollowed": "Azienda non più seguita"
+      "unfollowed": "Azienda non più seguita",
+      "board_on": "Bacheca di lavoro attivata",
+      "board_off": "Bacheca di lavoro disattivata",
+      "board_followed": "Bacheca di lavoro seguita",
+      "board_unfollowed": "Bacheca di lavoro non più seguita"
     },
     "plan": {
       "title": "Ecco il mio piano",

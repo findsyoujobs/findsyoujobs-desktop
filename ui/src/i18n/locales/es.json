@@ -842,7 +842,11 @@
       "removed": "Candidatura quitada",
       "restored": "Empleo recuperado",
       "followed": "Empresa seguida",
-      "unfollowed": "Empresa ya no seguida"
+      "unfollowed": "Empresa ya no seguida",
+      "board_on": "Bolsa de empleo activada",
+      "board_off": "Bolsa de empleo desactivada",
+      "board_followed": "Bolsa de empleo seguida",
+      "board_unfollowed": "Bolsa de empleo ya no seguida"
     },
     "plan": {
       "title": "Este es mi plan",
