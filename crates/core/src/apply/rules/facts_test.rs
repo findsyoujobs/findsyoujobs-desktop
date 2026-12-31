@@ -1,7 +1,6 @@
 use super::super::form::{Control, Field, FieldKey};
-use super::super::words::Said;
 use super::tests::{answered, field, key_of, me, says, told};
-use super::{Me, Part, asks_of_another};
+use super::{Me, Part};
 use crate::applicant::{Facts, Notice, RightToWork};
 use crate::prefs::PayFloor;
 
@@ -376,9 +375,10 @@ fn r11_4_a_question_under_a_heading_for_a_high_school_names_it_to_the_candidate(
         let field = field(label, Control::Text, true);
         assert_eq!(me.asked(&key(section, label), &field), asked);
     }
-    let adds_to = |button: &str| Part::named(&Said::new(button));
-    assert_eq!(adds_to("Education Add"), Some(Part::Degrees));
-    assert_eq!(adds_to("High School Add"), None);
+    let adds_to = |section: &str| Part::named([section, "Add another"]);
+    assert_eq!(adds_to("Education"), Some(Part::Degrees));
+    assert_eq!(adds_to("Employment"), Some(Part::Jobs));
+    assert_eq!(adds_to("High School"), None);
 }
 
 /// The build manager's decision, 2026-12-31: a notice alone picks no year.
@@ -761,45 +761,22 @@ fn r11_4_a_heading_is_over_a_job_of_the_resume_only_when_it_is_about_past_work()
 }
 
 #[test]
-fn r11_4_a_model_is_held_back_only_from_the_contact_of_someone_else() {
-    for (section, label, is_of_another) in [
-        ("Employment History", "Phone Number", true),
-        ("Reference 1", "Phone", true),
-        ("Emergency Contact", "Phone", true),
-        (
-            "43 Farms Job Application Online Form",
-            "Employer #1 Phone Number",
-            true,
-        ),
-        ("Your details", "Supervisor email", true),
-        ("Your details", "Phone of a reference", true),
-        ("Your details", "Phones of 2 references", true),
-        ("Your details", "Emergency phone", true),
-        ("Employment Application", "Phone Number", false),
-        ("Personal Information", "Cell Phone", false),
-        ("Education", "Address", false),
-        ("", "Phone", false),
-    ] {
-        let is_so = asks_of_another(&key(section, label));
-        assert_eq!(is_so, is_of_another, "{section} {label}");
-    }
-}
-
-#[test]
 fn r11_4_the_candidates_own_contacts_are_those_of_the_details_and_of_the_resume() {
     let mut me = known_well();
     me.facts.street = "7 Palm Road".to_owned();
     me.about.phone = Some("+91 22 5555 0101".to_owned());
     me.about.email = Some("asha@resume.example.com".to_owned());
-    let own = [
+    let own = me.own_contacts();
+    for text in [
         "+91 9876543210",
         "asha@example.com",
         "7 Palm Road",
         "411001",
         "+91 22 5555 0101",
         "asha@resume.example.com",
-    ];
-    assert_eq!(me.own_contacts(), own);
+    ] {
+        assert!(own.are_in(text), "{text}");
+    }
     me.facts.street = String::new();
-    assert!(!me.own_contacts().contains(&String::new()));
+    assert!(!me.own_contacts().are_in("7 Palm Road"));
 }

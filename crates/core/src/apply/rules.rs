@@ -8,6 +8,7 @@ use findsyoujobs_sources::posting::JobType;
 use findsyoujobs_store::applicant::{Asking, Question};
 use findsyoujobs_store::apply::{Kind, Source};
 
+use super::contact::{Contact, OwnContacts};
 use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, is_year, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
@@ -40,6 +41,7 @@ pub(super) struct Me {
     pub resume: PathBuf,
     /// The form asks for the country code of the phone in a field of its own.
     pub has_code_apart: bool,
+    pub asked_on_earlier_pages: Vec<Contact>,
 }
 
 /// A part of the resume that a form asks for entry by entry.
@@ -50,7 +52,8 @@ pub(super) enum Part {
 }
 
 impl Part {
-    pub fn named(heading: &Said) -> Option<Self> {
+    pub fn named(headings: [&str; 2]) -> Option<Self> {
+        let heading = Said::new(&headings.join(" "));
         if heading.count() > LONGEST_HEADING || heading.has_any(&HIGH_SCHOOL) {
             return None;
         }
@@ -61,9 +64,12 @@ impl Part {
             "work experience",
             "work history",
             "employment history",
+            "employment experience",
             "professional experience",
-        ]) || heading.has("employment")
-            && !heading.has_any(&EMPLOYMENT_THAT_IS_NO_PAST_JOB);
+        ]) || headings
+            .map(Said::new)
+            .iter()
+            .any(|heading| heading.has("employment") && heading.is_only(&EMPLOYMENT_OF_THE_PAST));
         is_job.then_some(Self::Jobs)
     }
 
@@ -74,7 +80,7 @@ impl Part {
         }
         let part = match numbers_a_job(&key.section) {
             true => Self::Jobs,
-            false => Self::named(&Said::new(&format!("{} {}", key.section, key.within)))?,
+            false => Self::named([&key.section, &key.within])?,
         };
         let number = |text: &String| Said::new(text).each().last()?.parse::<usize>().ok();
         let number = number(&key.within).or_else(|| number(&key.section));
@@ -535,7 +541,14 @@ const DATE: [&str; 21] = [
     "year",
     "your",
 ];
-const PHONE: [&str; 5] = ["phone", "mobile", "telephone", "contact number", "cell"];
+pub(super) const PHONE: [&str; 6] = [
+    "phone",
+    "mobile",
+    "telephone",
+    "contact number",
+    "cell",
+    "telefono",
+];
 /// Words of a question on how much the candidate can do, or for how long they did it.
 const THRESHOLD: [&str; 18] = [
     "experience",
@@ -657,7 +670,49 @@ const TYPE_NAME: [&str; 8] = [
     "typing my full first and last name",
     "applicant s electronic signature",
 ];
-const COUNTRY: [&str; 6] = [
+const FIRST_NAME: [&str; 6] = [
+    "first name",
+    "given name",
+    "given name s",
+    "forename",
+    "legal first name",
+    "first",
+];
+const LAST_NAME: [&str; 5] = [
+    "last name",
+    "surname",
+    "family name",
+    "legal last name",
+    "last",
+];
+const PART_OF_DATE: [&str; 4] = ["date", "month", "day", "year"];
+const EMPLOYMENT_OF_THE_PAST: [&str; 10] = [
+    "current",
+    "employment",
+    "former",
+    "last",
+    "most",
+    "or",
+    "past",
+    "previous",
+    "prior",
+    "recent",
+];
+const RELATIONS: [&str; 8] = [
+    "guardian", "kin", "parent", "parents", "referral", "referrer", "relative", "spouse",
+];
+const ROLES: [&str; 6] = [
+    "company",
+    "employer",
+    "landlord",
+    "manager",
+    "recruiter",
+    "supervisor",
+];
+const WHICH_ONE: [&str; 9] = [
+    "current", "direct", "former", "last", "most", "or", "previous", "recent", "your",
+];
+pub(super) const COUNTRY: [&str; 6] = [
     "country",
     "country region",
     "country of residence",
@@ -665,7 +720,7 @@ const COUNTRY: [&str; 6] = [
     "which country do you live in",
     "country territory",
 ];
-const REGION: [&str; 8] = [
+pub(super) const REGION: [&str; 8] = [
     "state",
     "province",
     "region",
@@ -674,18 +729,6 @@ const REGION: [&str; 8] = [
     "county",
     "state or province",
     "state province region",
-];
-const EMPLOYMENT_THAT_IS_NO_PAST_JOB: [&str; 10] = [
-    "equal employment",
-    "employment application",
-    "application for employment",
-    "employment auth",
-    "employment desired",
-    "employment position",
-    "employment questions",
-    "employment sponsorship",
-    "employment status",
-    "us employment",
 ];
 /// The app applies on the employer's own site, so that is where the candidate heard of the job.
 pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
@@ -737,7 +780,7 @@ impl Me {
         if field.trap {
             return Decision::Leave;
         }
-        let label = Said::new(&field.label);
+        let label = question_of(key);
         if field.control == Control::File {
             return self.file(field, &label);
         }
@@ -807,7 +850,7 @@ impl Me {
             Some(_) if !is_own_terms => self
                 .head(key)
                 .and_then(|head| self.entry(head, field, &label, options)),
-            None if is_about_another(key) => None,
+            None if field.is_of_another || is_about_another(key) => None,
             _ => {
                 let has_city = self
                     .place
@@ -823,17 +866,31 @@ impl Me {
         }
     }
 
-    pub fn own_contacts(&self) -> Vec<String> {
+    pub fn own_contacts(&self) -> OwnContacts {
+        let (facts, about) = (&self.facts, &self.about);
+        let all = |saved: &String, on_resume: &Option<String>| {
+            let all = [saved].into_iter().chain(on_resume);
+            all.cloned().collect()
+        };
+        OwnContacts {
+            phones: all(&facts.phone, &about.phone),
+            emails: all(&facts.email, &about.email),
+            street: facts.street.clone(),
+            postal_code: facts.postal_code.clone(),
+        }
+    }
+
+    fn address_in_1_line(&self, street: &str) -> Option<String> {
         let facts = &self.facts;
-        let saved = [
-            &facts.phone,
-            &facts.email,
-            &facts.street,
-            &facts.postal_code,
-        ];
-        let on_resume = [&self.about.phone, &self.about.email];
-        let all = saved.into_iter().chain(on_resume.into_iter().flatten());
-        all.filter(|own| !own.is_empty()).cloned().collect()
+        if facts.city.is_empty() || facts.postal_code.is_empty() {
+            return None;
+        }
+        let code = format!("{} {}", facts.region, facts.postal_code);
+        let country = self.phone_country().filter(|_| !street.is_empty());
+        let country = country.map_or("", |country| country.name);
+        let lines = [street, &facts.city, code.trim(), country];
+        let lines: Vec<&str> = lines.into_iter().filter(|line| !line.is_empty()).collect();
+        Some(lines.join(", "))
     }
 
     fn full_name(&self) -> Option<String> {
@@ -864,13 +921,16 @@ impl Me {
         let is_unknown = self.head(key).is_none() && (is_span || Part::of(key).is_some());
         let under =
             |heading: &str| format!("{}: {}", heading.trim().trim_end_matches(':'), field.label);
-        let label = if is_part && !is_unknown {
+        let heading = format!("{} {}", key.section, key.within);
+        let is_of_another =
+            is_about_another(key) || field.is_of_another && !Said::new(&heading).key().is_empty();
+        let label = if is_part && !is_unknown && !is_of_another {
             under(&field.within)
         } else if is_unknown
-            || is_about_another(key)
+            || is_of_another
             || is_about_high_school(key) && !names_high_school(&field.label)
         {
-            under(&format!("{} {}", key.section, key.within))
+            under(&heading)
         } else {
             field.label.clone()
         };
@@ -1234,26 +1294,28 @@ impl Me {
                 None => missing(field),
             });
         }
+        match Contact::of(label) {
+            Some(Contact::Email) => return fact(own(&facts.email)),
+            Some(Contact::Phone) => {
+                let national = self.national_phone().filter(|_| self.has_code_apart);
+                return fact(national.or(own(&facts.phone)));
+            }
+            Some(Contact::Street) => return fact(own(&facts.street)),
+            Some(Contact::PostalCode) => return fact(own(&facts.postal_code)),
+            Some(Contact::WholeAddress) if !is_typed_list(field) => {
+                let street = own(&facts.street);
+                return fact(street.and_then(|street| self.address_in_1_line(&street)));
+            }
+            Some(Contact::CityAndPostalCode) => return fact(self.address_in_1_line("")),
+            _ => {}
+        }
         if label.count() > 7 || label.is_yes_or_no() {
             return None;
         }
-        if label.is_any(&[
-            "first name",
-            "given name",
-            "given name s",
-            "forename",
-            "legal first name",
-            "first",
-        ]) {
+        if label.is_any(&FIRST_NAME) {
             return fact(own(&facts.first_name));
         }
-        if label.is_any(&[
-            "last name",
-            "surname",
-            "family name",
-            "legal last name",
-            "last",
-        ]) {
+        if label.is_any(&LAST_NAME) {
             return fact(own(&facts.last_name));
         }
         if label.has_any(&[
@@ -1271,19 +1333,12 @@ impl Me {
         if label.is_any(&FULL_NAME) {
             return fact(self.full_name());
         }
-        if label.asks_for(&["email", "e mail"]) {
-            return fact(own(&facts.email));
-        }
         if label.asks_for(&["phone extension", "phone number extension"]) {
             return Some(Decision::Leave);
         }
         if label.asks_for(&["phone device type", "phone type", "phone number type"]) {
             let mobile = Want::FirstOf(&["mobile", "cell", "cellular"]);
             return give(Answer::Say("Mobile".to_owned(), mobile), Source::Rule);
-        }
-        if label.asks_for(&PHONE) {
-            let national = self.national_phone().filter(|_| self.has_code_apart);
-            return fact(national.or(own(&facts.phone)));
         }
         if label.asks_for(&["linkedin"]) {
             return fact(own(&facts.linkedin));
@@ -1305,16 +1360,10 @@ impl Me {
         ]) {
             return Some(missing(field));
         }
-        self.location(field, label, options, &fact)
+        self.location(field, label, options)
     }
 
-    fn location(
-        &self,
-        field: &Field,
-        label: &Said,
-        options: &[String],
-        fact: &impl Fn(Option<String>) -> Option<Decision>,
-    ) -> Option<Decision> {
+    fn location(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
         let place = self.place.as_ref();
         let give = |text: Option<&String>, want: Option<Want>| {
             let Some((text, want)) = text.zip(want) else {
@@ -1323,20 +1372,6 @@ impl Me {
             let fill = fitted(field, options, Answer::Say(text.clone(), want));
             Some(fill.map_or(missing(field), |fill| Decision::Fill(fill, self.place_from)))
         };
-        if label.is_any(&[
-            "address",
-            "street",
-            "street address",
-            "address line 1",
-            "home address",
-            "mailing address",
-            "current address",
-        ]) {
-            return fact(Some(self.facts.street.clone()).filter(|street| !street.is_empty()));
-        }
-        if label.asks_for(&["postal", "zip", "postcode", "pin code", "pincode"]) {
-            return fact(Some(self.facts.postal_code.clone()).filter(|code| !code.is_empty()));
-        }
         let country = place.map(|place| place.country);
         if label.is_any(&COUNTRY) {
             let name = country.map(|country| country.name.to_owned());
@@ -1403,15 +1438,17 @@ impl Me {
         } else {
             return (said.key().to_owned(), label.to_owned());
         };
-        let key = format!("{} {link} {}", said.key(), Said::new(&about).key());
-        (key, format!("{label} ({about})"))
+        only_for(label, link, &about)
     }
 
     /// What a field asks the candidate. The second field of a page with the same words is a question of
     /// its own.
     pub fn asking(&self, key: &FieldKey, field: &Field, options: &[String]) -> Asking {
         let asked = self.asked(key, field);
-        let (words, label) = self.question(&asked);
+        let (words, label) = match field.is_of_another {
+            true => only_for(&asked, "at", &self.company),
+            false => self.question(&asked),
+        };
         let nth = match self.head(key) {
             Some(_) => 0,
             None if asked == field.label => field.twins,
@@ -1875,7 +1912,7 @@ fn taken(field: &Field, options: &[String], answer: &str) -> Option<Fill> {
 }
 
 /// Whether a field asks for a city, so that a country or a region is no answer to it.
-fn asks_city(label: &Said) -> bool {
+pub(super) fn asks_city(label: &Said) -> bool {
     label.is_any(&[
         "city",
         "town",
@@ -1975,6 +2012,12 @@ pub(super) fn is_threshold(label: &Said) -> bool {
     label.has_any(&THRESHOLD) && !label.has_any(&VERIFIED)
 }
 
+fn only_for(question: &str, link: &str, about: &str) -> (String, String) {
+    let [words, of] = [question, about].map(Said::new);
+    let key = format!("{} {link} {}", words.key(), of.key());
+    (key, format!("{question} ({about})"))
+}
+
 fn missing(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskCandidate,
@@ -2043,38 +2086,46 @@ pub(super) fn is_phone_code(field: &Field) -> bool {
     is_code && label.is_only(&["code", "country", "phone", "region", "territory"])
 }
 
+pub(super) fn question_of(key: &FieldKey) -> Said {
+    let is_example_or_dial_code = |word: &&str| {
+        let code = word.strip_prefix('+').unwrap_or_default();
+        word.contains('@') || !code.is_empty() && code.bytes().all(|c| c.is_ascii_digit())
+    };
+    let words = key.label.split_whitespace();
+    let words: Vec<&str> = words
+        .filter(|word| !is_example_or_dial_code(word))
+        .collect();
+    let (label, heading) = (Said::new(&words.join(" ")), Said::new(&key.section));
+    let has_the_fields_before_as_on_breezy =
+        label.starts("personal details full name") || label.starts("experience work history");
+    let ends_with_heading =
+        !heading.key().is_empty() && label.key().ends_with(&format!(" {}", heading.key()));
+    match has_the_fields_before_as_on_breezy && ends_with_heading {
+        true => heading,
+        false => label,
+    }
+}
+
 fn numbers_a_job(heading: &str) -> bool {
     let heading = Said::new(heading);
     let words: Vec<&str> = heading.each().collect();
     matches!(words[..], ["experience" | "employer", number] if number.parse::<usize>().is_ok())
 }
 
-pub(super) fn asks_of_another(key: &FieldKey) -> bool {
-    let is_of_job = Part::of(key).is_some_and(|(part, _)| part == Part::Jobs);
-    let label = Said::new(&key.label);
-    is_of_job
-        || is_about_another(key)
-        || label.has_any(&[
-            "employer",
-            "supervisor",
-            "reference",
-            "references",
-            "emergency",
-        ])
-}
-
-/// Whether a field is about someone else than the candidate. A heading such as "Referral" also stands
-/// over questions to the candidate, and one with "manager" can be the title of the job.
-fn is_about_another(key: &FieldKey) -> bool {
+/// Whether the heading and the label say that a field is about someone else than the candidate. A heading
+/// such as "Referral" also stands over questions to the candidate, and "Manager" can be the title of the job.
+pub(super) fn is_about_another(key: &FieldKey) -> bool {
     let heading = Said::new(&format!("{} {}", key.section, key.within));
-    let names_another = || {
-        let is_whole = |text| Said::new(text).is_any(&["manager", "supervisor", "company"]);
-        heading.has_any(&[
-            "referrer", "referral", "parent", "parents", "guardian", "spouse",
-        ]) || is_whole(&key.section)
-            || is_whole(&key.within)
+    let is_role = |part: &String| {
+        let part = Said::new(part);
+        part.has_any(&ROLES) && part.without(&ROLES).is_only(&WHICH_ONE)
     };
-    let is_name = Said::new(&key.label).is_any(&FULL_NAME);
+    let label = Said::new(&key.label);
+    let asks_who = Contact::of(&label).is_some()
+        || [&FULL_NAME[..], &FIRST_NAME, &LAST_NAME, &PART_OF_DATE]
+            .iter()
+            .any(|names| label.is_any(names))
+        || label.has_any(&["date of birth", "birth date", "dob"]);
     heading.count() <= LONGEST_HEADING
         && (heading.has_any(&[
             "reference",
@@ -2082,7 +2133,8 @@ fn is_about_another(key: &FieldKey) -> bool {
             "referee",
             "referees",
             "emergency",
-        ]) || is_name && names_another())
+        ]) || asks_who
+            && (heading.has_any(&RELATIONS) || is_role(&key.section) || is_role(&key.within)))
 }
 
 /// Whether a field is about a high school, by its own words or by the heading over it.
@@ -2147,7 +2199,7 @@ pub(super) fn dates_the_line_before(field: &Field, key: &FieldKey, before: &Fiel
 }
 
 fn is_part_of_date(field: &Field) -> bool {
-    let is_part = Said::new(&field.label).is_any(&["date", "month", "day", "year"]);
+    let is_part = Said::new(&field.label).is_any(&PART_OF_DATE);
     is_part && !field.within.is_empty()
 }
 
@@ -2319,6 +2371,8 @@ pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
 }
 
 #[cfg(test)]
+mod contact_test;
+#[cfg(test)]
 mod facts_test;
 #[cfg(test)]
 mod offer_test;
@@ -2328,6 +2382,7 @@ mod pay_test;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::apply::contact::mark_those_of_another;
     use std::collections::HashMap;
 
     use crate::applicant::WorkRight;
@@ -2364,6 +2419,7 @@ mod tests {
             today: [2026, 12, 25],
             resume: PathBuf::new(),
             has_code_apart: false,
+            asked_on_earlier_pages: Vec::new(),
         }
     }
 
@@ -2388,6 +2444,7 @@ mod tests {
             choices: Vec::new(),
             twins: 0,
             dates_signature: false,
+            is_of_another: false,
         }
     }
 
@@ -2397,6 +2454,8 @@ mod tests {
             let key = keyed(&mut field, read.iter().map(|(key, one)| (key, one)));
             read.push((key, field));
         }
+        let page = read.iter_mut().map(|(key, field)| (&*key, field));
+        mark_those_of_another(page.collect(), &[]);
         read
     }
 
@@ -2429,7 +2488,11 @@ mod tests {
 
     /// What `me` says to a field, as 1 word and the answer.
     pub fn says(me: &Me, field: &Field, options: &[&str]) -> String {
-        match me.decide(&key_of(field), field, &owned(options)) {
+        says_at(me, &key_of(field), field, options)
+    }
+
+    pub fn says_at(me: &Me, key: &FieldKey, field: &Field, options: &[&str]) -> String {
+        match me.decide(key, field, &owned(options)) {
             Decision::Fill(Fill::Pick(labels), _) => format!("picks {}", labels.join(", ")),
             Decision::Fill(Fill::Text(text), _) => format!("writes {text}"),
             Decision::Fill(Fill::Tick(on), _) => format!("ticks {on}"),

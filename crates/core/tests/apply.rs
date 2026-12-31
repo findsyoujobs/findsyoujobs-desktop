@@ -606,21 +606,31 @@ async fn r11_4_a_model_that_puts_dates_in_the_name_of_an_employer_is_asked_again
 }
 
 #[tokio::test]
-async fn r11_4_a_model_that_gives_an_employer_the_candidates_own_phone_is_told_so() -> Outcome {
+async fn r11_4_a_model_that_writes_the_candidates_own_phone_is_told_so_for_each_question() -> Outcome
+{
     let form = include_str!("../../../fixtures/apply/forminator-yes-no-boxes.html");
     let (app, _employer, id) = posted(form).await?;
-    app.llm.otherwise(|asked| {
+    let takes_text = |one: &Value| one["options"].is_null();
+    app.llm.otherwise(move |asked| {
         let asked = questions(asked).unwrap_or_default().into_iter();
-        let phones = asked.filter(|one| is_phone_of_an_employer(&one["question"]));
-        let answers = phones.map(|one| json!({ "id": one["id"], "answer": "+91 98765 43210" }));
+        let texts = asked.filter(takes_text);
+        let answers = texts.map(|one| json!({ "id": one["id"], "answer": "+91 98765 43210" }));
         streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
     });
     let asked = app.applied(&id).await?;
-    let told = app.llm.requests().into_iter().filter(|one| {
+    let requests = app.llm.requests();
+    let texts = requests.iter().find_map(questions).unwrap_or_default();
+    let texts = texts.iter().filter(|one| takes_text(one));
+    let phones = texts
+        .clone()
+        .filter(|one| is_phone_of_an_employer(&one["question"]));
+    assert_eq!(phones.count(), 3);
+    let refusals = requests.iter().map(|one| {
         let body = String::from_utf8_lossy(&one.body);
-        body.matches("the candidate's own contact").count() == 3
+        body.matches("the candidate's own contact").count()
     });
-    assert_eq!(told.count(), 1, "{:#}", asked["runs"][0]);
+    let refusals: Vec<_> = refusals.filter(|count| *count > 0).collect();
+    assert_eq!(refusals, [texts.count()], "{:#}", asked["runs"][0]);
     let said = [("Employer #1 Phone Number", "+91 22 4000 1234")];
     app.candidate_says(&said, "12/10/2026").await?;
     let form = app.ended(&id).await?;
@@ -628,6 +638,29 @@ async fn r11_4_a_model_that_gives_an_employer_the_candidates_own_phone_is_told_s
     let phones = answers.filter(|one| is_phone_of_an_employer(&one["label"]));
     let phones: Vec<_> = phones.map(|one| one["answer"].clone()).collect();
     assert_eq!(phones, [said[0].1, "", ""], "{:#}", form["runs"][0]);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jobvite-2-addresses.html");
+    let (app, _employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["street"] = json!("7 Palm Road");
+    app.call("applicant.save", own).await?;
+    app.applied(&id).await?;
+    let said = [("State (", "Alabama"), ("Zip", "411001")];
+    app.candidate_says(&said, "12/10/2026").await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().into_iter().flatten();
+    let addresses = answers.filter(|one| one["label"] == "Address");
+    let addresses: Vec<_> = addresses
+        .map(|one| (&one["answer"], &one["source"]))
+        .collect();
+    let [street, applicant, blank, left] =
+        ["7 Palm Road", "applicant", "", "left_empty"].map(|text| json!(text));
+    let expected = [(&street, &applicant), (&blank, &left)];
+    assert_eq!(addresses, expected, "{:#}", form["runs"][0]);
     app.closed().await
 }
 

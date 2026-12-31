@@ -7,9 +7,10 @@ use findsyoujobs_sources::words::{fold, words};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::contact::OwnContacts;
 use super::fill::Asked;
 use super::form::Control;
-use super::rules::{Fill, Part, asks_of_another, is_threshold};
+use super::rules::{Fill, Part, is_threshold};
 use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
@@ -21,7 +22,6 @@ const MAX_TOKENS: u32 = 8_192;
 const MOST_ANSWERS: u8 = 2;
 /// A list longer than this is one to search in, and the model never reads it whole.
 const LONGEST_LIST: usize = 60;
-const DIGITS_THAT_TELL_A_PHONE: usize = 7;
 /// A question of more words than this asks for more than a name.
 const LONGEST_NAME_QUESTION: usize = 8;
 
@@ -42,7 +42,7 @@ const LICENCE: [&str; 10] = [
 pub(super) struct Material {
     /// The candidate's facts, as lines.
     pub facts: String,
-    pub own_contacts: Vec<String>,
+    pub own: OwnContacts,
     pub resume: String,
     /// The title, the employer and the text of the posting.
     pub posting: String,
@@ -213,14 +213,8 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         Value::Object(_) => return Err("`answer` is an object".to_owned()),
     };
     let field = &asked.spot.field;
-    if asks_of_another(&asked.spot.key)
-        && let Some(own) = texts
-            .iter()
-            .find(|text| holds_a_contact(text, &material.own_contacts))
-    {
-        return Err(format!(
-            "\"{own}\" holds the candidate's own contact, and the question asks for someone else's"
-        ));
+    if texts.iter().any(|text| material.own.are_in(text)) {
+        return Err("it holds the candidate's own contact, which the app alone writes".to_owned());
     }
     let own = Text::new(&[&material.resume, &material.facts]);
     let is_listed = (1..=LONGEST_LIST).contains(&asked.options.len());
@@ -280,18 +274,6 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         }
         _ => Fill::Text(text.clone()),
     }))
-}
-
-fn holds_a_contact(text: &str, contacts: &[String]) -> bool {
-    let digits = |text: &str| -> String { text.chars().filter(char::is_ascii_digit).collect() };
-    let (said, numbers) = (Text::new(&[text]), digits(text));
-    contacts.iter().any(|own| {
-        let number = digits(own);
-        match number.len().checked_sub(DIGITS_THAT_TELL_A_PHONE) {
-            Some(at) => numbers.contains(&number[at..]),
-            None => said.has(own),
-        }
-    })
 }
 
 /// Whether a question asks for an employer by name, and not when, how long or why.
@@ -377,34 +359,6 @@ mod tests {
         ] {
             assert_eq!(stray_fact(text, &known).as_deref(), stray, "{text}");
         }
-    }
-
-    #[test]
-    fn r11_4_the_candidates_own_contact_is_known_in_each_way_to_write_it() {
-        let own = [
-            "+91 98765 43210",
-            "asha@example.com",
-            "7 Palm Road",
-            "411001",
-        ];
-        let own = own.map(str::to_owned);
-        for (text, is_own) in [
-            ("+91 98765 43210", true),
-            ("9876543210", true),
-            ("(098765) 43210", true),
-            ("Asha@Example.com", true),
-            ("Engineer at Brightwater, 7 Palm Road, Pune", true),
-            ("Brightwater, 411001", true),
-            ("Mar 2021, call +91-98765-43210", true),
-            ("+91 22 4000 1234", false),
-            ("hr@brightwater.example.com", false),
-            ("Brightwater, 40 services", false),
-            ("Pune", false),
-            ("", false),
-        ] {
-            assert_eq!(holds_a_contact(text, &own), is_own, "{text}");
-        }
-        assert!(!holds_a_contact("+91 98765 43210", &[]));
     }
 
     #[test]
