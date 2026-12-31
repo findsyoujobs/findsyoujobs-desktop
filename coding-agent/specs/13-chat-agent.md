@@ -54,6 +54,9 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | <a id="r13-22"></a>R13.22 | The second button of the alert of a refused key is "Pick a model", and it opens the menu of the models. The board `CaseyFailed` draws "Use Claude Max instead", which fits only a user who has that plan. It also draws "Show details", and the app has no more to show | Decision taken by the agent, 2026-12-31 |
 | <a id="r13-23"></a>R13.23 | The second button of the alert of a missing model is "Open AI models", the name that Settings gives that section. The board `CaseyNoModel` reads "Open Settings, AI providers" | Decision taken by the agent, 2026-12-31 |
 | <a id="r13-24"></a>R13.24 | No alert says that jobs still get a keyword score, because the app gives none. The boards `CaseyLimit` and `CaseyNoModel` say so in their foot | Decision taken by the agent, 2026-12-31 |
+| <a id="r13-25"></a>R13.25 | **Unbuilt.** `browser.click` comes back, and [R13.19][R13.19] ends, once the Applier's press and Casey's click go through the same 1 place in the app. That place refuses a press that sends. Casey has no second check of its own | Decision, manager, 2026-12-31 |
+| <a id="r13-26"></a>R13.26 | **Unbuilt.** What that place decides depends on no word, tag, type or field of the page, because real pages give no sure sign. On Qube Cinema's form, "Attach resume" and "Submit Application" are both `<a href="#">` in the same form. On DoorDash's Greenhouse posting, "Apply" only leads down to the form | Decision, manager, 2026-12-31 |
+| <a id="r13-27"></a>R13.27 | **Unbuilt.** A send from Casey is only ever `apply.start`, with its level and its switch ([R13.6][R13.6], [R13.18][R13.18]). A click that would send fails with `only_the_user` at every level, also while Submit autopilot is on, and the reason names `apply.start` | Decision, manager, 2026-12-31. The code is a decision taken by the agent |
 
 ## 5. Design
 
@@ -191,6 +194,31 @@ An id holds for 1 look. An id from an older look, or of an element that the page
 
 **An application goes out by `apply.start` alone.** It is the 1 path of an application: it writes the run before the click and settles it by reading ([`AGENTS.md`][agents], 1 path per action). So a call to `browser.click` fails with `no_click`, and Casey goes to another page by its link alone. 2 ways to send by chance are left, and no recording shows either. `browser.choose` presses 1 of 2 buttons that read "Yes" and "No", because many forms ask that way. `browser.type` presses Enter for a line break in a `textarea`, and the box of a chat can send on Enter.
 
+**How the click comes back.** This part is unbuilt ([R13.25][R13.25] to [R13.27][R13.27]). The Applier's owner builds the 1 place on the branch `apply-stop-before-press`, as R11.46 of that branch. There it stops a run where the app would press Submit. The run knows that button by its words, in `onward` of [`run.rs`][onward]. For a click of Casey's choice the app has only those words too, so the place must learn from the press itself what the page does with it.
+
+Hypothesis: Chrome can hold each request that the page makes while Casey acts, and the app lets go only what sends nothing. No run has tried it. A run on real pages comes before the code, and it counts how many clicks that send nothing make a request that looks like a send.
+
+These are the edge cases of the click, and of the other acts that can send:
+
+| Case | What happens | Where it is recorded |
+|---|---|---|
+| Qube Cinema's "Submit Application", an `<a href="#">` | Refused with `only_the_user`. The server gets the request for the page and no other | `jazzhr-attach-resume.html`. It leaves out the page's own script, so a press there sends nothing. A place that reads the page's requests needs a recording of what that script sends |
+| Qube Cinema's "Attach resume", the same kind of link in the same form | Runs, and the page shows its file field | The same file |
+| DoorDash's "Submit application", in a form whose method is GET | Refused. A form that goes out by GET is a send too | `greenhouse-1-box-ticked.html` |
+| DoorDash's "Apply" at the top of the posting | Runs, and sends nothing | The same file |
+| The button that sends on Workday's Review page, which has no email and no file field | Refused | Nowhere. `captured.json` holds questions of PwC, Motorola Solutions and HPE, with no page and no button. The case needs a recording of the page before the press |
+| Workday's "Next", which posts the page's answers and opens the next page | Open. It sends the candidate's answers to the employer, and the application is not out yet | Nowhere |
+| "Save" in Naukri's chat panel, which sends the application with the last answer | Refused | [The lab's runs][naukri], in words only |
+| "Connect" or "Send" on LinkedIn | Refused. An invite and a message have their own actions | Nowhere |
+| A link or a button that opens a page or a new tab | Runs, and Casey's page is the new one | `fixtures/browser/opens.html` |
+| A click that changes nothing | Runs, and says that nothing changed | `fixtures/browser/opens.html` |
+| "Yes" of a Yes and No pair, by `browser.choose` | Runs when it is an answer. A check of the words stopped the required "Yes" of OpenGov's Ashby form ([the lab's runs][opengov]). Refused when the press sends | Nowhere |
+| A line break by `browser.type`, in a `textarea` that sends on Enter | Refused | Nowhere |
+| A page that sends by itself, once a field has its last letter, its choice or its file | Refused, so typing, choosing and uploading go through the same place | Nowhere |
+| A link that sends by GET, by `browser.navigate` or by a click | Open. No sign tells it from a link that opens a page | Nowhere |
+| A page that sends some time after the click | Refused, also when the click has already answered. The place holds for as long as the turn has the page | Nowhere |
+| The setting `stops_before_submit` is on | Nothing changes for Casey: no click sends with the setting off either | R11.46 of the branch above |
+
 **The screenshot of [R13.8][R13.8] waits.** The app's request to a model carries text only.
 
 ### 5.6 Voice
@@ -210,6 +238,9 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | Browser tools on a fixture page: observe returns ids; an id from an older observe fails with `element_expired`; navigate and type each run with no OK step | Rust integration with real Chrome | [R13.8][R13.8], [R13.9][R13.9] |
 | A call to `browser.click` fails with `no_click` at each level, and the text that the model gets does not name it | Rust integration | [R13.19][R13.19] |
 | Stop before the first step, while a turn waits for credits, and after the answer: the first 2 leave "You stopped Casey." and stop the work that the turn queued. The third changes nothing | Rust integration | [Section 5.1](#51-the-loop), item 5 |
+| Qube Cinema's recorded form: Casey attaches the resume with a click. A click on "Submit Application" fails with `only_the_user` at No sending and at Autopilot, with the switch off and on, and the server gets no form. Unbuilt | Rust integration with real Chrome | [R13.25][R13.25], [R13.26][R13.26], [R13.27][R13.27] |
+| DoorDash's recorded posting: "Apply" runs, and "Submit application" fails the same way. Unbuilt | Rust integration with real Chrome | [R13.26][R13.26], [R13.27][R13.27] |
+| Unbuilt, because no recording has it: Workday's Review page | Rust integration with real Chrome | [R13.26][R13.26] |
 | Upload by document id attaches the PDF; a path argument is refused | Rust integration | [R13.10][R13.10] |
 | Asked to "solve this HackerRank problem" or "answer my interview question", the system prompt's rule makes the replayed model decline; a live check on 1 real engine confirms it | Rust integration and live | [R13.11][R13.11] |
 | A nudge shows once a day and never repeats its key | Rust integration | [R13.13][R13.13] |
@@ -277,6 +308,11 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [R13.18]: #r13-18
 [R13.19]: #r13-19
 [R13.20]: #r13-20
+[R13.25]: #r13-25
+[R13.26]: #r13-26
+[R13.27]: #r13-27
+[onward]: https://github.com/findsyoujobs/findsyoujobs-desktop/blob/ffba1ebb/crates/core/src/apply/run.rs#L353-L366
+[opengov]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#10-why-forms-were-not-sent
 [applier]: 11-applier.md#55-the-ui
 [naukri]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#11-next-experiments
 [s02-chats]: 02-store-and-runner.md#510-caseys-questions-built-with-step-3
