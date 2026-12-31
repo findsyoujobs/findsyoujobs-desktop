@@ -122,7 +122,7 @@ Fix a known defect in the code that ships today. A worker fixes the ones in its 
 
 ## Done means verified
 
-1. CI passes, and so does the done bar ([design section 19.2](docs/design/product-and-build.md#192-budgets-and-the-done-bar)). Skip its lines on the test hook, mutation testing and the Applier gate. [The rules table](#rules-and-what-enforces-them) and [the test plan's section 3](docs/test.md#3-what-keeps-a-test-honest), rule 16, replaced them.
+1. CI passes, and so does the done bar ([design section 19.2](docs/design/product-and-build.md#192-budgets-and-the-done-bar)). Skip its lines on the test hook, mutation testing and the Applier gate. [The rules table](agents/ci-and-merge.md#rules-and-what-enforces-them) and [the test plan's section 3](docs/test.md#3-what-keeps-a-test-honest), rule 16, replaced them.
 2. Each changed screen has a screenshot, and you looked at it beside its canvas board.
 3. A feature that touches a site ran on the real site, auto-submit included.
 4. A video shows the change running, and [Grok](agents/verifier.md) judged the change and its proof.
@@ -140,38 +140,7 @@ Specs cite these by name.
 - **No comments.** Rename, extract or type the code until it says why. Only pstack Comment Sicko's keep list stays: a license header, a doc comment on a public API, an outside constraint with its link, and a lint suppression with its reason.
 - **Dependencies** get 1 line each in the PR: why, and what we'd write without it.
 - **Commits** carry 1 concern each and a DCO sign-off (`git commit -s`). Push each one as it lands, and leave nothing in chat that a fresh agent needs.
-
-## Rules and what enforces them
-
-`rules_check.py` fails CI when a row names no enforcing file, or a hook or CI script enforces no row. [The build flow](agents/build-flow.md#the-flow-for-a-build-step) says when pstack's `correct` changes a row.
-
-| Rule | Enforced by |
-|---|---|
-| Rule 1: the writing standard, in every doc and reply | `.claude/hooks/unslop.sh`, `.claude/hooks/unslop_stop.py`, `.github/scripts/doclint.py` |
-| Rule 1: every reference links to its exact target | `.github/scripts/linkcheck.py` |
-| Rule 7, reported and not blocking since 2026-12-24: a code change carries a test, written first. A renamed or empty test file, a helper with no test, and a test that loses assertions are not a test change. Deleting a test or an assertion with no code change fails. A test that keeps no assertion that can fail also fails, and so does a new skip that `skips.toml` does not name with its reason. An assertion that can never fail counts as none | `.claude/hooks/tdd_gate.py`, `.github/scripts/tdd_check.py`, `.github/scripts/skips.toml` |
-| Rule 7: each Rust test ends within 5 minutes in CI, and the failure names it. On 2026-12-31 a test with no limit held CI's Linux job for 129 minutes | `.config/nextest.toml`, `.github/scripts/test_workflows.py` |
-| Rule 7: each assertion in a changed test runs. One under `if false` or after an early `return` never runs | `.github/scripts/reach_check.py` |
-| Ban B5: no constant condition in TypeScript, such as `if (false)`, and no Rust assertion on a constant, such as `assert!(true)` | `Cargo.toml`, `lint/eslint.bans.mjs` |
-| On a pull request labelled `slow-checks`, no mutant survives in the code it changes ([test plan section 3](docs/test.md#3-what-keeps-a-test-honest), rule 12). No exclusion hides a file that ships, and a run that skips a changed file fails | `.github/workflows/ci.yml`, `.github/scripts/mutation_check.py`, `.cargo/mutants.toml`, `.github/stryker.config.mjs`, `.github/scripts/test_mutants_config.py`, `ui/stryker.config.test.ts` |
-| Every requirement has a proof, and every part of the app names its harm, properties, J tests and live gate ([test plan section 2.1](docs/test.md#21-the-parts)) | `.github/scripts/testmap.py` |
-| No comments outside Comment Sicko's keep list. No ESLint directive turns off a ban rule or every rule, even with a reason | `.github/scripts/comment_check.py` |
-| Ban B1: no silent failure. A result is used or returned, and a catch reads its error | `Cargo.toml`, `lint/eslint.bans.mjs` |
-| Ban B2: no sleep or timer as a wait. Wait on the event. 2 of the old app's mistakes have no case: `be32fb5`, `7dd20b4` | `clippy.toml`, `lint/eslint.bans.mjs` |
-| Ban B3: no `useEffect` or `useLayoutEffect` in the UI. Derive the value while rendering, or act in the handler | `lint/eslint.bans.mjs` |
-| Ban B4: the UI reaches the core only through `ui/src/api/client.ts`. No other file imports `@tauri-apps/api`, by `import` or by `import()`, by its name or by a path into `node_modules`, or names `__TAURI__` or `__TAURI_INTERNALS__`. No file loads a module by `require`, by an `import()` whose name is not a string literal, or by `import.meta.glob`. Exception: a test file may import `@tauri-apps/api` to fake the core with its mocks, so only a test file may import a test file. A product file uses `window`, `globalThis` and `self` only before a dot or a string literal key, because a key built at run time reaches Tauri too. ESLint does not follow `window.window`, `document.defaultView`, `top` or `eval`. Review catches those, and the capability file lets them reach only `dispatch`, `listen` and `unlisten` | `lint/eslint.bans.mjs` |
-| No `unsafe` Rust, and the core's Clippy lints ([`verify.md` section 5](docs/verify.md#5-rules-that-stop-shortcuts), rule 6) | `Cargo.toml` |
-| Every crate under `crates/`, and every other crate the workspace lists, such as `verify`, has `[lints] workspace = true`, so the bans and the `unsafe` rule reach it | `.github/scripts/crate_lints.py` |
-| The Kani job passes only when Kani verified every `#[kani::proof]` function in `verify/src` and ran no other proof ([`verify.md` section 3](docs/verify.md#3-the-5-kinds-of-proof)) | `.github/scripts/kani_proofs.py` |
-| Every ban fires on the past mistake behind it, kept in `lint/cases/` in a file named by its commit or pull request | `.github/scripts/lint_cases.py` |
-| A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
-| After a pull request changes its base branch, every check runs again before it passes | `.github/scripts/base_check.py` |
-| No agent makes a paid call or reads a key without the maintainer's word in chat. The hook runs only in Claude Code, so every delegate brief also carries the line "Make no paid call and read no key" | `.claude/hooks/no_paid_calls.py` |
-| An agent's command leaves other agents' processes, files and git state alone. It kills no process by name, port or group, and it deletes or overwrites nothing outside its worktree, its scratch folder and its `mktemp -d` folders. The hook runs only in Claude Code | `.claude/hooks/own_checkout_only.py` |
-| A pull request adds at most 800 lines of hand-written product code. The pull request from `build` to `main` has no limit, by the director's order of 2026-12-31: "One feature branch: go and build everything in that feature branch, and then merge it directly to main." Test files don't count, product code loads no test file, a Rust file that is not a test adds no `#[path]` and no `include!`, and no pull request adds a symlink | `.github/scripts/size_check.py` |
-| A CI job skips its work only when the change can't affect it. A path that `scope.py` does not list runs every job | `.github/scripts/scope.py`, `.github/workflows/ci.yml` |
-| Each rule here names what enforces it | `.github/scripts/rules_check.py` |
-| Every commit carries a DCO sign-off | `.github/workflows/repo.yml` |
+- **Checks.** [The rules table](agents/ci-and-merge.md#rules-and-what-enforces-them) names the hook or the CI check behind each rule, the bans B1 to B5 on code included. No hook stops you outside Claude Code, so there too make no paid call, read no key, and leave other agents' processes, files and git state alone.
 
 ## Stop when
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""CI check: each rule in coding-agent/AGENTS.md's rule table names a file that enforces it.
+"""CI check: each rule in the rules table names a file that enforces it.
 
-pstack's `/correct` keeps this table so a rule that nothing enforces shows up as
-a repeat. The check fails when a row names no file, names a file that doesn't
-exist, or when a hook or CI script enforces no row.
+The table is in coding-agent/agents/ci-and-merge.md. pstack's `/correct` keeps
+it, so a rule that nothing enforces shows up as a repeat. The check fails when a
+row names no file, names a file that doesn't exist, or when a hook or CI script
+enforces no row.
 
 Run: python3 .github/scripts/rules_check.py
 """
@@ -16,13 +17,14 @@ import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TABLE = "coding-agent/agents/ci-and-merge.md"
 HEADING = "## Rules and what enforces them"
 _PATH = re.compile(r"`([^`\s]+\.[a-z]+)`")
 
 
 def _rows(text: str) -> list[tuple[str, list[str]]]:
     if HEADING not in text:
-        raise ValueError(f"AGENTS.md has no '{HEADING}' section")
+        raise ValueError(f"{TABLE} has no '{HEADING}' section")
     block = text[text.index(HEADING) :].split("\n## ", 1)[0]
     lines = [line for line in block.splitlines() if line.startswith("| ")][1:]
     rows = []
@@ -39,7 +41,7 @@ def _checks(root: str) -> list[str]:
 
 
 def check(root: str = REPO) -> list[str]:
-    with open(os.path.join(root, "coding-agent/AGENTS.md"), encoding="utf-8") as handle:
+    with open(os.path.join(root, TABLE), encoding="utf-8") as handle:
         rows = _rows(handle.read())
     problems, named = [], set()
     for rule, paths in rows:
@@ -56,7 +58,7 @@ def check(root: str = REPO) -> list[str]:
 def main() -> int:
     problems = check()
     print("\n".join(problems))
-    print(f"{len(problems)} rule table problem(s).")
+    print(f"{len(problems)} rules table problem(s).")
     return 1 if problems else 0
 
 
