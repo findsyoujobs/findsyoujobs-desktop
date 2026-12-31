@@ -6497,13 +6497,14 @@ export function readSees(value: unknown, at: string, fail: Fail): Sees {
 }
 
 export function readSentAsk(value: unknown, at: string, fail: Fail): SentAsk {
-  const fields = readFields(value, at, fail, ["goes_at", "id", "kind", "sent_at", "settled_at", "state", "text"]);
+  const fields = readFields(value, at, fail, ["goes_at", "id", "kind", "sent_at", "settled_at", "spent_notes", "state", "text"]);
   return {
     "goes_at": (fields["goes_at"] === null ? null : readInteger(fields["goes_at"], child(at, "goes_at"), fail, 0, 9007199254740991)),
     "id": readString(fields["id"], child(at, "id"), fail),
     "kind": readAskKind(fields["kind"], child(at, "kind"), fail),
     "sent_at": (fields["sent_at"] === null ? null : readInteger(fields["sent_at"], child(at, "sent_at"), fail, 0, 9007199254740991)),
     "settled_at": (fields["settled_at"] === null ? null : readInteger(fields["settled_at"], child(at, "settled_at"), fail, 0, 9007199254740991)),
+    "spent_notes": (fields["spent_notes"] === null ? null : readInteger(fields["spent_notes"], child(at, "spent_notes"), fail, 0, 4294967295)),
     "state": readAskState(fields["state"], child(at, "state"), fail),
     "text": readString(fields["text"], child(at, "text"), fail),
   };
