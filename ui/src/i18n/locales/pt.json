@@ -16,6 +16,7 @@
     "ready_skipped": "{{done}} de {{all}} prontas, puladas: {{skipped}}.",
     "saved": "Cada etapa concluída fica salva",
     "continue": "Continuar",
+    "skip": "Pular esta etapa",
     "continue_with": "Continuar com {{name}}",
     "number": "Etapa {{number}} de {{all}}",
     "here": "Você está aqui",
@@ -26,7 +27,8 @@
       "resume": "Seu currículo",
       "wanted": "O que você procura",
       "chrome": "Google Chrome",
-      "mailbox": "Caixa de e-mail da busca de emprego"
+      "mailbox": "Caixa de e-mail da busca de emprego",
+      "people": "{{site}}"
     },
     "failed": "Esta etapa não terminou",
     "needs_country": "Escolha seu país para continuar.",
@@ -78,8 +80,13 @@
       "best_line": "O app lê todos os e-mails da caixa, então deixe seus e-mails pessoais fora dela.",
       "make": "Criar um endereço do Gmail",
       "resume": "Seu currículo mostra {{address}}. Entre nessa caixa de e-mail, para usar 1 endereço em todo lugar.",
-      "skip": "Pular esta etapa",
-      "skip_line": "Se pular, você digita os códigos de acesso e move cada candidatura à mão."
+      "skip_line": "Se pular, você digita os códigos de acesso e move cada candidatura à mão.",
+      "skipped": "Pulada · você digita os códigos de acesso"
+    },
+    "people": {
+      "before": "Pedidos de indicação",
+      "skip_line": "Se pular, as candidaturas saem sem pedir uma indicação.",
+      "way_out": "Você pode desativar as indicações nas Configurações quando quiser."
     }
   },
   "discover": {

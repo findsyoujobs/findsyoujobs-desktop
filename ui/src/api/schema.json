@@ -931,7 +931,7 @@
     },
     "At": {
       "additionalProperties": false,
-      "description": "The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input\nof `onboarding.complete`.",
+      "description": "The input of `onboarding.complete`.",
       "properties": {
         "step": {
           "$ref": "#/$defs/Step"
@@ -5515,6 +5515,28 @@
       ],
       "title": "Notice"
     },
+    "Onboarding": {
+      "description": "The output of `onboarding.state` and `onboarding.complete`.",
+      "properties": {
+        "site": {
+          "description": "The name of the site where the app asks for referrals, or null when this build has no module\nfor one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step": {
+          "$ref": "#/$defs/Step",
+          "description": "The step the user is at."
+        }
+      },
+      "required": [
+        "step",
+        "site"
+      ],
+      "title": "Onboarding",
+      "type": "object"
+    },
     "OpenExternal": {
       "additionalProperties": false,
       "description": "The input of `app.open_external`.",
@@ -7861,6 +7883,11 @@
           "type": "string"
         },
         {
+          "const": "people",
+          "description": "The site where the app asks for referrals, which the user may skip. A build with no module\nfor a site has no such step.",
+          "type": "string"
+        },
+        {
           "const": "done",
           "description": "The user finished, and sees onboarding no more.",
           "type": "string"
@@ -10087,7 +10114,7 @@
               "$ref": "#/$defs/At"
             },
             "output": {
-              "$ref": "#/$defs/At"
+              "$ref": "#/$defs/Onboarding"
             }
           },
           "required": [
@@ -10103,7 +10130,7 @@
               "$ref": "#/$defs/NoInput"
             },
             "output": {
-              "$ref": "#/$defs/At"
+              "$ref": "#/$defs/Onboarding"
             }
           },
           "required": [

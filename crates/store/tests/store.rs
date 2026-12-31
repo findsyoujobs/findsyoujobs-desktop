@@ -2065,7 +2065,7 @@ async fn r4_18_an_update_keeps_the_step_the_user_is_at_and_takes_the_steps_it_ad
         old.close()?;
         let store = Store::open(folder.path())?;
         assert_eq!(store.read(onboarding::step).await?, at);
-        for step in ["chrome", "mailbox", "linked_in", "autopilot", "done"] {
+        for step in ["chrome", "mailbox", "people", "autopilot", "done"] {
             store
                 .write(move |db| onboarding::set_step(db, step))
                 .await?;

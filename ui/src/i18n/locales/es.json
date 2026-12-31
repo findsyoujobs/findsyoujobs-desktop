@@ -16,6 +16,7 @@
     "ready_skipped": "{{done}} de {{all}} listos, omitidos: {{skipped}}.",
     "saved": "Cada paso terminado queda guardado",
     "continue": "Continuar",
+    "skip": "Omitir este paso",
     "continue_with": "Continuar con {{name}}",
     "number": "Paso {{number}} de {{all}}",
     "here": "Estás aquí",
@@ -26,7 +27,8 @@
       "resume": "Tu currículum",
       "wanted": "Lo que buscas",
       "chrome": "Google Chrome",
-      "mailbox": "Buzón para buscar empleo"
+      "mailbox": "Buzón para buscar empleo",
+      "people": "{{site}}"
     },
     "failed": "Este paso no terminó",
     "needs_country": "Elige tu país para seguir.",
@@ -78,8 +80,13 @@
       "best_line": "La app lee todo el correo del buzón, así que deja fuera tu correo personal.",
       "make": "Crear una dirección de Gmail",
       "resume": "Tu currículum muestra {{address}}. Inicia sesión en ese buzón, para usar 1 sola dirección en todas partes.",
-      "skip": "Omitir este paso",
-      "skip_line": "Si lo omites, escribes tú los códigos de acceso y mueves cada candidatura a mano."
+      "skip_line": "Si lo omites, escribes tú los códigos de acceso y mueves cada candidatura a mano.",
+      "skipped": "Omitido · escribes tú los códigos de acceso"
+    },
+    "people": {
+      "before": "Peticiones de recomendación",
+      "skip_line": "Si lo omites, las candidaturas salen sin pedir una recomendación.",
+      "way_out": "Puedes desactivar las recomendaciones en Ajustes cuando quieras."
     }
   },
   "discover": {

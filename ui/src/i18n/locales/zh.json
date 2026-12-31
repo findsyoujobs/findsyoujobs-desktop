@@ -16,6 +16,7 @@
     "ready_skipped": "已完成 {{done}} / {{all}}，跳过 {{skipped}}。",
     "saved": "完成的每一步都会保存",
     "continue": "继续",
+    "skip": "跳过这一步",
     "continue_with": "用 {{name}} 继续",
     "number": "第 {{number}} 步，共 {{all}} 步",
     "here": "你在这一步",
@@ -26,7 +27,8 @@
       "resume": "你的简历",
       "wanted": "你想要的工作",
       "chrome": "Google Chrome",
-      "mailbox": "求职邮箱"
+      "mailbox": "求职邮箱",
+      "people": "{{site}}"
     },
     "failed": "这一步没有完成",
     "needs_country": "选择你的国家后才能继续。",
@@ -76,8 +78,13 @@
       "best_line": "应用会读取邮箱里的所有邮件，所以不要让个人邮件进来。",
       "make": "创建 Gmail 地址",
       "resume": "你的简历上是 {{address}}。请登录那个邮箱，这样到处都用同 1 个地址。",
-      "skip": "跳过这一步",
-      "skip_line": "跳过后，你需要自己输入登录验证码，并手动移动每份申请。"
+      "skip_line": "跳过后，你需要自己输入登录验证码，并手动移动每份申请。",
+      "skipped": "已跳过 · 登录验证码由你自己输入"
+    },
+    "people": {
+      "before": "内推请求",
+      "skip_line": "跳过后，申请会直接发出，不请求内推。",
+      "way_out": "你可以随时在设置中关闭内推。"
     }
   },
   "discover": {

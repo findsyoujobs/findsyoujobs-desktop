@@ -18,7 +18,8 @@ const backOffs: readonly BackOff[] = ["safest", "moderate", "most_aggressive"];
 
 type Props = { shell: Ready; store: ReferralsStore; account: PeopleAccount };
 
-function Account({ shell, store, account }: Props) {
+/** The account on the site, how it stands, and the ways to sign in, to check it and to forget it. */
+export function Account({ shell, store, account }: Props) {
   const { t, settings } = shell;
   const { site, state, name, checked_at, is_reading, settings: chosen } = account;
   if (state === "off") {

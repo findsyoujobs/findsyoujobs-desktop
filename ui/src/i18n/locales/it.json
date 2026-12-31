@@ -16,6 +16,7 @@
     "ready_skipped": "{{done}} di {{all}} pronti, saltati: {{skipped}}.",
     "saved": "Ogni passaggio completato è salvato",
     "continue": "Continua",
+    "skip": "Salta questo passaggio",
     "continue_with": "Continua con {{name}}",
     "number": "Passo {{number}} di {{all}}",
     "here": "Sei qui",
@@ -26,7 +27,8 @@
       "resume": "Il tuo curriculum",
       "wanted": "Cosa cerchi",
       "chrome": "Google Chrome",
-      "mailbox": "Casella per la ricerca di lavoro"
+      "mailbox": "Casella per la ricerca di lavoro",
+      "people": "{{site}}"
     },
     "failed": "Questo passo non è finito",
     "needs_country": "Scegli il tuo paese per continuare.",
@@ -78,8 +80,13 @@
       "best_line": "L'app legge tutta la posta della casella, quindi tieni fuori quella personale.",
       "make": "Crea un indirizzo Gmail",
       "resume": "Il tuo CV riporta {{address}}. Accedi a quella casella, così usi 1 solo indirizzo ovunque.",
-      "skip": "Salta questo passaggio",
-      "skip_line": "Se lo salti, inserisci tu i codici di accesso e sposti ogni candidatura a mano."
+      "skip_line": "Se lo salti, inserisci tu i codici di accesso e sposti ogni candidatura a mano.",
+      "skipped": "Saltato · inserisci tu i codici di accesso"
+    },
+    "people": {
+      "before": "Richieste di segnalazione",
+      "skip_line": "Se lo salti, le candidature partono senza chiedere una segnalazione.",
+      "way_out": "Puoi disattivare le segnalazioni nelle Impostazioni quando vuoi."
     }
   },
   "discover": {

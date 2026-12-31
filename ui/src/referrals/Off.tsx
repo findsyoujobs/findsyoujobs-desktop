@@ -22,8 +22,8 @@ function List({ title, icon, ink, lines }: { title: string; icon: "check" | "x";
   );
 }
 
-/** What the app does with the account on the site, what it never does there, and what the candidate risks. */
-export function Promises({ t, site }: { t: Translate; site: string | null }) {
+/** What the app does with the account on the site, what it never does there, and what the candidate risks. `wayOut` says how they end that risk later. */
+export function Promises({ t, site, wayOut }: { t: Translate; site: string | null; wayOut?: string }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
@@ -35,7 +35,7 @@ export function Promises({ t, site }: { t: Translate; site: string | null }) {
           <Icon name="shield" size={16} />
         </span>
         <p>
-          <b className="text-ink">{t("referrals.off.risk")}</b> {t("referrals.off.risk_line", { site })}
+          <b className="text-ink">{t("referrals.off.risk")}</b> {t("referrals.off.risk_line", { site })} {wayOut}
         </p>
       </div>
     </>

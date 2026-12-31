@@ -16,6 +16,7 @@
     "ready_skipped": "{{done}} van {{all}} klaar, {{skipped}} overgeslagen.",
     "saved": "Elke afgeronde stap is bewaard",
     "continue": "Doorgaan",
+    "skip": "Deze stap overslaan",
     "continue_with": "Doorgaan met {{name}}",
     "number": "Stap {{number}} van {{all}}",
     "here": "Je bent hier",
@@ -26,7 +27,8 @@
       "resume": "Je cv",
       "wanted": "Wat je zoekt",
       "chrome": "Google Chrome",
-      "mailbox": "Mailbox voor je zoektocht naar werk"
+      "mailbox": "Mailbox voor je zoektocht naar werk",
+      "people": "{{site}}"
     },
     "failed": "Deze stap is niet afgerond",
     "needs_country": "Kies je land om door te gaan.",
@@ -76,8 +78,13 @@
       "best_line": "De app leest alle mail in de mailbox, dus houd je privémail erbuiten.",
       "make": "Gmail-adres maken",
       "resume": "Op je cv staat {{address}}. Log in bij die mailbox, zodat je overal 1 adres gebruikt.",
-      "skip": "Deze stap overslaan",
-      "skip_line": "Dan typ je inlogcodes zelf en verplaats je elke sollicitatie met de hand."
+      "skip_line": "Dan typ je inlogcodes zelf en verplaats je elke sollicitatie met de hand.",
+      "skipped": "Overgeslagen · je typt inlogcodes zelf"
+    },
+    "people": {
+      "before": "Vragen om een aanbeveling",
+      "skip_line": "Dan gaan sollicitaties uit zonder vraag om een aanbeveling.",
+      "way_out": "Je zet aanbevelingen op elk moment uit in Instellingen."
     }
   },
   "discover": {

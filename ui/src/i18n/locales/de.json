@@ -16,6 +16,7 @@
     "ready_skipped": "{{done}} von {{all}} fertig, {{skipped}} übersprungen.",
     "saved": "Jeder fertige Schritt ist gespeichert",
     "continue": "Weiter",
+    "skip": "Schritt überspringen",
     "continue_with": "Weiter mit {{name}}",
     "number": "Schritt {{number}} von {{all}}",
     "here": "Du bist hier",
@@ -26,7 +27,8 @@
       "resume": "Dein Lebenslauf",
       "wanted": "Was du suchst",
       "chrome": "Google Chrome",
-      "mailbox": "Postfach für die Jobsuche"
+      "mailbox": "Postfach für die Jobsuche",
+      "people": "{{site}}"
     },
     "failed": "Dieser Schritt wurde nicht abgeschlossen",
     "needs_country": "Wähle dein Land, um weiterzumachen.",
@@ -76,8 +78,13 @@
       "best_line": "Die App liest alle Mails im Postfach, also halte deine private Post heraus.",
       "make": "Gmail-Adresse anlegen",
       "resume": "In deinem Lebenslauf steht {{address}}. Melde dich bei diesem Postfach an, damit überall 1 Adresse gilt.",
-      "skip": "Schritt überspringen",
-      "skip_line": "Dann tippst du Anmeldecodes selbst ein und verschiebst jede Bewerbung von Hand."
+      "skip_line": "Dann tippst du Anmeldecodes selbst ein und verschiebst jede Bewerbung von Hand.",
+      "skipped": "Übersprungen · du tippst Anmeldecodes selbst ein"
+    },
+    "people": {
+      "before": "Bitten um Empfehlungen",
+      "skip_line": "Dann gehen Bewerbungen ohne Bitte um eine Empfehlung raus.",
+      "way_out": "Du kannst Empfehlungen jederzeit in den Einstellungen ausschalten."
     }
   },
   "discover": {

@@ -151,7 +151,12 @@ export function App({ store, onboarding, chrome, ...stores }: Stores & { store: 
     case "unopened":
       return <Broken shell={shell} error={start.error} retry={onboarding.open} />;
     case "going":
-      return <Onboarding shell={shell} onboarding={onboarding} chrome={chrome} going={start} {...stores} />;
+      return (
+        <>
+          <Onboarding shell={shell} onboarding={onboarding} chrome={chrome} going={start} {...stores} />
+          <SignInSheet shell={shell} store={stores.referrals} live={stores.live} />
+        </>
+      );
     case "finished":
       return <Screens shell={shell} {...stores} wide={wide} />;
   }
