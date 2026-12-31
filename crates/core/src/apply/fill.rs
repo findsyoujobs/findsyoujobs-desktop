@@ -216,6 +216,9 @@ impl Filler {
             if new.is_empty() {
                 return self.verify().await;
             }
+            if let Some(file) = new.iter().find(|spot| spot.field.control == Control::File) {
+                self.sheet.quiet(&file.node).await?;
+            }
             self.answer(new).await?;
         }
         let detail = "the form asks more after each answer";
@@ -526,11 +529,17 @@ impl Filler {
     }
 
     /// Compares every field with the plan, and puts right once what a later answer changed. The app
-    /// never sends a form that holds something else, or that lacks a required answer.
+    /// never sends a form that holds something else, or that lacks a required answer or a file that the
+    /// app put in.
     async fn verify(&mut self) -> Result<(), Stop> {
         for tries in 1..=MOST_TRIES {
             let mut strays = Vec::new();
-            for spot in self.sheet.fields().await? {
+            let spots = self.sheet.fields().await?;
+            let lost = self.lost_files().await?;
+            if !lost.is_empty() {
+                return self.not_filled(&lost).await;
+            }
+            for spot in spots {
                 let Some(planned) = self.plan.get(&spot.key) else {
                     continue;
                 };
@@ -551,22 +560,42 @@ impl Filler {
                     self.set(&spot.key, AnswerState::Failed, None);
                 }
             }
-            let Some(first) = strays.first() else {
+            if strays.is_empty() {
                 return self.write().await;
-            };
+            }
             if tries == MOST_TRIES {
-                let label = first.label.clone();
-                for key in &strays {
-                    self.set(key, AnswerState::Failed, None);
-                }
-                self.write().await?;
-                return Err(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, label));
+                return self.not_filled(&strays).await;
             }
             for key in strays {
                 self.put(&key).await?;
             }
         }
         Ok(())
+    }
+
+    /// The fields whose file the page does not show. A form may take the field away once it has the
+    /// file, so this reads the whole page.
+    async fn lost_files(&self) -> Result<Vec<FieldKey>, Stop> {
+        let mut lost = Vec::new();
+        for (key, planned) in &self.plan {
+            if let Some(Fill::File(path)) = &planned.fill
+                && !self.sheet.shows_file(&name_of(path)).await?
+            {
+                lost.push(key.clone());
+            }
+        }
+        Ok(lost)
+    }
+
+    /// Records that `keys` do not hold their answers, and ends the run with the name of the first.
+    async fn not_filled(&mut self, keys: &[FieldKey]) -> Result<(), Stop> {
+        for key in keys {
+            self.set(key, AnswerState::Failed, None);
+        }
+        self.write().await?;
+        let label = keys.first().map(|key| key.label.as_str());
+        let detail = label.unwrap_or_default();
+        Err(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
     }
 
     /// Takes in what the form says is wrong, so the next look at the page answers those fields anew.

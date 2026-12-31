@@ -348,10 +348,9 @@
   const busy = () => find("*").some((node) => node.childElementCount === 0 && isBusy(node) && seen(node));
 
   const holdsFile = (name) =>
-    find("input[type=file]").some((input) => {
-      const shown = questionOf([input]).innerText ?? "";
-      return input.files[0]?.name === name || /\b(success|uploaded)\b/i.test(shown);
-    }) || (document.body?.innerText ?? "").includes(name) || find("*").some((node) => node.childElementCount === 0 && node.textContent.includes(name) && seen(node));
+    find("input[type=file]").some((input) => seen(input) && input.files[0]?.name === name) ||
+    (document.body?.innerText ?? "").includes(name) ||
+    find("*").some((node) => node.childElementCount === 0 && node.textContent.includes(name) && seen(node));
 
   const text = () => (document.body?.innerText ?? "").split(/\n+/).map(clean).filter(Boolean);
 
@@ -418,6 +417,7 @@
     listed: () => (globalThis.asked ? listOf(globalThis.asked).map((option) => [option, clean(option.innerText)]) : []),
     still: () => (busy() ? null : true),
     filed: (name) => (busy() || !holdsFile(name) ? null : true),
+    shown: (name) => [[document.body ?? document.documentElement, holdsFile(name)]],
     today: () => {
       const now = new Date();
       return [now.getFullYear(), now.getMonth() + 1, now.getDate()];
