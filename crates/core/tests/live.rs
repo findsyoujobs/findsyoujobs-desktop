@@ -18,9 +18,11 @@ use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
+use findsyoujobs_core::people::Module;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
+use findsyoujobs_people::{Act, Ask, Found, FromModule, ModuleEnd, Request, ToModule, Who};
 use findsyoujobs_store::Store;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use model::{connect_to, streamed};
@@ -74,11 +76,16 @@ struct App {
 
 impl App {
     async fn start() -> Outcome<Self> {
+        Self::on_a_site(None).await
+    }
+
+    async fn on_a_site(people: Option<Module>) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
             secrets: Secrets::in_memory()?,
+            people,
             ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
         };
         tokio::spawn(dispatch_loop(ctx.clone()));
@@ -138,6 +145,21 @@ impl App {
                     return Ok(pages);
                 }
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
+            }
+        };
+        soon(&self.seam, wait).await?
+    }
+
+    /// The account on the site of people, once no sign-in runs any more.
+    async fn after_the_sign_in(&self) -> Outcome<Value> {
+        let wait = async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                let account = self.call("people.get", json!({})).await?;
+                if account["signing_in"].is_null() {
+                    return Ok(account);
+                }
+                events.recv().await?;
             }
         };
         soon(&self.seam, wait).await?
@@ -425,5 +447,105 @@ async fn r9_5_the_candidate_drives_a_live_page_from_take_control_to_hand_back() 
         assert_eq!(refused, Err(ErrorCode::PageClosed), "{action}");
     }
     tab.close().await?;
+    app.close_chrome().await
+}
+
+/// A site that signs people in through a window that its page opens. In that window, "x" closes it and any
+/// other key lets the candidate in.
+fn a_site_with_a_second_window() -> Module {
+    const PAGE: &str = "() => {
+        addEventListener('keydown', () => {
+            const apart = open('about:blank?apart');
+            apart.addEventListener('keydown', ({ key }) => {
+                if (key !== 'x') document.body.append('in');
+                apart.close();
+            });
+        });
+        return [];
+    }";
+    const IS_IN: &str = "() => document.body.textContent === 'in' || null";
+
+    async fn serve(request: Request, mut end: ModuleEnd) {
+        let found = if let Ask::Budgets { .. } = request.ask {
+            Found::Budgets { budgets: vec![] }
+        } else {
+            let acts = [
+                Act::Read {
+                    script: PAGE.to_owned(),
+                },
+                Act::Await {
+                    script: IS_IN.to_owned(),
+                    who: Who::Candidate,
+                },
+            ];
+            for act in acts {
+                assert!(end.to_app.send(FromModule::Browser(act)).await.is_ok());
+                let answer = end.from_app.recv().await;
+                let Some(ToModule::Browser(Ok(_))) = answer else {
+                    eprintln!("the page answers {answer:?}");
+                    return;
+                };
+            }
+            Found::Session {
+                name: "Asha Verma".to_owned(),
+            }
+        };
+        if end.to_app.send(FromModule::Result(found)).await.is_err() {
+            eprintln!("the app left before the answer");
+        }
+    }
+
+    Module {
+        name: "Peoplesite",
+        origin: "https://people.example".to_owned(),
+        sent: "/sent/",
+        serve: Arc::new(|request, end| Box::pin(serve(request, end))),
+    }
+}
+
+fn is_theirs_at(url: &str) -> impl Fn(&[Value]) -> bool {
+    move |pages| pages.len() == 1 && pages[0]["is_taken"] == true && pages[0]["url"] == url
+}
+
+#[tokio::test]
+async fn the_candidate_signs_in_on_the_sites_page_and_in_a_window_that_it_opens() -> Outcome {
+    let app = App::on_a_site(Some(a_site_with_a_second_window())).await?;
+    let presses = async |key: &str| {
+        let key =
+            json!({ "type": "key", "down": true, "key": key, "code": "KeyX", "key_code": 88 });
+        app.call("browser.input", at(&key)).await
+    };
+    app.call("people.connect", json!({})).await?;
+    let live = app.pages_once(is_theirs_at("about:blank")).await?;
+    assert_eq!(live[0]["application_id"], Value::Null);
+
+    presses("a").await?;
+    app.pages_once(is_theirs_at("about:blank?apart")).await?;
+    presses("x").await?;
+    app.pages_once(is_theirs_at("about:blank")).await?;
+
+    presses("a").await?;
+    app.pages_once(is_theirs_at("about:blank?apart")).await?;
+    presses("k").await?;
+    app.pages(0).await?;
+    let account = app.after_the_sign_in().await?;
+    assert_eq!(account["state"], "connected");
+    assert_eq!(account["name"], "Asha Verma");
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn cancel_ends_a_sign_in_at_once_while_a_window_of_its_page_stands_open() -> Outcome {
+    let app = App::on_a_site(Some(a_site_with_a_second_window())).await?;
+    let account = app.call("people.connect", json!({})).await?;
+    app.pages_once(is_theirs_at("about:blank")).await?;
+    let key = json!({ "type": "key", "down": true, "key": "a", "code": "KeyA", "key_code": 65 });
+    app.call("browser.input", at(&key)).await?;
+    app.pages_once(is_theirs_at("about:blank?apart")).await?;
+    app.call("operations.cancel", json!({ "id": account["signing_in"] }))
+        .await?;
+    app.pages(0).await?;
+    let account = app.after_the_sign_in().await?;
+    assert_eq!(account["state"], "off");
     app.close_chrome().await
 }

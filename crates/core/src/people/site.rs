@@ -18,7 +18,7 @@ use super::limits;
 use crate::browser::{
     BrowserError, Jar, Keystroke, Leave, Node, PageError, Tab, TypingPlan, Watched,
 };
-use crate::clock::{Deadline, TimedOut};
+use crate::clock::Deadline;
 use crate::dispatch::{BoxFuture, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -250,17 +250,31 @@ impl Browser<'_> {
 
     async fn wait(&mut self, script: String, who: Who) -> Result<Value, BrowserError> {
         let clock = Arc::clone(&self.run.core.clock);
-        let limit = match who {
-            Who::Page => Deadline::SITE_SHOWS,
-            Who::Candidate => Deadline::SITE_SIGN_IN,
-        };
-        let wait = |page: Page| async move {
-            match clock.within(limit, page.wait_until(&script)).await {
-                Ok(read) => read,
-                Err(TimedOut) => Ok(Value::Null),
+        match who {
+            Who::Page => {
+                let limit = Deadline::SITE_SHOWS;
+                let wait = |page: Page| async move {
+                    let read = clock.within(limit, page.wait_until(&script)).await;
+                    read.unwrap_or(Ok(Value::Null))
+                };
+                self.tab().await?.run(limit.plus(SPARE), wait).await
             }
-        };
-        self.tab().await?.run(limit.plus(SPARE), wait).await
+            Who::Candidate => {
+                let limit = Deadline::SITE_SIGN_IN;
+                let cancel = self.run.cancel.clone();
+                self.tab().await?;
+                let Some((tab, Some(live))) = &self.tab else {
+                    return Err(BrowserError::PageClosed);
+                };
+                let over = async move {
+                    if clock.within(limit, cancel.cancelled()).await.is_err() {
+                        eprintln!("nobody signed in on the page of the people site in time");
+                    }
+                };
+                let wait = |_| by_candidate(tab, live, &script, over);
+                tab.run(limit.plus(SPARE), wait).await
+            }
+        }
     }
 
     async fn click(&mut self, find: String, path: Vec<Move>) -> Result<Value, BrowserError> {
@@ -342,6 +356,42 @@ fn refused(detail: &str) -> Broke {
     Broke::Refused {
         detail: detail.to_owned(),
     }
+}
+
+/// Gives the page to the candidate until `script` reads on it that they are done, or until `over` ends. A
+/// window that the page opens is theirs too for as long as it stands, because some sites sign people in
+/// through one.
+async fn by_candidate(
+    tab: &Tab,
+    live: &Watched,
+    script: &str,
+    over: impl Future<Output = ()>,
+) -> Result<Value, PageError> {
+    let page = tab.page();
+    let hand_over = async |to: &Page| {
+        to.take_control().await?;
+        live.moved_to(to).await;
+        Ok::<_, PageError>(())
+    };
+    let mut apart = None;
+    let windows = async {
+        loop {
+            hand_over(page).await?;
+            let window = apart.insert(page.opened().await?);
+            hand_over(window).await?;
+            window.closed().await;
+            apart = None;
+        }
+    };
+    let read = select! {
+        read = page.wait_until(script) => read,
+        ended = windows => ended,
+        () = over => Ok(Value::Null),
+    };
+    if let Some(window) = apart {
+        window.close().await?;
+    }
+    read
 }
 
 fn broke(error: BrowserError) -> Broke {

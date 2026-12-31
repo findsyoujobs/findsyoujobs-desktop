@@ -400,6 +400,12 @@ impl Page {
         heard.or_else(|| self.0.client.end_of(&self.0.session))
     }
 
+    /// Ends once the tab has ended.
+    pub async fn closed(&self) {
+        let mut state = self.0.state.subscribe();
+        while self.ended().is_none() && state.changed().await.is_ok() {}
+    }
+
     /// Gives up the loads that still run. Chrome refuses while a new document takes the page, and the
     /// event of that document can come before Chrome is done, so this asks until Chrome does it.
     pub async fn stop_loading(&self) -> Result<(), PageError> {
