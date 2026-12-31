@@ -1590,6 +1590,7 @@
       "account": "你的 {{site}}",
       "off": "申请发出时不请求内推。",
       "connected": "已连接为 {{name}}",
+      "disconnect": "断开连接",
       "disconnect_tip": "忘记这台电脑上的 {{site}} 登录信息。没有发出的请求会等到你重新连接。",
       "asks": "它请求什么",
       "first": "投递前先请求内推",

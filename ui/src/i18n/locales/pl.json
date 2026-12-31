@@ -1612,6 +1612,7 @@
       "account": "Twój {{site}}",
       "off": "Zgłoszenia wychodzą bez prośby o polecenie.",
       "connected": "Połączono jako {{name}}",
+      "disconnect": "Rozłącz",
       "disconnect_tip": "Zapomina Twoje logowanie do {{site}} na tym komputerze. Prośby, które nie wyszły, czekają na ponowne połączenie.",
       "asks": "O co prosi",
       "first": "Proś o polecenie przed aplikowaniem",

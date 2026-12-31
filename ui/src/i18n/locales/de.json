@@ -1590,6 +1590,7 @@
       "account": "Dein {{site}}",
       "off": "Bewerbungen gehen ohne Bitte um eine Empfehlung raus.",
       "connected": "Verbunden als {{name}}",
+      "disconnect": "Trennen",
       "disconnect_tip": "Vergisst deine Anmeldung bei {{site}} auf diesem Computer. Nicht gesendete Anfragen warten, bis du wieder verbindest.",
       "asks": "Was die App fragt",
       "first": "Vor der Bewerbung um eine Empfehlung bitten",
