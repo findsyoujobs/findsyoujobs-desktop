@@ -188,82 +188,79 @@ impl Runner {
         Ok(recovered.await?)
     }
 
-    /// Stops a queued operation at once, and tells a running one to stop. The runner drops a run
-    /// that goes on for 2 s. An operation that has ended stays as it is.
+    /// Stops a queued operation at once with the work it queued, and tells a running one to stop, which
+    /// stops its own work. The runner drops a run that goes on for 2 s. An operation that has ended stays
+    /// as it is.
     pub async fn cancel(&self, id: &str) -> Result<(), CoreError> {
-        match self.stop(id).await? {
-            true => self.cancel_work_of(id).await,
-            false => Ok(()),
-        }
-    }
-
-    /// Returns whether the operation ended here. A running one stops the work it queued by itself.
-    async fn stop(&self, id: &str) -> Result<bool, CoreError> {
         if self.news.cancel(id) {
-            return Ok(false);
+            return Ok(());
         }
-        let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
-        let (asked, id) = (id.to_owned(), id.to_owned());
-        let news = Arc::clone(&self.news);
-        let ended = self
-            .store
-            .write_then(
-                move |db| match ops::get(db, &asked)?.map(|row| row.state) {
-                    Some(state @ (State::Queued | State::Waiting)) => {
-                        let end = End::Cancelled { code: None };
-                        ops::end(db, &asked, state, &end, now_ms, running_ms).map(Some)
-                    }
-                    _ => Ok(None),
-                },
-                move |ended| match ended {
-                    Some(ended) => news.ended(ended, None),
-                    None => {
-                        news.cancel(&id);
-                    }
-                },
-            )
-            .await?;
-        Ok(ended.is_some())
+        let id = id.to_owned();
+        let asked = move |db: &Connection| {
+            let state = ops::get(db, &id)?.map(|row| row.state);
+            Ok(match state {
+                Some(state @ (State::Queued | State::Waiting)) => {
+                    let work = ops::unfinished_of(db, &id)?;
+                    [vec![(id, state)], work].concat()
+                }
+                Some(State::Running) => vec![(id, State::Running)],
+                _ => Vec::new(),
+            })
+        };
+        self.cancel_each(asked, |_| ()).await
     }
 
-    /// Stops every operation that a turn of a chat queued.
+    /// Stops every operation that a turn of a chat queued, unless the turn has ended in its chat. The
+    /// store writes in the order it is asked, so it first finishes what the turn asked it to keep.
     pub async fn cancel_work_of(&self, turn: &str) -> Result<(), CoreError> {
         let turn = turn.to_owned();
-        let unfinished = move |db: &_| ops::unfinished_of(db, &turn);
-        for id in self.store.read(unfinished).await? {
-            self.stop(&id).await?;
-        }
-        Ok(())
+        let work = move |db: &Connection| ops::unfinished_of(db, &turn);
+        self.cancel_each(work, |_| ()).await
     }
 
     /// Stops every operation of `kind` that is queued or waits for a hold. The running ones go on.
     pub async fn cancel_queued(&self, kind: &str) -> Result<(), CoreError> {
-        self.cancel_kind(kind, |_, _| ()).await
+        let kind = kind.to_owned();
+        let queued = move |db: &Connection| ops::not_started(db, &kind);
+        self.cancel_each(queued, |_| ()).await
     }
 
     /// Stops every operation of `kind` that is queued or waits for a hold, and tells the running ones to stop.
     pub async fn cancel_all(&self, kind: &str) -> Result<(), CoreError> {
-        self.cancel_kind(kind, News::cancel_running).await
+        let (queued, kind) = (kind.to_owned(), kind.to_owned());
+        let queued = move |db: &Connection| ops::not_started(db, &queued);
+        let running = move |news: &News| news.cancel_running(&kind);
+        self.cancel_each(queued, running).await
     }
 
-    async fn cancel_kind(&self, kind: &str, then: fn(&News, &str)) -> Result<(), CoreError> {
+    /// In 1 write, ends each operation of `asked` that does not run, and tells each running one to stop.
+    async fn cancel_each(
+        &self,
+        asked: impl FnOnce(&Connection) -> Result<Vec<(String, State)>, StoreError> + Send + 'static,
+        then: impl FnOnce(&News) + Send + 'static,
+    ) -> Result<(), CoreError> {
         let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
-        let (queued, kind) = (kind.to_owned(), kind.to_owned());
         let news = Arc::clone(&self.news);
         self.store
             .write_then(
                 move |db| {
                     let end = End::Cancelled { code: None };
-                    ops::not_started(db, &queued)?
+                    let runs = |(_, state): &(_, State)| *state == State::Running;
+                    let (running, idle): (Vec<_>, Vec<_>) = asked(db)?.into_iter().partition(runs);
+                    let ended = idle
                         .iter()
                         .map(|(id, state)| ops::end(db, id, *state, &end, now_ms, running_ms))
-                        .collect::<Result<Vec<_>, _>>()
+                        .collect::<Result<Vec<_>, _>>()?;
+                    Ok((ended, running))
                 },
-                move |ended| {
+                move |(ended, running)| {
                     for ended in ended {
                         news.ended(ended, None);
                     }
-                    then(&news, &kind);
+                    for (id, _) in running {
+                        news.cancel(id);
+                    }
+                    then(&news);
                 },
             )
             .await?;

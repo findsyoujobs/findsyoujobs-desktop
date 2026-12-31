@@ -78,8 +78,9 @@ const NEWEST: &str = "SELECT ifnull(max(rowid), 0) FROM operations";
 const WORK_OF: &str = "SELECT kind, state, count(*), error_code, max(error_detail),
         sum((SELECT sum(cost_usd) FROM llm_calls WHERE operation_id = operations.id))
     FROM operations WHERE parent_id = ?1 AND rowid > ?2 GROUP BY kind, state, error_code ORDER BY min(rowid)";
-const UNFINISHED_OF: &str =
-    "SELECT id FROM operations WHERE parent_id = ?1 AND finished_at IS NULL";
+const UNFINISHED_OF: &str = "SELECT id, state FROM operations
+    WHERE parent_id = ?1 AND finished_at IS NULL AND NOT EXISTS (SELECT 1 FROM chat_messages
+        JOIN chats ON chats.id = chat_id WHERE operation_id = ?1 AND turn_id IS NOT ?1)";
 const SET_RUNNING_MS: &str = "UPDATE app_clock SET running_ms = ?1";
 const RUNNING_MS: &str = "SELECT running_ms FROM app_clock";
 const GET: &str = concat!("SELECT ", columns!(), " FROM operations WHERE id = ?1");
@@ -382,11 +383,12 @@ pub fn work_of(db: &Connection, turn: &str, after: i64) -> Result<Vec<Work>, Sto
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// The ids of the operations that a turn queued and that have not ended.
-pub fn unfinished_of(db: &Connection, turn: &str) -> Result<Vec<String>, StoreError> {
+/// The operations that a turn queued and that have not ended, each with its state. None once the turn
+/// has written its last words in the chat, because its work goes on without it.
+pub fn unfinished_of(db: &Connection, turn: &str) -> Result<Vec<(String, State)>, StoreError> {
     let mut unfinished = db.prepare_cached(UNFINISHED_OF)?;
-    let ids = unfinished.query_map([turn], |row| row.get(0))?;
-    Ok(ids.collect::<Result<_, _>>()?)
+    let rows = unfinished.query_map([turn], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// Marks every `running` row `interrupted`. It runs before the app starts any operation, so each such
