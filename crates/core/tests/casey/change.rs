@@ -246,6 +246,7 @@ async fn r5_40_the_undo_of_a_follow_or_an_unfollow_puts_the_switch_back_too() ->
             switched
         };
         assert_eq!(call["change"]["fields"], fields, "{tool} at {before:?}");
+        assert_eq!(call["change"]["about"], json!(["remotive"]), "{tool}");
         undo(&app, &chat, &call).await?;
         assert_eq!(remotive(&app).await?, before, "the undo of {tool}");
     }
@@ -470,6 +471,44 @@ async fn r5_40_only_the_users_own_turn_of_that_switch_stays() -> Outcome {
 }
 
 #[tokio::test]
+async fn r5_40_an_undo_puts_back_what_its_card_names_after_the_user_changed_it() -> Outcome {
+    let app = App::new().await?;
+    let [on, off] = [true, false].map(|is_on| ("sources.set_enabled", turned("remotive", is_on)));
+    let follow = (FOLLOW.0, json!({ FOLLOW.1: REMOTIVE }));
+    let unfollow = (UNFOLLOW.0, json!({ UNFOLLOW.1: REMOTIVE }));
+    for (by_casey, before, by_hand, after) in [
+        (&off, [false, true], vec![&on], [false, true]),
+        (&on, [false, false], vec![&off], [false, false]),
+        (&on, [false, false], vec![&off, &on], [false, false]),
+        (&follow, [false, false], vec![&unfollow], [false, false]),
+        (&follow, [false, true], vec![&unfollow], [false, true]),
+        (
+            &follow,
+            [false, true],
+            vec![&unfollow, &follow],
+            [false, true],
+        ),
+        (&unfollow, [true, true], vec![&follow], [true, true]),
+        (
+            &unfollow,
+            [true, true],
+            vec![&follow, &unfollow],
+            [true, true],
+        ),
+    ] {
+        start_at(&app, before).await?;
+        let (chat, call) = changed(&app, by_casey.0, by_casey.1.clone()).await?;
+        for (action, input) in &by_hand {
+            app.call(action, input.clone()).await?;
+        }
+        undo(&app, &chat, &call).await?;
+        let now = remotive(&app).await?;
+        assert_eq!(now, after, "{by_casey:?} at {before:?}, then {by_hand:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn r13_2_each_step_of_a_turn_keeps_its_own_change_of_a_job_board() -> Outcome {
     let app = App::new().await?;
     start_at(&app, [false, false]).await?;
@@ -486,7 +525,10 @@ async fn r13_2_each_step_of_a_turn_keeps_its_own_change_of_a_job_board() -> Outc
     let messages = chat["messages"].as_array().into_iter().flatten();
     let steps: Vec<_> = messages.filter(|one| one["role"] == "tool").collect();
     let about: Vec<_> = steps.iter().map(|step| &step["change"]["about"]).collect();
-    assert_eq!(json!(about), json!([["hackernews"], [REMOTIVE], [kelpie]]));
+    assert_eq!(
+        json!(about),
+        json!([["hackernews"], ["remotive"], [kelpie]])
+    );
     undo(&app, id, steps[1]).await?;
     assert_eq!(remotive(&app).await?, [false, false]);
     let list = app.call("sources.list", json!({})).await?;
