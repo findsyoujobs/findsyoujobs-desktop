@@ -7,6 +7,7 @@ use findsyoujobs_docs::About;
 use findsyoujobs_sources::posting::JobType;
 use findsyoujobs_store::applicant::{Asking, Question};
 use findsyoujobs_store::apply::{Kind, Source};
+use findsyoujobs_store::people::Referrer;
 
 use super::contact::{Contact, OwnContacts};
 use super::form::{Choice, Control, Field, FieldKey};
@@ -36,6 +37,7 @@ pub(super) struct Me {
     pub company: String,
     /// The employers the candidate applied to before.
     pub applied_to: Vec<String>,
+    pub referrer: Option<Referrer>,
     /// The year, the month and the day where the candidate is.
     pub today: [u32; 3],
     pub resume: PathBuf,
@@ -1070,6 +1072,41 @@ impl Me {
         entry.unwrap_or(Decision::AskModel)
     }
 
+    fn referred(&self, field: &Field, label: &Said, options: &[String]) -> Decision {
+        let is_employee = label.has("employee") || !label.has_any(&["agency", "recruiter"]);
+        let referrer = self.referrer.as_ref().filter(|_| is_employee);
+        let asks_email = field.kind == "email" || label.has_any(&["email", "e mail"]);
+        let asks_phone = field.kind == "tel" || label.has_any(&["phone", "mobile"]);
+        let asks_contact = asks_email || asks_phone;
+        let asks_name = label.has_any(&["name", "who", "whom"]);
+        let asks_whether = !matches!(field.control, Control::Text | Control::LongText)
+            || label.has_any(&["were you", "are you", "have you", "did you"]);
+        let is_listed = Want::Yes.among(options).is_some();
+        let say = match referrer {
+            None if asks_contact && !asks_name => return missing_referrer(field),
+            None if asks_whether => Answer::Say("No".to_owned(), Want::No),
+            None if field.required => Answer::Say("N/A".to_owned(), Want::No),
+            None => return Decision::Leave,
+            Some(_) if is_listed => Answer::Say("Yes".to_owned(), Want::Yes),
+            Some(Referrer { name, contact, .. }) => {
+                let is_email = contact.contains('@');
+                let fits = !contact.is_empty() && (if is_email { asks_email } else { asks_phone });
+                let text = match fits {
+                    true if asks_name => format!("{name}, {contact}"),
+                    true => contact.clone(),
+                    false if asks_contact && !asks_name => return missing_referrer(field),
+                    false if label.is_yes_or_no() => format!("Yes, {name}"),
+                    false => name.clone(),
+                };
+                Answer::Say(text, Want::Named(name.clone()))
+            }
+        };
+        match fitted(field, options, say) {
+            Some(fill) => Decision::Fill(fill, Source::Referral),
+            None => missing_referrer(field),
+        }
+    }
+
     fn known(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
         let facts = &self.facts;
         let is_choice = !options.is_empty();
@@ -1161,17 +1198,8 @@ impl Me {
                 None => Decision::Leave,
             });
         }
-        if label.has_any(&["referred", "referral", "referrer", "who referred you"])
-            && !label.has_any(&["how did you hear", "hear about", "referred to as"])
-        {
-            let is_text = matches!(field.control, Control::Text | Control::LongText);
-            if !is_text || label.has_any(&["were you", "are you", "have you", "did you"]) {
-                return yes_or_no(false, Source::Rule);
-            }
-            return match field.required {
-                true => give(Answer::Say("N/A".to_owned(), Want::No), Source::Rule),
-                false => Some(Decision::Leave),
-            };
+        if asks_referral(label) {
+            return Some(self.referred(field, label, options));
         }
         if label.has_any(&[
             "how did you hear",
@@ -1813,6 +1841,10 @@ impl Me {
             let city = place.city.as_deref().unwrap_or_default();
             sheet.push(format!("Location: {city}, {}", place.country.name));
         }
+        sheet.push(match &self.referrer {
+            Some(referrer) => format!("Referred to this job by: {}", referrer.name),
+            None => "Referred to this job by: nobody".to_owned(),
+        });
         sheet.join("\n")
     }
 }
@@ -2023,6 +2055,19 @@ fn missing(field: &Field) -> Decision {
         true => Decision::AskCandidate,
         false => Decision::Leave,
     }
+}
+
+fn missing_referrer(field: &Field) -> Decision {
+    match field.required {
+        true => Decision::AskModel,
+        false => Decision::Leave,
+    }
+}
+
+fn asks_referral(label: &Said) -> bool {
+    let asks = label.has_any(&["referred", "referral", "referrer"])
+        && !label.has_any(&["how did you hear", "hear about", "referred to as"]);
+    asks || label.has("who referred you") && !label.has("how did you hear")
 }
 
 /// A question that the app asks in its own words, so that 1 answer fits every form.
@@ -2378,6 +2423,8 @@ mod facts_test;
 mod offer_test;
 #[cfg(test)]
 mod pay_test;
+#[cfg(test)]
+mod referral_test;
 
 #[cfg(test)]
 mod tests {
@@ -2416,6 +2463,7 @@ mod tests {
             learned: Vec::new(),
             company: "Kelpie Pay".to_owned(),
             applied_to: Vec::new(),
+            referrer: None,
             today: [2026, 12, 25],
             resume: PathBuf::new(),
             has_code_apart: false,

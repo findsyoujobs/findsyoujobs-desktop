@@ -7,6 +7,12 @@
 mod model;
 #[path = "common/processes.rs"]
 mod processes;
+#[path = "../../sources/tests/sources/server.rs"]
+#[expect(
+    dead_code,
+    reason = "the board readers' own tests use the rest of this server"
+)]
+mod server;
 
 use std::error::Error;
 use std::pin::pin;
@@ -18,14 +24,19 @@ use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
+use findsyoujobs_core::people::Module;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
+use findsyoujobs_people::{
+    Act, Ask, Broke, Fault, Found, FromModule, ModuleEnd, Request, Stroke, ToModule, Who,
+};
 use findsyoujobs_store::Store;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use model::{connect_to, streamed};
 use processes::chrome_is_gone;
 use serde_json::{Value, json};
+use server::{Server, ok, reply};
 use tempfile::TempDir;
 use tokio::select;
 use tokio::sync::broadcast;
@@ -74,11 +85,16 @@ struct App {
 
 impl App {
     async fn start() -> Outcome<Self> {
+        Self::on_a_site(None).await
+    }
+
+    async fn on_a_site(people: Option<Module>) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
             secrets: Secrets::in_memory()?,
+            people,
             ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
         };
         tokio::spawn(dispatch_loop(ctx.clone()));
@@ -138,6 +154,20 @@ impl App {
                     return Ok(pages);
                 }
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
+            }
+        };
+        soon(&self.seam, wait).await?
+    }
+
+    async fn after_the_sign_in(&self) -> Outcome<Value> {
+        let wait = async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                let account = self.call("people.get", json!({})).await?;
+                if account["signing_in"].is_null() {
+                    return Ok(account);
+                }
+                events.recv().await?;
             }
         };
         soon(&self.seam, wait).await?
@@ -229,7 +259,10 @@ async fn a_page_is_live_until_its_run_lets_it_go() -> Outcome {
     let app = App::start().await?;
     assert!(app.pages(0).await?.is_empty());
     let tab = app.ctx.browser.open(Jar::Profile).await?;
-    let run = app.ctx.live.watch("an application".into(), tab.page());
+    let run = app
+        .ctx
+        .live
+        .watch(Some("an application".into()), tab.page());
     let live = app.pages(1).await?;
     assert_eq!(live[0]["application_id"], "an application");
 
@@ -265,7 +298,10 @@ async fn a_view_follows_its_run_into_another_tab() -> Outcome {
     let app = App::start().await?;
     let first = app.ctx.browser.open(Jar::Profile).await?;
     let second = app.ctx.browser.open(Jar::Profile).await?;
-    let run = app.ctx.live.watch("an application".into(), first.page());
+    let run = app
+        .ctx
+        .live
+        .watch(Some("an application".into()), first.page());
     let live = app.pages(1).await?;
     let mut frames = app.dispatcher.frames();
     let view = json!({ "page": live[0]["id"], "width": 676, "height": 500 });
@@ -291,7 +327,10 @@ async fn the_window_hears_that_a_page_it_shows_went_elsewhere_and_how_many_pictu
 {
     let app = App::start().await?;
     let tab = app.ctx.browser.open(Jar::Profile).await?;
-    let run = app.ctx.live.watch("an application".into(), tab.page());
+    let run = app
+        .ctx
+        .live
+        .watch(Some("an application".into()), tab.page());
     let live = app.pages(1).await?;
     assert_eq!(live[0]["url"], "about:blank");
     assert_eq!(live[0]["frames_a_second"], 0, "nobody watches");
@@ -319,7 +358,10 @@ async fn the_window_hears_that_a_page_it_shows_went_elsewhere_and_how_many_pictu
 async fn the_window_hears_how_far_a_form_is_each_time_that_changes() -> Outcome {
     let app = App::start().await?;
     let tab = app.ctx.browser.open(Jar::Profile).await?;
-    let run = app.ctx.live.watch("an application".into(), tab.page());
+    let run = app
+        .ctx
+        .live
+        .watch(Some("an application".into()), tab.page());
     let live = app.pages(1).await?;
     assert_eq!(live[0]["answers"], Value::Null, "nobody read a form yet");
 
@@ -366,7 +408,10 @@ fn at(event: &Value) -> Value {
 async fn r9_5_the_candidate_drives_a_live_page_from_take_control_to_hand_back() -> Outcome {
     let app = App::start().await?;
     let tab = app.ctx.browser.open(Jar::Profile).await?;
-    let run = app.ctx.live.watch("an application".into(), tab.page());
+    let run = app
+        .ctx
+        .live
+        .watch(Some("an application".into()), tab.page());
     let live = app.pages(1).await?;
     assert_eq!(live[0]["is_taken"], false);
     let hears = "globalThis.heard = []; for (const name of ['mousedown', 'mousemove', 'keydown'])
@@ -410,5 +455,284 @@ async fn r9_5_the_candidate_drives_a_live_page_from_take_control_to_hand_back() 
         assert_eq!(refused, Err(ErrorCode::PageClosed), "{action}");
     }
     tab.close().await?;
+    app.close_chrome().await
+}
+
+fn a_site_with_a_second_window() -> Module {
+    const PAGE: &str = "() => {
+        addEventListener('keydown', () => {
+            const apart = open('about:blank?apart');
+            apart.addEventListener('keydown', ({ key }) => {
+                if (key !== 'x') document.body.append('in');
+                apart.close();
+            });
+        });
+        return [];
+    }";
+    const IS_IN: &str = "() => document.body.textContent === 'in' || null";
+
+    a_site_that_acts(&[
+        Act::Read {
+            script: PAGE.to_owned(),
+        },
+        Act::Await {
+            script: IS_IN.to_owned(),
+            who: Who::Candidate,
+        },
+    ])
+}
+
+fn a_site_that_acts(acts: &[Act]) -> Module {
+    async fn done(acts: Vec<Act>, end: &mut ModuleEnd) -> Result<Found, Fault> {
+        for act in acts {
+            assert!(end.to_app.send(FromModule::Browser(act)).await.is_ok());
+            match end.from_app.recv().await {
+                Some(ToModule::Browser(Ok(_))) => {}
+                Some(ToModule::Browser(Err(Broke::TimedOut { detail }))) => {
+                    return Err(Fault::TimedOut { wanted: detail });
+                }
+                answer => {
+                    let detail = format!("the page answers {answer:?}");
+                    return Err(Fault::Transient { detail });
+                }
+            }
+        }
+        Ok(Found::Session {
+            name: "Asha Verma".to_owned(),
+        })
+    }
+
+    async fn serve(request: Request, mut end: ModuleEnd, acts: Vec<Act>) {
+        let found = if let Ask::Budgets { .. } = request.ask {
+            Ok(Found::Budgets { budgets: vec![] })
+        } else {
+            done(acts, &mut end).await
+        };
+        let said = found.map_or_else(FromModule::Error, FromModule::Result);
+        if end.to_app.send(said).await.is_err() {
+            eprintln!("the app left before the answer");
+        }
+    }
+
+    let acts = acts.to_vec();
+    Module {
+        name: "Peoplesite",
+        origin: "https://people.example".to_owned(),
+        sent: "/sent/",
+        serve: Arc::new(move |request, end| Box::pin(serve(request, end, acts.clone()))),
+    }
+}
+
+fn a_site_that_changed() -> Module {
+    const PAGE: &str = "() => {
+        const inside = document.body.appendChild(document.createElement('main')).attachShadow({ mode: 'open' });
+        inside.innerHTML = '<p>a new kind of page</p>';
+        return [];
+    }";
+
+    async fn serve(request: Request, mut end: ModuleEnd) {
+        let said = if let Ask::Budgets { .. } = request.ask {
+            FromModule::Result(Found::Budgets { budgets: vec![] })
+        } else {
+            let script = PAGE.to_owned();
+            let act = FromModule::Browser(Act::Read { script });
+            assert!(end.to_app.send(act).await.is_ok());
+            assert!(end.from_app.recv().await.is_some());
+            FromModule::Error(Fault::PageChanged {
+                wanted: "the candidate's own picture".to_owned(),
+            })
+        };
+        assert!(end.to_app.send(said).await.is_ok());
+    }
+
+    Module {
+        serve: Arc::new(|request, end| Box::pin(serve(request, end))),
+        ..a_site_with_a_second_window()
+    }
+}
+
+async fn why_it_ended(app: &App, events: &mut broadcast::Receiver<Event>) -> Outcome<ErrorCode> {
+    let ended = async {
+        loop {
+            if let Event::OperationChanged {
+                error_code: Some(code),
+                ..
+            } = events.recv().await?
+            {
+                return Ok(code);
+            }
+        }
+    };
+    soon(&app.seam, ended).await?
+}
+
+#[tokio::test]
+async fn a_page_the_app_does_not_know_stays_on_the_disk_for_whoever_fixes_the_reader() -> Outcome {
+    let app = App::on_a_site(Some(a_site_that_changed())).await?;
+    let mut events = app.ctx.events.subscribe();
+    app.call("people.connect", json!({})).await?;
+    assert_eq!(
+        why_it_ended(&app, &mut events).await?,
+        ErrorCode::SiteChanged
+    );
+    let kept = app.folder.path().join("people-pages");
+    let page = std::fs::read_to_string(kept.join("people_sign_in.html"))?;
+    assert!(page.contains("the candidate's own picture"), "{page}");
+    assert!(page.contains("<p>a new kind of page</p>"), "{page}");
+    let picture = std::fs::read(kept.join("people_sign_in.png"))?;
+    assert!(picture.starts_with(b"\x89PNG"));
+    app.call("people.disconnect", json!({})).await?;
+    assert!(!kept.exists(), "a page of the site outlived the account");
+    app.call("people.disconnect", json!({})).await?;
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn the_window_shows_no_page_of_the_site_that_the_app_still_opens() -> Outcome {
+    let app = App::on_a_site(Some(a_site_that_changed())).await?;
+    let mut events = app.ctx.events.subscribe();
+    app.call("people.connect", json!({})).await?;
+    let ended = async {
+        let mut has_shown = false;
+        loop {
+            match events.recv().await? {
+                Event::PagesChanged => has_shown = true,
+                Event::OperationChanged {
+                    error_code: Some(_),
+                    ..
+                } => return Outcome::Ok(has_shown),
+                _ => {}
+            }
+        }
+    };
+    let has_shown = soon(&app.seam, ended).await??;
+    assert!(!has_shown, "a blank page stood where the sign-in comes");
+    app.close_chrome().await
+}
+
+fn is_theirs_at(url: &str) -> impl Fn(&[Value]) -> bool {
+    move |pages| pages.len() == 1 && pages[0]["is_taken"] == true && pages[0]["url"] == url
+}
+
+#[tokio::test]
+async fn the_candidate_signs_in_on_the_sites_page_and_in_a_window_that_it_opens() -> Outcome {
+    let app = App::on_a_site(Some(a_site_with_a_second_window())).await?;
+    let presses = async |key: &str| {
+        let key =
+            json!({ "type": "key", "down": true, "key": key, "code": "KeyX", "key_code": 88 });
+        app.call("browser.input", at(&key)).await
+    };
+    app.call("people.connect", json!({})).await?;
+    let live = app.pages_once(is_theirs_at("about:blank")).await?;
+    assert_eq!(live[0]["application_id"], Value::Null);
+
+    presses("a").await?;
+    app.pages_once(is_theirs_at("about:blank?apart")).await?;
+    presses("x").await?;
+    app.pages_once(is_theirs_at("about:blank")).await?;
+
+    presses("a").await?;
+    app.pages_once(is_theirs_at("about:blank?apart")).await?;
+    presses("k").await?;
+    app.pages(0).await?;
+    let account = app.after_the_sign_in().await?;
+    assert_eq!(account["state"], "connected");
+    assert_eq!(account["name"], "Asha Verma");
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn cancel_ends_a_sign_in_at_once_while_a_window_of_its_page_stands_open() -> Outcome {
+    let app = App::on_a_site(Some(a_site_with_a_second_window())).await?;
+    let account = app.call("people.connect", json!({})).await?;
+    app.pages_once(is_theirs_at("about:blank")).await?;
+    let key = json!({ "type": "key", "down": true, "key": "a", "code": "KeyA", "key_code": 65 });
+    app.call("browser.input", at(&key)).await?;
+    app.pages_once(is_theirs_at("about:blank?apart")).await?;
+    app.call("operations.cancel", json!({ "id": account["signing_in"] }))
+        .await?;
+    app.pages(0).await?;
+    let account = app.after_the_sign_in().await?;
+    assert_eq!(account["state"], "off");
+    app.close_chrome().await
+}
+
+async fn asked_for(app: &App, server: &Server, path: &str) -> Outcome {
+    let mut seen = server.seen.subscribe();
+    let asks = async {
+        seen.wait_for(|seen| seen.iter().any(|one| one.path == path))
+            .await?;
+        Ok(())
+    };
+    soon(&app.seam, asks).await?
+}
+
+#[tokio::test]
+async fn a_page_that_never_shows_what_the_site_waits_for_ends_the_run_as_timed_out() -> Outcome {
+    const FACE: &str =
+        "(verbs) => (() => ({ face: () => { fetch('/looked'); return null; } }))(verbs).face()";
+    let server = Server::plain(|_| ok("")).await?;
+    let site = a_site_that_acts(&[
+        Act::Open {
+            url: format!("http://{}/", server.address),
+        },
+        Act::Await {
+            script: FACE.to_owned(),
+            who: Who::Page,
+        },
+    ]);
+    let app = App::on_a_site(Some(site)).await?;
+    let mut events = app.ctx.events.subscribe();
+    app.call("people.connect", json!({})).await?;
+    asked_for(&app, &server, "/looked").await?;
+    app.seam.run(Duration::from_secs(20));
+    assert_eq!(
+        why_it_ended(&app, &mut events).await?,
+        ErrorCode::BrowserTimedOut
+    );
+    let kept = app.folder.path().join("people-pages/people_sign_in.html");
+    let page = std::fs::read_to_string(kept)?;
+    assert!(page.contains("wanted: \"face()\""), "{page}");
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn r12_9_a_text_is_typed_for_as_long_as_its_plan_says() -> Outcome {
+    const FORM: &str = include_str!("../../../fixtures/apply/jazzhr-attach-resume.html");
+    const TELL: &str = "() => {
+        const field = document.querySelector('#resumator-firstname-value');
+        field.addEventListener('input', () => fetch(`/typed/${field.value}`));
+        return [];
+    }";
+    const FIELD: &str = "() => [[document.querySelector('#resumator-firstname-value'), null]]";
+    let server = Server::plain(|request| {
+        let html = [("content-type", "text/html; charset=utf-8")];
+        if request.path == "/" {
+            reply(200, &html, FORM.as_bytes())
+        } else {
+            ok("")
+        }
+    })
+    .await?;
+    let keys = [(0, 'A'), (6_000, 'b')].map(|(gap_ms, character)| Stroke { gap_ms, character });
+    let site = a_site_that_acts(&[
+        Act::Open {
+            url: format!("http://{}/", server.address),
+        },
+        Act::Read {
+            script: TELL.to_owned(),
+        },
+        Act::Type {
+            find: FIELD.to_owned(),
+            keys: keys.to_vec(),
+        },
+    ]);
+    let app = App::on_a_site(Some(site)).await?;
+    app.call("people.connect", json!({})).await?;
+    asked_for(&app, &server, "/typed/A").await?;
+    app.seam.run(Duration::from_secs(20));
+    let account = app.after_the_sign_in().await?;
+    assert_eq!(account["name"], "Asha Verma", "{account:#}");
+    asked_for(&app, &server, "/typed/Ab").await?;
     app.close_chrome().await
 }

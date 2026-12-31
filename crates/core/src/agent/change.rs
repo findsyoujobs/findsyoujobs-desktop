@@ -93,12 +93,13 @@ pub(super) fn reads(tool: &str) -> Option<&'static str> {
     Some(match tool {
         "settings.update" => "settings.get",
         "prefs.save" => "prefs.get",
+        "people.set" => "people.get",
         "llm.routes.set" | "llm.routes.set_all" => "llm.routes.get",
         "applications.move"
         | "applications.update"
         | "applications.archive"
         | "applications.remove" => "applications.get",
-        "jobs.trash" | "jobs.restore" | "jobs.apply" => "jobs.get",
+        "jobs.trash" | "jobs.restore" | "jobs.apply" | "jobs.set_referrer" => "jobs.get",
         _ => return None,
     })
 }
@@ -126,6 +127,26 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
             let is_new = before["is_tracked"] == false;
             was(is_new, "applications.remove", application)
         }
+        "people.set" => {
+            let (choices, back) = values(asked, before, returned);
+            let (limits, numbers) = own_limits(before, returned);
+            let fields = choices.into_iter().chain(limits).collect();
+            (fields, [back, numbers].concat())
+        }
+        "jobs.set_referrer" => {
+            let parts = [
+                ("referrer_name", "name"),
+                ("referrer_contact", "contact"),
+                ("may_name_referrer", "may_name"),
+            ];
+            let changed = parts.map(|(name, part)| FieldChange {
+                name: name.to_owned(),
+                from: words(&before["referrer"][part]),
+                to: words(&returned["referrer"][part]),
+            });
+            let changed = changed.into_iter().filter(|one| one.from != one.to);
+            (changed.collect(), values(asked, before, returned).1)
+        }
         _ => values(asked, before, returned),
     };
     let about = [before, &before["card"], returned]
@@ -143,8 +164,8 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
 /// The arguments that got another value, and the call that writes the old values back.
 fn values(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec<Call>) {
     let of = |from: &Value, name: &str| {
-        let card = from.get("card").and_then(|card| card.get(name));
-        from.get(name).or(card).cloned()
+        let mut parts = [Some(from), from.get("card"), from.get("settings")].into_iter();
+        parts.find_map(|part| part?.get(name)).cloned()
     };
     let changed = asked.args.keys().filter_map(|name| {
         let (old, new) = (of(before, name)?, of(after, name)?);
@@ -225,6 +246,34 @@ pub(crate) fn of_board(
     };
     let step = chats::step(db, &turn.operation_id)?;
     chats::set_card(db, &step, Some(&(json!(change), CardState::Open)))
+}
+
+fn own_limits(before: &Value, after: &Value) -> (Vec<FieldChange>, Vec<Call>) {
+    let of = |account: &Value| -> Vec<(Value, Value, Value)> {
+        let meters = account["meters"].as_array().into_iter().flatten();
+        let windows = meters.flat_map(|one| {
+            let windows = one["windows"].as_array().into_iter().flatten();
+            windows.map(|window| (&one["meter"], &window["span"], &window["own"]))
+        });
+        windows
+            .map(|(meter, span, own)| (meter.clone(), span.clone(), own.clone()))
+            .collect()
+    };
+    let now = of(after);
+    let changed = of(before).into_iter().filter_map(|(meter, span, old)| {
+        let new = now.iter().find(|new| (&new.0, &new.1) == (&meter, &span));
+        let new = new.map_or(&Value::Null, |(.., own)| own);
+        let field = FieldChange {
+            name: format!("{}_{}", meter.as_str()?, span.as_str()?),
+            from: words(&old),
+            to: words(new),
+        };
+        let limit = json!({ "meter": meter, "span": span, "most": old });
+        let tool = "people.set".to_owned();
+        let args = Map::from_iter([("limit".to_owned(), limit)]);
+        (*new != old).then_some((field, Call { tool, args }))
+    });
+    changed.unzip()
 }
 
 /// The kinds of work that another model does now.

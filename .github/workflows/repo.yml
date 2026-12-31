@@ -32,6 +32,8 @@ jobs:
         run: python3 .github/scripts/testmap.py
       - name: Every rule names what enforces it
         run: python3 .github/scripts/rules_check.py
+      - name: Only the linkedin crate names LinkedIn
+        run: python3 .github/scripts/site_name_check.py
 
   comments:
     name: No comments outside the keep list

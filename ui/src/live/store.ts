@@ -155,7 +155,7 @@ export function startLive(): LiveStore {
       room.observe(onto);
       return () => {
         room.disconnect();
-        if (state.pages.some(({ id, is_taken }) => is_taken && id === page)) drive(page, false);
+        if (state.pages.some(({ id, application_id, is_taken }) => is_taken && application_id !== null && id === page)) drive(page, false);
         if (canvas !== onto) return;
         canvas = undefined;
         wanted = undefined;
