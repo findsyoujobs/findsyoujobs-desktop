@@ -2,11 +2,14 @@
 //! on macOS and Linux.
 #![cfg(unix)]
 
+#[path = "../common/closing.rs"]
+mod closing;
 #[path = "../common/processes.rs"]
 mod processes;
 
 use std::path::Path;
 
+use closing::close_without_a_wait;
 use findsyoujobs_docs::{Format, import};
 use processes::chrome_is_gone;
 use serde_json::{Value, json};
@@ -17,7 +20,7 @@ use crate::{App, Outcome, RESUME};
 impl App {
     /// Ends the app's Chrome, and proves that none is left on its folder.
     async fn close_chrome(&self) -> Outcome {
-        self.ctx.browser.close().await;
+        close_without_a_wait(&self.ctx.browser, &self.seam).await?;
         chrome_is_gone(self.folder()).await
     }
 }

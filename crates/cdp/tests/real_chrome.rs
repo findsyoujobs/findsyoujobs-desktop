@@ -534,10 +534,12 @@ async fn a_launch_of_a_missing_chrome_fails_with_the_shells_exit_code() -> Outco
 }
 
 #[tokio::test]
-async fn a_program_that_never_answers_is_killed_when_its_caller_gives_up() -> Outcome {
+async fn a_program_that_never_answers_is_killed_with_its_helper_when_its_caller_gives_up() -> Outcome
+{
     let (profile, stderr) = Profile::new()?;
     let silent = profile.folder.join("silent");
-    write_program(&silent, "#!/bin/sh\nexec tail -f /dev/null\n")?;
+    let and_a_helper = "#!/bin/sh\ntail -f /dev/null &\nexec tail -f /dev/null\n";
+    write_program(&silent, and_a_helper)?;
     let launched = within(AT_ONCE, launch(&silent, &profile.flags(), stderr)).await;
     assert!(launched.is_err());
     profile.wait_until_every_process_is_gone()?;
