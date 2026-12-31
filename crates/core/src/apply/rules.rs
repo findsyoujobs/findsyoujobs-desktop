@@ -122,7 +122,7 @@ enum Answer {
     Day([u32; 3]),
 }
 
-const SECRETS: [&str; 38] = [
+const SECRETS: [&str; 40] = [
     "social security",
     "ssn",
     "passport",
@@ -161,6 +161,8 @@ const SECRETS: [&str; 38] = [
     "medical certificate",
     "reason for leaving",
     "terminated",
+    "forced to resign",
+    "been fired",
 ];
 /// What an employer has checked of a candidate.
 const CHECKS: [&str; 11] = [
@@ -2866,7 +2868,7 @@ mod tests {
         }
     }
 
-    const RECORD: [&str; 27] = [
+    const RECORD: [&str; 33] = [
         "This position requires you to obtain a Restricted Area Identification Card (RAIC), which involves a full background check, would you pass this background check?",
         "Can you pass a mandatory background check?",
         "Are you willing and able to pass a drug test?",
@@ -2894,6 +2896,12 @@ mod tests {
         "Do you have a car and a full clean licence?",
         "Active Security Clearance(s)",
         "This position requires a Secret clearance. Do you hold one?",
+        "Have you ever been terminated or asked to resign by any former employer for the following reasons:",
+        "Have you ever been terminated from a job?",
+        "Have you ever been involuntarily terminated or asked to resign from any job?",
+        "Have you ever been discharged, or forced to resign from a position?",
+        "Were you ever discharged or forced to resign from any position?",
+        "Have you ever been fired from a job? Answer NO if you were let go due to layoff or downsizing.",
     ];
 
     #[test]
