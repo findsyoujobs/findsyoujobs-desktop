@@ -17,6 +17,7 @@ use super::fill::{Filler, Stop};
 use super::form::{Button, Sheet};
 use super::rules::Me;
 use super::submit::{Clicked, Shown, Submit, keep_end, settle};
+use super::unsent::{Unsent, refused};
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
@@ -105,8 +106,12 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
     let sends = input.sends;
     let start =
         move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
+    let unsent = ctx.store.read(refused).await?;
     let run_id = ctx.store.write(start).await?;
-    let sent = async { through(opened(run, &run_id, id, found).await?, sends, settling).await };
+    let sent = async {
+        let filler = opened(run, &run_id, id, found).await?;
+        through(filler, sends, unsent, settling).await
+    };
     let end = match sent.await {
         Ok(end) => end,
         Err(stop) => {
@@ -438,7 +443,12 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
 }
 
 /// Fills each page, sends the form once, and settles it. The candidate can take the page meanwhile.
-async fn through(mut filler: Filler, sends: bool, settling: &Settling) -> Result<End, Stop> {
+async fn through(
+    mut filler: Filler,
+    sends: bool,
+    unsent: Option<Unsent>,
+    settling: &Settling,
+) -> Result<End, Stop> {
     let (mut tries, mut blocked) = (Tries::default(), 0);
     let page = filler.sheet.tab.page().clone();
     loop {
@@ -447,7 +457,8 @@ async fn through(mut filler: Filler, sends: bool, settling: &Settling) -> Result
             taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
             node = to_the_button(&mut filler, sends, &mut tries) => node.map(Some),
         };
-        let is_puzzle = matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
+        let is_puzzle =
+            unsent.is_none() && matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
         if is_puzzle {
             filler.run.progress(0.3, "captcha");
         }
@@ -462,6 +473,7 @@ async fn through(mut filler: Filler, sends: bool, settling: &Settling) -> Result
             sheet: Arc::clone(&filler.sheet),
             before: tries.before.clone(),
             settling: Arc::clone(settling),
+            unsent: unsent.clone(),
         };
         let clicked = settle(form, button).await?;
         if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {

@@ -558,7 +558,12 @@ impl Filler {
                 self.set(key, AnswerState::Filled, None);
                 return Ok(());
             }
-            match self.act(&spot, &fill).await {
+            let typed = match &fill {
+                Fill::Search(typed, _) => typed,
+                _ => "",
+            };
+            let enters = self.sheet.enters(&spot, typed).await?;
+            match self.act(&spot, &fill, enters).await {
                 Ok(Put::Held(held)) => {
                     self.set(key, AnswerState::Filled, Some(held));
                     return Ok(());
@@ -596,7 +601,7 @@ impl Filler {
         self.tell();
     }
 
-    async fn act(&self, spot: &Spot, fill: &Fill) -> Result<Put, BrowserError> {
+    async fn act(&self, spot: &Spot, fill: &Fill, enters: bool) -> Result<Put, BrowserError> {
         let sheet = &self.sheet;
         let nodes = spot.field.choices.iter().zip(&spot.choices);
         match (spot.field.control, fill) {
@@ -637,7 +642,7 @@ impl Filler {
                         let own = offered.iter().position(|one| one == label);
                         own.or_else(|| SOURCE.among(offered))
                     };
-                    match sheet.pick(spot, "", is_it).await? {
+                    match sheet.pick(spot, "", enters, is_it).await? {
                         Picked::Option(leaf) => held.push(leaf),
                         Picked::NotOffered => return Ok(Put::NotOffered),
                         Picked::Lost => return Ok(Put::Lost),
@@ -650,7 +655,7 @@ impl Filler {
             }
             (_, Fill::Search(typed, want)) => {
                 let picked = sheet
-                    .pick(spot, typed, |offered| want.among(offered))
+                    .pick(spot, typed, enters, |offered| want.among(offered))
                     .await?;
                 return Ok(match picked {
                     Picked::Option(label) => Put::Held(Fill::Pick(vec![label])),

@@ -10,6 +10,7 @@ use tokio::sync::oneshot;
 use super::form::{FieldKey, SENDS, Sheet, Sight, Spot, parted};
 use super::refusal;
 use super::run::Settling;
+use super::unsent::{Unsent, refused};
 use super::words::Said;
 use crate::browser::{BrowserError, Driver, Node, PageError};
 use crate::clock::Deadline;
@@ -132,6 +133,8 @@ pub(super) struct Submit {
     pub before: Shown,
     /// Locked until the database says how the form settled.
     pub settling: Settling,
+    /// Why the app presses nothing, whatever the setting says since the run began.
+    pub unsent: Option<Unsent>,
 }
 
 /// How a click ended, or what the candidate did in its place.
@@ -478,7 +481,11 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
         }
     }
     let (id, now, is_clicked) = (run_id.clone(), ctx.clock.now(), button.is_some());
+    let unsent = form.unsent.clone();
     let pass = move |db: &_| {
+        if is_clicked && let Some(unsent) = unsent.or(refused(db)?) {
+            return Ok(Some(unsent));
+        }
         if apply::submitting(db, &id, now, is_clicked)? {
             return Ok(None);
         }
