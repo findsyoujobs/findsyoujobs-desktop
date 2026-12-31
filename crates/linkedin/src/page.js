@@ -76,6 +76,13 @@
       return /No (results|conversations|messages)/i.test(words(main()?.innerText)) ? false : null;
     },
 
+    staff: () => {
+      const link = main()?.querySelector('a[href*="currentCompany="]');
+      return link ? new URL(link.href).searchParams.get("currentCompany") : null;
+    },
+
+    ofCompany: () => (new URLSearchParams(location.search).has("currentCompany") ? true : null),
+
     inbox: () => (talks().length > 0 || /No (conversations|messages)/i.test(words(main()?.innerText)) ? true : null),
 
     cards: () =>

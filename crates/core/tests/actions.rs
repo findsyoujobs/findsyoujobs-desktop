@@ -385,6 +385,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             ("referrals.list", Cost::Free, Reversibility::Read, true),
             (
+                "referrals.resolve_company",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "referrals.start",
                 Cost::Application,
                 Reversibility::Irreversible,
@@ -643,6 +649,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "back_off": "safest",
             }),
             "referrals.discover" => json!({ "id": "application-1" }),
+            "referrals.resolve_company" => json!({ "id": "application-1", "handle": null }),
             "referrals.start" => json!({ "id": "new-job" }),
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
@@ -696,6 +703,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 Some(ErrorCode::PeopleOff)
             }
             "people.disconnect" => Some(ErrorCode::BrowserMissing),
+            "referrals.resolve_company" => Some(ErrorCode::UnknownApplication),
             "mail.folders" => Some(ErrorCode::NoMailbox),
             "mail.sign_in" => Some(ErrorCode::MailUnregistered),
             _ => None,

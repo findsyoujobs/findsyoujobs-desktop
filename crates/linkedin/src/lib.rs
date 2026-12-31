@@ -45,16 +45,9 @@ async fn answer(request: &Request, link: &mut Link) -> Result<Found, Fault> {
         }
         Ask::People {
             company,
-            role,
+            roles,
             page,
-        } => {
-            let search = people::Search {
-                company,
-                role,
-                page: *page,
-            };
-            people::at_company(link, &at("/search/results/people/"), &search).await
-        }
+        } => people::at_company(link, &request.origin, company, roles, *page).await,
         Ask::Invite { person, note } => {
             send::invite(link, &request.origin, person, note.as_deref()).await
         }

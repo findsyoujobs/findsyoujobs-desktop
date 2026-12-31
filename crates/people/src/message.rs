@@ -22,10 +22,12 @@ pub enum Ask {
     SignIn,
     /// The companies that a name could mean.
     Companies { name: String },
-    /// People whose cards name the company, from 1 page of the search.
+    /// People who work at a company now, from 1 page of the search: by the first role that finds somebody.
+    /// An empty role finds anybody there.
     People {
+        /// The handle of the company.
         company: String,
-        role: String,
+        roles: Vec<String>,
         page: u32,
     },
     /// 1 connection invite. With a note, the note goes with it.

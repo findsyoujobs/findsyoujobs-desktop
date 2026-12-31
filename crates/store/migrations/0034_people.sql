@@ -44,6 +44,14 @@ CREATE TABLE contacts (
 );
 CREATE INDEX ix_contacts_name ON contacts (name);
 
+CREATE TABLE people_employers (
+  key       TEXT PRIMARY KEY,
+  companies TEXT NOT NULL,
+  handle    TEXT,
+  picked_at INTEGER,
+  CHECK (handle IS NULL OR picked_at IS NOT NULL)
+) WITHOUT ROWID;
+
 CREATE TABLE referrals (
   application_id TEXT PRIMARY KEY REFERENCES applications (id) ON DELETE CASCADE,
   wanted_at      INTEGER NOT NULL,

@@ -17,8 +17,8 @@ use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::FakeLlm;
 use findsyoujobs_people::{
-    Act, Ask, Budget, Card, Fault, Found, FromModule, Line, Meter, ModuleEnd, Outcome as Ended,
-    Person, Request, Talk, ToModule, Why, Window,
+    Act, Ask, Budget, Card, Company, Fault, Found, FromModule, Line, Meter, ModuleEnd,
+    Outcome as Ended, Person, Request, Talk, ToModule, Why, Window,
 };
 use findsyoujobs_store::Store;
 use findsyoujobs_store::jobs::{self, ManualJob};
@@ -187,7 +187,12 @@ fn named(ask: &Ask) -> String {
         Ask::IsInvited { person }
         | Ask::Message { person, .. }
         | Ask::IsMessaged { person, .. } => person.handle.clone(),
-        Ask::People { role, page, .. } => format!("{role:?} page {page}"),
+        Ask::Companies { name } => name.clone(),
+        Ask::People {
+            company,
+            roles,
+            page,
+        } => format!("{company} {roles:?} page {page}"),
         Ask::Thread { name } => name.clone(),
         _ => String::new(),
     };
@@ -207,6 +212,17 @@ fn card(handle: &str, name: &str, headline: &str, degree: u8) -> Card {
     }
 }
 
+/// The companies that the site lists, each by its handle and its name.
+fn companies(listed: &[(&str, &str)]) -> Says {
+    let companies = listed.iter().map(|(handle, name)| Company {
+        handle: (*handle).to_owned(),
+        name: (*name).to_owned(),
+        about: format!("Hospitals, {handle}"),
+    });
+    let companies = companies.collect();
+    Says::Now(Ok(Found::Companies { companies }))
+}
+
 fn two_people() -> Says {
     Says::Now(Ok(Found::People {
         people: vec![
@@ -215,6 +231,10 @@ fn two_people() -> Says {
             card("omar-s", "Omar S.", "Engineering Manager", 2),
         ],
     }))
+}
+
+fn nobody() -> Says {
+    Says::Now(Ok(Found::People { people: Vec::new() }))
 }
 
 fn sent(meters: &'static [Meter]) -> Says {
@@ -324,8 +344,15 @@ impl App {
         Ok(json!(self.ctx.store.write(insert).await?))
     }
 
+    /// Starts the application for 1 job at an employer that the site lists once.
     async fn start(&self) -> Outcome<Value> {
-        let job = self.job("Backend Engineer").await?;
+        self.site
+            .on("companies", companies(&[("lumen", "Lumen Health")]));
+        self.start_for("Backend Engineer").await
+    }
+
+    async fn start_for(&self, title: &str) -> Outcome<Value> {
+        let job = self.job(title).await?;
         let started = self.call("referrals.start", json!({ "id": job })).await?;
         assert_eq!(started["card"]["stage"], "seeking_referral");
         Ok(started["card"]["id"].clone())
@@ -433,7 +460,8 @@ async fn j12_the_app_finds_people_asks_them_and_applies_when_1_says_yes() -> Out
     assert_eq!(
         app.site.asked()[1..],
         [
-            "people \"Backend Engineer\" page 1",
+            "companies Lumen Health",
+            "people lumen [\"Backend Engineer\", \"\"] page 1",
             "invite omar-s with a note",
             "invite rhea-n with a note"
         ]
@@ -803,8 +831,6 @@ async fn r12_3_with_no_account_or_no_wish_to_ask_no_referral_starts() -> Outcome
 #[tokio::test]
 async fn nobody_at_the_company_means_no_wait() -> Outcome {
     let app = App::connected().await?;
-    let nobody = || Says::Now(Ok(Found::People { people: Vec::new() }));
-    app.site.on("people", nobody());
     app.site.on("people", nobody());
     app.start().await?;
     app.until("referrals.list", |list| {
@@ -813,8 +839,150 @@ async fn nobody_at_the_company_means_no_wait() -> Outcome {
     .await?;
     assert_eq!(
         app.site.asked()[1..],
-        ["people \"Backend Engineer\" page 1", "people \"\" page 1"]
+        [
+            "companies Lumen Health",
+            "people lumen [\"Backend Engineer\", \"\"] page 1"
+        ]
     );
+    Ok(())
+}
+
+const THREE: &[(&str, &str)] = &[
+    ("lumen", "Lumen Health"),
+    ("lumen-labs", "Lumen Labs"),
+    ("lumen-health-gmbh", "Lumen Health GmbH"),
+    ("lumenhealth", "LUMEN HEALTH, Inc."),
+];
+
+/// The companies that the candidate can pick for a job.
+fn offered(job: &Value) -> Vec<&str> {
+    let companies = job["companies"].as_array().into_iter().flatten();
+    companies.filter_map(|one| one["handle"].as_str()).collect()
+}
+
+#[tokio::test]
+async fn j12_10_a_name_that_3_companies_have_asks_the_candidate_once_and_keeps_the_answer()
+-> Outcome {
+    let app = App::connected().await?;
+    app.site.on("companies", companies(THREE));
+    let first = app.start_for("Backend Engineer").await?;
+    let is_asked = |list: &Value| !offered(&list["jobs"][0]).is_empty();
+    let list = app.until("referrals.list", is_asked).await?;
+    let job = &list["jobs"][0];
+    assert_eq!(offered(job), ["lumen", "lumen-health-gmbh", "lumenhealth"]);
+    assert_eq!(job["is_searched"], false);
+    assert_eq!(
+        app.site.times("people"),
+        0,
+        "the app asked before the answer"
+    );
+
+    let second = app.start_for("Data Engineer").await?;
+    let list = app.call("referrals.list", json!({})).await?;
+    assert_eq!(offered(&list["jobs"][1]).len(), 3);
+    assert_eq!(app.site.times("companies"), 1, "the app looked twice");
+
+    for (id, handle, code) in [
+        (&first, json!("lumen-labs"), ErrorCode::InvalidInput),
+        (
+            &json!("nobody"),
+            json!("lumen"),
+            ErrorCode::UnknownApplication,
+        ),
+    ] {
+        let input = json!({ "id": id, "handle": handle });
+        assert_eq!(app.refused("referrals.resolve_company", input).await?, code);
+    }
+    app.site.on("people", two_people());
+    app.site.on("people", nobody());
+    let pick = json!({ "id": second, "handle": "lumenhealth" });
+    app.call("referrals.resolve_company", pick.clone()).await?;
+    app.until("referrals.list", |_| app.site.times("people") == 2)
+        .await?;
+    let asked = app.site.asked();
+    let mut searches: Vec<_> = asked
+        .iter()
+        .filter(|one| one.starts_with("people"))
+        .collect();
+    searches.sort();
+    assert_eq!(
+        searches,
+        [
+            "people lumenhealth [\"Backend Engineer\", \"\"] page 1",
+            "people lumenhealth [\"Data Engineer\", \"\"] page 1"
+        ]
+    );
+    assert_eq!(app.site.times("companies"), 1, "the app looked twice");
+    assert_eq!(
+        app.refused("referrals.resolve_company", pick).await?,
+        ErrorCode::InvalidInput,
+        "an answer that the app acted on changed"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_employer_that_is_none_of_the_companies_has_nobody_until_the_candidate_looks_again()
+-> Outcome {
+    let app = App::connected().await?;
+    app.site
+        .on("companies", companies(&[("lumen-labs", "Lumen Labs")]));
+    let id = app.start_for("Backend Engineer").await?;
+    let is_asked = |list: &Value| offered(&list["jobs"][0]) == ["lumen-labs"];
+    app.until("referrals.list", is_asked).await?;
+    let none = json!({ "id": id, "handle": null });
+    app.call("referrals.resolve_company", none).await?;
+    let list = app
+        .until("referrals.list", |list| {
+            list["jobs"][0]["stage"] == "queued"
+        })
+        .await?;
+    assert_eq!(list["jobs"][0]["is_searched"], true);
+    assert_eq!(offered(&list["jobs"][0]), Vec::<&str>::new());
+    assert_eq!(app.site.asked()[1..], ["companies Lumen Health"]);
+
+    app.site
+        .on("companies", companies(&[("lumen", "Lumen Health")]));
+    app.site.on("people", two_people());
+    app.call("referrals.discover", json!({ "id": id })).await?;
+    app.until("referrals.list", |list| {
+        list["jobs"][0]["people"].as_array().map(Vec::len) == Some(3)
+    })
+    .await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_employer_that_the_site_does_not_list_has_nobody() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("companies", companies(&[]));
+    app.start_for("Backend Engineer").await?;
+    app.until("referrals.list", |list| {
+        list["jobs"][0]["stage"] == "queued"
+    })
+    .await?;
+    assert_eq!(app.site.asked()[1..], ["companies Lumen Health"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_question_that_nobody_answers_holds_the_application_no_longer_than_its_wait() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("companies", companies(THREE));
+    app.start_for("Backend Engineer").await?;
+    app.until("referrals.list", |list| {
+        !offered(&list["jobs"][0]).is_empty()
+    })
+    .await?;
+    app.seam.run(DAY);
+    let list = app.call("referrals.list", json!({})).await?;
+    assert_eq!(list["jobs"][0]["stage"], "seeking_referral");
+    app.seam.run(DAY);
+    app.until("referrals.list", |list| {
+        list["jobs"][0]["stage"] == "queued"
+    })
+    .await?;
+    assert_eq!(app.site.times("companies"), 1);
     Ok(())
 }
 

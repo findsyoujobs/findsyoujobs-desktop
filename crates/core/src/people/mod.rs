@@ -1,6 +1,7 @@
 //! Asking people for a referral, on the site that a module knows
 //! (`coding-agent/specs/12-linkedin-plugin.md`). Outside its module the site has no name here.
 
+mod employer;
 mod limits;
 mod pitch;
 mod plan;
@@ -37,8 +38,8 @@ pub(crate) use pitch::{label, pitch};
 pub use plan::WaitEnd;
 use plan::{Desk, Due, Step};
 pub use referrals::{
-    AskInput, ContactInput, JobReferral, NotAsked, ReferralPerson, Referrals, SentAsk, Standing,
-    TheirReply, discover, list, never_ask, start, stop_ask,
+    AskInput, CompanyInput, ContactInput, JobReferral, NotAsked, ReferralPerson, Referrals,
+    SentAsk, Standing, TheirReply, discover, list, never_ask, resolve_company, start, stop_ask,
 };
 pub(crate) use runs::{check, find, read, send, sign_in};
 pub use site::{Module, built_in};
