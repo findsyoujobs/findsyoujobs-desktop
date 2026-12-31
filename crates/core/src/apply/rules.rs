@@ -789,8 +789,7 @@ impl Me {
         let text = match (self.full_name().filter(|_| is_whole), is_dated) {
             (Some(name), true) => format!("{name}, {day}"),
             (Some(name), false) => name,
-            (None, _) if field.required => return Some(Decision::NeedsName),
-            (None, _) => return Some(Decision::Leave),
+            (None, _) => return Some(Decision::NeedsName),
         };
         Some(Decision::Fill(Fill::Text(text), Source::Applicant))
     }
@@ -3100,13 +3099,16 @@ mod tests {
             half.facts.first_name = first.to_owned();
             half.facts.last_name = last.to_owned();
             for label in [CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
-                for (required, said) in [(true, "needs a name"), (false, "leaves it")] {
+                for required in [true, false] {
                     let line = to_sign(label, required);
                     let typed = told(&half, &line, &[], "Ada Lovelace, 24 December 2026");
                     for learned in [Vec::new(), vec![typed]] {
                         half.learned = learned;
                         let says = says(&half, &line, &[]);
-                        assert_eq!(says, said, "{first:?} {last:?} {label}");
+                        assert_eq!(
+                            says, "needs a name",
+                            "{first:?} {last:?} {required} {label}"
+                        );
                     }
                 }
             }
