@@ -58,14 +58,14 @@ fn r11_38_a_form_gets_no_without_a_record_and_yes_or_the_name_with_one() {
             "Which recruiter or agency referred you?",
             Control::Text,
             &[],
-            "writes No",
-            "writes No",
+            "writes N/A",
+            "writes N/A",
         ),
         (
             "Name and email of the employee who referred you",
             Control::Text,
             &[],
-            "writes No",
+            "writes N/A",
             "writes Mira K., mira@example.com",
         ),
         (

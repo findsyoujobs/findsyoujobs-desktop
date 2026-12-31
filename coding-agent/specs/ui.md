@@ -822,6 +822,7 @@ The foot box reads "Nothing is left to do here" (`good`). For a pending invite (
 - A job's stage is "Seeking referral" from the press on, as [section 8.4][s-apply-referral] says, so no job reads "Queued" while it waits. After the stage stands what its card on Applications says of the work, such as "Seeking referral · Writing the resume" and "Seeking referral · Applying…". `Ref` reads "Queued, tailoring the resume" and "Seeking referral, form running". 1 piece of work has the same words on both screens.
 - An invite note that took the last one reads "The last note for the month, 3 of 3. Every fact in it is on your resume." An invite that found none reads "No note. 3 of 3 for the month had gone out by Dec 8." The boards name December, but the limit counts the last 31 days. "3 of 3" also reads well for a limit of 1. The app calls the resume "My resume" and never "master resume".
 - A bare invite reads "The ask goes out as a message once Jonas B. accepts, with no 200-character limit." The board says "the moment Jonas accepts", but the app reads who accepted every 6 hours. The app writes whole names, because it can't tell the first name of "G Arun Kumar".
+- The chip of a person reads the same on their row and in their ask. For Jonas B., `Ref` says "No reply yet" and `RefAskPending` says "Invite sent". The app says "Invite sent" while the application waits, and "No reply yet" once the wait has ended.
 - The history of an ask has 1 line for each thing that happened. The line of an invite also names when the app read it back, so the card above it does not repeat that. What the app does next stands on the person's row, so the history has no "No accept in 7 days".
 - "Withdraw opens LinkedIn's own Sent page in your browser", because the button opens the candidate's default browser.
 - While the screen loads, it shows no account strip. The account comes in the same answer as the people.
@@ -1300,6 +1301,8 @@ A card under the tables reads "7 more facts no form has asked for yet. Your citi
 
 **States.** Empty reads "No form has asked you anything yet" with "Open Applications". A failed save (`FactsError`) reads "That answer did not save: Macintosh HD has 0 bytes free" and "What you typed is still in the box below. Free some space and press Save again.", with "Save again", "Reveal the disk in Finder" and the code `disk_full · Macintosh HD · 0 bytes free · 11:18`.
 
+**Built today, what forms asked.** The section "What forms asked you" lists each question in the form's own words, and an application shows those of its own form. A question that takes any text has a text box and "Save". A question that takes 1 option has a list, and a pick saves at once. A question that takes several options has a check box for each, and "Save" keeps every ticked one ([R11.36][R11.36]). It waits for "Save", because 1 tick may be half of the answer.
+
 ### 4.14 The 2 add modals
 
 Both are 620 px dialogs (radius 18) with "Cancel" and a primary button. Boards: `AppAddJob`, `AppAddJobError`, `AppAddApp`, `AppAddAppDark`, `AppAddAppError`.
@@ -1593,6 +1596,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.1]: 11-applier.md#r11-1
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
+[R11.36]: 11-applier.md#r11-36
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1
 [s12-differs]: 12-linkedin-plugin.md#56-the-ui

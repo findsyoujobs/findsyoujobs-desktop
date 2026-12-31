@@ -174,7 +174,7 @@ The effective limits are computed by the crate from the candidate's choices on e
 
 1. The person whom the candidate entered, if the box "They said I may use their name" is ticked.
 2. The first person whom the app asked for this job and who said yes. A later "no" of the same person takes the yes back.
-3. Nobody. The form gets "No".
+3. Nobody. The form gets "No". A text field that asks for the name of that person gets "N/A" if the form requires it, and stays empty if not.
 
 If the form wants a detail that the record lacks, such as the referrer's phone number, the app leaves an optional field empty. A model answers a required one from the same record. The app never asks the candidate, because it would keep the answer and give it to the forms of other jobs. "How did you hear about us?" is another question, and its answer stays as it was.
 

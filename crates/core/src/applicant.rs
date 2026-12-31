@@ -128,6 +128,7 @@ pub struct FormQuestion {
     pub kind: Kind,
     /// The answers the form offers, or empty when it takes any of its kind.
     pub options: Vec<String>,
+    /// With 1 option on each line when it takes several.
     pub answer: Option<String>,
     /// The employers whose waiting form the app sends by itself when the user saves an answer here.
     pub sends: Vec<String>,
@@ -148,6 +149,7 @@ pub struct Answered {
 #[serde(deny_unknown_fields)]
 pub struct AnswerQuestion {
     pub key: String,
+    /// With 1 option on each line when the question takes several.
     pub answer: String,
 }
 
