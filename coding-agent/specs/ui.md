@@ -780,7 +780,7 @@ With no invite notes left (`RefQuota`), an info line reads "No invite notes left
 
 **The company question,** which no board draws ([R12.13][R12.13]). If LinkedIn lists 2 or more companies that an employer can be, a card takes the place of "+ Find 10 more people". It reads "Which company is Kelpie Pay on LinkedIn?" and "The app looks for people only at the company you pick. It keeps your answer for every job at Kelpie Pay." Under them stand 1 button per company with its trade and its city, and "None of these". The header and the sidebar count an open question with the replies that wait on the candidate, 1 time per employer.
 
-**The wait popover** (`RefWait`). "The 2-day wait", "The resume and the cover letter are written during the wait. A reply ends it early, as Arun M.'s did at 9:50." and "Apply now sends the application at once. Nothing sent can be taken back.", with the tooltip "The form goes to the employer". The buttons are "Apply now", "Keep waiting", and the link "Change the wait in Settings, Referrals".
+**The wait popover** (`RefWait`). "The 2-day wait", "The resume and the cover letter are written during the wait. A reply ends it early, as Arun M.'s did at 9:50." and "Apply now sends the application at once. Nothing sent can be taken back.", with the tooltip "The form goes to the employer". The buttons are "Apply now", "Change the wait in Settings, Referrals" and "Keep waiting", in this order.
 
 | Ask chip | Colours |
 |---|---|
@@ -818,7 +818,11 @@ The foot box reads "Nothing is left to do here" (`good`). For a pending invite (
 - "Years there" reads "Not known". LinkedIn shows the years only on a person's own page, and the app opens no page to look at a person.
 - Each time is a clock time, such as "replies read 10:09 AM", in place of "2 hours ago". It stays true while the screen stands open.
 - The meter "Invite notes" names the day the next note is free in place of "resets Jan 1". The limit counts the last 31 days.
-- The wait popover names only the resume, because the app writes no cover letter yet.
+- The wait popover names only the resume, because the app writes no cover letter yet. Its title and `RefOff` name the wait that the candidate chose: "The 24-hour wait", "The 3-day wait", or "No wait".
+- A job's stage is "Seeking referral" from the press on, as [section 8.4][s-apply-referral] says, so no job reads "Queued" while it waits. After the stage stands what its card on Applications says of the work, such as "Seeking referral · Writing the resume" and "Seeking referral · Applying…". `Ref` reads "Queued, tailoring the resume" and "Seeking referral, form running". 1 piece of work has the same words on both screens.
+- An invite note that took the last one reads "The last note for the month, 3 of 3. Every fact in it is on your resume." An invite that found none reads "No note. 3 of 3 for the month had gone out by Dec 8." The boards name December, but the limit counts the last 31 days. "3 of 3" also reads well for a limit of 1. The app calls the resume "My resume" and never "master resume".
+- A bare invite reads "The ask goes out as a message once Jonas B. accepts, with no 200-character limit." The board says "the moment Jonas accepts", but the app reads who accepted every 6 hours. The app writes whole names, because it can't tell the first name of "G Arun Kumar".
+- The card of a message after the accept is named "More detail, after they accepted". The app knows nobody's pronouns.
 - "Where these limits come from" opens Settings, Referrals.
 - "Read replies" is off while the account is signed out, paused or waits for a check.
 - The banner stands on every screen. On Referrals it has no "Show details", because "Show details" opens Referrals.
@@ -1625,6 +1629,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [s-a11y]: #7-accessibility-and-language
 [s-flow-scan]: #82-a-scan-fills-discover
 [s-flow-now]: #83-apply-now
+[s-apply-referral]: #84-apply-with-referral
 [s-flow-question]: #85-a-question-for-the-candidate
 [s-flow-watch]: #86-watch-and-take-control
 [s-flow-ask]: #87-a-referral-ask
