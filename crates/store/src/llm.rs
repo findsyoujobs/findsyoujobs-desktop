@@ -48,6 +48,17 @@ const FORGET_ANSWERS: &str = "UPDATE llm_calls SET request_hash = NULL, answer =
         AND operation_id IN (SELECT id FROM operations WHERE finished_at IS NOT NULL)";
 const CALL_OF: &str = "SELECT model, cost_usd, cost_source FROM llm_calls WHERE operation_id = ?1
     ORDER BY created_at DESC, id DESC LIMIT 1";
+/// The calls of the run of operation `?1` and the next one, at the price `?4`, and then the price of its press.
+/// With no price, each paid call counts as 1. A call that the app ended because the plan was used up does not count.
+const SPENT_WITH: &str = "WITH run AS (
+        SELECT id, input ->> '$.price.each_usd' AS each_usd FROM operations
+        WHERE batch_id = (SELECT batch_id FROM operations WHERE id = ?1)
+            AND input ->> '$.price.provider' = ?2 AND input ->> '$.price.model' = ?3)
+    SELECT ifnull(?4, 1) + total(iif(?4 IS NULL, ifnull(cost_usd > 0, 1), ifnull(cost_usd, max(each_usd, ?4)))),
+        (SELECT total(iif(?4 IS NULL, 1, each_usd)) FROM run)
+    FROM run JOIN llm_calls ON operation_id = run.id AND error_code IS NOT 'extra_usage_off'";
+const DEAREST_SCORE: &str = "SELECT ifnull(max(cost_usd), 0) FROM llm_calls
+    WHERE provider = ?1 AND model = ?2 AND kind IN ('score', 'llm_test')";
 const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'";
 
 pub(crate) const STATEMENTS: &[&str] = &[
@@ -72,6 +83,8 @@ pub(crate) const STATEMENTS: &[&str] = &[
     ANSWER_TO,
     FORGET_ANSWERS,
     CALL_OF,
+    SPENT_WITH,
+    DEAREST_SCORE,
     UNSETTLED,
 ];
 
@@ -327,6 +340,23 @@ pub fn call_of(db: &Connection, operation_id: &str) -> Result<Option<CallOf>, St
         })
     });
     Ok(row.optional()?)
+}
+
+/// What the run of a call would cost after it, and the price that the press named. `next_usd` is the price of the
+/// call, or `None` when no price list has its model. Both numbers then count calls.
+pub fn spent_with(
+    db: &Connection,
+    operation_id: &str,
+    call: &Sent,
+    next_usd: Option<f64>,
+) -> Result<(f64, f64), StoreError> {
+    let input = (operation_id, &call.provider, &call.model, next_usd);
+    Ok(db.query_row(SPENT_WITH, input, |row| Ok((row.get(0)?, row.get(1)?)))?)
+}
+
+/// The most that a score, or a test, which is shorter, cost on this model so far.
+pub fn dearest_score(db: &Connection, provider: &str, model: &str) -> Result<f64, StoreError> {
+    Ok(db.query_row(DEAREST_SCORE, (provider, model), |row| row.get(0))?)
 }
 
 /// Ends each call that is still `sent` with the end that `end_of` gives for its provider.

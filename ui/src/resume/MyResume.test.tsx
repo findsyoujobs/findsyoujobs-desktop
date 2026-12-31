@@ -406,6 +406,20 @@ test("a resume's text stays text: no HTML runs, and a link opens only for http, 
   expect(within(page).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["https://asha.example", "mailto:asha@example.com"]);
 });
 
+test("ui.md section 3.2: the page draws the name in capitals, a job in bold like a job in a heading, and each at the font's own line height", async () => {
+  const both = "# Asha Raman\n\n**Languages:** Hindi\n\n## Experience\n\n### Backend Engineer, Corvid Labs\n\n**Data Engineer, Lumen Health**\nBerlin";
+  await launch(fakeCore({ resume: { ...kept, markdown: both, warnings: [] } }));
+  const article = await screen.findByRole("article", { name: "My resume" });
+  expect(article.classList).toContain("[&_h2]:uppercase");
+  const page = within(article);
+  const type = (level: number): string[][] => page.getAllByRole("heading", { level }).map(({ textContent, className }) => [textContent, className]);
+  const job = "mt-1.5 text-14.5 leading-normal font-bold";
+  expect(type(2)).toEqual([["Asha Raman", "text-23 leading-normal font-extrabold tracking-name"]]);
+  expect(type(3)).toEqual([["Experience", expect.stringMatching(/ text-12 leading-normal font-extrabold tracking-paper .*uppercase$/)]]);
+  expect(type(4)).toEqual([["Backend Engineer, Corvid Labs", job], ["Data Engineer, Lumen Health", job]]);
+  expect(page.getByText("Languages:").tagName).toBe("STRONG");
+});
+
 test("the page draws lists, a table, a quote and bold words from the markdown", async () => {
   const rich = "1. First\n2. Second\n\n- **Go**\n  and Rust\n\n> Quoted\n\n| Year | Degree |\n|---|---|\n| 2019 | B.E. |\n\n---\n\nC\\# and `sql`";
   await launch(fakeCore({ resume: { ...kept, markdown: rich, warnings: [] } }));

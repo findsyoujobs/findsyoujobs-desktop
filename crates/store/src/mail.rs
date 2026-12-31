@@ -25,12 +25,13 @@ const TURN_ON: &str =
     "UPDATE settings SET mail_is_on = 1, mail_agreed_at = ?1 WHERE mail_is_on = 0";
 const TURN_OFF: &str = "UPDATE settings SET mail_is_on = 0";
 const USE_MODEL: &str = "UPDATE settings SET mail_uses_model = ?1";
-const ACCOUNT: &str = "SELECT address, host, port, is_picked, only_folder, connected_at, asked_at,
-    read_at, error_code FROM mail_account";
-const CONNECT: &str = "INSERT INTO mail_account (id, address, host, port, connected_at)
-    VALUES (1, ?1, ?2, ?3, ?4)
-    ON CONFLICT (id) DO UPDATE SET port = ?3, connected_at = ?4, asked_at = NULL, error_code = NULL";
-const IS_SAME: &str = "SELECT EXISTS (SELECT 1 FROM mail_account WHERE address = ?1 AND host = ?2)";
+const ACCOUNT: &str = "SELECT provider, address, host, port, is_picked, only_folder, connected_at,
+    asked_at, read_at, error_code FROM mail_account";
+const CONNECT: &str = "INSERT INTO mail_account (id, provider, address, host, port, connected_at)
+    VALUES (1, ?1, ?2, ?3, ?4, ?5)
+    ON CONFLICT (id) DO UPDATE SET port = ?4, connected_at = ?5, asked_at = NULL, error_code = NULL";
+const IS_SAME: &str = "SELECT EXISTS (SELECT 1 FROM mail_account
+    WHERE provider = ?1 AND address = ?2 AND host IS ?3)";
 const PICK: &str = "UPDATE mail_account SET is_picked = 1, only_folder = ?1, asked_at = NULL";
 const ASK: &str = "UPDATE mail_account SET asked_at = ?1";
 const CHECKED: &str = "UPDATE mail_account SET error_code = ?2,
@@ -204,6 +205,7 @@ macro_rules! word {
 }
 
 word!(Kind);
+word!(Provider);
 word!(Rule);
 word!(SortedBy);
 
@@ -241,12 +243,27 @@ pub fn use_model(db: &Connection, uses_model: bool) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// The 1 mailbox of the app. Its password is in the keychain.
+/// Who keeps a mailbox.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "MailProvider")
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Provider {
+    Google,
+    /// Any other one, over IMAP.
+    Imap,
+}
+
+/// The 1 mailbox of the app. Its password or its token is in the keychain.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Account {
+    pub provider: Provider,
     pub address: String,
-    pub host: String,
-    pub port: u16,
+    /// The IMAP server, and its port.
+    pub server: Option<(String, u16)>,
     /// What the app may read, or null until the candidate picks it. The app reads nothing before.
     pub reads: Option<Reads>,
     pub connected_at: i64,
@@ -267,17 +284,19 @@ pub enum Reads {
 
 pub fn account(db: &Connection) -> Result<Option<Account>, StoreError> {
     let account = db.query_row(ACCOUNT, [], |row| {
-        let folder: Option<String> = row.get(4)?;
-        let is_picked: bool = row.get(3)?;
+        let host: Option<String> = row.get(2)?;
+        let port: Option<u16> = row.get(3)?;
+        let is_picked: bool = row.get(4)?;
+        let folder: Option<String> = row.get(5)?;
         Ok(Account {
-            address: row.get(0)?,
-            host: row.get(1)?,
-            port: row.get(2)?,
+            provider: row.get(0)?,
+            address: row.get(1)?,
+            server: host.zip(port),
             reads: is_picked.then(|| folder.map_or(Reads::All, Reads::Folder)),
-            connected_at: row.get(5)?,
-            asked_at: row.get(6)?,
-            read_at: row.get(7)?,
-            error_code: row.get(8)?,
+            connected_at: row.get(6)?,
+            asked_at: row.get(7)?,
+            read_at: row.get(8)?,
+            error_code: row.get(9)?,
         })
     });
     Ok(account.optional()?)
@@ -305,15 +324,18 @@ pub fn is_current(db: &Connection, account: &Account) -> Result<bool, StoreError
 /// Keeps a mailbox the app signed in to. The mail of another mailbox goes.
 pub fn connect(
     db: &Connection,
+    provider: Provider,
     address: &str,
-    host: &str,
-    port: u16,
+    server: Option<&(String, u16)>,
     now: i64,
 ) -> Result<(), StoreError> {
-    if !db.query_row(IS_SAME, (address, host), |row| row.get::<_, bool>(0))? {
+    let provider = provider.to_string();
+    let (host, port) = server.map(|(host, port)| (host, port)).unzip();
+    let is_same = db.query_row(IS_SAME, (&provider, address, host), |row| row.get(0));
+    if !is_same? {
         disconnect(db)?;
     }
-    db.execute(CONNECT, (address, host, port, now))?;
+    db.execute(CONNECT, (&provider, address, host, port, now))?;
     Ok(())
 }
 
@@ -366,6 +388,11 @@ pub fn next_purge(db: &Connection) -> Result<Option<DueAt>, StoreError> {
 /// When a run that waits for a code looks again.
 pub fn next_look(now: i64) -> DueAt {
     DueAt::after(now, LOOK_EVERY)
+}
+
+/// When a check goes on that a provider told to rest.
+pub fn next_part(now: i64, rest: Duration) -> DueAt {
+    DueAt::after(now, rest)
 }
 
 /// How far the app read a folder, in the words of its provider.

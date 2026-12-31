@@ -1,5 +1,6 @@
 #![cfg(unix)]
 
+mod cast;
 #[path = "../chrome/mod.rs"]
 mod chrome;
 #[path = "../crash_handler/mod.rs"]

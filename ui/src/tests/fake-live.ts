@@ -1,0 +1,96 @@
+import { vi } from "vitest";
+import type { Input } from "../api/client";
+import type { LivePage } from "../api/types";
+
+type Channel = { onmessage: (message: ArrayBuffer) => void };
+
+/** The live pages of a fake core, and the channel their pictures come through. */
+export function fakeLive() {
+  let pages: LivePage[] = [];
+  let shown: Input<"browser.show"> | undefined;
+  let channel: Channel | undefined;
+
+  return {
+    shown: () => shown,
+    hold(...open: LivePage[]): void {
+      pages = open;
+    },
+    connect(to: Channel): void {
+      if (channel !== undefined) throw new Error("the window asked for the pictures twice");
+      channel = to;
+    },
+    /** Sends 1 picture as the core does. `jpeg` stands for its bytes. */
+    send(page: number, jpeg: string): void {
+      const bytes = new TextEncoder().encode(jpeg);
+      const message = new Uint8Array(4 + bytes.length);
+      new DataView(message.buffer).setUint32(0, page);
+      message.set(bytes, 4);
+      channel?.onmessage(message.buffer);
+    },
+    run(name: string, input: unknown): unknown {
+      switch (name) {
+        case "browser.pages":
+          return { pages };
+        case "browser.show":
+          shown = input as Input<"browser.show">;
+          return {};
+        case "browser.hide":
+          shown = undefined;
+          return {};
+        default:
+          return undefined;
+      }
+    },
+  };
+}
+
+/** Gives jsdom a screen: room for the live page, and pictures that the canvas draws. */
+export function fakeScreen(first: { width: number; height: number }) {
+  const observers = new Map<Element, ResizeObserver>();
+  const drawn: string[] = [];
+  let hidden = false;
+
+  class FakeObserver implements ResizeObserver {
+    constructor(private readonly told: ResizeObserverCallback) {}
+
+    tell(element: Element, room: { width: number; height: number }): void {
+      this.told([{ target: element, contentRect: room } as ResizeObserverEntry], this);
+    }
+
+    observe(element: Element): void {
+      observers.set(element, this);
+      this.tell(element, first);
+    }
+
+    unobserve(element: Element): void {
+      observers.delete(element);
+    }
+
+    disconnect(): void {
+      for (const [element, observer] of observers) {
+        if (observer === this) observers.delete(element);
+      }
+    }
+  }
+
+  vi.stubGlobal("ResizeObserver", FakeObserver);
+  vi.stubGlobal("devicePixelRatio", 2);
+  vi.stubGlobal("createImageBitmap", async (jpeg: Blob) => {
+    const words = await jpeg.text();
+    if (words === "broken") throw new Error("the picture is broken");
+    return { words, width: 756, height: 469, close: () => undefined };
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ({ drawImage: ({ words }: { words: string }) => drawn.push(words) })) as never);
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => (hidden ? "hidden" : "visible"));
+
+  return {
+    drawn,
+    resize(room: { width: number; height: number }): void {
+      for (const [element, observer] of observers) (observer as FakeObserver).tell(element, room);
+    },
+    hide(now: boolean): void {
+      hidden = now;
+      document.dispatchEvent(new Event("visibilitychange"));
+    },
+  };
+}

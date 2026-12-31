@@ -193,11 +193,7 @@ async fn a_search_reads_no_posting_and_finds_its_words_in_the_2_text_indexes()
         })
         .await?;
     assert_eq!(description.len(), 1);
-    assert_eq!(
-        searches.len(),
-        3,
-        "the counts, the page and the jobs to score"
-    );
+    assert_eq!(searches.len(), 2, "the counts and the page");
     for (read, scans) in searches {
         assert!(
             read.is_disjoint(&description),

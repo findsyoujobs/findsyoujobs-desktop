@@ -232,8 +232,10 @@
       "cost": "Cada vaga é 1 chamada ao seu modelo de IA.",
       "going": "Avaliando, {{done}} de {{total}} vagas",
       "stop": "Parar",
-      "stopped": "A avaliação parou",
-      "kept": "As notas que você já tem ficam.",
+      "tally": "Avaliadas: {{scored}}. Restantes: {{left}}.",
+      "resumed": "O app fechou durante esta avaliação. Ele continua só com as vagas que você pediu.",
+      "gave_up": "Vagas sem pontuação após 3 tentativas: {{number}}. Abra uma vaga para tentar de novo, com outro modelo de IA se quiser.",
+      "sort_again": "Ordenar a lista de novo",
       "no_resume": "Para avaliar vagas, o app precisa do seu currículo.",
       "add_resume": "Abrir Meu currículo",
       "no_model": "Para avaliar vagas, o app precisa de um modelo de IA.",
@@ -628,6 +630,10 @@
       "free": "Cada chamada é grátis.",
       "unknown": "Com um plano, uma chamada só custa a mais se o plano estiver esgotado. Se você paga por chamada, ela provavelmente custa menos de {{cost}}."
     },
+    "all_cost": {
+      "per_call": "O app pode repetir uma chamada que falhou. A partir de {{total}} no total, não inicia mais nenhuma. Uma chamada em andamento pode terminar acima disso.",
+      "over": "Isso pode passar do seu limite de gastos de {{limit}}. Chamadas que o limite deixa passar a este preço: {{number}} de {{total}}."
+    },
     "open_keys": "Abrir as chaves de {{name}}",
     "refused": "{{name}} recusou esta chave.",
     "works": "A chave funciona.",
@@ -747,6 +753,8 @@
     "unknown_reply": "O provedor de IA enviou uma resposta que o app não conhece.",
     "cancelled": "Isto foi cancelado.",
     "no_model": "Nenhum modelo de IA está conectado.",
+    "provider_changed": "O trabalho passou para outro provedor ou modelo de IA, que pode custar mais ou menos, então o app o parou.",
+    "price_reached": "A próxima chamada poderia custar mais do que o preço que você aceitou, então o app parou.",
     "no_resume": "O app ainda não tem o seu currículo.",
     "address_invalid": "O app não pode usar este endereço. Ele deve começar com http:// ou https:// e não conter senha.",
     "key_invalid": "Esta chave tem um espaço ou um caractere que nenhuma chave tem. Copie-a de novo.",
@@ -798,6 +806,7 @@
     "browser_missing": "O Google Chrome não está neste computador. O app precisa dele para criar um PDF.",
     "browser_failed": "O Google Chrome não conseguiu criar o PDF.",
     "browser_timed_out": "O Google Chrome demorou demais para criar o PDF.",
+    "page_closed": "O app terminou com esta página e a fechou.",
     "file_not_written": "O app não conseguiu gravar o arquivo na sua pasta Downloads.",
     "paused": "O provedor de IA continuou falhando, então o app pausou as chamadas.",
     "unknown_question": "O app não tem mais esta pergunta.",
@@ -819,6 +828,8 @@
     "mail_off": "A leitura de e-mails está desativada. Ative em Configurações, em Caixa de e-mail.",
     "no_mailbox": "Nenhuma caixa de e-mail está pronta. Conecte uma e escolha o que o app pode ler.",
     "mail_refused": "O servidor de e-mail recusou o endereço ou a senha de app.",
+    "mail_denied": "Você não permitiu que o app lesse seus e-mails, então nenhuma caixa de e-mail está conectada.",
+    "mail_unregistered": "Esta versão do app ainda não consegue entrar com este provedor. Escolha outra forma de conectar uma caixa de e-mail.",
     "mail_unreachable": "O app não conseguiu acessar o servidor de e-mail. Verifique o nome dele, a porta e sua rede.",
     "mail_unreadable": "O app não conseguiu ler o que o servidor de e-mail enviou.",
     "mail_timeout": "Nenhum e-mail com código ou link chegou a tempo.",
@@ -1086,6 +1097,11 @@
       "send": "Enviar para {{company}}"
     },
     "calls": "O app pode chamar o seu modelo de IA para algumas respostas."
+  },
+  "live": {
+    "open": "Abrir a visão ao vivo",
+    "page": "A página em que o app trabalha",
+    "failed": "A página não apareceu"
   },
   "mailbox": {
     "line": "O único endereço que toda a sua busca de emprego usa.",

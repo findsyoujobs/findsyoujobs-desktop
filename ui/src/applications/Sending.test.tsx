@@ -4,7 +4,8 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Application, type ApplicationCard, type ApplicationForm, eventChannel, type Event, type FormQuestion, type FormRun } from "../api/types";
+import type { EventOf } from "../api/client";
+import { type Application, type ApplicationCard, type ApplicationForm, eventChannel, type FormQuestion, type FormRun } from "../api/types";
 import { violations } from "../tests/axe";
 import { formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -57,8 +58,8 @@ function sent(core: FakeCore, action: string): unknown[] {
   return core.sent.filter(({ name }) => name === action).map(({ input }) => input);
 }
 
-function heard(more: Partial<Event>): Promise<void> {
-  const event: Event = { type: "operation.changed", id: "op-1", kind: "apply", state: "running", progress: null, progress_note: null, error_code: null, ...more };
+function heard(more: Partial<EventOf<"operation.changed">>): Promise<void> {
+  const event: EventOf<"operation.changed"> = { type: "operation.changed", id: "op-1", kind: "apply", state: "running", progress: null, progress_note: null, error_code: null, ...more };
   return emit(eventChannel, event);
 }
 

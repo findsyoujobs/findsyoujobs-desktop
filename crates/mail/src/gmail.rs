@@ -322,13 +322,13 @@ impl Mailbox {
     }
 
     async fn headers(&self, ids: Vec<String>) -> Result<Vec<Listed>, Failure> {
-        let every = stream::iter(ids.iter().map(|id| self.header(id)));
+        let every = stream::iter(ids.into_iter().map(|id| self.header(id)));
         let every: Vec<_> = every.buffered(SIDE_BY_SIDE).try_collect().await?;
         Ok(every.into_iter().flatten().collect())
     }
 
     /// The headers of 1 mail, or `None` when it is gone.
-    async fn header(&self, id: &str) -> Result<Option<Listed>, Failure> {
+    async fn header(&self, id: String) -> Result<Option<Listed>, Failure> {
         let query = [
             ("format", "metadata"),
             ("metadataHeaders", "From"),

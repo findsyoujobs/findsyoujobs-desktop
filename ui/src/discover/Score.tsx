@@ -6,9 +6,9 @@ import type { Ready } from "../shell";
 import { count } from "./words";
 
 const tones = {
-  great: { ring: "var(--good)", badge: "bg-goodSoft text-goodInk" },
-  good: { ring: "var(--active)", badge: "bg-warnSoft text-warnInk" },
-  weak: { ring: "var(--bad)", badge: "bg-badSoft text-bad" },
+  great: { ring: "var(--good)", badge: "bg-goodSoft text-goodInk", label: "text-goodInk" },
+  good: { ring: "var(--active)", badge: "bg-warnSoft text-warnInk", label: "text-warnInk" },
+  weak: { ring: "var(--bad)", badge: "bg-badSoft text-bad", label: "text-bad" },
 } as const;
 
 function toneOf(score: number): keyof typeof tones {
@@ -20,7 +20,12 @@ function scoreWords(t: Translate, language: string, score: number): string {
   return t("discover.score.badge", { score: count(language, score), label: t(`discover.score.${toneOf(score)}`) });
 }
 
-const box = "grid h-7 min-w-[38px] shrink-0 place-items-center self-center rounded-lg px-1.5 text-[14px] font-bold";
+/** The tone of a score's badge. */
+export function badgeTone(score: number): string {
+  return tones[toneOf(score)].badge;
+}
+
+const box = "grid h-7 min-w-[38px] shrink-0 place-items-center self-center rounded-lg px-1.5 text-14 font-bold";
 
 /** The score at the end of a row. A dashed line around it says that the posting or the resume changed after it. */
 export function Badge({ shell: { t, settings }, job }: { shell: Ready; job: JobRow }) {
@@ -44,7 +49,7 @@ export function Badge({ shell: { t, settings }, job }: { shell: Ready; job: JobR
       role="img"
       aria-label={name}
       title={name}
-      className={`${box} ${tones[toneOf(job.score)].badge} ${job.is_score_old ? "outline outline-1 outline-current outline-dashed" : ""}`}
+      className={`${box} ${badgeTone(job.score)} ${job.is_score_old ? "outline outline-1 outline-current outline-dashed" : ""}`}
     >
       {count(language, job.score)}
     </span>
@@ -59,9 +64,9 @@ export function Ring({ shell: { t, settings }, score }: { shell: Ready; score: n
   return (
     <div role="img" aria-label={words} title={words} className="flex shrink-0 flex-col items-center gap-1.5">
       <span style={drawn} className="grid size-[72px] place-items-center rounded-full">
-        <span className="grid size-[58px] place-items-center rounded-full bg-bg text-[22px] font-extrabold">{count(language, score)}</span>
+        <span className="grid size-[58px] place-items-center rounded-full bg-bg text-22 font-extrabold">{count(language, score)}</span>
       </span>
-      <span className="text-[12px] font-bold">{t(`discover.score.${tone}`)}</span>
+      <span className={`text-12 font-bold ${tones[tone].label}`}>{t(`discover.score.${tone}`)}</span>
     </div>
   );
 }

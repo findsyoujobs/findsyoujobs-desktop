@@ -9,6 +9,7 @@ import { Switch } from "../Switch";
 import { joined } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Card, Group, Row } from "./Card";
+import { foot, rowLine, rowName } from "./controls";
 import { readCost } from "./cost";
 import { type Kept, listsWithoutKey, type ModelsStore } from "./models";
 import { Opened } from "./Opened";
@@ -27,7 +28,7 @@ function Menu({ name, value, disabled, pick, children }: MenuProps) {
         value={value}
         disabled={disabled}
         onChange={(event) => pick(event.target.value)}
-        className="h-[34px] w-full appearance-none truncate rounded-[9px] bg-fill ps-3 pe-8 text-[13px] font-semibold disabled:opacity-60"
+        className="h-[34px] w-full appearance-none truncate rounded-[9px] bg-fill ps-3 pe-8 text-13 font-semibold disabled:opacity-60"
       >
         {children}
       </select>
@@ -51,8 +52,8 @@ function RouteRow({ shell, store, route, kept }: Props & { route: Route; kept: K
   return (
     <li className="flex flex-wrap items-center gap-[11px] border-t border-line px-[15px] py-3 first:border-t-0">
       <div className="min-w-0 flex-[1_1_160px]">
-        <p className="text-[14.5px] font-semibold">{work}</p>
-        {reads && <p className="text-[12.5px] leading-[1.45] text-mute">{joined(t("models.work_reads"), readCost(shell, kept.providers.find((known) => known.provider === provider)))}</p>}
+        <p className={rowName}>{work}</p>
+        {reads && <p className={rowLine}>{joined(t("models.work_reads"), readCost(shell, kept.providers.find((known) => known.provider === provider)))}</p>}
       </div>
       <Menu
         name={t("models.provider_of", { work })}
@@ -104,7 +105,7 @@ function Unlisted({ shell: { t }, store, kept }: Props & { kept: Kept }) {
 function WaitForTest({ shell: { t }, kept }: { shell: Ready; kept: Kept }) {
   const waiting = kept.providers.filter((known) => known.connection !== null && !listsWithoutKey(known) && kept.lists[known.provider] === undefined);
   return waiting.map(({ provider }) => (
-    <p key={provider} className="text-[12.5px] text-mute">
+    <p key={provider} className={foot}>
       {t("models.after_test", { name: t(`models.name.${provider}`) })}
     </p>
   ));

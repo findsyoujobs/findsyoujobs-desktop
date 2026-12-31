@@ -144,7 +144,7 @@ test("a step that opens takes the focus to its title, which does not scroll", as
   await press(user, "Start without AI");
   const title = await heading("Your resume");
   expect(document.activeElement).toBe(title);
-  expect(title.closest(".overflow-y-auto")).toBeNull();
+  expect(title.closest(".scroll-pane")).toBeNull();
 });
 
 test("Change on the first row at step 3 opens step 1, and Save there comes back to step 3", async () => {
@@ -527,6 +527,8 @@ test("a file that takes the place of the first is the only one saved", async () 
   await screen.findByLabelText("Choose a file");
   await pick(user, "Choose a file", "# First", "first.md");
   await screen.findByRole("article", { name: "first.md" });
+  const { classList } = screen.getByText("Replace file");
+  expect(["bg-fill", "text-13", "font-semibold", "text-ink2"].filter((style) => !classList.contains(style)), "the type of the OnbResume board").toEqual([]);
   await pick(user, "Replace file", "# Second", "second.md");
   await screen.findByRole("article", { name: "second.md" });
   await press(user, "Continue");
@@ -866,7 +868,7 @@ test("when the kept resume does not open, the step offers no upload over it, and
 test("the button of the last step stays in sight below the titles and the filters", async () => {
   await launch(fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } }));
   await screen.findByText("Job types");
-  expect(foot("Continue").previousElementSibling?.className).toContain("overflow-y-auto");
+  expect(foot("Continue").previousElementSibling?.className).toContain("scroll-pane");
   expect(foot("Continue").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
 });
 
