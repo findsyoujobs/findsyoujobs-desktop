@@ -34,6 +34,8 @@ type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 const NOW: i64 = 1_798_102_800_000;
 const POSTING: &str = "/inmobi/jobs/8410783";
+/// Where the server of a recording gives no answer.
+const NEVER: &str = "/never";
 const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
 const RESUME: &str = "\
 # Asha Verma
@@ -800,7 +802,14 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
     let employer = FakeLlm::start().await?;
-    employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
+    employer.otherwise(move |request| {
+        if request.path == NEVER {
+            let (reply, reached, _) = Reply::nothing().hold();
+            drop(tokio::spawn(reached));
+            return reply;
+        }
+        Reply::new(200, &PAGE).chunk(form)
+    });
     let posting = format!("{}{POSTING}", employer.url());
     let id = app.application(posting, place).await?;
     Ok((employer, id))
@@ -995,12 +1004,60 @@ document.querySelector(".dropdown-results").addEventListener("mousedown", (press
 
 /// Lever's form for a candidate who lives in the fourth place of its list.
 async fn in_puna() -> Outcome<(App, FakeLlm, Value)> {
+    in_puna_with("").await
+}
+
+/// The same form with `script` on its page.
+async fn in_puna_with(script: &str) -> Outcome<(App, FakeLlm, Value)> {
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
     own["city"] = json!("Puna");
     own["region"] = json!("Himachal Pradesh");
     own["country"] = json!("IN");
-    answering_as(own, LEVER, &[], "60000").await
+    let form = format!("{LEVER}<script>{script}</script>").leak();
+    answering_as(own, form, &[], "60000").await
+}
+
+/// How the last run ended on Lever's form, and what its page asked the server for. The recording shows the
+/// resume that went in before it. This page starts without it, draws its name, and then sends it as Ashby's
+/// did in the lab on 2026-11-04: in 3 requests, each after the answer to the one before.
+async fn sending_in_3(last: &str) -> Outcome<([Value; 3], Vec<String>)> {
+    let script = format!(
+        r#"const drawn = document.querySelector(".resume .filename");
+drawn.textContent = "";
+document.getElementById("resume-upload-input").addEventListener("change", async ({{ target }}) => {{
+  drawn.textContent = target.files[0].name;
+  for (const step of ["/handle", "/storage", "{last}"]) await fetch(step, {{ method: "POST" }});
+}});
+document.getElementById("btn-submit").addEventListener("click", () => fetch("/pressed"));"#
+    );
+    let (app, employer, id) = in_puna_with(&script).await?;
+    let form = app.ended(&id).await?;
+    let ended = ["status", "code", "detail"].map(|part| form["runs"][0][part].clone());
+    let asked = employer.requests().into_iter();
+    let mut asked: Vec<_> = asked.map(|one| one.path).collect();
+    asked.retain(|path| ["/handle", "/storage", "/pressed", last].contains(&path.as_str()));
+    app.closed().await?;
+    Ok((ended, asked))
+}
+
+#[tokio::test]
+async fn r11_32_an_upload_that_ends_lets_the_app_press_submit() -> Outcome {
+    let ([status, ..], asked) = sending_in_3("/value").await?;
+    assert_eq!(status, "unconfirmed");
+    let order = ["/handle", "/storage", "/value", "/pressed"];
+    assert!(asked.ends_with(&order.map(str::to_owned)), "{asked:#?}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_32_an_upload_that_does_not_end_stops_the_press() -> Outcome {
+    let ([status, code, detail], asked) = sending_in_3(NEVER).await?;
+    assert_eq!(asked.last().map(String::as_str), Some(NEVER), "{status}");
+    assert_eq!([status, code], ["failed", "field_not_filled"]);
+    let field = detail.as_str().unwrap_or_default();
+    assert!(field.starts_with("Resume/CV"), "{field}");
+    Ok(())
 }
 
 #[tokio::test]

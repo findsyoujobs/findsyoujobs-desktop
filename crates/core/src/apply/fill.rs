@@ -670,11 +670,11 @@ impl Filler {
     async fn verify(&mut self) -> Result<(), Stop> {
         for tries in 1..=MOST_TRIES {
             let mut strays = Vec::new();
-            let spots = self.sheet.fields().await?;
             let lost = self.lost_files().await?;
             if !lost.is_empty() {
                 return Err(self.not_filled(&lost).await?);
             }
+            let spots = self.sheet.fields().await?;
             for spot in spots {
                 if is_missing(&spot.field) {
                     strays.push(spot);
@@ -721,13 +721,14 @@ impl Filler {
         Ok(())
     }
 
-    /// The fields whose file the page does not show. A form may take the field away once it has the
-    /// file, so this reads the whole page.
+    /// The fields whose file the page still sends when the time is up, or does not show. A form may take
+    /// the field away once it has the file, so this reads the whole page.
     async fn lost_files(&self) -> Result<Vec<FieldKey>, Stop> {
+        let is_sent = self.sheet.has_sent_files().await?;
         let mut lost = Vec::new();
         for (key, planned) in &self.plan {
             if let Some(Fill::File(path)) = &planned.fill
-                && !self.sheet.shows_file(&name_of(path)).await?
+                && !(is_sent && self.sheet.shows_file(&name_of(path)).await?)
             {
                 lost.push(key.clone());
             }
