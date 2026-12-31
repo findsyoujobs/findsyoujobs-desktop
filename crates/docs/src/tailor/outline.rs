@@ -186,8 +186,6 @@ impl Section {
         self.groups.iter().any(|group| group.is_kept)
     }
 
-    /// The lines that name the group at this place. The headings over it come first, such as the employer
-    /// of a second title.
     pub fn head_of(&self, at: usize) -> Vec<&str> {
         let own = self.groups.get(at).map(|group| &group.head);
         let own = own.into_iter().flatten();

@@ -278,8 +278,6 @@ pub(crate) fn sends(
     Ok(others.map(|form| form.company).collect())
 }
 
-/// The operation that fills and sends the form of an application whose wait for a referral is over, unless
-/// one is on the way, the app can't fill it, or the candidate finishes it by hand.
 pub(crate) fn due(db: &Connection, id: &str) -> Result<Option<(Subject, Value)>, StoreError> {
     if !is_free(db, id)? || apply::is_taken_over(db, id)? {
         return Ok(None);

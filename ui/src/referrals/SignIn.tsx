@@ -16,7 +16,6 @@ const strong = "h-8 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white";
 
 type Props = { shell: Ready; store: ReferralsStore; live: LiveStore };
 
-/** The site's own page, for the candidate's hands only. */
 function SitePage({ shell: { t }, live, account: { site } }: { shell: Ready; live: LiveStore; account: PeopleAccount }) {
   const { pages, drawn, failed } = useSyncExternalStore(live.subscribe, live.read);
   const page = pages.find(({ application_id }) => application_id === null);

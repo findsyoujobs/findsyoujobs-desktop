@@ -280,7 +280,6 @@ async fn a_form_taken_over_is_the_apps_again_when_the_candidate_sends_it_and_not
     Ok(())
 }
 
-/// Casey in a chat of this level.
 fn casey(app: &Opened, level: Level) -> Ctx {
     let turn = Turn {
         operation_id: "a-turn".to_owned(),

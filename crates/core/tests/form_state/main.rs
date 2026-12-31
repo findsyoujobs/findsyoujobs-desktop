@@ -261,7 +261,6 @@ async fn r12_23_a_reply_to_an_ask_is_1_row_of_the_history_at_the_time_the_app_re
     Ok(())
 }
 
-/// A try that sent nothing told the employer nothing, so its answers are no history.
 #[tokio::test]
 async fn r11_38_the_history_says_what_the_form_that_went_out_said_of_a_referral() -> Outcome {
     let app = Opened::queued().await?;

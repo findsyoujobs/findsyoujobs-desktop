@@ -15,13 +15,11 @@ use crate::runner::kinds::OpCtx;
 const PITCH: &str = include_str!("pitch.md");
 const REPLY: &str = include_str!("reply.md");
 
-/// Room for 1 object and for a model that thinks before it writes.
 const MAX_TOKENS: u32 = 2_048;
 const MOST_ANSWERS: u8 = 3;
 const MOST_EXPERIENCE: usize = 60;
 const MOST_POSTING: usize = 6_000;
 
-/// What a model picks from the resume.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Picked {
@@ -62,8 +60,6 @@ impl Material {
         }))
     }
 
-    /// The pitch that an answer makes, or what is wrong with it. The work and the employer stand together
-    /// in the 1 entry of the resume that the line is from, so the ask gives no work to another employer.
     fn pitch(&self, answer: &Picked) -> Result<Pitch, String> {
         let experience = plain(&answer.experience);
         let experience = experience.trim_end_matches('.');
@@ -108,11 +104,8 @@ impl Material {
     }
 }
 
-/// The marks that can stand right before or after a whole word. A plus or a number sign can't, because
-/// "C" is not "C++".
 const ROUND_WORDS: &str = "()[]{}/|\"'*_,;:\u{2013}\u{2014}\u{2018}\u{2019}\u{201c}\u{201d}";
 
-/// Whether a line has these whole words side by side.
 fn has_words(line: &str, words: &str) -> bool {
     let is_end = |letter: Option<char>| {
         letter.is_none_or(|letter| letter.is_whitespace() || ROUND_WORDS.contains(letter))
@@ -125,12 +118,10 @@ fn has_words(line: &str, words: &str) -> bool {
     words.contains(char::is_alphanumeric) && line.match_indices(words).any(is_whole)
 }
 
-/// A line of the resume with no mark of Markdown.
 fn plain(line: &str) -> String {
     one_line(&line.replace("**", "").replace('`', ""))
 }
 
-/// Writes what every ask for 1 application says of the candidate.
 pub(crate) async fn pitch(run: OpCtx, input: ApplicationInput) -> Result<NoOutput, CoreError> {
     let id = input.id.clone();
     let read = move |db: &Connection| Material::read(db, &id);
@@ -169,7 +160,6 @@ pub(crate) async fn pitch(run: OpCtx, input: ApplicationInput) -> Result<NoOutpu
     Ok(NoOutput {})
 }
 
-/// The input of a run that reads 1 reply.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ReplyInput {
@@ -181,7 +171,6 @@ struct Labelled {
     answer: Answer,
 }
 
-/// Reads what 1 reply says. One that the model can't label counts as "other", which the candidate reads.
 pub(crate) async fn label(run: OpCtx, input: ReplyInput) -> Result<NoOutput, CoreError> {
     let id = input.id.clone();
     let read = move |db: &Connection| {
@@ -224,7 +213,6 @@ fn request(system: &str, text: String) -> Request {
     }
 }
 
-/// The 1 object in a model's answer.
 fn object<T: DeserializeOwned>(text: &str) -> Result<T, String> {
     let ends = text.find('{').zip(text.rfind('}'));
     let object = ends.and_then(|(start, end)| text.get(start..=end));
@@ -319,7 +307,6 @@ asha@example.com
         Ok(())
     }
 
-    /// Each word stands in the entry, and the entry says none of this.
     #[test]
     fn a_pitch_joins_no_words_that_stand_apart() -> Result<(), Box<dyn std::error::Error>> {
         let material = material()?;

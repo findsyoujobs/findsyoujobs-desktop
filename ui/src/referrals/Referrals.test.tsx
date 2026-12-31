@@ -13,7 +13,6 @@ import { application } from "../tests/tracker";
 const hour = 3_600_000;
 const day = 24 * hour;
 
-/** At noon, so that a few hours before or after is the same day. */
 function noon(): void {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 15, 12) });
 }
@@ -25,7 +24,6 @@ function at(time: number): string {
 const note = "Hi Rhea, I would like to get a referral for the role of Forward Deployed Engineer at Northwind Robotics.";
 const more = "Hi Arun, thank you for the connection.";
 
-/** 4 people of 2 applications: 2 asks wait, 1 person replied, and nobody asked the fourth. */
 function story(account: Partial<PeopleAccount> = {}, core: FakeCore = fakeCore()): FakeCore {
   const now = Date.now();
   const rhea = person("Rhea N.", { headline: "Staff Engineer, fleet software", standing: "queued", asks: [ask({ id: "ask-rhea", text: note, goes_at: now + 2 * hour })] });
@@ -397,7 +395,6 @@ test("Find more people looks once, and a job with nobody says so", async () => {
   expect(sent(core, "referrals.discover")).toEqual([{ id: "application of Lumen Health" }]);
 });
 
-/** A job at an employer whose name 2 companies on the site have. */
 function unclear(title: string, company: string) {
   const companies = [
     { handle: "kelpie-pay", name: "Kelpie Pay", about: "Payments, Berlin" },

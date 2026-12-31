@@ -159,7 +159,6 @@ impl App {
         soon(&self.seam, wait).await?
     }
 
-    /// The account on the site of people, once no sign-in runs any more.
     async fn after_the_sign_in(&self) -> Outcome<Value> {
         let wait = async {
             loop {
@@ -459,8 +458,6 @@ async fn r9_5_the_candidate_drives_a_live_page_from_take_control_to_hand_back() 
     app.close_chrome().await
 }
 
-/// A site that signs people in through a window that its page opens. In that window, "x" closes it and any
-/// other key lets the candidate in.
 fn a_site_with_a_second_window() -> Module {
     const PAGE: &str = "() => {
         addEventListener('keydown', () => {
@@ -485,7 +482,6 @@ fn a_site_with_a_second_window() -> Module {
     ])
 }
 
-/// A site that does these acts in a row, and then lets the candidate in.
 fn a_site_that_acts(acts: &[Act]) -> Module {
     async fn done(acts: Vec<Act>, end: &mut ModuleEnd) -> Result<Found, Fault> {
         for act in acts {
@@ -527,7 +523,6 @@ fn a_site_that_acts(acts: &[Act]) -> Module {
     }
 }
 
-/// A site that shows a page the module does not know. Its text sits in an open shadow root.
 fn a_site_that_changed() -> Module {
     const PAGE: &str = "() => {
         const inside = document.body.appendChild(document.createElement('main')).attachShadow({ mode: 'open' });
@@ -556,7 +551,6 @@ fn a_site_that_changed() -> Module {
     }
 }
 
-/// Why the next run that fails did.
 async fn why_it_ended(app: &App, events: &mut broadcast::Receiver<Event>) -> Outcome<ErrorCode> {
     let ended = async {
         loop {
@@ -663,7 +657,6 @@ async fn cancel_ends_a_sign_in_at_once_while_a_window_of_its_page_stands_open() 
     app.close_chrome().await
 }
 
-/// The server's word that a page asked it for this address.
 async fn asked_for(app: &App, server: &Server, path: &str) -> Outcome {
     let mut seen = server.seen.subscribe();
     let asks = async {
@@ -674,7 +667,6 @@ async fn asked_for(app: &App, server: &Server, path: &str) -> Outcome {
     soon(&app.seam, asks).await?
 }
 
-/// A slow page and a changed one look the same to the app, so it says which wait ran out and keeps the page.
 #[tokio::test]
 async fn a_page_that_never_shows_what_the_site_waits_for_ends_the_run_as_timed_out() -> Outcome {
     const FACE: &str =
@@ -704,7 +696,6 @@ async fn a_page_that_never_shows_what_the_site_waits_for_ends_the_run_as_timed_o
     app.close_chrome().await
 }
 
-/// The plan of these 2 letters takes 6 seconds, so its act may take 22. A read of a page may take 10.
 #[tokio::test]
 async fn r12_9_a_text_is_typed_for_as_long_as_its_plan_says() -> Outcome {
     const FORM: &str = include_str!("../../../fixtures/apply/jazzhr-attach-resume.html");

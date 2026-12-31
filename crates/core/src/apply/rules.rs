@@ -36,7 +36,6 @@ pub(super) struct Me {
     pub company: String,
     /// The employers the candidate applied to before.
     pub applied_to: Vec<String>,
-    /// Who refers the candidate for this job, and lets a form name them.
     pub referrer: Option<Referrer>,
     /// The year, the month and the day where the candidate is.
     pub today: [u32; 3],
@@ -976,8 +975,6 @@ impl Me {
         entry.unwrap_or(Decision::AskModel)
     }
 
-    /// Who referred the candidate, from this job's referral record alone (R11.38). An agency refers
-    /// nobody here, because the record holds people at the employer.
     fn referred(&self, field: &Field, label: &Said, options: &[String]) -> Decision {
         let is_employee = label.has("employee") || !label.has_any(&["agency", "recruiter"]);
         let referrer = self.referrer.as_ref().filter(|_| is_employee);
@@ -1981,8 +1978,6 @@ fn missing(field: &Field) -> Decision {
     }
 }
 
-/// What a question about the referrer gets when the job's record does not hold the answer. The
-/// candidate's own answer would fill the forms of other jobs too, so a model reads the record instead.
 fn missing_referrer(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskModel,

@@ -11,13 +11,11 @@ use crate::router;
 const PAGE: &str = include_str!("page.js").trim_ascii_end();
 const TRIES: u32 = 3;
 
-/// The module's side of 1 request, and the dice for its pace.
 pub(crate) struct Link {
     end: ModuleEnd,
     pub(crate) rng: Rng,
 }
 
-/// A call of a function of `page.js`.
 fn script(name: &str, arguments: &[&str]) -> String {
     let arguments: Vec<_> = arguments
         .iter()
@@ -51,7 +49,6 @@ impl Link {
         }
     }
 
-    /// A control can be gone because the page became a wall.
     async fn why(&mut self, broke: Broke) -> Fault {
         let is_target = matches!(broke, Broke::NoTarget { .. });
         let fault = router::of_broke(broke);
@@ -71,7 +68,6 @@ impl Link {
         }
     }
 
-    /// Loads a page of the site, and ends with the fault when the site shows another one.
     pub(crate) async fn open(&mut self, url: &str) -> Result<(), Fault> {
         let mut tried = 1;
         let arrival = loop {
@@ -102,7 +98,6 @@ impl Link {
         }
     }
 
-    /// Everything that a function of `page.js` finds in the page now.
     pub(crate) async fn read<T: DeserializeOwned>(
         &mut self,
         name: &str,
@@ -112,13 +107,11 @@ impl Link {
         parsed(self.act(Act::Read { script }).await?)
     }
 
-    /// Whether a function of `page.js` finds something in the page now.
     pub(crate) async fn finds(&mut self, name: &str, arguments: &[&str]) -> Result<bool, Fault> {
         let found: Vec<Value> = self.read(name, arguments).await?;
         Ok(!found.is_empty())
     }
 
-    /// What a function of `page.js` gives, as soon as it gives something.
     pub(crate) async fn see<T: DeserializeOwned>(
         &mut self,
         name: &str,
@@ -137,7 +130,6 @@ impl Link {
         parsed(self.act(Act::Await { script, who }).await?)
     }
 
-    /// Ends once a function of `page.js` gives something.
     pub(crate) async fn wait_for(&mut self, name: &str) -> Result<(), Fault> {
         self.see::<Value>(name, &[]).await.map(drop)
     }
@@ -176,7 +168,6 @@ impl Link {
         self.act(Act::Spend { meter }).await.map(drop)
     }
 
-    /// The click that sends, and the point of no return. After it, only a read can tell whether the ask went out.
     pub(crate) async fn send(
         &mut self,
         meters: Vec<Meter>,

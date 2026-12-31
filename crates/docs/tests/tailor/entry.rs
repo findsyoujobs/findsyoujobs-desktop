@@ -52,7 +52,6 @@ fn a_second_title_has_the_employer_of_the_heading_over_it() -> Outcome {
     Ok(())
 }
 
-/// Who each line of work was for, as a person reads it off the 6 resumes. Each line is named by its first words.
 const WORK: [(&str, &[(&str, &[&str])]); 6] = [
     (
         "desmond-achterberg",

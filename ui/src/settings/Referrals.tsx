@@ -13,7 +13,6 @@ import { field, foot, quiet, rowLine, rowName, strong } from "./controls";
 const people = [1, 2, 3, 4] as const;
 const waits = [1, 2, 3, 0] as const;
 const shares = [100, 75, 50, 25] as const;
-/** The highest limit that a candidate may set by hand. */
 const mostByHand = 1_000;
 const memberships: readonly PeopleMembership[] = ["free", "premium", "sales_navigator", "recruiter_lite"];
 const backOffs: readonly BackOff[] = ["safest", "moderate", "most_aggressive"];
@@ -56,7 +55,6 @@ export function Account({ shell, store, account }: Props) {
   );
 }
 
-/** 1 limit, which the candidate may set by hand. An empty field stands for the app's estimate. */
 function Limit({ shell: { t, settings }, store, meter, use: { span, most, own } }: Pick<Props, "shell" | "store"> & { meter: PeopleMeter; use: MeterUse["windows"][number] }) {
   const [isWrong, setIsWrong] = useState(false);
   const id = useId();

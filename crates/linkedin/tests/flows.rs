@@ -20,21 +20,15 @@ const SITE: &str = "https://site.test";
 const FORM: &str = "Personalize your invitation to Rhea N. by adding a note.";
 const NOTE: &str = "Hi Rhea, I would like to get a referral.";
 
-/// The app's side. `shows` holds what each function of the page script reads.
 #[derive(Default)]
 struct App {
     shows: HashMap<&'static str, Value>,
-    /// Where an address leads instead.
     leads: HashMap<&'static str, Result<&'static str, Broke>>,
     broken: HashMap<&'static str, Broke>,
-    /// Why the app presses nothing that sends.
     refuses: Option<Broke>,
-    /// What the page shows from the click on this button on.
     after: HashMap<&'static str, Vec<(&'static str, Value)>>,
-    /// How many tries fail first.
     fails: u32,
     log: Vec<String>,
-    /// The kind of every act, and how long the module lets pass in each.
     acts: Vec<(&'static str, u64)>,
 }
 
@@ -43,7 +37,6 @@ fn called(script: &str) -> (&str, &str) {
     call.split_once('(').unwrap_or_default()
 }
 
-/// The kind of an act, and the milliseconds that its own plan takes.
 fn paced(act: &Act) -> (&'static str, u64) {
     match act {
         Act::Open { .. } => ("open", 0),
@@ -166,7 +159,6 @@ impl App {
     }
 }
 
-/// Every message is plain data, so the module can move to a program of its own.
 fn over_the_wire<T: Serialize + DeserializeOwned>(message: &T) -> serde_json::Result<T> {
     serde_json::from_str(&serde_json::to_string(message)?)
 }
@@ -305,7 +297,6 @@ async fn a_connect_that_the_app_does_not_know_and_a_form_for_somebody_else_send_
     Ok(())
 }
 
-/// The invite can be out when no form came, so only the Sent list tells.
 #[tokio::test]
 async fn an_invite_with_no_form_after_the_click_is_settled_by_reading() -> Test {
     let mut app = App::new(&[
@@ -478,7 +469,6 @@ async fn a_connection_with_no_message_control_of_their_own_costs_no_message() ->
     Ok(())
 }
 
-/// R12.10: the thread ends with the ask, and the candidate wrote it.
 #[tokio::test]
 async fn a_message_counts_as_sent_only_when_it_is_the_threads_last_and_ours() -> Test {
     for (from, text, expected) in [
@@ -517,7 +507,6 @@ async fn a_message_leaves_a_draft_and_a_stranger_alone() -> Test {
     Ok(())
 }
 
-/// The app can stop between the typing and the click, and the site keeps what the box holds.
 #[tokio::test]
 async fn a_message_that_the_app_typed_before_is_no_draft_of_the_candidate() -> Test {
     for left in ["Hi Rhea, tha", "Hi Rhea,\nthanks for connecting."] {
@@ -648,7 +637,6 @@ async fn a_search_that_left_the_company_gives_nobody() -> Test {
     Ok(())
 }
 
-/// No act of a search is a pause and work at once, and none but a pause takes long by its plan (R12.9).
 #[tokio::test]
 async fn r12_9_a_search_is_a_row_of_short_acts_and_its_pauses_are_acts_of_their_own() -> Test {
     let mut app = on_the_company_page();

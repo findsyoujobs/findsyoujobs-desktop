@@ -5,7 +5,6 @@ use super::*;
 const PUBLISHED: &str = "2026-12-20T00:00:00Z";
 
 impl App {
-    /// Answers every step before the last one, the site for referrals.
     async fn at_the_last_step(&self) -> Outcome {
         for step in ["language", "model"] {
             self.complete(step).await?;

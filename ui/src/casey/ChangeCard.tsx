@@ -74,7 +74,6 @@ const labels = {
 
 const isLabelled = (name: string): name is Field => name in labels;
 
-/** The name of a field. A limit that the user sets by hand has the meter and the window in its name, such as `invites_day`. */
 function labelOf(t: Translate, name: Field | OwnLimit): string {
   if (isLabelled(name)) return t(labels[name]);
   const [meter, span] = name.split("_") as [PeopleMeter, PeopleWindow];

@@ -27,7 +27,6 @@ function atPeople(language: "en" | "ar" = "en"): FakeCore {
   return fakeCore({ settings: { country: "IN", language }, prefs: { titles: ["Cook"] }, step: "people" });
 }
 
-/** The candidate signs in on the site's own page. */
 async function signsIn(core: FakeCore): Promise<void> {
   core.referrals.change({ signing_in: null, state: "connected", name: "Asha Raman", checked_at: Date.now() });
   await emit(eventChannel, { type: "operation.changed", id: core.referrals.signIn(), kind: "people_sign_in", state: "succeeded", progress: null, progress_note: null, error_code: null });

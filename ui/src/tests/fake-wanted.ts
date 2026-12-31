@@ -69,7 +69,6 @@ export function fakeWanted(first: Step, kept: Partial<Prefs>) {
   return {
     step: () => step,
     prefs: () => prefs,
-    /** This build has no module for a site of people, so its setup ends at the mailbox. */
     knowsNoSite: () => {
       site = null;
     },

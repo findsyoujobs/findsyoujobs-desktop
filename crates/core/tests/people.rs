@@ -65,19 +65,15 @@ asha@example.com
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 const PITCH: &str = r#"{"experience":"billing ledger","employer":"Corvid Labs","line":1}"#;
 
-/// How the site answers 1 request.
 enum Says {
     Now(Result<Found, Fault>),
-    /// It does these in the app's browser first, and stops at the first that the app refuses.
     After(Vec<Act>, Result<Found, Fault>),
-    /// It sends something, and does not before the test says so.
     Held(Arc<Notify>, &'static [Meter]),
     Panics,
 }
 
 type Script = Arc<Mutex<VecDeque<(&'static str, Says)>>>;
 
-/// A site that answers by a script. `asked` holds each request it got, by its kind and person.
 #[derive(Clone, Default)]
 struct Site {
     script: Script,
@@ -110,7 +106,6 @@ impl Site {
         site
     }
 
-    /// Adds an answer to the next request of a kind.
     fn on(&self, kind: &'static str, says: Says) {
         locked(&self.script).push_back((kind, says));
     }
@@ -247,7 +242,6 @@ fn card(handle: &str, name: &str, headline: &str, degree: u8) -> Card {
     }
 }
 
-/// The companies that the site lists, each by its handle and its name.
 fn companies(listed: &[(&str, &str)]) -> Says {
     let companies = listed.iter().map(|(handle, name)| Company {
         handle: (*handle).to_owned(),
@@ -272,7 +266,6 @@ fn nobody() -> Says {
     Says::Now(Ok(Found::People { people: Vec::new() }))
 }
 
-/// The click that sends an ask, on the 1 node that a script finds.
 fn send(meters: &[Meter], find: &str) -> Act {
     let step = |along| Move {
         gap_ms: 5,
@@ -286,7 +279,6 @@ fn send(meters: &[Meter], find: &str) -> Act {
     }
 }
 
-/// The site says this once the ask went out, by a click on a blank tab.
 fn after_a_send(meters: &[Meter], answer: Result<Found, Fault>) -> Says {
     let blank = "() => [[document.body, null]]";
     Says::After(vec![send(meters, blank)], answer)
@@ -307,7 +299,6 @@ const NOTED: &[Meter] = &[Meter::Invites, Meter::Notes];
 const BARE: &[Meter] = &[Meter::Invites];
 const WRITTEN: &[Meter] = &[Meter::Messages];
 
-/// 1 run of the app on a data folder, with its queue and its plan going.
 struct App {
     ctx: Ctx,
     seam: Seam,
@@ -322,7 +313,6 @@ impl App {
         Self::with(Vec::new()).await
     }
 
-    /// The app with 1 of these Chromes.
     async fn with(chromes: Vec<PathBuf>) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let (clock, seam) = Clock::seam(NOW, 0);
@@ -363,14 +353,12 @@ impl App {
         Ok(app)
     }
 
-    /// With the account connected.
     async fn connected() -> Outcome<Self> {
         let app = Self::new().await?;
         app.sign_in().await?;
         Ok(app)
     }
 
-    /// The same, and it can send.
     async fn in_chrome() -> Outcome<Self> {
         let app = Self::with(installed_at()).await?;
         app.sign_in().await?;
@@ -398,13 +386,11 @@ impl App {
         self.dispatcher.dispatch(action, input).await
     }
 
-    /// The code of the refusal of an action.
     async fn refused(&self, action: &str, input: Value) -> Outcome<ErrorCode> {
         let error = self.call(action, input).await.err();
         Ok(error.ok_or("the action went through")?.code())
     }
 
-    /// A job at Lumen Health. The app starts no form for one with no link.
     async fn job(&self, title: &str, link: Option<&str>) -> Outcome<Value> {
         let job = ManualJob {
             canonical_url: link.map(str::to_owned),
@@ -420,7 +406,6 @@ impl App {
         Ok(json!(self.ctx.store.write(insert).await?))
     }
 
-    /// Starts the application for 1 job at an employer that the site lists once.
     async fn start(&self) -> Outcome<Value> {
         self.site
             .on("companies", companies(&[("lumen", "Lumen Health")]));
@@ -438,7 +423,6 @@ impl App {
         Ok(started["card"]["id"].clone())
     }
 
-    /// The answer of an action once `is_so`. The app says when to look again.
     async fn until(&self, action: &str, is_so: impl Fn(&Value) -> bool) -> Outcome<Value> {
         let clock = Clock::start(0);
         let mut last = Value::Null;
@@ -459,7 +443,6 @@ impl App {
         }
     }
 
-    /// Why the first run of a kind that failed did.
     async fn failed(&self, kind: &str) -> Outcome<Value> {
         let is_it = |one: &&Value| one["kind"] == kind && one["state"] == "failed";
         let find = |list: &Value| {
@@ -474,7 +457,6 @@ impl App {
         Ok(find(&list).ok_or("no run failed")?)
     }
 
-    /// The people of the 1 application, once each named one stands there.
     async fn stand(&self, wanted: &[(&str, &str)]) -> Outcome<Value> {
         let job = |list: &Value| list["jobs"][0].clone();
         let list = self
@@ -490,7 +472,6 @@ impl App {
         Ok(job(&list))
     }
 
-    /// Whether each run of a form sends it, and who asked for it.
     async fn forms(&self) -> Outcome<Vec<(bool, String)>> {
         let read = |db: &Connection| {
             let runs =
@@ -509,7 +490,6 @@ impl App {
     }
 }
 
-/// Waits until a page asked the server for this address.
 async fn asked_for(server: &Server, path: &str) -> Outcome {
     let mut seen = server.seen.subscribe();
     let asks = seen.wait_for(|seen| seen.iter().any(|one| one.path == path));
@@ -518,7 +498,6 @@ async fn asked_for(server: &Server, path: &str) -> Outcome {
     Ok(())
 }
 
-/// Lets the first ask after a sign-in go.
 const FIRST: Duration = Duration::from_mins(20);
 
 #[cfg(unix)]
@@ -675,7 +654,6 @@ async fn r12_22_with_no_note_left_the_invite_goes_bare_and_the_ask_follows_the_a
     app.end().await
 }
 
-/// 2 employers. Only the second one had the payment ledgers.
 const TWO_EMPLOYERS: &str = "\
 # Asha Verma
 
@@ -692,8 +670,6 @@ asha@example.com
 - Built payment ledgers for 3 banks
 ";
 
-/// Saves the resume with 2 employers, and lets the model pick from it what `picks` says, 1 after the other
-/// and the last one again.
 async fn picking(app: &App, picks: &'static [&'static str]) -> Outcome {
     let resume =
         json!({ "markdown": TWO_EMPLOYERS, "source_format": "typed", "source_filename": null });
@@ -752,7 +728,6 @@ async fn r12_22_a_refused_claim_is_asked_for_again_and_the_true_one_goes_out() -
     Ok(())
 }
 
-/// The 2 ways to ask: an invite to a stranger, and a message to a connection.
 fn one_person(degree: u8) -> Says {
     let people = vec![card("omar-s", "Omar S.", "Engineering Manager", degree)];
     Says::Now(Ok(Found::People { people }))
@@ -760,7 +735,6 @@ fn one_person(degree: u8) -> Says {
 
 const WAYS: [(&str, u8, &[Meter]); 2] = [("invite", 2, NOTED), ("message", 1, WRITTEN)];
 
-/// A site can send a message at the line break.
 #[tokio::test]
 async fn r12_22_no_ask_has_a_line_break() -> Outcome {
     for degree in [2, 1] {
@@ -818,7 +792,6 @@ async fn r12_17_with_asking_off_no_ask_goes_out_whoever_wants_it() -> Outcome {
     Ok(())
 }
 
-/// The run has the page open and is about to press the button.
 #[cfg(unix)]
 #[tokio::test]
 async fn r12_17_asking_turned_off_during_a_run_stops_it_before_the_click() -> Outcome {
@@ -848,8 +821,6 @@ async fn r12_17_asking_turned_off_during_a_run_stops_it_before_the_click() -> Ou
     Ok(())
 }
 
-/// The server of a recorded page sees each click on its link. The switch goes off in the last write before
-/// the app's own, with the mouse on the link.
 #[cfg(unix)]
 #[tokio::test]
 async fn r12_17_asking_turned_off_with_the_mouse_on_the_button_stops_the_click() -> Outcome {
@@ -920,7 +891,6 @@ async fn r12_17_asking_turned_off_with_the_mouse_on_the_button_stops_the_click()
     app.end().await
 }
 
-/// The module looked at the site's own list, because the form never came. The app marked nothing.
 #[tokio::test]
 async fn r12_10_an_ask_whose_click_never_came_is_tried_again_after_a_day() -> Outcome {
     let app = App::connected().await?;
@@ -999,7 +969,6 @@ async fn r12_10_an_invite_that_may_have_gone_out_is_looked_for_3_times_and_never
     app.end().await
 }
 
-/// The module names no rest when a send breaks, so the account gets the longest one.
 #[cfg(unix)]
 #[tokio::test]
 async fn r12_11_after_a_send_that_broke_past_its_click_the_next_waits_for_the_longest_rest()
@@ -1168,7 +1137,6 @@ async fn a_module_that_breaks_ends_its_operation_and_nothing_else() -> Outcome {
     Ok(())
 }
 
-/// Nobody can say when a page is as it was again, so the app leaves the site alone for a day.
 #[tokio::test]
 async fn a_search_that_met_a_changed_page_or_none_at_all_runs_again_after_a_day() -> Outcome {
     let wanted = "results()".to_owned();
@@ -1201,7 +1169,6 @@ async fn a_search_that_met_a_changed_page_or_none_at_all_runs_again_after_a_day(
     Ok(())
 }
 
-/// The no-send build of the app has a budget of 0 for every send.
 #[tokio::test]
 async fn an_app_that_allows_no_send_sends_nothing() -> Outcome {
     let app = App::connected().await?;
@@ -1218,7 +1185,6 @@ async fn an_app_that_allows_no_send_sends_nothing() -> Outcome {
     Ok(())
 }
 
-/// A module that counts more than the app knew of gets a no at the last moment before the click.
 #[cfg(unix)]
 #[tokio::test]
 async fn r12_6_the_app_refuses_a_send_that_passes_a_budget() -> Outcome {
@@ -1354,7 +1320,6 @@ const THREE: &[(&str, &str)] = &[
     ("lumenhealth", "LUMEN HEALTH, Inc."),
 ];
 
-/// The companies that the candidate can pick for a job.
 fn offered(job: &Value) -> Vec<&str> {
     let companies = job["companies"].as_array().into_iter().flatten();
     companies.filter_map(|one| one["handle"].as_str()).collect()

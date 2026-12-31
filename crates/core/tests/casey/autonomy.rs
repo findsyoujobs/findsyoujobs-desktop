@@ -65,7 +65,6 @@ async fn r13_6_with_the_switch_off_only_the_users_own_press_applies() -> Outcome
     Ok(())
 }
 
-/// It sends an application too, so it stands under the same switch and the same levels.
 #[tokio::test]
 async fn r13_6_casey_starts_a_referral_only_while_submit_on_autopilot_is_on() -> Outcome {
     use ErrorCode::{AutopilotOff, NoSending, PeopleOff, ReadOnly};
@@ -88,8 +87,6 @@ async fn r13_6_casey_starts_a_referral_only_while_submit_on_autopilot_is_on() ->
     Ok(())
 }
 
-/// Each choice of Settings, Referrals, by its name in the schema. Casey changes every one of them but the
-/// first, because that one turns the asks on and off.
 #[tokio::test]
 async fn r13_2_casey_changes_how_the_app_asks_and_never_whether_it_asks() -> Outcome {
     let (ctx, _folder) = context()?;

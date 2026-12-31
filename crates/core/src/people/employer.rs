@@ -2,11 +2,8 @@ use findsyoujobs_mail::company_key;
 use findsyoujobs_people::Company as Listed;
 use findsyoujobs_store::people::{Company, Employer, Referral};
 
-/// How many companies the question offers when none has the employer's name.
-const MOST: usize = 5;
+const MOST_OFFERED: usize = 5;
 
-/// What the answer is kept under: the employer's own job board, else its name. The host of a job's link
-/// does not tell an employer, because employers share one: Lyft's jobs stand on app.careerpuck.com.
 pub(super) fn key(referral: &Referral) -> String {
     match &referral.board_url {
         Some(board) => format!("board:{board}"),
@@ -14,8 +11,6 @@ pub(super) fn key(referral: &Referral) -> String {
     }
 }
 
-/// What the companies that the site lists for a name say of the employer. The only one with the name is
-/// the one. Any other list is a question, and an empty one says that the site does not know the employer.
 pub(super) fn read(referral: &Referral, listed: Vec<Listed>, now: i64) -> Option<Employer> {
     let name = company_key(&referral.company);
     let companies = listed.into_iter().map(|one| Company {
@@ -25,7 +20,7 @@ pub(super) fn read(referral: &Referral, listed: Vec<Listed>, now: i64) -> Option
     });
     let (mut same, mut others): (Vec<_>, Vec<_>) =
         companies.partition(|one| company_key(&one.name) == name);
-    others.truncate(MOST);
+    others.truncate(MOST_OFFERED);
     let handle = match same.as_slice() {
         [only] => Some(only.handle.clone()),
         _ => None,

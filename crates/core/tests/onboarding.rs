@@ -92,7 +92,6 @@ async fn connected(fake: &FakeLlm) -> Result<(Dispatcher, Ctx, TempDir), Box<dyn
     Ok((app, ctx, folder))
 }
 
-/// How many scans the app started.
 async fn scans(app: &Dispatcher) -> Result<Value, CoreError> {
     let asked = app.dispatch("operations.list", json!({ "kind": "scan" }));
     Ok(asked.await?["total"].take())

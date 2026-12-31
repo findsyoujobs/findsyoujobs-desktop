@@ -1,9 +1,7 @@
 use findsyoujobs_store::people::{Pitch, Role};
 
-/// The most characters that a note of an invite holds.
 pub(super) const MOST_NOTE: usize = 200;
 
-/// How an ask can open. Each one draws its own, so no 1 sentence repeats across the people who get them.
 const OPENERS: [&str; 6] = [
     "I would like to get a referral for the role of {role} at {company}.",
     "I am applying for the role of {role} at {company} and would like to get a referral.",
@@ -13,8 +11,7 @@ const OPENERS: [&str; 6] = [
     "I hope to get a referral for the role of {role} at {company}.",
 ];
 
-/// How the message after an accept can go on from the note.
-const MORE: [&str; 6] = [
+const AFTER_AN_ACCEPT: [&str; 6] = [
     "To add to my note, this is my closest work to the role of {role}:",
     "My note was short, so here is my closest work to the role of {role}:",
     "There was no room in my note for this. It is my closest work to the role of {role}:",
@@ -23,7 +20,6 @@ const MORE: [&str; 6] = [
     "For the role of {role}, this is my most relevant work:",
 ];
 
-/// The job and the person that an ask is about.
 #[derive(Clone, Copy)]
 pub(super) struct About<'a> {
     pub name: &'a str,
@@ -32,9 +28,8 @@ pub(super) struct About<'a> {
     pub pitch: &'a Pitch,
 }
 
-/// A number that picks 1 sentence of a pool.
 pub(super) fn draw() -> usize {
-    fastrand::usize(..OPENERS.len() * MORE.len())
+    fastrand::usize(..OPENERS.len() * AFTER_AN_ACCEPT.len())
 }
 
 fn opener(draw: usize, title: &str, company: &str) -> String {
@@ -44,8 +39,6 @@ fn opener(draw: usize, title: &str, company: &str) -> String {
         .replace("{company}", company)
 }
 
-/// The note of an invite. What is too long gives way in this order: the experience, the sentence about
-/// it, and the end of the title.
 pub(super) fn note(about: About<'_>, draw: usize) -> String {
     let About { pitch, .. } = about;
     let hi = format!("Hi {},", first_name(about.name));
@@ -64,7 +57,7 @@ pub(super) fn note(about: About<'_>, draw: usize) -> String {
                 return whole;
             }
             words.pop();
-            while words.last().is_some_and(|word| JOINS.contains(word)) {
+            while words.last().is_some_and(|word| NEVER_LAST.contains(word)) {
                 words.pop();
             }
         }
@@ -86,7 +79,6 @@ pub(super) fn note(about: About<'_>, draw: usize) -> String {
     }
 }
 
-/// The ask as a message, which has no limit.
 pub(super) fn message(about: About<'_>, draw: usize, is_accept: bool) -> String {
     let first = first_name(about.name);
     let hi = if is_accept {
@@ -106,22 +98,20 @@ pub(super) fn message(about: About<'_>, draw: usize, is_accept: bool) -> String 
     )
 }
 
-/// The message to a person who accepted an invite whose note had the ask.
 pub(super) fn more(about: About<'_>, draw: usize) -> String {
     let detail = about.pitch.detail.trim().trim_end_matches('.');
-    let more = MORE[draw % MORE.len()].replace("{role}", short_title(about.title));
+    let more =
+        AFTER_AN_ACCEPT[draw % AFTER_AN_ACCEPT.len()].replace("{role}", short_title(about.title));
     format!(
         "Hi {}, thanks for connecting. {more} {detail}. Happy to send my resume if that helps.",
         first_name(about.name),
     )
 }
 
-/// Words that can't end a phrase.
-const JOINS: [&str; 14] = [
+const NEVER_LAST: [&str; 14] = [
     "and", "or", "of", "for", "with", "in", "on", "over", "at", "to", "from", "the", "a", "an",
 ];
 
-/// A text with every line break and row of spaces as 1 space. A site can send a message at a line break.
 pub(super) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -130,8 +120,6 @@ fn fits(note: &str) -> bool {
     note.encode_utf16().count() <= MOST_NOTE
 }
 
-/// How to greet a person. A name such as "G Arun Kumar" starts with an initial, so its first word is no
-/// name to greet by.
 pub(super) fn first_name(name: &str) -> &str {
     let name = name.trim();
     match name.split_whitespace().next() {
@@ -140,7 +128,6 @@ pub(super) fn first_name(name: &str) -> &str {
     }
 }
 
-/// A title with no team, place or level behind it.
 fn short_title(title: &str) -> &str {
     let ends = [" - ", " \u{2013} ", " \u{2014} ", " | ", " (", ", ", " / "];
     let end = ends.iter().filter_map(|end| title.find(end)).min();
@@ -178,7 +165,6 @@ const LEADER_PHRASES: [&str; 5] = [
     "partner at",
 ];
 const MANAGERS: [&str; 4] = ["manager", "lead", "leads", "leading"];
-/// Words of a title that say nothing of the trade.
 const LEVELS: [&str; 22] = [
     "senior",
     "junior",
@@ -204,7 +190,6 @@ const LEVELS: [&str; 22] = [
     "with",
 ];
 
-/// What a person does at the company for this job, from their own headline.
 pub(super) fn role(headline: &str, title: &str) -> Role {
     let headline = headline.to_lowercase();
     let words = words(&headline);
@@ -235,7 +220,6 @@ fn trades(title: &str) -> impl Iterator<Item = &str> {
     words.filter(|word| word.chars().count() > 2 && !LEVELS.contains(word))
 }
 
-/// Whether 2 words have the same stem, such as "engineer" and "engineering".
 fn alike(one: &str, other: &str) -> bool {
     const STEM: usize = 6;
     let stem = |word: &str| word.chars().take(STEM).collect::<String>();
@@ -347,7 +331,9 @@ mod tests {
         notes.sort();
         notes.dedup();
         assert_eq!(notes.len(), OPENERS.len());
-        let mut messages: Vec<_> = (0..MORE.len()).map(|draw| more(about, draw)).collect();
+        let mut messages: Vec<_> = (0..AFTER_AN_ACCEPT.len())
+            .map(|draw| more(about, draw))
+            .collect();
         assert!(
             messages
                 .iter()
@@ -355,7 +341,7 @@ mod tests {
         );
         messages.sort();
         messages.dedup();
-        assert_eq!(messages.len(), MORE.len());
+        assert_eq!(messages.len(), AFTER_AN_ACCEPT.len());
     }
 
     #[test]

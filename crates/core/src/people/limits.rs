@@ -11,7 +11,6 @@ const DAY_MS: i64 = 24 * HOUR_MS;
 const MONTH_MS: i64 = 30 * DAY_MS;
 const WINDOWS: [Window; 4] = [Window::Hour, Window::Day, Window::Week, Window::Month];
 
-/// How much the account did in a window when the site gave a signal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Counted {
     meter: Meter,
@@ -19,11 +18,9 @@ struct Counted {
     count: u32,
 }
 
-/// What the site said, with the time it named.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Shown {
     pub signal: Signal,
-    /// The kind of send a limit stops.
     pub meter: Option<Meter>,
     pub for_ms: Option<u64>,
     pub is_final: bool,
@@ -37,8 +34,6 @@ pub(super) fn choices(account: &Account) -> Result<Choices, CoreError> {
     })
 }
 
-/// The candidate's own limits, with `most` in the place of the one of this meter and window. `None`
-/// brings the estimate back.
 pub(super) fn with_own(
     account: &Account,
     (meter, window): (Meter, Window),
@@ -54,7 +49,6 @@ pub(super) fn with_own(
     Ok(json!(own))
 }
 
-/// How often the account did it since `now` less the window.
 pub(super) fn used(meter: Meter, window: Window, spends: &[Spend], now: i64) -> u32 {
     let since = now - window.ms();
     let of = spends
@@ -63,8 +57,6 @@ pub(super) fn used(meter: Meter, window: Window, spends: &[Spend], now: i64) -> 
     u32::try_from(of.count()).unwrap_or(u32::MAX)
 }
 
-/// How many invite notes the account has for the month, and how many of them are left. `None` says that
-/// nothing limits them.
 pub(super) fn notes_left(budgets: &[Budget], spends: &[Spend], now: i64) -> Option<(u32, u32)> {
     let mut budgets = budgets.iter();
     let of = budgets.find(|budget| budget.meter == Meter::Notes)?;
@@ -72,7 +64,6 @@ pub(super) fn notes_left(budgets: &[Budget], spends: &[Spend], now: i64) -> Opti
     Some((of.most, of.most.saturating_sub(used)))
 }
 
-/// When the account may do it again, or `None` when a budget of 0 forbids it.
 pub(super) fn free_at(meter: Meter, budgets: &[Budget], spends: &[Spend], now: i64) -> Option<i64> {
     let of_meter = budgets.iter().filter(|budget| budget.meter == meter);
     let mut free_at = now;
@@ -94,7 +85,6 @@ pub(super) fn free_at(meter: Meter, budgets: &[Budget], spends: &[Spend], now: i
     Some(free_at)
 }
 
-/// The first of these that the account may not do now.
 pub(super) fn first_spent(
     meters: &[Meter],
     budgets: &[Budget],
@@ -105,8 +95,6 @@ pub(super) fn first_spent(
     meters.find(|meter| free_at(*meter, budgets, spends, now) != Some(now))
 }
 
-/// The budgets after what the site showed. A cap drops to a part of the count that drew a signal, and
-/// each month after the pause gives back a tenth of the budget.
 pub(super) fn lowered(
     mut budgets: Vec<Budget>,
     pauses: &[Pause],
@@ -136,8 +124,6 @@ pub(super) fn lowered(
     Ok(budgets)
 }
 
-/// The pause that the site's signal starts, by the rule of
-/// `coding-agent/docs/design/browser-and-safety.md`, section 7.8.
 pub(super) fn pause(
     shown: Shown,
     before: &[Pause],
@@ -188,7 +174,6 @@ pub(super) fn pause(
     }
 }
 
-/// The pause that stops everything now, and the one that lasts longest of those.
 pub(super) fn stops_all(pauses: &[Pause]) -> Option<&Pause> {
     let open = pauses
         .iter()
@@ -196,7 +181,6 @@ pub(super) fn stops_all(pauses: &[Pause]) -> Option<&Pause> {
     open.max_by_key(|pause| pause.until_at.unwrap_or(i64::MAX))
 }
 
-/// The pause that stops this kind of send.
 pub(super) fn stops_send(pauses: &[Pause], meter: Meter) -> Option<&Pause> {
     let of_kind = pauses
         .iter()

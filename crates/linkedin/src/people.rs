@@ -12,8 +12,6 @@ fn address(page: &str, facts: &[(&str, &str)]) -> String {
     format!("{page}?{}", query.finish())
 }
 
-/// The people on 1 page of the search among those who work at the company now, by the first role that finds
-/// somebody. The company's own page links to that search. No profile is opened.
 pub(crate) async fn at_company(
     link: &mut Link,
     origin: &str,
@@ -63,7 +61,6 @@ async fn cards(link: &mut Link) -> Result<Vec<Card>, Fault> {
     Ok(people)
 }
 
-/// The companies that the site lists for a name.
 pub(crate) async fn companies(link: &mut Link, page: &str, name: &str) -> Result<Found, Fault> {
     let search = address(
         page,
@@ -79,7 +76,6 @@ pub(crate) async fn companies(link: &mut Link, page: &str, name: &str) -> Result
     Ok(Found::Companies { companies })
 }
 
-/// The list of a page that lists something. An empty read means that the reader no longer fits the page.
 async fn read_all<T: DeserializeOwned>(link: &mut Link, name: &str) -> Result<Vec<T>, Fault> {
     let listed = link.read(name, &[]).await?;
     if listed.is_empty() {

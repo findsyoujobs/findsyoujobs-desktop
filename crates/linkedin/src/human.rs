@@ -28,18 +28,15 @@ fn log_normal(rng: &mut Rng, median: f64, spread: f64) -> f64 {
     median * (sigma * radius * (std::f64::consts::TAU * rng.f64()).cos()).exp()
 }
 
-/// How long the account rests between 2 sends.
 pub(crate) fn rest_between_sends(rng: &mut Rng) -> u64 {
     let drawn = GAP_SCALE_MS * (-(1.0 - rng.f64()).ln()).powf(1.0 / GAP_SHAPE);
     whole((GAP_FLOOR_MS + drawn).min(GAP_CAP_MS))
 }
 
-/// How long a person looks at a page before they act on it.
 pub(crate) fn look(rng: &mut Rng) -> u64 {
     whole(between(rng, 1_200.0, 2_800.0))
 }
 
-/// The mouse's way to a target, slow at both ends.
 pub(crate) fn path(rng: &mut Rng) -> Vec<Move> {
     let points = rng.u32(24..48);
     let (early, late) = (between(rng, -0.12, 0.12), between(rng, -0.06, 0.06));
@@ -61,7 +58,6 @@ pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// How a text is typed. A line break sends a message on this site, so it becomes a space.
 pub(crate) fn typing(rng: &mut Rng, text: &str) -> Vec<Stroke> {
     let mut is_after_stop = false;
     let mut keys = Vec::new();
@@ -80,7 +76,6 @@ pub(crate) fn typing(rng: &mut Rng, text: &str) -> Vec<Stroke> {
     keys
 }
 
-/// 1 pull at the wheel: it speeds up in 3 events and then dies down.
 pub(crate) fn wheel(rng: &mut Rng, down: u32) -> Vec<Turn> {
     let peak = between(rng, 120.0, 155.0);
     let rise = [0.01, 0.12, 0.4, 0.75].map(|part| part * peak);

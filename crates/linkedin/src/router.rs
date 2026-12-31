@@ -34,7 +34,6 @@ fn pattern(text: &str) -> Regex {
     Regex::new(&format!("(?i){text}")).unwrap()
 }
 
-/// The time that a warning names, such as "one week", in milliseconds.
 fn named_ms(text: &str) -> Option<u64> {
     const HOUR_MS: u64 = 60 * 60 * 1_000;
     let spans = SPAN.captures_iter(text).filter_map(|span| {
@@ -55,7 +54,6 @@ fn named_ms(text: &str) -> Option<u64> {
     spans.max()
 }
 
-/// What a page that is not the one asked for says about the account.
 pub(crate) fn of_address(address: &str) -> Option<Fault> {
     let url = Url::parse(address).ok()?;
     let path = url.path();
@@ -65,7 +63,6 @@ pub(crate) fn of_address(address: &str) -> Option<Fault> {
     path.starts_with("/checkpoint").then_some(Fault::Checkpoint)
 }
 
-/// What a dialog or a warning on the page says about the account.
 pub(crate) fn of_warning(text: &str) -> Option<Fault> {
     if CHECK.is_match(text) {
         return Some(Fault::Checkpoint);
@@ -81,7 +78,6 @@ pub(crate) fn of_warning(text: &str) -> Option<Fault> {
     })
 }
 
-/// What it means that an act did not go through.
 pub(crate) fn of_broke(broke: Broke) -> Fault {
     match broke {
         Broke::Status { status: 429 | 999 } => Fault::Throttled,

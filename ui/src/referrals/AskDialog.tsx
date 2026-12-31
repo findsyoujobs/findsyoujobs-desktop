@@ -12,7 +12,6 @@ import { chips, chipWords, mostInNote, type Row, stamp, stampDay } from "./words
 const title = "text-11.5 font-bold tracking-label text-ink3 uppercase";
 const button = "flex min-h-8 items-center gap-1.5 rounded-[9px] bg-panel px-[13px] text-13 font-semibold shadow-flat";
 
-/** Why an invite has no note, or that it has none by the candidate's own choice. */
 function noNote(shell: Ready, { sent_at, spent_notes }: SentAsk): string {
   const { t, settings } = shell;
   if (spent_notes === null) return t("referrals.card.no_note");
@@ -20,7 +19,6 @@ function noNote(shell: Ready, { sent_at, spent_notes }: SentAsk): string {
   return sent_at === null ? t("referrals.card.notes_taken", { number }) : t("referrals.card.notes_gone", { number, when: stampDay(shell, sent_at) });
 }
 
-/** What the candidate has to know about the words of an ask. */
 function about({ t, settings: { language } }: Ready, { kind, text, spent_notes }: SentAsk, name: string): string {
   if (kind === "message") return t("referrals.card.pool");
   if (text === "") return t("referrals.card.follows", { name, most: count(language, mostInNote) });
@@ -56,7 +54,6 @@ function sentWords({ t }: Ready, ask: SentAsk): string {
   return t(ask.text === "" ? "referrals.past.bare" : "referrals.past.noted");
 }
 
-/** What happened with a person, the oldest first. */
 function past(shell: Ready, site: string | null, { job, person }: Row): Past[] {
   const { t } = shell;
   const events: Past[] = [{ at: person.found_at, tone: dots.plain, words: t("referrals.past.found", { company: job.company }), line: t("referrals.past.no_profile") }];
@@ -78,7 +75,6 @@ type Foot = { tone: keyof typeof feet; icon: "check" | "undo" | "clock" | "chat"
 
 const feet = { good: { box: "bg-goodSoft", ink: "text-goodInk" }, warn: { box: "bg-warnSoft", ink: "text-warnInk" }, acc: { box: "bg-accSoft", ink: "text-accText" } } as const;
 
-/** What the candidate can still do about a person. */
 function foot({ t }: Ready, site: string | null, person: ReferralPerson): Foot {
   const next = person.asks.find(({ state }) => state === "queued");
   if (next !== undefined) return { tone: "acc", icon: "clock", name: t("referrals.foot.queued"), line: t("referrals.foot.queued_line"), next };

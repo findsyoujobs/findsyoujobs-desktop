@@ -192,7 +192,6 @@ pub(crate) const STATEMENTS: &[&str] = &[
     REFERRED_BY,
 ];
 
-/// The longest window of a budget. A spend that is older counts nowhere.
 const LONGEST_WINDOW_MS: i64 = 31 * 24 * 60 * 60 * 1_000;
 
 /// Where the candidate's account on the site stands.

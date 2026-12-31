@@ -17,29 +17,20 @@ const MINUTE_MS: i64 = 60 * 1_000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;
 const DAY_MS: i64 = 24 * HOUR_MS;
 
-/// How often the app reads the replies while asks are out.
 const READ_EVERY_MS: i64 = 6 * HOUR_MS;
-/// How long an ask that may have gone out waits for each look at it.
 pub(super) const LOOK_AGAIN_MS: i64 = 10 * MINUTE_MS;
-/// A person who did not accept for this long is put away.
 const STALE_MS: i64 = 60 * DAY_MS;
-/// How long an application that does not wait gives the app to pick who it asks.
 const PICKS_WITHIN_MS: i64 = HOUR_MS;
-/// The usual time between 2 asks, for the times on the screen. Each real one is drawn.
 const USUAL_GAP_MS: i64 = 5 * MINUTE_MS;
 
-/// Why nothing went to a person, when a message can still reach them.
 pub(super) const ALREADY_CONNECTED: &str = "already_connected";
 
-/// Everything the plan looks at.
 pub(super) struct Desk {
     pub account: Account,
     pub pauses: Vec<Pause>,
     pub spends: Vec<Spend>,
-    /// The best-scored job first.
     pub referrals: Vec<Referral>,
     pub people: Vec<Person>,
-    /// The oldest first.
     pub asks: Vec<Ask>,
     pub replies: Vec<Reply>,
     employers: Vec<Employer>,
@@ -53,21 +44,15 @@ pub(super) struct Desk {
     labelled_at: Option<i64>,
 }
 
-/// 1 thing to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Step {
-    /// Read whether the site works again after a pause.
     Check,
-    /// Look for an ask that may have gone out.
     Settle(String),
     Send(String),
-    /// Read who accepted and who replied.
     Read,
     Find(String),
     Pitch(String),
-    /// Read what the replies say.
     Label(Vec<String>),
-    /// The wait of an application is over.
     Apply(String),
 }
 
@@ -123,22 +108,18 @@ impl Desk {
         })
     }
 
-    /// Whether the candidate lets the app ask people.
     pub fn asks_people(&self) -> bool {
         self.account.asks_people()
     }
 
-    /// Whether the site takes work now.
     pub fn is_site_open(&self) -> bool {
         self.account.state == AccountState::Connected && limits::stops_all(&self.pauses).is_none()
     }
 
-    /// Whether the app looks for people for an application now.
     pub fn is_searching(&self, application: &str) -> bool {
         self.finds.get(application).is_some_and(is_going)
     }
 
-    /// The companies that the employer of an application can be, while the candidate has to say which.
     pub fn asks_which(&self, referral: &Referral) -> &[Company] {
         let key = employer::key(referral);
         let mut open = self.employers.iter().filter(|one| one.picked_at.is_none());
@@ -151,7 +132,6 @@ impl Desk {
         self.people.iter().filter(of)
     }
 
-    /// Every ask to a person, the oldest first.
     pub fn asks_to(&self, contact: &str) -> impl Iterator<Item = &Ask> {
         self.asks
             .iter()
@@ -163,19 +143,16 @@ impl Desk {
         self.replies.iter().filter(of)
     }
 
-    /// The application of an ask, while asks for it still make sense.
     fn asked_for(&self, ask: &Ask) -> Option<(usize, &Referral)> {
         let mut referrals = self.referrals.iter().enumerate();
         referrals.find(|(_, one)| one.application_id == ask.application_id && takes_asks(one))
     }
 
-    /// Whether a person said no.
     pub fn declined(&self, contact: &str) -> bool {
         let last = self.replies_of(contact).next_back();
         last.is_some_and(|reply| reply.answer == Some(Answer::No))
     }
 
-    /// Whether the app may still ask this person, and nobody asked them yet.
     fn is_askable(&self, person: &Person) -> bool {
         let is_free = person.never_at.is_none() && person.archived_at.is_none();
         let is_invited = person.is_invited && person.accepted_at.is_none();
@@ -187,8 +164,6 @@ impl Desk {
             })
     }
 
-    /// The people an application can still ask, the first one first: the nearest to the candidate, then
-    /// by what they do at the company.
     fn askable(&self, application: &str) -> Vec<&Person> {
         let mut people: Vec<_> = self
             .people_of(application)
@@ -198,7 +173,6 @@ impl Desk {
         people
     }
 
-    /// How many people an application waits for.
     fn waits_for(&self, application: &str) -> usize {
         let asks = self.asks.iter().filter(|ask| {
             ask.application_id == application && is_alive(ask) && !self.declined(&ask.contact_id)
@@ -207,7 +181,6 @@ impl Desk {
         of_people.collect::<HashSet<_>>().len()
     }
 
-    /// Whether the app has picked everybody that it asks for this application now.
     fn has_picked(&self, referral: &Referral) -> bool {
         let is_full = self.waits_for(&referral.application_id) >= self.most_people();
         let is_searched = referral.searched_at.is_some();
@@ -218,7 +191,6 @@ impl Desk {
         usize::from(self.account.people_per_job)
     }
 
-    /// When an application that waits goes out, and why then.
     pub fn applies_at(&self, referral: &Referral, now: i64) -> (i64, WaitEnd) {
         let id = &referral.application_id;
         let asks = || self.asks.iter().filter(|ask| &ask.application_id == id);
@@ -252,7 +224,6 @@ impl Desk {
         i64::from(self.account.wait_days) * DAY_MS
     }
 
-    /// When an application that waits goes out if its asks go out at the times in `goes`.
     pub fn expects(
         &self,
         referral: &Referral,
@@ -272,7 +243,6 @@ impl Desk {
         }
     }
 
-    /// When an ask can go out, by its budgets and pauses alone.
     fn may_send_at(&self, ask: &Ask, budgets: &[Budget], now: i64) -> Option<i64> {
         let meter = meter(ask.kind);
         let mut at = limits::free_at(meter, budgets, &self.spends, now)?;
@@ -282,7 +252,6 @@ impl Desk {
         Some(at.max(ask.due_at).max(self.account.next_send_at))
     }
 
-    /// The ask that goes out next. A message to a person who accepted goes before an invite.
     fn next_send(&self, budgets: &[Budget], now: i64) -> Option<(&Ask, i64)> {
         let queued = self.asks.iter().filter(|ask| ask.state == AskState::Queued);
         let sends = queued.filter_map(|ask| {
@@ -294,7 +263,6 @@ impl Desk {
         next.map(|(ask, at, _)| (ask, at))
     }
 
-    /// About when each queued ask goes out, if nothing changes.
     pub fn forecast(&mut self, budgets: &[Budget], now: i64) -> HashMap<String, i64> {
         let mut times = HashMap::new();
         let (spends, next_send_at) = (self.spends.clone(), self.account.next_send_at);
@@ -322,7 +290,6 @@ impl Desk {
         times
     }
 
-    /// The queued invites whose note carries the ask, in the order they go out.
     fn noted(&self, goes: &HashMap<String, i64>) -> Vec<&Ask> {
         let queued = self.asks.iter().filter(|ask| {
             ask.state == AskState::Queued && ask.kind == AskKind::Invite && !ask.text.is_empty()
@@ -332,7 +299,6 @@ impl Desk {
         queued
     }
 
-    /// The queued invite that takes the last note of the month, and how many notes the month has.
     pub fn last_note(
         &self,
         budgets: &[Budget],
@@ -344,7 +310,6 @@ impl Desk {
         self.noted(goes).get(last).map(|ask| (ask.id.clone(), most))
     }
 
-    /// Everything there is to do, now or later. The site takes 1 thing at a time.
     pub fn dues(&self, budgets: &[Budget], now: i64) -> Vec<Due> {
         let mut dues = self.dues_of_the_app(now);
         if self.account.state == AccountState::Connected && !self.is_site_busy {
@@ -387,7 +352,6 @@ impl Desk {
         dues
     }
 
-    /// In the order the site gets them when more than 1 is due.
     fn dues_of_the_site(&self, budgets: &[Budget], now: i64) -> Vec<Due> {
         let mut dues = Vec::new();
         let not_before =
@@ -455,7 +419,6 @@ impl Desk {
         dues
     }
 
-    /// Whether the person of an ask that went out can still accept or reply.
     fn waits_for_word(&self, ask: &Ask) -> bool {
         let is_out = matches!(
             ask.state,
@@ -482,12 +445,10 @@ fn is_going(one: &Try) -> bool {
     matches!(one.state, State::Queued | State::Running | State::Waiting)
 }
 
-/// Whether the application still waits for a referral.
 pub(super) fn waits(referral: &Referral) -> bool {
     referral.ended_at.is_none() && referral.stage == Stage::SeekingReferral && takes_asks(referral)
 }
 
-/// Whether a referral still helps the application.
 fn takes_asks(referral: &Referral) -> bool {
     let is_early = matches!(
         referral.stage,
@@ -496,7 +457,6 @@ fn takes_asks(referral: &Referral) -> bool {
     is_early && !referral.is_archived && !referral.is_closed
 }
 
-/// When work that may have failed is due again, or `None` while it goes on.
 fn try_at(last: Option<&Try>, now: i64) -> Option<i64> {
     let Some(last) = last else {
         return Some(now);
@@ -522,8 +482,6 @@ fn try_at(last: Option<&Try>, now: i64) -> Option<i64> {
     Some(last.ended_at.map_or(now, |at| at + wait))
 }
 
-/// Brings the rows in line with what is so now: it picks the people to ask, writes the message that
-/// follows an accept, and stops what makes no sense any more. It returns whether it changed 1.
 pub(super) fn tidy(db: &Connection, budgets: &[Budget], now: i64) -> Result<bool, StoreError> {
     let mut changed = store::archive_stale(db, now - STALE_MS, now)?;
     let desk = Desk::read(db, now)?;
@@ -547,7 +505,6 @@ pub(super) fn tidy(db: &Connection, budgets: &[Budget], now: i64) -> Result<bool
     Ok(changed > 0)
 }
 
-/// Queues the asks of an application until it waits for as many people as the candidate chose.
 fn pick(db: &Connection, desk: &Desk, referral: &Referral, now: i64) -> Result<usize, StoreError> {
     let Some(pitch) = &referral.pitch else {
         return Ok(0);
@@ -582,7 +539,6 @@ fn pick(db: &Connection, desk: &Desk, referral: &Referral, now: i64) -> Result<u
     Ok(queued)
 }
 
-/// Queues the message to each person who accepted an invite and has not written.
 fn follow_up(db: &Connection, desk: &Desk, now: i64) -> Result<usize, StoreError> {
     let mut queued = 0;
     for ask in &desk.asks {
@@ -620,7 +576,6 @@ fn follow_up(db: &Connection, desk: &Desk, now: i64) -> Result<usize, StoreError
     Ok(queued)
 }
 
-/// Takes the note off each queued invite that finds none left.
 fn spare_notes(db: &Connection, budgets: &[Budget], now: i64) -> Result<usize, StoreError> {
     let mut desk = Desk::read(db, now)?;
     let Some((most, left)) = limits::notes_left(budgets, &desk.spends, now) else {
