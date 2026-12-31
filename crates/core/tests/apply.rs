@@ -573,3 +573,16 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
+
+/// Lever's question about pronouns has 10 boxes with 1 name, and "Custom" with none. The app fills a form
+/// only once it has read the page.
+#[tokio::test]
+async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_page() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/lever-pronouns.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    assert_eq!(form["runs"][0]["status"], "filling");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
