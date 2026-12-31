@@ -35,31 +35,36 @@
   const found = (nodes) => nodes.filter(isOnTop).map((node) => [node, null]);
   const dialog = () => shown("[role=dialog], [role=alertdialog], dialog, .artdeco-modal")[0];
 
-  const linked = (part, action) => {
+  const linked = (part, action, isOwn = () => true) => {
     const seen = new Map();
     for (const link of main()?.querySelectorAll(`a[href*="/${part}/"]`) ?? []) {
       const handle = handleOf(link, part);
-      const name = words(link.innerText).split(/ [•·] /)[0];
+      const name = nameOn(words(link.innerText));
       if (!handle || !isFilled(name) || seen.has(handle)) continue;
       let card = link;
       for (let up = 0; up < 8 && card.parentElement && !action.test(card.innerText); up += 1) card = card.parentElement;
-      seen.set(handle, { link, handle, name, card });
+      const one = { link, handle, name, card };
+      if (isOwn(one)) seen.set(handle, one);
     }
     return [...seen.values()];
   };
 
+  const linesIn = (card) => {
+    const furniture = /^(View |Status is |Connect$|Message$|Follow$|Following$|Pending$|[•·]|[123](st|nd|rd))|mutual connection|degree connection/;
+    return card.innerText.split("\n").map(words).filter((line) => line && !furniture.test(line));
+  };
+
+  const linesOf = ({ card, name }) => linesIn(card).filter((line) => !line.startsWith(name));
+
+  const nameOn = (line) => line.split(/ [•·] /)[0];
+
   const people = (action) => {
-    const cards = linked("in", action).filter(({ card }) => (card.innerText.match(/[•·] ?[123](st|nd|rd)\b/g) ?? []).length < 2);
+    const isOwn = ({ card, name }) => nameOn(linesIn(card)[0] ?? "") === name;
+    const cards = linked("in", action, isOwn).filter(({ card }) => (card.innerText.match(/[•·] ?[123](st|nd|rd)\b/g) ?? []).length < 2);
     return cards.filter(({ link }, at) => !cards.slice(0, at).some(({ card }) => card.contains(link)));
   };
 
   const degreeOf = (text) => Number(text.match(/[•·] ?([123])(st|nd|rd)\b/)?.[1] ?? 0) || null;
-
-  const linesOf = ({ card, name }) => {
-    const furniture = /^(View |Status is |Connect$|Message$|Follow$|Following$|Pending$|[•·]|[123](st|nd|rd))|mutual connection|degree connection/;
-    const lines = card.innerText.split("\n").map(words).filter(Boolean);
-    return lines.filter((line) => !line.startsWith(name) && !furniture.test(line));
-  };
 
   const boxes = () => shown(".msg-form__contenteditable, [contenteditable=true][role=textbox]");
 

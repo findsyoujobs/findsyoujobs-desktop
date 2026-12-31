@@ -206,3 +206,28 @@ async fn a_list_of_people_gives_each_card_its_own_name_and_only_1_person() -> Ou
     assert_eq!(handles(&without_a_button), others);
     app.end().await
 }
+
+const HAND_MADE_LIST: &str = r#"<main><ul>
+<li><p>LinkedIn Member</p><p>Data Engineer</p><p>Pune</p><p>· 2nd</p><a href="/in/asha/">Asha P.</a> is a mutual connection <button>Message</button></li>
+<li><a href="/in/rhea/"><p>Rhea N. • 2nd</p></a><p>Staff Engineer</p><p>Pune</p><a href="/in/dev/">Dev K.</a> and <a href="/in/omar/">Omar S.</a> are mutual connections <button>Connect</button></li>
+<li><a href="/in/dev/"><p>Dev K. • 1st</p></a><p>Recruiter</p><p>Goa</p><button>Message</button></li>
+</ul></main>"#;
+
+#[tokio::test]
+async fn r12_16_a_hand_made_list_gives_each_person_from_the_card_that_is_theirs() -> Outcome {
+    let server = serving(HAND_MADE_LIST.to_owned(), None).await?;
+    let app = on(&server).await?;
+    let people = answers(&app, "cards()").await?;
+    let people = people.iter().map(|card| {
+        let (name, headline) = (&card["person"]["name"], &card["headline"]);
+        (name.as_str(), headline.as_str(), card["degree"].as_u64())
+    });
+    assert_eq!(
+        people.collect::<Vec<_>>(),
+        [
+            (Some("Rhea N."), Some("Staff Engineer"), Some(2)),
+            (Some("Dev K."), Some("Recruiter"), Some(1)),
+        ]
+    );
+    app.end().await
+}
