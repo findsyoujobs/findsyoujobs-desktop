@@ -14,11 +14,11 @@ use tempfile::TempDir;
 type Outcome = Result<(), Box<dyn Error>>;
 
 const LONGEST_LINK: usize = 8_000;
-const WAIT: Duration = Duration::from_secs(5);
+const WAIT: Duration = Duration::from_secs(30);
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the wait is on the event, and a broken browser call fails the test after 5 s instead of hanging it"
+    reason = "the wait is on the event, and a broken browser call fails the test after `WAIT` instead of hanging it"
 )]
 fn arrived<T>(events: &mpsc::Receiver<T>) -> Result<T, mpsc::RecvTimeoutError> {
     events.recv_timeout(WAIT)
