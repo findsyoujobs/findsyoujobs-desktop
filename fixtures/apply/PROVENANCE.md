@@ -77,7 +77,13 @@ The test adds 1 script to this recording, and that script is ours. It does what 
 |---|---|---|---|
 | `workable-drawn-radios.html` | 11:24:50 | It drew each choice as an element with the role `radio`, around a radio of the browser that it hides from screen readers. The app read each of the 12 questions twice. In 6 of them, 1 of the 2 readings had options with no words | `8654bfde2863281d5efcb167d2a6ae293b7acb2d030aa653ab29d09b72502f39` |
 
-Its style sheet is on another host, so the recording leaves it out. The app reads the same fields without it.
+`workable-hidden-required.html` is [ALL.SPACE's posting 212445E14D](https://apply.workable.com/allspace/j/212445E14D/) on Workable, "Embedded Software Engineer", recorded on 2026-12-31. The app had opened the form and typed nothing.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `workable-hidden-required.html` | 11:31:52 | It drew 2 menus. The form requires "Do you hold a dual citizenship?" and does not require "Have you ever held other citizenships in the past?". Only the hidden input beside the first menu has the `required` attribute. The app read both menus as optional | `a649749763c1fbb17b685630742bd0cf1e4845b5367b2adc1a454616b2a8ef27` |
+
+The style sheet of both Workable forms is on another host, so the recordings leave it out. The app reads the same fields without it.
 
 ## The lost city
 

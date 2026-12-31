@@ -1072,6 +1072,43 @@ async fn r11_32_a_choice_that_a_form_draws_over_a_hidden_radio_is_1_question() -
     app.closed().await
 }
 
+/// ALL.SPACE's form on Workable. The box of a menu does not say that the form requires it. The input that
+/// the form sends says so, and the page hides that one.
+const MENUS: &str = include_str!("../../../fixtures/apply/workable-hidden-required.html");
+const REQUIRED_MENU: &str = "Do you hold a dual citizenship?";
+
+#[tokio::test]
+async fn r11_5_the_candidate_gets_the_menu_that_a_form_requires_on_a_hidden_input() -> Outcome {
+    let (app, _employer, id) = posted(MENUS).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().into_iter().flatten();
+    let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
+    let citizenships = asked.iter().filter(|label| label.contains("citizenship"));
+    assert_eq!(
+        citizenships.collect::<Vec<_>>(),
+        [&REQUIRED_MENU],
+        "{asked:#?}"
+    );
+    app.closed().await
+}
+
+/// No script of the page runs here, so the menu opens no list and stays empty.
+#[tokio::test]
+async fn r11_32_an_empty_menu_that_a_form_requires_on_a_hidden_input_stops_the_press() -> Outcome {
+    let (app, _employer, id) = answering(MENUS, &[], "60000").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(
+        ended,
+        ["failed", "field_not_filled", REQUIRED_MENU],
+        "{run:#}"
+    );
+    app.closed().await
+}
+
 /// The same form with a script of ours. It tells the server each radio that turned on, and whether a real
 /// press of the mouse on its label came before.
 const WORKABLE: &str = concat!(
