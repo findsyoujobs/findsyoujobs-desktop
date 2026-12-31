@@ -5,17 +5,17 @@ on:
     types: [opened, synchronize, reopened, labeled]
   merge_group:
   push:
-    branches: [build]
+    branches: ["*", "!main"]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'merge_group' || github.ref == 'refs/heads/build') && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/build' }}
 
 permissions:
   contents: read
 
 env:
-  BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+  BASE: ${{ github.event_name != 'push' && 'HEAD^1' || github.ref == 'refs/heads/build' && github.event.before || 'origin/build' }}
   SLOW: ${{ contains(github.event.pull_request.labels.*.name, 'slow-checks') }}
 
 jobs:
@@ -47,7 +47,7 @@ jobs:
         if: steps.scope.outputs.rust == 'true'
         with:
           cache-bin: false
-          shared-key: rust
+          shared-key: rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}
           save-if: false
       - name: Python for the crate lints check
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
@@ -108,7 +108,7 @@ jobs:
         if: steps.scope.outputs.rust == 'true'
         with:
           cache-bin: false
-          shared-key: rust
+          shared-key: rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}
           save-if: false
       - name: Python for the reach check
         if: steps.scope.outputs.rust == 'true'
@@ -197,7 +197,7 @@ jobs:
 
   kani:
     name: Kani
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'slow-checks')
+    if: github.event_name == 'merge_group' || github.ref == 'refs/heads/build' || contains(github.event.pull_request.labels.*.name, 'slow-checks')
     runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"') }}
     env:
       KANI_VERSION: 0.69.0

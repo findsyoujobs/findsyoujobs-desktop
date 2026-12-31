@@ -153,6 +153,18 @@ class ARun(unittest.TestCase):
         _, problems = self.run_with(f'for n in 0 {self.live()}; do : > "$1/ran/$n"; done')
         self.assertEqual(problems, [])
 
+    def test_a_test_that_changed_on_the_base_since_the_branch_left_it_is_not_read(self):
+        root = self.repo()
+        git = ["git", "-C", root, "-c", "user.email=a@b", "-c", "user.name=a"]
+        subprocess.run([*git, "checkout", "-q", "-b", "branch"], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "the branch's own change"], check=True)
+        subprocess.run([*git, "checkout", "-q", "-b", "build", "HEAD~1"], check=True)
+        with open(os.path.join(root, self.TEST), "a", encoding="utf-8") as handle:
+            handle.write("fn b() {}\n")
+        subprocess.run([*git, "commit", "-q", "-a", "-m", "the base moves on"], check=True)
+        subprocess.run([*git, "checkout", "-q", "branch"], check=True)
+        self.assertEqual(reach_check._changed(root, "build"), [])
+
     def test_a_run_that_calls_a_dead_case_alive_fails(self):
         _, problems = self.run_with('for n in $(seq 0 40); do : > "$1/ran/$n"; done')
         self.assertEqual(len(problems), 1)

@@ -35,7 +35,8 @@ fn r1_7_with_no_variable_the_app_keeps_the_computers_clock() -> Outcome {
     let before = computers.now();
     let start = seams::start(None)?;
     let clock = seams::clock(computers, start, Cursor::new("move 86400000\n"));
-    assert!((before..=Clock::start(0).now()).contains(&clock.now()));
+    let now = clock.now();
+    assert!((before..=Clock::start(0).now()).contains(&now));
     Ok(())
 }
 
@@ -45,7 +46,8 @@ fn r2_45_the_variable_sets_the_wall_time_and_keeps_the_running_time() -> Outcome
         let started_before = Clock::start(7);
         let clock = started_at(value, "")?;
         assert_eq!(clock.now(), now, "{value}");
-        assert!((7..=started_before.running()).contains(&clock.running()));
+        let running = clock.running();
+        assert!((7..=started_before.running()).contains(&running));
     }
     Ok(())
 }

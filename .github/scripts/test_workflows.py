@@ -39,7 +39,9 @@ def variable_for(hosted: str) -> str:
 
 
 RUNNER_RESET = "runner-reset.yml"
+PUSHES = {"ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
 EVENTS = ("pull_request", "merge_group", "push")
+BRANCH_PUSH = "a push to a builder's branch"
 SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
@@ -108,8 +110,9 @@ def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[
         },
         "merge_group": {"github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
         "push": {"github.event.before": "pushed-over", "github.ref": "refs/heads/build"},
+        BRANCH_PUSH: {"github.event.before": "0" * 40, "github.ref": "refs/heads/boards-8"},
     }[event]
-    fields |= {"github.event_name": event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
+    fields |= {"github.event_name": "push" if event == BRANCH_PUSH else event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
     text = re.sub(r"^\$\{\{ | \}\}$", "", expression)
     if "env.SLOW" in text:
         slow = re.search(r"^  SLOW: (.+)$", workflows()["ci.yml"], re.M).group(1)
@@ -179,17 +182,25 @@ class Workflows(unittest.TestCase):
         for name in keep:
             self.assertIn("          cache-bin: false\n", dict(steps(job(name)))[RUST_CACHE], name)
 
+    def test_a_new_build_profile_or_a_new_build_command_starts_new_kept_dependencies(self):
+        for name, key in (
+            (CACHE_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
+            (MATRIX_JOBS[0], "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
+            (REACH_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
+            (APP_JOB, "app-${{ hashFiles('Cargo.toml') }}"),
+        ):
+            self.assertIn(f"          shared-key: {key}\n", dict(steps(job(name)))[RUST_CACHE], name)
+
     def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
         self.assertEqual(triggers("cache.yml"), "  push:\n    branches: [main]")
         self.assertEqual(matrix(job(CACHE_JOB)), matrix(job(MATRIX_JOBS[0])))
         for name in (CACHE_JOB, MATRIX_JOBS[0], REACH_JOB):
             step = dict(steps(job(name)))[RUST_CACHE]
-            self.assertIn("          shared-key: rust\n", step, name)
             self.assertEqual("          save-if: false\n" in step, name != CACHE_JOB, name)
 
     def test_a_push_to_main_builds_only_when_the_dependencies_changed_since_the_merge_group_tested_it(self):
-        for name in ("ci.yml", "repo.yml"):
-            self.assertIn("  push:\n    branches: [build]", triggers(name), name)
+        for name, branches in PUSHES.items():
+            self.assertIn(f"  push:\n    branches: {branches}", triggers(name), name)
         build = next(text for _, text in steps(job(CACHE_JOB)) if "cargo " in text)
         self.assertRegex(build, r"(?m)^        if: steps\.rust\.outputs\.cache-hit != 'true'$")
 
@@ -244,8 +255,8 @@ class Workflows(unittest.TestCase):
             self.assertRegex(triggers(name), r"(?m)^  merge_group:$", name)
 
     def test_a_push_to_build_runs_the_checks_and_keeps_the_app_it_builds(self):
-        for name in ("ci.yml", "repo.yml"):
-            self.assertIn("  push:\n    branches: [build]", triggers(name), name)
+        for name, branches in PUSHES.items():
+            self.assertIn(f"  push:\n    branches: {branches}", triggers(name), name)
         self.assertEqual(triggers("app.yml"), "  push:\n    branches: [build]")
         self.assertNotIn("cancel-in-progress", workflows()["app.yml"])
         app = dict(steps(job(APP_JOB)))
@@ -256,6 +267,15 @@ class Workflows(unittest.TestCase):
     def test_a_job_with_a_matrix_has_no_condition_since_a_skipped_matrix_reports_no_name_per_os(self):
         for name in MATRIX_JOBS:
             self.assertEqual(condition(job(name), 4), "true", name)
+
+    def test_a_push_to_a_builders_branch_runs_every_step_of_the_rust_and_ui_jobs_that_a_push_to_build_runs(self):
+        for name in (*MATRIX_JOBS, REACH_JOB):
+            self.assertEqual(running(name, BRANCH_PUSH), running(name, "push"), name)
+        self.assertEqual(running("Kani", BRANCH_PUSH), [])
+
+    def test_a_branch_compares_with_build_since_its_first_push_has_no_commit_before_it(self):
+        base = re.search(r"^  BASE: (.+)$", workflows()["ci.yml"], re.M).group(1)
+        self.assertEqual(evaluate(base, BRANCH_PUSH), "origin/build")
 
     def test_a_check_compares_with_the_main_that_the_change_was_merged_into(self):
         for name in ("ci.yml", "repo.yml"):
@@ -278,7 +298,16 @@ class Workflows(unittest.TestCase):
             group = re.search(r"^  group: (.+)$", workflows()[name], re.M).group(1)
             keys = [re.sub(r"\$\{\{ .+? \}\}", lambda m: evaluate(m[0], event), group) for event in EVENTS]
             self.assertEqual(keys, ["W-pull_request-7", "W-merge_group-head", "W-push-head"], name)
-            self.assertIn("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n", workflows()[name])
+
+    def test_a_push_cancels_the_older_run_of_its_pull_request_or_branch_and_no_run_of_build_or_the_queue(self):
+        cancels = {
+            name: re.search(r"^  cancel-in-progress: (.+)$", workflows()[name], re.M).group(1) for name in ("ci.yml", "repo.yml", "proof.yml")
+        }
+        for name, cancel in cancels.items():
+            self.assertEqual([evaluate(cancel, event) for event in EVENTS], [True, False, False], name)
+        self.assertTrue(evaluate(cancels["ci.yml"], BRANCH_PUSH))
+        group = re.search(r"^  group: (.+)$", workflows()["ci.yml"], re.M).group(1)
+        self.assertEqual(re.sub(r"\$\{\{ .+? \}\}", lambda m: evaluate(m[0], BRANCH_PUSH), group), "W-push-refs/heads/boards-8")
 
     def test_the_proofs_run_in_the_queue_and_the_mutants_run_only_on_a_labelled_pull_request(self):
         self.assertIn("types: [opened, synchronize, reopened, labeled]", workflows()["ci.yml"])
