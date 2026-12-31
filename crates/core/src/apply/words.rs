@@ -132,6 +132,11 @@ impl Said {
         phrases.iter().any(|phrase| self.has(phrase))
     }
 
+    pub fn place_of_first(&self, phrases: &[&str]) -> Option<usize> {
+        let at = |phrase: &&str| self.0.find(&format!(" {phrase} "));
+        phrases.iter().filter_map(at).min()
+    }
+
     pub fn is(&self, phrase: &str) -> bool {
         self.0.trim() == phrase
     }

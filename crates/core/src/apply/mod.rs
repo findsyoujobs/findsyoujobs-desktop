@@ -34,6 +34,7 @@ use crate::settings::known;
 
 pub use code::{CodeStep, CodeWanted, Codes, TypedCode, answer, wait_for_code};
 pub(crate) use form::mouse;
+pub(crate) use rules::once::Fact;
 pub(crate) use run::run;
 
 /// The kind of operation that fills and sends 1 form.

@@ -1,7 +1,8 @@
 use super::super::form::{Control, Field};
+use super::Me;
 use super::facts_test::known_well;
+use super::once::{self, once};
 use super::tests::{answered, field, me, says};
-use super::{Me, once};
 use crate::applicant::Notice;
 
 const EXPECTED_IN_USD: &str =
@@ -157,7 +158,7 @@ fn r11_4_pay_that_is_not_on_file_is_asked_once_in_the_currency_of_the_field() {
         assert_eq!(says(&me, &asked, options), wanted, "{}", asked.label);
     }
     let asked = says(&me, &text("Current CTC"), &[]);
-    assert_eq!(asked, "asks the candidate");
+    assert_eq!(asked, format!("asks once: {in_rupees}"));
 }
 
 #[test]
@@ -279,7 +280,8 @@ fn r11_4_a_question_for_several_facts_gets_all_of_them() {
     }
     let mut unsaid = known_well();
     unsaid.facts.notice = None;
-    assert_eq!(says(&unsaid, &text(of_all), &[]), "asks the candidate");
+    let notice = format!("asks once: {}", once::notice().label);
+    assert_eq!(says(&unsaid, &text(of_all), &[]), notice);
     assert_eq!(says(&working, &number(of_all), &[]), "asks the candidate");
     let both = number("What is your current and expected CTC?");
     assert_eq!(says(&working, &both, &[]), "asks the candidate");

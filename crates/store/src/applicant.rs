@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use rusqlite::types::Type;
 use rusqlite::{Connection, Error, OptionalExtension, Params, Row};
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::apply::Kind;
@@ -20,12 +21,15 @@ const AGAIN: &str =
 const ASKING: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
     WHERE words = ?1";
 const ANSWER: &str = "UPDATE questions SET answer = ?2, answered_at = ?3 WHERE key = ?1";
-const IS_ASKED: &str = "SELECT EXISTS (SELECT 1 FROM questions WHERE key = ?1)";
+const FORGET: &str = "UPDATE questions SET answer = NULL, answered_at = NULL WHERE key = ?1";
+const ASKED: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
+    WHERE key = ?1";
 const QUESTIONS: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
     ORDER BY asked_at DESC, rowid";
 
-pub(crate) const STATEMENTS: &[&str] =
-    &[FACTS, SAVE, ADD, AGAIN, ASKING, IS_ASKED, ANSWER, QUESTIONS];
+pub(crate) const STATEMENTS: &[&str] = &[
+    FACTS, SAVE, ADD, AGAIN, ASKING, ASKED, ANSWER, FORGET, QUESTIONS,
+];
 
 /// What a field of a form asks the candidate.
 #[derive(Clone, Debug)]
@@ -64,9 +68,13 @@ impl Question {
     }
 }
 
-/// The candidate's facts, which only the core reads, or `None` before the first save.
-pub fn facts(db: &Connection) -> Result<Option<Value>, StoreError> {
-    Ok(db.query_row(FACTS, [], |row| row.get(0)).optional()?)
+/// The candidate's facts, in a shape that only the core knows, or `None` before the first save.
+pub fn facts<T: DeserializeOwned>(db: &Connection) -> Result<Option<T>, StoreError> {
+    let read = |row: &Row<'_>| {
+        serde_json::from_value(row.get(0)?)
+            .map_err(|why| Error::FromSqlConversionFailure(0, Type::Text, why.into()))
+    };
+    Ok(db.query_row(FACTS, [], read).optional()?)
 }
 
 pub fn save(db: &Connection, facts: &Value) -> Result<(), StoreError> {
@@ -91,14 +99,20 @@ pub fn ask(db: &Connection, asking: &Asking, now: i64) -> Result<String, StoreEr
     Ok(key)
 }
 
-/// Whether a form asked this.
-pub fn is_asked(db: &Connection, key: &str) -> Result<bool, StoreError> {
-    Ok(db.query_row(IS_ASKED, [key], |row| row.get(0))?)
+/// The question with this key, or `None` when no form asked it.
+pub fn asked(db: &Connection, key: &str) -> Result<Option<Question>, StoreError> {
+    Ok(listed(db, ASKED, [key])?.pop())
 }
 
 /// Keeps the candidate's answer. `false` says that no form asked this.
 pub fn answer(db: &Connection, key: &str, answer: &str, now: i64) -> Result<bool, StoreError> {
     Ok(db.execute(ANSWER, (key, answer, now))? == 1)
+}
+
+/// Takes the answer back, so the question waits for one again.
+pub fn forget_answer(db: &Connection, key: &str) -> Result<(), StoreError> {
+    db.execute(FORGET, [key])?;
+    Ok(())
 }
 
 /// Every question, the ones of the newest form first. An answer moves none of them.

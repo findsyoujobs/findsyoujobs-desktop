@@ -9,12 +9,15 @@ use findsyoujobs_store::applicant::{Asking, Question};
 use findsyoujobs_store::apply::{Kind, Source};
 use findsyoujobs_store::people::Referrer;
 
+use self::once::{Pay, Permit};
 use super::contact::{Contact, OwnContacts};
 use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, is_year, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
 use crate::countries::{COUNTRIES, Country};
 use crate::places::{Index, Located};
+
+pub(crate) mod once;
 
 /// Everything the app may say about the candidate and the job.
 pub(super) struct Me {
@@ -116,7 +119,7 @@ pub(super) enum Decision {
     /// The candidate alone knows the answer.
     AskCandidate,
     /// So does the candidate, and the app asks in its own words, so that the answer fits other forms.
-    AskOnce(Vec<String>, &'static [&'static str]),
+    AskOnce(Vec<Asking>),
     /// The form wants a file that the app does not have.
     NeedsFile,
     /// The form wants a signature, and the app does not know the candidate's first and last name.
@@ -842,7 +845,11 @@ impl Me {
             return agreed;
         }
         if is_private(&asked) {
-            return missing(field);
+            let is_own = !field.is_of_another && !is_about_another(key);
+            return match is_own && once::asks_nationality(&asked) {
+                true => self.nationality(field, options),
+                false => missing(field),
+            };
         }
         if line.is_none() && is_about_high_school(key) && !takes_yes_or_no(options) {
             return self.high_school(field, &label, options);
@@ -888,7 +895,7 @@ impl Me {
             return None;
         }
         let code = format!("{} {}", facts.region, facts.postal_code);
-        let country = self.phone_country().filter(|_| !street.is_empty());
+        let country = self.home_country().filter(|_| !street.is_empty());
         let country = country.map_or("", |country| country.name);
         let lines = [street, &facts.city, code.trim(), country];
         let lines: Vec<&str> = lines.into_iter().filter(|line| !line.is_empty()).collect();
@@ -957,7 +964,8 @@ impl Me {
         if label.has_any(&REFUSES) {
             return Some(Decision::AskCandidate);
         }
-        let given = self.told(&once(asked, &YES_NO));
+        let own = once::once(asked, &YES_NO);
+        let given = self.told(&own);
         let fill = match given.map(String::as_str) {
             Some("Yes") => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
             Some("No") => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
@@ -965,7 +973,7 @@ impl Me {
         };
         Some(match fill {
             Some(fill) => Decision::Fill(fill, Source::Candidate),
-            None => Decision::AskOnce(vec![(*asked).to_owned()], &["Yes", "No"]),
+            None => Decision::AskOnce(vec![own]),
         })
     }
 
@@ -1156,15 +1164,16 @@ impl Me {
             return self.pay(field, label, options);
         }
         if label.has_any(&["when is your last", "what will be your official last"]) {
-            let last = match facts.notice.as_ref()? {
-                Notice::Serving { last_day } => day(last_day.as_ref()?)?,
-                _ => return None,
+            let last = match facts.notice.as_ref() {
+                None => return Some(ask_once_if_required(field, once::notice())),
+                Some(Notice::Serving { last_day }) => day(last_day.as_ref()?)?,
+                Some(_) => return None,
             };
             return give(Answer::Day(last), Source::Applicant);
         }
         if asks_notice_period(label) {
             return Some(match self.days_left() {
-                None => missing(field),
+                None => ask_once_if_required(field, once::notice()),
                 Some(days) => self.notice(field, options, days),
             });
         }
@@ -1173,7 +1182,7 @@ impl Me {
         }
         if label.has_any(&START) && !label.has_any(&["month", "year"]) {
             return Some(match self.days_left() {
-                None => missing(field),
+                None => ask_once_if_required(field, once::notice()),
                 Some(days) => {
                     let start = later(self.today, days);
                     let day = fitted(field, options, Answer::Day(start));
@@ -1310,10 +1319,10 @@ impl Me {
             return Some(match self.phone_code(options) {
                 Some(option) => Decision::Fill(Fill::Pick(vec![option]), Source::Applicant),
                 None if options.is_empty() => {
-                    let name = self.phone_country().map(|country| country.name.to_owned());
+                    let name = self.home_country().map(|country| country.name.to_owned());
                     match (name, self.dial_code()) {
                         (Some(name), Some(code)) => {
-                            let want = Want::PhoneCode(code, self.phone_country());
+                            let want = Want::PhoneCode(code, self.home_country());
                             Decision::Fill(Fill::Search(name, want), Source::Applicant)
                         }
                         _ => missing(field),
@@ -1446,6 +1455,7 @@ impl Me {
     }
 
     fn question(&self, label: &str) -> (String, String) {
+        let label = &label.replace(" (written)", "").replace(" (spoken)", "");
         let said = Said::new(label);
         let asks_where = asks_home(&said) || said.is_any(&COUNTRY) || said.is_any(&REGION);
         let (link, about) = if let Some(place) = self.place.as_ref().filter(|_| asks_where) {
@@ -1456,7 +1466,7 @@ impl Me {
             ("in", parts.join(", "))
         } else if asks_where && self.places.is_unclear(&self.job_text) {
             ("in", self.job_text.clone())
-        } else if asks_permit(&said) && country_in(&said).is_none() {
+        } else if asks_permit(&said) && countries_in(&said).len() != 1 {
             match self.job_in {
                 Some(country) => ("in", country.name.to_owned()),
                 None => ("at", self.company.clone()),
@@ -1508,31 +1518,50 @@ impl Me {
         if !asks_permit(label) {
             return None;
         }
-        let right = self.right_in(label);
-        let yes = if label.has_any(&SPONSOR) {
-            let is_alone = label.has_any(&["without", "not require", "not need"]);
-            right.map(|right| (right == RightToWork::Unrestricted) == is_alone)
-        } else if label.has_any(&RIGHT) || is_able(label) {
-            right.map(|right| right != RightToWork::SponsorshipNow)
-        } else {
-            None
-        };
-        let fill = yes.and_then(|yes| match (field.control, yes) {
+        let say = |yes: bool| match (field.control, yes) {
             (Control::Checkbox, false) => None,
             (_, true) => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
             (_, false) => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
-        });
-        Some(fill.map_or(missing(field), |fill| {
-            Decision::Fill(fill, Source::Applicant)
-        }))
+        };
+        let (Some(permit), Some(country)) = (
+            Permit::asked_first_in(label),
+            self.only_country_named_or_the_jobs(label),
+        ) else {
+            return Some(missing(field));
+        };
+        let mut rights = self.facts.work_rights.iter();
+        let right = rights.find(|right| right.country == country.code);
+        Some(match right.and_then(|right| right.right) {
+            Some(right) => say(permit.is_so(right)).map_or(missing(field), |fill| {
+                Decision::Fill(fill, Source::Applicant)
+            }),
+            None if say(true).is_some() => {
+                ask_once_if_required(field, once::right_to_work(country))
+            }
+            None => missing(field),
+        })
     }
 
-    /// Whether the candidate may work in the country that a question names, or in the job's.
-    fn right_in(&self, label: &Said) -> Option<RightToWork> {
-        let country = country_in(label).or(self.job_in)?;
-        let rights = self.facts.work_rights.iter();
-        let mut rights = rights.filter(|right| right.country == country.code);
-        rights.next()?.right
+    fn only_country_named_or_the_jobs(&self, label: &Said) -> Option<&'static Country> {
+        match countries_in(label)[..] {
+            [country] => Some(country),
+            _ => self.job_in,
+        }
+    }
+
+    fn nationality(&self, field: &Field, options: &[String]) -> Decision {
+        let own = once::nationality();
+        let told = self.told(&own).map(String::as_str);
+        let Some(told) = told.or_else(|| once::nationality_told(&self.learned)) else {
+            return match options.is_empty() {
+                true => ask_once_if_required(field, own),
+                false => missing(field),
+            };
+        };
+        let say = Answer::Say(told.to_owned(), Want::Named(told.to_owned()));
+        fitted(field, options, say).map_or(missing(field), |fill| {
+            Decision::Fill(fill, Source::Candidate)
+        })
     }
 
     fn days_left(&self) -> Option<u32> {
@@ -1602,18 +1631,7 @@ impl Me {
     }
 
     fn pay(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
-        let is_current = label.has_any(&["current", "present", "last drawn", "existing"]);
-        let is_wanted = label.has_any(&[
-            "expected",
-            "expectation",
-            "expectations",
-            "desired",
-            "target",
-            "expect",
-            "expecting",
-            "looking for",
-        ]) || !is_current
-            && label.has_any(&["requirement", "requirements", "minimum", "require", "range"]);
+        let [is_current, is_wanted] = asks_current_and_expected_pay(label);
         let current = self.facts.current_pay.as_ref();
         let current = current.map(|pay| (pay.amount, pay.currency.clone()));
         let examples = self.currencies_in(&format!("{} {}", field.label, field.format));
@@ -1655,46 +1673,48 @@ impl Me {
         if takes_both && is_bare {
             return Some(missing(field));
         }
-        let notice = match (asks_notice, self.days_left()) {
-            (true, None) => return Some(missing(field)),
-            (true, Some(days)) => Some(self.notice_said(field, label, days)),
-            (false, _) => None,
-        };
-        let mut pays = Vec::new();
         let mut unknown = Vec::new();
-        for (name, is_asked, saved) in [
-            ("Current", is_current, current),
-            ("Expected", is_wanted, self.floor.clone()),
+        let days = self.days_left().filter(|_| asks_notice);
+        let notice = days.map(|days| self.notice_said(field, label, days));
+        let mut pays = Vec::new();
+        for (pay, is_asked, saved, own) in [
+            (Pay::Current, is_current, current, self.home_currency()),
+            (
+                Pay::Expected,
+                is_wanted,
+                self.floor.clone(),
+                self.local_currency(),
+            ),
         ] {
             if !is_asked {
                 continue;
             }
             let is_fit = |(_, own): &(u32, String)| counts_in.is_none_or(|asked| asked == own);
-            let other = match (saved.filter(is_fit), counts_in) {
-                (Some((yearly, currency)), _) => {
-                    pays.push((name, yearly, currency));
-                    continue;
-                }
-                (None, Some(other)) => other,
-                (None, None) => return options.is_empty().then(|| missing(field)),
-            };
-            let asked = format!(
-                "What is your {} pay a year in {other}, before tax? Write the number alone.",
-                name.to_lowercase()
-            );
-            let given = self.told(&once(&asked, &[]));
-            match given.and_then(|answer| number_alone(answer, other)) {
-                Some(yearly) => pays.push((name, yearly, other.to_owned())),
-                None => unknown.push(asked),
+            if let Some((yearly, currency)) = saved.filter(is_fit) {
+                pays.push((pay, yearly, currency));
+                continue;
             }
+            if counts_in.is_none() && !options.is_empty() {
+                return None;
+            }
+            let Some(currency) = counts_in.or(own) else {
+                return Some(missing(field));
+            };
+            match self.pay_in(pay, currency) {
+                Some(yearly) => pays.push((pay, yearly, currency.to_owned())),
+                None => unknown.push(once::yearly_pay(pay, currency)),
+            }
+        }
+        if asks_notice && days.is_none() {
+            unknown.push(once::notice());
         }
         if !unknown.is_empty() {
             return Some(match field.required {
-                true => Decision::AskOnce(unknown, &[]),
+                true => Decision::AskOnce(unknown),
                 false => Decision::Leave,
             });
         }
-        let written = pays.into_iter().map(|(name, yearly, currency)| {
+        let written = pays.into_iter().map(|(pay, yearly, currency)| {
             let amount = yearly / if is_monthly && !is_yearly { 12 } else { 1 };
             let text = match in_lakhs {
                 true => tenths(amount / 10_000),
@@ -1703,7 +1723,7 @@ impl Me {
                 false => format!("{currency} {}", grouped(amount)),
             };
             let unit = if in_lakhs { 100_000.0 } else { 1.0 };
-            (name, text, f64::from(amount) / unit)
+            (pay.name(), text, f64::from(amount) / unit)
         });
         let say = match (&written.collect::<Vec<_>>()[..], notice) {
             ([(_, text, amount)], None) => Answer::Say(text.clone(), Want::Number(*amount)),
@@ -1726,6 +1746,24 @@ impl Me {
 
     fn local_currency(&self) -> Option<&'static str> {
         self.place.as_ref().map(|place| place.country.currency)
+    }
+
+    fn home_currency(&self) -> Option<&'static str> {
+        self.home_country().map(|country| country.currency)
+    }
+
+    fn pay_in(&self, pay: Pay, currency: &str) -> Option<u32> {
+        let own = self.told(&once::yearly_pay(pay, currency));
+        let own = own.and_then(|answer| number_alone(answer, currency));
+        own.or_else(|| once::pay_told(&self.learned, pay, currency))
+    }
+
+    fn expected_pay(&self) -> Option<(u32, String)> {
+        let local = || {
+            let currency = self.local_currency()?;
+            Some((self.pay_in(Pay::Expected, currency)?, currency.to_owned()))
+        };
+        self.floor.clone().or_else(local)
     }
 
     /// The currencies that a text names. A question for 1 amount that names several gives examples.
@@ -1770,7 +1808,7 @@ impl Me {
         }
     }
 
-    fn phone_country(&self) -> Option<&'static Country> {
+    fn home_country(&self) -> Option<&'static Country> {
         let code = &self.facts.country;
         let home = COUNTRIES
             .iter()
@@ -1804,7 +1842,7 @@ impl Me {
                 };
                 options.iter().any(|option| ends(&option))
             })?;
-        let want = Want::PhoneCode(format!("+{code}"), self.phone_country());
+        let want = Want::PhoneCode(format!("+{code}"), self.home_country());
         want.among(options).map(|at| options[at].clone())
     }
 
@@ -1831,10 +1869,10 @@ impl Me {
         if let Some(days) = self.days_left() {
             sheet.push(format!("Notice: {days} days"));
         }
-        if let Some((amount, currency)) = &self.floor {
+        if let Some((amount, currency)) = self.expected_pay() {
             sheet.push(format!(
                 "Expected pay a year: {currency} {}",
-                grouped(*amount)
+                grouped(amount)
             ));
         }
         if let Some(place) = &self.place {
@@ -1849,27 +1887,19 @@ impl Me {
     }
 }
 
-/// The country that a question names.
-fn country_in(label: &Said) -> Option<&'static Country> {
-    let named = COUNTRIES
-        .iter()
-        .find(|country| label.has(Said::new(country.name).key()));
-    named.or_else(|| {
-        let is_us = label.has_any(&["the us", "the u s", "usa", "in us"]);
-        let code = if is_us {
-            "US"
-        } else if label.has("the uk") {
-            "GB"
-        } else {
-            ""
-        };
-        COUNTRIES.iter().find(|country| country.code == code)
-    })
+fn countries_in(label: &Said) -> Vec<&'static Country> {
+    let is_us = label.has_any(&["the us", "the u s", "usa", "in us"]);
+    let names = |country: &&Country| match country.code {
+        "US" if is_us => true,
+        "GB" if label.has("the uk") => true,
+        _ => label.has(Said::new(country.name).key()),
+    };
+    COUNTRIES.iter().filter(names).collect()
 }
 
 /// Whether a question asks if the candidate is able to work in a country, and not in an office.
 fn is_able(label: &Said) -> bool {
-    country_in(label).is_some_and(|country| {
+    countries_in(label).into_iter().any(|country| {
         let name = Said::new(country.name);
         let name = name.key();
         let ways = ["able to work in", "able to work in the"];
@@ -2057,6 +2087,13 @@ fn missing(field: &Field) -> Decision {
     }
 }
 
+fn ask_once_if_required(field: &Field, own: Asking) -> Decision {
+    match field.required {
+        true => Decision::AskOnce(vec![own]),
+        false => Decision::Leave,
+    }
+}
+
 fn missing_referrer(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskModel,
@@ -2070,18 +2107,20 @@ fn asks_referral(label: &Said) -> bool {
     asks || label.has("who referred you") && !label.has("how did you hear")
 }
 
-/// A question that the app asks in its own words, so that 1 answer fits every form.
-pub(super) fn once(asked: &str, answers: &[&str]) -> Asking {
-    Asking {
-        words: Said::new(asked).key().to_owned(),
-        label: asked.to_owned(),
-        kind: match answers.is_empty() {
-            true => Kind::Text,
-            false => Kind::Choice,
-        },
-        options: answers.iter().map(|&answer| answer.to_owned()).collect(),
-        nth: 0,
-    }
+fn asks_current_and_expected_pay(label: &Said) -> [bool; 2] {
+    let is_current = label.has_any(&["current", "present", "last drawn", "existing"]);
+    let is_wanted = label.has_any(&[
+        "expected",
+        "expectation",
+        "expectations",
+        "desired",
+        "target",
+        "expect",
+        "expecting",
+        "looking for",
+    ]) || !is_current
+        && label.has_any(&["requirement", "requirements", "minimum", "require", "range"]);
+    [is_current, is_wanted]
 }
 
 /// The consent that a required list asks for, and that states no fact of the candidate.
@@ -2369,7 +2408,7 @@ fn number_alone(answer: &str, currency: &str) -> Option<u32> {
     let bare = answer
         .replace(currency, "")
         .replace([',', ' ', '$', '€', '£', '₹'], "");
-    bare.parse().ok()
+    bare.parse().ok().or_else(|| once::lakhs(&bare))
 }
 
 fn grouped(amount: u32) -> String {
@@ -2421,6 +2460,8 @@ mod contact_test;
 mod facts_test;
 #[cfg(test)]
 mod offer_test;
+#[cfg(test)]
+mod once_test;
 #[cfg(test)]
 mod pay_test;
 #[cfg(test)]
@@ -2548,13 +2589,17 @@ mod tests {
             Decision::Leave => "leaves it".to_owned(),
             Decision::AskModel => "asks a model".to_owned(),
             Decision::AskCandidate => "asks the candidate".to_owned(),
-            Decision::AskOnce(asked, _) => format!("asks once: {}", asked.join(" | ")),
+            Decision::AskOnce(asked) => {
+                let asked: Vec<String> = asked.into_iter().map(|one| one.label).collect();
+                format!("asks once: {}", asked.join(" | "))
+            }
             Decision::NeedsFile => "needs a file".to_owned(),
             Decision::NeedsName => "needs a name".to_owned(),
         }
     }
 
-    const PERMITS: [&str; 18] = [
+    /// Questions that the app's own question on the right to work answers.
+    const PERMITS: [&str; 12] = [
         "Are you legally authorized to work in Germany?",
         "Are you able to legally work in Germany?",
         "Are you legally entitled to work in Germany?",
@@ -2562,25 +2607,38 @@ mod tests {
         "Do you have the legal right to work here?",
         "Do you have authorization to work in this country?",
         "Can you give proof of your eligibility to work?",
-        "Do you hold a valid residence permit?",
-        "Are you willing to sort out your own visa?",
         "Do you need a visa to work in Germany?",
         "Will you require visa support?",
         "Will you now or in the future require sponsorship?",
-        "Which visa do you hold?",
-        "What is your immigration status?",
-        "Are you comfortable with a role that has no visa sponsorship?",
         "I confirm that I have a work permit",
         "I can work in Germany without sponsorship",
+    ];
+    const OTHERS: [&str; 7] = [
+        "Are you comfortable with a role that has no visa sponsorship?",
+        "Do you hold a valid residence permit?",
+        "Are you willing to sort out your own visa?",
+        "Which visa do you hold?",
+        "What is your immigration status?",
+        "What is your work authorization?",
         "I confirm that I am a U.S. person",
     ];
+
+    fn asks_of(country: &str) -> String {
+        format!("asks once: May you work in this country? ({country})")
+    }
 
     #[test]
     fn no_rule_and_no_model_answers_a_permit_question_the_candidate_left_open() {
         for right in [None, Some(RightToWork::Unrestricted)] {
-            let job = if right.is_none() { "DE" } else { "FR" };
+            let (job, country) = match right {
+                None => ("DE", "Germany"),
+                Some(_) => ("FR", "France"),
+            };
             let me = me(right, job);
-            for label in PERMITS {
+            let own = asks_of(country);
+            let permits = PERMITS.map(|label| (label, own.as_str()));
+            let others = OTHERS.map(|label| (label, "asks the candidate"));
+            for (label, wanted) in permits.into_iter().chain(others) {
                 if right.is_some() && label.contains("Germany") {
                     continue;
                 }
@@ -2590,7 +2648,7 @@ mod tests {
                     (Control::Checkbox, &[]),
                 ] {
                     let asked = says(&me, &field(label, control, true), options);
-                    assert_eq!(asked, "asks the candidate", "{label} {control:?} {job}");
+                    assert_eq!(asked, wanted, "{label} {control:?} {job}");
                     let left = says(&me, &field(label, control, false), options);
                     assert_eq!(left, "leaves it", "{label} {control:?} {job}");
                 }
@@ -2657,7 +2715,7 @@ mod tests {
             learned: german.learned,
             ..me(None, "FR")
         };
-        assert_eq!(says(&french, &radio, &YES_NO), "asks the candidate");
+        assert_eq!(says(&french, &radio, &YES_NO), asks_of("France"));
         let named = "Are you authorized to work in Germany?";
         let (words, asked) = french.question(named);
         assert_eq!(words, "are you authorized to work in germany");
@@ -3040,9 +3098,10 @@ mod tests {
     #[test]
     fn a_notice_with_no_days_and_no_last_day_goes_to_the_candidate() {
         let asked = "What is your notice period?";
+        let own = format!("asks once: {}", once::notice().label);
         for (notice, answer) in [
-            (Notice::Working { days: None }, "asks the candidate"),
-            (Notice::Serving { last_day: None }, "asks the candidate"),
+            (Notice::Working { days: None }, own.as_str()),
+            (Notice::Serving { last_day: None }, &own),
             (Notice::Working { days: Some(60) }, "writes 60 days"),
         ] {
             let mut me = me(None, "DE");

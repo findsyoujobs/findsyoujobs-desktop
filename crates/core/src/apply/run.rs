@@ -21,7 +21,7 @@ use super::submit::{Clicked, Shown, Submit, keep_end, settle};
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
-use crate::applicant::{Facts, saved};
+use crate::applicant::{Facts, saved_or_from_answers};
 use crate::browser::{BrowserError, Jar, Node, PageError, Watched};
 use crate::clock::Deadline;
 use crate::countries::{COUNTRIES, Country};
@@ -180,17 +180,18 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         ) else {
             return missing("its job, its resume or its link is gone");
         };
+        let learned = applicant::questions(db)?;
         Ok(Ok((
             (job, document, own, link),
             (
-                applicant::questions(db)?,
+                saved_or_from_answers(db, &learned)?,
+                learned,
                 apply::applied_to(db, &id)?,
                 people::referred_by(db, &id)?,
             ),
-            applicant::facts(db)?,
         )))
     };
-    let ((job, document, own, link), (learned, applied_to, referrer), facts) = ctx
+    let ((job, document, own, link), (facts, learned, applied_to, referrer)) = ctx
         .store
         .read(read)
         .await?
@@ -201,7 +202,7 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         document_id: document.id,
         tailored: document.written.markdown,
         own: own.source.markdown,
-        facts: saved(facts)?,
+        facts,
         learned,
         applied_to,
         referrer,

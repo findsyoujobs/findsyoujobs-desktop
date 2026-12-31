@@ -112,7 +112,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.36][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.68][t-j11], [J11.74 to J11.76][t-j11], [J11.80][t-j11], [J11.81][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.68][t-j11], [J11.74 to J11.76][t-j11], [J11.80 to J11.84][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13], [J13.21 to J13.23][t-j13], [J13.27 to J13.29][t-j13] | None |
@@ -865,6 +865,9 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.76 | The same recording, where the menu opens no list, for a candidate who answered everything | The run stops before the click and asks "Do you hold a dual citizenship?" again | [R11.32][sp11-32] |
 | J11.80 | Extreme Networks' real Lever form with its list open and no script, so a press on a place changes nothing. The candidate lives in Pune, Maharashtra, and 3 of the 4 places hold the word "Pune" that the app typed | The run stops before the click and names "Current location" | [R11.9][sp11-9] |
 | J11.81 | The same recording, and a script that takes only the second press on a place | The app picks "Pune, Maharashtra, IND" again, and the run goes on to press Submit | [R11.9][sp11-9] |
+| J11.82 | The questions on the right to work, sponsorship, pay, notice and nationality that stopped 13 runs of the installed app, for a candidate who gave no fact. Then the same questions once they answered the app's own ones | The app asks its own question for each, with 1 question per country and per currency. Then a rule fills each field, and nothing is asked again | [R11.46][sp11-46] |
+| J11.83 | DoorDash's real Greenhouse form for a posting in New York, then Alpaca's. The candidate answers "May you work in this country? (United States)" once | DoorDash's 3 questions on the right to work and on sponsorship become 1. "Yes" is refused, and an answer from the list shows in Applicant details. Alpaca's form then asks nothing on the right to work | [R11.46][sp11-46] |
+| J11.84 | NICE's real Greenhouse form asks for the notice. The candidate answers "soon", then "0", and later takes the notice out of Applicant details | "soon" is refused. After "0" the next run asks nothing on the notice. Without the fact, the next run asks again | [R11.46][sp11-46] |
 
 ### 11.12 Step 12: LinkedIn
 
@@ -1492,6 +1495,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp11-43]: ../specs/11-applier.md#r11-43
 [sp11-44]: ../specs/11-applier.md#r11-44
 [sp11-45]: ../specs/11-applier.md#r11-45
+[sp11-46]: ../specs/11-applier.md#r11-46
 [sp13-16]: ../specs/13-chat-agent.md#r13-16
 [sp13-17]: ../specs/13-chat-agent.md#r13-17
 [sp13-18]: ../specs/13-chat-agent.md#r13-18
