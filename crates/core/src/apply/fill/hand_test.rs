@@ -10,7 +10,8 @@ fn field(control: &str, value: &str, choices: &Value) -> Result<Field, serde_jso
     serde_json::from_value(json!({
         "section": "", "within": "", "label": "Notice period", "control": control, "kind": "text",
         "required": true, "multiple": false, "value": value, "on": value == "on", "limit": null,
-        "format": "", "trap": false, "error": null, "refusal": null, "about": "", "choices": choices,
+        "format": "", "signs": false, "trap": false, "error": null, "refusal": null, "about": "",
+        "choices": choices,
     }))
 }
 

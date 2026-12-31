@@ -116,7 +116,7 @@ Each recording leaves out these parts of the page:
 - the 244 countries in the phone field's list
 - every style rule that matches nothing in what is left, and the fonts
 
-`code-step.json` is what the app's own reader, `crates/core/src/apply/form.js`, gave for the fields of [Senior AI Engineer at Emergence AI](https://job-boards.greenhouse.io/emergenceai/jobs/4514510009) on 2026-12-30, once the page wanted a mailed code. Nobody clicked Submit for it. The app was on the real page in its own Chrome, and a script gave Greenhouse's own form component the state that the server's answer gives it. The page then drew its code step by itself. `code` holds all its fields, and `refused` the 8 boxes after an error. The address and the words "This code is not right." are ours, because the server sends those.
+`code-step.json` is what the app's own reader, `crates/core/src/apply/form.js`, gave for the fields of [Senior AI Engineer at Emergence AI](https://job-boards.greenhouse.io/emergenceai/jobs/4514510009) on 2026-12-30, once the page wanted a mailed code. Nobody clicked Submit for it. The app was on the real page in its own Chrome, and a script gave Greenhouse's own form component the state that the server's answer gives it. The page then drew its code step by itself. `code` holds all its fields, and `refused` the 8 boxes after an error. The address and the words "This code is not right." are ours, because the server sends those. `signs` came into the reader on 2026-12-31, after this reading, so its `false` on every field is ours too.
 
 ## The cookie banner of Qube Cinema's form
 
@@ -171,11 +171,19 @@ This recording leaves out these parts of the page:
 - the employer's host in the form's address, so that a test can send nothing to the employer
 - every style rule that matches nothing in what is left
 
+## The disability form of Embark Veterinary
+
+A further file, `jazzhr-disability-form.html`, is from [Embark Veterinary's posting WPOaiWtFRo](https://embarkvet.applytojob.com/apply/WPOaiWtFRo/Genetic-Results-Specialist) on JazzHR, "Genetic Results Specialist", recorded on 2026-08-11 at 17:11:37 IST by the old app's survey of forms. JazzHR draws the US disability form CC-305 at the end of the application. The form is signed in a field labelled only "Name", and no heading stands over it. SHA-256: `bac13ecabe1c7a23ec7896c2eb4061ef6ded2c44637063d2a1f7c9834406ac7f`.
+
+The recording holds the element of the disability form and nothing else of the page. It leaves out the scripts, the comments, and the 2 attributes that the survey and JazzHR's own tests put on a field.
+
 ## The questions of real forms
 
 `captured.json` holds questions of real application forms, word for word, with the address of each posting. The tests in `crates/core/src/apply/rules/captured_test.rs` read it. Nothing was sent to any of these employers for this file.
 
 - **Read by the app.** A form with `"by": "form.js"` was open in the app's own headless Chrome on the day in `read`. The app's own reader, `crates/core/src/apply/form.js`, gave each field, and the app opened each list for its answers. The app keeps the first 600 characters around a field in `about`.
 - **Read by the lab.** A form with `"by": "lab"` comes from the lab's run on that posting. The lab kept the label, the kind of field, the list and whether the form requires it. The other parts of the field are empty here. It kept no answers of the lists of HPE, Motorola Solutions and OneTrust, so `options` is empty there. The form may be closed now.
+
+The reader gives `signs` since 2026-12-31, after these readings. It is `false` on every question here by hand. No question here asks for a name, so the rule that uses `signs` reads none of them.
 
 A form here has only the questions that a test names. The others were cut. `crates/core/tests/form_state/answers.rs` writes 3 of the questions to the store as the app does, in their own words.

@@ -91,6 +91,8 @@ pub(super) struct Field {
     pub limit: Option<usize>,
     /// What the empty field shows, such as "MM/DD/YYYY".
     pub format: String,
+    /// The page's own name for it has the word "signature".
+    pub signs: bool,
     /// It is there to catch a robot.
     pub trap: bool,
     pub error: Option<FormError>,
@@ -886,6 +888,37 @@ mod banner_tests {
         Ok(())
     }
 
+    /// Lever shows the last 2 fields once the candidate chose a disability status. The recording has no
+    /// script, so this one shows them. JazzHR shows all 3 from the start.
+    #[tokio::test]
+    async fn r11_30_the_reader_finds_the_signature_on_2_disability_forms()
+    -> Result<(), Box<dyn Error>> {
+        let lever = concat!(
+            include_str!("../../../../fixtures/apply/lever-open-list.html"),
+            r#"<script>document.getElementById("disabilitySignatureSection").style.display = "block"</script>"#
+        );
+        let jazzhr = include_str!("../../../../fixtures/apply/jazzhr-disability-form.html");
+        for (form, heading) in [
+            (lever, "How do you know if you have a disability?"),
+            (jazzhr, ""),
+        ] {
+            let (_folder, sheet) = opened(form, "script-src 'unsafe-inline'").await?;
+            let fields = sheet.fields().await?.into_iter().map(|spot| spot.field);
+            let read: Vec<_> = fields
+                .filter(|one| ["Name", "Date"].contains(&one.label.as_str()))
+                .map(|one| (one.section, one.label, one.required, one.signs))
+                .collect();
+            let [name, date] = &read[..] else {
+                return Err(format!("{read:?}").into());
+            };
+            let line = (heading.to_owned(), "Name".to_owned(), false, true);
+            assert_eq!(name, &line);
+            assert_eq!((&date.0, &date.1), (&line.0, &"Date".to_owned()));
+            sheet.ctx.browser.close().await;
+        }
+        Ok(())
+    }
+
     /// A set of boxes under "Please answer". Words before a box stand between it and the one before it.
     fn set(boxes: &[(&str, &str)]) -> Field {
         let choices = boxes.iter().map(|&(above, label)| Choice {
@@ -908,6 +941,7 @@ mod banner_tests {
             on: false,
             limit: None,
             format: String::new(),
+            signs: false,
             trap: false,
             error: None,
             refusal: None,

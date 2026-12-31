@@ -630,12 +630,27 @@ const SIGNATURE: [&str; 7] = [
     "signature full name",
     "name signature field",
 ];
+const FULL_NAME: [&str; 9] = [
+    "name",
+    "full name",
+    "legal name",
+    "full legal name",
+    "your name",
+    "your full name",
+    "candidate name",
+    "applicant name",
+    "first and last name",
+];
 /// Words that ask a candidate to sign by their own name.
-const TYPE_NAME: [&str; 4] = [
+const TYPE_NAME: [&str; 8] = [
     "enter your full name",
     "enter your full legal",
+    "type your full name",
     "typing your full name",
     "typing your full legal",
+    "typing your first and last names",
+    "typing my full first and last name",
+    "applicant s electronic signature",
 ];
 const COUNTRY: [&str; 6] = [
     "country",
@@ -667,7 +682,9 @@ enum ToSign {
 }
 
 impl ToSign {
-    /// The words of the label ask for it, or the help text under a label that states something does.
+    /// The words of the label ask for it, or the help text under a label that states something does. A
+    /// disability form can ask for the name alone, and its heading or the page's own name for the field says
+    /// that this is the signature.
     fn of(key: &FieldKey, field: &Field, label: &Said) -> Option<Self> {
         if is_private(label) {
             return None;
@@ -677,7 +694,12 @@ impl ToSign {
             return is_own.then_some(Self::Date);
         }
         let help = Said::new(&field.about);
-        let line = match label.is_any(&SIGNATURE) || label.has_any(&TYPE_NAME) {
+        let heading = Said::new(&format!("{} {}", key.section, key.within));
+        let is_signed_there = field.signs || heading.has("disability");
+        let is_line = label.is_any(&SIGNATURE)
+            || label.has_any(&TYPE_NAME)
+            || is_signed_there && label.is_any(&FULL_NAME);
+        let line = match is_line {
             true => label,
             false if label.has_any(&CONSENT) && help.has_any(&TYPE_NAME) => &help,
             false => return None,
@@ -1193,17 +1215,7 @@ impl Me {
         if label.asks_for(&["preferred name", "preferred first name", "nickname"]) {
             return fact(own(&facts.preferred_name).or(own(&facts.first_name)));
         }
-        if label.is_any(&[
-            "name",
-            "full name",
-            "legal name",
-            "full legal name",
-            "your name",
-            "your full name",
-            "candidate name",
-            "applicant name",
-            "first and last name",
-        ]) {
+        if label.is_any(&FULL_NAME) {
             return fact(self.full_name());
         }
         if label.asks_for(&["email", "e mail"]) {
@@ -2260,6 +2272,7 @@ mod tests {
             on: false,
             limit: None,
             format: String::new(),
+            signs: false,
             trap: false,
             error: None,
             refusal: None,
@@ -2959,6 +2972,11 @@ mod tests {
     const LYFT_HELP: &str = "Please enter your full name and today's date to signify your electronic signature for this statement.";
     const SERVICENOW: &str = "Name (Signature Field):";
     const EUROFINS: &str = "Please enter your full name.";
+    const DH_PACE: &str = "I certify that the facts in this application are true and complete to the best of my knowledge and understand that if employed, falsified statements on this application shall be grounds for dismissal. I understand that just as I am free to resign at any time, the Employer reserves the right to terminate my employment at any time, with or without cause and without prior notice. I understand that no representative of the Employer has the authority to make any assurances to the contrary. Applicant's Electronic Signature";
+    const DAYTON: &str = "I certify that the facts set forth in my application for employment are true and complete. I understand that any false or misleading statements made by me on this application or during interviews shall be cause for rejection, or if employed, dismissal. Type your full name as acknowledgement.";
+    const TRUEML: &str =
+        "Please acknowledge your consent by typing your first and last names below.";
+    const HCVT: &str = "I fully understand that if I should be considered for association or employment with HCVT that false, misleading, or omitted information in my application(s), resume(s), interview(s) and/or specifically on this form, or any related form(s) may disqualify me from candidacy, or be a basis for and could possibly result in the immediate termination of my association or employment, without notice. I certify that the information provided herein by me is true, correct and complete. I understand that typing my full first and last name below constitutes an electronic signature to which I agree to be bound, and I acknowledge and agree to the above Terms of Acceptance.";
     const ASANA: &str = "[Optional] Preferred Full Name (The name that you would like to be referred to as. Please input your legal name in the first and last name fields above.)";
 
     fn ada() -> Me {
@@ -2990,7 +3008,9 @@ mod tests {
 
     #[test]
     fn a_line_to_sign_gets_the_candidates_full_name() {
-        for label in [RUBRIK, BLOCK, SERVICENOW, EUROFINS] {
+        for label in [
+            RUBRIK, BLOCK, SERVICENOW, EUROFINS, DH_PACE, DAYTON, TRUEML, HCVT,
+        ] {
             for control in [Control::Text, Control::LongText] {
                 for required in [true, false] {
                     let line = field(label, control, required);
@@ -3013,6 +3033,38 @@ mod tests {
         };
         for apart in [lever, to_sign("Today's date", true)] {
             assert_eq!(says(&ada(), &apart, &[]), "writes 25 December 2026");
+        }
+    }
+
+    /// Lever's disability form has a heading over its line to sign, and JazzHR's has none.
+    #[test]
+    fn r11_30_the_name_on_a_disability_form_is_a_line_to_sign() {
+        let under = |section: &str, signs, required| Field {
+            section: section.to_owned(),
+            signs,
+            ..field("Name", Control::Text, required)
+        };
+        for (section, signs) in [
+            ("VOLUNTARY SELF-IDENTIFICATION OF DISABILITY", false),
+            ("Apply for this position", true),
+        ] {
+            for required in [true, false] {
+                let line = under(section, signs, required);
+                for (first, last) in [("Ada", ""), ("", "Lovelace"), ("", "")] {
+                    let mut half = ada();
+                    half.facts.first_name = first.to_owned();
+                    half.facts.last_name = last.to_owned();
+                    let says = says(&half, &line, &[]);
+                    assert_eq!(says, "needs a name", "{first:?} {last:?} {section}");
+                }
+                let me = gave(ada(), &line, "Ada King Lovelace");
+                assert_eq!(says(&me, &line, &[]), "writes Ada Lovelace", "{section}");
+            }
+        }
+        for section in ["Apply for this position", "Submit your application"] {
+            let own = under(section, false, true);
+            let me = gave(ada(), &own, "Ada King Lovelace");
+            assert_eq!(says(&me, &own, &[]), "writes Ada King Lovelace");
         }
     }
 
@@ -3098,7 +3150,9 @@ mod tests {
             let mut half = me(None, "US");
             half.facts.first_name = first.to_owned();
             half.facts.last_name = last.to_owned();
-            for label in [CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
+            for label in [
+                CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS, DH_PACE, DAYTON, TRUEML, HCVT,
+            ] {
                 for required in [true, false] {
                     let line = to_sign(label, required);
                     let typed = told(&half, &line, &[], "Ada Lovelace, 24 December 2026");

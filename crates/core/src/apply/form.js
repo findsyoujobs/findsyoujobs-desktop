@@ -308,6 +308,7 @@
       on: !isGroup && control === "checkbox" && isOn(node),
       limit: node.maxLength > 0 ? node.maxLength : null,
       format: clean(node.placeholder) || (node.matches(JAZZHR_DATE) ? "YYYY-MM-DD" : ""),
+      signs: /signature/i.test(node.name),
       trap: isTrap(node, text),
       error: errorOf(group, question, label),
       refusal: refusalOf(group),
