@@ -44,8 +44,27 @@ impl Log {
     )]
     pub fn wait_until_every_process_is_gone(&self) -> Result<String, Failure> {
         end_crash_handlers(&self.path)?;
-        self.ended.recv_timeout(MINUTE)??;
+        let ended = self.ended.recv_timeout(MINUTE);
+        if ended.is_err() {
+            eprintln!("These processes still run:\n{}", self.processes()?);
+        }
+        ended??;
         Ok(self.text())
+    }
+
+    /// Each process that names the log's folder, with its state. `U` is a wait in the kernel, where no kill reaches it.
+    fn processes(&self) -> Result<String, Failure> {
+        let folder = self.path.parent().ok_or("the log is in no folder")?;
+        let folder = folder.display().to_string();
+        let listed = Command::new("ps")
+            .args(["-axww", "-o", "pid=,stat=,etime=,command="])
+            .output()?;
+        let listed = String::from_utf8_lossy(&listed.stdout);
+        let ours: Vec<&str> = listed
+            .lines()
+            .filter(|line| line.contains(&folder))
+            .collect();
+        Ok(ours.join("\n"))
     }
 
     fn text(&self) -> String {
