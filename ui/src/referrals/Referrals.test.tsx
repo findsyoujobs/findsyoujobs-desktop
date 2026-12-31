@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { type Event, eventChannel, type NotAsked, type PeopleAccount, type PersonStanding } from "../api/types";
 import { violations } from "../tests/axe";
 import { choices, ask, job, person } from "../tests/fake-referrals";
-import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, hold, openPage } from "../tests/fakes";
 import { application } from "../tests/tracker";
 
 const hour = 3_600_000;
@@ -459,6 +459,18 @@ test("an act the core refuses says why, and the next one that works takes the wo
   await press(user, "Read replies");
   expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Reading replies" })).disabled).toBe(true);
   expect(screen.queryByText("The replies were not read")).toBeNull();
+});
+
+test("while the app reads the list, the screen says neither that nobody was found nor that it failed", async () => {
+  const core = story();
+  const answer = hold(core, "referrals.list");
+  await open(core);
+  const main = screen.getByRole("main");
+  expect(main.getAttribute("aria-busy")).toBe("true");
+  expect(main.textContent).toBe("Referrals");
+  answer();
+  expect(await screen.findByRole("region", { name: "AI Engineer, Halcyon Labs" })).toBeTruthy();
+  expect(main.getAttribute("aria-busy")).toBe("false");
 });
 
 test("a list the app can't read says why, and Try again reads it", async () => {

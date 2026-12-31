@@ -21,21 +21,29 @@ type Opened = { application: string; contact: string };
 
 const turns: readonly Turn[] = ["on_you", "on_them", "finished"];
 
+const waiting = [
+  { title: "w-[210px]", line: "w-[150px]", rows: ["w-[140px]", "w-[120px]", "w-[160px]"] },
+  { title: "w-[170px]", line: "w-[130px]", rows: ["w-[130px]", "w-[150px]"] },
+];
+
 function Loading() {
-  return ["w-[180px]", "w-[130px]"].map((width) => (
-    <div key={width} className="flex flex-col gap-[9px]">
+  return waiting.map(({ title, line, rows }) => (
+    <div key={title} className="flex flex-col gap-[9px]">
       <div className="flex items-center gap-2.5">
         <span className="size-[30px] rounded-[9px] bg-fill" />
-        <span className={`h-[11px] rounded-[5px] bg-fill ${width}`} />
+        <div className="flex flex-col gap-1.5">
+          <span className={`h-[11px] rounded-[5px] bg-fill ${title}`} />
+          <span className={`h-[9px] rounded-[5px] bg-fill ${line}`} />
+        </div>
       </div>
       <div className="overflow-hidden rounded-xl bg-panel shadow-cardSh">
         <div className="h-[34px] bg-fill" />
-        {["w-[110px]", "w-[140px]", "w-[90px]"].map((name) => (
+        {rows.map((name) => (
           <div key={name} className="flex items-center gap-3.5 border-t border-line px-3 py-3.5">
             <span className={`h-2.5 rounded-[5px] bg-fill ${name}`} />
-            <span className="h-2.5 w-10 rounded-[5px] bg-fill" />
-            <span className="h-2.5 w-[180px] rounded-[5px] bg-fill" />
-            <span className="ms-auto h-2.5 w-20 rounded-[5px] bg-fill" />
+            <span className="h-2.5 w-[60px] rounded-[5px] bg-fill" />
+            <span className="h-2.5 w-12 rounded-[5px] bg-fill" />
+            <span className="ms-auto h-2.5 w-[120px] rounded-[5px] bg-fill" />
           </div>
         ))}
       </div>
