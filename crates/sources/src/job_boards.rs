@@ -70,6 +70,10 @@ pub struct JobBoard {
     /// `*` stands for every place that the row does not name.
     #[serde(default)]
     places: HashMap<String, String>,
+    /// The countries where a search names a city with its state, such as `Arlington, Virginia`, because the board takes
+    /// the city's name alone for another place.
+    #[serde(default)]
+    pub with_state: Vec<String>,
 }
 
 /// The attribute of a card or of its link that holds the job's id, and the job's own address with `{id}` in it.
