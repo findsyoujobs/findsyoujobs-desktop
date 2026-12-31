@@ -1098,6 +1098,7 @@
     "unopened": "Stan formularza się nie otworzył",
     "step": {
       "queued": "Zaraz się zacznie.",
+      "chrome": "Google Chrome się uruchamia. Pierwsze uruchomienie może potrwać minutę.",
       "resume": "Aplikacja przygotowuje Twoje CV.",
       "opening": "Aplikacja otwiera formularz.",
       "filling": "Aplikacja wypełnia formularz.",

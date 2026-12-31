@@ -50,8 +50,10 @@ impl Deadline {
     /// new to it for seconds before a kill reaches it.
     pub const CLI_END: Self = Self(Duration::from_secs(5));
 
-    /// From Chrome's start to its first answer. The slowest start on the lab's Mac took 0.7 s.
-    pub const BROWSER_LAUNCH: Self = Self(Duration::from_secs(20));
+    /// From Chrome's start to its first answer. On 24 machines that had not started Chrome before, 1 Chrome
+    /// took 0.9 to 8.4 s, and 4 at once took up to 43.7 s.
+    /// <https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52983508443>
+    pub const BROWSER_LAUNCH: Self = Self(Duration::from_mins(1));
 
     /// A new tab, or 1 read or act on a page.
     pub const PAGE_ACTION: Self = Self(Duration::from_secs(10));

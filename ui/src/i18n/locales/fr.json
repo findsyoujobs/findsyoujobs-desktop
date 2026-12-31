@@ -1096,6 +1096,7 @@
     "unopened": "L'état du formulaire ne s'est pas ouvert",
     "step": {
       "queued": "Cela commence bientôt.",
+      "chrome": "Google Chrome démarre. Le premier démarrage peut prendre une minute.",
       "resume": "L'app prépare votre CV.",
       "opening": "L'app ouvre le formulaire.",
       "filling": "L'app remplit le formulaire.",
