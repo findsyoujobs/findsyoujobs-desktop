@@ -5,6 +5,9 @@
 mod model;
 #[path = "common/price.rs"]
 mod price;
+#[cfg(unix)]
+#[path = "../../cdp/tests/program/mod.rs"]
+mod program;
 
 use std::error::Error;
 use std::path::Path;
@@ -555,12 +558,9 @@ async fn an_error_that_no_wait_can_mend_stops_the_run_and_uses_up_no_try() -> Ou
 #[cfg(unix)]
 #[tokio::test]
 async fn a_plan_that_takes_no_call_stops_the_run_and_uses_up_no_try() -> Outcome {
-    use std::fs::{self, Permissions};
-    use std::os::unix::fs::PermissionsExt;
-
     let app = App::with(&["Engineer 82", "Engineer 83"]).await?;
     let folder = app.folder.path().join(TOOLS);
-    fs::create_dir(&folder)?;
+    std::fs::create_dir(&folder)?;
     let nobody = json!({ "loggedIn": false, "authMethod": "none" });
     let a_key = json!({ "loggedIn": true, "authMethod": "api_key" });
     for (provider, says, error) in [
@@ -571,8 +571,7 @@ async fn a_plan_that_takes_no_call_stops_the_run_and_uses_up_no_try() -> Outcome
     ] {
         if let Some(says) = says {
             let tool = folder.join(provider);
-            fs::write(&tool, format!("#!/bin/sh\necho '{says}'\n"))?;
-            fs::set_permissions(&tool, Permissions::from_mode(0o700))?;
+            program::write_program(&tool, &format!("#!/bin/sh\necho '{says}'\n"))?;
         }
         let work = format!(
             "INSERT OR IGNORE INTO llm_providers (provider, has_key, added_at)

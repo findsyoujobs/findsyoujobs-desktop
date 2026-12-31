@@ -6,5 +6,8 @@ mod calls;
 mod crash;
 mod folder;
 mod limits;
+#[cfg(unix)]
+#[path = "../../../cdp/tests/program/mod.rs"]
+mod program;
 mod rig;
 mod status;

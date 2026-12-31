@@ -3,14 +3,15 @@
 //! app before it left running, and 1 queued of a kind this app lacks. It is ready once the window
 //! heard how the queued one ended.
 
+#[cfg(unix)]
+#[path = "../../cdp/tests/program/mod.rs"]
+mod program;
 mod real_window;
 
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 #[cfg(unix)]
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
@@ -26,6 +27,8 @@ use findsyoujobs_core::dispatch::Dispatcher;
 #[cfg(unix)]
 use findsyoujobs_core::llm::Tools;
 use findsyoujobs_store::{FILE_NAME, Store};
+#[cfg(unix)]
+use program::write_program;
 use real_window::{Helper, Screen, has_listed, keep_out_of_the_dock, unseen_context};
 use serde_json::json;
 use tauri::async_runtime::block_on;
@@ -375,9 +378,8 @@ fn leave_a_test_of_claude(folder: &Path) -> Outcome {
 fn fake_tools(home: &Path) -> Result<PathBuf, Box<dyn Error>> {
     let script = |name: &str, lines: &str| {
         let file = home.join(name);
-        fs::write(&file, format!("#!/bin/sh\n{lines}\n"))?;
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o700))?;
-        Ok::<_, io::Error>(file)
+        write_program(&file, &format!("#!/bin/sh\n{lines}\n"))?;
+        Ok::<_, Box<dyn Error>>(file)
     };
     run(Command::new("mkfifo").arg(home.join("alive")))?;
     script(
@@ -389,7 +391,7 @@ echo "the child runs" >&3
 wait"#,
     )?;
     let path = r#"PATH="$(dirname "$0"):$PATH" exec /bin/sh -c "$2""#;
-    Ok(script("shell", path)?)
+    script("shell", path)
 }
 
 const HELD_MS: i64 = 86_400_000;

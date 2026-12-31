@@ -15,6 +15,8 @@ use findsyoujobs_core::llm::Tools;
 use serde_json::{Value, json};
 
 use crate::app::App;
+#[cfg(unix)]
+use crate::program::write_program;
 use crate::rig::{
     CLAUDE, Outcome, Rig, answer, call, has, lines, pays_by_key, plays, signed_in, signed_out,
     soon, status,
@@ -246,13 +248,12 @@ async fn r3_4_a_tool_is_found_where_the_login_shell_looks() -> Outcome {
     let rig = Rig::new()?;
     let folder = rig.folder.path().display();
     let shell = rig.folder.path().join("shell");
-    fs::write(
+    write_program(
         &shell,
-        format!(
+        &format!(
             "#!/bin/sh\necho Welcome back\n[ \"$1\" = -ilc ] || exit 1\nPATH=\"{folder}:$PATH\" /bin/sh -c \"$2\"\necho Bye\n"
         ),
     )?;
-    fs::set_permissions(&shell, fs::Permissions::from_mode(0o700))?;
     rig.folder.install(CLAUDE, &json!([signed_in()]))?;
     let tools = Tools::of_shell(shell, &rig.folder.data());
     assert!(soon(tools.find(&rig.clock)).await??.is_some());
