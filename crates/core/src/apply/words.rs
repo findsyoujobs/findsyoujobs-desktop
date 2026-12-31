@@ -144,6 +144,11 @@ impl Said {
         self.each().all(|word| words.contains(&word))
     }
 
+    pub fn without(&self, words: &[&str]) -> Self {
+        let rest: Vec<&str> = self.each().filter(|word| !words.contains(word)).collect();
+        Self(format!(" {} ", rest.join(" ")))
+    }
+
     /// Whether the text asks for the fact that `names` name, and for nothing else.
     pub fn asks_for(&self, names: &[&str]) -> bool {
         let rest = names
