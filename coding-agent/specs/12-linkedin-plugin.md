@@ -121,6 +121,7 @@ The `send` module follows the rules the lab's sends taught ([design section 6.4]
 | `referral_asks` | 1 invite or 1 message, with its exact words and its state. An index allows a person 1 live ask of each kind |
 | `people_spends` | 1 act that a limit counts |
 | `replies` | 1 reply, with its quote and its label |
+| `referrers` | The 1 person outside the site whom the candidate entered for a job ([R12.26][R12.26]) |
 
 The effective limits are computed by the crate from the candidate's choices on every request. The core shows them by asking the crate, so the number on screen is the number enforced (Python fix 7).
 
@@ -147,6 +148,14 @@ The effective limits are computed by the crate from the candidate's choices on e
 - The app reads the replies every 6 hours while an ask is out.
 - The wait of an application ends when somebody answers yes or asks something, when nobody is left to ask, or when the chosen days are over. The days count from the first ask that went out, and from the press while none did. The app then queues the form, unless the candidate finishes it by hand.
 - "Apply now" ends the wait at once. A run of Casey's that only fills the form leaves the wait on.
+
+**Who refers the candidate.** A form that asks about a referral gets its answer from the job's own record ([R11.38][R11.38]), in this order:
+
+1. The person whom the candidate entered, if the box "They said I may use their name" is ticked.
+2. The first person whom the app asked for this job and who said yes. A later "no" of the same person takes the yes back.
+3. Nobody. The form gets "No".
+
+If the form wants a detail that the record lacks, such as the referrer's phone number, the app leaves an optional field empty. A model answers a required one from the same record. The app never asks the candidate, because it would keep the answer and give it to the forms of other jobs. "How did you hear about us?" is another question, and its answer stays as it was.
 
 ### 5.5 Actions
 
@@ -203,6 +212,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | A fixture LinkedIn posting with an offsite apply link hands that link to the Applier; an Easy Apply fixture fills and settles | Rust integration | [R12.18][R12.18], [R12.19][R12.19] |
 | Labels on 4 recorded replies with the fake engine: 2 yeses give 2 History rows, each with its quote; a "send me the link" is other; a reply the engine fails on is other with its quote | Rust integration | [R12.23][R12.23] |
 | The router: each rule's fixture; an unknown page reaches the model fallback (fake engine) and shows its label | Rust integration | [R12.20][R12.20] |
+| A job keeps 1 referrer, and refuses a contact that is neither an email address nor a phone number. Without the tick a recorded form gets "No", and with it the name. A yes answers for its own job and for no other | Rust integration, on a recorded form | [R12.26][R12.26], [R11.38][R11.38] |
 | The Referrals section of Settings with each state; the Referrals screen with each outcome of an ask; the banner. English, Arabic, axe | UI, vitest | [`ui.md`][ui] |
 | Live, on the maintainer's logged-in account, per old app D99: find people at 1 company; 1 DM over 500 characters and 1 invite to the maintainer's test profile; a forced kill mid-DM settles by reading; a logged-out job search page | live, the maintainer | [design section 19][brief] done bar |
 
@@ -286,3 +296,4 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [people-plan]: ../../crates/core/src/people/plan.rs
 [ui-47]: ui.md#47-referrals
 [ui-411]: ui.md#411-settings
+[R12.26]: 12-linkedin-plugin.md#r12-26

@@ -82,6 +82,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 | `llm.routes.set`, `llm.routes.set_all` | `llm.routes.set` for each kind of work that changed |
 | `applications.archive`, `applications.remove` | `applications.restore` |
 | `jobs.trash`, `jobs.restore` | The other of the 2 |
+| `people.set`, `jobs.set_referrer` | The same action, with the old values |
 | `jobs.apply` | `applications.remove`, when the application is new |
 | `sources.follow`, `sources.unfollow` | The other of the 2 |
 
