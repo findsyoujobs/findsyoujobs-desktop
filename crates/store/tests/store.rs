@@ -206,6 +206,8 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "applications",
             "apply_runs",
             "asks",
+            "chat_messages",
+            "chats",
             "contacts",
             "documents",
             "form_answers",
@@ -233,6 +235,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "onboarding",
             "operations",
             "people_account",
+            "people_employers",
             "people_pauses",
             "people_spends",
             "questions",
@@ -240,6 +243,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "referrals",
             "replies",
             "resume",
+            "run_questions",
             "search_prefs",
             "settings",
             "sources"
@@ -1611,6 +1615,7 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
                     spend_limit_month_usd: None,
                     spend_limit_day_usd: None,
                     extra_usage_allowed: true,
+                    autopilot_apply: false,
                 },
             )?;
             panic!("broke before the commit")
@@ -1640,6 +1645,7 @@ async fn r2_12_the_settings_a_job_sets_read_back_and_null_means_for_good() -> Ou
             spend_limit_month_usd: country.map(|_| 12.5),
             spend_limit_day_usd: country.map(|_| 0.0),
             extra_usage_allowed: country.is_some(),
+            autopilot_apply: country.is_none(),
         };
         let sent = asked.clone();
         store.write(move |db| settings::set(db, &sent)).await?;

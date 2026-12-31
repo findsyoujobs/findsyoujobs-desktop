@@ -119,6 +119,7 @@
     if (!target) return { hidden: true };
     target.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     await inView(target);
+    if (!drawn(target)) return { hidden: true };
     const { x, y } = middle(target);
     const hit = topmost(target, x, y);
     return activates(hit, node) ? { x, y } : { blocked: describe(hit) };

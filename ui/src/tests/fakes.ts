@@ -5,6 +5,7 @@ import html from "../../index.html?raw";
 import type { Input } from "../api/client";
 import type { AppInfo, Application, InstalledChrome, Missing, Prefs, Resume, Routes, Settings, SettingsPatch, Step } from "../api/types";
 import { fakeApplying } from "./fake-applying";
+import { fakeChats } from "./fake-chats";
 import { fakeLive } from "./fake-live";
 import { fakeMail } from "./fake-mail";
 import { fakeModels } from "./fake-models";
@@ -24,12 +25,13 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const refusals = new Map<string, unknown>();
   const answers = new Map<string, unknown>();
   const holds = new Map<string, Promise<void>>();
-  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, ...kept.settings };
+  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, autopilot_apply: true, ...kept.settings };
   let resume = kept.resume ?? null;
   const tracker = fakeTracker(kept.applications ?? []);
   const usage = fakeUsage();
   const applying = fakeApplying();
   const live = fakeLive();
+  const chats = fakeChats();
   const mail = fakeMail();
   const referrals = fakeReferrals();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
@@ -102,7 +104,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         askForTitles();
         return models.run(name === "llm.providers.connect" ? "llm.providers.list" : "llm.routes.get", {});
       default:
-        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? live.run(name, input) ?? mail.run(name, input) ?? referrals.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
+        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? live.run(name, input) ?? chats.run(name, input) ?? mail.run(name, input) ?? referrals.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
   }
 
@@ -119,6 +121,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     wanted,
     usage,
     applying,
+    chats,
     settings: () => settings,
     resume: () => resume,
     updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),

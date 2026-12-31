@@ -304,6 +304,7 @@ fn the_last_operation_of_a_kind_says_when_an_application_was_tried() -> Outcome 
                 requested_by: RequestedBy::App,
                 input: Value::Null,
                 batch_id: None,
+                parent_id: None,
                 retry_of: None,
                 created_at: NOW,
             },

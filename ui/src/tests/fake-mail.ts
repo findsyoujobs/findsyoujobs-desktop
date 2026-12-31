@@ -1,10 +1,19 @@
+import { expect } from "vitest";
 import type { Input } from "../api/client";
-import type { ErrorCode, MailboxStatus, MailFolder, MailSignal, MailStatus } from "../api/types";
+import { type ErrorCode, errorCodes, type MailboxStatus, type MailFolder, type MailSignal, type MailStatus } from "../api/types";
 
 const folders: readonly MailFolder[] = [
   { name: "INBOX", label: "INBOX" },
   { name: "Jobs &ANw-", label: "Jobs Ü" },
 ];
+
+/** What the app gives the user's browser to show in English, whichever way a sign-in ends. */
+export const goodbye = {
+  connected: "Your mailbox is connected",
+  failed: "The mailbox did not connect",
+  reasons: errorCodes.map((code) => ({ code, words: expect.any(String) })),
+  back: "You can close this tab and go back to Finds you jobs.",
+};
 
 /** A rejection at 9:40 UTC on Dec 9 2026, which the app ties to no application. */
 export function mail(more: Partial<MailSignal> = {}): MailSignal {
@@ -34,9 +43,15 @@ export function fakeMail() {
     if (status.mailbox) status = { ...status, mailbox: { ...status.mailbox, ...next } };
   }
 
-  function connect({ address, host, port }: Input<"mail.connect">): void {
-    const reads = status.mailbox?.address === address ? status.mailbox.reads : null;
-    status = { ...status, mailbox: { provider: "imap", address, host, port, reads, read_at: null, error_code: null } };
+  function connect(mailbox: Pick<MailboxStatus, "provider" | "address" | "host" | "port">, picked: Input<"mail.connect">["reads"]): void {
+    const before = status.mailbox?.address === mailbox.address ? status.mailbox.reads : null;
+    status = { ...status, mailbox: { ...mailbox, reads: picked ? { folder: null, label: null } : before, read_at: null, error_code: null } };
+  }
+
+  /** The user says yes on Google's page, with the account the app named or their own. */
+  function signIn({ provider, address, reads }: Input<"mail.sign_in">): void {
+    if (provider === "microsoft") throw { code: "mail_unregistered", detail: "the app has no reader for Microsoft yet" };
+    connect({ provider, address: address ?? "asha.jobs@gmail.com", host: null, port: null }, reads);
   }
 
   function set({ reads, uses_model }: Input<"mail.settings.set">): void {
@@ -85,8 +100,15 @@ export function fakeMail() {
         case "mail.disable":
           status = { ...status, is_on: false, is_checking: false };
           return status;
-        case "mail.connect":
-          connect(input as Input<"mail.connect">);
+        case "mail.connect": {
+          const { address, host, port, reads } = input as Input<"mail.connect">;
+          connect({ provider: "imap", address, host, port }, reads);
+          return status;
+        }
+        case "mail.sign_in":
+          signIn(input as Input<"mail.sign_in">);
+          return status;
+        case "mail.cancel_sign_in":
           return status;
         case "mail.disconnect":
           status = { ...status, mailbox: null };

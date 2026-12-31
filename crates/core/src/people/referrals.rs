@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use findsyoujobs_store::applications::{self as rows, Stage};
-use findsyoujobs_store::ops::{RequestedBy, Subject};
+use findsyoujobs_store::ops::Subject;
 use findsyoujobs_store::people::{
     self as store, Answer, Ask, AskKind, AskState, Company, Employer, Person, Referral, Role,
 };
@@ -216,9 +216,7 @@ pub struct TheirReply {
 pub struct CompanyInput {
     /// The application whose employer it is.
     pub id: String,
-    /// The handle of 1 of the job's `companies`, or null when the employer is none of them.
-    #[serde(deserialize_with = "Option::deserialize")]
-    #[cfg_attr(feature = "schema", schemars(required))]
+    /// The handle of 1 of the job's `companies`, or none when the employer is none of them.
     pub handle: Option<String>,
 }
 
@@ -381,7 +379,11 @@ pub async fn start(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
         return Err(CoreError::new(ErrorCode::PeopleOff, detail));
     }
     let application = documents::apply(ctx.clone(), input).await?;
-    let (id, now) = (application.card.id, ctx.clock.now());
+    let (id, by, now) = (
+        application.card.id,
+        ctx.caller.requested_by(),
+        ctx.clock.now(),
+    );
     let of = id.clone();
     let wait = move |db: &Connection| {
         let Some((application, _)) = rows::get(db, &of)? else {
@@ -391,7 +393,7 @@ pub async fn start(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
         if application.is_sent || !can_wait {
             return Ok(false);
         }
-        rows::change_stage(db, &of, Stage::SeekingReferral, RequestedBy::User, now)?;
+        rows::change_stage(db, &of, Stage::SeekingReferral, by, now)?;
         store::want(db, &of, now)?;
         Ok(true)
     };
@@ -426,7 +428,7 @@ pub async fn discover(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, Cor
         application_id: Some(id.clone()),
         ..Subject::default()
     };
-    ask_once(&ctx, FIND, RequestedBy::User, subject, json!({ "id": id })).await?;
+    ask_once(&ctx, FIND, subject, json!({ "id": id })).await?;
     changed(&ctx);
     Ok(NoOutput {})
 }

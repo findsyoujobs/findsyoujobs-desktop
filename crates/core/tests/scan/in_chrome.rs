@@ -1,0 +1,411 @@
+//! The job boards that a scan reads in Chrome: recorded pages in a real Chrome, from the search to the list.
+
+use std::sync::atomic::{self, AtomicBool, AtomicUsize};
+
+use findsyoujobs_sources::job_boards::{JobBoard, shipped};
+
+use super::*;
+use crate::left_out::{berlin, place, pune};
+
+/// 2026-12-31 at 00:00 UTC, the day of the recordings.
+const RECORDED: i64 = 1_798_675_200_000;
+/// Each board's own site, and its name on this machine.
+const SITES: [(&str, &str); 3] = [
+    ("https://www.arbeitsagentur.de", "http://agency.localhost"),
+    ("https://www.xing.com", "http://xing.localhost"),
+    ("https://www.reed.co.uk", "http://reed.localhost"),
+];
+const AGENCY: &[(&str, &str)] = &[
+    ("/jobsuche/suche", "arbeitsagentur.html"),
+    (
+        "/jobsuche/jobdetail/10001-1004204209-S",
+        "arbeitsagentur-detail.html",
+    ),
+    (
+        "/jobsuche/jobdetail/12336-a26f1128j0459515-S",
+        "arbeitsagentur-elsewhere.html",
+    ),
+];
+const XING: &[(&str, &str)] = &[
+    (
+        "/jobs/berlin-software-engineer-plattformen-anwendungen-158813256",
+        "xing-detail.html",
+    ),
+    (
+        "/jobs/berlin-senior-software-engineer-ki-gestuetzte-entwicklung-159611552",
+        "xing-senior-detail.html",
+    ),
+];
+const REED: &[(&str, &str)] = &[
+    (
+        "/jobs/ai-software-engineer-investment-management-c-net-angular/57716391",
+        "reed-detail.html",
+    ),
+    ("/jobs", "reed.html"),
+];
+
+fn bavaria() -> Value {
+    place(2_951_839, "Bavaria", "region")
+}
+
+fn london() -> Value {
+    place(2_643_743, "London", "city")
+}
+
+/// Answers with the first recorded page whose path the asked one starts with. Its links lead to the test's own site.
+fn recorded(request: &server::Request, pages: &[(&str, &str)]) -> Answer {
+    let page = pages
+        .iter()
+        .find(|(path, _)| request.path.starts_with(path));
+    let Some(Ok(page)) = page.map(|(_, page)| fixture(&format!("boards/{page}"))) else {
+        return reply(404, &[], b"not here");
+    };
+    let port = request.host.rsplit(':').next().unwrap_or_default();
+    let page = on_this_machine(&page, port);
+    let kind = [("content-type", "text/html; charset=utf-8")];
+    reply(200, &kind, page.as_bytes())
+}
+
+fn on_this_machine(text: &str, port: &str) -> String {
+    let on_port =
+        |text: String, (site, here): &(&str, &str)| text.replace(site, &format!("{here}:{port}"));
+    SITES.iter().fold(text.to_owned(), on_port)
+}
+
+/// The rows of these boards, on the test's own site.
+fn rows(names: &[&str], port: u16) -> Result<&'static [JobBoard], Box<dyn Error>> {
+    let mut rows = shipped()?;
+    rows.retain(|row| names.contains(&&*row.name));
+    let text = on_this_machine(&serde_json::to_string(&rows)?, &port.to_string());
+    let rows: Vec<JobBoard> = serde_json::from_str(&text)?;
+    Ok(rows.leak())
+}
+
+impl App {
+    /// The app with no other board than these, which it reads in a real Chrome.
+    async fn in_chrome(
+        names: &[&str],
+        respond: impl Fn(&server::Request) -> Answer + Send + Sync + 'static,
+    ) -> Result<Self, Box<dyn Error>> {
+        let server = Server::plain(respond).await?;
+        let folder = TempDir::new()?;
+        let (mut ctx, seam) = core(folder.path(), server.network(), RECORDED)?;
+        keep_boards(&ctx, &[]).await?;
+        ctx.job_boards = rows(names, server.address.port())?;
+        Self::start(folder, Boards::default(), server, (ctx, seam)).await
+    }
+
+    async fn look_for(&self, title: &str, places: Value) -> Outcome {
+        self.call("prefs.save", json!({ "titles": [title] }))
+            .await?;
+        self.call("prefs.save", places).await?;
+        Ok(())
+    }
+
+    /// The jobs of a tab with their texts, by title.
+    async fn whole(&self, tab: &str) -> Result<Vec<Value>, Box<dyn Error>> {
+        let mut whole = Vec::new();
+        for job in self.jobs(json!({ "tab": tab })).await? {
+            whole.push(self.call("jobs.get", json!({ "id": job["id"] })).await?);
+        }
+        whole.sort_by_key(|job| job["title"].to_string());
+        Ok(whole)
+    }
+
+    /// The report of a scan in which the page at this path never shows what the app waits for, this many times.
+    async fn report_past(&self, path: &str, hangs: usize) -> Result<Value, Box<dyn Error>> {
+        let mut seen = self.server.seen.subscribe();
+        let time_outs = async {
+            for hang in 1..=hangs {
+                let is_at = |request: &&server::Request| request.path.starts_with(path);
+                let asked = seen.wait_for(|seen| seen.iter().filter(is_at).count() == hang);
+                assert!(asked.await.is_ok());
+                self.seam.run(Duration::from_secs(45));
+            }
+        };
+        let mut report = pin!(self.report());
+        tokio::select! {
+            report = &mut report => return report,
+            () = time_outs => {}
+        }
+        report.await
+    }
+
+    /// The pages that Chrome asked for, without the icon that it asks each site for.
+    fn pages_asked(&self) -> Vec<String> {
+        let mut paths = self.server.paths();
+        paths.retain(|path| path != "/favicon.ico");
+        paths
+    }
+
+    async fn close(self) -> Outcome {
+        self.ctx.browser.close().await;
+        Ok(())
+    }
+}
+
+/// The same page with other words in it, as long as the ones they replace.
+fn with_words(page: Answer, words: &str, others: &str) -> Answer {
+    assert_eq!(words.len(), others.len());
+    match page {
+        Answer::Whole(page) => {
+            Answer::Whole(String::from_utf8_lossy(&page).replace(words, others).into())
+        }
+        held => held,
+    }
+}
+
+fn says(job: &Value, words: &str) -> bool {
+    job["description"]
+        .as_str()
+        .is_some_and(|text| text.contains(words))
+}
+
+#[tokio::test]
+async fn a_scan_reads_each_result_on_the_job_board_of_the_german_state() -> Outcome {
+    let app = App::in_chrome(&["arbeitsagentur"], |request| recorded(request, AGENCY)).await?;
+    app.look_for("Engineer", bavaria()).await?;
+    app.scan().await?;
+    let jobs = app.whole("all").await?;
+    let [here, elsewhere] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    assert_eq!(
+        here["title"],
+        "Junior Systems Engineer (m/w/d) Anforderungen und Sicherheit"
+    );
+    assert_eq!(here["company"], "Sitegeist GmbH");
+    assert_eq!(here["location"], "München, Germany");
+    assert_eq!(here["source"], "arbeitsagentur");
+    assert_eq!(here["posted_at"], RECORDED - 7 * DAY);
+    assert!(says(here, "Hochdruckwasser"), "{here}");
+    assert_eq!(elsewhere["company"], "TÜV SÜD AG");
+    assert_eq!(elsewhere["description"], "");
+    let mut errors: Vec<_> = app.jobs(json!({})).await?;
+    errors.retain(|job| job["id"] == elsewhere["id"]);
+    assert_eq!(errors[0]["text_error"], "posting_empty");
+    assert_eq!(app.unread().await?, []);
+    let asked = app.pages_asked();
+    let search = "/jobsuche/suche?angebotsart=1&was=Engineer&wo=Bayern+%28Bundesland%29&umkreis=25&sort=veroeffdatum&page=";
+    assert_eq!(asked[0], format!("{search}1"));
+    for page in 1..=4 {
+        assert!(asked.contains(&format!("{search}{page}")), "{asked:?}");
+    }
+    assert!(!asked.contains(&format!("{search}5")), "{asked:?}");
+    app.close().await
+}
+
+#[tokio::test]
+async fn a_scan_reads_a_job_that_opens_in_a_tab_of_its_own() -> Outcome {
+    let app = App::in_chrome(&["xing"], |request| {
+        let is_first = request.path.ends_with("&page=1");
+        let list = if is_first {
+            "xing.html"
+        } else {
+            "xing-none.html"
+        };
+        recorded(request, &[&[("/jobs/search", list)], XING].concat())
+    })
+    .await?;
+    app.look_for("Software Engineer", berlin()).await?;
+    let report = app.report().await?;
+    assert_eq!(report["fetched"], 3);
+    let advert = "Softwareentwickler / Technischer Berater Prozessdigitalisierung (m/w/d) Vollzeit oder Teilzeit";
+    assert_eq!(report["dropped"][0]["job"], advert);
+    assert_eq!(report["dropped"].as_array().map(Vec::len), Some(1));
+    let jobs = app.whole("all").await?;
+    let [senior, engineer] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    assert_eq!(senior["company"], "BearingPoint GmbH");
+    assert!(says(senior, "Ministerien und Behörden"), "{senior}");
+    assert_eq!(senior["location"], "Berlin");
+    assert_eq!(senior["posted_at"], 1_798_665_463_000_i64);
+    assert_eq!(engineer["company"], "Korsch AG");
+    assert!(says(engineer, "Hightech-Tablettiermaschinen"), "{engineer}");
+    assert_eq!(engineer["pay"]["text"], "€56,500 – €70,500");
+    assert_eq!(app.unread().await?, []);
+    let asked = app.pages_asked();
+    let searches = asked.iter().filter(|path| path.starts_with("/jobs/search"));
+    assert_eq!(searches.count(), 2, "page 2 has no job: {asked:?}");
+    app.close().await
+}
+
+/// The 5 results of 2 recorded pages, in a search that says it found 5.
+#[tokio::test]
+async fn a_scan_goes_on_at_the_page_of_results_that_failed_and_ends_at_the_last_one() -> Outcome {
+    let failed = AtomicBool::new(false);
+    let app = App::in_chrome(&["reed"], move |request| {
+        if request.path.starts_with("/jobs/") {
+            return recorded(request, &[("/jobs/", "reed-detail.html")]);
+        }
+        if request.path.ends_with("&pageno=1") {
+            return with_words(recorded(request, REED), ">211 ", ">005 ");
+        }
+        if !failed.swap(true, atomic::Ordering::Relaxed) {
+            return reply(503, &[], b"later");
+        }
+        let second = recorded(request, &[("/jobs", "reed-2.html")]);
+        with_words(second, ">1,116 ", ">0,005 ")
+    })
+    .await?;
+    app.look_for("Software Developer", london()).await?;
+    let report = app.report().await?;
+    assert_eq!(report["failure"], Value::Null, "{report}");
+    assert_eq!(report["fetched"], 5, "3 jobs on page 1 and 2 on page 2");
+    assert_eq!(report["inserted"], 3, "{report}");
+    let asked = app.pages_asked();
+    let pages: BTreeSet<_> = asked
+        .iter()
+        .filter_map(|path| path.split_once("&pageno="))
+        .map(|(_, page)| page)
+        .collect();
+    assert_eq!(Vec::from_iter(pages), ["1", "2"], "{asked:?}");
+    let again = app.report().await?;
+    assert_eq!(
+        (&again["seen_again"], &again["inserted"]),
+        (&json!(3), &json!(0))
+    );
+    app.close().await
+}
+
+/// The page of a job that answers 404 has no text to wait for.
+#[tokio::test]
+async fn a_job_whose_text_does_not_come_is_read_on_a_second_try() -> Outcome {
+    let asked = AtomicUsize::new(0);
+    let app = App::in_chrome(&["reed"], move |request| {
+        let is_job = request.path.starts_with(REED[0].0);
+        if is_job && asked.fetch_add(1, atomic::Ordering::Relaxed) == 0 {
+            return reply(404, &[], b"not here");
+        }
+        recorded(request, REED)
+    })
+    .await?;
+    app.look_for("AI Software Engineer", london()).await?;
+    let report = app.report_past(REED[0].0, 1).await?;
+    assert_eq!(report["failure"], Value::Null, "{report}");
+    let job = app.first_in("all").await?;
+    assert!(says(&job, "RESTful APIs and microservices"), "{job}");
+    let link = format!(
+        "http://reed.localhost:{}{}",
+        app.server.address.port(),
+        REED[0].0
+    );
+    assert_eq!(job["url"], link, "without the words of the search");
+    app.close().await
+}
+
+#[tokio::test]
+async fn a_scan_leaves_a_job_board_whose_texts_do_not_come() -> Outcome {
+    let app = App::in_chrome(&["reed"], |request| recorded(request, &REED[1..])).await?;
+    app.look_for("AI Software Engineer", london()).await?;
+    let report = app.report_past(REED[0].0, 2).await?;
+    assert_eq!(report["failure"]["code"], "board_timed_out", "{report}");
+    let asked = app.pages_asked();
+    assert!(
+        !asked.iter().any(|path| path.ends_with("&pageno=2")),
+        "{asked:?}"
+    );
+    app.close().await
+}
+
+#[tokio::test]
+async fn a_page_whose_results_the_app_cant_read_says_so() -> Outcome {
+    let app = App::in_chrome(&["xing"], |request| {
+        let list = recorded(request, &[("/jobs/search", "xing.html")]);
+        with_words(list, "href=\"/jobs/", "data=\"/jobs/")
+    })
+    .await?;
+    app.look_for("Software Engineer", berlin()).await?;
+    app.scan().await?;
+    let xing = format!("http://xing.localhost:{}/jobs", app.server.address.port());
+    assert_eq!(app.unread().await?, [(xing, "board_unreadable".to_owned())]);
+    app.close().await
+}
+
+#[tokio::test]
+async fn a_job_board_that_refuses_the_app_leaves_the_others_read() -> Outcome {
+    let app = App::in_chrome(&["xing", "reed"], |request| {
+        if request.path.starts_with("/jobs/search") {
+            return reply(403, &[], b"no");
+        }
+        recorded(request, REED)
+    })
+    .await?;
+    let places = json!({ "places": [berlin()["places"][0], london()["places"][0]] });
+    app.look_for("Software Engineer", places).await?;
+    app.scan().await?;
+    let jobs = app.whole("all").await?;
+    let [job] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    assert_eq!(job["company"], "Akkodis");
+    assert_eq!(job["location"], "London, United Kingdom");
+    assert_eq!(job["workplace"], "hybrid");
+    assert!(says(job, "RESTful APIs and microservices"), "{job}");
+    let xing = format!("http://xing.localhost:{}/jobs", app.server.address.port());
+    assert_eq!(app.unread().await?, [(xing, "board_refused".to_owned())]);
+    app.close().await
+}
+
+#[tokio::test]
+async fn the_wanted_places_decide_which_job_boards_a_scan_reads() -> Outcome {
+    let all = ["arbeitsagentur", "xing", "reed"];
+    let none = |request: &server::Request| {
+        let pages = [
+            ("/jobs/search", "xing-none.html"),
+            ("/jobs", "reed-none.html"),
+        ];
+        recorded(request, &pages)
+    };
+    let app = App::in_chrome(&all, none).await?;
+    app.look_for("Pilot", pune()).await?;
+    assert_eq!(app.report().await?, Value::Null);
+    assert_eq!(
+        app.pages_asked(),
+        Vec::<String>::new(),
+        "no row serves India"
+    );
+    app.call("settings.update", json!({ "country": "AT" }))
+        .await?;
+    app.scan().await?;
+    assert_eq!(
+        app.pages_asked(),
+        Vec::<String>::new(),
+        "the places come first"
+    );
+    app.call("prefs.save", json!({ "places": [] })).await?;
+    app.scan().await?;
+    let search = "/jobs/search?keywords=Pilot&location=&sort=date&page=1";
+    assert_eq!(app.pages_asked(), [search], "the user lives in Austria");
+    assert_eq!(app.jobs(json!({})).await?, Vec::<Value>::new());
+    assert_eq!(app.unread().await?, []);
+    let scotland = &place(2_638_360, "Scotland", "region")["places"][0];
+    let wales = &place(2_634_895, "Wales", "region")["places"][0];
+    app.call("prefs.save", json!({ "places": [scotland, wales] }))
+        .await?;
+    app.scan().await?;
+    let reed = "/jobs?keywords=Pilot&location=&dateCreatedOffSet=lastweek&pageno=1";
+    assert_eq!(app.pages_asked(), [search, reed], "Reed finds neither");
+    app.close().await
+}
+
+#[tokio::test]
+async fn the_app_finds_a_left_out_job_by_its_title_and_reads_its_text() -> Outcome {
+    let app = App::in_chrome(&["reed"], |request| recorded(request, REED)).await?;
+    let leeds = place(2_644_688, "Leeds", "city");
+    app.look_for("Software Engineer", leeds).await?;
+    app.scan().await?;
+    let left_out = app.first_in("left_out").await?;
+    assert_eq!(left_out["misses"], "place");
+    assert_eq!(left_out["description"], "");
+    let before = app.pages_asked().len();
+    let id = json!({ "id": left_out["id"] });
+    let read = app.call("jobs.read", id).await?;
+    assert!(says(&read, "RESTful APIs and microservices"), "{read}");
+    let asked = app.pages_asked().split_off(before);
+    let search = "/jobs?keywords=AI+Software+Engineer+-+Investment+Management+C%23%2F.Net+-+Angular&location=\
+                  &dateCreatedOffSet=lastweek&pageno=1";
+    assert_eq!(asked[0], search);
+    app.close().await
+}

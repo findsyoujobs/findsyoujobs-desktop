@@ -153,7 +153,7 @@ test.each([
 });
 
 test("R2.12: settings.update sends only the fields it names, null included, and returns the whole row", async () => {
-  const row: Settings = { country: null, language: "ar", theme: "dark", operations_retention_days: null, log_retention_days: 30, scoring_cap: null, spend_limit_month_usd: 25, spend_limit_day_usd: null, extra_usage_allowed: false };
+  const row: Settings = { country: null, language: "ar", theme: "dark", operations_retention_days: null, log_retention_days: 30, scoring_cap: null, spend_limit_month_usd: 25, spend_limit_day_usd: null, extra_usage_allowed: false, autopilot_apply: true };
   const sent = fakeCore(() => row);
   const answer: Settings = await call("settings.update", { operations_retention_days: null });
   expect(answer).toEqual(row);
@@ -173,7 +173,7 @@ test("R2.12: a window the setting does not offer fails tsc and arrives as the co
   expect(error).toMatchObject({ action: "settings.update", code: "invalid_input", detail });
 });
 
-const picks = { country: "IN", language: "en", theme: "system", scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false };
+const picks = { country: "IN", language: "en", theme: "system", scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, autopilot_apply: true };
 
 test.each([
   ["a window nobody offers", { ...picks, operations_retention_days: 31, log_retention_days: 30 }, "operations_retention_days", "one of 30, 90, 365, null"],
@@ -242,8 +242,8 @@ test("R1.2: an event the core does not declare fails loud as a MalformedAnswer, 
   const heard = vi.fn();
   const stop = await on("operation.changed", heard);
   for (const [payload, field, expected] of [
-    [{ type: "test.happened" }, "type", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "people.changed"'],
-    [{ kind: "test.happened" }, "type", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "people.changed"'],
+    [{ type: "test.happened" }, "type", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "chat.changed", "people.changed"'],
+    [{ kind: "test.happened" }, "type", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "chat.changed", "people.changed"'],
     ["test.happened", "", "an object"],
     [null, "", "an object"],
   ]) {

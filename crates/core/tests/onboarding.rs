@@ -101,7 +101,8 @@ async fn r4_18_a_new_user_goes_through_every_step_and_never_comes_back() -> Outc
     app.dispatch("prefs.save", json!({ "titles": ["Pilot"] }))
         .await?;
     assert_eq!(complete(&app, "wanted").await?, "chrome");
-    assert_eq!(complete(&app, "chrome").await?, "done");
+    assert_eq!(complete(&app, "chrome").await?, "mailbox");
+    assert_eq!(complete(&app, "mailbox").await?, "done");
     assert_eq!(complete(&app, "language").await?, "done");
     Ok(())
 }
@@ -109,7 +110,9 @@ async fn r4_18_a_new_user_goes_through_every_step_and_never_comes_back() -> Outc
 #[tokio::test]
 async fn r4_18_a_step_out_of_order_is_refused_and_a_completed_one_changes_nothing() -> Outcome {
     let app = start(ACTIONS)?;
-    for step in ["model", "resume", "wanted", "chrome", "done", "payment"] {
+    for step in [
+        "model", "resume", "wanted", "chrome", "mailbox", "done", "payment",
+    ] {
         let refused = code(&app, "onboarding.complete", json!({ "step": step })).await;
         assert_eq!(refused, Ok(ErrorCode::InvalidInput), "{step}");
     }
@@ -139,7 +142,7 @@ async fn r4_18_the_resume_step_needs_a_resume_and_the_search_keeps_a_title_from_
     app.dispatch("prefs.save", json!({ "titles": [] })).await?;
     app.dispatch("prefs.save", json!({ "titles": ["Pilot"] }))
         .await?;
-    for step in ["wanted", "chrome"] {
+    for step in ["wanted", "chrome", "mailbox"] {
         complete(&app, step).await?;
         let emptied = code(&app, "prefs.save", json!({ "titles": [" "] })).await;
         assert_eq!(emptied, Ok(ErrorCode::NoTitle), "after {step}");

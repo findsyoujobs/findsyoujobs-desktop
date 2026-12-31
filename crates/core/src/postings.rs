@@ -4,6 +4,7 @@
 use findsyoujobs_sources::board::Board;
 use findsyoujobs_store::jobs as rows;
 
+use crate::boards::InChrome;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::{self, Job, JobInput};
@@ -23,10 +24,14 @@ pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
             job.company.clone(),
             job.canonical_url.clone(),
         );
-        let board = Board::find(job.board_url.as_deref().unwrap_or_default())?;
+        let board = job.board_url.clone().unwrap_or_default();
         let posting = search::posting(job)?;
         let now = ctx.clock.now();
-        let read = match board.read_again(posting, &ctx.http).await {
+        let read = match InChrome::at(&ctx, &board) {
+            Some(mut board) => board.detail(posting, &ctx).await,
+            None => Board::find(&board)?.read_again(posting, &ctx.http).await,
+        };
+        let read = match read {
             Err(silent) if is_silent(&silent) => return Err(silent.into()),
             Ok(posting) if posting.description.trim().is_empty() => {
                 let detail = "the board has no text of the posting";

@@ -346,7 +346,6 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<PeopleAccount, CoreError> 
 async fn ask_once(
     ctx: &Ctx,
     kind: &'static str,
-    by: RequestedBy,
     subject: Subject,
     input: Value,
 ) -> Result<(), CoreError> {
@@ -360,21 +359,14 @@ async fn ask_once(
         };
         Ok((!is_open).then_some((subject, input)).into_iter().collect())
     };
-    ctx.runner.submit_batch(kind, by, find).await
+    ctx.runner.submit_batch(kind, &ctx.caller, find).await
 }
 
 /// Shows the site's sign-in page and waits until the candidate is through. It connects the account, and
 /// it signs in again after the site signed the candidate out.
 pub async fn connect(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError> {
     site::module(&ctx)?;
-    ask_once(
-        &ctx,
-        SIGN_IN,
-        RequestedBy::User,
-        Subject::default(),
-        json!({}),
-    )
-    .await?;
+    ask_once(&ctx, SIGN_IN, Subject::default(), json!({})).await?;
     get(ctx, input).await
 }
 
@@ -407,21 +399,14 @@ pub async fn disconnect(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreE
 /// Reads now whether the session works.
 pub async fn check_now(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError> {
     connected(&ctx).await?;
-    ask_once(
-        &ctx,
-        CHECK,
-        RequestedBy::User,
-        Subject::default(),
-        json!({}),
-    )
-    .await?;
+    ask_once(&ctx, CHECK, Subject::default(), json!({})).await?;
     get(ctx, input).await
 }
 
 /// Reads now who accepted and who replied.
 pub async fn sync(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError> {
     open_site(&ctx).await?;
-    ask_once(&ctx, READ, RequestedBy::User, Subject::default(), json!({})).await?;
+    ask_once(&ctx, READ, Subject::default(), json!({})).await?;
     get(ctx, input).await
 }
 

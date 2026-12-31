@@ -93,6 +93,12 @@ pub enum SourceError {
         url: String,
         listed: usize,
     },
+    /// Chrome, in which the app reads the board, did not start.
+    NoChrome {
+        /// Whether this computer has no Chrome.
+        is_missing: bool,
+        reason: String,
+    },
 }
 
 impl fmt::Display for SourceError {
@@ -149,6 +155,7 @@ impl fmt::Display for SourceError {
             SourceError::Incomplete { url, listed } => {
                 write!(out, "{url} listed {listed} jobs and has more")
             }
+            SourceError::NoChrome { reason, .. } => out.write_str(reason),
         }
     }
 }

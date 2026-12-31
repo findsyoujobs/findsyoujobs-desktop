@@ -1,0 +1,89 @@
+# The job boards that the app reads in Chrome (coding-agent/specs/05-discovery.md, R5.26 and section 5.7).
+# A new board is 1 row. `JobBoard` in crates/sources/src/job_boards.rs says what each field holds.
+
+[[board]]
+name = "arbeitsagentur"
+url = "https://www.arbeitsagentur.de/jobsuche"
+countries = ["DE"]
+needs_sign_in = false
+apply = "contact_details"
+search = "https://www.arbeitsagentur.de/jobsuche/suche?angebotsart=1&was={title}&wo={place}&umkreis=25&sort=veroeffdatum&page={page}"
+total = "#suchergebnis-h1-anzeige"
+card = "[id^='ergebnisliste-liste-'] > li"
+link = "a[id^='ergebnisliste-item-']"
+title = "[id$='-titel'] > span:last-child"
+company = "[id$='-firma']"
+place = "[id$='-arbeitsort'] > span:last-child"
+facts = ".icon-lane > span > span:last-child"
+posted = "[id$='-veroeffentlichungsdatum']"
+text = "#detail-beschreibung-text-container"
+elsewhere = "#detail-beschreibung-extern"
+close = "#detailansicht-close"
+dismiss = "[data-testid='bahf-cookie-disclaimer-btn-ablehnen']"
+
+[board.places]
+Munich = "München"
+Nuremberg = "Nürnberg"
+Baden-Wurttemberg = "Baden-Württemberg (Bundesland)"
+Bavaria = "Bayern (Bundesland)"
+Brandenburg = "Brandenburg (Bundesland)"
+Hesse = "Hessen (Bundesland)"
+"Lower Saxony" = "Niedersachsen"
+"North Rhine-Westphalia" = "Nordrhein-Westfalen"
+Saxony = "Sachsen (Bundesland)"
+Saxony-Anhalt = "Sachsen-Anhalt"
+"State of Berlin" = "Berlin (Bundesland)"
+Thuringia = "Thüringen"
+
+[[board]]
+name = "xing"
+url = "https://www.xing.com/jobs"
+countries = ["AT", "CH", "DE"]
+needs_sign_in = false
+apply = "employer"
+search = "https://www.xing.com/jobs/search?keywords={title}&location={place}&sort=date&page={page}"
+total = "h1[data-xds='Headline']"
+card = "[data-testid='job-search-result']"
+link = "a[href*='/jobs/']"
+title = "[data-testid='job-teaser-list-title']"
+company = "[data-testid='job-teaser-list-title'] + p"
+place = "[data-testid='job-teaser-list-title'] + p + div"
+facts = "[data-xds='Marker']"
+posted = "[data-xds='Meta'] time"
+text = "[data-testid='expandable-content']"
+dismiss = "[data-xds='PopUpWindow'] [data-dismiss='modal']"
+
+[board.places]
+Brandenburg = ""
+Carinthia = "Kärnten"
+Grisons = ""
+Hesse = ""
+"Lower Austria" = "Niederösterreich"
+Mecklenburg-Vorpommern = ""
+"North Rhine-Westphalia" = "Nordrhein-Westfalen"
+Saxony-Anhalt = ""
+Schleswig-Holstein = ""
+"Upper Austria" = "Oberösterreich"
+
+[[board]]
+name = "reed"
+url = "https://www.reed.co.uk/jobs"
+countries = ["GB"]
+needs_sign_in = false
+apply = "board_sign_in"
+search = "https://www.reed.co.uk/jobs?keywords={title}&location={place}&dateCreatedOffSet=lastweek&pageno={page}"
+total = "[data-qa='searchHeading']"
+card = "[data-qa='job-card']"
+link = "a[data-qa='job-card-title']"
+title = "a[data-qa='job-card-title']"
+company = "[data-qa='job-posted-by'] a"
+place = "[data-qa='job-metadata-location']"
+facts = "[data-qa='job-metadata'] > li"
+posted = "[data-qa='job-posted-by']"
+text = "body:not(:has([data-qa='placeholder-skills'])) [data-qa='job-description'] > div"
+close = "[data-qa='job-details-drawer-modal-header'] button"
+dismiss = "#onetrust-reject-all-handler"
+
+[board.places]
+Scotland = ""
+Wales = ""

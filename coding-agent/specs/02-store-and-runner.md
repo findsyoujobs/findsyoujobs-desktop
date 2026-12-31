@@ -368,7 +368,7 @@ Step 2's only schedule is `maintenance` (daily, on). It deletes operations and s
 | `awake.status` | Free, Read | What keeps the computer awake ([R2.31][R2.31]) |
 | `awake.stop` | Free, ReversibleWrite | Ends the block until the next operation starts |
 
-Step 3 adds `chats.list`, `chats.read` and `chats.answer` ([section 5.10][s5.10]). Step 9 adds `risk.list` ([R2.27][R2.27]) and `limits.list`, each site's caps, their source and the current pause ([R2.29][R2.29]). Step 11 adds `operations.check` (Free, ReversibleWrite), which queues the settle read of an `unconfirmed` row and never its act, and `operations.confirm` (Free, ReversibleWrite), which ends a row that holds an unsettled step `succeeded` on the candidate's word ([R2.41][R2.41]).
+Step 13 adds `chats.list` and `chats.read` ([spec 13 section 5.3][s13-5.3]), and the first run that asks adds `chats.answer` ([section 5.10][s5.10]). Step 9 adds `risk.list` ([R2.27][R2.27]) and `limits.list`, each site's caps, their source and the current pause ([R2.29][R2.29]). Step 11 adds `operations.check` (Free, ReversibleWrite), which queues the settle read of an `unconfirmed` row and never its act, and `operations.confirm` (Free, ReversibleWrite), which ends a row that holds an unsettled step `succeeded` on the candidate's word ([R2.41][R2.41]).
 
 **Reading and settling an `unconfirmed` outcome, for steps 9 to 12.** The outcome of an act lives only on its `operations` row: its state, its `step`, its `act_key` and its result. No other table holds it, and only the runner writes it, in the transactions of [the settle table][s5.3]. These are the calls:
 
@@ -379,7 +379,7 @@ Step 3 adds `chats.list`, `chats.read` and `chats.answer` ([section 5.10][s5.10]
 5. The kind's `settle` reads the page and, from step 10, the mails matched to its act key, and returns `sent` with its proof, `not_sent` with its proof, or `unconfirmed` with its code. Step 9's `Host::settle` answers the kind's `settle` and stores nothing.
 6. `operations.confirm(id)` ends the row `succeeded` on the candidate's word.
 
-Event: `operation.changed { id, kind, state, progress, progress_note, error_code }`. Step 3 adds `chat.changed { id, unread }`.
+Event: `operation.changed { id, kind, state, progress, progress_note, error_code }`. Step 13 adds `chat.changed { id }`, and the window reads the chat and the unread count again.
 
 ### 5.9 The UI
 
@@ -423,7 +423,7 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 ### 5.10 Casey's questions, built with step 3
 
 - `OpCtx::ask(thread, question)` commits the row's `waiting` state and the Casey message in 1 transaction, then ends the task, so the run holds no lane slot ([R2.35][R2.35]).
-- Step 3's migration creates `chats` and `chat_messages` as [spec 13 section 5.2][s13-5.2] writes them, and adds `operation_id` to `chat_messages`, so a question names its run. The candidate's messages have `role` `user`. The steps that first ask about a company or an application add `company_id` and `application_id`. Spec 13's migration 0011 then creates only `nudges`.
+- Step 13 creates `chats` and `chat_messages` as [spec 13 section 5.2][s13-5.2] writes them. `chat_messages` holds `operation_id`, so a question names its run. The candidate's messages have `role` `user`. The steps that first ask about a company or an application add `company_id` and `application_id`.
 - Unread is computed: a chat is unread when its newest `casey` message is newer than `read_at` ([R2.36][R2.36]).
 - `chats.list` (Free, Read) lists the threads with their unread state. `chats.read` (Free, ReversibleWrite) sets `read_at`. `chats.answer` (Free, ReversibleWrite) stores the answer and turns the run `queued` in 1 transaction, then signals the dispatch loop ([R2.37][R2.37]).
 
@@ -532,7 +532,8 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 [R1.20]: 01-skeleton.md#r1-20
 [R1.7]: 01-skeleton.md#r1-7
 [R11.26]: 11-applier.md#r11-26
-[s13-5.2]: 13-chat-agent.md#52-migration-0011
+[s13-5.2]: 13-chat-agent.md#52-the-tables
+[s13-5.3]: 13-chat-agent.md#53-actions
 [s01-types]: 01-skeleton.md#53-the-type-contract
 [R2.1]: 02-store-and-runner.md#r2-1
 [R2.10]: 02-store-and-runner.md#r2-10
