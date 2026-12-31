@@ -34,10 +34,11 @@ type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 const NOW: i64 = 1_798_102_800_000;
 const POSTING: &str = "/inmobi/jobs/8410783";
+const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
 const RESUME: &str = "\
 # Asha Verma
 
-asha@example.com
+asha@example.com | +91 98765 43210 | Pune, India
 
 ## Experience
 
@@ -53,6 +54,7 @@ asha@example.com
 const LIST_OPENS: Duration = Duration::from_secs(5);
 /// The app does nothing for this long before a test takes it to wait for what the page never does.
 const IDLE: Duration = Duration::from_secs(2);
+const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
 fn facts() -> Value {
@@ -61,7 +63,7 @@ fn facts() -> Value {
         "last_name": "Verma",
         "preferred_name": "",
         "email": "asha@example.com",
-        "phone": "",
+        "phone": "+91 98765 43210",
         "street": "",
         "city": "",
         "region": "",
@@ -114,18 +116,35 @@ impl App {
         Ok(app)
     }
 
+    async fn closed(self) -> Outcome {
+        self.ctx.browser.close().await;
+        chrome_is_gone(self.folder.path()).await
+    }
+
     async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {
         self.dispatcher.dispatch(action, input).await
     }
 
-    /// An application for the job at `posting`, with its resume written.
-    async fn application(&self, posting: String) -> Outcome<Value> {
+    /// What the app told the model of a question.
+    fn told_the_model(&self, question: &str) -> Option<Value> {
+        let requests = self.llm.requests().into_iter();
+        let tables = requests.filter_map(|one| {
+            let body = one.json().ok()?;
+            let prompt = body["messages"].as_array()?.last()?["content"].as_str()?;
+            let (_, rest) = prompt.split_once("=== QUESTIONS ===\n")?;
+            serde_json::from_str::<Vec<Value>>(rest.lines().next()?).ok()
+        });
+        tables.flatten().find(|one| one["question"] == question)
+    }
+
+    /// An application for the job at `posting` in `place`, with its resume written.
+    async fn application(&self, posting: String, place: &str) -> Outcome<Value> {
         let job = ScannedJob {
             canonical_url: Some(posting),
             fingerprint: None,
             title: "Group Product Manager".to_owned(),
             company: "InMobi".to_owned(),
-            location_text: String::new(),
+            location_text: place.to_owned(),
             workplace: "remote",
             description: "Set strategy and roadmap for features.".to_owned(),
             posted_at: Some(NOW),
@@ -143,6 +162,12 @@ impl App {
         self.llm.script(streamed(TAILORED));
         let application = self.call("jobs.apply", json!({ "id": job })).await?;
         Ok(application["card"]["id"].clone())
+    }
+
+    /// The form of an application, queued now, once its run ended.
+    async fn applied(&self, id: &Value) -> Outcome<Value> {
+        self.start(id).await?;
+        self.ended(id).await
     }
 
     /// Queues the form of an application and waits until the app fills it.
@@ -163,17 +188,26 @@ impl App {
 
     /// The form of an application once its run ended.
     async fn ended(&self, id: &Value) -> Outcome<Value> {
-        let has_ended = async {
+        self.recorded(id, |form| form["going"].is_null()).await
+    }
+
+    /// The form of an application once its record is as `is_it` says.
+    async fn recorded(&self, id: &Value, is_it: impl Fn(&Value) -> bool) -> Outcome<Value> {
+        let mut waits = self.seam.waits();
+        let is_there = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
                 let form = self.call("apply.get", json!({ "id": id })).await?;
-                if form["going"].is_null() {
+                if is_it(&form) {
                     return Ok(form);
                 }
-                events.recv().await?;
+                select! {
+                    changed = events.recv() => drop(changed?),
+                    begun = waits.changed() => begun?,
+                }
             }
         };
-        self.soon(Some(LIST_OPENS), has_ended).await
+        self.soon(Some(LIST_OPENS), is_there).await
     }
 
     /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
@@ -235,19 +269,15 @@ impl App {
 
 /// The app with an application for the posting whose form is `form`, and the server that plays it.
 async fn posted(form: &'static str) -> Outcome<(App, FakeLlm, Value)> {
-    let (app, employer) = (App::ready().await?, FakeLlm::start().await?);
-    let page = [("Content-Type", "text/html; charset=utf-8")];
-    employer.otherwise(move |_| Reply::new(200, &page).chunk(form));
-    let posting = format!("{}{POSTING}", employer.url());
-    let id = app.application(posting).await?;
+    let app = App::ready().await?;
+    let (employer, id) = application_on(&app, form, "").await?;
     Ok((app, employer, id))
 }
 
 /// InMobi's form drew no resume after the app put it in, and its file input still held it.
 async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
     let (app, employer, id) = posted(form).await?;
-    app.start(&id).await?;
-    let form = app.ended(&id).await?;
+    let form = app.applied(&id).await?;
 
     let asked = employer.requests().into_iter();
     let asked = asked.filter(|one| one.path.starts_with(POSTING)).count();
@@ -259,6 +289,148 @@ async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
     let resume = answers.iter().find(|one| one["label"] == "Resume/CV");
     let resume = resume.ok_or("the record has no resume")?;
     assert_eq!(resume["state"], "failed");
+    app.closed().await
+}
+
+/// Digital Green's form asks 2 questions that each have a "Yes" box and a "No" box. A rule knows the
+/// answer to one of them.
+#[tokio::test]
+async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome {
+    const SKILL: &str = "Do you have at least a basic understanding of embeddings, similarity search, or how LLMs retrieve relevant information?";
+    const VISIT: &str = "Are you willing to come for an in person interview ?";
+    let form = include_str!("../../../fixtures/apply/jazzhr-yes-no-boxes.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let told = app.told_the_model(SKILL);
+    let told = told.ok_or_else(|| format!("no model saw it: {:#}", form["runs"][0]))?;
+    assert_eq!(told["options"], json!(["Yes", "No"]));
+    assert_eq!(told["several"], Value::Null);
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    let skill = asked.iter().find(|one| one["label"] == SKILL);
+    let skill = skill.ok_or("Casey never asked about embeddings")?;
+    assert_eq!(skill["options"], json!(["Yes", "No"]));
+    for question in &asked {
+        let answer = if question["label"] == SKILL {
+            "No"
+        } else {
+            "30"
+        };
+        let input = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", input).await?;
+    }
+
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    for (label, source, answer) in [(SKILL, "candidate", "No"), (VISIT, "rule", "Yes")] {
+        let field = filled.iter().find(|one| one["label"] == label);
+        let field = field.ok_or_else(|| format!("the record has no {label}"))?;
+        let held = [&field["source"], &field["answer"], &field["state"]];
+        assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
+    }
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// The question or the field whose label ends in `words`.
+fn that_asks<'a>(all: &'a [Value], words: &str) -> Outcome<&'a Value> {
+    let found = all.iter().find(|one| {
+        let label = one["label"].as_str();
+        label.is_some_and(|label| label.ends_with(words))
+    });
+    Ok(found.ok_or_else(|| format!("nothing asks {words}"))?)
+}
+
+/// Executive Aviation's form asks "PT" or "FT" with 2 boxes, and whether the candidate would pass a
+/// background check. The search first takes all 8 job types, and then full-time jobs alone.
+#[tokio::test]
+async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Outcome {
+    const HOURS: &str = "Are you looking for a part-time or full-time position?";
+    const CHECK: &str = "would you pass this background check?";
+    let form = include_str!("../../../fixtures/apply/jazzhr-box-sets.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    for (words, options) in [(HOURS, ["PT", "FT"]), (CHECK, ["Yes", "No"])] {
+        let question = that_asks(&asked, words)?;
+        assert_eq!(question["options"], json!(options));
+        let label = question["label"].as_str().unwrap_or_default();
+        assert_eq!(app.told_the_model(label), None, "a model saw {label}");
+    }
+    app.call("prefs.save", json!({ "job_types": ["full_time"] }))
+        .await?;
+    for question in asked.iter().filter(|one| one["label"] != HOURS) {
+        let answer = question["options"].as_array().and_then(|all| all.last());
+        let answer = answer.cloned().unwrap_or(json!("30"));
+        let input = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", input).await?;
+    }
+
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    for (words, source, answer) in [(HOURS, "search", "FT"), (CHECK, "candidate", "No")] {
+        let field = that_asks(&filled, words)?;
+        let held = [&field["source"], &field["answer"], &field["state"]];
+        assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
+    }
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// Clarisights' form has 2 consent boxes next to each other, and only the first is required. It writes
+/// "Required" for screen readers beside "First name", so the app once asked the candidate their name.
+#[tokio::test]
+async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/teamtailor-consent-boxes.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().cloned().unwrap_or_default();
+    let consents: Vec<_> = answers
+        .iter()
+        .filter(|one| {
+            one["label"]
+                .as_str()
+                .is_some_and(|label| label.contains("Clarisights"))
+        })
+        .map(|one| (&one["required"], &one["answer"], &one["state"]))
+        .collect();
+    let agrees = (&json!(true), &json!("Yes"), &json!("filled"));
+    let is_open = (&json!(false), &json!(""), &json!("empty"));
+    assert_eq!(consents, [agrees, is_open], "{form:#}");
+    let asked = "Years of Experience; Which BI tools have you used hands-on to build reports or dashboards?; Why do you think this role is great for you ?";
+    assert_eq!(form["runs"][0]["detail"], asked);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// The date field on IPinfo's JazzHR form drops each letter that a person types.
+#[tokio::test]
+async fn r11_9_a_date_goes_in_the_way_jazzhr_writes_one() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-date-field.html");
+    let (app, _employer, id) = posted(form).await?;
+    let mut facts = facts();
+    facts["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", facts).await?;
+    let pay = json!({ "pay_floor": { "amount": 90_000, "currency": "USD" } });
+    app.call("prefs.save", pay).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    let start = that_asks(&filled, "Earliest start date?")?;
+    assert_eq!(start["state"], "filled", "{:#}", form["runs"][0]);
+    let date = start["answer"].as_str().unwrap_or_default();
+    assert!(
+        date.chars().all(|c| c.is_ascii_digit() || c == '-'),
+        "{date}"
+    );
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
@@ -267,6 +439,21 @@ async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
 async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
     let form = include_str!("../../../fixtures/apply/greenhouse-resume-refused.html");
     never_goes_out_without_its_resume(form).await
+}
+
+/// Qube Cinema's form hides its file input until a press on "Attach resume".
+#[tokio::test]
+async fn r11_32_a_resume_goes_in_behind_the_button_that_hides_its_field() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-attach-resume.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().cloned().unwrap_or_default();
+    let resume = answers.iter().find(|one| one["label"] == "Resume");
+    let resume = resume.ok_or("the record has no resume")?;
+    assert_eq!(resume["state"], "filled", "{:#}", form["runs"][0]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
 }
 
 #[tokio::test]
@@ -572,4 +759,184 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     assert_eq!(ended, ["failed", "field_not_filled", "Date"]);
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
+}
+
+/// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
+async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
+    let employer = FakeLlm::start().await?;
+    employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
+    let posting = format!("{}{POSTING}", employer.url());
+    let id = app.application(posting, place).await?;
+    Ok((employer, id))
+}
+
+/// The answer that the record of a form holds for "Location (City)".
+fn city(form: &Value) -> Option<Value> {
+    let answers = form["answers"].as_array().into_iter().flatten();
+    let mut city = answers.filter(|one| one["label"] == "Location (City)");
+    city.next().cloned()
+}
+
+/// The questions that wait for the candidate.
+async fn open_questions(app: &App) -> Outcome<Vec<Value>> {
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let questions = applicant["questions"].as_array().into_iter().flatten();
+    let open = questions.filter(|one| one["answer"].is_null());
+    Ok(open.cloned().collect())
+}
+
+/// Together AI's form asks a candidate who lives in `home` for a city, and its posting names `place`. What
+/// the app has for that field, the run, and what the app asks the candidate.
+async fn asked_for_a_city(home: [&str; 3], place: &str) -> Outcome<(Value, Value, Vec<Value>)> {
+    city_on(App::ready().await?, home, place).await
+}
+
+async fn city_on(app: App, home: [&str; 3], place: &str) -> Outcome<(Value, Value, Vec<Value>)> {
+    let form = include_str!("../../../fixtures/apply/greenhouse-asks-a-city.html");
+    let mut facts = facts();
+    for (fact, value) in ["city", "region", "country"].iter().zip(home) {
+        facts[fact] = json!(value);
+    }
+    app.call("applicant.save", facts).await?;
+    let (_employer, id) = application_on(&app, form, place).await?;
+    let is_answered = |form: &Value| form["going"].is_null() || city(form).is_some();
+    app.start(&id).await?;
+    let form = app.recorded(&id, is_answered).await?;
+    let questions = open_questions(&app).await?.into_iter();
+    let questions = questions.map(|one| one["label"].clone()).collect();
+    app.closed().await?;
+    let city = city(&form).unwrap_or_default();
+    Ok((city, form["runs"][0].clone(), questions))
+}
+
+#[tokio::test]
+async fn r11_3_a_job_in_the_candidates_country_gets_the_candidates_city() -> Outcome {
+    let (city, ..) = asked_for_a_city(PUNE_BY_THE_RESUME, "Remote - India").await?;
+    assert_eq!([&city["answer"], &city["source"]], ["Pune", "applicant"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_3_a_job_elsewhere_with_no_city_asks_the_candidate_for_one() -> Outcome {
+    for (place, asked) in [
+        ("United States", "Location (City) (United States)"),
+        (
+            "San Francisco Bay Area; New York Metropolitan Area",
+            "Location (City) (California, United States)",
+        ),
+    ] {
+        let (_, run, questions) = asked_for_a_city(PUNE_BY_THE_RESUME, place).await?;
+        let ended = [&run["status"], &run["code"]];
+        assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+        assert!(questions.contains(&json!(asked)), "{questions:?}");
+    }
+    Ok(())
+}
+
+/// More than 1 city is called Cambridge. A model would take the posting's word for one.
+#[tokio::test]
+async fn r11_3_a_posting_whose_city_may_be_another_one_asks_the_candidate() -> Outcome {
+    for resume in [RESUME.replace(" | Pune, India", ""), RESUME.to_owned()] {
+        let app = App::ready().await?;
+        let resume =
+            json!({ "markdown": resume, "source_format": "typed", "source_filename": null });
+        app.call("resume.save", resume).await?;
+        let guess = |id| json!({ "id": id, "answer": "Cambridge", "evidence": "Cambridge" });
+        let guesses = json!({ "answers": (1..=9).map(guess).collect::<Vec<_>>() }).to_string();
+        app.llm.otherwise(move |_| streamed(&guesses));
+        let (city, run, questions) = city_on(app, PUNE_BY_THE_RESUME, "Cambridge").await?;
+        let ended = [&run["status"], &run["code"]];
+        assert_eq!(
+            ended,
+            ["waiting_for_user", "needs_answer"],
+            "{city:#} {run:#}"
+        );
+        let asked = json!("Location (City) (Cambridge)");
+        assert!(questions.contains(&asked), "{questions:?} {city:#}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_3_a_posting_with_a_city_beats_the_candidates_own_city() -> Outcome {
+    let place =
+        "Remote-Friendly, United States; San Francisco, CA | New York City, NY | Washington, DC";
+    let (city, ..) = asked_for_a_city(["Austin", "Texas", "US"], place).await?;
+    let filled = [&city["answer"], &city["source"]];
+    assert_eq!(filled, ["San Francisco", "posting"]);
+    Ok(())
+}
+
+/// Backblaze's list of cities offers nothing for what the app types, for a job in `place`. The candidate answers
+/// "Autsin" when a form asks `asks`, and all else that it asks. How the next run ends, and what the app asks then.
+async fn on_an_empty_list(place: &str, asks: &str) -> Outcome<(Value, Vec<Value>)> {
+    let form = include_str!("../../../fixtures/apply/greenhouse-lists-nothing.html");
+    let app = App::ready().await?;
+    let (_employer, id) = application_on(&app, form, place).await?;
+    app.applied(&id).await?;
+    for question in open_questions(&app).await? {
+        let answer = match question["label"] == asks {
+            true => json!("Autsin"),
+            false => question["options"].get(0).cloned().unwrap_or(json!("No")),
+        };
+        let answer = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", answer).await?;
+    }
+    let form = app.applied(&id).await?;
+    let state = city(&form).ok_or("the record has no city")?["state"].clone();
+    assert_eq!(state, "failed");
+    let open = open_questions(&app).await?.into_iter();
+    let asked = open.map(|one| one["label"].clone()).collect();
+    app.closed().await?;
+    let run = &form["runs"][0];
+    let ended = json!([run["status"], run["code"], run["detail"]]);
+    Ok((ended, asked))
+}
+
+#[tokio::test]
+async fn r11_3_a_list_without_the_postings_city_asks_the_candidate() -> Outcome {
+    let asks = "Location (City) (Brooklyn, New York, United States)";
+    let (ended, asked) = on_an_empty_list("Brooklyn, NY", asks).await?;
+    let why = "Location (City): Brooklyn";
+    assert_eq!(
+        ended,
+        json!(["waiting_for_user", "answer_not_offered", why])
+    );
+    assert_eq!(asked, [asks]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_36_an_answer_that_the_list_does_not_offer_is_asked_again() -> Outcome {
+    let asks = "Location (City) (United States)";
+    let (ended, asked) = on_an_empty_list("Remote - US", asks).await?;
+    let why = "Location (City): Autsin";
+    assert_eq!(
+        ended,
+        json!(["waiting_for_user", "answer_not_offered", why])
+    );
+    assert_eq!(asked, [asks]);
+    Ok(())
+}
+
+/// Alpaca asks "Are you authorized to work in the country where you would perform this role", and its posting
+/// names no country. The candidate may work in India, where they live.
+#[tokio::test]
+async fn r11_1_a_posting_with_no_country_says_nothing_of_the_right_to_work() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-asks-a-permit.html");
+    let app = App::ready().await?;
+    let mut facts = facts();
+    facts["work_rights"] = json!([{ "country": "IN", "right": "unrestricted" }]);
+    app.call("applicant.save", facts).await?;
+    let place = "Remote - Europe, Americas";
+    let (_employer, id) = application_on(&app, form, place).await?;
+    let run = app.applied(&id).await?["runs"][0].clone();
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+    let open = open_questions(&app).await?;
+    let asked = open.iter().filter_map(|one| one["label"].as_str());
+    let mut permits = asked.filter(|label| label.starts_with("Are you authorized"));
+    let permit = permits.next().ok_or("the app did not ask")?;
+    assert!(permit.ends_with("(InMobi)"), "{permit}");
+    app.closed().await
 }

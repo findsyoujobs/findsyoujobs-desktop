@@ -187,7 +187,7 @@ export function LiveView({ shell, store, applications, go }: Props) {
           {!isShown && !isResting && <Skeleton />}
           {isResting && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
-              <Casey width={96} isCalm />
+              <Casey width={96} pose="calm" />
               {isIdle && <p className="text-15 font-bold">{t("live.none")}</p>}
               <button type="button" onClick={queue} className="h-9 rounded-[9px] bg-acc px-[15px] text-13 font-bold text-white">{t("live.queue")}</button>
             </div>

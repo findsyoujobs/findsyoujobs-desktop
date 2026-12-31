@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use super::kinds::{OpCtx, Parking};
 use super::lanes::{Lane, SCORING};
 use super::{OperationId, Runner};
+use crate::apply;
 use crate::clock::{Deadline, TimedOut};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -284,8 +285,18 @@ impl Runner {
         let news = Arc::clone(&self.news);
         self.store
             .write_then(
-                move |db| ops::end(db, &id, from, &end, now_ms, running_ms),
-                move |ended| news.ended(ended, error_code),
+                move |db| {
+                    let ended = ops::end(db, &id, from, &end, now_ms, running_ms)?;
+                    let next = apply::next(db, &ended, now_ms)?;
+                    if let Some(next) = &next {
+                        ops::enqueue(db, next)?;
+                    }
+                    Ok((ended, next))
+                },
+                move |(ended, next)| {
+                    news.ended(ended, error_code);
+                    news.queued(next.as_slice());
+                },
             )
             .await?;
         Ok(())

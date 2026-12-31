@@ -1,0 +1,11 @@
+--- a/crates/core/src/dispatch.rs
++++ b/crates/core/src/dispatch.rs
+@@ -1392,7 +1392,7 @@
+             "\"Submit on autopilot\" is off in Settings, Applying",
+         )),
+         (Agent::StopsBeforeSending, _) => None,
+-        (_, Level::NoSending | Level::ReadOnly) if sends => {
++        (_, Level::NoSending) if sends => {
+             Some((ErrorCode::NoSending, "nothing is sent at the chat's level"))
+         }
+         _ => None,

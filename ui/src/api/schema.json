@@ -1405,12 +1405,14 @@
         "unknown_application",
         "unknown_question",
         "needs_answer",
+        "answer_not_offered",
         "file_needed",
         "account_needed",
         "captcha_shown",
         "email_code_needed",
         "form_not_found",
         "form_stuck",
+        "banner_stays",
         "field_not_filled",
         "submit_refused",
         "submit_unconfirmed",
@@ -1431,7 +1433,11 @@
         "mail_moved",
         "unknown_mail",
         "email_invalid",
-        "phone_invalid"
+        "phone_invalid",
+        "only_the_user",
+        "autopilot_off",
+        "no_sending",
+        "read_only"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -1880,7 +1886,7 @@
       "description": "A job board the candidate follows, and what the last scan got from it.",
       "properties": {
         "company": {
-          "description": "The company's name, or null until the app has 1 of its jobs.",
+          "description": "The company's name, or null until the app has 1 of its jobs, and for a board of many companies.",
           "type": [
             "string",
             "null"
@@ -5274,6 +5280,10 @@
     "Settings": {
       "description": "The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.",
       "properties": {
+        "autopilot_apply": {
+          "description": "\"Submit on autopilot\": whether the app and Casey may send an application on their own. The user's\nown press on \"Apply now\" always may.",
+          "type": "boolean"
+        },
         "country": {
           "description": "ISO 3166-1 alpha-2, or null until the user picks 1.",
           "type": [
@@ -5342,7 +5352,8 @@
         "scoring_cap",
         "spend_limit_month_usd",
         "spend_limit_day_usd",
-        "extra_usage_allowed"
+        "extra_usage_allowed",
+        "autopilot_apply"
       ],
       "title": "Settings",
       "type": "object"
@@ -5351,6 +5362,9 @@
       "additionalProperties": false,
       "description": "The input of `settings.update`. A field it leaves out stays as it is.",
       "properties": {
+        "autopilot_apply": {
+          "type": "boolean"
+        },
         "country": {
           "type": "string"
         },

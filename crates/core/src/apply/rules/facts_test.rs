@@ -1,8 +1,6 @@
-use std::collections::HashMap;
-
-use super::super::form::{Control, Field, FieldKey};
+use super::super::form::{Control, Field};
 use super::Me;
-use super::tests::{field, me, says};
+use super::tests::{field, me, says, told};
 use crate::applicant::{Facts, Notice, RightToWork};
 use crate::prefs::PayFloor;
 
@@ -209,15 +207,9 @@ fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
             [of("", "", "Email"), of("References", "Referee 2", "Email")],
         ),
     ] {
-        let key = |field: &Field| FieldKey {
-            section: field.section.clone(),
-            within: field.within.clone(),
-            label: field.label.clone(),
-            nth: 0,
-        };
-        let (kept_under, label) = me.question(&me.asked(&key(&asked), &asked));
-        assert_eq!(label, shown);
-        me.learned = HashMap::from([(kept_under, "Secret".to_owned())]);
+        let secret = told(&me, &asked, &[], "Secret");
+        assert_eq!(secret.asking.label, shown);
+        me.learned = vec![secret];
         assert_eq!(says(&me, &asked, &[]), "writes Secret");
         for other in others {
             assert_ne!(says(&me, &other, &[]), "writes Secret", "{other:?}");

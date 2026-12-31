@@ -20,6 +20,7 @@ pub(crate) const SOURCE: Source = Source {
     }),
     unknown_board: None,
     after_company: None,
+    lists_newest: false,
 };
 
 #[derive(Deserialize)]
@@ -103,7 +104,7 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
     };
     Ok(Page {
         jobs: jobs(listed.result, ["jobOpeningName", "id"], posting),
-        total: None,
+        ..Page::default()
     })
 }
 

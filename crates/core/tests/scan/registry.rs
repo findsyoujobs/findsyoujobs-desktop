@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use findsyoujobs_sources::board::Board;
+use findsyoujobs_sources::board::{Board, lists_newest};
 use findsyoujobs_store::{Connection, FILE_NAME, MIGRATIONS, sources};
 
 use super::*;
@@ -59,6 +59,11 @@ fn the_app_ships_at_least_300_boards_of_at_least_5_kinds_and_can_read_each_one()
         let board = Board::find(&shipped.url)?;
         assert_eq!(board.url, shipped.url);
         assert_eq!(board.source.name, shipped.source, "{}", shipped.url);
+        kinds.insert(shipped.source.clone());
+        if lists_newest(&shipped.source) {
+            assert_eq!(shipped.company, None, "{}", shipped.url);
+            continue;
+        }
         let company = shipped.company.unwrap_or_default();
         assert_eq!(company.trim(), company, "{}", shipped.url);
         assert!(
@@ -67,9 +72,17 @@ fn the_app_ships_at_least_300_boards_of_at_least_5_kinds_and_can_read_each_one()
             shipped.url
         );
         assert!(!company.contains(".co/"), "{company}");
-        kinds.insert(shipped.source);
     }
     assert!(kinds.len() >= 5, "{kinds:?}");
+    for open in [
+        "remoteok",
+        "remotive",
+        "arbeitnow",
+        "hackernews",
+        "weworkremotely",
+    ] {
+        assert!(kinds.contains(open), "{open} is not in {kinds:?}");
+    }
     Ok(())
 }
 

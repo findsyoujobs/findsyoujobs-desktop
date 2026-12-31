@@ -179,7 +179,8 @@ fn entity(name: &str) -> Option<String> {
         .map(String::from)
 }
 
-/// Reads a source's date as milliseconds since the Unix epoch. A date with no time is midnight UTC.
+/// Reads a source's date as milliseconds since the Unix epoch. A date with no time is midnight UTC, and a time with no
+/// zone is UTC.
 pub fn moment(text: &str) -> Option<i64> {
     let text = text.trim();
     let utc = text
@@ -188,6 +189,7 @@ pub fn moment(text: &str) -> Option<i64> {
     let moment = OffsetDateTime::parse(utc.as_deref().unwrap_or(text), &Rfc3339)
         .or_else(|_| OffsetDateTime::parse(text, &Rfc2822))
         .or_else(|_| OffsetDateTime::parse(&format!("{text}T00:00:00Z"), &Rfc3339))
+        .or_else(|_| OffsetDateTime::parse(&format!("{text}Z"), &Rfc3339))
         .ok()?;
     i64::try_from(moment.unix_timestamp_nanos() / 1_000_000).ok()
 }

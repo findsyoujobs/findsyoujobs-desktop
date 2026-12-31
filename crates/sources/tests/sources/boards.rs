@@ -30,6 +30,13 @@ pub const HOSTS: &[&str] = &[
     "ommax.jobs.personio.de",
     "causalens.recruitee.com",
     "graviteetopcoltd.teamtailor.com",
+    "remoteok.com",
+    "remotive.com",
+    "www.arbeitnow.com",
+    "hn.algolia.com",
+    "weworkremotely.com",
+    "jobicy.com",
+    "landing.jobs",
 ];
 
 pub fn fixture(name: &str) -> Result<String, std::io::Error> {
@@ -95,13 +102,13 @@ async fn whole_board(
         .collect())
 }
 
-fn at(text: &str) -> Option<i64> {
+pub fn at(text: &str) -> Option<i64> {
     OffsetDateTime::parse(text, &Rfc3339)
         .ok()
         .map(|moment| moment.unix_timestamp() * 1000)
 }
 
-fn pay(min: i64, max: i64, currency: &str) -> Option<Salary> {
+pub fn pay(min: i64, max: i64, currency: &str) -> Option<Salary> {
     Some(Salary {
         min: Some(min),
         max: Some(max),
@@ -109,7 +116,7 @@ fn pay(min: i64, max: i64, currency: &str) -> Option<Salary> {
     })
 }
 
-fn assert_reads(description: &str, start: &str, inside: &[&str]) {
+pub fn assert_reads(description: &str, start: &str, inside: &[&str]) {
     assert!(
         description.starts_with(start),
         "{}",

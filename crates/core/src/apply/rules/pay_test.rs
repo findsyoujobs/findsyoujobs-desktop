@@ -1,10 +1,7 @@
-use std::collections::HashMap;
-
 use super::super::form::{Control, Field};
-use super::super::words::Said;
-use super::Me;
 use super::facts_test::known_well;
-use super::tests::{field, me, says};
+use super::tests::{answered, field, me, says};
+use super::{Me, once};
 use crate::applicant::Notice;
 
 const EXPECTED_IN_USD: &str =
@@ -25,12 +22,9 @@ fn number(label: &str) -> Field {
 
 /// A candidate with pay in INR, who gave `answers` to the app's own questions.
 fn said(answers: &[(&str, &str)]) -> Me {
-    let kept = |(asked, answer): &(&str, &str)| {
-        let key = Said::new(asked).key().to_owned();
-        (key, (*answer).to_owned())
-    };
+    let kept = |(asked, answer): &(&str, &str)| answered(once(asked, &[]), answer);
     Me {
-        learned: answers.iter().map(kept).collect::<HashMap<_, _>>(),
+        learned: answers.iter().map(kept).collect(),
         ..known_well()
     }
 }

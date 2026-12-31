@@ -9,7 +9,10 @@ use std::sync::Arc;
 use std::task::Poll;
 
 use findsyoujobs_sources::http::Http;
-use findsyoujobs_store::Store;
+use findsyoujobs_sources::job_boards::{self, JobBoard};
+use findsyoujobs_store::chats::Level;
+use findsyoujobs_store::ops::RequestedBy;
+use findsyoujobs_store::{Store, settings as switches};
 #[cfg(feature = "schema")]
 use schemars::generate::SchemaSettings;
 #[cfg(feature = "schema")]
@@ -19,10 +22,12 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::{broadcast, watch};
 
+use crate::agent::chats;
 use crate::app;
 use crate::applicant;
 use crate::applications;
 use crate::apply;
+use crate::apply::page::{self, OpenPage};
 use crate::browser::{self, Frame, Host, Live, installed_at, live};
 use crate::clock::Clock;
 use crate::countries;
@@ -32,7 +37,7 @@ use crate::event::Event;
 use crate::jobs;
 use crate::link;
 use crate::link::ExternalLink;
-use crate::llm;
+use crate::llm::{self, Kind};
 use crate::mail;
 use crate::onboarding;
 use crate::places;
@@ -41,7 +46,7 @@ use crate::prefs;
 use crate::resume;
 use crate::runner::kinds::KINDS;
 use crate::runner::lanes::LANES;
-use crate::runner::{self, Runner};
+use crate::runner::{self, OperationId, Runner};
 use crate::scan;
 use crate::schedule;
 use crate::scoring;
@@ -58,9 +63,21 @@ pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cost {
     Free,
-    LlmSpend,
+    /// Model calls for this kind of work, or none when it can be for any kind.
+    LlmSpend(Option<Kind>),
     LinkedInMeter,
     Application,
+}
+
+impl Cost {
+    /// The work that a model does for the action.
+    pub(crate) fn work(self) -> Option<Kind> {
+        match self {
+            Self::LlmSpend(work) => work,
+            Self::Application => Some(Kind::Apply),
+            Self::Free | Self::LinkedInMeter => None,
+        }
+    }
 }
 
 /// Whether an action's effect can be taken back.
@@ -72,10 +89,48 @@ pub enum Reversibility {
 }
 
 /// The autopilot switch that must allow an irreversible action when somebody other than the user asks
-/// for it. Until the autopilot or Casey calls the dispatcher, every call is the user's own.
+/// for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AutonomyRule {
     ApplyOnItsOwn,
+}
+
+/// Whether Casey may call an action, and at which levels of a chat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Agent {
+    /// It reads the user's data or writes a document.
+    AtEveryLevel,
+    /// It changes something else, or opens a site.
+    UnlessReadOnly,
+    /// It opens a site, and at No sending it stops by itself before anything goes out.
+    StopsBeforeSending,
+    /// Only the user may call it, for this reason.
+    Excluded(&'static str),
+}
+
+/// Who calls an action.
+#[derive(Clone, Debug, Default)]
+pub enum Caller {
+    #[default]
+    User,
+    Agent(Turn),
+}
+
+/// The turn of a chat in which Casey calls.
+#[derive(Clone, Debug)]
+pub struct Turn {
+    pub operation_id: OperationId,
+    pub level: Level,
+    pub page: OpenPage,
+}
+
+impl Caller {
+    pub fn requested_by(&self) -> RequestedBy {
+        match self {
+            Self::User => RequestedBy::User,
+            Self::Agent(_) => RequestedBy::Agent,
+        }
+    }
 }
 
 /// 1 action: what the UI, Casey and the tests can call through [`Dispatcher::dispatch`].
@@ -85,6 +140,7 @@ pub struct ActionSpec {
     pub cost: Cost,
     pub reversibility: Reversibility,
     pub autonomy: Option<AutonomyRule>,
+    pub agent: Agent,
     /// Only `crates/schema` turns on the `schema` feature, so the app links no schemars.
     #[cfg(feature = "schema")]
     pub input_schema: fn() -> Schema,
@@ -92,6 +148,9 @@ pub struct ActionSpec {
     pub output_schema: fn() -> Schema,
     pub call: fn(Ctx, Value) -> BoxFuture<Result<Value, CoreError>>,
 }
+
+const CHAT_ITSELF: Agent = Agent::Excluded("a chat that writes in chats would never end");
+const USERS_HANDS: Agent = Agent::Excluded("only the user takes the page and acts on it by hand");
 
 /// Every action the app has, sorted by name.
 pub static ACTIONS: &[ActionSpec] = &[
@@ -101,6 +160,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -113,6 +173,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<link::OpenExternal>,
         #[cfg(feature = "schema")]
@@ -125,6 +186,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::Excluded("the window sends it when it has drawn"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -133,14 +195,15 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "applicant.answer",
-        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it",
+        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it, and each form that waited for it alone goes out. `sends` names their employers",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applicant::AnswerQuestion>,
         #[cfg(feature = "schema")]
-        output_schema: output_schema::<applicant::Applicant>,
+        output_schema: output_schema::<applicant::Answered>,
         call: |ctx, input| json_call(ctx, input, applicant::answer),
     },
     ActionSpec {
@@ -149,6 +212,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -161,6 +225,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("the applicant details are the user's own answers"),
         #[cfg(feature = "schema")]
         input_schema: schema::<applicant::Facts>,
         #[cfg(feature = "schema")]
@@ -173,6 +238,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::LogApplication>,
         #[cfg(feature = "schema")]
@@ -185,6 +251,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -197,6 +264,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -209,6 +277,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -221,6 +290,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::MoveApplication>,
         #[cfg(feature = "schema")]
@@ -233,6 +303,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -242,9 +313,10 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "applications.restore",
         description: "Brings back 1 application that was removed or archived, as it was. If the removal stopped the writing of its resume, that starts again. It refuses one whose role has another application since",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Tailor)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -257,6 +329,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationNotes>,
         #[cfg(feature = "schema")]
@@ -269,6 +342,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Application,
         reversibility: Reversibility::Irreversible,
         autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<apply::TypedCode>,
         #[cfg(feature = "schema")]
@@ -281,6 +355,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -293,6 +368,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Irreversible,
         autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        agent: Agent::Excluded("only the user knows whether the employer has it"),
         #[cfg(feature = "schema")]
         input_schema: schema::<apply::Settle>,
         #[cfg(feature = "schema")]
@@ -305,6 +381,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Application,
         reversibility: Reversibility::Irreversible,
         autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        agent: Agent::StopsBeforeSending,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -312,11 +389,51 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::start),
     },
     ActionSpec {
+        name: "apply.take_over",
+        description: "Leaves the form of 1 application to the user, who finishes it by hand. No answer sends it any more, until apply.start does",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::take_over),
+    },
+    ActionSpec {
+        name: "browser.choose",
+        description: "Takes 1 option of a list, a group or a box on the page. When no option has these words, the error names those there are",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::Choose>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, page::choose),
+    },
+    ActionSpec {
+        name: "browser.click",
+        description: "Clicks 1 button or link on the page, and says whether the page changed. It refuses a button that sends an application, an invite or a message",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::ElementInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<page::PageNow>,
+        call: |ctx, input| json_call(ctx, input, page::click),
+    },
+    ActionSpec {
         name: "browser.hand_back",
         description: "Gives a live page back to the app after `browser.take_control`. The app reads what the user left and goes on",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: USERS_HANDS,
         #[cfg(feature = "schema")]
         input_schema: schema::<live::DrivePage>,
         #[cfg(feature = "schema")]
@@ -329,6 +446,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::Excluded("the window sends it when it hides the page"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -341,6 +459,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: USERS_HANDS,
         #[cfg(feature = "schema")]
         input_schema: schema::<live::PageInput>,
         #[cfg(feature = "schema")]
@@ -348,11 +467,38 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, live::input),
     },
     ActionSpec {
+        name: "browser.navigate",
+        description: "Opens a link in the app's own browser. The page stays open until the turn ends",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::Navigate>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<page::PageNow>,
+        call: |ctx, input| json_call(ctx, input, page::navigate),
+    },
+    ActionSpec {
+        name: "browser.observe",
+        description: "Lists the fields, the buttons and the links of the page. Each has an id for the other browser actions, which ends at the next look",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<page::PageElements>,
+        call: |ctx, input| json_call(ctx, input, page::observe),
+    },
+    ActionSpec {
         name: "browser.pages",
         description: "The pages that runs work on now, each with its application, its address and how far its form is",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -360,11 +506,25 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, live::pages),
     },
     ActionSpec {
+        name: "browser.read_text",
+        description: "The words that the page shows",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<page::PageText>,
+        call: |ctx, input| json_call(ctx, input, page::read_text),
+    },
+    ActionSpec {
         name: "browser.show",
         description: "Sends the pictures of 1 live page to the window, no larger than the room it has, and ends those of the page before it",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::Excluded("the window sends it when it shows the page"),
         #[cfg(feature = "schema")]
         input_schema: schema::<live::ShowPage>,
         #[cfg(feature = "schema")]
@@ -377,6 +537,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -389,6 +550,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: USERS_HANDS,
         #[cfg(feature = "schema")]
         input_schema: schema::<live::DrivePage>,
         #[cfg(feature = "schema")]
@@ -396,11 +558,155 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, live::take_control),
     },
     ActionSpec {
+        name: "browser.type",
+        description: "Types a text in 1 field of the page, in place of what it holds",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::TypeText>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, page::type_text),
+    },
+    ActionSpec {
+        name: "browser.upload",
+        description: "Gives 1 of the user's own documents to a file field of the page, as a PDF. It takes the id of a document, and no path",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<page::Upload>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, page::upload),
+    },
+    ActionSpec {
+        name: "chats.delete",
+        description: "Stops the turn of 1 chat, and deletes the chat with its messages. The work that its turns queued before stays",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, chats::delete),
+    },
+    ActionSpec {
+        name: "chats.get",
+        description: "1 chat: its messages, the oldest first, each step of Casey's, and what its turn waits for",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::Chat>,
+        call: |ctx, input| json_call(ctx, input, chats::get),
+    },
+    ActionSpec {
+        name: "chats.list",
+        description: "The chats by page, the one that changed last first, and how many are unread",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatsPage>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::Chats>,
+        call: |ctx, input| json_call(ctx, input, chats::list),
+    },
+    ActionSpec {
+        name: "chats.new",
+        description: "Opens a chat with Casey, about 1 job or about nothing yet. A job keeps the 1 chat it has, and an empty chat is as good as a new one",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::NewChat>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::open),
+    },
+    ActionSpec {
+        name: "chats.read",
+        description: "Keeps that the user read 1 chat up to now",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::read),
+    },
+    ActionSpec {
+        name: "chats.rename",
+        description: "Names 1 chat",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::RenameChat>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::rename),
+    },
+    ActionSpec {
+        name: "chats.send",
+        description: "Keeps 1 message of the user and queues the turn in which Casey answers it. A turn that goes on reads the message at its next step",
+        cost: Cost::LlmSpend(Some(Kind::Chat)),
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatSend>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::send),
+    },
+    ActionSpec {
+        name: "chats.set_level",
+        description: "Sets what Casey may do on its own in 1 chat",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatLevel>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::set_level),
+    },
+    ActionSpec {
+        name: "chats.undo",
+        description: "Puts back what 1 step of Casey's changed, as the step's card names it. Returns the chat",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::UndoChange>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::Chat>,
+        call: |ctx, input| json_call(ctx, input, chats::undo),
+    },
+    ActionSpec {
         name: "countries.list",
         description: "Every country by its ISO 3166-1 code, with the currency people are paid in there",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -413,6 +719,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<documents::DocumentInput>,
         #[cfg(feature = "schema")]
@@ -422,9 +729,10 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "documents.generate",
         description: "Queues a new tailored resume for 1 application, with the user's guidance. The one before it stays until the new one passes every check",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Tailor)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<documents::Generate>,
         #[cfg(feature = "schema")]
@@ -437,6 +745,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -449,6 +758,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<documents::EditDocument>,
         #[cfg(feature = "schema")]
@@ -458,9 +768,10 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "jobs.apply",
         description: "Starts an application for 1 job and queues a resume tailored to it from the lines of the user's own. It sends nothing. A job that has an application returns that one and spends nothing",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Tailor)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -473,6 +784,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobPair>,
         #[cfg(feature = "schema")]
@@ -485,6 +797,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -497,6 +810,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobQuery>,
         #[cfg(feature = "schema")]
@@ -509,6 +823,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -521,6 +836,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -533,6 +849,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<jobs::JobInput>,
         #[cfg(feature = "schema")]
@@ -545,6 +862,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -554,9 +872,10 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "llm.holds.retry",
         description: "Lets 1 waiting run try a held provider now. If it answers, the others go on too. A plan that is used up is not tried before it resets, because each try can cost a part. Returns every hold",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(None),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -569,6 +888,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -581,6 +901,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects an AI provider and handles its key"),
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::Connect>,
         #[cfg(feature = "schema")]
@@ -593,6 +914,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects an AI provider and handles its key"),
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -605,6 +927,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -614,9 +937,10 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "llm.providers.test",
         description: "Asks a connected provider for 1 word, as an operation, and returns the operation. How it went is in llm.providers.list. A plan that is used up gets no call before it resets, while extra_usage_allowed is false",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(None),
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -629,6 +953,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -641,6 +966,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::SetRoute>,
         #[cfg(feature = "schema")]
@@ -653,6 +979,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::SetAllRoutes>,
         #[cfg(feature = "schema")]
@@ -665,6 +992,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<llm::settings::ProviderInput>,
         #[cfg(feature = "schema")]
@@ -677,6 +1005,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<mail::AttachMail>,
         #[cfg(feature = "schema")]
@@ -689,6 +1018,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -701,6 +1031,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -713,6 +1044,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<mail::ConnectMailbox>,
         #[cfg(feature = "schema")]
@@ -725,6 +1057,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -737,6 +1070,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -749,6 +1083,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -761,6 +1096,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -773,6 +1109,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user knows which mail they saw"),
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -785,6 +1122,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user says which of their mail the app may read"),
         #[cfg(feature = "schema")]
         input_schema: schema::<mail::MailSettings>,
         #[cfg(feature = "schema")]
@@ -797,6 +1135,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user connects or switches off their mailbox"),
         #[cfg(feature = "schema")]
         input_schema: schema::<mail::SignInMailbox>,
         #[cfg(feature = "schema")]
@@ -809,6 +1148,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -821,6 +1161,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -833,6 +1174,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("the user goes through onboarding themselves"),
         #[cfg(feature = "schema")]
         input_schema: schema::<onboarding::At>,
         #[cfg(feature = "schema")]
@@ -845,6 +1187,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -857,6 +1200,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<runner::OperationInput>,
         #[cfg(feature = "schema")]
@@ -869,6 +1213,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<runner::OperationInput>,
         #[cfg(feature = "schema")]
@@ -881,6 +1226,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<runner::ListInput>,
         #[cfg(feature = "schema")]
@@ -893,6 +1239,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<runner::OperationInput>,
         #[cfg(feature = "schema")]
@@ -905,6 +1252,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<places::Typed>,
         #[cfg(feature = "schema")]
@@ -917,6 +1265,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -929,6 +1278,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<prefs::PrefsPatch>,
         #[cfg(feature = "schema")]
@@ -941,6 +1291,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -953,6 +1304,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::Excluded("it takes a file from the user"),
         #[cfg(feature = "schema")]
         input_schema: schema::<resume::ResumeFile>,
         #[cfg(feature = "schema")]
@@ -965,6 +1317,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::Excluded("only the user edits their resume"),
         #[cfg(feature = "schema")]
         input_schema: schema::<resume::SaveResume>,
         #[cfg(feature = "schema")]
@@ -977,6 +1330,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -986,9 +1340,10 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "scoring.rescore",
         description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run and at the named price at most, and returns the job. A job whose score still stands costs nothing",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Score)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<scoring::ScoreAgain>,
         #[cfg(feature = "schema")]
@@ -998,9 +1353,10 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "scoring.run",
         description: "Scores the named jobs that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, in the order of the names, and no other job. The run stops before a call that could take its cost over the named price of all its jobs, or that goes to another provider or model than the named one. While a run goes on, the jobs join it. Returns how far the run is",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Score)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<scoring::ScoreJobs>,
         #[cfg(feature = "schema")]
@@ -1010,9 +1366,10 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "scoring.score",
         description: "Scores how well 1 job fits a resume, with the connected AI model: a score from 0 to 100, the reasons, a breakdown and the factors. It takes the resume and the posting as text, and stores nothing",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Score)),
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<scoring::ScoreInput>,
         #[cfg(feature = "schema")]
@@ -1025,6 +1382,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -1037,6 +1395,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -1045,10 +1404,11 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "settings.get",
-        description: "The app's language and theme, and how many days it keeps finished runs and step logs",
+        description: "The user's settings: language, theme, country, the most jobs a scan scores, the spend limits, whether a used-up plan may cost extra, \"Submit on autopilot\", and how many days the app keeps finished runs and step logs",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -1061,6 +1421,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<settings::SettingsPatch>,
         #[cfg(feature = "schema")]
@@ -1073,6 +1434,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<sources::Follow>,
         #[cfg(feature = "schema")]
@@ -1085,6 +1447,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -1097,6 +1460,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<sources::Unfollow>,
         #[cfg(feature = "schema")]
@@ -1106,9 +1470,10 @@ pub static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         name: "titles.from_resume",
         description: "Queues 1 call that asks the connected model which job titles the kept resume fits, and keeps up to 8. They become the user's titles only when the user has none. Returns every preference, and `titles_call` says how the call goes",
-        cost: Cost::LlmSpend,
+        cost: Cost::LlmSpend(Some(Kind::Extract)),
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
@@ -1121,6 +1486,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<places::Typed>,
         #[cfg(feature = "schema")]
@@ -1133,6 +1499,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         #[cfg(feature = "schema")]
         input_schema: schema::<usage::UsageInput>,
         #[cfg(feature = "schema")]
@@ -1146,9 +1513,10 @@ const EVENT_CAPACITY: usize = 1024;
 /// Hands a checked link to the operating system, which opens it in the user's browser or mail app.
 pub type OpenLink = Arc<dyn Fn(&ExternalLink) -> io::Result<()> + Send + Sync>;
 
-/// The handles every action receives.
+/// The handles every action receives, and who calls it.
 #[derive(Clone)]
 pub struct Ctx {
+    pub caller: Caller,
     pub events: broadcast::Sender<Event>,
     pub data_dir: PathBuf,
     /// Asks every model. `llm::complete` is the way in.
@@ -1167,6 +1535,8 @@ pub struct Ctx {
     pub live: Arc<Live>,
     /// The mailed codes that forms wait for.
     pub codes: Arc<apply::Codes>,
+    /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
+    pub job_boards: &'static [JobBoard],
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
@@ -1184,8 +1554,11 @@ impl Ctx {
             events.clone(),
         );
         let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
+        let job_boards = job_boards::shipped()
+            .map_err(|broken| CoreError::new(ErrorCode::InvalidOutput, broken.to_string()))?;
         Ok(Self {
             live: Arc::new(Live::new(Arc::clone(&clock), events.clone())),
+            caller: Caller::User,
             events,
             llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
             tools: Arc::new(llm::Tools::of_this_computer(&data_dir)),
@@ -1198,6 +1571,7 @@ impl Ctx {
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
             codes: Arc::default(),
+            job_boards: job_boards.leak(),
             mail: Arc::default(),
             schedule: Arc::default(),
             downloads: None,
@@ -1235,7 +1609,76 @@ fn check_autonomy_rules(actions: &[ActionSpec]) -> Result<(), NoAutonomyRule> {
     }
 }
 
-/// The 1 path from a caller to an action.
+/// Why Casey may not call this action at this level, or `None` when it may. `is_on` says whether the
+/// user has an autopilot switch on.
+pub fn refusal(
+    action: &ActionSpec,
+    level: Level,
+    is_on: impl Fn(AutonomyRule) -> bool,
+) -> Option<(ErrorCode, &'static str)> {
+    let sends = action.reversibility == Reversibility::Irreversible;
+    match (action.agent, level) {
+        (Agent::Excluded(reason), _) => Some((ErrorCode::OnlyTheUser, reason)),
+        (Agent::UnlessReadOnly | Agent::StopsBeforeSending, Level::ReadOnly) => {
+            Some((ErrorCode::ReadOnly, "the chat is at Read only"))
+        }
+        _ if action.autonomy.is_some_and(|rule| !is_on(rule)) => Some((
+            ErrorCode::AutopilotOff,
+            "\"Submit on autopilot\" is off in Settings, Applying",
+        )),
+        (Agent::StopsBeforeSending, _) => None,
+        (_, Level::NoSending | Level::ReadOnly) if sends => {
+            Some((ErrorCode::NoSending, "nothing is sent at the chat's level"))
+        }
+        _ => None,
+    }
+}
+
+/// The action called `name`, when the caller that `ctx` names may call it now.
+pub(crate) async fn allowed(
+    actions: &'static [ActionSpec],
+    ctx: &Ctx,
+    name: &str,
+) -> Result<&'static ActionSpec, CoreError> {
+    let action = actions
+        .iter()
+        .find(|action| action.name == name)
+        .ok_or_else(|| CoreError::new(ErrorCode::UnknownAction, name))?;
+    if let Caller::Agent(turn) = &ctx.caller {
+        let applies = ctx.store.read(switches::get).await?.autopilot_apply;
+        let is_on = |rule| match rule {
+            AutonomyRule::ApplyOnItsOwn => applies,
+        };
+        if let Some((code, reason)) = refusal(action, turn.level, is_on) {
+            return Err(CoreError::new(code, reason));
+        }
+    }
+    Ok(action)
+}
+
+/// Runs the action called `name` on `input`, for the caller that `ctx` names. Every button, Casey and
+/// every test come through here.
+pub async fn call(
+    actions: &'static [ActionSpec],
+    ctx: Ctx,
+    name: &str,
+    input: Value,
+) -> Result<Value, CoreError> {
+    let action = allowed(actions, &ctx, name).await?;
+    let mut call = pin!(async move { (action.call)(ctx, input).await });
+    poll_fn(
+        |cx| match panic::catch_unwind(AssertUnwindSafe(|| call.as_mut().poll(cx))) {
+            Ok(poll) => poll,
+            Err(payload) => Poll::Ready(Err(CoreError::new(
+                ErrorCode::ActionPanicked,
+                panicked(action.name, payload.as_ref()),
+            ))),
+        },
+    )
+    .await
+}
+
+/// The window's path to the actions.
 pub struct Dispatcher {
     actions: &'static [ActionSpec],
     ctx: Ctx,
@@ -1255,25 +1698,9 @@ impl Dispatcher {
         })
     }
 
-    /// Runs the action called `name` on `input`.
+    /// Runs the action called `name` on `input`, as the user.
     pub async fn dispatch(&self, name: &str, input: Value) -> Result<Value, CoreError> {
-        let action = self
-            .actions
-            .iter()
-            .find(|action| action.name == name)
-            .ok_or_else(|| CoreError::new(ErrorCode::UnknownAction, name))?;
-        let ctx = self.ctx.clone();
-        let mut call = pin!(async move { (action.call)(ctx, input).await });
-        poll_fn(
-            |cx| match panic::catch_unwind(AssertUnwindSafe(|| call.as_mut().poll(cx))) {
-                Ok(poll) => poll,
-                Err(payload) => Poll::Ready(Err(CoreError::new(
-                    ErrorCode::ActionPanicked,
-                    panicked(action.name, payload.as_ref()),
-                ))),
-            },
-        )
-        .await
+        call(self.actions, self.ctx.clone(), name, input).await
     }
 
     /// A receiver of every event the core sends from now on.

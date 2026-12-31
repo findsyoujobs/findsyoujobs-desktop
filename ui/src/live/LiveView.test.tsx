@@ -299,6 +299,7 @@ test("while the form waits for a mailed code, the view says so and takes the cod
   expect(await screen.findByText("Waiting for a code")).toBeTruthy();
   expect(await violations()).toEqual([]);
   await user.type(screen.getByRole("textbox", { name: "Type the code from Tideline" }), "hQ7rTz2M");
+  core.answers.set("apply.get", formOf(id, { going }));
   await user.click(screen.getByRole("button", { name: "Send the code" }));
   expect(sent(core, "apply.code")).toEqual([{ id, code: "hQ7rTz2M" }]);
   await waitFor(() => expect(screen.queryByText("Waiting for a code")).toBeNull());
