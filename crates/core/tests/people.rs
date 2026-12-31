@@ -4,7 +4,11 @@
 //! the tests that send run on macOS and Linux.
 #![cfg_attr(
     windows,
-    expect(dead_code, reason = "only the tests that send use the rest")
+    expect(
+        dead_code,
+        unused_imports,
+        reason = "only the tests that send use the rest"
+    )
 )]
 
 #[path = "common/model.rs"]
