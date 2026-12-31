@@ -852,6 +852,7 @@
       "done": "تم {{done}} من {{all}}",
       "until": "لا يُرسل شيء حتى الخطوة {{number}}.",
       "nothing": "هذه الخطة لا ترسل شيئًا.",
+      "todo": "لم يبدأ",
       "failed": "فشل",
       "stopped": "توقّف",
       "waiting": "في الانتظار"
@@ -877,7 +878,9 @@
     },
     "nudge_reply": "ردّت {{company}} على طلبك.",
     "nudge_fit": "{{job}} تناسبك جدًا. درجتها {{score}}.",
+    "nudge_fit_open": "افتح الوظيفة",
     "nudge_new": "الوظائف الجديدة منذ أمس: {{number}}",
+    "nudge_new_open": "أظهر الوظائف الجديدة",
     "face": {
       "open": "{{chat}}، مفتوحة",
       "working": "{{chat}}، قيد العمل",

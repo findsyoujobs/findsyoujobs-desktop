@@ -836,6 +836,7 @@
       "done": "{{done}} van {{all}} klaar",
       "until": "Tot stap {{number}} wordt er niets verstuurd.",
       "nothing": "Dit plan verstuurt niets.",
+      "todo": "Niet begonnen",
       "failed": "Mislukt",
       "stopped": "Gestopt",
       "waiting": "Wacht"
@@ -861,7 +862,9 @@
     },
     "nudge_reply": "{{company}} heeft op je sollicitatie geantwoord.",
     "nudge_fit": "{{job}} past heel goed bij je. De score is {{score}}.",
+    "nudge_fit_open": "De vacature openen",
     "nudge_new": "Nieuwe vacatures sinds gisteren: {{number}}",
+    "nudge_new_open": "De nieuwe vacatures tonen",
     "face": {
       "open": "{{chat}}, geopend",
       "working": "{{chat}}, bezig",

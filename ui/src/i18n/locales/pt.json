@@ -840,6 +840,7 @@
       "done": "{{done}} de {{all}} feitos",
       "until": "Nada é enviado até o passo {{number}}.",
       "nothing": "Este plano não envia nada.",
+      "todo": "Não iniciado",
       "failed": "Falhou",
       "stopped": "Parado",
       "waiting": "Aguardando"
@@ -865,7 +866,9 @@
     },
     "nudge_reply": "{{company}} respondeu à sua candidatura.",
     "nudge_fit": "{{job}} combina muito com você. A pontuação é {{score}}.",
+    "nudge_fit_open": "Abrir a vaga",
     "nudge_new": "Vagas novas desde ontem: {{number}}",
+    "nudge_new_open": "Mostrar as vagas novas",
     "face": {
       "open": "{{chat}}, aberto",
       "working": "{{chat}}, trabalhando",

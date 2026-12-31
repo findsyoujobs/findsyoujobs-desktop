@@ -6984,7 +6984,7 @@
         },
         {
           "const": "stopped",
-          "description": "The turn ended before the tool did.",
+          "description": "The turn ended before the tool did, or the user stopped the work that the tool queued.",
           "type": "string"
         }
       ],

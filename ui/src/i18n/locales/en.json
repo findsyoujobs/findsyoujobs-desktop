@@ -836,6 +836,7 @@
       "done": "{{done}} of {{all}} done",
       "until": "Nothing is sent until step {{number}}.",
       "nothing": "This plan sends nothing.",
+      "todo": "Not started",
       "failed": "Failed",
       "stopped": "Stopped",
       "waiting": "Waiting"
@@ -861,7 +862,9 @@
     },
     "nudge_reply": "{{company}} replied to your application.",
     "nudge_fit": "{{job}} is a great fit. Its score is {{score}}.",
+    "nudge_fit_open": "Open the job",
     "nudge_new": "New jobs since yesterday: {{number}}",
+    "nudge_new_open": "Show the new jobs",
     "face": {
       "open": "{{chat}}, open",
       "working": "{{chat}}, working",
