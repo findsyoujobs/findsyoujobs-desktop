@@ -4,9 +4,10 @@ import type { Chat } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
+import { Icon } from "../icons";
 import type { ModelsState } from "../settings/models";
 import type { Ready } from "../shell";
-import { askedAt, type Block, blocksOf } from "./blocks";
+import { askedAt, type Block, blocksOf, wasStopped } from "./blocks";
 import { ChangeCard } from "./ChangeCard";
 import type { ChatsState, ChatsStore } from "./chats";
 import { Log } from "./Log";
@@ -29,6 +30,15 @@ function Asked({ children }: { children: string }) {
   );
 }
 
+function Stopped({ t }: { t: Translate }) {
+  return (
+    <p className="flex items-center gap-1.5 py-0.5 text-12.5 leading-1.45 font-semibold text-ink3">
+      <Icon name="stop" size={14} />
+      {t("error.turn_stopped")}
+    </p>
+  );
+}
+
 type TurnProps = { shell: Ready; store: ChatsStore; models: ModelsState; chat: Chat };
 
 /** 1 message of the user's, what Casey did for it, what it said and what it changed. */
@@ -42,10 +52,11 @@ function Turn({ shell, store, models, chat: { card, messages }, block: { asked, 
   return (
     <>
       {asked && <Asked>{asked.text}</Asked>}
-      {steps.length > 0 && last && <Log shell={shell} steps={steps} took={last.created_at - from} since={isLive ? (askedAt(messages, turn) ?? from) : undefined} />}
-      {done.map(({ id, plan }) => plan && <PlanCard key={id} shell={shell} models={models} plan={plan} stop={isLive ? () => store.stop(turn) : undefined} />)}
-      {done.map(({ id, role, text, plan, error_code }) => role === "casey" && plan === null && <Said key={id}>{error_code === null ? text : t(`error.${error_code}`)}</Said>)}
+      {steps.length > 0 && last && <Log shell={shell} steps={steps} took={last.created_at - from} since={isLive ? (askedAt(messages, turn) ?? from) : undefined} isStopped={wasStopped(messages, last)} />}
+      {done.map((message) => message.plan && <PlanCard key={message.id} shell={shell} models={models} plan={message.plan} stop={isLive ? () => store.stop(turn) : undefined} isStopped={wasStopped(messages, message)} />)}
+      {done.map(({ id, role, text, plan, error_code }) => role === "casey" && plan === null && error_code !== "turn_stopped" && <Said key={id}>{error_code === null ? text : t(`error.${error_code}`)}</Said>)}
       {done.map(({ id, change, step, created_at }) => change && step && <ChangeCard key={id} shell={shell} tool={step.tool} change={change} at={created_at} undo={() => store.undo(card.id, id)} />)}
+      {done.map(({ id, error_code }) => error_code === "turn_stopped" && <Stopped key={id} t={t} />)}
     </>
   );
 }
@@ -148,7 +159,7 @@ export function Messages({ shell, store, models, opened, failed, view, alert }: 
           ))}
           <Note t={t} chat={chat} />
           {alert}
-          <div key={messages.length} ref={toTheEnd} />
+          <div key={messages.length} ref={toTheEnd} className="-mt-2" />
         </>
       );
     }

@@ -37,5 +37,11 @@
     "typescript-eslint": "8.77.0",
     "vite": "8.4.5",
     "vitest": "5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "@stryker-mutator/core>minimatch": "^11.0.25",
+      "typed-rest-client>qs": "^6.16.1"
+    }
   }
 }

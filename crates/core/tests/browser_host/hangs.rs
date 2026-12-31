@@ -6,6 +6,7 @@ use findsyoujobs_core::clock::{Clock, Deadline};
 use serde_json::json;
 use tokio::select;
 
+use crate::closing::close_without_a_wait;
 use crate::rig::{Outcome, Rig, click, read, refused};
 use crate::waits::{Failure, MINUTE, within};
 
@@ -14,6 +15,16 @@ const HALF_A_SECOND: Deadline = Deadline::lasting(Duration::from_millis(500));
 
 async fn still_works(tab: &Tab) -> Outcome {
     assert_eq!(read(tab, "1 + 1").await?, json!(2));
+    Ok(())
+}
+
+/// Stops the 1 process of `running`. Nothing but SIGKILL ends a process that is stopped.
+fn stop(running: &[String]) -> Outcome {
+    let [process] = running else {
+        return Err(format!("1 process is expected, not {running:?}").into());
+    };
+    let stopped = Command::new("kill").args(["-STOP", process]).status()?;
+    assert!(stopped.success(), "{stopped}");
     Ok(())
 }
 
@@ -110,12 +121,7 @@ async fn a_chrome_that_answers_nothing_is_killed_and_every_tab_of_it_says_so() -
     let rig = Rig::with_clock(clock).await?;
     let tab = rig.at(Jar::Profile, "blur.html").await?;
     let neighbour = rig.at(Jar::Profile, "blur.html").await?;
-    let running = rig.chromes("chrome")?;
-    let [chrome] = running.as_slice() else {
-        return Err(format!("the host runs {running:?}").into());
-    };
-    let stopped = Command::new("kill").args(["-STOP", chrome]).status()?;
-    assert!(stopped.success());
+    stop(&rig.chromes("chrome")?)?;
     let read_one = |page: Page| async move { page.read("1").await };
     let refusals = async {
         let stuck = refused(tab.run(HALF_A_SECOND, read_one)).await?;
@@ -135,4 +141,19 @@ async fn a_chrome_that_answers_nothing_is_killed_and_every_tab_of_it_says_so() -
     let codes = refusals.map(|refusal| refusal.code());
     assert_eq!(codes, ["deadline", "browser_crashed", "browser_crashed"]);
     still_works(&rig.at(Jar::Profile, "blur.html").await?).await
+}
+
+/// Under load, Chrome's network service ran on for minutes after the app killed Chrome.
+#[tokio::test]
+async fn a_chrome_that_the_app_kills_takes_a_helper_that_hangs_with_it() -> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let mut rig = Rig::with_clock(clock).await?;
+    let tab = rig.at(Jar::Profile, "blur.html").await?;
+    stop(&rig.network_services("chrome")?)?;
+    stop(&rig.chromes("chrome")?)?;
+    close_without_a_wait(rig.host()?, &hands).await?;
+    drop(tab);
+    rig.every_chrome_is_gone().await?;
+    assert_eq!(rig.network_services("chrome")?, Vec::<String>::new());
+    Ok(())
 }

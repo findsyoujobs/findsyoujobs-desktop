@@ -17,7 +17,6 @@ use std::ffi::{OsStr, OsString};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::Duration;
 use std::{env, fs, process};
 
 use findsyoujobs_core::browser::installed_at;
@@ -26,7 +25,7 @@ use findsyoujobs_core::dispatch::Dispatcher;
 use findsyoujobs_core::seams::{CHROME, CLOCK};
 use findsyoujobs_store::Store;
 use listed::has_listed;
-use real_window::{Screen, keep_out_of_the_dock, unseen_context};
+use real_window::{HANG, Screen, keep_out_of_the_dock, unseen_context};
 use serde_json::{Value, json};
 use server::{Answer, Request, Server, reply};
 use tauri::async_runtime::{block_on, spawn};
@@ -41,7 +40,6 @@ const TEST: &str = "r9_3_the_app_names_the_main_display_to_the_chrome_that_reads
 const FOLDER: &str = "FINDSYOUJOBS_JOB_BOARD_TEST_FOLDER";
 /// 2026-12-31 at 00:00 UTC, the day of the recordings.
 const RECORDED: &str = "1798675200000";
-const HANGS: Deadline = Deadline::lasting(Duration::from_secs(90));
 const JOB: &str = "/jobs/ai-software-engineer-investment-management-c-net-angular/57716391";
 
 pub fn main() -> Outcome {
@@ -148,7 +146,7 @@ async fn the_app_reads_reed(
         .kill_on_drop(true)
         .spawn()?;
     let ended = Clock::start(0)
-        .within(HANGS, app.wait_with_output())
+        .within(Deadline::lasting(HANG), app.wait_with_output())
         .await??;
 
     assert!(ended.status.success(), "the app ended {}", ended.status);

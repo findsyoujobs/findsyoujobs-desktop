@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ActionName } from "../api/client";
 import type { ChatMessage, ChatStep } from "../api/types";
 import { count, lasted } from "../discover/words";
+import type { Translate } from "../i18n/i18n";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import { Working } from "./Working";
@@ -43,17 +44,30 @@ export function iconOf(tool: string): IconName {
 }
 
 function markOf({ state, tool }: ChatStep): IconName {
-  if (state === "running") return "refresh";
-  return state === "failed" || state === "stopped" ? "alert" : iconOf(tool);
+  switch (state) {
+    case "running":
+      return "refresh";
+    case "failed":
+      return "alert";
+    case "stopped":
+      return "stop";
+    default:
+      return iconOf(tool);
+  }
 }
 
-type LogProps = { shell: Ready; steps: readonly ChatMessage[]; took: number; since: number | undefined };
+function endOf(t: Translate, { state, error_code }: ChatStep): string {
+  if (error_code !== null) return ` · ${t(`error.${error_code}`)}`;
+  return state === "stopped" ? ` · ${t("casey.plan.stopped")}` : "";
+}
 
-/** What Casey did before it answered, 1 line for each tool. It stands open while the turn goes on, and `since` says from when. */
-export function Log({ shell: { t, settings: { language } }, steps, took, since }: LogProps) {
+type LogProps = { shell: Ready; steps: readonly ChatMessage[]; took: number; since: number | undefined; isStopped: boolean };
+
+/** What Casey did before it answered, 1 line for each tool. It stands open while the turn goes on and once the user stopped it, and `since` says from when it goes on. */
+export function Log({ shell: { t, settings: { language } }, steps, took, since, isStopped }: LogProps) {
   const [picked, setOpen] = useState<boolean>();
   const isLive = since !== undefined;
-  const isOpen = picked ?? isLive;
+  const isOpen = picked ?? (isLive || isStopped);
   const actions = t("casey.actions", { count: steps.length, number: count(language, steps.length) });
   return (
     <div className="flex flex-col gap-1">
@@ -70,7 +84,7 @@ export function Log({ shell: { t, settings: { language } }, steps, took, since }
               <span className={`shrink-0 pt-0.5 ${step.state === "running" ? "" : "text-mute"}`}>
                 <Icon name={markOf(step)} size={13} />
               </span>
-              <span dir="auto" className="min-w-0 break-words">{step.error_code === null ? text : `${text} · ${t(`error.${step.error_code}`)}`}</span>
+              <span dir="auto" className="min-w-0 break-words">{text + endOf(t, step)}</span>
             </li>
           ))}
         </ol>
