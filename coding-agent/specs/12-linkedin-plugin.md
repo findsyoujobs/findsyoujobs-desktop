@@ -64,6 +64,20 @@ Design requirements are [design section 19.4][linkedinplugin] (install, protocol
 | <a id="r12-25"></a>R12.25 | A job from a LinkedIn post shows the poster above the Fit card: their name, their role at the employer and since when, and the way the post asks the candidate to apply. Its last autopilot step names that way, such as "Message Kavya S., as the post asks" | Decision, maintainer, 2026-12-20, the screen review, round 5 |
 | <a id="r12-26"></a>R12.26 | A job's Referral step has "Add a referrer": a name, an email or phone, and the box "They said I may use their name". Only a referrer saved with the box ticked lets [R11.38][R11.38] answer Yes with that name | Decision, maintainer, 2026-12-20, the screen review, round 6 |
 
+### 4.1 Rows with no code yet
+
+On 2026-12-31 these rows have no Rust, or only the half named here. Every other row above has code and a test.
+
+| Row | What is missing | What it waits for |
+|---|---|---|
+| [R12.4][R12.4] | Both job searches | The signed-out one is in work. The signed-in one needs a recording of a signed-in results page |
+| [R12.18][R12.18] | The read of the employer's own apply link | A recording of a signed-in job page |
+| [R12.19][R12.19] | Easy Apply | A recording of its steps, up to the review |
+| [R12.20][R12.20] | The model that names a page no rule knows. The rules are built | In work |
+| [R12.21][R12.21] | The notification. The banner is built | The app has no notifications yet |
+| [R12.24][R12.24] | Jobs from posts | A recording of a signed-in search for posts |
+| [R12.25][R12.25] | The poster on a job | [R12.24][R12.24] |
+
 ## 5. Design
 
 ### 5.1 The crate boundary
@@ -95,15 +109,22 @@ Design requirements are [design section 19.4][linkedinplugin] (install, protocol
 
 The crate reads what the pages show, and calls none of LinkedIn's internal API. It is new code. It takes rules and numbers from the old app, and no file is a translation of an upstream file, so no file has an upstream header. Job search, the apply link, Easy Apply and posts have no code yet.
 
-A read that fits no page keeps that page: the text it missed, what the page holds and a picture, in `people-pages/` of the data folder. The newest of each kind stays, and `people.disconnect` deletes them all.
+A page that does not show what the module waits for within 20 s ends the run as `browser_timed_out`, and the run names that wait. A page that shows something else ends it as `site_changed`. A slow page and a changed one can look the same, so the app waits a day after either.
+
+A run that ends in one of these 2 ways keeps the page: the text it missed, what the page holds and a picture, in `people-pages/` of the data folder. The newest of each kind stays, and `people.disconnect` deletes them all.
 
 The `send` module follows the rules the lab's sends taught ([design section 6.4][s6.4], Fact (lab) [[E28]][ev28], [X37][x37]):
 
 - The click alone completes a send. With the driver and Chrome killed 300 ms after the Connect click, the invite still reached the Sent list. So a send stays `sending` until a read of the Sent list settles it.
 - Some members accept an invite only from someone who knows their email. Their form asks for the email and disables "Send without a note", as 1 of 5 members did. `send` reads the form before the send, records the reason, and moves on.
 - The profile is the main route. 0 of 5 members, all 3rd-degree or further, offered Connect on a search card, and 4 of 5 profiles hid Connect in the "..." menu.
-- `send` clicks only an element labelled "Invite NAME to connect", or an item in the menu it just opened, and only an element drawn at its own centre. The profile's side list offers Connect for other members, and a hidden sticky header copies the profile's buttons.
+- `send` clicks only the invite link of the person whose page is open, on the page or in the "..." menu. That link goes to `/preload/custom-invite/` and names the person's own handle in `vanityName`, as in X37, where 10 of 10 invites reached the right person. A name does not decide it, because the profile's side list offers Connect for other members, and one of them can have the same name. `send` also clicks only an element drawn at its own centre, because a hidden sticky header copies the profile's buttons.
+- The form that opens then has to name the person before `send` presses anything in it. 15 of 16 recorded forms name them, and the other one asks for the email, which stops the send too.
+- If the page has a Connect that fits none of these rules, `send` stops as `site_changed` before it counts the invite. A page with no Connect for the person ends as "no invite".
+- The person's own "Message" is a link to `/messaging/compose/` with no `aria-label`, in 4 of 4 recorded sends. The links of the side list are labelled "Message NAME". `send` takes the 1 address that the links with no label share, before it counts the message, and stops as `site_changed` if there is none or more than 1.
 - A message step closes every open chat window before it opens a composer, reads the person's name over the box, and confirms the send by reading the thread. In X37, 3 of 4 asks typed into a second chat box were never sent.
+- A message counts as sent only if it is the last line of the thread, and ours ([R12.10][R12.10]). The app writes to a person once, so a last line of ours with the ask's words is newer than the attempt. If the person has answered by then, the look ends as "not there", the app never sends the ask again, and the reply still counts.
+- After a send that broke past its point of no return, the next one waits 15 minutes, the longest rest of [R12.11][R12.11]. The broken send gave no rest of its own.
 - A LinkedIn name is never split on its first space. X37's runner greeted "G Arun Kumar" as "Hi G,".
 
 ### 5.3 The tables
@@ -165,8 +186,8 @@ If the form wants a detail that the record lacks, such as the referrer's phone n
 | `people.connect`, `people.disconnect` | Free, ReversibleWrite | Opens the sign-in page, or forgets the session with its cookies | Only the user |
 | `people.check` | SiteMeter, Read | Queues `people_check` | Yes |
 | `people.resume` | Free, ReversibleWrite | The candidate's Continue after a check of the site ([R12.7][R12.7]) | Only the user |
-| `people.set` | Free, ReversibleWrite | Changes the choices for the asks that it names, and sets 1 limit by hand ([R12.3][R12.3], [R12.5][R12.5], [R12.22][R12.22]) | Yes, unless the chat is read-only. Only the user turns the asks on or off |
-| `referrals.start` | Application, Irreversible | "Apply with referral" on 1 job. It refuses while no account is connected or asking is off ([R12.17][R12.17]) | On autopilot |
+| `people.set` | Free, ReversibleWrite | Changes the choices for the asks that it names, and sets 1 limit by hand ([R12.3][R12.3], [R12.5][R12.5], [R12.22][R12.22]) | Every choice but 1, unless the chat is read-only. Only the user turns the asks on or off, as they turn the account on or off. Casey sets the plan, the risk, the note, the number of people, the days and a limit, because [R13.2][R13.2] wants no trip to Settings for a number that the candidate asked Casey for |
+| `referrals.start` | Application, Irreversible | "Apply with referral" on 1 job. It refuses while no account is connected or asking is off ([R12.17][R12.17]) | Only while "Submit on autopilot" is on, and in no chat that sends nothing ([R13.6][R13.6]) |
 | `referrals.list` | Free, Read | Each application with its people, their asks and replies, and when it goes out | Yes |
 | `referrals.discover` | SiteMeter, Read | Queues `people_find` for the next page. It asks again which company an employer is when the answer was "None of these" | Yes |
 | `referrals.resolve_company` | Free, ReversibleWrite | The candidate's answer to that question ([R12.13][R12.13]) | Yes |
@@ -203,8 +224,11 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | Charge and refund: a send that lands and then times out keeps its charge; a limit dialog refunds | Rust integration on fixture pages | [R12.6][R12.6] |
 | The pauses with a fake clock: a 999 pauses 1 hour and a repeat 2; a limit dialog with no stated time pauses 7 days; a restriction repeated at day 10 pauses 14 days; a checkpoint ends on a working session check and Continue on the prompt, and Not now keeps it paused; a permanent restriction never lifts | Rust unit | [R12.7][R12.7] |
 | Status mapping per [R12.8][R12.8], from recorded responses | Rust unit | [R12.8][R12.8] |
-| A search of 1 company: each act is 1 message, and the pauses are acts of their own | Rust integration | [R12.9][R12.9] |
-| Settle for invites and DMs on fixture LinkedIn pages: each outcome, and a retry of an unconfirmed send that reads first | Rust integration | [R12.10][R12.10] |
+| A search of 1 company: each act is 1 message, and the pauses are acts of their own. A text goes out as 1 act with its whole plan, and the app types it past the limit of a short act | Rust integration, the typing in a real Chrome on a recorded form | [R12.9][R12.9] |
+| An invite with a Connect that the app does not know, with a form that names somebody else, and a message on a page with no Message of the person's own: each stops as `site_changed`, and nothing goes out | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
+| A wait that runs out names itself and keeps the page | Rust integration, in a real Chrome | [R12.20][R12.20] |
+| Casey sets every choice of `people.set` but the switch, and starts a referral only while "Submit on autopilot" is on | Rust integration | [R13.2][R13.2], [R13.6][R13.6] |
+| Settle for invites and DMs: each outcome, a last line that is theirs, and a retry of an unconfirmed send that reads first | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
 | The note rule: with notes left, the invite carries the ask; with the month's 3 spent, the invite goes bare and the ask waits as a message for the accept; the candidate's own choice of a bare invite does the same | Rust integration | [R12.22][R12.22] |
 | Gap draws: 10,000 samples have the floor, the cap and a shape under 1 | Rust unit | [R12.11][R12.11] |
 | Typing plans: a 262-character DM plans about 45 s and a 524-character one about 84 s; consecutive key gaps are never constant | Rust unit | [R12.12][R12.12], [R12.9][R12.9] |
@@ -218,6 +242,8 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | The setup's step for the site: what the app does there, the risk, a sign-in, a skip, and an account that did not load. An app built without the module ends its setup at the mailbox, and 2 presses of the last step start 1 scan | UI, vitest, and Rust integration | [R12.3][R12.3], [R4.29][R4.29] |
 | The Referrals section of Settings with each state; the Referrals screen with each outcome of an ask; the banner. English, Arabic, axe | UI, vitest | [`ui.md`][ui] |
 | Live, on the maintainer's logged-in account, per old app D99: find people at 1 company; 1 DM over 500 characters and 1 invite to the maintainer's test profile; a forced kill mid-DM settles by reading; a logged-out job search page | live, the maintainer | [design section 19][brief] done bar |
+
+`page.js` has no test on a signed-in page yet, because nobody recorded one. The lab kept lists of the controls and the texts it read ([X37][x37]), and the readers follow those lists. A recorded profile with its menu open and a side list of other members, the Sent list, the inbox and 1 thread close that gap.
 
 ## 7. Tasks
 
@@ -301,4 +327,8 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [ui-411]: ui.md#411-settings
 [R12.26]: 12-linkedin-plugin.md#r12-26
 [R12.24]: 12-linkedin-plugin.md#r12-24
+[R12.4]: 12-linkedin-plugin.md#r12-4
+[R12.25]: 12-linkedin-plugin.md#r12-25
+[R13.2]: 13-chat-agent.md#r13-2
+[R13.6]: 13-chat-agent.md#r13-6
 [R4.29]: 04-onboarding.md#r4-29
