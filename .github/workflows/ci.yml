@@ -63,10 +63,10 @@ jobs:
       - uses: ./.github/actions/debian-packages
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
       - name: cargo clippy
-        if: steps.scope.outputs.rust == 'true'
+        if: runner.os == 'macOS' && steps.scope.outputs.rust == 'true'
         run: cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings
       - name: cargo clippy on the app as it ships, so a type that forgets its cfg_attr fails
-        if: steps.scope.outputs.rust == 'true'
+        if: runner.os == 'macOS' && steps.scope.outputs.rust == 'true'
         run: cargo clippy -p findsyoujobs -- -D warnings
       - uses: taiki-e/install-action@v2
         if: steps.scope.outputs.rust == 'true'
@@ -89,6 +89,43 @@ jobs:
           cargo install --locked --force cargo-mutants --version "$MUTANTS_VERSION"
           cargo mutants --in-diff "$RUNNER_TEMP/rust.diff" --in-place --output "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/cargo-mutants.log"
           python3 .github/scripts/mutation_check.py cargo "$RUNNER_TEMP" "$RUNNER_TEMP/cargo-mutants.log" "$BASE"
+
+  clippy:
+    name: Clippy (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            runner: ${{ vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"' }}
+          - os: windows-latest
+            runner: ${{ vars.RUNNER_WINDOWS_LATEST || '"windows-latest"' }}
+    runs-on: ${{ fromJSON(matrix.runner) }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The jobs this change can affect
+        id: scope
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          python3 .github/scripts/scope.py "$BASE" >> "$GITHUB_OUTPUT"
+      - name: The Rust toolchain that rust-toolchain.toml pins
+        if: steps.scope.outputs.rust == 'true'
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        if: steps.scope.outputs.rust == 'true'
+        with:
+          cache-bin: false
+          shared-key: rust
+          save-if: false
+      - uses: ./.github/actions/debian-packages
+        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
+      - name: cargo clippy
+        if: steps.scope.outputs.rust == 'true'
+        run: cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings
+      - name: cargo clippy on the app as it ships, so a type that forgets its cfg_attr fails
+        if: steps.scope.outputs.rust == 'true'
+        run: cargo clippy -p findsyoujobs -- -D warnings
 
   reach:
     name: Each assertion in a changed Rust test runs
