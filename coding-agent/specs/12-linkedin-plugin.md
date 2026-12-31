@@ -42,11 +42,11 @@ Design requirements are [design section 19.4][linkedinplugin] (install, protocol
 | <a id="r12-3"></a>R12.3 | Code that uses the candidate's account runs only after the candidate turns LinkedIn on. The signed-out job search uses no account, so it follows the candidate's country like every other job board ([spec 05 section 5.7][s05-5.7]). Turning LinkedIn on shows the risk notice (what each autopilot risks, on the user's own account, never a claim of safety or undetectability). No typed acknowledgement: the maintainer called it not necessary on 2026-11-26 | Requirement, [design section 19][brief]; old app linkedin-addon Claim 8, D37; manager, 2026-12-31, for the signed-out search |
 | <a id="r12-4"></a>R12.4 | Unbuilt ([section 4.1][s4.1]). Job search runs logged out by default, 10 results a page (136 of 136 search pages in [X27][x27]), a snapshot and a cursor for "Next page" (12 hours), metered at 7 pages an hour ([R12.5][R12.5]). The logged-in search is a separate opt-in that shows its own risk line | Requirement, linkedin-addon section 6.8, Finding 1 |
 | <a id="r12-5"></a>R12.5 | Caps resolve from 3 stored choices: membership (free, premium, Sales Navigator, Recruiter Lite), risk percent (10 to 100, default 100: LinkedIn's own estimated limit, so the app never throttles below it; maintainer 2026-10-18) and per-meter overrides. At free and 100%: invites 13 a day and 50 a week; DMs 17 a day and 83 a week; notes 3 per 31 days, 200 characters each (free only. LinkedIn help article 46662, read 2026-10-24, says 3 a month. The old app had 5); profile views 42 a day; searches 250 per 31 days; job-search pages 7 an hour; Easy Apply 30 a day. All windows roll on each action's own timestamp | Requirement, linkedin-addon section 6.2, 6.3 |
-| <a id="r12-6"></a>R12.6 | Each send is charged before the browser acts and refunded only on proof it didn't land (LinkedIn's limit dialog, or a verify read showing nothing) | Requirement, [design section 19.4][linkedinplugin] rule 4 |
+| <a id="r12-6"></a>R12.6 | Each send is charged right before the click that sends it and refunded only on proof it didn't land (LinkedIn's limit dialog, or a verify read showing nothing) | Requirement, [design section 19.4][linkedinplugin] rule 4 |
 | <a id="r12-7"></a>R12.7 | Each LinkedIn signal pauses work by the rule of [design section 7.8][s7.8] and step 2 [R2.28][R2.28]: a 429 or 999 pauses all LinkedIn work, 1 hour doubled on each repeat up to 24 hours; a limit dialog pauses that kind of send for the time LinkedIn names, else 7 days; an "unusual activity" screen or an invitation restriction pauses every operation on the account for the time LinkedIn names, else 7 days, doubled on a repeat within 30 days, up to 30 days. A checkpoint stops sends until the session check reads the session as working and the candidate answers 1 prompt, "Continue sending on LinkedIn?", with Continue (maintainer, 2026-11-26). A restriction LinkedIn states as permanent stops that kind of work, and no timer lifts it. After each pause, caps follow step 2 [R2.29][R2.29] and the candidate's risk setting. The 24-hour and 30-day doubling applies in the Safest and Moderate positions only. No pause ends before LinkedIn's own stated time | Requirement, [design section 7.8][s7.8] |
 | <a id="r12-8"></a>R12.8 | A 503 or other transient error retries 3 times (2 s, then 4 s) and never enters backoff; a 401 marks the session expired; a 403 or 404 on a profile skips that person | Requirement, linkedin-addon section 6.6 |
 | <a id="r12-9"></a>R12.9 | Every flow is a sequence of short lane actions; pauses between profiles (6 to 10 s) are crate-side waits, never inside a lane action. Each typing action carries the deadline its typing plan predicts | Requirement, [design section 19.4][linkedinplugin] rules 1, 2 |
-| <a id="r12-10"></a>R12.10 | A connection note's point of no return is the Connect click; its verify read is the profile showing Pending or Connected. A DM's point of no return is the compose box opening; its verify read is the thread's last message being ours and newer than the attempt. Each settles to `sent`, `not_sent` or `unconfirmed` ([design section 19.7, settle by reading][browser-5]), stored on `messages.state` | Requirement, [design section 19.4][linkedinplugin] rule 3 |
+| <a id="r12-10"></a>R12.10 | The point of no return is the click that sends: "Send without a note" or "Send" in the form of an invite, and "Send" in the chat of a DM. The write that marks the ask as going out is the last thing before that click, and only the click follows it. An invite's verify read is LinkedIn's Sent list. A DM's verify read is the thread's last message being ours and newer than the attempt. Each settles to `sent`, `not_sent` or `unconfirmed` ([design section 19.7, settle by reading][browser-5]), stored on `messages.state` | Requirement, [design section 19.4][linkedinplugin] rule 3 |
 | <a id="r12-11"></a>R12.11 | Gaps between sends follow a Weibull draw (shape under 1) with a 30 s floor and a 900 s cap | Requirement, linkedin-addon section 6.4 fix 1 |
 | <a id="r12-12"></a>R12.12 | Typing, mouse moves and scrolling follow the carried human-input models: no fixed cadence, real wheel events, 1 kept browser per account | Requirement, linkedin-addon section 3.1 |
 | <a id="r12-13"></a>R12.13 | Company resolution keys an employer by its own job board, else by its name, and asks the user once when LinkedIn lists more than 1 company that it can be. The only company with the name needs no question. The answer holds for every later job at that employer | Requirement, old app `company_resolutions`, `company_anchor.py`. The key is a Decision taken by the agent, 2026-12-31: the old app used the domain of the job's link first, and employers share those. All 155 jobs on Lyft's Greenhouse board link to `app.careerpuck.com`, so that key would give 1 employer's answer to another |
@@ -70,13 +70,13 @@ On 2026-12-31 these rows are unbuilt, or the half named here is. An unbuilt row 
 
 | Row | What is unbuilt | Why no test can exist yet |
 |---|---|---|
-| [R12.4][R12.4] | Both job searches | The signed-out one waits for recordings of 2 of its pages: 1 job, and a search with no result. The signed-in one needs a recording of a signed-in results page |
-| [R12.18][R12.18] | The read of the employer's own apply link | A recording of a signed-in job page |
-| [R12.19][R12.19] | Easy Apply | A recording of its steps, up to the review |
-| [R12.20][R12.20] | The model that names a page no rule knows. The rules are built | In work |
-| [R12.21][R12.21] | The notification. The banner is built | The app has no notifications yet |
-| [R12.24][R12.24] | Jobs from posts | A recording of a signed-in search for posts |
-| [R12.25][R12.25] | The poster on a job | [R12.24][R12.24] |
+| [R12.4][R12.4] | Both job searches | A test reads recorded pages, and 2 of the signed-out ones are not recorded: 1 job, and a search with no result. The signed-in one needs a recording of a signed-in results page |
+| [R12.18][R12.18] | The read of the employer's own apply link | It needs a recording of a signed-in job page |
+| [R12.19][R12.19] | Easy Apply | It needs a recording of its steps, up to the review |
+| [R12.20][R12.20] | The model that names a page no rule knows. The rules are built | No code asks the model yet, so a test has nothing to run |
+| [R12.21][R12.21] | The notification. The banner is built | The app has no code that sends a notification, so a test has nothing to run |
+| [R12.24][R12.24] | Jobs from posts | It needs a recording of a signed-in search for posts |
+| [R12.25][R12.25] | The poster on a job | The poster comes from the posts of [R12.24][R12.24] |
 
 ## 5. Design
 
@@ -85,8 +85,8 @@ On 2026-12-31 these rows are unbuilt, or the half named here is. An unbuilt row 
 - `crates/people` holds the messages between the app and the module of a people site, as plain data ([`message.rs`][people-messages]). The core has it in every build.
 - `crates/linkedin` is in a build only with the feature `linkedin`, which is on by default. Without it, the app has no module, and `people.get` names no site.
 - 1 request runs over 1 pair of channels. The module sends `Progress`, `Browser`, `Result` or `Error`. The app sends how the last act went, or `Cancel`. A panic in the module ends its operation, and nothing else.
-- A `Browser` message names 1 act: open an address, read, wait, click, type, turn the wheel, let time pass, `Commit` or `Spend`. The app runs it in a tab of the candidate's own profile. The module has no other way to the network, the disk or a clock.
-- `Commit` is the point of no return. In 1 write the app counts the send and marks the ask as going out. It refuses when a limit is spent, so the module can't send what the app did not count.
+- A `Browser` message names 1 act: open an address, read, wait, click, `Send`, type, turn the wheel, let time pass or `Spend`. The app runs it in a tab of the candidate's own profile. The module has no other way to the network, the disk or a clock.
+- `Send` is the click that sends an ask, and the point of no return. The app finds the button and moves the mouse onto it. Then 1 write reads the switch for asking, counts the send and marks the ask as going out. The press follows that write with nothing between them. The app presses nothing when the switch is off or a limit is spent, so the module can't send what the app did not count.
 - The core is the only database writer. A `Result` carries records, and the core writes them.
 - Outside the crate, the site has no name. The core and the UI take its name, its address and the path of its list of sent invites from the module.
 
@@ -115,7 +115,8 @@ A run that ends in one of these 2 ways keeps the page: the text it missed, what 
 
 The `send` module follows the rules the lab's sends taught ([design section 6.4][s6.4], Fact (lab) [[E28]][ev28], [X37][x37]):
 
-- The click alone completes a send. With the driver and Chrome killed 300 ms after the Connect click, the invite still reached the Sent list. So a send stays `sending` until a read of the Sent list settles it.
+- The click alone completes a send. With the driver and Chrome killed 300 ms after the click on "Send without a note", the invite still reached the Sent list. So a send stays `sending` until a read of the Sent list settles it.
+- The Connect click sends nothing. It opened a form in each of the 16 invites that the lab recorded. If no form comes, `send` reads the Sent list. With no trace of the invite there, the app tries the ask again after a day.
 - Some members accept an invite only from someone who knows their email. Their form asks for the email and disables "Send without a note", as 1 of 5 members did. `send` reads the form before the send, records the reason, and moves on.
 - The profile is the main route. 0 of 5 members, all 3rd-degree or further, offered Connect on a search card, and 4 of 5 profiles hid Connect in the "..." menu.
 - `send` clicks only the invite link of the person whose page is open, on the page or in the "..." menu. That link goes to `/preload/custom-invite/` and names the person's own handle in `vanityName`, as in X37, where 10 of 10 invites reached the right person. A name does not decide it, because the profile's side list offers Connect for other members, and one of them can have the same name. `send` also clicks only an element drawn at its own centre, because a hidden sticky header copies the profile's buttons.
@@ -123,6 +124,7 @@ The `send` module follows the rules the lab's sends taught ([design section 6.4]
 - If the page has a Connect that fits none of these rules, `send` stops as `site_changed` before it counts the invite. A page with no Connect for the person ends as "no invite".
 - The person's own "Message" is a link to `/messaging/compose/` with no `aria-label`, in 4 of 4 recorded sends. The links of the side list are labelled "Message NAME". `send` takes the 1 address that the links with no label share, before it counts the message, and stops as `site_changed` if there is none or more than 1.
 - A message step closes every open chat window before it opens a composer, reads the person's name over the box, and confirms the send by reading the thread. In X37, 3 of 4 asks typed into a second chat box were never sent.
+- A chat that holds a draft of the candidate stays as it is, and the ask waits a day. The start of the ask's own text is no draft. The app left it there when it stopped between the typing and the click.
 - A message counts as sent only if it is the last line of the thread, and ours ([R12.10][R12.10]). The app writes to a person once, so a last line of ours with the ask's words is newer than the attempt. If the person has answered by then, the look ends as "not there", the app never sends the ask again, and the reply still counts.
 - After a send that broke past its point of no return, the next one waits 15 minutes, the longest rest of [R12.11][R12.11]. The broken send gave no rest of its own.
 - A LinkedIn name is never split on its first space. X37's runner greeted "G Arun Kumar" as "Hi G,".
@@ -178,7 +180,7 @@ The effective limits are computed by the crate from the candidate's choices on e
 
 The model can answer 3 times. After the third refused answer the run fails with `gate_failed`, and no ask of that application goes out. The rest of an ask has no model behind it. The sentences are the fixed ones of [`words.rs`][people-words], the role and the company are the job's own, and the first name is from the person's card in the search. The app types a line break as a space, because a site can send a message at a line break.
 
-**1 switch for both asks.** In v0.1.0 the choice `asks_first` is the autopilot of the invite and of the message ([R12.17][R12.17]). While it is off, no plan starts an ask. The last write before the click reads it again, so an ask whose run already has the page open stays unsent, and its run ends with `people_off`.
+**1 switch for both asks.** In v0.1.0 the choice `asks_first` is the autopilot of the invite and of the message ([R12.17][R12.17]). While it is off, no plan starts an ask. The write right before the click reads it again ([`site.rs`][people-site]). So an ask stays unsent even when its text stands in the form and the mouse is on the button, and its run ends with `people_off`.
 
 **Who refers the candidate.** A form that asks about a referral gets its answer from the job's own record ([R11.38][R11.38]), in this order:
 
@@ -242,6 +244,8 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | The work, the employer and the line of a pitch are of 1 entry of the resume. "payment ledgers" of Kelpie Pay with the name of Corvid Labs is refused, the model answers again, and after 3 refused answers no ask goes out. Words that stand apart in the entry are refused too | Rust unit, and Rust integration | [R12.22][R12.22] |
 | An ask has no line break, whatever the title or the name holds | Rust integration | [R12.22][R12.22] |
 | With asking off, a queued invite and a queued message both stay unsent for a day. "Apply with referral" is refused to the candidate and to Casey in each kind of chat, and Casey can't turn asking on. Asking turned off while a run has the page open stops the ask before its click, and it goes out after asking is on again | Rust integration | [R12.17][R12.17] |
+| Asking turned off in the last write before the app's own, with the mouse on the button: the page gets no click, and the ask goes out after asking is on again | Rust integration, in a real Chrome on a recorded page | [R12.17][R12.17] |
+| Each flow ends in 1 `Send`, and a refused one is the last act of its run. An invite whose form never came is tried again after a day. A text that the app left in the chat is no draft of the candidate | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
 | A person who accepted no invite in 60 days is archived, and not on day 59 | Rust integration | [R12.15][R12.15] |
 | The note rule: with notes left, the invite carries the ask; with the month's 3 spent, the invite goes bare and the ask waits as a message for the accept; the candidate's own choice of a bare invite does the same. An invite that takes the last note or finds none keeps how many the month had, so a later change of the limit does not change what the screen says of it | Rust integration | [R12.22][R12.22] |
 | Gap draws: 10,000 samples have the floor, the cap and a shape under 1 | Rust unit | [R12.11][R12.11] |
@@ -341,6 +345,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [people-sql]: ../../crates/store/migrations/0044_people.sql
 [people-pitch]: ../../crates/core/src/people/pitch.rs
 [people-plan]: ../../crates/core/src/people/plan.rs
+[people-site]: ../../crates/core/src/people/site.rs
 [people-words]: ../../crates/core/src/people/words.rs
 [s4.1]: 12-linkedin-plugin.md#41-rows-with-no-code-yet
 [ui-47]: ui.md#47-referrals

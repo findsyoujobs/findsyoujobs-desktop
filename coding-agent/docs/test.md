@@ -877,7 +877,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J12.5 | A send that hits the limit dialog | The send is charged, then refunded | [R12.6][sp12-6] |
 | J12.6 | 429, 999, the limit dialog and "unusual activity", in turn | Each pauses every LinkedIn operation and shows when the pause ends, by the pause rules | [R12.7][sp12-7] |
 | J12.7 | 503, 401, 403 and 404 | 3 retries, an expired session, then the person skipped | [R12.8][sp12-8] |
-| J12.8 | Kill the app after the Connect click and after the message send, then relaunch and click nothing | The fake shows 1 invite and 1 message. Both settle by reading, which the relaunched app starts by itself | [R12.10][sp12-10], [R2.41][sp2-41], [I5][t-inv] |
+| J12.8 | Kill the app after the click that sends the invite and after the one that sends the message, then relaunch and click nothing | The fake shows 1 invite and 1 message. Both settle by reading, which the relaunched app starts by itself | [R12.10][sp12-10], [R2.41][sp2-41], [I5][t-inv] |
 | J12.9 | 20 sends | The gaps between them follow R12.11, and typing follows R12.12 | [R12.11][sp12-11], [R12.12][sp12-12] |
 | J12.10 | 2 jobs at an employer whose name 3 companies on LinkedIn have. Answer on 1 of them. Then the same with "None of these" | The app asks once and reuses the answer for the other job. It searches people only at the company picked. With "None of these" it asks nobody, and the application goes out | [R12.13][sp12-13] |
 | J12.11 | Sync with replies from both sides, an unknown degree, and an invite 60 days old | Each contact moves by who wrote last. The old invite is archived | [R12.14][sp12-14], [R12.15][sp12-15] |

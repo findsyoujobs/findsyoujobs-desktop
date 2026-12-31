@@ -529,11 +529,11 @@ The browser host is the part of the core that launches and drives Chrome. Its ru
 
 | Action | Point of no return | Verify read |
 |---|---|---|
-| A message on LinkedIn | The compose box opens, because typing can send | The thread's last message is the app's, sent after the attempt began |
-| An invite | The Connect click | LinkedIn's Sent list, or Pending on the profile ([section 6.5][s6.5]) |
+| A message on LinkedIn | The click on Send. The app types no line break, so its typing sends nothing | The thread's last message is the app's, sent after the attempt began |
+| An invite | The click on "Send" or "Send without a note" in its form | LinkedIn's Sent list, or Pending on the profile ([section 6.5][s6.5]) |
 | An application | The Submit click | The confirmation page, else the employer's status page, else the receipt mail |
 
-After the point of no return, a failure is settled by the verify read, up to 3 times, on a relaunched browser if need be. The old design spaced the reads 5, 15 and 30 s apart. [Section 6.5][s6.5] spaces LinkedIn's Sent-list reads 10 minutes apart, because the list may lag. Each send's charge against its limit is kept or refunded to match the site's answer: charged before the browser acts, refunded only on proof that nothing was sent.
+After the point of no return, a failure is settled by the verify read, up to 3 times, on a relaunched browser if need be. The old design spaced the reads 5, 15 and 30 s apart. [Section 6.5][s6.5] spaces LinkedIn's Sent-list reads 10 minutes apart, because the list may lag. Each send's charge against its limit is kept or refunded to match the site's answer: charged right before the click that sends, refunded only on proof that nothing was sent.
 
 <a id="1975-coded-errors"></a>**Coded errors (Requirement).** Every browser failure leaves the host as 1 of these codes: `deadline`, `browser_crashed`, `browser_missing`, `window_closed`, `dns`, `tls`, `http_status(n)`, `selector_missing`, `account_wall`, `throttled`. The UI shows each in all 13 languages. The old app showed `TargetClosedError: Target page, context or browser has been closed` when the candidate closed the Applier's window.
 
@@ -545,7 +545,7 @@ After the point of no return, a failure is settled by the verify read, up to 3 t
 |---|---|---|
 | F1 | A lane action that never returns | Its deadline kills Chrome, the caller gets `deadline`, and the next action relaunches and runs |
 | F2 | Chrome killed mid-action | Queued actions fail at once with `browser_crashed`, and the next operation relaunches |
-| F3 | Chrome killed after a message's compose box opened, on a fixture inbox | The verify read settles it: sent if the fixture thread has it, not sent otherwise |
+| F3 | Chrome killed after the click that sends a message, on a fixture inbox | The verify read settles it: sent if the fixture thread has it, not sent otherwise |
 | F4 | A 600-character message on the fixture inbox | Sends once and reports sent |
 | F5 | The candidate closes the Applier's window mid-fill | The run lands with `window_closed` |
 | F6 | A DNS failure, a TLS failure, and HTTP 999 on a load | Each maps to its code |

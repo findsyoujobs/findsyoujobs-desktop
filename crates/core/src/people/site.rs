@@ -72,7 +72,7 @@ pub fn built_in() -> Option<Module> {
 
 struct Browser<'r> {
     run: &'r OpCtx,
-    /// The ask that a `commit` of the module sends.
+    /// The ask that the module's [`Act::Send`] sends.
     ask_id: Option<String>,
     budgets: Vec<Budget>,
     tab: Option<(Tab, Option<Watched>)>,
@@ -221,7 +221,7 @@ pub(super) async fn budgets(ctx: &Ctx) -> Result<Vec<Budget>, CoreError> {
 impl Browser<'_> {
     async fn act(&mut self, act: Act) -> Result<Result<Value, Broke>, CoreError> {
         let done = match act {
-            Act::Commit { meters } => return self.commit(meters).await,
+            Act::Send { meters, find, path } => return self.send(meters, find, path).await,
             Act::Spend { meter } => return self.spend(meter).await,
             Act::Rest { ms } => {
                 select! {
@@ -247,44 +247,41 @@ impl Browser<'_> {
         Ok(done.map_err(broke))
     }
 
-    /// The 1 point of no return. The write that counts the ask also says that it goes out, so a crash
-    /// from here on leaves an ask that the app only reads about. The run ends here when the candidate turned
-    /// asking off since it began.
-    async fn commit(&mut self, meters: Vec<Meter>) -> Result<Result<Value, Broke>, CoreError> {
+    /// The 1 point of no return. The write that counts the ask is the last thing before the button goes
+    /// down, and it also says that the ask goes out. So a crash from there on leaves an ask that the app only
+    /// reads about.
+    async fn send(
+        &mut self,
+        meters: Vec<Meter>,
+        find: String,
+        path: Vec<Move>,
+    ) -> Result<Result<Value, Broke>, CoreError> {
         let Some(id) = self.ask_id.clone() else {
             return Ok(Err(refused("this request sends nothing")));
         };
-        let (budgets, now) = (self.budgets.clone(), self.run.core.clock.now());
-        let commit = move |db: &_| {
-            if !store::account(db)?.asks_people() {
-                return Ok(None);
-            }
-            let spends = store::spends(db, now)?;
-            if let Some(out) = limits::first_spent(&meters, &budgets, &spends, now) {
-                return Ok(Some(Err(out.name())));
-            }
-            let names: Vec<_> = meters.iter().map(|meter| meter.name()).collect();
-            if !store::sending(db, &id, &names, now)? {
-                return Ok(Some(Err("the ask went out before, or was stopped")));
-            }
-            if meters.contains(&Meter::Notes)
-                && let Some((most, 1)) = limits::notes_left(&budgets, &spends, now)
-            {
-                store::spent_notes(db, &id, most)?;
-            }
-            Ok(Some(Ok(())))
+        let (run, budgets) = (self.run, self.budgets.clone());
+        let tab = match self.tab().await {
+            Ok(tab) => tab,
+            Err(error) => return Ok(Err(broke(error))),
         };
-        match self.run.core.store.write(commit).await? {
-            None => {
-                let detail = "asking was turned off before the ask went out";
-                Err(CoreError::new(ErrorCode::PeopleOff, detail))
+        let mut marked = None;
+        let may = async {
+            marked = Some(goes_out(&run.core, id, meters, budgets).await);
+            matches!(marked, Some(Ok(Ok(()))))
+        };
+        let (path, limit) = way(path);
+        let click = |page: Page| async move {
+            let node = only(&page, &find).await?;
+            page.click_if(&node, &path, may).await
+        };
+        let clicked = tab.run(limit, click).await;
+        if let Some(marked) = marked {
+            if let Err(broke) = marked? {
+                return Ok(Err(broke));
             }
-            Some(Err(why)) => Ok(Err(refused(why))),
-            Some(Ok(())) => {
-                self.is_committed = true;
-                Ok(Ok(Value::Null))
-            }
+            self.is_committed = true;
         }
+        Ok(clicked.map(|_| Value::Null).map_err(broke))
     }
 
     async fn spend(&self, meter: Meter) -> Result<Result<Value, Broke>, CoreError> {
@@ -367,13 +364,7 @@ impl Browser<'_> {
     }
 
     async fn click(&mut self, find: String, path: Vec<Move>) -> Result<Value, BrowserError> {
-        let steps = path.into_iter().map(|step| PathStep {
-            gap: Duration::from_millis(step.gap_ms),
-            along: step.along,
-            aside: step.aside,
-        });
-        let path = MousePath(steps.collect());
-        let limit = Deadline::PAGE_ACTION.plus(path.duration() * 2);
+        let (path, limit) = way(path);
         let click = |page: Page| async move {
             let node = only(&page, &find).await?;
             page.click(&node, &path).await
@@ -417,6 +408,54 @@ impl Browser<'_> {
         self.tab().await?.run(limit, turn).await?;
         Ok(Value::Null)
     }
+}
+
+/// The mouse's way as the browser takes it, and how long the act may last.
+fn way(path: Vec<Move>) -> (MousePath, Deadline) {
+    let steps = path.into_iter().map(|step| PathStep {
+        gap: Duration::from_millis(step.gap_ms),
+        along: step.along,
+        aside: step.aside,
+    });
+    let path = MousePath(steps.collect());
+    let limit = Deadline::PAGE_ACTION.plus(path.duration() * 2);
+    (path, limit)
+}
+
+/// Counts an ask and marks it as going out, in 1 write. The inner error is a limit that is spent, or an ask
+/// that went out before. The run ends when the candidate turned asking off since it began.
+async fn goes_out(
+    ctx: &Ctx,
+    id: String,
+    meters: Vec<Meter>,
+    budgets: Vec<Budget>,
+) -> Result<Result<(), Broke>, CoreError> {
+    let now = ctx.clock.now();
+    let mark = move |db: &_| {
+        if !store::account(db)?.asks_people() {
+            return Ok(None);
+        }
+        let spends = store::spends(db, now)?;
+        if let Some(out) = limits::first_spent(&meters, &budgets, &spends, now) {
+            return Ok(Some(Err(refused(out.name()))));
+        }
+        let names: Vec<_> = meters.iter().map(|meter| meter.name()).collect();
+        if !store::sending(db, &id, &names, now)? {
+            return Ok(Some(Err(refused(
+                "the ask went out before, or was stopped",
+            ))));
+        }
+        if meters.contains(&Meter::Notes)
+            && let Some((most, 1)) = limits::notes_left(&budgets, &spends, now)
+        {
+            store::spent_notes(db, &id, most)?;
+        }
+        Ok(Some(Ok(())))
+    };
+    ctx.store.write(mark).await?.ok_or_else(|| {
+        let detail = "asking was turned off before the ask went out";
+        CoreError::new(ErrorCode::PeopleOff, detail)
+    })
 }
 
 /// The node that a script of the module finds.

@@ -173,6 +173,33 @@ async fn a_file_is_dropped_on_a_zone_and_a_deaf_zone_is_named() -> Outcome {
 }
 
 #[tokio::test]
+async fn a_click_asks_for_its_yes_with_the_mouse_on_the_node_and_a_no_presses_nothing() -> Outcome {
+    const HEARS: &str = "globalThis.heard = []; for (const name of ['mouseover', 'mousedown'])
+        document.querySelector('#next').addEventListener(name, () => heard.push(name))";
+    let rig = Rig::start().await?;
+    let page = rig.at("next.html").await?;
+    let before = page.mark();
+    reads(&page, HEARS).await?;
+    let next = done(page.find("#next")).await?;
+    let mut heard = Vec::new();
+    let no = async {
+        heard.push(page.read("[...heard]").await);
+        false
+    };
+    let held_back = refused(page.click_if(&next, &path(), no)).await?;
+    assert_eq!(held_back, PageError::HeldBack);
+    let yes = async {
+        heard.push(page.read("[...heard]").await);
+        true
+    };
+    done(page.click_if(&next, &path(), yes)).await?;
+    done(page.loaded_after(before)).await?;
+    let on_the_node = Ok(json!(["mouseover"]));
+    assert_eq!(heard, [on_the_node.clone(), on_the_node]);
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_click_that_sends_a_form_ends_before_the_server_answers() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.at("slow-form.html").await?;

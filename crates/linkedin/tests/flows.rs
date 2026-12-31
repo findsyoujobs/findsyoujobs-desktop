@@ -27,6 +27,8 @@ struct App {
     /// Where an address leads instead.
     leads: HashMap<&'static str, Result<&'static str, Broke>>,
     broken: HashMap<&'static str, Broke>,
+    /// Why the app presses nothing that sends.
+    refuses: Option<Broke>,
     /// What the page shows from the click on this button on.
     after: HashMap<&'static str, Vec<(&'static str, Value)>>,
     /// How many tries fail first.
@@ -51,7 +53,7 @@ fn paced(act: &Act) -> (&'static str, u64) {
         Act::Type { keys, .. } => ("type", keys.iter().map(|key| key.gap_ms).sum()),
         Act::Wheel { turns } => ("wheel", turns.iter().map(|turn| turn.gap_ms).sum()),
         Act::Rest { ms } => ("rest", *ms),
-        Act::Commit { .. } => ("commit", 0),
+        Act::Send { path, .. } => ("send", path.iter().map(|step| step.gap_ms).sum()),
         Act::Spend { .. } => ("spend", 0),
     }
 }
@@ -100,30 +102,17 @@ impl App {
                     detail: name.to_owned(),
                 })
             }
-            Act::Click { find, path } => {
-                assert!(path.len() > 20, "the mouse jumped");
-                let (name, arguments) = called(&find);
-                self.log.push(format!("click {name}({arguments}"));
-                let label = arguments.trim_matches(['"', ')']).to_owned();
-                for key in [name, label.as_str()] {
-                    if let Some(shows) = self.after.remove(key) {
-                        self.shows.extend(shows);
-                    }
+            Act::Click { find, path } => self.press("click", &find, path.len()),
+            Act::Send { meters, find, path } => {
+                if let Some(refusal) = &self.refuses {
+                    return Err(refusal.clone());
                 }
-                self.broken
-                    .get(name)
-                    .map_or(Ok(Value::Null), |broke| Err(broke.clone()))
+                self.press(&format!("send {meters:?} by"), &find, path.len())
             }
             Act::Type { keys, .. } => {
                 let text: String = keys.iter().map(|key| key.character).collect();
                 self.log.push(format!("type {text}"));
                 Ok(Value::Null)
-            }
-            Act::Commit { meters } => {
-                self.log.push(format!("commit {meters:?}"));
-                self.broken
-                    .get("commit")
-                    .map_or(Ok(Value::Null), |broke| Err(broke.clone()))
             }
             Act::Spend { meter } => {
                 self.log.push(format!("spend {meter:?}"));
@@ -131,6 +120,21 @@ impl App {
             }
             Act::Wheel { .. } | Act::Rest { .. } => Ok(Value::Null),
         }
+    }
+
+    fn press(&mut self, how: &str, find: &str, steps: usize) -> Result<Value, Broke> {
+        assert!(steps > 20, "the mouse jumped");
+        let (name, arguments) = called(find);
+        self.log.push(format!("{how} {name}({arguments}"));
+        let label = arguments.trim_matches(['"', ')']).to_owned();
+        for key in [name, label.as_str()] {
+            if let Some(shows) = self.after.remove(key) {
+                self.shows.extend(shows);
+            }
+        }
+        self.broken
+            .get(name)
+            .map_or(Ok(Value::Null), |broke| Err(broke.clone()))
     }
 
     async fn run(&mut self, ask: Ask) -> Result<Result<Found, Fault>, Box<dyn Error>> {
@@ -155,13 +159,6 @@ impl App {
         };
         serving.await?;
         Ok(ended)
-    }
-
-    /// Where an act stands in the log, and the end of the log when it is not there.
-    fn place(&self, start: &str) -> usize {
-        let place = self.log.iter().position(|act| act.starts_with(start));
-        assert!(place.is_some(), "no {start} in {:#?}", self.log);
-        place.unwrap_or(self.log.len())
     }
 
     fn has(&self, start: &str) -> bool {
@@ -213,7 +210,8 @@ fn outcome(ended: Result<Found, Fault>) -> Result<Outcome, String> {
 }
 
 #[tokio::test]
-async fn an_invite_with_a_note_is_counted_before_the_click_and_settled_on_the_sent_list() -> Test {
+async fn an_invite_with_a_note_goes_out_by_its_last_click_and_is_settled_on_the_sent_list() -> Test
+{
     let mut app = App::new(&[
         profile(2, false),
         ("invite", json!([null])),
@@ -223,11 +221,17 @@ async fn an_invite_with_a_note_is_counted_before_the_click_and_settled_on_the_se
         .insert("Send", vec![("invited", json!(["someone", "Rhea-N"]))]);
     let ended = app.run(invite(Some(NOTE))).await?;
     assert_eq!(outcome(ended)?, Outcome::Sent);
-    let commit = app.place("commit [Invites, Notes]");
-    assert!(commit < app.place("click invite("), "{:#?}", app.log);
-    assert!(app.place("click button(\"Add a note\")") < app.place(&format!("type {NOTE}")));
-    assert!(
-        app.place("click button(\"Send\")") < app.place("open /mynetwork/invitation-manager/sent/")
+    let typed = format!("type {NOTE}");
+    assert_eq!(
+        app.log[1..],
+        [
+            "open /in/rhea-n/",
+            "click invite()",
+            "click button(\"Add a note\")",
+            typed.as_str(),
+            "send [Invites, Notes] by button(\"Send\")",
+            "open /mynetwork/invitation-manager/sent/",
+        ]
     );
     Ok(())
 }
@@ -239,8 +243,14 @@ async fn an_invite_that_hides_in_the_menu_goes_out_bare() -> Test {
     app.after
         .insert("Send without a note", vec![("invited", json!(["rhea-n"]))]);
     assert_eq!(outcome(app.run(invite(None)).await?)?, Outcome::Sent);
-    assert!(app.place("click more(") < app.place("commit [Invites]"));
-    assert!(app.place("commit [Invites]") < app.place("click invite("));
+    assert_eq!(
+        app.log[2..5],
+        [
+            "click more()",
+            "click invite()",
+            "send [Invites] by button(\"Send without a note\")",
+        ]
+    );
     Ok(())
 }
 
@@ -256,7 +266,11 @@ async fn a_person_who_can_get_no_invite_costs_none() -> Test {
             outcome(app.run(invite(None)).await?)?,
             Outcome::NotSent { why }
         );
-        assert!(!app.has("commit"), "{:#?}", app.log);
+        assert!(
+            !app.has("click invite") && !app.has("send"),
+            "{:#?}",
+            app.log
+        );
     }
     Ok(())
 }
@@ -272,9 +286,9 @@ async fn a_connect_that_the_app_does_not_know_and_a_form_for_somebody_else_send_
             "Personalize your invitation to Dev P. by adding a note.",
         ),
     ];
-    for (shows, wanted, counts) in [
-        (&unknown[..], "the person's own Connect", false),
-        (&other[..], "the person's name in the invite form", true),
+    for (shows, wanted) in [
+        (&unknown[..], "the person's own Connect"),
+        (&other[..], "the person's name in the invite form"),
     ] {
         let mut app = App::new(shows);
         let wanted = wanted.to_owned();
@@ -282,8 +296,11 @@ async fn a_connect_that_the_app_does_not_know_and_a_form_for_somebody_else_send_
             app.run(invite(Some(NOTE))).await?,
             Err(Fault::PageChanged { wanted })
         );
-        assert_eq!(app.has("commit"), counts, "{:#?}", app.log);
-        assert!(!app.has("click button"), "{:#?}", app.log);
+        assert!(
+            !app.has("click button") && !app.has("send"),
+            "{:#?}",
+            app.log
+        );
     }
     Ok(())
 }
@@ -297,6 +314,7 @@ async fn an_invite_with_no_form_after_the_click_is_settled_by_reading() -> Test 
         ("invited", json!(["rhea-n"])),
     ]);
     assert_eq!(outcome(app.run(invite(None)).await?)?, Outcome::Sent);
+    assert!(!app.has("send"), "{:#?}", app.log);
     Ok(())
 }
 
@@ -315,26 +333,42 @@ async fn a_form_that_asks_for_an_email_sends_nothing() -> Test {
         outcome(app.run(invite(Some(NOTE))).await?)?,
         Outcome::NotSent { why }
     );
-    assert!(!app.has("click button"), "{:#?}", app.log);
+    assert!(
+        !app.has("click button") && !app.has("send"),
+        "{:#?}",
+        app.log
+    );
     Ok(())
 }
 
 #[tokio::test]
-async fn an_app_that_allows_no_send_stops_the_module_before_any_button() -> Test {
-    let mut app = App::new(&[
+async fn an_app_that_refuses_the_last_click_ends_the_module_there() -> Test {
+    let shows = [
         profile(2, false),
         ("invite", json!([null])),
         form(false, FORM),
-    ]);
-    let detail = "no invite is left".to_owned();
-    app.broken.insert(
-        "commit",
-        Broke::Refused {
+        ("message", json!([null])),
+        ("box", json!({ "head": "Rhea N.", "text": "" })),
+    ];
+    let message = Ask::Message {
+        person: rhea(),
+        text: "Hi".to_owned(),
+    };
+    for (ask, degree, last) in [
+        (invite(None), 2, "click invite()"),
+        (invite(Some(NOTE)), 2, &format!("type {NOTE}")),
+        (message, 1, "type Hi"),
+    ] {
+        let mut app = App::new(&shows);
+        app.shows.extend([profile(degree, false)]);
+        let detail = "no invite is left".to_owned();
+        app.refuses = Some(Broke::Refused {
             detail: detail.clone(),
-        },
-    );
-    assert_eq!(app.run(invite(None)).await?, Err(Fault::Refused { detail }));
-    assert!(!app.has("click"), "{:#?}", app.log);
+        });
+        assert_eq!(app.run(ask).await?, Err(Fault::Refused { detail }));
+        assert_eq!(app.log.last().map(String::as_str), Some(last));
+        assert_eq!(app.acts.last().map(|(kind, _)| *kind), Some("send"));
+    }
     Ok(())
 }
 
@@ -357,11 +391,7 @@ async fn an_invite_whose_last_click_broke_is_settled_by_reading() -> Test {
             },
         );
         assert_eq!(outcome(app.run(invite(None)).await?)?, expected);
-        let clicks = app
-            .log
-            .iter()
-            .filter(|act| act.starts_with("click button"))
-            .count();
+        let clicks = app.log.iter().filter(|act| act.starts_with("send")).count();
         assert_eq!(clicks, 1, "{:#?}", app.log);
     }
     Ok(())
@@ -403,9 +433,16 @@ async fn a_message_goes_to_a_connection_once_the_chat_names_them() -> Test {
         text: text.to_owned(),
     };
     assert_eq!(outcome(app.run(ask).await?)?, Outcome::Sent);
-    assert!(app.place("click chats(") < app.place("commit [Messages]"));
-    assert!(app.place("commit [Messages]") < app.place("click message("));
-    assert!(app.place(&format!("type {flat}")) < app.place("click send("));
+    let typed = format!("type {flat}");
+    assert_eq!(
+        app.log[2..],
+        [
+            "click chats()",
+            "click message()",
+            typed.as_str(),
+            "send [Messages] by send()",
+        ]
+    );
     Ok(())
 }
 
@@ -424,7 +461,7 @@ async fn a_message_never_goes_into_a_chat_with_someone_else() -> Test {
         app.run(ask).await?,
         Err(Fault::PageChanged { .. })
     ));
-    assert!(!app.has("type"), "{:#?}", app.log);
+    assert!(!app.has("type") && !app.has("send"), "{:#?}", app.log);
     Ok(())
 }
 
@@ -437,7 +474,7 @@ async fn a_connection_with_no_message_control_of_their_own_costs_no_message() ->
     };
     let wanted = "the person's own Message".to_owned();
     assert_eq!(app.run(ask).await?, Err(Fault::PageChanged { wanted }));
-    assert!(!app.has("commit"), "{:#?}", app.log);
+    assert!(!app.has("click") && !app.has("send"), "{:#?}", app.log);
     Ok(())
 }
 
@@ -475,7 +512,26 @@ async fn a_message_leaves_a_draft_and_a_stranger_alone() -> Test {
             text: "Hi".to_owned(),
         };
         assert_eq!(outcome(app.run(ask).await?)?, Outcome::NotSent { why });
-        assert!(!app.has("type"), "{:#?}", app.log);
+        assert!(!app.has("type") && !app.has("send"), "{:#?}", app.log);
+    }
+    Ok(())
+}
+
+/// The app can stop between the typing and the click, and the site keeps what the box holds.
+#[tokio::test]
+async fn a_message_that_the_app_typed_before_is_no_draft_of_the_candidate() -> Test {
+    for left in ["Hi Rhea, tha", "Hi Rhea,\nthanks for connecting."] {
+        let mut app = App::new(&[
+            profile(1, false),
+            ("message", json!([null])),
+            ("box", json!({ "head": "Rhea N.", "text": left })),
+        ]);
+        let text = "Hi Rhea, thanks for connecting.".to_owned();
+        let typed = format!("type {text}");
+        let person = rhea();
+        let ended = app.run(Ask::Message { person, text }).await?;
+        assert_eq!(outcome(ended)?, Outcome::Unconfirmed, "{left}");
+        assert_eq!(app.log[3..], [typed.as_str(), "send [Messages] by send()"]);
     }
     Ok(())
 }
@@ -514,7 +570,7 @@ async fn a_message_in_doubt_is_looked_up_in_its_thread() -> Test {
             text: "Hi  there".to_owned(),
         };
         assert_eq!(outcome(app.run(ask).await?)?, expected);
-        assert!(!app.has("commit") && !app.has("type"), "{:#?}", app.log);
+        assert!(!app.has("type") && !app.has("send"), "{:#?}", app.log);
     }
     Ok(())
 }

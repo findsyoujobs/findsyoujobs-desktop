@@ -1,16 +1,29 @@
 //! The referrals from the button to the application: a real store on the disk, the real runner and the
-//! real plan. A script stands in for the module that knows the site, so nothing here reaches one.
+//! real plan. A script stands in for the module that knows the site, so nothing here reaches one. An ask
+//! goes out by a click in the real Chrome, on a blank tab. The app has no pipe to Chrome on Windows yet, so
+//! the tests that send run on macOS and Linux.
+#![cfg_attr(
+    windows,
+    expect(dead_code, reason = "only the tests that send use the rest")
+)]
 
 #[path = "common/model.rs"]
 mod model;
+#[path = "../../sources/tests/sources/server.rs"]
+#[expect(
+    dead_code,
+    reason = "the board readers' own tests use the rest of this server"
+)]
+mod server;
 
 use std::collections::VecDeque;
 use std::error::Error;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::Duration;
 
 use findsyoujobs_core::apply::page::OpenPage;
-use findsyoujobs_core::browser::Host;
+use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -19,16 +32,18 @@ use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::FakeLlm;
 use findsyoujobs_people::{
-    Act, Ask, Budget, Card, Company, Fault, Found, FromModule, Line, Meter, ModuleEnd,
+    Act, Ask, Budget, Card, Company, Fault, Found, FromModule, Line, Meter, ModuleEnd, Move,
     Outcome as Ended, Person, Request, Talk, ToModule, Why, Window,
 };
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, ManualJob};
+use findsyoujobs_store::people::{account, set_account};
 use findsyoujobs_store::{Connection, Store};
 use model::{connect_to, streamed};
 use serde_json::{Value, json};
+use server::{Answer, Server, ok, reply};
 use tempfile::TempDir;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, oneshot};
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -53,9 +68,9 @@ const PITCH: &str = r#"{"experience":"billing ledger","employer":"Corvid Labs","
 /// How the site answers 1 request.
 enum Says {
     Now(Result<Found, Fault>),
-    /// It sends something, so the app has to let it first.
-    AfterCommit(&'static [Meter], Result<Found, Fault>),
-    /// The same, and it does not ask before the test says so.
+    /// It does these in the app's browser first, and stops at the first that the app refuses.
+    After(Vec<Act>, Result<Found, Fault>),
+    /// It sends something, and does not before the test says so.
     Held(Arc<Notify>, &'static [Meter]),
     Panics,
 }
@@ -139,20 +154,20 @@ impl Site {
         };
         match says {
             Some(Says::Now(answer)) => tell(&end, answer).await,
-            Some(Says::AfterCommit(meters, answer)) => {
-                let commit = Act::Commit {
-                    meters: meters.to_vec(),
-                };
-                let asked = end.to_app.send(FromModule::Browser(commit)).await;
-                assert!(asked.is_ok(), "the app left");
-                match end.from_app.recv().await {
-                    Some(ToModule::Browser(Ok(_))) => tell(&end, answer).await,
-                    other => {
-                        locked(&self.refused).push(format!("{other:?}"));
-                        let detail = "the app allows no more".to_owned();
-                        tell(&end, Err(Fault::Refused { detail })).await;
+            Some(Says::After(acts, answer)) => {
+                for act in acts {
+                    let asked = end.to_app.send(FromModule::Browser(act)).await;
+                    assert!(asked.is_ok(), "the app left");
+                    match end.from_app.recv().await {
+                        Some(ToModule::Browser(Ok(_))) => {}
+                        other => {
+                            locked(&self.refused).push(format!("{other:?}"));
+                            let detail = "the app allows no more".to_owned();
+                            return tell(&end, Err(Fault::Refused { detail })).await;
+                        }
                     }
                 }
+                tell(&end, answer).await;
             }
             Some(Says::Panics | Says::Held(..)) => assert_eq!(kind, "", "the module breaks"),
             None => {
@@ -257,14 +272,35 @@ fn nobody() -> Says {
     Says::Now(Ok(Found::People { people: Vec::new() }))
 }
 
-fn sent(meters: &'static [Meter]) -> Says {
-    Says::AfterCommit(
-        meters,
-        Ok(Found::Settled {
-            outcome: Ended::Sent,
-            rest_ms: 60_000,
-        }),
-    )
+/// The click that sends an ask, on the 1 node that a script finds.
+fn send(meters: &[Meter], find: &str) -> Act {
+    let step = |along| Move {
+        gap_ms: 5,
+        along,
+        aside: 0.0,
+    };
+    Act::Send {
+        meters: meters.to_vec(),
+        find: find.to_owned(),
+        path: vec![step(0.5), step(1.0)],
+    }
+}
+
+/// The site says this once the ask went out, by a click on a blank tab.
+fn after_a_send(meters: &[Meter], answer: Result<Found, Fault>) -> Says {
+    let blank = "() => [[document.body, null]]";
+    Says::After(vec![send(meters, blank)], answer)
+}
+
+fn it_is_out() -> Result<Found, Fault> {
+    Ok(Found::Settled {
+        outcome: Ended::Sent,
+        rest_ms: 60_000,
+    })
+}
+
+fn sent(meters: &[Meter]) -> Says {
+    after_a_send(meters, it_is_out())
 }
 
 const NOTED: &[Meter] = &[Meter::Invites, Meter::Notes];
@@ -283,14 +319,19 @@ struct App {
 
 impl App {
     async fn new() -> Outcome<Self> {
+        Self::with(Vec::new()).await
+    }
+
+    /// The app with 1 of these Chromes.
+    async fn with(chromes: Vec<PathBuf>) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let site = Site::new();
         let clock = Arc::new(clock);
-        let no_chrome = Host::new(Vec::new(), folder.path(), Arc::clone(&clock));
+        let browser = Host::new(chromes, folder.path(), Arc::clone(&clock));
         let ctx = Ctx {
-            browser: Arc::new(no_chrome),
+            browser: Arc::new(browser),
             secrets: Secrets::in_memory()?,
             people: Some(site.module()),
             ..Ctx::new(folder.path().to_owned(), store, clock)?
@@ -327,6 +368,18 @@ impl App {
         let app = Self::new().await?;
         app.sign_in().await?;
         Ok(app)
+    }
+
+    /// The same, and it can send.
+    async fn in_chrome() -> Outcome<Self> {
+        let app = Self::with(installed_at()).await?;
+        app.sign_in().await?;
+        Ok(app)
+    }
+
+    async fn end(self) -> Outcome {
+        self.ctx.browser.close().await;
+        Ok(())
     }
 
     async fn sign_in(&self) -> Outcome {
@@ -406,19 +459,19 @@ impl App {
         }
     }
 
-    /// Why the search for people failed, once it did.
-    async fn failed_search(&self) -> Outcome<Value> {
-        let is_find = |one: &&Value| one["kind"] == "people_find" && one["state"] == "failed";
+    /// Why the first run of a kind that failed did.
+    async fn failed(&self, kind: &str) -> Outcome<Value> {
+        let is_it = |one: &&Value| one["kind"] == kind && one["state"] == "failed";
         let find = |list: &Value| {
             let all = list["operations"].as_array().into_iter().flatten();
-            all.filter(is_find)
+            all.filter(is_it)
                 .map(|one| one["error_code"].clone())
                 .next()
         };
         let list = self
             .until("operations.list", |list| find(list).is_some())
             .await?;
-        Ok(find(&list).ok_or("no search failed")?)
+        Ok(find(&list).ok_or("no run failed")?)
     }
 
     /// The people of the 1 application, once each named one stands there.
@@ -456,12 +509,22 @@ impl App {
     }
 }
 
+/// Waits until a page asked the server for this address.
+async fn asked_for(server: &Server, path: &str) -> Outcome {
+    let mut seen = server.seen.subscribe();
+    let asks = seen.wait_for(|seen| seen.iter().any(|one| one.path == path));
+    let limit = Deadline::lasting(Duration::from_secs(20));
+    Clock::start(0).within(limit, asks).await??;
+    Ok(())
+}
+
 /// Lets the first ask after a sign-in go.
 const FIRST: Duration = Duration::from_mins(20);
 
+#[cfg(unix)]
 #[tokio::test]
 async fn j12_the_app_finds_people_asks_them_and_applies_when_1_says_yes() -> Outcome {
-    let app = App::connected().await?;
+    let app = App::in_chrome().await?;
     app.site.on("people", two_people());
     app.site.on("invite", sent(NOTED));
     app.site.on("invite", sent(NOTED));
@@ -563,12 +626,13 @@ async fn j12_the_app_finds_people_asks_them_and_applies_when_1_says_yes() -> Out
     assert!(ended_at >= omar["replies"][0]["read_at"].as_i64());
     let sent_url = "https://people.example/sent/";
     assert_eq!(list["account"]["sent_url"], sent_url);
-    Ok(())
+    app.end().await
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn r12_22_with_no_note_left_the_invite_goes_bare_and_the_ask_follows_the_accept() -> Outcome {
-    let app = App::connected().await?;
+    let app = App::in_chrome().await?;
     locked(&app.site.budgets)[1].most = 1;
     app.site.on("people", two_people());
     app.site.on("invite", sent(NOTED));
@@ -608,7 +672,7 @@ async fn r12_22_with_no_note_left_the_invite_goes_bare_and_the_ask_follows_the_a
     let ask = ask.as_str().ok_or("the ask is no text")?;
     assert!(ask.starts_with("Hi Rhea, thanks for connecting. "), "{ask}");
     assert!(ask.contains("Backend Engineer at Lumen Health"), "{ask}");
-    Ok(())
+    app.end().await
 }
 
 /// 2 employers. Only the second one had the payment ledgers.
@@ -755,10 +819,11 @@ async fn r12_17_with_asking_off_no_ask_goes_out_whoever_wants_it() -> Outcome {
 }
 
 /// The run has the page open and is about to press the button.
+#[cfg(unix)]
 #[tokio::test]
 async fn r12_17_asking_turned_off_during_a_run_stops_it_before_the_click() -> Outcome {
     for (kind, degree, meters) in WAYS {
-        let app = App::connected().await?;
+        let app = App::in_chrome().await?;
         let go = Arc::new(Notify::new());
         app.site.on("people", one_person(degree));
         app.site.on(kind, Says::Held(Arc::clone(&go), meters));
@@ -770,16 +835,7 @@ async fn r12_17_asking_turned_off_during_a_run_stops_it_before_the_click() -> Ou
         let asks = |is_on: bool| app.call("people.set", json!({ "asks_first": is_on }));
         asks(false).await?;
         go.notify_one();
-        let ended = |list: &Value| {
-            let all = list["operations"].as_array().into_iter().flatten();
-            let mut all = all.filter(|one| one["kind"] == "people_send");
-            all.find(|one| !one["finished_at"].is_null()).cloned()
-        };
-        let list = app
-            .until("operations.list", |list| ended(list).is_some())
-            .await?;
-        let run = ended(&list).ok_or("no run ended")?;
-        assert_eq!(run["error_code"], "people_off", "{kind}");
+        assert_eq!(app.failed("people_send").await?, "people_off", "{kind}");
         let job = app.stand(&[("Omar S.", "paused")]).await?;
         assert_eq!(app.ask_of(&job, "Omar S.")?["sent_at"], Value::Null);
 
@@ -787,13 +843,109 @@ async fn r12_17_asking_turned_off_during_a_run_stops_it_before_the_click() -> Ou
         asks(true).await?;
         app.stand(&[("Omar S.", &format!("{kind}_sent"))]).await?;
         assert_eq!(app.site.times(kind), 2);
+        app.end().await?;
     }
     Ok(())
 }
 
+/// The server of a recorded page sees each click on its link. The switch goes off in the last write before
+/// the app's own, with the mouse on the link.
+#[cfg(unix)]
+#[tokio::test]
+async fn r12_17_asking_turned_off_with_the_mouse_on_the_button_stops_the_click() -> Outcome {
+    const PAGE: &str = include_str!("../../../fixtures/sources/boards/reed.html");
+    const LINK: &str = "() => [[document.querySelector('a[title=\"London jobs\"]'), null]]";
+    const TELL: &str = "() => {
+        const tell = () => fetch('/the-mouse-is-on-it');
+        document.querySelector('a[title=\"London jobs\"]').addEventListener('mouseover', tell);
+        return [];
+    }";
+    const CLICKED: &str = "/jobs/jobs-in-london?locationName=London";
+
+    let load = Arc::new(Notify::new());
+    let loads = Arc::clone(&load);
+    let server = Server::plain(move |request| {
+        let html = [("content-type", "text/html; charset=utf-8")];
+        match reply(200, &html, PAGE.as_bytes()) {
+            Answer::Whole(page) if request.path == "/" => Answer::After(Arc::clone(&loads), page),
+            _ => ok(""),
+        }
+    });
+    let server = server.await?;
+    let clicks = || {
+        let paths = server.paths().into_iter();
+        paths.filter(|path| path == CLICKED).count()
+    };
+    let app = App::in_chrome().await?;
+    for _ in 0..2 {
+        let url = format!("http://{}/", server.address);
+        let script = TELL.to_owned();
+        let acts = vec![Act::Open { url }, Act::Read { script }, send(NOTED, LINK)];
+        app.site.on("invite", Says::After(acts, it_is_out()));
+    }
+    app.site.on("people", one_person(2));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    asked_for(&server, "/").await?;
+
+    let (begins, begun) = oneshot::channel();
+    let (go_on, wait) = mpsc::channel::<()>();
+    let store = Arc::clone(&app.ctx.store);
+    let turn_off = move |db: &Connection| {
+        let is_heard = begins.send(()).is_ok() && wait.recv().is_ok();
+        assert!(is_heard, "the test ended");
+        let mut account = account(db)?;
+        account.asks_first = false;
+        set_account(db, &account)
+    };
+    let turned_off = tokio::spawn(async move { store.write(turn_off).await });
+    begun.await?;
+    load.notify_one();
+    asked_for(&server, "/the-mouse-is-on-it").await?;
+    go_on.send(())?;
+    turned_off.await??;
+
+    assert_eq!(app.failed("people_send").await?, "people_off");
+    let job = app.stand(&[("Omar S.", "paused")]).await?;
+    assert_eq!(app.ask_of(&job, "Omar S.")?["sent_at"], Value::Null);
+    assert_eq!(clicks(), 0, "the click went out");
+
+    load.notify_one();
+    app.call("people.set", json!({ "asks_first": true }))
+        .await?;
+    app.stand(&[("Omar S.", "invite_sent")]).await?;
+    asked_for(&server, CLICKED).await?;
+    assert_eq!(clicks(), 1);
+    app.end().await
+}
+
+/// The module looked at the site's own list, because the form never came. The app marked nothing.
+#[tokio::test]
+async fn r12_10_an_ask_whose_click_never_came_is_tried_again_after_a_day() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", one_person(2));
+    let outcome = Ended::NotSent { why: Why::NotThere };
+    let rest_ms = 60_000;
+    app.site
+        .on("invite", Says::Now(Ok(Found::Settled { outcome, rest_ms })));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    let next = app.ctx.clock.now() + 86_400_000;
+    app.until("referrals.list", |list| {
+        let ask = app.ask_of(&list["jobs"][0], "Omar S.");
+        ask.is_ok_and(|ask| ask["goes_at"] == next && ask["state"] == "queued")
+    })
+    .await?;
+    assert_eq!(app.site.times("invite"), 1);
+    Ok(())
+}
+
+#[cfg(unix)]
 #[tokio::test]
 async fn r12_15_a_person_who_accepts_no_invite_in_60_days_is_archived() -> Outcome {
-    let app = App::connected().await?;
+    let app = App::in_chrome().await?;
     app.site.on("people", one_person(2));
     app.site.on("invite", sent(NOTED));
     app.start().await?;
@@ -807,20 +959,21 @@ async fn r12_15_a_person_who_accepts_no_invite_in_60_days_is_archived() -> Outco
     app.seam.run(DAY);
     app.until("referrals.list", |list| is_archived(list) == true)
         .await?;
-    Ok(())
+    app.end().await
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn r12_10_an_invite_that_may_have_gone_out_is_looked_for_3_times_and_never_sent_again()
 -> Outcome {
-    let app = App::connected().await?;
+    let app = App::in_chrome().await?;
     app.call("people.set", json!({ "people_per_job": 1 }))
         .await?;
     app.site.on("people", two_people());
     let lost = Fault::Transient {
         detail: "the tab is gone".to_owned(),
     };
-    app.site.on("invite", Says::AfterCommit(NOTED, Err(lost)));
+    app.site.on("invite", after_a_send(NOTED, Err(lost)));
     app.start().await?;
     app.stand(&[("Omar S.", "queued")]).await?;
     app.seam.run(FIRST);
@@ -843,20 +996,20 @@ async fn r12_10_an_invite_that_may_have_gone_out_is_looked_for_3_times_and_never
     })
     .await?;
     assert_eq!(app.site.times("invite"), 1);
-    Ok(())
+    app.end().await
 }
 
 /// The module names no rest when a send breaks, so the account gets the longest one.
+#[cfg(unix)]
 #[tokio::test]
 async fn r12_11_after_a_send_that_broke_past_its_click_the_next_waits_for_the_longest_rest()
 -> Outcome {
-    let app = App::connected().await?;
+    let app = App::in_chrome().await?;
     app.site.on("people", two_people());
     let changed = Fault::PageChanged {
         wanted: "the person's name in the invite form".to_owned(),
     };
-    app.site
-        .on("invite", Says::AfterCommit(NOTED, Err(changed)));
+    app.site.on("invite", after_a_send(NOTED, Err(changed)));
     app.start().await?;
     app.stand(&[("Omar S.", "queued"), ("Rhea Nair", "queued")])
         .await?;
@@ -869,15 +1022,16 @@ async fn r12_11_after_a_send_that_broke_past_its_click_the_next_waits_for_the_lo
     .await?;
     app.stand(&[("Omar S.", "checking")]).await?;
     assert_eq!(app.site.times("invite"), 1);
-    Ok(())
+    app.end().await
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn r12_6_a_limit_gives_the_invite_back_and_stops_invites_for_7_days() -> Outcome {
-    let app = App::connected().await?;
+    let app = App::in_chrome().await?;
     app.site.on("people", two_people());
     let limit = Err(Fault::LimitReached { for_ms: None });
-    app.site.on("invite", Says::AfterCommit(NOTED, limit));
+    app.site.on("invite", after_a_send(NOTED, limit));
     app.start().await?;
     app.stand(&[("Omar S.", "queued")]).await?;
     app.seam.run(FIRST);
@@ -895,7 +1049,7 @@ async fn r12_6_a_limit_gives_the_invite_back_and_stops_invites_for_7_days() -> O
     app.seam.run(DAY);
     app.until("referrals.list", |_| true).await?;
     assert_eq!(app.site.times("invite"), 1);
-    Ok(())
+    app.end().await
 }
 
 #[tokio::test]
@@ -933,7 +1087,7 @@ async fn r12_7_after_a_pause_the_app_reads_the_session_before_it_goes_on() -> Ou
     let app = App::connected().await?;
     app.site.on("people", Says::Now(Err(Fault::Throttled)));
     app.start().await?;
-    assert_eq!(app.failed_search().await?, "people_paused");
+    assert_eq!(app.failed("people_find").await?, "people_paused");
     let account = app.call("people.get", json!({})).await?;
     assert_eq!(account["pause"]["signal"], "throttled");
     let name = "Asha Verma".to_owned();
@@ -950,9 +1104,10 @@ async fn r12_7_after_a_pause_the_app_reads_the_session_before_it_goes_on() -> Ou
     Ok(())
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn asks_wait_while_the_candidate_is_signed_out_and_go_on_20_minutes_after() -> Outcome {
-    let app = App::connected().await?;
+    let app = App::in_chrome().await?;
     app.site.on("people", two_people());
     app.site.on("invite", Says::Now(Err(Fault::SignedOut)));
     app.start().await?;
@@ -972,12 +1127,13 @@ async fn asks_wait_while_the_candidate_is_signed_out_and_go_on_20_minutes_after(
     assert_eq!(app.site.times("invite"), 1);
     app.seam.run(MINUTE);
     app.stand(&[("Omar S.", "invite_sent")]).await?;
-    Ok(())
+    app.end().await
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn r12_7_after_a_checkpoint_asks_go_on_only_when_the_candidate_says_so() -> Outcome {
-    let app = App::connected().await?;
+    let app = App::in_chrome().await?;
     app.site.on("people", two_people());
     app.site.on("invite", Says::Now(Err(Fault::Checkpoint)));
     app.start().await?;
@@ -997,7 +1153,7 @@ async fn r12_7_after_a_checkpoint_asks_go_on_only_when_the_candidate_says_so() -
     app.site.on("invite", sent(NOTED));
     app.call("people.resume", json!({})).await?;
     app.stand(&[("Omar S.", "invite_sent")]).await?;
-    Ok(())
+    app.end().await
 }
 
 #[tokio::test]
@@ -1005,7 +1161,7 @@ async fn a_module_that_breaks_ends_its_operation_and_nothing_else() -> Outcome {
     let app = App::connected().await?;
     app.site.on("people", Says::Panics);
     app.start().await?;
-    assert_eq!(app.failed_search().await?, "run_panicked");
+    assert_eq!(app.failed("people_find").await?, "run_panicked");
     app.site.on("people", two_people());
     app.seam.run(HOUR);
     app.stand(&[("Omar S.", "queued")]).await?;
@@ -1026,7 +1182,7 @@ async fn a_search_that_met_a_changed_page_or_none_at_all_runs_again_after_a_day(
         let app = App::connected().await?;
         app.site.on("people", Says::Now(Err(fault)));
         app.start().await?;
-        assert_eq!(app.failed_search().await?, code);
+        assert_eq!(app.failed("people_find").await?, code);
         app.seam.run(HOUR * 2);
         app.site.on("people", nobody());
         app.start_for("Platform Engineer").await?;
@@ -1063,9 +1219,10 @@ async fn an_app_that_allows_no_send_sends_nothing() -> Outcome {
 }
 
 /// A module that counts more than the app knew of gets a no at the last moment before the click.
+#[cfg(unix)]
 #[tokio::test]
 async fn r12_6_the_app_refuses_a_send_that_passes_a_budget() -> Outcome {
-    let app = App::connected().await?;
+    let app = App::in_chrome().await?;
     locked(&app.site.budgets)[2].most = 0;
     app.site.on("people", two_people());
     let meters = &[Meter::Invites, Meter::Messages];
@@ -1079,7 +1236,7 @@ async fn r12_6_the_app_refuses_a_send_that_passes_a_budget() -> Outcome {
     assert_eq!(app.ask_of(&job, "Omar S.")?["sent_at"], Value::Null);
     let account = app.call("people.get", json!({})).await?;
     assert_eq!(account["meters"][1]["windows"][0]["used"], 0);
-    Ok(())
+    app.end().await
 }
 
 #[tokio::test]
