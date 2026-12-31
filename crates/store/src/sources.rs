@@ -46,7 +46,7 @@ pub struct Source {
 /// Adds a board the candidate follows. A board already there becomes followed and is turned on.
 pub fn follow(db: &Connection, url: &str, source: &str, now: i64) -> Result<(), StoreError> {
     db.execute(FOLLOW, (new_id(), url, source, now))?;
-    Ok(())
+    set_enabled(db, source, true)
 }
 
 /// The boards the scan reads: the followed ones, the oldest first, then the others in the order they ship in.

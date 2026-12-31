@@ -3636,7 +3636,12 @@ export interface FollowedBoard {
  */
 export interface Sources {
   /**
-   * The boards of many companies in the countries of the user's search. A scan searches each one that is on.
+   * How many kinds of company board a scan reads, such as Greenhouse and Lever.
+   */
+  company_systems: number;
+  /**
+   * The boards of many companies in the countries of the user's search, then those for every country. A scan reads
+   * each one that is on.
    */
   job_boards: SearchedBoard[];
   /**
@@ -3656,7 +3661,7 @@ export interface Sources {
   sources: FollowedSource[];
 }
 /**
- * A job board of many companies, which a scan searches for the user's titles and places.
+ * A job board of many companies. A scan searches it for the user's titles and places, or reads its newest jobs.
  */
 export interface SearchedBoard {
   /**
@@ -5762,8 +5767,9 @@ export function readSourceFormat(value: unknown, at: string, fail: Fail): Source
 }
 
 export function readSources(value: unknown, at: string, fail: Fail): Sources {
-  const fields = readFields(value, at, fail, ["job_boards", "last_scan", "missing", "next_scan_at", "scan_every", "sources"]);
+  const fields = readFields(value, at, fail, ["company_systems", "job_boards", "last_scan", "missing", "next_scan_at", "scan_every", "sources"]);
   return {
+    "company_systems": readInteger(fields["company_systems"], child(at, "company_systems"), fail, 0, 4294967295),
     "job_boards": readList(fields["job_boards"], child(at, "job_boards"), fail, (item, at) => readSearchedBoard(item, at, fail)),
     "last_scan": (fields["last_scan"] === null ? null : readLastScan(fields["last_scan"], child(at, "last_scan"), fail)),
     "missing": readList(fields["missing"], child(at, "missing"), fail, (item, at) => readMissingBoards(item, at, fail)),

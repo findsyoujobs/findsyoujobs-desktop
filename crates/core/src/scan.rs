@@ -232,12 +232,12 @@ async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardRepor
     let core = &ctx.core;
     let read = |db: &_| Ok((sources::enabled(db)?, sources::turned_off(db)?));
     let (mut sources, off) = core.store.read(read).await?;
-    let on = boards::serving(core, search).filter(|board| !off.contains(&board.name));
-    sources.extend(on.map(|board| Source {
+    sources.extend(boards::serving(core, search).map(|board| Source {
         url: board.url.clone(),
         source: board.name.clone(),
         company: None,
     }));
+    sources.retain(|board| !off.contains(&board.source));
     let total = sources.len();
     let mut waiting: VecDeque<Turn> = sources
         .into_iter()

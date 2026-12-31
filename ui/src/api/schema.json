@@ -6370,7 +6370,7 @@
       "type": "string"
     },
     "SearchedBoard": {
-      "description": "A job board of many companies, which a scan searches for the user's titles and places.",
+      "description": "A job board of many companies. A scan searches it for the user's titles and places, or reads its newest jobs.",
       "properties": {
         "countries": {
           "description": "The countries it has jobs in, by their ISO 3166-1 alpha-2 codes. Empty when it has jobs in every country.",
@@ -6763,8 +6763,14 @@
     "Sources": {
       "description": "The output of `sources.list`: the job boards the candidate follows, the oldest first, and the boards of many companies.",
       "properties": {
+        "company_systems": {
+          "description": "How many kinds of company board a scan reads, such as Greenhouse and Lever.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "job_boards": {
-          "description": "The boards of many companies in the countries of the user's search. A scan searches each one that is on.",
+          "description": "The boards of many companies in the countries of the user's search, then those for every country. A scan reads\neach one that is on.",
           "items": {
             "$ref": "#/$defs/SearchedBoard"
           },
@@ -6811,6 +6817,7 @@
       "required": [
         "sources",
         "job_boards",
+        "company_systems",
         "missing",
         "last_scan",
         "scan_every",

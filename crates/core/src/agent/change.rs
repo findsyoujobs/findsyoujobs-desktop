@@ -51,7 +51,7 @@ pub(super) fn reads(tool: &str) -> Option<&'static str> {
         | "applications.archive"
         | "applications.remove" => "applications.get",
         "jobs.trash" | "jobs.restore" | "jobs.apply" => "jobs.get",
-        "sources.follow" | "sources.unfollow" => "sources.list",
+        "sources.follow" | "sources.unfollow" | "sources.set_enabled" => "sources.list",
         _ => return None,
     })
 }
@@ -92,14 +92,20 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
             let was_followed = followed.any(|board| board["url"] == *url);
             was(was_followed, "sources.follow", "company", url)
         }
+        "sources.set_enabled" => {
+            let mut boards = before["job_boards"].as_array().into_iter().flatten();
+            let board = boards.find(|board| board["source"] == args["source"]);
+            values(asked, board.unwrap_or(&Value::Null), &args)
+        }
         _ => values(asked, before, returned),
     };
     let about = [before, &before["card"], returned]
         .into_iter()
-        .find(|one| one["company"].is_string())
-        .map_or([url, &returned["url"]], |one| {
-            [&one["title"], &one["company"]]
-        });
+        .find(|one| one["company"].is_string());
+    let about = match about {
+        Some(one) => vec![&one["title"], &one["company"]],
+        None => vec![url, &returned["url"], &args["source"]],
+    };
     let about = about.into_iter().flat_map(words).collect();
     (!undo.is_empty()).then_some(Change {
         about,
@@ -123,7 +129,7 @@ fn values(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec
         return (Vec::new(), Vec::new());
     }
     let mut args = asked.args.clone();
-    args.retain(|name, _| name == "id");
+    args.retain(|name, _| name == "id" || name == "source");
     args.extend(
         changed
             .iter()
