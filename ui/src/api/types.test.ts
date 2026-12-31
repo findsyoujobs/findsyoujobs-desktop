@@ -145,6 +145,13 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "unknown_mail",
     "email_invalid",
     "phone_invalid",
+    "people_off",
+    "people_signed_out",
+    "people_checkpoint",
+    "people_paused",
+    "person_gone",
+    "site_changed",
+    "ask_is_out",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
 });
@@ -266,7 +273,7 @@ test.each([
 });
 
 test.each([
-  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed"'],
+  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "people.changed"'],
   ["id", 1, "a string"],
   ["kind", null, "a string"],
   ["state", "paused", aState],

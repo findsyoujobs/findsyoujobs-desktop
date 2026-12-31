@@ -666,7 +666,8 @@
       "apply": "Preencher candidaturas",
       "chat": "Casey",
       "mail": "Classificar e-mails pouco claros",
-      "mail_check": "Ler sua caixa de e-mail"
+      "mail_check": "Ler sua caixa de e-mail",
+      "referral": "Pedir indicações"
     },
     "provider_of": "{{work}}, provedor",
     "model_of": "{{work}}, modelo",
@@ -835,7 +836,14 @@
     "mail_timeout": "Nenhum e-mail com código ou link chegou a tempo.",
     "mail_unparseable": "A resposta do modelo de IA sobre este e-mail não tinha a forma que o app consegue ler.",
     "mail_moved": "Este e-mail já moveu uma candidatura, então fica com ela.",
-    "unknown_mail": "O app não tem mais este e-mail."
+    "unknown_mail": "O app não tem mais este e-mail.",
+    "people_off": "Nenhuma conta está conectada para indicações, ou os pedidos estão desativados. Mude em Configurações, em Indicações.",
+    "people_signed_out": "O site onde o app pede indicações desconectou você. Entre de novo na tela Indicações.",
+    "people_checkpoint": "O site quer confirmar que é você. Abra a verificação na tela Indicações e faça você mesmo.",
+    "people_paused": "Os pedidos de indicação estão pausados, porque o site mostrou um limite. A tela Indicações diz até quando.",
+    "person_gone": "A página desta pessoa não está mais no site.",
+    "site_changed": "O site mostrou uma página que o app não conhece, então ele parou ali e não enviou mais nada.",
+    "ask_is_out": "Este pedido já foi enviado, então o app não pode pará-lo."
   },
   "tailored": {
     "title": "Currículo adaptado",

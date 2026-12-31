@@ -664,7 +664,8 @@
       "apply": "Bewerbungen ausfüllen",
       "chat": "Casey",
       "mail": "Unklare Mails einordnen",
-      "mail_check": "Dein Postfach lesen"
+      "mail_check": "Dein Postfach lesen",
+      "referral": "Um Empfehlungen bitten"
     },
     "provider_of": "{{work}}, Anbieter",
     "model_of": "{{work}}, Modell",
@@ -833,7 +834,14 @@
     "mail_timeout": "Es kam nicht rechtzeitig eine Mail mit einem Code oder Link.",
     "mail_unparseable": "Die Antwort des KI-Modells zu dieser Mail hatte nicht die Form, die die App lesen kann.",
     "mail_moved": "Diese Mail hat schon eine Bewerbung verschoben und bleibt deshalb bei ihr.",
-    "unknown_mail": "Die App hat diese Mail nicht mehr."
+    "unknown_mail": "Die App hat diese Mail nicht mehr.",
+    "people_off": "Für Empfehlungen ist kein Konto verbunden, oder das Bitten ist aus. Ändere es in den Einstellungen unter Empfehlungen.",
+    "people_signed_out": "Die Seite, auf der die App um Empfehlungen bittet, hat dich abgemeldet. Melde dich unter Empfehlungen wieder an.",
+    "people_checkpoint": "Die Seite will prüfen, dass du es bist. Öffne die Prüfung unter Empfehlungen und mach sie selbst.",
+    "people_paused": "Die Bitten um Empfehlungen pausieren, weil die Seite eine Grenze gezeigt hat. Unter Empfehlungen steht, bis wann.",
+    "person_gone": "Die Seite dieser Person gibt es dort nicht mehr.",
+    "site_changed": "Die Seite hat etwas gezeigt, das die App nicht kennt. Sie hat dort aufgehört und nichts mehr gesendet.",
+    "ask_is_out": "Diese Bitte ist schon raus, die App kann sie nicht mehr stoppen."
   },
   "tailored": {
     "title": "Angepasster Lebenslauf",

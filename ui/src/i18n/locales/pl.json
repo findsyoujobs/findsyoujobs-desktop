@@ -668,7 +668,8 @@
       "apply": "Wypełnianie aplikacji",
       "chat": "Casey",
       "mail": "Rozpoznawanie niejasnych wiadomości",
-      "mail_check": "Czytanie Twojej skrzynki"
+      "mail_check": "Czytanie Twojej skrzynki",
+      "referral": "Prośby o polecenie"
     },
     "provider_of": "{{work}}, dostawca",
     "model_of": "{{work}}, wybór modelu",
@@ -837,7 +838,14 @@
     "mail_timeout": "Wiadomość z kodem lub linkiem nie przyszła na czas.",
     "mail_unparseable": "Odpowiedź modelu AI o tej wiadomości nie miała formy, którą aplikacja potrafi odczytać.",
     "mail_moved": "Ta wiadomość już przeniosła zgłoszenie, więc przy nim zostaje.",
-    "unknown_mail": "Aplikacja nie ma już tej wiadomości."
+    "unknown_mail": "Aplikacja nie ma już tej wiadomości.",
+    "people_off": "Żadne konto nie jest połączone na potrzeby poleceń albo prośby są wyłączone. Zmień to w Ustawieniach, w sekcji Polecenia.",
+    "people_signed_out": "Serwis, w którym aplikacja prosi o polecenia, wylogował Cię. Zaloguj się ponownie na ekranie Polecenia.",
+    "people_checkpoint": "Serwis chce sprawdzić, że to Ty. Otwórz weryfikację na ekranie Polecenia i przejdź ją samodzielnie.",
+    "people_paused": "Prośby o polecenie są wstrzymane, bo serwis pokazał limit. Ekran Polecenia podaje, do kiedy.",
+    "person_gone": "Strony tej osoby nie ma już w serwisie.",
+    "site_changed": "Serwis pokazał stronę, której aplikacja nie zna, więc zatrzymała się tam i nic więcej nie wysłała.",
+    "ask_is_out": "Ta prośba już wyszła, więc aplikacja nie może jej zatrzymać."
   },
   "tailored": {
     "title": "Dopasowane CV",

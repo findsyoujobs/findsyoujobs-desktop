@@ -251,7 +251,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         }
         loaded => loaded?,
     }
-    let live = ctx.live.watch(application.clone(), sheet.tab.page());
+    let live = ctx.live.watch(Some(application.clone()), sheet.tab.page());
     run.progress(0.1, "opening");
     let sheet = Arc::new(to_the_form(sheet, &live).await?);
     me.today = sheet.today().await?;

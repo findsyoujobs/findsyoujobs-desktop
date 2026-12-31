@@ -242,8 +242,8 @@ test("R1.2: an event the core does not declare fails loud as a MalformedAnswer, 
   const heard = vi.fn();
   const stop = await on("operation.changed", heard);
   for (const [payload, field, expected] of [
-    [{ type: "test.happened" }, "type", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed"'],
-    [{ kind: "test.happened" }, "type", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed"'],
+    [{ type: "test.happened" }, "type", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "people.changed"'],
+    [{ kind: "test.happened" }, "type", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "people.changed"'],
     ["test.happened", "", "an object"],
     [null, "", "an object"],
   ]) {

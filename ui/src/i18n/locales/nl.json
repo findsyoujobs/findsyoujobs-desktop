@@ -664,7 +664,8 @@
       "apply": "Sollicitaties invullen",
       "chat": "Casey",
       "mail": "Onduidelijke mail indelen",
-      "mail_check": "Je mailbox lezen"
+      "mail_check": "Je mailbox lezen",
+      "referral": "Om aanbevelingen vragen"
     },
     "provider_of": "{{work}}, aanbieder",
     "model_of": "{{work}}, modelkeuze",
@@ -833,7 +834,14 @@
     "mail_timeout": "Er kwam niet op tijd een mail met een code of link.",
     "mail_unparseable": "Het antwoord van het AI-model over deze mail had niet de vorm die de app kan lezen.",
     "mail_moved": "Deze mail heeft al een sollicitatie verplaatst en blijft daarom daarbij.",
-    "unknown_mail": "De app heeft deze mail niet meer."
+    "unknown_mail": "De app heeft deze mail niet meer.",
+    "people_off": "Er is geen account gekoppeld voor aanbevelingen, of vragen staat uit. Pas dit aan in Instellingen, onder Aanbevelingen.",
+    "people_signed_out": "De site waar de app om aanbevelingen vraagt heeft je uitgelogd. Log opnieuw in op het scherm Aanbevelingen.",
+    "people_checkpoint": "De site wil controleren of jij het bent. Open de controle op het scherm Aanbevelingen en doe die zelf.",
+    "people_paused": "Vragen om aanbevelingen staat op pauze, omdat de site een limiet liet zien. Het scherm Aanbevelingen zegt tot wanneer.",
+    "person_gone": "De pagina van deze persoon staat niet meer op de site.",
+    "site_changed": "De site liet een pagina zien die de app niet kent. De app is daar gestopt en heeft niets meer verstuurd.",
+    "ask_is_out": "Deze vraag is al verstuurd, dus de app kan hem niet meer stoppen."
   },
   "tailored": {
     "title": "Cv op maat",

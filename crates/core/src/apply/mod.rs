@@ -151,6 +151,17 @@ fn one(application_id: &str, job_id: &str) -> (Subject, Value) {
     (subject, json!({ "application_id": application_id }))
 }
 
+/// The operation that fills and sends the form of an application, unless one is on the way or the app
+/// can't fill it.
+pub(crate) fn due(db: &Connection, id: &str) -> Result<Option<(Subject, Value)>, StoreError> {
+    let last = documents::last_run(db, id, KIND)?;
+    if last.as_ref().is_some_and(is_going) || refusal(db, id)?.is_some() {
+        return Ok(None);
+    }
+    let application = applications::get(db, id)?;
+    Ok(application.map(|(application, _)| one(id, &application.job_id)))
+}
+
 /// Queues the filling and the sending of 1 form. While one is on the way, it queues nothing.
 pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, CoreError> {
     let id = input.id.clone();
@@ -158,16 +169,13 @@ pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm,
         return Err(CoreError::new(code, detail));
     }
     let id = input.id.clone();
+    let now = ctx.clock.now();
     let find = move |db: &_| {
-        let last = documents::last_run(db, &id, KIND)?;
-        if last.as_ref().is_some_and(is_going) || refusal(db, &id)?.is_some() {
-            return Ok(Vec::new());
+        let stage = applications::get(db, &id)?.map(|(application, _)| application.stage);
+        if stage == Some(Stage::SeekingReferral) {
+            applications::change_stage(db, &id, Stage::Queued, RequestedBy::User, now)?;
         }
-        let application = applications::get(db, &id)?;
-        Ok(application
-            .map(|(application, _)| one(&id, &application.job_id))
-            .into_iter()
-            .collect())
+        Ok(due(db, &id)?.into_iter().collect())
     };
     ctx.runner
         .submit_batch(KIND, RequestedBy::User, find)

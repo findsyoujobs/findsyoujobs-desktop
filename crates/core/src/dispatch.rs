@@ -35,6 +35,7 @@ use crate::link::ExternalLink;
 use crate::llm;
 use crate::mail;
 use crate::onboarding;
+use crate::people;
 use crate::places;
 use crate::postings;
 use crate::prefs;
@@ -59,7 +60,8 @@ pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 pub enum Cost {
     Free,
     LlmSpend,
-    LinkedInMeter,
+    /// What the candidate's account on the people site may do.
+    SiteMeter,
     Application,
 }
 
@@ -76,6 +78,7 @@ pub enum Reversibility {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AutonomyRule {
     ApplyOnItsOwn,
+    AskOnItsOwn,
 }
 
 /// 1 action: what the UI, Casey and the tests can call through [`Dispatcher::dispatch`].
@@ -300,6 +303,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::start),
     },
     ActionSpec {
+        name: "asks.stop",
+        description: "Stops 1 ask for a referral before it goes out. It refuses one that went out, or may have",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<people::AskInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, people::stop_ask),
+    },
+    ActionSpec {
         name: "browser.hide",
         description: "Ends the pictures of the live page on screen. The run on it goes on",
         cost: Cost::Free,
@@ -346,6 +361,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<browser::BrowserStatus>,
         call: |ctx, input| json_call(ctx, input, browser::status),
+    },
+    ActionSpec {
+        name: "contacts.never_ask",
+        description: "Keeps that the user wants nothing sent to 1 person, and stops the asks that are queued for them",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<people::ContactInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, people::never_ask),
+    },
+    ActionSpec {
+        name: "contacts.sync",
+        description: "Reads who accepted an invite and who replied, in the background",
+        cost: Cost::SiteMeter,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<people::PeopleAccount>,
+        call: |ctx, input| json_call(ctx, input, people::sync),
     },
     ActionSpec {
         name: "countries.list",
@@ -852,6 +891,78 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, runner::retry),
     },
     ActionSpec {
+        name: "people.check",
+        description: "Reads whether the user's session on the people site still works, in the background",
+        cost: Cost::SiteMeter,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<people::PeopleAccount>,
+        call: |ctx, input| json_call(ctx, input, people::check_now),
+    },
+    ActionSpec {
+        name: "people.connect",
+        description: "Opens the people site's own sign-in page in the app's browser, for the user to sign in on. Only the user can finish it",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<people::PeopleAccount>,
+        call: |ctx, input| json_call(ctx, input, people::connect),
+    },
+    ActionSpec {
+        name: "people.disconnect",
+        description: "Forgets the user's session on the people site. The asks that did not go out wait for the next one",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<people::PeopleAccount>,
+        call: |ctx, input| json_call(ctx, input, people::disconnect),
+    },
+    ActionSpec {
+        name: "people.get",
+        description: "The user's account on the people site: whether it works, what stops it, what it used of each limit, and the choices for the asks",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<people::PeopleAccount>,
+        call: |ctx, input| json_call(ctx, input, people::get),
+    },
+    ActionSpec {
+        name: "people.resume",
+        description: "Lets the asks go on after the people site asked who the user is and the session works again",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<people::PeopleAccount>,
+        call: |ctx, input| json_call(ctx, input, people::resume),
+    },
+    ActionSpec {
+        name: "people.set",
+        description: "Replaces the choices for the asks: whether the app asks at all, what an invite says, how many people it asks for a job, how long an application waits, and how the app backs off",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<people::PeopleSettings>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<people::PeopleAccount>,
+        call: |ctx, input| json_call(ctx, input, people::set),
+    },
+    ActionSpec {
         name: "places.suggest",
         description: "Up to 8 places for what the user typed so far: cities, states, countries, areas such as Bay Area, and remote work. Places in the user's country come sooner",
         cost: Cost::Free,
@@ -886,6 +997,42 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<prefs::Prefs>,
         call: |ctx, input| json_call(ctx, input, prefs::save),
+    },
+    ActionSpec {
+        name: "referrals.discover",
+        description: "Looks for 10 more people at the company of 1 application, in the background",
+        cost: Cost::SiteMeter,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, people::discover),
+    },
+    ActionSpec {
+        name: "referrals.list",
+        description: "The people the app found at each company, every ask with its exact words and where it stands, and when each application goes out",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<people::Referrals>,
+        call: |ctx, input| json_call(ctx, input, people::list),
+    },
+    ActionSpec {
+        name: "referrals.start",
+        description: "Starts an application for 1 job that waits for a referral: it queues the resume, asks people at the company, and sends the application after the days the user chose, or sooner when somebody answers",
+        cost: Cost::Application,
+        reversibility: Reversibility::Irreversible,
+        autonomy: Some(AutonomyRule::AskOnItsOwn),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, people::start),
     },
     ActionSpec {
         name: "resume.get",
@@ -1119,6 +1266,8 @@ pub struct Ctx {
     pub live: Arc<Live>,
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
+    /// The module that knows a site of people, when this build has one.
+    pub people: Option<people::Module>,
     /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
     pub downloads: Option<PathBuf>,
 }
@@ -1149,6 +1298,7 @@ impl Ctx {
             browser: Arc::new(browser),
             mail: Arc::default(),
             schedule: Arc::default(),
+            people: people::built_in(),
             downloads: None,
         })
     }

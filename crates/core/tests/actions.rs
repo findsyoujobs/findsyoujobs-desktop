@@ -131,10 +131,23 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::Irreversible,
                 false
             ),
+            (
+                "asks.stop",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("browser.hide", Cost::Free, Reversibility::Read, true),
             ("browser.pages", Cost::Free, Reversibility::Read, true),
             ("browser.show", Cost::Free, Reversibility::Read, true),
             ("browser.status", Cost::Free, Reversibility::Read, true),
+            (
+                "contacts.never_ask",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("contacts.sync", Cost::SiteMeter, Reversibility::Read, true),
             ("countries.list", Cost::Free, Reversibility::Read, true),
             (
                 "documents.export_pdf",
@@ -312,6 +325,32 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            ("people.check", Cost::SiteMeter, Reversibility::Read, true),
+            (
+                "people.connect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "people.disconnect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("people.get", Cost::Free, Reversibility::Read, true),
+            (
+                "people.resume",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "people.set",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("places.suggest", Cost::Free, Reversibility::Read, true),
             ("prefs.get", Cost::Free, Reversibility::Read, true),
             (
@@ -319,6 +358,19 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
+            ),
+            (
+                "referrals.discover",
+                Cost::SiteMeter,
+                Reversibility::Read,
+                true
+            ),
+            ("referrals.list", Cost::Free, Reversibility::Read, true),
+            (
+                "referrals.start",
+                Cost::Application,
+                Reversibility::Irreversible,
+                false
             ),
             ("resume.get", Cost::Free, Reversibility::Read, true),
             ("resume.import", Cost::Free, Reversibility::Read, true),
@@ -560,6 +612,18 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "mail.seen" => json!({ "id": "application-1" }),
             "mail.sign_in" => json!({ "provider": "microsoft", "goodbye": "Go back." }),
             "onboarding.complete" => json!({ "step": "language" }),
+            "asks.stop" | "contacts.never_ask" => json!({ "id": "nobody" }),
+            "people.set" => json!({
+                "asks_first": true,
+                "note_asks": true,
+                "people_per_job": 2,
+                "wait_days": 2,
+                "membership": "free",
+                "risk_pct": 100,
+                "back_off": "safest",
+            }),
+            "referrals.discover" => json!({ "id": "application-1" }),
+            "referrals.start" => json!({ "id": "new-job" }),
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
             "sources.follow" => json!({ "company": "https://jobs.lever.co/acme" }),
@@ -601,6 +665,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         let refused = match action.name {
             "mail.attach" => Some(ErrorCode::UnknownMail),
             "mail.check_now" | "mail.connect" => Some(ErrorCode::MailOff),
+            "asks.stop" => Some(ErrorCode::AskIsOut),
+            "contacts.sync" | "people.check" | "referrals.discover" | "referrals.start" => {
+                Some(ErrorCode::PeopleOff)
+            }
+            "people.disconnect" => Some(ErrorCode::BrowserMissing),
             "mail.folders" => Some(ErrorCode::NoMailbox),
             "mail.sign_in" => Some(ErrorCode::MailUnregistered),
             _ => None,

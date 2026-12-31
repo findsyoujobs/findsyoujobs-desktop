@@ -1,0 +1,837 @@
+//! The referrals from the button to the application: a real store on the disk, the real runner and the
+//! real plan. A script stands in for the module that knows the site, so nothing here reaches one.
+
+#[path = "common/model.rs"]
+mod model;
+
+use std::collections::VecDeque;
+use std::error::Error;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use findsyoujobs_core::clock::{Clock, Deadline, Seam};
+use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
+use findsyoujobs_core::error::{CoreError, ErrorCode};
+use findsyoujobs_core::people::{self, Module};
+use findsyoujobs_core::runner::dispatch_loop;
+use findsyoujobs_core::secrets::Secrets;
+use findsyoujobs_fake_llm::FakeLlm;
+use findsyoujobs_people::{
+    Act, Ask, Budget, Card, Fault, Found, FromModule, Line, Meter, ModuleEnd, Outcome as Ended,
+    Person, Request, Talk, ToModule, Why, Window,
+};
+use findsyoujobs_store::Store;
+use findsyoujobs_store::jobs::{self, ManualJob};
+use model::{connect_to, streamed};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+type Outcome<T = ()> = Result<T, Box<dyn Error>>;
+
+const NOW: i64 = 1_798_102_800_000;
+const MINUTE: Duration = Duration::from_mins(1);
+const HOUR: Duration = Duration::from_hours(1);
+const DAY: Duration = Duration::from_hours(24);
+const RESUME: &str = "\
+# Asha Verma
+
+asha@example.com
+
+## Experience
+
+**Senior engineer, Corvid Labs, Mar 2021 - Present**
+
+- Rewrote the billing ledger that carries 2 million transactions a day
+";
+const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
+const PITCH: &str = r#"{"experience":"billing ledger","employer":"Corvid Labs","line":1}"#;
+
+/// How the site answers 1 request.
+enum Says {
+    Now(Result<Found, Fault>),
+    /// It sends something, so the app has to let it first.
+    AfterCommit(&'static [Meter], Result<Found, Fault>),
+    Panics,
+}
+
+type Script = Arc<Mutex<VecDeque<(&'static str, Says)>>>;
+
+/// A site that answers by a script. `asked` holds each request it got, by its kind and person.
+#[derive(Clone, Default)]
+struct Site {
+    script: Script,
+    asked: Arc<Mutex<Vec<String>>>,
+    refused: Arc<Mutex<Vec<String>>>,
+    budgets: Arc<Mutex<Vec<Budget>>>,
+}
+
+fn locked<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
+    of.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn budget(meter: Meter, window: Window, most: u32) -> Budget {
+    Budget {
+        meter,
+        window,
+        most,
+    }
+}
+
+impl Site {
+    fn new() -> Self {
+        let site = Self::default();
+        *locked(&site.budgets) = vec![
+            budget(Meter::Invites, Window::Day, 13),
+            budget(Meter::Notes, Window::Month, 3),
+            budget(Meter::Messages, Window::Day, 17),
+            budget(Meter::Searches, Window::Month, 250),
+        ];
+        site
+    }
+
+    /// Adds an answer to the next request of a kind.
+    fn on(&self, kind: &'static str, says: Says) {
+        locked(&self.script).push_back((kind, says));
+    }
+
+    fn module(&self) -> Module {
+        let site = self.clone();
+        Module {
+            name: "Peoplesite",
+            origin: "https://people.example".to_owned(),
+            serve: Arc::new(move |request, end| Box::pin(site.clone().serve(request, end))),
+        }
+    }
+
+    async fn serve(self, request: Request, mut end: ModuleEnd) {
+        let kind = kind(&request.ask);
+        if let Ask::Budgets { .. } = request.ask {
+            let budgets = locked(&self.budgets).clone();
+            tell(&end, Ok(Found::Budgets { budgets })).await;
+            return;
+        }
+        locked(&self.asked).push(named(&request.ask));
+        let says = {
+            let mut script = locked(&self.script);
+            let next = script.iter().position(|(of, _)| *of == kind);
+            next.and_then(|at| script.remove(at)).map(|(_, says)| says)
+        };
+        match says {
+            Some(Says::Now(answer)) => tell(&end, answer).await,
+            Some(Says::AfterCommit(meters, answer)) => {
+                let commit = Act::Commit {
+                    meters: meters.to_vec(),
+                };
+                let asked = end.to_app.send(FromModule::Browser(commit)).await;
+                assert!(asked.is_ok(), "the app left");
+                match end.from_app.recv().await {
+                    Some(ToModule::Browser(Ok(_))) => tell(&end, answer).await,
+                    other => {
+                        locked(&self.refused).push(format!("{other:?}"));
+                        let detail = "the app allows no more".to_owned();
+                        tell(&end, Err(Fault::Refused { detail })).await;
+                    }
+                }
+            }
+            Some(Says::Panics) => assert_eq!(kind, "", "the module breaks"),
+            None => {
+                let wanted = format!("a script for {kind}");
+                tell(&end, Err(Fault::PageChanged { wanted })).await;
+            }
+        }
+    }
+
+    fn asked(&self) -> Vec<String> {
+        locked(&self.asked).clone()
+    }
+
+    fn times(&self, kind: &str) -> usize {
+        let asked = self.asked();
+        asked.iter().filter(|one| one.starts_with(kind)).count()
+    }
+}
+
+async fn tell(end: &ModuleEnd, answer: Result<Found, Fault>) {
+    let said = match answer {
+        Ok(found) => FromModule::Result(found),
+        Err(fault) => FromModule::Error(fault),
+    };
+    if end.to_app.send(said).await.is_err() {
+        eprintln!("the app left before the answer");
+    }
+}
+
+fn kind(ask: &Ask) -> &'static str {
+    match ask {
+        Ask::Budgets { .. } => "budgets",
+        Ask::Session => "session",
+        Ask::SignIn => "sign_in",
+        Ask::Companies { .. } => "companies",
+        Ask::People { .. } => "people",
+        Ask::Invite { .. } => "invite",
+        Ask::IsInvited { .. } => "is_invited",
+        Ask::Message { .. } => "message",
+        Ask::IsMessaged { .. } => "is_messaged",
+        Ask::Inbox => "inbox",
+        Ask::Thread { .. } => "thread",
+    }
+}
+
+fn named(ask: &Ask) -> String {
+    let of = match ask {
+        Ask::Invite { person, note } => {
+            let how = if note.is_some() { "a note" } else { "no note" };
+            format!("{} with {how}", person.handle)
+        }
+        Ask::IsInvited { person }
+        | Ask::Message { person, .. }
+        | Ask::IsMessaged { person, .. } => person.handle.clone(),
+        Ask::People { role, page, .. } => format!("{role:?} page {page}"),
+        Ask::Thread { name } => name.clone(),
+        _ => String::new(),
+    };
+    format!("{} {of}", kind(ask)).trim().to_owned()
+}
+
+fn card(handle: &str, name: &str, headline: &str, degree: u8) -> Card {
+    Card {
+        person: Person {
+            handle: handle.to_owned(),
+            name: name.to_owned(),
+        },
+        degree: Some(degree),
+        headline: headline.to_owned(),
+        place: "Pune".to_owned(),
+        is_invited: false,
+    }
+}
+
+fn two_people() -> Says {
+    Says::Now(Ok(Found::People {
+        people: vec![
+            card("dev-k", "Dev K.", "Technical Recruiter", 3),
+            card("rhea-n", "Rhea Nair", "Staff Engineer", 2),
+            card("omar-s", "Omar S.", "Engineering Manager", 2),
+        ],
+    }))
+}
+
+fn sent(meters: &'static [Meter]) -> Says {
+    Says::AfterCommit(
+        meters,
+        Ok(Found::Settled {
+            outcome: Ended::Sent,
+            rest_ms: 60_000,
+        }),
+    )
+}
+
+const NOTED: &[Meter] = &[Meter::Invites, Meter::Notes];
+const BARE: &[Meter] = &[Meter::Invites];
+const WRITTEN: &[Meter] = &[Meter::Messages];
+
+/// 1 run of the app on a data folder, with its queue and its plan going.
+struct App {
+    ctx: Ctx,
+    seam: Seam,
+    dispatcher: Dispatcher,
+    site: Site,
+    llm: FakeLlm,
+    _folder: TempDir,
+}
+
+impl App {
+    async fn new() -> Outcome<Self> {
+        let folder = TempDir::new()?;
+        let (clock, seam) = Clock::seam(NOW, 0);
+        let store = Arc::new(Store::open(folder.path())?);
+        let site = Site::new();
+        let ctx = Ctx {
+            secrets: Secrets::in_memory()?,
+            people: Some(site.module()),
+            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
+        };
+        tokio::spawn(dispatch_loop(ctx.clone()));
+        tokio::spawn(people::watch(ctx.clone()));
+        let app = Self {
+            dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
+            ctx,
+            seam,
+            site,
+            llm: FakeLlm::start().await?,
+            _folder: folder,
+        };
+        connect_to(&app.llm, &app.ctx).await?;
+        app.llm.otherwise(|request| {
+            let asked = String::from_utf8_lossy(&request.body);
+            streamed(if asked.contains("=== REPLY ===") {
+                r#"{"answer":"yes"}"#
+            } else if asked.contains("asks people at a company") {
+                PITCH
+            } else {
+                TAILORED
+            })
+        });
+        let resume =
+            json!({ "markdown": RESUME, "source_format": "typed", "source_filename": null });
+        app.call("resume.save", resume).await?;
+        Ok(app)
+    }
+
+    /// With the account connected.
+    async fn connected() -> Outcome<Self> {
+        let app = Self::new().await?;
+        app.sign_in().await?;
+        Ok(app)
+    }
+
+    async fn sign_in(&self) -> Outcome {
+        let name = "Asha Verma".to_owned();
+        self.site
+            .on("sign_in", Says::Now(Ok(Found::Session { name })));
+        self.call("people.connect", json!({})).await?;
+        let account = self
+            .until("people.get", |account| account["state"] == "connected")
+            .await?;
+        assert_eq!(account["name"], "Asha Verma");
+        Ok(())
+    }
+
+    async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {
+        self.dispatcher.dispatch(action, input).await
+    }
+
+    /// The code of the refusal of an action.
+    async fn refused(&self, action: &str, input: Value) -> Outcome<ErrorCode> {
+        let error = self.call(action, input).await.err();
+        Ok(error.ok_or("the action went through")?.code())
+    }
+
+    /// A job at Lumen Health. It has no link, so the app starts no form for it.
+    async fn job(&self, title: &str) -> Outcome<Value> {
+        let job = ManualJob {
+            canonical_url: None,
+            content_hash: Some(title.to_owned()),
+            fingerprint: None,
+            title: title.to_owned(),
+            company: "Lumen Health".to_owned(),
+            description: "Build the ledger.".to_owned(),
+            search_text: title.to_owned(),
+            role_key: None,
+        };
+        let insert = move |db: &_| jobs::find_or_insert(db, &job, NOW);
+        Ok(json!(self.ctx.store.write(insert).await?))
+    }
+
+    async fn start(&self) -> Outcome<Value> {
+        let job = self.job("Backend Engineer").await?;
+        let started = self.call("referrals.start", json!({ "id": job })).await?;
+        assert_eq!(started["card"]["stage"], "seeking_referral");
+        Ok(started["card"]["id"].clone())
+    }
+
+    /// The answer of an action once `is_so`. The app says when to look again.
+    async fn until(&self, action: &str, is_so: impl Fn(&Value) -> bool) -> Outcome<Value> {
+        let clock = Clock::start(0);
+        let mut last = Value::Null;
+        let wait = async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                last = self.call(action, json!({})).await?;
+                if is_so(&last) {
+                    return Ok::<_, Box<dyn Error>>(());
+                }
+                events.recv().await?;
+            }
+        };
+        let ended = clock.within(Deadline::lasting(Duration::from_secs(20)), wait);
+        match ended.await {
+            Ok(ended) => ended.map(|()| last),
+            Err(_) => Err(format!("it never came: {:?}\n{last:#}", self.site.asked()).into()),
+        }
+    }
+
+    /// Why the search for people failed, once it did.
+    async fn failed_search(&self) -> Outcome<Value> {
+        let is_find = |one: &&Value| one["kind"] == "people_find" && one["state"] == "failed";
+        let find = |list: &Value| {
+            let all = list["operations"].as_array().into_iter().flatten();
+            all.filter(is_find)
+                .map(|one| one["error_code"].clone())
+                .next()
+        };
+        let list = self
+            .until("operations.list", |list| find(list).is_some())
+            .await?;
+        Ok(find(&list).ok_or("no search failed")?)
+    }
+
+    /// The people of the 1 application, once each named one stands there.
+    async fn stand(&self, wanted: &[(&str, &str)]) -> Outcome<Value> {
+        let job = |list: &Value| list["jobs"][0].clone();
+        let list = self
+            .until("referrals.list", |list| {
+                let people = job(list)["people"].as_array().cloned().unwrap_or_default();
+                wanted.iter().all(|(name, standing)| {
+                    let is_there =
+                        |one: &Value| one["name"] == *name && one["standing"] == *standing;
+                    people.iter().any(is_there)
+                })
+            })
+            .await?;
+        Ok(job(&list))
+    }
+
+    fn ask_of<'a>(&self, job: &'a Value, name: &str) -> Outcome<&'a Value> {
+        let mut people = job["people"].as_array().into_iter().flatten();
+        let person = people.find(|one| one["name"] == name);
+        Ok(&person.ok_or("nobody has this name")?["asks"][0])
+    }
+}
+
+/// Lets the first ask after a sign-in go.
+const FIRST: Duration = Duration::from_mins(20);
+
+#[tokio::test]
+async fn j12_the_app_finds_people_asks_them_and_applies_when_1_says_yes() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", two_people());
+    app.site.on("invite", sent(NOTED));
+    app.site.on("invite", sent(NOTED));
+    app.start().await?;
+    let job = app
+        .stand(&[
+            ("Omar S.", "queued"),
+            ("Rhea Nair", "queued"),
+            ("Dev K.", "found"),
+        ])
+        .await?;
+    let note = app.ask_of(&job, "Omar S.")?["text"].clone();
+    let note = note.as_str().ok_or("the note is no text")?;
+    assert!(note.starts_with("Hi Omar, "), "{note}");
+    assert!(note.contains("Backend Engineer at Lumen Health"), "{note}");
+    assert!(note.ends_with("I have relevant experience in billing ledger at Corvid Labs."));
+    assert_eq!(
+        app.site.times("invite"),
+        0,
+        "an ask went out right after the sign-in"
+    );
+    app.seam.run(FIRST);
+    app.stand(&[("Omar S.", "invite_sent")]).await?;
+    app.seam.run(MINUTE);
+    app.stand(&[("Rhea Nair", "invite_sent")]).await?;
+    assert_eq!(
+        app.site.asked()[1..],
+        [
+            "people \"Backend Engineer\" page 1",
+            "invite omar-s with a note",
+            "invite rhea-n with a note"
+        ]
+    );
+
+    let accepted = vec!["omar-s".to_owned()];
+    let talks = Vec::new();
+    app.site
+        .on("inbox", Says::Now(Ok(Found::Inbox { talks, accepted })));
+    app.site.on("message", sent(WRITTEN));
+    app.seam.run(HOUR * 6);
+    let job = app.until("referrals.list", |list| {
+        let people = list["jobs"][0]["people"].as_array().cloned();
+        let omar = people
+            .unwrap_or_default()
+            .into_iter()
+            .find(|one| one["name"] == "Omar S.");
+        omar.is_some_and(|omar| omar["asks"][1]["state"] == "sent")
+    });
+    let job = job.await?["jobs"][0].clone();
+    let mut more = job["people"].as_array().into_iter().flatten();
+    let more = more.find(|one| one["name"] == "Omar S.");
+    let more = &more.ok_or("Omar is gone")?["asks"][1]["text"];
+    let more = more.as_str().ok_or("the message is no text")?;
+    assert!(more.contains("Rewrote the billing ledger"), "{more}");
+
+    let talks = vec![Talk {
+        name: "Omar S.".to_owned(),
+        last: "Sure, send me your resume".to_owned(),
+        is_ours: false,
+    }];
+    let lines = [
+        ("Asha Verma", note),
+        ("Asha Verma", more),
+        ("Omar S.", "Sure, I will refer you.\nSend me your resume."),
+    ];
+    let lines = lines.map(|(from, text)| Line {
+        from: from.to_owned(),
+        text: text.to_owned(),
+    });
+    let accepted = Vec::new();
+    app.site
+        .on("inbox", Says::Now(Ok(Found::Inbox { talks, accepted })));
+    let lines = lines.to_vec();
+    app.site
+        .on("thread", Says::Now(Ok(Found::Thread { lines })));
+    app.seam.run(HOUR * 6);
+    let job = app.stand(&[("Omar S.", "referred")]).await?;
+    let omar = &job["people"][0];
+    assert_eq!(omar["replies"][0]["quote"], "Sure, I will refer you.");
+    let list = app
+        .until("referrals.list", |list| {
+            list["jobs"][0]["stage"] == "queued"
+        })
+        .await?;
+    assert_eq!(list["jobs"][0]["applies_at"], Value::Null);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_22_with_no_note_left_the_invite_goes_bare_and_the_ask_follows_the_accept() -> Outcome {
+    let app = App::connected().await?;
+    locked(&app.site.budgets)[1].most = 1;
+    app.site.on("people", two_people());
+    app.site.on("invite", sent(NOTED));
+    app.site.on("invite", sent(BARE));
+    app.start().await?;
+    app.seam.run(FIRST);
+    app.stand(&[("Omar S.", "invite_sent")]).await?;
+    app.seam.run(MINUTE);
+    let job = app.stand(&[("Rhea Nair", "invite_sent")]).await?;
+    assert_eq!(app.ask_of(&job, "Rhea Nair")?["text"], "");
+    assert_eq!(app.site.asked()[3], "invite rhea-n with no note");
+    let accepted = vec!["rhea-n".to_owned()];
+    let talks = Vec::new();
+    app.site
+        .on("inbox", Says::Now(Ok(Found::Inbox { talks, accepted })));
+    app.site.on("message", sent(WRITTEN));
+    app.seam.run(HOUR * 6);
+    app.until("referrals.list", |_| app.site.times("message") == 1)
+        .await?;
+    let job = app.stand(&[("Rhea Nair", "message_sent")]).await?;
+    let mut people = job["people"].as_array().into_iter().flatten();
+    let rhea = people.find(|one| one["name"] == "Rhea Nair");
+    let ask = &rhea.ok_or("Rhea is gone")?["asks"][1]["text"];
+    let ask = ask.as_str().ok_or("the ask is no text")?;
+    assert!(ask.starts_with("Hi Rhea, thanks for connecting. "), "{ask}");
+    assert!(ask.contains("Backend Engineer at Lumen Health"), "{ask}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_an_invite_that_may_have_gone_out_is_looked_for_3_times_and_never_sent_again()
+-> Outcome {
+    let app = App::connected().await?;
+    app.call("people.set", settings(json!({ "people_per_job": 1 })))
+        .await?;
+    app.site.on("people", two_people());
+    let lost = Fault::Transient {
+        detail: "the tab is gone".to_owned(),
+    };
+    app.site.on("invite", Says::AfterCommit(NOTED, Err(lost)));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    app.stand(&[("Omar S.", "checking")]).await?;
+    for look in 1..=3 {
+        let outcome = Ended::NotSent { why: Why::NotThere };
+        let rest_ms = 0;
+        app.site.on(
+            "is_invited",
+            Says::Now(Ok(Found::Settled { outcome, rest_ms })),
+        );
+        app.seam.run(MINUTE * 10);
+        app.until("referrals.list", |_| app.site.times("is_invited") == look)
+            .await?;
+    }
+    app.stand(&[("Omar S.", "not_confirmed")]).await?;
+    app.seam.run(DAY);
+    app.until("people.get", |account| {
+        account["meters"][1]["windows"][0]["used"] == 0
+    })
+    .await?;
+    assert_eq!(app.site.times("invite"), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_6_a_limit_gives_the_invite_back_and_stops_invites_for_7_days() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", two_people());
+    let limit = Err(Fault::LimitReached { for_ms: None });
+    app.site.on("invite", Says::AfterCommit(NOTED, limit));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    let account = app
+        .until("people.get", |account| !account["pause"].is_null())
+        .await?;
+    let now = app.ctx.clock.now();
+    let week = i64::try_from((DAY * 7).as_millis())?;
+    assert_eq!(account["pause"]["signal"], "limit");
+    assert_eq!(account["pause"]["meter"], "invites");
+    assert_eq!(account["pause"]["until"], now + week);
+    assert_eq!(account["meters"][0]["windows"][0]["used"], 0);
+    let job = app.stand(&[("Omar S.", "queued")]).await?;
+    assert_eq!(app.ask_of(&job, "Omar S.")?["goes_at"], now + week);
+    app.seam.run(DAY);
+    app.until("referrals.list", |_| true).await?;
+    assert_eq!(app.site.times("invite"), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_7_a_restriction_stops_the_site_and_the_application_still_goes_out_after_2_days()
+-> Outcome {
+    let app = App::connected().await?;
+    let restricted = Fault::Restricted {
+        for_ms: None,
+        is_final: false,
+    };
+    app.site.on("people", Says::Now(Err(restricted)));
+    app.start().await?;
+    let account = app
+        .until("people.get", |account| !account["pause"].is_null())
+        .await?;
+    assert_eq!(account["pause"]["signal"], "restricted");
+    assert_eq!(
+        app.refused("contacts.sync", json!({})).await?,
+        ErrorCode::PeoplePaused
+    );
+    let list = app.call("referrals.list", json!({})).await?;
+    assert_eq!(list["jobs"][0]["applies_because"], "days_over");
+    app.seam.run(DAY);
+    app.seam.run(DAY);
+    app.until("referrals.list", |list| {
+        list["jobs"][0]["stage"] == "queued"
+    })
+    .await?;
+    assert_eq!(app.site.times("people"), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_7_after_a_pause_the_app_reads_the_session_before_it_goes_on() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", Says::Now(Err(Fault::Throttled)));
+    app.start().await?;
+    assert_eq!(app.failed_search().await?, "people_paused");
+    let account = app.call("people.get", json!({})).await?;
+    assert_eq!(account["pause"]["signal"], "throttled");
+    let name = "Asha Verma".to_owned();
+    app.site
+        .on("session", Says::Now(Ok(Found::Session { name })));
+    app.site.on("people", two_people());
+    app.seam.run(HOUR);
+    app.stand(&[("Omar S.", "queued")]).await?;
+    let asked = app.site.asked();
+    assert_eq!(asked[2], "session");
+    assert!(asked[3].starts_with("people"), "{asked:?}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn asks_wait_while_the_candidate_is_signed_out_and_go_on_20_minutes_after() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", two_people());
+    app.site.on("invite", Says::Now(Err(Fault::SignedOut)));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    app.stand(&[("Omar S.", "paused")]).await?;
+    let account = app.call("people.get", json!({})).await?;
+    assert_eq!(account["state"], "signed_out");
+    assert_eq!(
+        app.refused("contacts.sync", json!({})).await?,
+        ErrorCode::PeopleSignedOut
+    );
+    app.sign_in().await?;
+    app.site.on("invite", sent(NOTED));
+    app.seam.run(MINUTE * 19);
+    app.stand(&[("Omar S.", "queued")]).await?;
+    assert_eq!(app.site.times("invite"), 1);
+    app.seam.run(MINUTE);
+    app.stand(&[("Omar S.", "invite_sent")]).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_7_after_a_checkpoint_asks_go_on_only_when_the_candidate_says_so() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", two_people());
+    app.site.on("invite", Says::Now(Err(Fault::Checkpoint)));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    app.until("people.get", |account| account["state"] == "checkpoint")
+        .await?;
+    let name = "Asha Verma".to_owned();
+    app.site
+        .on("session", Says::Now(Ok(Found::Session { name })));
+    app.call("people.check", json!({})).await?;
+    app.until("people.get", |account| account["state"] == "to_continue")
+        .await?;
+    app.seam.run(DAY);
+    app.stand(&[("Omar S.", "paused")]).await?;
+    assert_eq!(app.site.times("invite"), 1);
+    app.site.on("invite", sent(NOTED));
+    app.call("people.resume", json!({})).await?;
+    app.stand(&[("Omar S.", "invite_sent")]).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_module_that_breaks_ends_its_operation_and_nothing_else() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", Says::Panics);
+    app.start().await?;
+    assert_eq!(app.failed_search().await?, "run_panicked");
+    app.site.on("people", two_people());
+    app.seam.run(HOUR);
+    app.stand(&[("Omar S.", "queued")]).await?;
+    Ok(())
+}
+
+/// The no-send build of the app has a budget of 0 for every send.
+#[tokio::test]
+async fn an_app_that_allows_no_send_sends_nothing() -> Outcome {
+    let app = App::connected().await?;
+    for budget in locked(&app.site.budgets).iter_mut().take(3) {
+        budget.most = 0;
+    }
+    app.site.on("people", two_people());
+    app.start().await?;
+    let job = app.stand(&[("Omar S.", "queued")]).await?;
+    assert_eq!(app.ask_of(&job, "Omar S.")?["goes_at"], Value::Null);
+    app.seam.run(DAY);
+    app.until("referrals.list", |_| true).await?;
+    assert_eq!(app.site.times("invite"), 0);
+    Ok(())
+}
+
+/// A module that counts more than the app knew of gets a no at the last moment before the click.
+#[tokio::test]
+async fn r12_6_the_app_refuses_a_send_that_passes_a_budget() -> Outcome {
+    let app = App::connected().await?;
+    locked(&app.site.budgets)[2].most = 0;
+    app.site.on("people", two_people());
+    let meters = &[Meter::Invites, Meter::Messages];
+    app.site.on("invite", sent(meters));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    app.until("referrals.list", |_| !locked(&app.site.refused).is_empty())
+        .await?;
+    let job = app.stand(&[("Omar S.", "queued")]).await?;
+    assert_eq!(app.ask_of(&job, "Omar S.")?["sent_at"], Value::Null);
+    let account = app.call("people.get", json!({})).await?;
+    assert_eq!(account["meters"][1]["windows"][0]["used"], 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_candidate_can_stop_an_ask_and_never_ask_a_person() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", two_people());
+    app.start().await?;
+    let job = app
+        .stand(&[("Omar S.", "queued"), ("Rhea Nair", "queued")])
+        .await?;
+    let ask = app.ask_of(&job, "Omar S.")?["id"].clone();
+    app.call("asks.stop", json!({ "id": ask })).await?;
+    let job = app
+        .stand(&[("Omar S.", "found"), ("Dev K.", "queued")])
+        .await?;
+    let mut people = job["people"].as_array().into_iter().flatten();
+    let omar = people.find(|one| one["name"] == "Omar S.");
+    assert_eq!(omar.ok_or("Omar is gone")?["not_asked"], "stopped");
+    assert_eq!(
+        app.refused("asks.stop", json!({ "id": ask })).await?,
+        ErrorCode::AskIsOut
+    );
+    let mut people = job["people"].as_array().into_iter().flatten();
+    let rhea = people.find(|one| one["name"] == "Rhea Nair");
+    let rhea = rhea.ok_or("Rhea is gone")?["contact_id"].clone();
+    app.call("contacts.never_ask", json!({ "id": rhea }))
+        .await?;
+    let job = app.stand(&[("Rhea Nair", "found")]).await?;
+    let mut people = job["people"].as_array().into_iter().flatten();
+    let rhea = people.find(|one| one["name"] == "Rhea Nair");
+    assert_eq!(rhea.ok_or("Rhea is gone")?["is_never"], true);
+    app.seam.run(DAY);
+    app.until("referrals.list", |_| true).await?;
+    let asked = app.site.asked();
+    let others = asked
+        .iter()
+        .any(|one| one.contains("omar-s") || one.contains("rhea-n"));
+    assert!(!others, "{asked:?}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_3_with_no_account_or_no_wish_to_ask_no_referral_starts() -> Outcome {
+    let app = App::new().await?;
+    let job = app.job("Backend Engineer").await?;
+    let start = || app.refused("referrals.start", json!({ "id": job }));
+    assert_eq!(start().await?, ErrorCode::PeopleOff);
+    assert_eq!(
+        app.refused("people.check", json!({})).await?,
+        ErrorCode::PeopleOff
+    );
+    app.sign_in().await?;
+    app.call("people.set", settings(json!({ "asks_first": false })))
+        .await?;
+    assert_eq!(start().await?, ErrorCode::PeopleOff);
+    let listed = app.call("applications.list", json!({})).await?;
+    assert_eq!(listed["applications"], json!([]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn nobody_at_the_company_means_no_wait() -> Outcome {
+    let app = App::connected().await?;
+    let nobody = || Says::Now(Ok(Found::People { people: Vec::new() }));
+    app.site.on("people", nobody());
+    app.site.on("people", nobody());
+    app.start().await?;
+    app.until("referrals.list", |list| {
+        list["jobs"][0]["stage"] == "queued"
+    })
+    .await?;
+    assert_eq!(
+        app.site.asked()[1..],
+        ["people \"Backend Engineer\" page 1", "people \"\" page 1"]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_build_with_no_module_says_so_and_plans_nothing() -> Outcome {
+    let mut app = App::new().await?;
+    app.ctx.people = None;
+    let ctx = app.ctx.clone();
+    app.dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
+    let account = app.call("people.get", json!({})).await?;
+    assert_eq!(account["site"], Value::Null);
+    assert_eq!(account["meters"], json!([]));
+    assert_eq!(
+        app.refused("people.connect", json!({})).await?,
+        ErrorCode::PeopleOff
+    );
+    people::watch(app.ctx.clone()).await;
+    Ok(())
+}
+
+/// The choices of a new app, with some of them changed.
+fn settings(changed: Value) -> Value {
+    let mut all = json!({
+        "asks_first": true,
+        "note_asks": true,
+        "people_per_job": 2,
+        "wait_days": 2,
+        "membership": "free",
+        "risk_pct": 100,
+        "back_off": "safest",
+    });
+    if let (Some(all), Value::Object(changed)) = (all.as_object_mut(), changed) {
+        all.extend(changed);
+    }
+    all
+}

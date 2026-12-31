@@ -666,7 +666,8 @@
       "apply": "Rellenar solicitudes",
       "chat": "Casey",
       "mail": "Clasificar correo dudoso",
-      "mail_check": "Leer tu buzón"
+      "mail_check": "Leer tu buzón",
+      "referral": "Pedir recomendaciones"
     },
     "provider_of": "{{work}}, proveedor",
     "model_of": "{{work}}, modelo",
@@ -835,7 +836,14 @@
     "mail_timeout": "No llegó a tiempo ningún correo con un código o un enlace.",
     "mail_unparseable": "La respuesta del modelo de IA sobre este correo no tenía la forma que la app puede leer.",
     "mail_moved": "Este correo ya movió una candidatura, así que se queda con ella.",
-    "unknown_mail": "La app ya no tiene este correo."
+    "unknown_mail": "La app ya no tiene este correo.",
+    "people_off": "No hay ninguna cuenta conectada para recomendaciones, o pedirlas está desactivado. Cámbialo en Ajustes, en Recomendaciones.",
+    "people_signed_out": "El sitio donde la app pide recomendaciones cerró tu sesión. Vuelve a iniciarla en la pantalla Recomendaciones.",
+    "people_checkpoint": "El sitio quiere comprobar que eres tú. Abre la comprobación en la pantalla Recomendaciones y hazla tú.",
+    "people_paused": "Las peticiones de recomendación están en pausa porque el sitio mostró un límite. La pantalla Recomendaciones dice hasta cuándo.",
+    "person_gone": "La página de esta persona ya no está en el sitio.",
+    "site_changed": "El sitio mostró una página que la app no conoce, así que se detuvo ahí y no envió nada más.",
+    "ask_is_out": "Esta petición ya salió, así que la app no puede detenerla."
   },
   "tailored": {
     "title": "Currículum adaptado",

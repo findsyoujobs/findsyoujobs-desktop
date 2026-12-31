@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::Path;
@@ -189,14 +191,22 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "mail_moved",
             "unknown_mail",
             "email_invalid",
-            "phone_invalid"
+            "phone_invalid",
+            "people_off",
+            "people_signed_out",
+            "people_checkpoint",
+            "people_paused",
+            "person_gone",
+            "site_changed",
+            "ask_is_out"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;
     let changed = &events["oneOf"][0];
     let browser = &events["oneOf"][1];
     let pages = &events["oneOf"][2];
-    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(3));
+    let people = &events["oneOf"][3];
+    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(4));
     assert_eq!(
         browser["properties"]["type"]["const"],
         json!("browser.status_changed")
@@ -205,6 +215,10 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
     assert_eq!(
         pages["properties"]["type"]["const"],
         json!("browser.pages_changed")
+    );
+    assert_eq!(
+        people["properties"]["type"]["const"],
+        json!("people.changed")
     );
     assert_eq!(
         changed["properties"]["type"]["const"],

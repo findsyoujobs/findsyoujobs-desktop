@@ -664,7 +664,8 @@
       "apply": "Filling applications",
       "chat": "Casey",
       "mail": "Sorting unclear mail",
-      "mail_check": "Reading your mailbox"
+      "mail_check": "Reading your mailbox",
+      "referral": "Asking for referrals"
     },
     "provider_of": "{{work}}, provider",
     "model_of": "{{work}}, model",
@@ -833,7 +834,14 @@
     "mail_timeout": "No mail with a code or link came in time.",
     "mail_unparseable": "The AI model's answer about this mail was not in the form the app can read.",
     "mail_moved": "This mail already moved an application, so it stays with that one.",
-    "unknown_mail": "The app no longer has this mail."
+    "unknown_mail": "The app no longer has this mail.",
+    "people_off": "No account is connected for referrals, or asking is off. Change it in Settings, under Referrals.",
+    "people_signed_out": "The site where the app asks for referrals signed you out. Sign in again on the Referrals screen.",
+    "people_checkpoint": "The site wants to check that it is you. Open the check on the Referrals screen and do it yourself.",
+    "people_paused": "Referral asks are paused, because the site showed a limit. The Referrals screen says until when.",
+    "person_gone": "This person's page is gone from the site.",
+    "site_changed": "The site showed a page the app does not know, so the app stopped there and sent nothing more.",
+    "ask_is_out": "This ask already went out, so the app can't stop it."
   },
   "tailored": {
     "title": "Tailored resume",

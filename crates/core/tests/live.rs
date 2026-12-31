@@ -190,7 +190,10 @@ async fn a_page_is_live_until_its_run_lets_it_go() -> Outcome {
     let app = App::start().await?;
     assert!(app.pages(0).await?.is_empty());
     let tab = app.ctx.browser.open(Jar::Profile).await?;
-    let run = app.ctx.live.watch("an application".into(), tab.page());
+    let run = app
+        .ctx
+        .live
+        .watch(Some("an application".into()), tab.page());
     let live = app.pages(1).await?;
     assert_eq!(live[0]["application_id"], "an application");
 
@@ -226,7 +229,10 @@ async fn a_view_follows_its_run_into_another_tab() -> Outcome {
     let app = App::start().await?;
     let first = app.ctx.browser.open(Jar::Profile).await?;
     let second = app.ctx.browser.open(Jar::Profile).await?;
-    let run = app.ctx.live.watch("an application".into(), first.page());
+    let run = app
+        .ctx
+        .live
+        .watch(Some("an application".into()), first.page());
     let live = app.pages(1).await?;
     let mut frames = app.dispatcher.frames();
     let view = json!({ "page": live[0]["id"], "width": 676, "height": 500 });

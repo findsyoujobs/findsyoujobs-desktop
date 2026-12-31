@@ -666,7 +666,8 @@
       "apply": "Compilare le candidature",
       "chat": "Casey",
       "mail": "Ordinare le email poco chiare",
-      "mail_check": "Leggere la tua casella di posta"
+      "mail_check": "Leggere la tua casella di posta",
+      "referral": "Chiedere segnalazioni"
     },
     "provider_of": "{{work}}, fornitore",
     "model_of": "{{work}}, modello",
@@ -835,7 +836,14 @@
     "mail_timeout": "Non è arrivata in tempo nessuna email con un codice o un link.",
     "mail_unparseable": "La risposta del modello di IA su questa email non aveva la forma che l'app sa leggere.",
     "mail_moved": "Questa email ha già spostato una candidatura, quindi resta con quella.",
-    "unknown_mail": "L'app non ha più questa email."
+    "unknown_mail": "L'app non ha più questa email.",
+    "people_off": "Nessun account è collegato per le segnalazioni, o le richieste sono disattivate. Cambialo nelle Impostazioni, in Segnalazioni.",
+    "people_signed_out": "Il sito dove l'app chiede segnalazioni ti ha disconnesso. Accedi di nuovo dalla schermata Segnalazioni.",
+    "people_checkpoint": "Il sito vuole verificare che sia tu. Apri la verifica dalla schermata Segnalazioni e completala di persona.",
+    "people_paused": "Le richieste di segnalazione sono in pausa, perché il sito ha mostrato un limite. La schermata Segnalazioni dice fino a quando.",
+    "person_gone": "La pagina di questa persona non è più sul sito.",
+    "site_changed": "Il sito ha mostrato una pagina che l'app non conosce, quindi si è fermata lì e non ha inviato altro.",
+    "ask_is_out": "Questa richiesta è già partita, quindi l'app non può fermarla."
   },
   "tailored": {
     "title": "Curriculum su misura",

@@ -666,7 +666,8 @@
       "apply": "Remplir les candidatures",
       "chat": "Casey",
       "mail": "Trier les mails peu clairs",
-      "mail_check": "Lire votre boîte mail"
+      "mail_check": "Lire votre boîte mail",
+      "referral": "Demander des recommandations"
     },
     "provider_of": "{{work}}, fournisseur",
     "model_of": "{{work}}, modèle",
@@ -835,7 +836,14 @@
     "mail_timeout": "Aucun mail avec un code ou un lien n'est arrivé à temps.",
     "mail_unparseable": "La réponse du modèle d'IA sur ce mail n'avait pas la forme que l'app peut lire.",
     "mail_moved": "Ce mail a déjà déplacé une candidature, il reste donc avec elle.",
-    "unknown_mail": "L'app n'a plus ce mail."
+    "unknown_mail": "L'app n'a plus ce mail.",
+    "people_off": "Aucun compte n'est connecté pour les recommandations, ou les demandes sont désactivées. Changez-le dans Réglages, sous Recommandations.",
+    "people_signed_out": "Le site où l'app demande des recommandations vous a déconnecté. Reconnectez-vous sur l'écran Recommandations.",
+    "people_checkpoint": "Le site veut vérifier que c'est bien vous. Ouvrez la vérification sur l'écran Recommandations et faites-la vous-même.",
+    "people_paused": "Les demandes de recommandation sont en pause, car le site a affiché une limite. L'écran Recommandations dit jusqu'à quand.",
+    "person_gone": "La page de cette personne n'est plus sur le site.",
+    "site_changed": "Le site a affiché une page que l'app ne connaît pas. Elle s'est arrêtée là et n'a plus rien envoyé.",
+    "ask_is_out": "Cette demande est déjà partie, l'app ne peut donc plus l'arrêter."
   },
   "tailored": {
     "title": "CV adapté",

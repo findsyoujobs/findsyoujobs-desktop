@@ -1,0 +1,361 @@
+//! Runs 1 request of the module that knows the site. The module says what to do on the page, and the
+//! app does it in a tab of the candidate's own profile.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use findsyoujobs_cdp::pace;
+use findsyoujobs_cdp::page::{MousePath, Page, PathStep, WheelTurn};
+use findsyoujobs_people::{
+    Act, Arrival, Ask, Broke, Budget, Fault, Found, FromModule, Meter, ModuleEnd, Move, Request,
+    Stroke, ToModule, Turn, Who, channel,
+};
+use findsyoujobs_store::people as store;
+use serde_json::{Value, json};
+use tokio::select;
+
+use super::limits;
+use crate::browser::{
+    BrowserError, Jar, Keystroke, Leave, Node, PageError, Tab, TypingPlan, Watched,
+};
+use crate::clock::{Deadline, TimedOut};
+use crate::dispatch::{BoxFuture, Ctx};
+use crate::error::{CoreError, ErrorCode};
+use crate::runner::kinds::OpCtx;
+
+/// A wait of the module ends by itself this long before the tab would end it as stuck.
+const SPARE: Duration = Duration::from_secs(5);
+
+/// The module that knows 1 site of people.
+#[derive(Clone)]
+pub struct Module {
+    /// The site's name on a screen.
+    pub name: &'static str,
+    /// The start of the site's addresses, with no slash at its end.
+    pub origin: String,
+    pub serve: Arc<dyn Fn(Request, ModuleEnd) -> BoxFuture<()> + Send + Sync>,
+}
+
+/// The module this build has.
+#[cfg(feature = "linkedin")]
+pub fn built_in() -> Option<Module> {
+    Some(Module {
+        name: findsyoujobs_linkedin::NAME,
+        origin: findsyoujobs_linkedin::ORIGIN.to_owned(),
+        serve: Arc::new(|request, end| Box::pin(findsyoujobs_linkedin::serve(request, end))),
+    })
+}
+
+/// This build has no module.
+#[cfg(not(feature = "linkedin"))]
+pub fn built_in() -> Option<Module> {
+    None
+}
+
+/// What a request may do besides reading.
+#[derive(Clone, Default)]
+pub(super) struct About {
+    /// The ask that a `commit` of the module sends.
+    pub ask_id: Option<String>,
+    /// Whether the candidate has to see the page and work on it.
+    pub is_for_candidate: bool,
+}
+
+struct Browser<'r> {
+    run: &'r OpCtx,
+    about: About,
+    budgets: Vec<Budget>,
+    tab: Option<(Tab, Option<Watched>)>,
+    is_committed: bool,
+}
+
+/// Asks the module 1 thing. The outer error is the app's own, and the inner one the site's.
+pub(super) async fn ask(
+    run: &OpCtx,
+    ask: Ask,
+    about: About,
+) -> Result<Result<Found, Fault>, CoreError> {
+    let module = module(&run.core)?;
+    let mut browser = Browser {
+        run,
+        about,
+        budgets: budgets(&run.core).await?,
+        tab: None,
+        is_committed: false,
+    };
+    let request = Request {
+        origin: module.origin.clone(),
+        ask,
+    };
+    let (mut app, end) = channel();
+    let serving = tokio::spawn((module.serve)(request, end));
+    let ended = loop {
+        let said = select! {
+            biased;
+            () = run.cancel.cancelled(), if !browser.is_committed => break Some(Err(Fault::Cancelled)),
+            said = app.from_module.recv() => said,
+        };
+        match said {
+            Some(FromModule::Browser(act)) => {
+                let answer = browser.act(act).await?;
+                if app.to_module.send(ToModule::Browser(answer)).await.is_err() {
+                    break None;
+                }
+            }
+            Some(FromModule::Progress { done, of }) => {
+                run.progress(done as f32 / of.max(1) as f32, String::new());
+            }
+            Some(FromModule::Result(found)) => break Some(Ok(found)),
+            Some(FromModule::Error(fault)) => break Some(Err(fault)),
+            None => break None,
+        }
+    };
+    drop(app);
+    let served = serving.await;
+    if let Some((tab, live)) = browser.tab {
+        drop(live);
+        tab.close().await?;
+    }
+    match (ended, served) {
+        (Some(ended), Ok(())) => Ok(ended),
+        (_, Err(panic)) => Err(CoreError::new(ErrorCode::RunPanicked, panic.to_string())),
+        (None, Ok(())) => {
+            let detail = format!("the {} module left with no answer", module.name);
+            Err(CoreError::new(ErrorCode::RunPanicked, detail))
+        }
+    }
+}
+
+pub(super) fn module(ctx: &Ctx) -> Result<&Module, CoreError> {
+    let module = ctx.people.as_ref();
+    module.ok_or_else(|| CoreError::new(ErrorCode::PeopleOff, "this build knows no people site"))
+}
+
+/// The most the account may do, by the module, by what the candidate chose and by what the site showed.
+pub(super) async fn budgets(ctx: &Ctx) -> Result<Vec<Budget>, CoreError> {
+    let module = module(ctx)?;
+    let read = |db: &_| Ok((store::account(db)?, store::pauses(db)?));
+    let (account, pauses) = ctx.store.read(read).await?;
+    let request = Request {
+        origin: module.origin.clone(),
+        ask: Ask::Budgets {
+            choices: limits::choices(&account)?,
+        },
+    };
+    let (mut app, end) = channel();
+    let (said, ()) = tokio::join!(app.from_module.recv(), (module.serve)(request, end));
+    let Some(FromModule::Result(Found::Budgets { budgets })) = said else {
+        let detail = format!("the {} module names no budgets", module.name);
+        return Err(CoreError::new(ErrorCode::RunPanicked, detail));
+    };
+    limits::lowered(budgets, &pauses, account.back_off, ctx.clock.now())
+}
+
+impl Browser<'_> {
+    async fn act(&mut self, act: Act) -> Result<Result<Value, Broke>, CoreError> {
+        let done = match act {
+            Act::Commit { meters } => return self.commit(meters).await,
+            Act::Spend { meter } => return self.spend(meter).await,
+            Act::Rest { ms } => {
+                select! {
+                    () = pace(Duration::from_millis(ms)) => {}
+                    () = self.run.cancel.cancelled(), if !self.is_committed => {}
+                }
+                Ok(Value::Null)
+            }
+            Act::Open { url } => self.open(url).await,
+            Act::Read { script } => self.read(script).await,
+            Act::Await { script, who } => self.wait(script, who).await,
+            Act::Click { find, path } => self.click(find, path).await,
+            Act::Type { find, keys } => self.type_in(find, keys).await,
+            Act::Wheel { turns } => self.wheel(turns).await,
+        };
+        Ok(done.map_err(broke))
+    }
+
+    /// The 1 point of no return. The write that counts the ask also says that it goes out, so a crash
+    /// from here on leaves an ask that the app only reads about.
+    async fn commit(&mut self, meters: Vec<Meter>) -> Result<Result<Value, Broke>, CoreError> {
+        let Some(id) = self.about.ask_id.clone() else {
+            return Ok(Err(refused("this request sends nothing")));
+        };
+        let (budgets, now) = (self.budgets.clone(), self.run.core.clock.now());
+        let commit = move |db: &_| {
+            let spends = store::spends(db, now)?;
+            if let Some(out) = limits::first_spent(&meters, &budgets, &spends, now) {
+                return Ok(Err(out));
+            }
+            let names: Vec<_> = meters.iter().map(|meter| meter.name()).collect();
+            Ok(Ok(store::sending(db, &id, &names, now)?))
+        };
+        Ok(match self.run.core.store.write(commit).await? {
+            Ok(true) => {
+                self.is_committed = true;
+                Ok(Value::Null)
+            }
+            Ok(false) => Err(refused("the ask went out before, or was stopped")),
+            Err(meter) => Err(refused(meter.name())),
+        })
+    }
+
+    async fn spend(&self, meter: Meter) -> Result<Result<Value, Broke>, CoreError> {
+        let (budgets, now) = (self.budgets.clone(), self.run.core.clock.now());
+        let spend = move |db: &_| {
+            let spends = store::spends(db, now)?;
+            let is_out = limits::first_spent(&[meter], &budgets, &spends, now).is_some();
+            if !is_out {
+                store::spend(db, meter.name(), None, now)?;
+            }
+            Ok(is_out)
+        };
+        let is_out = self.run.core.store.write(spend).await?;
+        Ok(if is_out {
+            Err(refused(meter.name()))
+        } else {
+            Ok(Value::Null)
+        })
+    }
+
+    async fn tab(&mut self) -> Result<&Tab, BrowserError> {
+        if self.tab.is_none() {
+            let core = &self.run.core;
+            let tab = core.browser.open(Jar::Profile).await?;
+            let is_live = self.about.is_for_candidate;
+            let live = is_live.then(|| core.live.watch(None, tab.page()));
+            self.tab = Some((tab, live));
+        }
+        let open = self.tab.as_ref().map(|(tab, _)| tab);
+        open.ok_or(BrowserError::PageClosed)
+    }
+
+    async fn open(&mut self, url: String) -> Result<Value, BrowserError> {
+        let go = |page: Page| async move { page.navigate(&url).await };
+        let arrival = self.tab().await?.run(Deadline::PAGE_LOAD, go).await?;
+        Ok(json!(Arrival {
+            url: arrival.url,
+            status: arrival.status,
+        }))
+    }
+
+    async fn read(&mut self, script: String) -> Result<Value, BrowserError> {
+        let read = |page: Page| async move {
+            let read: Vec<(_, Value)> = page.survey(&script).await?;
+            Ok(read.into_iter().map(|(_, value)| value).collect())
+        };
+        self.tab().await?.run(Deadline::PAGE_ACTION, read).await
+    }
+
+    async fn wait(&mut self, script: String, who: Who) -> Result<Value, BrowserError> {
+        let clock = Arc::clone(&self.run.core.clock);
+        let limit = match who {
+            Who::Page => Deadline::SITE_SHOWS,
+            Who::Candidate => Deadline::SITE_SIGN_IN,
+        };
+        let wait = |page: Page| async move {
+            match clock.within(limit, page.wait_until(&script)).await {
+                Ok(read) => read,
+                Err(TimedOut) => Ok(Value::Null),
+            }
+        };
+        self.tab().await?.run(limit.plus(SPARE), wait).await
+    }
+
+    async fn click(&mut self, find: String, path: Vec<Move>) -> Result<Value, BrowserError> {
+        let steps = path.into_iter().map(|step| PathStep {
+            gap: Duration::from_millis(step.gap_ms),
+            along: step.along,
+            aside: step.aside,
+        });
+        let path = MousePath(steps.collect());
+        let limit = Deadline::PAGE_ACTION.plus(path.duration() * 2);
+        let click = |page: Page| async move {
+            let node = only(&page, &find).await?;
+            page.click(&node, &path).await
+        };
+        self.tab().await?.run(limit, click).await?;
+        Ok(Value::Null)
+    }
+
+    async fn type_in(&mut self, find: String, keys: Vec<Stroke>) -> Result<Value, BrowserError> {
+        let keys = keys.into_iter().map(|key| Keystroke {
+            gap: Duration::from_millis(key.gap_ms),
+            character: key.character,
+        });
+        let plan = TypingPlan {
+            keys: keys.collect(),
+            leave: Leave::Stay,
+        };
+        let limit = Deadline::PAGE_ACTION.plus(plan.duration() * 2);
+        let write = |page: Page| async move {
+            let node = only(&page, &find).await?;
+            match page.type_text(&node, &plan).await {
+                Err(PageError::ValueChanged { read }) if words(&read) == words(&plan.text()) => {
+                    Ok(read)
+                }
+                typed => typed,
+            }
+        };
+        self.tab().await?.run(limit, write).await?;
+        Ok(Value::Null)
+    }
+
+    async fn wheel(&mut self, turns: Vec<Turn>) -> Result<Value, BrowserError> {
+        let turns = turns.into_iter().map(|turn| WheelTurn {
+            gap: Duration::from_millis(turn.gap_ms),
+            down: turn.down,
+        });
+        let turns: Vec<_> = turns.collect();
+        let takes: Duration = turns.iter().map(|turn| turn.gap).sum();
+        let limit = Deadline::PAGE_ACTION.plus(takes * 2);
+        let turn = |page: Page| async move { page.wheel(&turns).await };
+        self.tab().await?.run(limit, turn).await?;
+        Ok(Value::Null)
+    }
+}
+
+/// The node that a script of the module finds.
+async fn only(page: &Page, find: &str) -> Result<Node, PageError> {
+    let mut found: Vec<(_, Value)> = page.survey(find).await?;
+    let selector = find
+        .rsplit("(verbs).")
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    match (found.pop(), found.len()) {
+        (Some((node, _)), 0) => Ok(node),
+        (None, _) => Err(PageError::SelectorMissing { selector }),
+        (Some(_), others) => Err(PageError::SelectorAmbiguous {
+            selector,
+            found: others + 1,
+        }),
+    }
+}
+
+fn words(text: &str) -> Vec<&str> {
+    text.split_whitespace().collect()
+}
+
+fn refused(detail: &str) -> Broke {
+    Broke::Refused {
+        detail: detail.to_owned(),
+    }
+}
+
+fn broke(error: BrowserError) -> Broke {
+    let detail = error.to_string();
+    match error {
+        BrowserError::Page(PageError::HttpStatus { status, .. }) => Broke::Status { status },
+        BrowserError::Page(
+            PageError::SelectorMissing { .. }
+            | PageError::SelectorAmbiguous { .. }
+            | PageError::NodeGone { .. }
+            | PageError::TargetHidden
+            | PageError::TargetDisabled
+            | PageError::ClickBlocked { .. }
+            | PageError::ClickNotReceived
+            | PageError::WrongField { .. }
+            | PageError::ValueChanged { .. },
+        ) => Broke::NoTarget { detail },
+        _ => Broke::Lost { detail },
+    }
+}

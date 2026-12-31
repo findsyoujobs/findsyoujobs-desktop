@@ -129,6 +129,13 @@ pub enum ErrorCode {
     UnknownMail,
     EmailInvalid,
     PhoneInvalid,
+    PeopleOff,
+    PeopleSignedOut,
+    PeopleCheckpoint,
+    PeoplePaused,
+    PersonGone,
+    SiteChanged,
+    AskIsOut,
 }
 
 impl fmt::Display for ErrorCode {
