@@ -505,7 +505,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | <a id="j1"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
 | J1.1 | First launch on a clean machine | The window opens in light, with an empty nav list and Settings in the bottom row. Each later step's J rows add that step's nav item | [R1.18][sp1-18] |
-| J1.2 | Pick light, dark, then system. Change the OS theme while the app is open. Quit and relaunch | The theme follows each pick and the OS, and survives the relaunch | [R1.16][sp1-16] |
+| J1.2 | Pick light, dark, then system. Change the OS theme while the app is open. Quit and relaunch. Ask Casey for the other theme, then press Undo | The page and the title bar follow each pick, the OS, Casey and Undo at once, and the pick survives the relaunch | [R1.16][sp1-16] |
 | J1.3 | Pick each of the 13 languages | No string key and no English text left on any screen. Arabic mirrors the layout | [R1.5][sp1-5] |
 | J1.4 | Start a second copy with the rig's `launch` verb | The first window comes forward, and the second process exits | [R1.8][sp1-8] |
 | J1.5 | Click links with `https`, `mailto`, `javascript` and `file` addresses | Only the first 2 reach the OS browser stand-in | [R1.9][sp1-9] |
