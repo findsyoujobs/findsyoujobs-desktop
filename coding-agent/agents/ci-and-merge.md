@@ -8,6 +8,7 @@ CI runs on each push to a pull request, on each merge group, and on each push to
 
 - **Required.** `main` requires 15 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing. The pull request from `build` to `main` has no limit.
 - **A builder's branch.** The full gate is GitHub's run of [`ci.yml`](../../.github/workflows/ci.yml) on the pushed branch. On the Mac, a builder and the integrator run only the lint and the tests of [Before a push](builder.md#before-a-push), through the slot tool. GitHub runs the Rust and UI jobs on each push to a branch with no slash in its name, such as `boards-8`. Give the branch of a pull request a slash, such as `ci/cache`. Without one its jobs run twice, once for the push and once for the pull request.
+- **No machine of ours.** Every job runs on a machine of GitHub, because the repo is public and [any user can open a pull request that runs code on it][secure-use].
 - **Machines.** 1 run on a builder's branch uses 7 machines at most, 2 of them with macOS. Our organisation has GitHub's Enterprise plan (GitHub's API, 2026-12-31), which runs [500 jobs at once, 50 of them on macOS][limits]. They cost nothing, because the repo is public.
 - **Compared.** A check that reads the change compares `HEAD` with `HEAD^1`, the `main` that GitHub merged the pull request into. So it judges the pull request's own change only. On a push to `build` it compares with the commit before the push, and on a builder's branch with the commit where the branch left `build`.
 - **Skipped.** A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)).
@@ -59,3 +60,4 @@ The body has the headings of `.github/pull_request_template.md`:
 - A change to `.github/workflows/`, `.github/actions/`, `.github/scripts/`, `.claude/hooks/` or `.claude/settings.json` needs a line that starts with `Countersigned by the verifier:` and a URL.
 
 [limits]: https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners
+[secure-use]: https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners
