@@ -7,6 +7,7 @@ Read this file when you own CI, or when you merge. The code and its pull request
 CI runs on each push to a pull request, on each merge group, and on each push to `build` or to a builder's branch. A merge group is the commit that GitHub's merge queue builds: `main`, the pull requests ahead, and this one. If it passes, that same commit becomes `main`, so a push to `main` runs no check again.
 
 - **Required.** `main` requires 15 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing. The pull request from `build` to `main` has no limit.
+- **The merge queue.** GitHub builds up to 5 merge groups at once, each with every check. The number is `max_entries_to_build` in the ruleset ["merge queue"][queue]. The CI owner raised it from 2 on 2026-12-31, because the third pull request in the queue started no check until the first had landed. To undo it, set "Build concurrency" back to 2 in that ruleset. If a check of a group fails, its pull request leaves the queue, and GitHub builds the groups behind it again. GitHub refuses a push to a branch in the queue, so take its pull request out first.
 - **A builder's branch.** The full gate is GitHub's run of [`ci.yml`](../../.github/workflows/ci.yml) on the pushed branch. On the Mac, a builder and the integrator run only the lint and the tests of [Before a push](builder.md#before-a-push), through the slot tool. GitHub runs the Rust and UI jobs on each push to a branch with no slash in its name, such as `boards-8`. Give the branch of a pull request a slash, such as `ci/cache`. Without one its jobs run twice, once for the push and once for the pull request.
 - **Machines.** 1 run on a builder's branch uses 7 machines at most, 2 of them with macOS. Our organisation has GitHub's Enterprise plan (GitHub's API, 2026-12-31), which runs [500 jobs at once, 50 of them on macOS][limits]. They cost nothing, because the repo is public.
 - **Compared.** A check that reads the change compares `HEAD` with `HEAD^1`, the `main` that GitHub merged the pull request into. So it judges the pull request's own change only. On a push to `build` it compares with the commit before the push, and on a builder's branch with the commit where the branch left `build`.
@@ -78,7 +79,7 @@ The last line prints the commit that the app was built from.
 
 ## Pull requests
 
-`build` goes to `main` in 1 pull request for each verified chunk, after CI passes and the manager made a real run in the installed app. The queue squashes it.
+`build` goes to `main` in 1 pull request for each verified chunk, after CI passes and the manager made a real run in the installed app. The queue squashes it. After a merge GitHub deletes the pull request's branch, so the ruleset ["build stays"][stays] refuses to delete `build`. It refuses a force push to `build` too.
 
 1. Name each Linear issue it closes in the body, with `Closes`.
 2. After the squash lands, check that its tree equals the tree of the commit you merged.
@@ -93,3 +94,5 @@ The body has the headings of `.github/pull_request_template.md`:
 - A change to `.github/workflows/`, `.github/actions/`, `.github/scripts/`, `.claude/hooks/` or `.claude/settings.json` needs a line that starts with `Countersigned by the verifier:` and a URL.
 
 [limits]: https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners
+[queue]: https://github.com/findsyoujobs/findsyoujobs-desktop/rules/30359465
+[stays]: https://github.com/findsyoujobs/findsyoujobs-desktop/rules/30977118
