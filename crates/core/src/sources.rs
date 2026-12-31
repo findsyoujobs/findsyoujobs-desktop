@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use findsyoujobs_sources::board::{Board, is_open_board, lists_newest};
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::sources::{self, Source};
-use findsyoujobs_store::{DueAt, ops};
+use findsyoujobs_store::{DueAt, jobs, ops};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
@@ -158,6 +158,8 @@ pub struct SearchedBoard {
     pub countries: Vec<String>,
     /// False once the user turned it off.
     pub is_enabled: bool,
+    /// How many of its jobs are in the user's list, whatever the filters.
+    pub in_list: u32,
     /// Null when the last finished scan did not include this board.
     pub last_read: Option<LastRead>,
 }
@@ -285,10 +287,11 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             prefs::read(db),
             Plan::read(db)?,
             sources::turned_off(db)?,
+            jobs::by_source(db)?,
             Search::read(db, index, now),
         ))
     };
-    let (followed, boards, last, wanted, plan, off, search) = ctx.store.read(read).await?;
+    let (followed, boards, last, wanted, plan, off, in_list, search) = ctx.store.read(read).await?;
     let (wanted, plan, search) = (wanted?, plan?, search?);
     let last: Option<(i64, ScanReport)> = last
         .map(|(at, result)| serde_json::from_value(result).map(|report| (at, report)))
@@ -317,6 +320,7 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
         source: source.to_owned(),
         countries: countries.to_owned(),
         is_enabled: !off.contains(source),
+        in_list: in_list.get(source).copied().unwrap_or_default(),
         last_read: last_read(url),
     };
     let in_chrome = boards::serving(&ctx, &search)

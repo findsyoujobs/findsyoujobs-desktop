@@ -2,7 +2,6 @@ import { type KeyboardEvent, type ReactNode, type UIEvent, useState, useSyncExte
 import { CoreError } from "../api/client";
 import type { JobRow, JobSort, JobTab, LastScan, MissingBoards } from "../api/types";
 import { Casey } from "../Casey";
-import { countryName } from "../countries";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { ModelsStore } from "../settings/models";
@@ -18,7 +17,7 @@ import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
 import { ScoringBar } from "./ScoringBar";
 import { Unread } from "./Unread";
-import { ago, boardName, count, moment, nextScan, parts, payEnds, place, unclearWords } from "./words";
+import { ago, boardName, count, moment, nextScan, parts, payEnds, place, unclearWords, unreadBoards } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed", "left_out"];
 const nearTheEnd = 800;
@@ -106,8 +105,7 @@ function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans 
 }
 
 function Missing({ shell: { t, settings }, missing }: Pick<Props, "shell"> & { missing: readonly MissingBoards[] }) {
-  const { language } = settings;
-  const rows = missing.map(({ country, boards }) => ({ country: countryName(language, country), boards: new Intl.ListFormat(language).format(boards.map(boardName)) }));
+  const rows = unreadBoards(settings.language, missing);
   const [first, ...others] = rows;
   if (first === undefined) return null;
   if (others.length === 0) return <p className="text-12.5 leading-1.3 text-ink3">{t("discover.missing", first)}</p>;

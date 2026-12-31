@@ -1,4 +1,5 @@
-import type { JobList, JobRow, LastRead, Pay, SearchPart, Sources } from "../api/types";
+import type { JobList, JobRow, LastRead, MissingBoards, Pay, SearchPart, Sources } from "../api/types";
+import { countryName } from "../countries";
 import type { Translate } from "../i18n/i18n";
 
 const day = 86_400_000;
@@ -61,6 +62,12 @@ export function boardName(source: string): string {
     throw new Error(`the core names the job board ${source}, and ui/src/discover/words.ts has no name for it`);
   }
   return name;
+}
+
+/** Each country beside the job boards that the app can't read there yet, such as "Indeed, LinkedIn, and StepStone". */
+export function unreadBoards(language: string, missing: readonly MissingBoards[]): { country: string; boards: string }[] {
+  const names = new Intl.ListFormat(language);
+  return missing.map(({ country, boards }) => ({ country: countryName(language, country), boards: names.format(boards.map(boardName)) }));
 }
 
 /** The company a job board belongs to, or the board's address while the app does not know its name. */
