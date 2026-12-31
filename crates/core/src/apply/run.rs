@@ -247,7 +247,7 @@ fn place_of(
 
 async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Filler, Stop> {
     let ctx = run.core.clone();
-    ctx.browser.start().await?;
+    unsent::start_chrome(&ctx).await?;
     run.progress(0.0, "resume");
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);

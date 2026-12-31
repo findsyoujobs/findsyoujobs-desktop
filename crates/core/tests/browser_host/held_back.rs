@@ -401,8 +401,11 @@ async fn r9_16_a_test_run_and_a_real_run_never_share_a_chrome() -> Outcome {
     assert_eq!(posts(&second).await?, "stayed");
     drop((first, second));
 
+    within(MINUTE, host.start(true)).await??;
+    let started = rig.chromes("chrome")?;
+    assert_ne!(started, of_the_first);
     let next = for_a_test_run(&rig).await?;
-    assert_ne!(rig.chromes("chrome")?, of_the_first);
+    assert_eq!(rig.chromes("chrome")?, started);
     at_the_form(&next, &employer).await?;
     assert_eq!(next.held_back(), []);
     next.writes([EMAIL, ""]);

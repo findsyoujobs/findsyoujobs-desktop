@@ -22,6 +22,11 @@ pub(crate) async fn may_send(ctx: &Ctx) -> Result<(), CoreError> {
     }
 }
 
+pub(super) async fn start_chrome(ctx: &Ctx) -> Result<(), CoreError> {
+    let is_test_run = ctx.store.read(refused).await?.is_some();
+    Ok(ctx.browser.start(is_test_run).await?)
+}
+
 pub(super) async fn tab_for_a_form(ctx: &Ctx) -> Result<Tab, CoreError> {
     Ok(match ctx.store.read(refused).await? {
         Some(_) => ctx.browser.open_for_test_run().await?,

@@ -8,8 +8,14 @@
 mod model;
 #[path = "common/processes.rs"]
 mod processes;
+#[path = "../../cdp/tests/program/mod.rs"]
+mod program;
+#[allow(dead_code, reason = "each test program uses its own part of it")]
+#[path = "../../cdp/tests/waits/mod.rs"]
+mod waits;
 
 use std::error::Error;
+use std::fs;
 use std::path::Path;
 use std::pin::pin;
 use std::process::Command;
@@ -17,6 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use findsyoujobs_core::apply::{self, page::OpenPage};
+use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
 use findsyoujobs_core::error::CoreError;
@@ -29,6 +36,7 @@ use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use model::{connect_to, streamed};
 use processes::chrome_is_gone;
+use program::write_program;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
@@ -63,6 +71,8 @@ const IDLE: Duration = Duration::from_secs(2);
 /// How long the app gives 1 act on the page, such as the typing of an answer. A slow computer needs a
 /// while for one, and the app is not idle meanwhile.
 const ACT: Duration = Duration::from_secs(12);
+/// A program in the data folder that writes down each start of Chrome, for the tests that ask which Chrome started.
+const NOTES_EACH_START: &str = "notes-each-start";
 const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
@@ -103,9 +113,16 @@ impl App {
     async fn on(folder: TempDir, llm: FakeLlm, secrets: Secrets) -> Outcome<Self> {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
+        let clock = Arc::new(clock);
+        let notes = folder.path().join(NOTES_EACH_START);
+        let chromes = match notes.exists() {
+            true => vec![notes],
+            false => installed_at(),
+        };
         let ctx = Ctx {
             secrets,
-            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
+            browser: Arc::new(Host::new(chromes, folder.path(), Arc::clone(&clock))),
+            ..Ctx::new(folder.path().to_owned(), store, clock)?
         };
         ctx.runner.recover().await?;
         apply::recover(&ctx).await?;
@@ -130,7 +147,11 @@ impl App {
 
     /// With a resume, a model that knows no answer, and the facts that forms ask.
     async fn ready() -> Outcome<Self> {
-        let (folder, llm) = (TempDir::new()?, FakeLlm::start().await?);
+        Self::ready_in(TempDir::new()?).await
+    }
+
+    async fn ready_in(folder: TempDir) -> Outcome<Self> {
+        let llm = FakeLlm::start().await?;
         let app = Self::on(folder, llm, Secrets::in_memory()?).await?;
         connect_to(&app.llm, &app.ctx).await?;
         app.call("llm.routes.set", json!({ "kind": "extract" }))
@@ -141,6 +162,32 @@ impl App {
         app.call("applicant.save", facts()).await?;
         app.llm.otherwise(|_| streamed(r#"{"answers":[]}"#));
         Ok(app)
+    }
+
+    /// The same, and it writes down each Chrome that it starts.
+    async fn that_notes_each_start() -> Outcome<Self> {
+        let folder = TempDir::new()?;
+        let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
+        let chrome = chrome.ok_or("this computer has no Google Chrome")?;
+        let notes = format!(
+            "#!/bin/sh\necho \"$*\" >>\"$0.txt\"\nexec '{}' \"$@\"\n",
+            chrome.display()
+        );
+        write_program(&folder.path().join(NOTES_EACH_START), &notes)?;
+        Self::ready_in(folder).await
+    }
+
+    /// Each Chrome that the app started to visit sites, the oldest first.
+    fn started(&self) -> Outcome<Vec<&'static str>> {
+        let visits_sites = format!("--user-data-dir={}/chrome ", self.folder.path().display());
+        let notes = self.folder.path().join(format!("{NOTES_EACH_START}.txt"));
+        let notes = fs::read_to_string(notes)?;
+        let starts = notes.lines().filter(|flags| flags.contains(&visits_sites));
+        let kind = |flags: &str| match flags.contains("BackgroundFetch") {
+            true => "for a test",
+            false => "for a send",
+        };
+        Ok(starts.map(kind).collect())
     }
 
     async fn closed(self) -> Outcome {
@@ -914,6 +961,24 @@ async fn r11_46_a_run_that_a_restart_starts_again_is_a_test_from_its_start() -> 
         [&first["during"], &first["path"]],
         [NOTICE_PERIOD, "/saves"]
     );
+    app.closed().await
+}
+
+/// A run starts its Chrome before it opens a page. A Chrome for a send would hold nothing back.
+#[tokio::test]
+async fn r11_46_a_test_run_starts_the_chrome_for_a_test_alone() -> Outcome {
+    let app = App::that_notes_each_start().await?;
+    let (_employer, id) = application_on(&app, NICE, "").await?;
+    app.stops_before_submit(true).await?;
+    app.start(&id).await?;
+    assert_eq!(app.started()?, ["for a test"]);
+    let app = app.restarted().await?;
+    app.ended(&id).await?;
+    assert_eq!(app.started()?, ["for a test"; 2]);
+
+    app.stops_before_submit(false).await?;
+    app.applied(&id).await?;
+    assert_eq!(app.started()?, ["for a test", "for a test", "for a send"]);
     app.closed().await
 }
 

@@ -69,9 +69,9 @@ impl Host {
 
     /// Starts the Chrome that prints and the one that visits sites, unless they run. The second waits for the
     /// first, because only the first start has to read Chrome from the disk.
-    pub async fn start(&self) -> Result<(), BrowserError> {
-        self.printer.use_chrome().await?;
-        self.sites.use_chrome().await?;
+    pub async fn start(&self, is_test_run: bool) -> Result<(), BrowserError> {
+        self.printer.use_chrome(false).await?;
+        self.sites.use_chrome(is_test_run).await?;
         Ok(())
     }
 
