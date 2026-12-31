@@ -1182,20 +1182,24 @@ fn told(field: &Field, options: &[String], answer: &str) -> Option<Fill> {
         "no" => Want::No,
         _ => Want::Named(line.to_owned()),
     };
-    if field.multiple && !options.is_empty() {
-        let taken: Vec<usize> = answer
-            .lines()
-            .filter_map(|line| want(line).among(options))
-            .collect();
-        let taken = (0..options.len()).filter(|at| taken.contains(at));
-        let taken: Vec<String> = taken.map(|at| options[at].clone()).collect();
-        return (!taken.is_empty()).then_some(Fill::Pick(taken));
+    if options.is_empty() {
+        let text = match field.control {
+            Control::Text => answer.lines().collect::<Vec<_>>().join(", "),
+            _ => answer.to_owned(),
+        };
+        return fitted(field, options, Answer::Say(text, want(answer)));
     }
-    let text = match field.control {
-        Control::Text => answer.lines().collect::<Vec<_>>().join(", "),
-        _ => answer.to_owned(),
+    let own = |line: &str| {
+        let same = options.iter().position(|option| option == line);
+        same.or_else(|| want(line).among(options))
     };
-    fitted(field, options, Answer::Say(text, want(answer)))
+    let taken: Vec<usize> = match field.multiple {
+        true => answer.lines().filter_map(own).collect(),
+        false => own(answer).into_iter().collect(),
+    };
+    let taken = (0..options.len()).filter(|at| taken.contains(at));
+    let taken: Vec<String> = taken.map(|at| options[at].clone()).collect();
+    (!taken.is_empty()).then_some(Fill::Pick(taken))
 }
 
 fn missing(field: &Field) -> Decision {
@@ -1678,6 +1682,21 @@ mod tests {
         assert_eq!(says(&nurse, &radio, &offered), "asks the candidate");
         let text = field(SHIFTS, Control::Text, true);
         assert_eq!(says(&nurse, &text, &[]), "writes Evenings, Days");
+    }
+
+    #[test]
+    fn the_option_with_the_candidates_exact_words_comes_first() {
+        const START: &str = "How fast would you be able to start once offered a role?";
+        const TOOLS: &str = "Which languages have you used at work?";
+        let mut told = me(None, "US");
+        let kept = [(START, "<2 Months"), (TOOLS, "C++\nC#")];
+        let kept = kept.map(|(label, answer)| (told.question(label).0, answer.to_owned()));
+        told.learned = HashMap::from(kept);
+        let start = field(START, Control::Select, true);
+        let months = says(&told, &start, &[">2 Months", "<2 Months"]);
+        assert_eq!(months, "picks <2 Months");
+        let tools = field(TOOLS, Control::Checkboxes, true);
+        assert_eq!(says(&told, &tools, &["C", "C++", "C#"]), "picks C++, C#");
     }
 
     #[test]
