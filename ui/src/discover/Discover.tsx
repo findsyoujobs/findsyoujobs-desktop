@@ -417,20 +417,20 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
         {list.unclear > 0 && !shown.view.hideUnclear && (
           <Tally words={unclearWords(t, settings.language, list, list.counts[shown.view.tab] - list.unclear)} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />
         )}
-        <div role="group" aria-label={t("discover.states")} className="flex justify-between gap-0.5">
-          {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              title={t(`discover.tab.${tab}`)}
-              aria-pressed={view.tab === tab}
-              onClick={() => store.look({ tab })}
-              className={`flex flex-col items-center border-b-2 px-1.5 pb-1 text-12.5 ${view.tab === tab ? "shrink-0 border-acc font-bold" : "min-w-0 border-transparent font-medium text-ink3"}`}
-            >
-              <span className="max-w-full truncate">{t(`discover.tab.${tab}`)}</span>
-              <span className="font-medium text-mute">{count(settings.language, list.counts[tab])}</span>
-            </button>
-          ))}
+        <div className="-mx-[18px] overflow-x-auto">
+          <div role="group" aria-label={t("discover.states")} className="flex min-w-max border-b border-line ps-3">
+            {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={view.tab === tab}
+                onClick={() => store.look({ tab })}
+                className={`shrink-0 border-b-2 px-[5px] pt-[7px] pb-2 text-12.5 ${view.tab === tab ? "border-acc font-bold" : "border-transparent font-medium text-ink3"}`}
+              >
+                {t(`discover.tab.${tab}`)} <span className="font-medium text-mute">{count(settings.language, list.counts[tab])}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <FirstLook shell={shell} store={store} state={state} shown={shown} />
       </div>
