@@ -202,6 +202,7 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
             }
         } else {
             proven(&answer.evidence, &field.label, &own)?;
+            in_year(&texts[0], &answer.evidence)?;
         }
         return Ok((!texts.is_empty()).then_some(Fill::Pick(texts)));
     }
@@ -276,6 +277,10 @@ fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
         true => Ok(()),
         false => Err(format!("`evidence` states no number of {wanted} or more")),
     }
+}
+
+fn in_year(_picked: &str, _evidence: &str) -> Result<(), String> {
+    Ok(())
 }
 
 /// The first number or name of a text that `known` does not hold. A name is a word with a capital
@@ -354,5 +359,23 @@ mod tests {
         let more = "Do you have 8+ years of experience in payments?";
         assert!(proven("6 years in payments", more, &own).is_err());
         assert!(proven("", "Do you know Kafka?", &own).is_err());
+    }
+
+    /// Palantir's menu of years on Lever, for a candidate whose resume names a degree and no high school.
+    #[test]
+    fn r11_4_an_option_that_is_a_year_needs_a_passage_with_that_year() {
+        let degree = "B.Tech in Computer Science, Pune Institute, 2013 - 2017";
+        for (picked, evidence, is_shown) in [
+            ("2020", degree, false),
+            ("2017", degree, true),
+            ("2017", "B.Tech in Computer Science", false),
+            ("2027", "Notice: 30 days", false),
+            ("Bachelor's", degree, true),
+            ("Other", degree, true),
+            ("3 to 5 years", "6 years in payments", true),
+        ] {
+            let shown = in_year(picked, evidence).is_ok();
+            assert_eq!(shown, is_shown, "{picked} for {evidence}");
+        }
     }
 }

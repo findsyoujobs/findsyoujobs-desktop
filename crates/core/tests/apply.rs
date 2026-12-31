@@ -586,3 +586,59 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
+
+/// Workable draws each choice as a box of its own, and hides the radio of the browser inside that box.
+#[tokio::test]
+async fn r11_32_a_choice_that_a_form_draws_over_a_hidden_radio_is_1_question() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/workable-drawn-radios.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.ok_or("the app asked nothing")?;
+    let wordless = |question: &&Value| {
+        let options = question["options"].as_array().into_iter().flatten();
+        options.into_iter().any(|option| option == "")
+    };
+    let wordless: Vec<_> = asked.iter().filter(wordless).collect();
+    assert!(wordless.is_empty(), "{wordless:#?}");
+    let of = |words: &str| {
+        let about = asked.iter().filter(|one| {
+            one["label"]
+                .as_str()
+                .is_some_and(|label| label.starts_with(words))
+        });
+        about.map(|one| one["options"].clone()).collect::<Vec<_>>()
+    };
+    let pay = "Would you be comfortable with a compensation up to 1000 USD?";
+    assert_eq!(of(pay), [json!(["YES", "NO"])], "{asked:#?}");
+    assert!(of("How did you hear").is_empty(), "{asked:#?}");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// The record names each choice once, with the answer that the form holds.
+#[tokio::test]
+async fn r11_9_a_choice_that_a_form_draws_over_a_hidden_radio_gets_its_answer() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/workable-drawn-radios.html");
+    let (app, _employer, id) = answering(form, &[], "60000").await?;
+    let form = app.ended(&id).await?;
+    let adult = "Are you at least 18 years of age?";
+    let pay = "Would you be comfortable with a compensation up to 1000 USD?";
+    let heard = "How did you hear about SupportYourApp?";
+    let shown = [adult, pay, heard].map(|label| {
+        let answers = form["answers"].as_array().into_iter().flatten();
+        let rows = answers.filter(|one| one["label"] == label);
+        let rows = rows.map(|one| [&one["source"], &one["answer"], &one["state"]]);
+        rows.collect::<Vec<_>>()
+    });
+    let wanted = [
+        ["rule", "Yes", "filled"],
+        ["candidate", "YES", "filled"],
+        ["rule", "Other", "filled"],
+    ];
+    assert_eq!(shown, wanted.map(|one| vec![one]), "{:#}", form["answers"]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}

@@ -96,10 +96,6 @@ fn r11_4_an_amount_goes_in_with_the_unit_that_the_field_asks() {
         ..text(label)
     };
     for (asked, answer) in [
-        (
-            number("If selected, how soon can you join us? (in weeks)"),
-            "writes 5",
-        ),
         (number("Notice period (in months)"), "writes 1"),
         (number("Notice Period (In days)"), "writes 30"),
         (
@@ -149,6 +145,162 @@ fn r11_4_an_amount_goes_in_with_the_unit_that_the_field_asks() {
         let asked = field("What is your current notice period?", Control::Radio, true);
         assert_eq!(says(&me, &asked, options), answer, "{days} {options:?}");
     }
+}
+
+/// "Notice Period (in weeks)" is YouTrip's own field on Workable.
+#[test]
+fn r11_4_a_notice_goes_in_whole_in_the_unit_that_the_field_asks() {
+    let weeks = "Notice Period (in weeks)";
+    let join = "If selected, how soon can you join us? (in weeks)";
+    let months = "Notice period (in months)";
+    let with_last_day = "Notice period in weeks (if serving please mention last working day)";
+    for (days, label, words, number) in [
+        (30, weeks, "writes 4 weeks and 2 days", "asks the candidate"),
+        (30, join, "writes 4 weeks and 2 days", "asks the candidate"),
+        (
+            30,
+            with_last_day,
+            "writes 4 weeks and 2 days",
+            "asks the candidate",
+        ),
+        (28, weeks, "writes 4 weeks", "writes 4"),
+        (8, weeks, "writes 1 week and 1 day", "asks the candidate"),
+        (7, join, "writes 1 week", "writes 1"),
+        (3, weeks, "writes 3 days", "asks the candidate"),
+        (0, weeks, "writes Available immediately", "writes 0"),
+        (30, months, "writes 1 month", "writes 1"),
+        (
+            45,
+            months,
+            "writes 1 month and 15 days",
+            "asks the candidate",
+        ),
+        (90, months, "writes 3 months", "writes 3"),
+        (30, "Notice Period (In days)", "writes 30", "writes 30"),
+        (30, "Notice period", "writes 30 days", "writes 30"),
+    ] {
+        let mut me = known_well();
+        me.facts.notice = Some(Notice::Working { days: Some(days) });
+        let of = |kind: &str, required| Field {
+            kind: kind.to_owned(),
+            ..field(label, Control::Text, required)
+        };
+        let said = [("text", true), ("number", true)];
+        let said = said.map(|(kind, required)| says(&me, &of(kind, required), &[]));
+        assert_eq!(said, [words, number], "{days} days, {label}");
+        let left = match number {
+            "asks the candidate" => "leaves it",
+            fits => fits,
+        };
+        let optional = says(&me, &of("number", false), &[]);
+        assert_eq!(optional, left, "{days} days, an optional {label}");
+    }
+    let mut serving = known_well();
+    serving.facts.notice = Some(Notice::Serving {
+        last_day: Some("2027-01-15".to_owned()),
+    });
+    let asked = field(with_last_day, Control::Text, true);
+    let answer = "writes 3 weeks. Last working day: 15 January 2027";
+    assert_eq!(says(&serving, &asked, &[]), answer);
+}
+
+/// "Year of High School Graduation" and "High School Name" are Palantir's own fields on Lever.
+#[test]
+fn r11_4_a_fact_of_a_high_school_comes_from_no_other_school() {
+    let palantir = "HIGH SCHOOL NAME & GRADUATION YEAR";
+    let years = ["2020", "2021", "2022", "2023", "2024", "Other"];
+    let earlier = ["2011", "2012", "2013", "2014", "2015", "2016", "2017"];
+    let of = |section: &str, label: &str, control| Field {
+        section: section.to_owned(),
+        ..field(label, control, true)
+    };
+    let year = "Year of High School Graduation";
+    let graduate = known_well();
+    let mut both = known_well();
+    let school = "Higher Secondary (12th), Delhi Public School, 2011 - 2013";
+    both.about.degrees.push(school.to_owned());
+    for (asked, options, answer, with_school) in [
+        (
+            of(palantir, year, Control::Menu),
+            &years[..],
+            "asks the candidate",
+            "asks the candidate",
+        ),
+        (
+            of(palantir, year, Control::Menu),
+            &earlier,
+            "asks the candidate",
+            "picks 2013",
+        ),
+        (
+            of("Education", year, Control::Menu),
+            &earlier,
+            "asks the candidate",
+            "picks 2013",
+        ),
+        (
+            of("", year, Control::Text),
+            &[],
+            "asks the candidate",
+            "writes 2013",
+        ),
+        (
+            of(palantir, "High School Name", Control::LongText),
+            &[],
+            "asks the candidate",
+            "asks a model",
+        ),
+        (
+            of("High School", "Graduation year", Control::Menu),
+            &earlier,
+            "asks the candidate",
+            "picks 2013",
+        ),
+        (
+            of("High School", "School name", Control::Text),
+            &[],
+            "asks the candidate",
+            "asks a model",
+        ),
+        (
+            of("Education", "12th passing year", Control::Text),
+            &[],
+            "asks the candidate",
+            "asks a model",
+        ),
+        (
+            of("Education", "10th percentage", Control::Text),
+            &[],
+            "asks the candidate",
+            "asks the candidate",
+        ),
+    ] {
+        assert_eq!(says(&graduate, &asked, options), answer, "{asked:?}");
+        assert_eq!(says(&both, &asked, options), with_school, "{asked:?}");
+    }
+    let optional = Field {
+        required: false,
+        ..of(palantir, "High School Name", Control::LongText)
+    };
+    assert_eq!(says(&graduate, &optional, &[]), "leaves it");
+    let levels = [
+        "High school diploma or equivalent",
+        "Associate degree",
+        "Bachelor's degree",
+        "Graduate degree",
+    ];
+    let highest = of(
+        "",
+        "What is the highest level of education you received?",
+        Control::Radio,
+    );
+    assert_eq!(says(&graduate, &highest, &levels), "asks a model");
+    let holds = of(
+        "",
+        "Do you have a high school diploma or equivalent?",
+        Control::Radio,
+    );
+    assert_eq!(says(&graduate, &holds, &["Yes", "No"]), "asks a model");
 }
 
 #[test]
