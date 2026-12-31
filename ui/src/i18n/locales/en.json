@@ -509,6 +509,15 @@
     "unopened": "Your job search did not open",
     "unsaved": "Your job search did not save",
     "next_scan": "Saved as you change it. Jobs that do not match leave your list at once, and the next scan finds new ones.",
+    "boards": {
+      "where": "Where it looks",
+      "title": "Job boards",
+      "on": "{{on}} of {{all}} on: {{names}}",
+      "off": "All of them are off",
+      "dialog": "Where the app looks",
+      "from": "Boards come from your countries. A change counts from the next scan.",
+      "failed": "{{board}} did not change"
+    },
     "how_often": "How often",
     "look": "Look for new jobs",
     "last_scan": "The last scan read {{number}} sources in {{time}}. New jobs: {{found}}.",

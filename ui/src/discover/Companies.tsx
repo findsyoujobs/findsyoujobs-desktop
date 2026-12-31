@@ -6,7 +6,7 @@ import { Failure } from "../Failure";
 import type { Ready } from "../shell";
 import type { DiscoverStore } from "./store";
 import { Avatar } from "../Avatar";
-import { boardName, boards, companyName, count, moment } from "./words";
+import { boardName, boards, companyName, count, lastRead } from "./words";
 
 type Props = { shell: Ready; store: DiscoverStore; sources: readonly FollowedSource[]; close: () => void };
 /** How the last thing the user asked here went. */
@@ -72,12 +72,7 @@ function Company({ shell: { t, settings }, source, stop }: Pick<Props, "shell"> 
       <div className="min-w-0 flex-1">
         <p dir="auto" className="truncate text-[14px] font-semibold">{name}</p>
         <p className="text-[12px] text-ink3">
-          {[
-            boardName(source.source),
-            last_read === null
-              ? t("discover.follow.unread")
-              : t("discover.follow.read", { number: count(settings.language, last_read.jobs), when: moment(settings.language, last_read.at) }),
-          ].join(" · ")}
+          {[boardName(source.source), lastRead(t, settings.language, last_read)].join(" · ")}
         </p>
         {last_read !== null && last_read.not_wanted > 0 && (
           <p className="text-[12px] text-ink3">{t("discover.follow.left_out", { number: count(settings.language, last_read.not_wanted) })}</p>

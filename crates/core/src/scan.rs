@@ -230,8 +230,14 @@ fn count(counts: &mut [u32], named: &[bool]) {
 
 async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardReport>, CoreError> {
     let core = &ctx.core;
-    let mut sources = core.store.read(sources::enabled).await?;
-    sources.extend(boards::serving(core, search));
+    let read = |db: &_| Ok((sources::enabled(db)?, sources::turned_off(db)?));
+    let (mut sources, off) = core.store.read(read).await?;
+    let on = boards::serving(core, search).filter(|board| !off.contains(&board.name));
+    sources.extend(on.map(|board| Source {
+        url: board.url.clone(),
+        source: board.name.clone(),
+        company: None,
+    }));
     let total = sources.len();
     let mut waiting: VecDeque<Turn> = sources
         .into_iter()

@@ -13,7 +13,7 @@ use findsyoujobs_sources::job_boards::{Card, JobBoard, Opens};
 use findsyoujobs_sources::posting::Posting;
 use findsyoujobs_sources::text::plain;
 use findsyoujobs_store::DueAt;
-use findsyoujobs_store::sources::{Source, pause_over};
+use findsyoujobs_store::sources::pause_over;
 use serde_json::json;
 
 use crate::apply::mouse;
@@ -70,15 +70,10 @@ const IN_REACH: &str = "async (verbs, node, dismiss) => {
     return true;
 }";
 
-/// The job boards in Chrome that can have a job for this search, as rows of a scan.
-pub(crate) fn serving(ctx: &Ctx, search: &Search) -> impl Iterator<Item = Source> {
+/// The job boards in Chrome that can have a job for this search.
+pub(crate) fn serving(ctx: &Ctx, search: &Search) -> impl Iterator<Item = &'static JobBoard> {
     let boards = ctx.job_boards.iter();
-    let serving = boards.filter(|board| !search.places_on(board).is_empty());
-    serving.map(|board| Source {
-        url: board.url.clone(),
-        source: board.name.clone(),
-        company: None,
-    })
+    boards.filter(|board| !search.places_on(board).is_empty())
 }
 
 /// 1 board, and how the app reads it.

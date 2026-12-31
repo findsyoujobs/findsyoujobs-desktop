@@ -511,6 +511,15 @@
     "unopened": "Sua busca de emprego não abriu",
     "unsaved": "Sua busca de emprego não foi salva",
     "next_scan": "Salvo a cada mudança. As vagas que não combinam saem da sua lista na hora, e a próxima busca acha outras.",
+    "boards": {
+      "where": "Onde procura",
+      "title": "Sites de vagas",
+      "on": "{{on}} de {{all}} ativos: {{names}}",
+      "off": "Todos estão desativados",
+      "dialog": "Onde o app procura",
+      "from": "Os sites dependem dos seus países. Uma mudança vale a partir da próxima busca.",
+      "failed": "{{board}} não mudou"
+    },
     "how_often": "Com que frequência",
     "look": "Buscar vagas novas",
     "last_scan": "Fontes lidas na última busca: {{number}}, em {{time}}. Vagas novas: {{found}}.",

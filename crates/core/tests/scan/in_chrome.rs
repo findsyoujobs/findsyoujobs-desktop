@@ -170,6 +170,11 @@ impl App {
         report.await
     }
 
+    async fn job_boards(&self) -> Result<Vec<Value>, Box<dyn Error>> {
+        let list = self.call("sources.list", json!({})).await?;
+        Ok(list["job_boards"].as_array().ok_or("no boards")?.clone())
+    }
+
     /// The pages that Chrome asked for, without the icon that it asks each site for.
     fn pages_asked(&self) -> Vec<String> {
         let mut paths = self.server.paths();
@@ -401,6 +406,9 @@ async fn a_job_board_that_refuses_the_app_leaves_the_others_read() -> Outcome {
     assert!(says(job, "RESTful APIs and microservices"), "{job}");
     let xing = format!("http://xing.localhost:{}/jobs", app.server.address.port());
     assert_eq!(app.unread().await?, [(xing, "board_refused".to_owned())]);
+    let boards = app.job_boards().await?;
+    assert_eq!(boards[0]["source"], "xing");
+    assert_eq!(boards[0]["last_read"]["failure"], "board_refused");
     app.close().await
 }
 
@@ -524,6 +532,58 @@ async fn the_wanted_places_decide_which_job_boards_a_scan_reads() -> Outcome {
     app.close().await
 }
 
+/// XING serves Berlin, Reed serves London, and Naukri serves neither.
+#[tokio::test]
+async fn a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_off() -> Outcome {
+    let none = |request: &server::Request| {
+        let pages = [
+            ("/jobs/search", "xing-none.html"),
+            ("/jobs", "reed-none.html"),
+        ];
+        recorded(request, &pages)
+    };
+    let app = App::in_chrome(&["naukri", "reed", "xing"], none).await?;
+    let places = json!({ "places": [berlin()["places"][0], london()["places"][0]] });
+    app.look_for("Pilot", places).await?;
+    let boards = app.job_boards().await?;
+    let unread = |source, countries, is_enabled| json!({ "source": source, "countries": countries, "is_enabled": is_enabled, "last_read": null });
+    let reed = json!(["GB"]);
+    let xing = json!(["AT", "CH", "DE"]);
+    assert_eq!(
+        boards,
+        [unread("reed", &reed, true), unread("xing", &xing, true)]
+    );
+    let turn = |source, on| {
+        app.call(
+            "sources.set_enabled",
+            json!({ "source": source, "is_enabled": on }),
+        )
+    };
+    turn("xing", false).await?;
+    turn("xing", false).await?;
+    app.scan().await?;
+    let hosts = |app: &App| -> Vec<bool> {
+        let searches = app.searches().into_iter();
+        searches.map(|(host, _)| host.starts_with("xing")).collect()
+    };
+    assert_eq!(hosts(&app), [false], "only Reed");
+    let read = json!({ "at": RECORDED, "jobs": 0, "not_wanted": 0, "failure": null });
+    let boards = app.job_boards().await?;
+    assert_eq!(boards[0]["last_read"], read);
+    assert_eq!(boards[1], unread("xing", &xing, false));
+    turn("xing", true).await?;
+    app.scan().await?;
+    let boards = app.job_boards().await?;
+    assert_eq!(boards[1]["is_enabled"], true);
+    assert_eq!(boards[1]["last_read"], read);
+    assert_eq!(hosts(&app).iter().filter(|xing| **xing).count(), 1);
+    for unknown in ["greenhouse", "monster", ""] {
+        let refused = turn(unknown, false).await;
+        assert!(refused.is_err_and(|error| error.code() == ErrorCode::BoardUnknown));
+    }
+    app.close().await
+}
+
 #[tokio::test]
 async fn the_app_finds_a_left_out_job_by_its_title_and_reads_its_text() -> Outcome {
     let app = App::in_chrome(&["reed"], |request| recorded(request, REED)).await?;
@@ -533,6 +593,8 @@ async fn the_app_finds_a_left_out_job_by_its_title_and_reads_its_text() -> Outco
     let left_out = app.first_in("left_out").await?;
     assert_eq!(left_out["misses"], "place");
     assert_eq!(left_out["description"], "");
+    let off = json!({ "source": "reed", "is_enabled": false });
+    app.call("sources.set_enabled", off).await?;
     let before = app.pages_asked().len();
     let id = json!({ "id": left_out["id"] });
     let read = app.call("jobs.read", id).await?;

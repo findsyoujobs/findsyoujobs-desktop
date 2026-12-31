@@ -39,6 +39,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0033_mail_providers.sql"),
     include_str!("../migrations/0034_open_boards.sql"),
     include_str!("../migrations/0035_we_work_remotely.sql"),
+    include_str!("../migrations/0036_boards_off.sql"),
 ];
 
 pub(crate) fn migrate(db: &mut Connection, from: u32, pending: &[&str]) -> Result<(), StoreError> {

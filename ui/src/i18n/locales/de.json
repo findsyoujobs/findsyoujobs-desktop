@@ -509,6 +509,15 @@
     "unopened": "Deine Jobsuche wurde nicht geöffnet",
     "unsaved": "Deine Jobsuche wurde nicht gespeichert",
     "next_scan": "Wird bei jeder Änderung gespeichert. Jobs, die nicht passen, verlassen deine Liste sofort, und die nächste Suche findet neue.",
+    "boards": {
+      "where": "Wo sie sucht",
+      "title": "Jobbörsen",
+      "on": "{{on}} von {{all}} an: {{names}}",
+      "off": "Alle sind aus",
+      "dialog": "Wo die App sucht",
+      "from": "Die Jobbörsen richten sich nach deinen Ländern. Eine Änderung gilt ab der nächsten Suche.",
+      "failed": "{{board}} hat sich nicht geändert"
+    },
     "how_often": "Wie oft",
     "look": "Neue Jobs suchen",
     "last_scan": "Die letzte Suche hat {{number}} Quellen in {{time}} gelesen. Neue Jobs: {{found}}.",

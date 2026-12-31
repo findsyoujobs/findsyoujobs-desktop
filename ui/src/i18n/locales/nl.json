@@ -509,6 +509,15 @@
     "unopened": "Je zoektocht naar werk is niet geopend",
     "unsaved": "Je zoektocht naar werk is niet bewaard",
     "next_scan": "Wordt bij elke wijziging bewaard. Vacatures die niet passen verdwijnen meteen uit je lijst, en de volgende zoekopdracht vindt nieuwe.",
+    "boards": {
+      "where": "Waar de app zoekt",
+      "title": "Vacaturesites",
+      "on": "{{on}} van {{all}} aan: {{names}}",
+      "off": "Ze staan allemaal uit",
+      "dialog": "Waar de app zoekt",
+      "from": "De vacaturesites horen bij je landen. Een wijziging telt vanaf de volgende zoekopdracht.",
+      "failed": "{{board}} is niet gewijzigd"
+    },
     "how_often": "Hoe vaak",
     "look": "Nieuwe vacatures zoeken",
     "last_scan": "De laatste zoekopdracht las {{number}} bronnen in {{time}}. Nieuwe vacatures: {{found}}.",

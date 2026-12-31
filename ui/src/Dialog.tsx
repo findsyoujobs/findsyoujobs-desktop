@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 
 type Props = { name: string; panel: string; popover?: boolean; close: () => void; children: ReactNode };
 
@@ -32,13 +32,23 @@ export function Dialog({ name, panel, popover = false, close, children }: Props)
   );
 }
 
+type TitledProps = Pick<Props, "name" | "close" | "children"> & { closes: string; line?: string; icon?: IconName };
+
 /** A window in the middle of the screen, with its name at the top beside the button that closes it. */
-export function TitledDialog({ name, closes, close, children }: Pick<Props, "name" | "close" | "children"> & { closes: string }) {
+export function TitledDialog({ name, line, icon, closes, close, children }: TitledProps) {
   return (
     <Dialog name={name} close={close} panel="w-full max-w-[620px] rounded-[18px]">
       <div className="flex min-h-0 flex-col gap-4 p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[18px] font-extrabold tracking-[-0.01em]">{name}</h2>
+          {icon && (
+            <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-accSoft text-accText">
+              <Icon name={icon} size={18} />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[18px] font-extrabold tracking-[-0.01em]">{name}</h2>
+            {line && <p className="text-[13px] text-ink2">{line}</p>}
+          </div>
           <button type="button" aria-label={closes} title={closes} onClick={close} className="grid size-[34px] place-items-center rounded-[9px] bg-fill text-ink2">
             <Icon name="x" size={16} />
           </button>

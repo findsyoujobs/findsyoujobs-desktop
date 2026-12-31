@@ -511,6 +511,15 @@
     "unopened": "Tu búsqueda de empleo no se abrió",
     "unsaved": "Tu búsqueda de empleo no se guardó",
     "next_scan": "Se guarda cuando lo cambias. Los empleos que no encajan salen de tu lista al momento, y la próxima búsqueda encuentra otros.",
+    "boards": {
+      "where": "Dónde busca",
+      "title": "Bolsas de empleo",
+      "on": "{{on}} de {{all}} activas: {{names}}",
+      "off": "Todas están desactivadas",
+      "dialog": "Dónde busca la app",
+      "from": "Las bolsas de empleo dependen de tus países. Un cambio cuenta desde la próxima búsqueda.",
+      "failed": "{{board}} no cambió"
+    },
     "how_often": "Con qué frecuencia",
     "look": "Buscar empleos nuevos",
     "last_scan": "Fuentes leídas en la última búsqueda: {{number}}, en {{time}}. Empleos nuevos: {{found}}.",

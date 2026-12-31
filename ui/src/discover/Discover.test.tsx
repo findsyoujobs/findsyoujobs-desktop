@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type CallPrice, type ErrorCode, eventChannel, type Event, type Fit, type Hold, type Job, type JobList, type JobRow, type LastScan, type Operation, type OperationState, type ResumeState, type Scoring, type ScoringRun, type UsageSummary } from "../api/types";
+import { type CallPrice, type ErrorCode, eventChannel, type Event, type Fit, type Hold, type Job, type JobList, type JobRow, type LastScan, type Operation, type OperationState, type ResumeState, type Scoring, type ScoringRun, type Sources, type UsageSummary } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { violations } from "../tests/axe";
 import { payers, pays } from "../tests/payers";
@@ -17,7 +17,7 @@ const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "green
 const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, not_wanted: 0, failure: "board_closed" } };
 
 const lastScan: LastScan = { read: 2, new_jobs: 3, unread: [], read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
-const daily = { scan_every: "day", next_scan_at: null } as const;
+const daily = { job_boards: [], scan_every: "day", next_scan_at: null } satisfies Partial<Sources>;
 const unreadBoards = (number: number): LastScan["unread"] => Array.from({ length: number }, (_, at) => ({ url: `https://jobs.lever.co/acme${at}`, source: "lever", company: `Acme ${at}`, failure: "board_unreachable" }));
 
 function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
@@ -1795,7 +1795,7 @@ test.each([
   ["that a press starts the next scan", { scan_every: "off", next_scan_at: null }, "The next scan starts when you press Scan now."],
 ] as const)("R5.20: under the time of the last scan Discover says %s", async (_, schedule, words) => {
   const core = full();
-  core.answers.set("sources.list", { sources: [greenhouse], last_scan: lastScan, ...schedule });
+  core.answers.set("sources.list", { sources: [greenhouse], last_scan: lastScan, ...daily, ...schedule });
   await launch(core);
   expect(screen.getByText(/^Updated /)).toBeTruthy();
   expect(screen.getByText(words)).toBeTruthy();
@@ -1810,7 +1810,7 @@ test("R5.20: a scan that the schedule started says so while it runs, when it end
   expect(screen.getByText("The schedule started this scan.")).toBeTruthy();
   expect(screen.queryByText(/Next scan/)).toBeNull();
 
-  core.answers.set("sources.list", { sources: [], last_scan: lastScan, scan_every: "day", next_scan_at: nine });
+  core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, next_scan_at: nine });
   scans(core, scan("succeeded", by));
   await moved("succeeded");
   expect(await screen.findByText("The schedule started this scan. Next scan: Dec 28, 9:00 AM.")).toBeTruthy();

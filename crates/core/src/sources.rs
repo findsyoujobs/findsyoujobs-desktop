@@ -5,11 +5,14 @@ use findsyoujobs_store::{DueAt, ops};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
+use crate::boards;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::places;
 use crate::prefs::{self, Prefs, spelled_out};
 use crate::scan::{self, BoardReport, ScanReport};
 use crate::schedule::{Plan, ScanEvery};
+use crate::search::Search;
 
 /// The company to follow: its name, or a link into its job board or its own site.
 #[derive(Deserialize)]
@@ -27,6 +30,16 @@ pub struct Unfollow {
     pub url: String,
 }
 
+/// The input of `sources.set_enabled`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Enabled {
+    /// A `source` of the `job_boards` that `sources.list` returns, such as `naukri`.
+    pub source: String,
+    pub is_enabled: bool,
+}
+
 /// The output of `sources.follow`.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -41,11 +54,13 @@ pub struct FollowedBoard {
     pub was_followed: bool,
 }
 
-/// The output of `sources.list`: the job boards the candidate follows, the oldest first.
+/// The output of `sources.list`: the job boards the candidate follows, the oldest first, and the boards of many companies.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Sources {
     pub sources: Vec<FollowedSource>,
+    /// The boards of many companies in the countries of the user's search. A scan searches each one that is on.
+    pub job_boards: Vec<SearchedBoard>,
     /// Null until a scan finished.
     pub last_scan: Option<LastScan>,
     pub scan_every: ScanEvery,
@@ -110,6 +125,20 @@ pub struct FollowedSource {
     pub source: String,
     /// The company's name, or null until the app has 1 of its jobs, and for a board of many companies.
     pub company: Option<String>,
+    /// Null when the last finished scan did not include this board.
+    pub last_read: Option<LastRead>,
+}
+
+/// A job board of many companies, which a scan searches for the user's titles and places.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SearchedBoard {
+    /// The kind of job board, such as `naukri`.
+    pub source: String,
+    /// The countries it has jobs in, by their ISO 3166-1 alpha-2 codes. Empty when it has jobs in every country.
+    pub countries: Vec<String>,
+    /// False once the user turned it off.
+    pub is_enabled: bool,
     /// Null when the last finished scan did not include this board.
     pub last_read: Option<LastRead>,
 }
@@ -213,8 +242,21 @@ pub async fn unfollow(ctx: Ctx, input: Unfollow) -> Result<NoOutput, CoreError> 
     Ok(NoOutput {})
 }
 
+pub async fn set_enabled(ctx: Ctx, input: Enabled) -> Result<NoOutput, CoreError> {
+    let Enabled { source, is_enabled } = input;
+    if !ctx.job_boards.iter().any(|board| board.name == source) {
+        let unknown = format!("the app searches no job board named {source}");
+        return Err(CoreError::new(ErrorCode::BoardUnknown, unknown));
+    }
+    ctx.store
+        .write(move |db| sources::set_enabled(db, &source, is_enabled))
+        .await?;
+    Ok(NoOutput {})
+}
+
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
-    let read = |db: &_| {
+    let (index, now) = (places::index().await?, ctx.clock.now());
+    let read = move |db: &_| {
         let last = ops::last_result(db, scan::KIND)?;
         Ok((
             sources::followed(db)?,
@@ -222,10 +264,12 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             last,
             prefs::read(db),
             Plan::read(db)?,
+            sources::turned_off(db)?,
+            Search::read(db, index, now),
         ))
     };
-    let (followed, boards, last, wanted, plan) = ctx.store.read(read).await?;
-    let (wanted, plan) = (wanted?, plan?);
+    let (followed, boards, last, wanted, plan, off, search) = ctx.store.read(read).await?;
+    let (wanted, plan, search) = (wanted?, plan?, search?);
     let last: Option<(i64, ScanReport)> = last
         .map(|(at, result)| serde_json::from_value(result).map(|report| (at, report)))
         .transpose()
@@ -249,12 +293,21 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             source: board.source,
         })
         .collect();
+    let job_boards = boards::serving(&ctx, &search)
+        .map(|board| SearchedBoard {
+            source: board.name.clone(),
+            countries: board.countries.clone(),
+            is_enabled: !off.contains(&board.name),
+            last_read: last_read(&board.url),
+        })
+        .collect();
     let last_scan = last.map(|(_, report)| LastScan::of(report, &boards, &wanted));
     Ok(Sources {
         sources,
+        job_boards,
         last_scan,
         scan_every: plan.every,
-        next_scan_at: plan.next(ctx.clock.now()).map(DueAt::at_ms),
+        next_scan_at: plan.next(now).map(DueAt::at_ms),
     })
 }
 

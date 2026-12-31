@@ -22,7 +22,7 @@ export const noFilters: Filters = { days: null, without: [], onlyWithPay: false,
 /** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
 export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
 /** `view` is the one that the list is of. The user can already ask for another. */
-export type Shown = { phase: "shown"; view: View; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring } & Pick<Sources, "scan_every" | "next_scan_at">;
+export type Shown = { phase: "shown"; view: View; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring } & Pick<Sources, "scan_every" | "next_scan_at" | "job_boards">;
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
 export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
@@ -52,6 +52,8 @@ export type DiscoverStore = {
   /** Follows a company by its name or a link, and scans when the user did not follow it yet. */
   follow: (company: string) => Promise<FollowedBoard>;
   unfollow: (url: string) => Promise<void>;
+  /** Turns a job board of many companies on or off. It shows at once. */
+  turnBoard: (source: string, isEnabled: boolean) => Promise<void>;
   /** Puts a title in the place of another in the job search, and scans. */
   swapTitle: (title: string, other: string) => void;
   score: () => void;
@@ -300,6 +302,17 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       const board = await call("sources.follow", { company });
       if (!board.was_followed) await scan();
       return board;
+    },
+    async turnBoard(source, isEnabled) {
+      const { jobs } = state;
+      if (jobs.phase === "shown") {
+        show({ jobs: { ...jobs, job_boards: jobs.job_boards.map((board) => (board.source === source ? { ...board, is_enabled: isEnabled } : board)) } });
+      }
+      try {
+        await call("sources.set_enabled", { source, is_enabled: isEnabled });
+      } finally {
+        await reload();
+      }
     },
     async unfollow(url) {
       await call("sources.unfollow", { url });

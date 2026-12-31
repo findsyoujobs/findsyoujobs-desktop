@@ -511,6 +511,15 @@
     "unopened": "La tua ricerca di lavoro non si è aperta",
     "unsaved": "La tua ricerca di lavoro non è stata salvata",
     "next_scan": "Salvato a ogni modifica. Le offerte che non corrispondono escono subito dal tuo elenco, e la prossima ricerca ne trova di nuove.",
+    "boards": {
+      "where": "Dove cerca",
+      "title": "Bacheche di lavoro",
+      "on": "{{on}} su {{all}} attive: {{names}}",
+      "off": "Sono tutte disattivate",
+      "dialog": "Dove cerca l'app",
+      "from": "Le bacheche di lavoro dipendono dai tuoi paesi. Una modifica vale dalla prossima ricerca.",
+      "failed": "{{board}} non è cambiata"
+    },
     "how_often": "Con che frequenza",
     "look": "Cerca nuove offerte",
     "last_scan": "Fonti lette dall'ultima ricerca: {{number}}, in {{time}}. Nuove offerte: {{found}}.",
