@@ -44,6 +44,16 @@ test("R13.13: a reply is a note beside the bubble, and a press opens its applica
   expect(screen.queryByRole("button", { name: /replied to your application/ })).toBeNull();
 });
 
+test("ui.md section 4.8: the note is 272 px wide and 14 px from the bubble, their lower edges are level, and its corner beside Casey is the sharp one", async () => {
+  await launch(reply);
+  const note = (await screen.findByRole("button", { name: /^Kelpie Pay replied to your application\./ })).parentElement;
+  const bubble = screen.getByRole("button", { name: "Open Casey" });
+  const shape = (element: Element | null | undefined, of: RegExp): string[] => [...(element?.classList ?? [])].filter((style) => of.test(style));
+  expect(shape(note, /^(absolute|relative|fixed|start|end|top|bottom|w|m[xytbse]?|rounded)\b/)).toEqual(["absolute", "end-[78px]", "bottom-0", "w-[272px]", "rounded-[18px]", "rounded-ee-[6px]"]);
+  expect(note?.parentElement?.closest(".absolute, .relative, .fixed"), "the note is placed from the bubble's own corner").toBe(bubble.parentElement);
+  expect(shape(bubble.firstElementChild, /^size\b/), "78 px from the corner is 14 px from a bubble of 64 px").toEqual(["size-16"]);
+});
+
 test("R13.13: a great fit opens the job, and new jobs open their tab", async () => {
   const first = await launch(fit);
   first.core.answers.set("jobs.get", job({ id: "2", title: "Data Engineer" }));

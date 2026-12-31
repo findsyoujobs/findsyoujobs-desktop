@@ -110,6 +110,15 @@ test("a chat shows what each side said, and why Casey stopped in the user's word
   await waitFor(() => expect(said(casey)).toEqual(["Find jobs.", "Casey stopped after 8 actions in 1 turn. Tell it to go on."]));
 });
 
+test("ui.md section 4.8: the chat ends 10 px above the composer, since its empty last line takes back the gap before it", async () => {
+  const { casey } = await openWindow(two());
+  await waitFor(() => expect(said(casey)).toEqual(["Ask Rhea.", "Rhea said yes."]));
+  const log = casey.getByRole("log");
+  const end = log.lastElementChild;
+  expect([...log.classList].filter((style) => /^(gap|p[ytb]?)-/.test(style))).toEqual(["gap-2", "py-2.5"]);
+  expect([end?.textContent, [...(end?.classList ?? [])]]).toEqual(["", ["-mt-2"]]);
+});
+
 test("each chat has its own face, its name and state, and what the user typed in it", async () => {
   const core = two();
   core.chats.keep(chat("Referral asks", { face: 0 }, [message("Ask Rhea.")]), chat("Today", { face: 5, turn: { operation_id: "turn-1", state: "running" } }), chat("Berlin", { face: 3, is_unread: true }), chat("Resume edits", { face: 7 }, [message("Cut page 2.")]));
