@@ -44,6 +44,10 @@ asha@example.com
 **Senior engineer, Brightwater, Mar 2021 - Present**
 
 - Moved 40 services to Kafka with no lost message
+
+## Education
+
+**B.Tech in Computer Science, Pune Institute of Computer Technology, 2013 - 2017**
 ";
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
@@ -415,6 +419,31 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
         ends,
         [(&json!("unconfirmed"), &json!("submit_unconfirmed"))]
     );
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// Where the answer to a question came from, the answer, and what became of it.
+fn answered(form: &Value, label: &str) -> [Value; 3] {
+    let answers = form["answers"].as_array().into_iter().flatten();
+    let mut own = answers.filter(|one| one["label"] == label);
+    let own = own.next().cloned().unwrap_or_default();
+    ["source", "answer", "state"].map(|part| own[part].clone())
+}
+
+#[tokio::test]
+async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notice() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-school-dates.html");
+    let (app, _employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    own["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", own).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let years = ["Start date year", "End date year"].map(|label| answered(&form, label));
+    let from_the_resume = ["2013", "2017"].map(|year| ["resume", year, "filled"]);
+    assert_eq!(years, from_the_resume, "{:#}", form["answers"]);
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }

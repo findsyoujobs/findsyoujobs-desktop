@@ -3,6 +3,7 @@
   const CONTROL =
     "input, textarea, select, button[aria-haspopup=listbox], [contenteditable=true], [role=radio], [role=checkbox], [role=switch], [role=combobox]:not(input)";
   const OUTSIDE = "header, nav, footer, [role=banner], [role=navigation], [role=search], [role=contentinfo]";
+  const HEADING = "legend, h1, h2, h3, h4, h5, [role=heading], .education--header, .employment-form > .header-row";
   const WHOLE = "form, main, body, [role=main], [role=dialog], [role=form]";
   const UNREAD = "input, textarea, select, button, option, script, style, svg, noscript, [role=listbox], [role=option], [role=menu], [aria-live]";
   const ERROR = "[role=alert], [class*=error i], [class*=failure i], [data-automation-id=errorMessage]";
@@ -93,9 +94,7 @@
     for (let up = parentOf(node); up; up = parentOf(up)) {
       const above = [...up.children].filter((child) => child.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING && !child.contains(node));
       for (const child of above.reverse()) {
-        const heading = child.matches("legend, h1, h2, h3, h4, h5, [role=heading]")
-          ? child
-          : controlsIn(child).length === 0 && [...child.querySelectorAll("legend, h1, h2, h3, h4, h5, [role=heading]")].at(-1);
+        const heading = child.matches(HEADING) ? child : controlsIn(child).length === 0 && [...child.querySelectorAll(HEADING)].at(-1);
         if (heading && words(heading)) return words(heading);
       }
       if (up.matches("body")) break;

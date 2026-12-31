@@ -21,6 +21,12 @@ The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.
 |---|---|---|---|
 | `greenhouse-zero-answer.html` | 05:44:55 | It showed "Notice Period (days)" empty, and every other required field with its answer | `5cccc90556ddf1b9a7e2d4d9565c2e70824038a9bf28c8b6d245dea939b25fcf` |
 
+`greenhouse-school-dates.html` is [Together AI's posting 5309323007](https://job-boards.greenhouse.io/togetherai/jobs/5309323007) on Greenhouse, "Senior Software Engineer - AI Compute, Together Cloud", recorded on 2026-12-31. The app filled it with a made-up person's answers and stopped where Submit comes. The person's notice was 30 days.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `greenhouse-school-dates.html` | 06:33:53 | It took 30 as the "Start date year" of a school. It draws the title "Education" in a plain paragraph, and not in a heading | `d12d0b68440bfce5b335e3e47ff04f1b4b6eb619e890443de1af4984853a0379` |
+
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 
 The recording leaves out these parts of the page:
