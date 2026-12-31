@@ -227,12 +227,21 @@ test("the kept answer typed again takes the place of a refused one", async () =>
 
 test("the questions of every form stand first, and an answer can change", async () => {
   const core = fakeCore();
-  core.applying.ask({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"], answer: "No", application_id: null });
+  core.applying.ask({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"], several: false, answer: "No", application_id: null });
   const { user, details } = await launch(core);
   const pick = await details.findByRole<HTMLSelectElement>("combobox", { name: "Do you have a relative here?" });
   expect(pick.value).toBe("No");
   await user.selectOptions(pick, "Yes");
   await waitFor(() => expect(core.sent.at(-1)).toEqual({ name: "applicant.answer", input: { key: "relative", answer: "Yes" } }));
+});
+
+test("an answer of several options shows each one ticked", async () => {
+  const core = fakeCore();
+  core.applying.ask({ key: "shifts", label: "What shifts are you applying for?", options: ["Evenings", "Nights", "Days"], several: true, answer: "Evenings\nDays", application_id: null });
+  const { details } = await launch(core);
+  const shifts = within(await details.findByRole("group", { name: "What shifts are you applying for?" }));
+  const ticked = shifts.getAllByRole<HTMLInputElement>("checkbox").map(({ checked }) => checked);
+  expect(ticked).toEqual([true, false, true]);
 });
 
 test("the details break no rule of accessibility", async () => {

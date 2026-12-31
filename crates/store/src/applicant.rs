@@ -27,7 +27,7 @@ pub struct Question {
     pub key: String,
     /// The words of the form that asked it last.
     pub label: String,
-    /// A JSON list of the answers that form offers, which only the core reads.
+    /// The answers that form offers as JSON, which only the core reads.
     pub options: Value,
     /// `None` until the candidate answers.
     pub answer: Option<String>,

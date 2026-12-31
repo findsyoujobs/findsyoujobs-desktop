@@ -333,6 +333,47 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
     chrome_is_gone(app.folder.path()).await
 }
 
+/// Cassia's form asks for shifts with 3 boxes, and a nurse may take several. The list of citizenships
+/// on the same form starts with "No answer".
+#[tokio::test]
+async fn r11_36_a_field_that_takes_several_options_gets_each_one_the_candidate_ticked() -> Outcome {
+    const SHIFTS: &str = "What shifts are you applying for?";
+    const STATUS: &str = "What's your citizenship / employment eligibility?";
+    let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    let shifts = that_asks(&asked, SHIFTS)?;
+    assert_eq!(shifts["options"], json!(["Evenings", "Nights", "Days"]));
+    assert_eq!(shifts["several"], true);
+    let status = that_asks(&asked, STATUS)?;
+    let first = &status["options"][0];
+    assert_eq!(first, "I am a U.S. Citizen/Permanent Resident");
+    assert_eq!(status["several"], false);
+    for question in &asked {
+        let answer = question["options"].as_array().and_then(|all| all.last());
+        let answer = match question["label"] == SHIFTS {
+            true => json!("Evenings\nDays"),
+            false => answer.cloned().unwrap_or(json!("30")),
+        };
+        let input = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", input).await?;
+    }
+
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    let shifts = that_asks(&filled, SHIFTS)?;
+    let held = [&shifts["source"], &shifts["answer"], &shifts["state"]];
+    let ticked = ["candidate", "Evenings, Days", "filled"];
+    assert_eq!(held, ticked, "{:#}", form["runs"][0]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 /// Clarisights' form has 2 consent boxes next to each other, and only the first is required. It writes
 /// "Required" for screen readers beside "First name", so the app once asked the candidate their name.
 #[tokio::test]

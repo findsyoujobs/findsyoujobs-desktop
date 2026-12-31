@@ -121,9 +121,20 @@ pub struct FormQuestion {
     pub label: String,
     /// The answers the form offers, or empty when it takes any text.
     pub options: Vec<String>,
+    /// Whether the candidate may take more than 1 of `options`.
+    pub several: bool,
+    /// With 1 option on each line when it takes several.
     pub answer: Option<String>,
     /// The application that waits for it.
     pub application_id: Option<String>,
+}
+
+/// The answers a form offers, as the store keeps them.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+pub(crate) enum Offered {
+    One(Vec<String>),
+    Several { several: Vec<String> },
 }
 
 /// The input of `applicant.answer`.
@@ -132,6 +143,7 @@ pub struct FormQuestion {
 #[serde(deny_unknown_fields)]
 pub struct AnswerQuestion {
     pub key: String,
+    /// With 1 option on each line when the question takes several.
     pub answer: String,
 }
 
@@ -330,10 +342,15 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
 
 impl FormQuestion {
     fn of(question: Question) -> Result<Self, CoreError> {
+        let (options, several) = match stored("options", question.options)? {
+            Offered::One(options) => (options, false),
+            Offered::Several { several } => (several, true),
+        };
         Ok(Self {
             key: question.key,
             label: question.label,
-            options: stored("options", question.options)?,
+            options,
+            several,
             answer: question.answer,
             application_id: question.application_id,
         })

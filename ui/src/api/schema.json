@@ -5,6 +5,7 @@
       "description": "The input of `applicant.answer`.",
       "properties": {
         "answer": {
+          "description": "With 1 option on each line when the question takes several.",
           "type": "string"
         },
         "key": {
@@ -1817,6 +1818,7 @@
     "FormQuestion": {
       "properties": {
         "answer": {
+          "description": "With 1 option on each line when it takes several.",
           "type": [
             "string",
             "null"
@@ -1842,12 +1844,17 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "several": {
+          "description": "Whether the candidate may take more than 1 of `options`.",
+          "type": "boolean"
         }
       },
       "required": [
         "key",
         "label",
         "options",
+        "several",
         "answer",
         "application_id"
       ],

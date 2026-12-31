@@ -1110,6 +1110,9 @@ export interface OpenedLink {
  * The input of `applicant.answer`.
  */
 export interface AnswerQuestion {
+  /**
+   * With 1 option on each line when the question takes several.
+   */
   answer: string;
   key: string;
 }
@@ -1184,6 +1187,9 @@ export interface WorkRight {
   right: RightToWork | null;
 }
 export interface FormQuestion {
+  /**
+   * With 1 option on each line when it takes several.
+   */
   answer: string | null;
   /**
    * The application that waits for it.
@@ -1198,6 +1204,10 @@ export interface FormQuestion {
    * The answers the form offers, or empty when it takes any text.
    */
   options: string[];
+  /**
+   * Whether the candidate may take more than 1 of `options`.
+   */
+  several: boolean;
 }
 /**
  * The input of `applications.add_manual`: an application the candidate sent outside the app. It
@@ -3591,13 +3601,14 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
 }
 
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
-  const fields = readFields(value, at, fail, ["answer", "application_id", "key", "label", "options"]);
+  const fields = readFields(value, at, fail, ["answer", "application_id", "key", "label", "options", "several"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
     "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
     "key": readString(fields["key"], child(at, "key"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
+    "several": readBoolean(fields["several"], child(at, "several"), fail),
   };
 }
 

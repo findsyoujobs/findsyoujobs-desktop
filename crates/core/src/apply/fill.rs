@@ -12,6 +12,7 @@ use super::ask::{self, Material};
 use super::form::{Choice, Control, FieldKey, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
 use super::words::Said;
+use crate::applicant::Offered;
 use crate::browser::{BrowserError, PageError};
 use crate::clock::Deadline;
 use crate::documents;
@@ -356,14 +357,15 @@ impl Filler {
             .into_iter()
             .map(|(spot, options)| {
                 let (key, label) = self.me.question(&spot.field.label);
-                let options = match spot.field.control {
-                    Control::Checkbox => json!(["Yes", "No"]),
-                    _ => json!(options),
+                let offered = match spot.field.control {
+                    Control::Checkbox => Offered::One(vec!["Yes".to_owned(), "No".to_owned()]),
+                    _ if spot.field.multiple => Offered::Several { several: options },
+                    _ => Offered::One(options),
                 };
                 Question {
                     key,
                     label,
-                    options,
+                    options: json!(offered),
                     answer: None,
                     application_id: Some(self.application_id.clone()),
                 }

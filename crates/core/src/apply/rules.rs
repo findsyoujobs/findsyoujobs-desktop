@@ -341,16 +341,10 @@ impl Me {
             return self.file(field, &label);
         }
         if let Some(answer) = self.learned.get(&self.question(&field.label).0) {
-            let want = match answer.to_lowercase().as_str() {
-                "yes" => Want::Yes,
-                "no" => Want::No,
-                _ => Want::Named(answer.clone()),
+            return match told(field, options, answer) {
+                Some(fill) => Decision::Fill(fill, Source::Candidate),
+                None => missing(field),
             };
-            let say = Answer::Say(answer.clone(), want);
-            if let Some(fill) = fitted(field, options, say) {
-                return Decision::Fill(fill, Source::Candidate);
-            }
-            return missing(field);
         }
         if let Some(permit) = self.permit(field, &label, options) {
             return permit;
@@ -1181,6 +1175,29 @@ fn kinds(options: &[String]) -> Option<Vec<(&String, JobType)>> {
     (named.len() > 1).then_some(named)
 }
 
+/// What the candidate's own answer puts in a field. Such an answer has each option they took on a line.
+fn told(field: &Field, options: &[String], answer: &str) -> Option<Fill> {
+    let want = |line: &str| match line.to_lowercase().as_str() {
+        "yes" => Want::Yes,
+        "no" => Want::No,
+        _ => Want::Named(line.to_owned()),
+    };
+    if field.multiple && !options.is_empty() {
+        let taken: Vec<usize> = answer
+            .lines()
+            .filter_map(|line| want(line).among(options))
+            .collect();
+        let taken = (0..options.len()).filter(|at| taken.contains(at));
+        let taken: Vec<String> = taken.map(|at| options[at].clone()).collect();
+        return (!taken.is_empty()).then_some(Fill::Pick(taken));
+    }
+    let text = match field.control {
+        Control::Text => answer.lines().collect::<Vec<_>>().join(", "),
+        _ => answer.to_owned(),
+    };
+    fitted(field, options, Answer::Say(text, want(answer)))
+}
+
 fn missing(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskCandidate,
@@ -1640,6 +1657,27 @@ mod tests {
         };
         let field = field(RECORD[0], Control::Radio, true);
         assert_eq!(says(&told, &field, &YES_NO), "picks No");
+    }
+
+    #[test]
+    fn an_answer_of_2_options_goes_only_where_a_field_takes_both() {
+        const SHIFTS: &str = "What shifts are you applying for?";
+        let mut nurse = me(None, "US");
+        let key = nurse.question(SHIFTS).0;
+        nurse.learned = HashMap::from([(key, "Evenings\nDays".to_owned())]);
+        let boxes = field(SHIFTS, Control::Checkboxes, true);
+        for (offered, answer) in [
+            (["Days", "Nights", "Evenings"], "picks Days, Evenings"),
+            (["Mornings", "Nights", "Days"], "picks Days"),
+            (["Mornings", "Nights", "Weekends"], "asks the candidate"),
+        ] {
+            assert_eq!(says(&nurse, &boxes, &offered), answer);
+        }
+        let radio = field(SHIFTS, Control::Radio, true);
+        let offered = ["Evenings", "Nights", "Days"];
+        assert_eq!(says(&nurse, &radio, &offered), "asks the candidate");
+        let text = field(SHIFTS, Control::Text, true);
+        assert_eq!(says(&nurse, &text, &[]), "writes Evenings, Days");
     }
 
     #[test]

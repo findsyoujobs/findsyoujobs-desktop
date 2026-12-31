@@ -38,7 +38,7 @@ function run(more: Partial<FormRun> = {}): FormRun {
 }
 
 function question(more: Partial<FormQuestion> = {}): FormQuestion {
-  return { key: "licence", label: "What is your driving licence number?", options: [], answer: null, application_id: id, ...more };
+  return { key: "licence", label: "What is your driving licence number?", options: [], several: false, answer: null, application_id: id, ...more };
 }
 
 async function launch(form: Partial<ApplicationForm> = {}, core: FakeCore = fakeCore({ applications: [discovered()] })) {
@@ -183,6 +183,21 @@ test("a question that only the user can answer shows under the form that asked i
   expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
+test("a question that takes several options keeps every ticked one, and only on Save", async () => {
+  const core = fakeCore({ applications: [discovered()] });
+  core.applying.ask(question({ key: "shifts", label: "What shifts are you applying for?", options: ["Evenings", "Nights", "Days"], several: true }));
+  const { user, form } = await launch({ runs: [run({ status: "waiting_for_user", code: "needs_answer", evidence: "" })] }, core);
+  const shifts = within(await form.findByRole("group", { name: "What shifts are you applying for?" }));
+  await user.click(shifts.getByRole("button", { name: "Save" }));
+  await user.click(shifts.getByRole("checkbox", { name: "Days" }));
+  await user.click(shifts.getByRole("checkbox", { name: "Nights" }));
+  await user.click(shifts.getByRole("checkbox", { name: "Evenings" }));
+  await user.click(shifts.getByRole("checkbox", { name: "Nights" }));
+  expect(sent(core, "applicant.answer")).toEqual([]);
+  await user.click(shifts.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "shifts", answer: "Evenings\nDays" }]));
+});
+
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {
   const { core, user, form } = await launch({
     refused: "already_sent",
@@ -223,7 +238,11 @@ test("a state that does not open says so and opens again on request", async () =
 
 test("the form breaks no rule of accessibility", async () => {
   const core = fakeCore({ applications: [discovered()] });
-  core.applying.ask(question(), question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] }));
+  core.applying.ask(
+    question(),
+    question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] }),
+    question({ key: "shifts", label: "What shifts are you applying for?", options: ["Evenings", "Days"], several: true }),
+  );
   const { form } = await launch({ runs: [run({ status: "waiting_for_user", code: "needs_answer", evidence: "" })] }, core);
   await form.findByRole("textbox");
   expect(await violations()).toEqual([]);
