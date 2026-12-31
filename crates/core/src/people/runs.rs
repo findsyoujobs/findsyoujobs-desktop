@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use super::limits::{self, Shown};
 use super::plan::{ALREADY_CONNECTED, LOOK_AGAIN_MS, meter};
-use super::site::{self, About};
+use super::site;
 use super::{changed, employer, words};
 use crate::app::{NoInput, NoOutput};
 use crate::applications::ApplicationInput;
@@ -35,20 +35,16 @@ pub(crate) struct AboutAsk {
 
 /// Reads whether the session works, which ends each pause whose time is over.
 pub(crate) async fn check(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreError> {
-    session(&run, Want::Session, About::default()).await
+    session(&run, Want::Session).await
 }
 
 /// Shows the candidate the site's sign-in page until they are through.
 pub(crate) async fn sign_in(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreError> {
-    let about = About {
-        is_for_candidate: true,
-        ..About::default()
-    };
-    session(&run, Want::SignIn, about).await
+    session(&run, Want::SignIn).await
 }
 
-async fn session(run: &OpCtx, want: Want, about: About) -> Result<NoOutput, CoreError> {
-    let Found::Session { name } = asked(run, want, about, None).await? else {
+async fn session(run: &OpCtx, want: Want) -> Result<NoOutput, CoreError> {
+    let Found::Session { name } = asked(run, want, None).await? else {
         return Err(off_script("a session"));
     };
     let now = run.core.clock.now();
@@ -107,7 +103,7 @@ pub(crate) async fn find(run: OpCtx, input: ApplicationInput) -> Result<NoOutput
             roles: vec![referral.title.clone(), String::new()],
             page: referral.next_page,
         };
-        let found = asked(&run, want, About::default(), None).await?;
+        let found = asked(&run, want, None).await?;
         let Found::People { people: found } = found else {
             return Err(off_script("people"));
         };
@@ -123,7 +119,7 @@ pub(crate) async fn find(run: OpCtx, input: ApplicationInput) -> Result<NoOutput
 /// Reads which companies of the site the employer could be, and keeps what they say.
 async fn look_up(run: &OpCtx, referral: &Referral) -> Result<Option<Employer>, CoreError> {
     let name = referral.company.clone();
-    let found = asked(run, Want::Companies { name }, About::default(), None).await?;
+    let found = asked(run, Want::Companies { name }, None).await?;
     let Found::Companies { companies } = found else {
         return Err(off_script("companies"));
     };
@@ -181,11 +177,7 @@ pub(crate) async fn send(run: OpCtx, input: AboutAsk) -> Result<NoOutput, CoreEr
         (AskState::Sending, AskKind::Message) => Want::IsMessaged { person, text },
         _ => return Ok(NoOutput {}),
     };
-    let about = About {
-        ask_id: Some(id.clone()),
-        ..About::default()
-    };
-    let Found::Settled { outcome, rest_ms } = asked(&run, want, about, Some(&ask)).await? else {
+    let Found::Settled { outcome, rest_ms } = asked(&run, want, Some(&ask)).await? else {
         return Err(off_script("how an ask ended"));
     };
     let now = run.core.clock.now();
@@ -244,7 +236,7 @@ fn word(why: Why) -> &'static str {
 
 /// Reads who accepted, and what the people the app asked wrote since.
 pub(crate) async fn read(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreError> {
-    let found = asked(&run, Want::Inbox, About::default(), None).await?;
+    let found = asked(&run, Want::Inbox, None).await?;
     let Found::Inbox { talks, accepted } = found else {
         return Err(off_script("the inbox"));
     };
@@ -263,7 +255,7 @@ pub(crate) async fn read(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreEr
     for (done, person) in people.iter().enumerate() {
         run.progress(done as f32 / people.len() as f32, "");
         let name = person.name.clone();
-        let found = asked(&run, Want::Thread { name }, About::default(), None).await?;
+        let found = asked(&run, Want::Thread { name }, None).await?;
         let Found::Thread { lines } = found else {
             return Err(off_script("a thread"));
         };
@@ -358,13 +350,8 @@ fn off_script(wanted: &str) -> CoreError {
 }
 
 /// Asks the site 1 thing, and keeps what a refusal of the site means for the account and the ask.
-async fn asked(
-    run: &OpCtx,
-    want: Want,
-    about: About,
-    ask: Option<&Ask>,
-) -> Result<Found, CoreError> {
-    let fault = match site::ask(run, want, about).await? {
+async fn asked(run: &OpCtx, want: Want, ask: Option<&Ask>) -> Result<Found, CoreError> {
+    let fault = match site::ask(run, want, ask.map(|ask| ask.id.clone())).await? {
         Ok(found) => return Ok(found),
         Err(fault) => fault,
     };
