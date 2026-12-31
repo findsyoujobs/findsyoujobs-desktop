@@ -849,6 +849,7 @@
     "on": "开",
     "undone": "已撤销",
     "was": "之前：{{from}}。现在：{{to}}。",
+    "membership": "你用于内推的账号方案",
     "logs_kept": "应用保留日志的天数",
     "activity_kept": "应用保留活动记录的天数",
     "actions_one": "{{number}} 个操作",
@@ -860,7 +861,8 @@
       "removed": "申请已移除",
       "restored": "职位已恢复",
       "followed": "已关注公司",
-      "unfollowed": "已取消关注公司"
+      "unfollowed": "已取消关注公司",
+      "referrer": "内推人已更改"
     },
     "plan": {
       "title": "这是我的计划",

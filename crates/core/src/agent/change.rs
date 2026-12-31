@@ -85,6 +85,12 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
             let is_new = before["is_tracked"] == false;
             was(is_new, "applications.remove", "id", application)
         }
+        "people.set" => {
+            let (choices, back) = values(asked, before, returned);
+            let (limits, numbers) = own_limits(before, returned);
+            let fields = choices.into_iter().chain(limits).collect();
+            (fields, [back, numbers].concat())
+        }
         "jobs.set_referrer" => {
             let parts = [
                 ("referrer_name", "name"),
@@ -177,6 +183,35 @@ fn switched(before: &Value, source: &Value, is_enabled: &Value) -> (Vec<FieldCha
     };
     let now = Value::Object(call.args.clone());
     values(&call, &json!({ "is_enabled": was_enabled }), &now)
+}
+
+/// The limits whose number the user set by hand, before or now. A change of the plan takes them all away.
+fn own_limits(before: &Value, after: &Value) -> (Vec<FieldChange>, Vec<Call>) {
+    let of = |account: &Value| -> Vec<(Value, Value, Value)> {
+        let meters = account["meters"].as_array().into_iter().flatten();
+        let windows = meters.flat_map(|one| {
+            let windows = one["windows"].as_array().into_iter().flatten();
+            windows.map(|window| (&one["meter"], &window["span"], &window["own"]))
+        });
+        windows
+            .map(|(meter, span, own)| (meter.clone(), span.clone(), own.clone()))
+            .collect()
+    };
+    let now = of(after);
+    let changed = of(before).into_iter().filter_map(|(meter, span, old)| {
+        let new = now.iter().find(|new| (&new.0, &new.1) == (&meter, &span));
+        let new = new.map_or(&Value::Null, |(.., own)| own);
+        let field = FieldChange {
+            name: format!("{}_{}", meter.as_str()?, span.as_str()?),
+            from: words(&old),
+            to: words(new),
+        };
+        let limit = json!({ "meter": meter, "span": span, "most": old });
+        let tool = "people.set".to_owned();
+        let args = Map::from_iter([("limit".to_owned(), limit)]);
+        (*new != old).then_some((field, Call { tool, args }))
+    });
+    changed.unzip()
 }
 
 /// The kinds of work that another model does now.

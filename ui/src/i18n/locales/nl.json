@@ -849,6 +849,7 @@
     "on": "Aan",
     "undone": "Ongedaan gemaakt",
     "was": "Eerst: {{from}}. Nu: {{to}}.",
+    "membership": "Het abonnement van je account voor aanbevelingen",
     "logs_kept": "Dagen dat de app zijn logboeken bewaart",
     "activity_kept": "Dagen dat de app zijn activiteit bewaart",
     "actions_one": "{{number}} actie",
@@ -860,7 +861,8 @@
       "removed": "Sollicitatie verwijderd",
       "restored": "Baan teruggehaald",
       "followed": "Bedrijf gevolgd",
-      "unfollowed": "Bedrijf niet meer gevolgd"
+      "unfollowed": "Bedrijf niet meer gevolgd",
+      "referrer": "Gewijzigd wie je aanbeveelt"
     },
     "plan": {
       "title": "Dit is mijn plan",

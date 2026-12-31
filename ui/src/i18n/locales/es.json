@@ -852,6 +852,7 @@
     "on": "Activado",
     "undone": "Deshecho",
     "was": "Antes: {{from}}. Ahora: {{to}}.",
+    "membership": "El plan de tu cuenta para recomendaciones",
     "logs_kept": "Días que la app guarda sus registros",
     "activity_kept": "Días que la app guarda su actividad",
     "actions_one": "{{number}} acción",
@@ -864,7 +865,8 @@
       "removed": "Candidatura quitada",
       "restored": "Empleo recuperado",
       "followed": "Empresa seguida",
-      "unfollowed": "Empresa ya no seguida"
+      "unfollowed": "Empresa ya no seguida",
+      "referrer": "Cambió quien te recomienda"
     },
     "plan": {
       "title": "Este es mi plan",

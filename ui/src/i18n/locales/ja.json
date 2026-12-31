@@ -849,6 +849,7 @@
     "on": "オン",
     "undone": "元に戻しました",
     "was": "変更前: {{from}}。変更後: {{to}}。",
+    "membership": "紹介に使うアカウントのプラン",
     "logs_kept": "アプリがログを残す日数",
     "activity_kept": "アプリがアクティビティを残す日数",
     "actions_one": "操作 {{number}} 件",
@@ -860,7 +861,8 @@
       "removed": "応募を削除",
       "restored": "求人を戻しました",
       "followed": "会社をフォロー",
-      "unfollowed": "会社のフォローを解除"
+      "unfollowed": "会社のフォローを解除",
+      "referrer": "紹介者を変更"
     },
     "plan": {
       "title": "これが私の計画です",

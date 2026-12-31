@@ -852,6 +852,7 @@
     "on": "Ligado",
     "undone": "Desfeito",
     "was": "Antes: {{from}}. Agora: {{to}}.",
+    "membership": "O plano da sua conta para indicações",
     "logs_kept": "Dias que o app guarda os registros",
     "activity_kept": "Dias que o app guarda a atividade",
     "actions_one": "{{number}} ação",
@@ -864,7 +865,8 @@
       "removed": "Candidatura removida",
       "restored": "Vaga recuperada",
       "followed": "Empresa seguida",
-      "unfollowed": "Empresa não mais seguida"
+      "unfollowed": "Empresa não mais seguida",
+      "referrer": "Mudou quem indica você"
     },
     "plan": {
       "title": "Este é o meu plano",

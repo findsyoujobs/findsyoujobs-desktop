@@ -849,6 +849,7 @@
     "on": "An",
     "undone": "Rückgängig gemacht",
     "was": "Vorher: {{from}}. Jetzt: {{to}}.",
+    "membership": "Der Tarif deines Kontos für Empfehlungen",
     "logs_kept": "Tage, die die App ihre Protokolle behält",
     "activity_kept": "Tage, die die App ihre Aktivität behält",
     "actions_one": "{{number}} Aktion",
@@ -860,7 +861,8 @@
       "removed": "Bewerbung entfernt",
       "restored": "Job zurückgeholt",
       "followed": "Firma gefolgt",
-      "unfollowed": "Firma nicht mehr gefolgt"
+      "unfollowed": "Firma nicht mehr gefolgt",
+      "referrer": "Empfehlende Person geändert"
     },
     "plan": {
       "title": "Das ist mein Plan",
