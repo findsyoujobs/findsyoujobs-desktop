@@ -74,7 +74,7 @@ CREATE TABLE referral_people (
 ) WITHOUT ROWID;
 CREATE INDEX ix_referral_people_contact ON referral_people (contact_id);
 
-CREATE TABLE asks (
+CREATE TABLE referral_asks (
   id             TEXT PRIMARY KEY,
   application_id TEXT NOT NULL REFERENCES referrals (application_id) ON DELETE CASCADE,
   contact_id     TEXT NOT NULL REFERENCES contacts (id) ON DELETE CASCADE,
@@ -90,14 +90,14 @@ CREATE TABLE asks (
   CHECK (state NOT IN ('sending', 'sent', 'unconfirmed') OR sent_at IS NOT NULL),
   CHECK (kind = 'invite' OR text <> '')
 );
-CREATE INDEX ix_asks_application ON asks (application_id);
-CREATE INDEX ix_asks_state ON asks (state, due_at);
-CREATE UNIQUE INDEX ix_asks_once ON asks (contact_id, kind) WHERE state IN ('queued', 'sending', 'sent', 'unconfirmed');
+CREATE INDEX ix_referral_asks_application ON referral_asks (application_id);
+CREATE INDEX ix_referral_asks_state ON referral_asks (state, due_at);
+CREATE UNIQUE INDEX ix_referral_asks_once ON referral_asks (contact_id, kind) WHERE state IN ('queued', 'sending', 'sent', 'unconfirmed');
 
 CREATE TABLE people_spends (
   id       TEXT PRIMARY KEY,
   meter    TEXT NOT NULL,
-  ask_id   TEXT REFERENCES asks (id) ON DELETE SET NULL,
+  ask_id   TEXT REFERENCES referral_asks (id) ON DELETE SET NULL,
   spent_at INTEGER NOT NULL
 );
 CREATE INDEX ix_people_spends ON people_spends (spent_at);
