@@ -3,7 +3,7 @@ import { line as lineOf, standing } from "./applications/needs";
 import { inProgress } from "./applications/tracker";
 import { Casey } from "./Casey";
 import { count } from "./discover/words";
-import { dollars } from "./dollars";
+import { cents } from "./dollars";
 import { Icon, type IconName } from "./icons";
 import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
@@ -50,7 +50,7 @@ export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Pr
             {place === "top" && line !== undefined && <span className="text-11.5 font-bold text-warnInk">{line}</span>}
           </span>
         )}
-        {wide && place === "foot" && line !== undefined && <span className="ms-auto min-w-0 truncate text-11.5 font-medium text-ink3">{line}</span>}
+        {wide && place === "foot" && line !== undefined && <span className="ms-auto min-w-0 text-end text-11.5 leading-1.3 font-medium text-ink3">{line}</span>}
         {wide && holds > 0 && <span className="ms-auto text-12 font-medium text-ink3">{count(settings.language, holds)}</span>}
       </button>
     );
@@ -106,7 +106,7 @@ export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Pr
         </button>
       )}
       <div className={`flex flex-col gap-0.5 border-t border-line pt-1 ${work.length > 0 ? "mt-1" : "mt-auto"}`}>
-        {item("usage", "chart", "foot", 0, spent === undefined ? undefined : t("nav.spent", { spend: dollars(settings.language, spent) }))}
+        {item("usage", "chart", "foot", 0, spent === undefined ? undefined : t("nav.spent", { spend: cents(settings.language, spent) }))}
         {item("settings", "gear", "foot")}
       </div>
     </nav>
