@@ -144,6 +144,7 @@ impl From<BrowserError> for CoreError {
             BrowserError::Deadline => ErrorCode::BrowserTimedOut,
             BrowserError::ProfileInUse
             | BrowserError::LaunchFailed { .. }
+            | BrowserError::IdentityNotApplied { .. }
             | BrowserError::PageClosed
             | BrowserError::Page(_) => ErrorCode::BrowserFailed,
         };

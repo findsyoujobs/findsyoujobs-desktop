@@ -99,6 +99,11 @@ async fn answer(stream: TcpStream, held: &watch::Sender<usize>) -> io::Result<()
             b"<!doctype html><script>location.replace('/blur.html')</script><img src=/never>"
                 .to_vec(),
         ),
+        "/agent.js" => (
+            "200 OK",
+            "",
+            b"onmessage = ({ ports }) => ports[0].postMessage(navigator.userAgent)".to_vec(),
+        ),
         "/download.html" => (
             "200 OK",
             "",
@@ -109,8 +114,12 @@ async fn answer(stream: TcpStream, held: &watch::Sender<usize>) -> io::Result<()
             Err(_) => ("404 Not Found", "", b"no such page".to_vec()),
         },
     };
+    let kind = match path.ends_with(".js") {
+        true => "javascript",
+        false => "html",
+    };
     let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n{extra}\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: text/{kind}; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n{extra}\r\n",
         page.len()
     );
     stream.write_all(head.as_bytes()).await?;

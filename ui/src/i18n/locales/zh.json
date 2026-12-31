@@ -6,7 +6,8 @@
     "resume": "我的简历",
     "settings": "设置",
     "usage": "用量",
-    "spent": "7 天内 {{spend}}"
+    "spent": "7 天内 {{spend}}",
+    "working": "进行中"
   },
   "onboarding": {
     "title": "设置你的求职搜索。",
@@ -17,12 +18,14 @@
     "continue_with": "用 {{name}} 继续",
     "number": "第 {{number}} 步，共 {{all}} 步",
     "here": "你在这一步",
+    "optional": "可选",
     "step": {
       "language": "语言和国家",
       "model": "AI 模型",
       "resume": "你的简历",
       "wanted": "你想要的工作",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "求职邮箱"
     },
     "failed": "这一步没有完成",
     "needs_country": "选择你的国家后才能继续。",
@@ -64,6 +67,16 @@
       "without": "暂时不用 Chrome，继续",
       "failed": "Google Chrome 没有启动",
       "reinstall": "请你自己打开一次 Chrome。如果也打不开，请重新安装。"
+    },
+    "mailbox": {
+      "before": "登录验证码、回执和回复",
+      "line": "应用会替你输入登录验证码，根据回执确认每份申请，并在雇主回复时移动申请。如果跳过这一步，每份申请会一直显示“未确认”，直到你自己标记。",
+      "best": "最好：一个只用于求职的新地址。",
+      "best_line": "应用会读取邮箱里的所有邮件，所以不要让个人邮件进来。",
+      "make": "创建 Gmail 地址",
+      "resume": "你的简历上是 {{address}}。请登录那个邮箱，这样到处都用同 1 个地址。",
+      "skip": "跳过这一步",
+      "skip_line": "跳过后，你需要自己输入登录验证码，并手动移动每份申请。"
     }
   },
   "discover": {
@@ -84,6 +97,7 @@
     "kept": "下面的职位来自 {{when}} 的扫描。",
     "unread": "未能完整读取的来源:{{number}}。下次扫描会重新读取。",
     "unread_title": "未能完整读取的来源",
+    "missing": "应用尚无法读取的招聘网站({{country}}):{{boards}}",
     "search_old": "这次扫描之后，你的求职条件有更改。下次扫描会查找符合条件的职位。",
     "no_title": "没有招聘信息使用职位名称“{{title}}”。",
     "title_elsewhere": "没有“{{title}}”职位符合你的其他求职条件。使用该名称的招聘信息：{{number}}。",
@@ -411,6 +425,26 @@
       "remove": "申请没有移除",
       "archive": "申请没有归档",
       "restore": "申请没有恢复"
+    },
+    "needs": {
+      "count": "需要你处理：{{number}}",
+      "is": {
+        "questions": "表单有问题要问你",
+        "answered": "已全部回答，尚未发送",
+        "captcha": "停在验证码",
+        "email_code": "需要邮件里的验证码",
+        "account": "需要一个账号",
+        "file": "需要另一份文件",
+        "closed": "职位已关闭",
+        "unconfirmed": "发送出去了吗？",
+        "not_sent": "未发送",
+        "stopped": "已停止",
+        "filling": "正在申请…"
+      },
+      "answer": "待回答的问题：{{number}}",
+      "send": "立即发送",
+      "finish": "自己完成",
+      "tell": "告诉应用"
     }
   },
   "resume": {
@@ -801,24 +835,27 @@
     "gate_failed": "AI 模型的回答没有通过与你简历的核对，所以应用一份也没有保留。",
     "unknown_document": "应用里已经没有这份简历。",
     "document_superseded": "新版本已取代这一版。",
-    "browser_missing": "这台电脑上没有 Google Chrome。应用需要它来生成 PDF。",
-    "browser_failed": "Google Chrome 无法生成 PDF。",
-    "browser_timed_out": "Google Chrome 生成 PDF 用时过长。",
+    "browser_missing": "这台电脑上没有 Google Chrome。应用需要它。",
+    "browser_failed": "Google Chrome 已停止，或者无法打开或打印页面。",
+    "browser_timed_out": "Google Chrome 打开或打印页面用时过长。",
     "page_closed": "应用已处理完此页面并将其关闭。",
     "file_not_written": "应用无法把文件写入“下载”文件夹。",
     "paused": "AI 服务商连续出错，因此应用暂停了调用。",
     "unknown_question": "应用中已没有这个问题。",
     "needs_answer": "申请表问了只有你能回答的问题。",
+    "answer_not_offered": "申请表的选项里没有这个答案。请给出另一个答案。",
     "file_needed": "申请表需要一个应用没有的文件。",
     "account_needed": "申请表需要账号，应用目前还不会登录。",
     "captcha_shown": "页面显示了人机验证，应用目前还不能处理。",
-    "email_code_needed": "页面需要你邮箱里的验证码，应用目前还不会读取。",
+    "email_code_needed": "页面需要您邮箱中的验证码，但没有收到。",
     "form_not_found": "应用在页面上没有找到申请表。",
     "form_stuck": "申请表没有进入下一页。",
+    "banner_stays": "应用按下按钮后，Cookie 横幅仍留在页面上。",
     "field_not_filled": "申请表的一个字段没有保留答案。",
     "submit_refused": "页面没有接受申请。",
     "submit_unconfirmed": "应用已点击提交，但无法确认申请是否发出。",
     "already_sent": "这份申请已发出，或可能已发出。",
+    "form_on_its_way": "应用正在处理这份表单。请先让它停下，再自己填完。",
     "application_rejected": "这份申请在“已拒绝”中，所以应用不会发送它。请先把它移到“排队中”。",
     "no_link": "应用没有这个职位的链接。",
     "resume_not_written": "这份申请还没有简历，请先写一份。",
@@ -827,13 +864,23 @@
     "no_mailbox": "没有可读取的邮箱。请连接一个，并选择应用可以读取的内容。",
     "mail_refused": "邮件服务器拒绝了这个地址或应用专用密码。",
     "mail_denied": "你没有允许应用读取你的邮件，所以没有连接任何邮箱。",
+    "mail_app_refused": "邮件服务商拒绝的是这个应用副本，而不是你的账户。请用其他方式连接邮箱，或在更新应用后重试。",
     "mail_unregistered": "此版本的应用还不能在这家服务商登录。请选择其他方式连接邮箱。",
-    "mail_unreachable": "应用无法连接到邮件服务器。请检查服务器名称、端口和你的网络。",
+    "mail_unreachable": "应用无法连接到邮件服务器。请检查你的网络，如果你填写过服务器名称和端口，也请检查它们。",
     "mail_unreadable": "应用无法读取邮件服务器发来的内容。",
     "mail_timeout": "带验证码或链接的邮件没有及时到达。",
     "mail_unparseable": "AI 模型对这封邮件的回答不是应用能读取的格式。",
     "mail_moved": "这封邮件已经移动过一个申请，所以会留在那个申请中。",
-    "unknown_mail": "应用中已没有这封邮件。"
+    "unknown_mail": "应用中已没有这封邮件。",
+    "unknown_chat": "应用中已没有此聊天。",
+    "agent_unparseable": "Casey 的回答不是应用能读取的格式。",
+    "too_many_calls": "Casey 在 1 轮中执行 8 个操作后停下了。告诉它继续。",
+    "only_the_user": "只有你能做这件事，Casey 不能。",
+    "autopilot_off": "设置的“申请”中已关闭自动提交，所以 Casey 不会发送。",
+    "no_sending": "Casey 的聊天设为“不发送”，所以没有发送任何内容。",
+    "read_only": "此聊天设为“只读”，所以 Casey 只会改动文档。",
+    "no_page": "Casey 没有打开任何页面。",
+    "element_expired": "Casey 还没来得及操作，页面就变了。"
   },
   "tailored": {
     "title": "针对职位的简历",
@@ -1036,7 +1083,8 @@
     "unopened": "你的申请人信息没有打开",
     "unsaved": "你的申请人信息没有保存",
     "refused": "未保存。",
-    "unanswered": "你的回答没有保存"
+    "unanswered": "你的回答没有保存",
+    "sends": "保存回答的同时，也会把你的申请发给{{companies}}。"
   },
   "sending": {
     "title": "雇主的申请表",
@@ -1049,7 +1097,9 @@
       "resume": "应用正在准备你的简历。",
       "opening": "应用正在打开申请表。",
       "filling": "应用正在填写申请表。",
-      "sending": "应用已点击提交，正在读取页面的回应。"
+      "captcha": "图片验证码拦住了申请表。请在实时画面中完成验证，其余由应用完成。",
+      "sending": "应用已点击提交，正在读取页面的回应。",
+      "code": "表单正在等待您邮箱中的验证码。"
     },
     "status": {
       "filling": "应用正在填写申请表。",
@@ -1083,7 +1133,8 @@
     "failed": {
       "start": "应用没有开始填写申请表",
       "stop": "应用没有停止",
-      "settle": "你的回答没有保存"
+      "settle": "你的回答没有保存",
+      "code": "验证码没有送达表单"
     },
     "review": {
       "title": "发送这份申请？",
@@ -1094,12 +1145,56 @@
       "waits": "简历还没写好。应用会先等它写完。",
       "send": "发送给 {{company}}"
     },
-    "calls": "部分答案可能会调用你的 AI 模型。"
+    "calls": "部分答案可能会调用你的 AI 模型。",
+    "sent_myself": "我自己发送了",
+    "goes_on": "回答完最后一个后，应用会自动填写并发送表单。",
+    "yours": "这份表单由你自己完成，所以保存回答不会提交它。"
+  },
+  "code": {
+    "waiting": "等待验证码",
+    "reading": "等待验证码。",
+    "sent": "已于 {{time}} 发送至 {{email}}。应用会等到 {{until}}。",
+    "none": "应用没有从您的邮箱收到验证码。",
+    "connect": "连接您的邮箱",
+    "title": "轮到您了：{{company}} 的验证码",
+    "line": "{{company}} 于 {{time}} 向 {{email}} 发送了验证码。请在下方输入，应用会完成表单。",
+    "refused": "页面没有接受上一个验证码：",
+    "type": "输入 {{company}} 的验证码",
+    "send": "发送验证码",
+    "meanwhile": "尚未向 {{company}} 发送任何内容。应用会让页面保持打开到 {{time}}。"
   },
   "live": {
     "open": "打开实时画面",
     "page": "应用正在处理的页面",
-    "failed": "页面没有显示"
+    "failed": "页面没有显示",
+    "watching": "正在观看",
+    "opening": "正在打开页面",
+    "stop": "停止这份申请",
+    "stop_tip": "关闭申请表，不发送",
+    "frame": "实时，每秒 {{number}} 帧",
+    "frames": "实时，每秒 {{number}} 帧",
+    "typing": "自动投递正在输入。",
+    "answer": "已填 {{number}} 项，本页还剩 {{left}} 项。",
+    "answers": "已填 {{number}} 项，本页还剩 {{left}} 项。",
+    "form": "正在打开申请表。",
+    "queued": "正在等待自动投递。",
+    "turn": "自动投递一次填写 1 份申请表。",
+    "take": "接管",
+    "take_tip": "由你亲自在页面上输入，自动投递会等待。",
+    "hand_back": "交还",
+    "hand_back_tip": "把页面交还给自动投递",
+    "taken": "由你控制",
+    "taken_strip": "现在由你控制。\n自动投递填完当前字段后停下，并保留你输入的内容。",
+    "by_hand": "你正在输入",
+    "hands": "你的按键和点击会发送到此页面",
+    "asked": "Casey 需要你",
+    "captcha_strip": "应用没能通过这项验证。\n请在此完成验证后交还。尚未发送任何内容。",
+    "title": "实时申请",
+    "idle": "现在没有在填写任何内容。",
+    "none": "没有打开的申请表。",
+    "queue": "打开队列",
+    "nothing": "没有可显示的内容。",
+    "application": "打开这份申请"
   },
   "mailbox": {
     "line": "你整个求职过程使用的唯一地址。",
@@ -1113,23 +1208,35 @@
       "leaves": "什么会离开这台电脑",
       "leaves_text": "只有与你的邮件服务商的连接。如果你还让 AI 归类不明确的邮件，这类邮件的发件人、主题和前 2,000 个字符会发送给你的 AI 提供商。",
       "stops": "如何停止",
-      "stops_text": "关闭后，应用会立即停止读取。断开连接会删除密码和应用保存的所有邮件。",
+      "stops_text": "关闭后，应用会立即停止读取。退出登录会删除密码或登录信息，以及应用保存的所有邮件。",
       "which": "用哪个邮箱",
       "which_text": "最好用一个只用于求职的新地址。如果连接其他邮箱，请选择 1 个文件夹或标签供应用读取。"
     },
     "turn_on": "让应用读取我的邮件",
     "form": {
-      "title": "你的邮箱，使用应用专用密码",
+      "title": "其他邮箱，使用应用专用密码",
       "address": "邮箱地址",
       "host": "IMAP 服务器",
       "port": "端口",
       "password": "应用专用密码",
-      "password_note": "这不是你平时的密码。它由你的邮件服务商生成。",
-      "how": "如何为 Gmail 生成一个",
+      "password_note": "这不是你平时的密码。",
+      "how": "如何生成一个",
       "connect": "连接并检查",
       "connecting": "正在连接…",
       "unconnected": "邮箱没有连接成功"
     },
+    "sign_in": "使用 {{provider}} 登录",
+    "other": "其他邮箱",
+    "instead": "改用 Google 或 Microsoft",
+    "at": "这个地址属于 {{provider}}。在那里登录，就不需要应用专用密码。",
+    "by_password": "改用应用专用密码",
+    "differs": "你的简历上写的是 {{address}}。请把这个地址写进简历，或改为登录那个邮箱。",
+    "differs_gmail": "你的简历上写的是 {{address}}。请把这个地址写进简历，或改为登录那个 Gmail。",
+    "waiting": "正在等待 Google",
+    "waiting_line": "Google 的登录页面已在你的浏览器中打开。请在那里选择你求职用的邮箱，并允许读取邮件。应用从不发送邮件。",
+    "connected": "你的邮箱已连接",
+    "goodbye": "你可以关闭此标签页，回到 Finds you jobs。",
+    "signed_out": "Google 已让应用退出登录。请重新登录，应用会读取错过的邮件。",
     "yours": "你的邮箱",
     "last_read": "上次读取：{{time}}。",
     "never_read": "尚未读取。",
@@ -1141,8 +1248,8 @@
     },
     "check_now": "立即检查",
     "reconnect": "重新连接",
-    "disconnect": "断开连接",
-    "disconnect_line": "删除密码和应用保存的所有邮件。你的申请保持不变。",
+    "sign_out": "退出登录",
+    "sign_out_line": "删除密码或登录信息，以及应用保存的所有邮件。你的申请保持不变。",
     "not_read": "应用无法读取你的邮箱",
     "reads": "它读取什么",
     "reads_line": "读取全部邮件时，无论确认邮件来自哪个地址，应用都能找到。",

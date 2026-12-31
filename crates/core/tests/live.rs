@@ -13,7 +13,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::browser::{Frame, Jar};
+use findsyoujobs_core::browser::{Answers, Frame, Jar, Key, PageError};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -28,6 +28,7 @@ use processes::chrome_is_gone;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
+use tokio::sync::broadcast;
 use tokio::sync::watch::Receiver;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
@@ -126,20 +127,58 @@ impl App {
         Ok(application["card"]["id"].clone())
     }
 
-    /// Waits until the app names as many live pages as this, which the core says by an event.
-    async fn pages(&self, count: usize) -> Outcome<Vec<Value>> {
+    /// Waits until the live pages are as `is_there` wants them. The core says each change by an event.
+    async fn pages_once(&self, is_there: impl Fn(&[Value]) -> bool) -> Outcome<Vec<Value>> {
         let wait = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
                 let pages = self.call("browser.pages", json!({})).await?;
                 let pages = pages["pages"].as_array().cloned().unwrap_or_default();
-                if pages.len() == count {
+                if is_there(&pages) {
                     return Ok(pages);
                 }
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
         soon(&self.seam, wait).await?
+    }
+
+    async fn pages(&self, count: usize) -> Outcome<Vec<Value>> {
+        self.pages_once(|pages| pages.len() == count).await
+    }
+
+    /// Waits for the events that lead the window to this address.
+    async fn hears_of(&self, events: &mut broadcast::Receiver<Event>, url: &str) -> Outcome {
+        let wait = async {
+            loop {
+                if matches!(events.recv().await?, Event::PagesChanged)
+                    && self.call("browser.pages", json!({})).await?["pages"][0]["url"] == url
+                {
+                    return Ok(());
+                }
+            }
+        };
+        soon(&self.seam, wait).await?
+    }
+
+    /// Lets seconds pass on the app's clock while it counts the pictures of the page on screen, until the
+    /// count that it tells is as `is_there` wants it.
+    async fn counts_pictures(&self, is_there: impl Fn(u64) -> bool) -> Outcome {
+        let mut waits = self.seam.waits();
+        let mut told = pin!(self.pages_once(|pages| {
+            let page = pages.first();
+            page.and_then(|page| page["frames_a_second"].as_u64())
+                .is_some_and(&is_there)
+        }));
+        for _ in 0..100 {
+            self.seam.run(Duration::from_secs(1));
+            select! {
+                biased;
+                pages = &mut told => return pages.map(drop),
+                begun = waits.changed() => begun?,
+            }
+        }
+        Err("100 seconds went by without that count".into())
     }
 
     /// The next picture that `is_it` takes.
@@ -248,6 +287,59 @@ async fn a_view_follows_its_run_into_another_tab() -> Outcome {
 }
 
 #[tokio::test]
+async fn the_window_hears_that_a_page_it_shows_went_elsewhere_and_how_many_pictures_come() -> Outcome
+{
+    let app = App::start().await?;
+    let tab = app.ctx.browser.open(Jar::Profile).await?;
+    let run = app.ctx.live.watch("an application".into(), tab.page());
+    let live = app.pages(1).await?;
+    assert_eq!(live[0]["url"], "about:blank");
+    assert_eq!(live[0]["frames_a_second"], 0, "nobody watches");
+
+    let mut frames = app.dispatcher.frames();
+    let view = json!({ "page": live[0]["id"], "width": 676, "height": 500 });
+    app.call("browser.show", view).await?;
+    app.frame(&mut frames, |_| true).await?;
+    let mut events = app.ctx.events.subscribe();
+    tab.page().navigate("about:blank?next").await?;
+    app.hears_of(&mut events, "about:blank?next").await?;
+    tab.page().read("location.hash = 'application'").await?;
+    app.hears_of(&mut events, "about:blank?next#application")
+        .await?;
+
+    app.counts_pictures(|count| count > 0).await?;
+    app.counts_pictures(|count| count == 0).await?;
+    app.call("browser.hide", json!({})).await?;
+    drop(run);
+    tab.close().await?;
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn the_window_hears_how_far_a_form_is_each_time_that_changes() -> Outcome {
+    let app = App::start().await?;
+    let tab = app.ctx.browser.open(Jar::Profile).await?;
+    let run = app.ctx.live.watch("an application".into(), tab.page());
+    let live = app.pages(1).await?;
+    assert_eq!(live[0]["answers"], Value::Null, "nobody read a form yet");
+
+    let mut events = app.ctx.events.subscribe();
+    for (filled, left) in [(12, 11), (13, 10)] {
+        run.answered(Answers { filled, left });
+        assert!(matches!(events.try_recv()?, Event::PagesChanged));
+        let live = app.pages(1).await?;
+        let told = json!({ "filled": filled, "left": left });
+        assert_eq!(live[0]["answers"], told);
+        run.answered(Answers { filled, left });
+        assert!(events.is_empty(), "the window heard the same count twice");
+    }
+
+    drop(run);
+    tab.close().await?;
+    app.close_chrome().await
+}
+
+#[tokio::test]
 async fn no_page_is_live_before_its_posting_answers() -> Outcome {
     let app = App::start().await?;
     let (llm, slow) = (FakeLlm::start().await?, FakeLlm::start().await?);
@@ -263,5 +355,60 @@ async fn no_page_is_live_before_its_posting_answers() -> Outcome {
     app.call("operations.cancel", run).await?;
     let left = async { Ok(slow.until_a_client_left().await?) };
     soon(&app.seam, left).await??;
+    app.close_chrome().await
+}
+
+fn at(event: &Value) -> Value {
+    json!({ "page": 1, "events": [event] })
+}
+
+#[tokio::test]
+async fn r9_5_the_candidate_drives_a_live_page_from_take_control_to_hand_back() -> Outcome {
+    let app = App::start().await?;
+    let tab = app.ctx.browser.open(Jar::Profile).await?;
+    let run = app.ctx.live.watch("an application".into(), tab.page());
+    let live = app.pages(1).await?;
+    assert_eq!(live[0]["is_taken"], false);
+    let hears = "globalThis.heard = []; for (const name of ['mousedown', 'mousemove', 'keydown'])
+        addEventListener(name, ({ type, clientX, clientY, key, detail }) =>
+            globalThis.heard.push(type === 'keydown' ? key : [type, clientX / innerWidth, Math.round(clientY / innerHeight * 100), detail]))";
+    tab.page().read(hears).await?;
+    let mouse = |action: &str, x: f64| json!({ "type": "mouse", "action": action, "x": x, "y": 0.5, "held": false, "wheel": 0.0 });
+    let press = mouse("mousePressed", 0.25);
+    let early = app.call("browser.input", at(&press)).await;
+    let not_yours = (ErrorCode::BrowserFailed, "not_in_control".to_owned());
+    let why = |error: CoreError| (error.code(), error.detail().to_owned());
+    assert_eq!(early.map_err(why), Err(not_yours.clone()));
+
+    let mut events = app.ctx.events.subscribe();
+    app.call("browser.take_control", json!({ "page": 1 }))
+        .await?;
+    assert!(matches!(events.try_recv()?, Event::PagesChanged));
+    assert_eq!(app.pages(1).await?[0]["is_taken"], true);
+    let key = json!({ "type": "key", "down": true, "key": "k", "code": "KeyK", "key_code": 75 });
+    let lift = mouse("mouseReleased", 0.25);
+    let aside = mouse("mouseMoved", 0.75);
+    let all = json!({ "page": 1, "events": [press, lift, aside, key] });
+    app.call("browser.input", all).await?;
+    let heard = tab.page().read("globalThis.heard").await?;
+    let wanted = json!([["mousedown", 0.25, 50, 1], ["mousemove", 0.75, 50, 0], "k"]);
+    assert_eq!(heard, wanted);
+    let root = tab.page().find("html").await?;
+    let own = tab.page().press(&root, Key::Escape).await;
+    assert_eq!(own, Err(PageError::TakenOver));
+
+    app.call("browser.hand_back", json!({ "page": 1 })).await?;
+    assert!(matches!(events.try_recv()?, Event::PagesChanged));
+    assert_eq!(app.pages(1).await?[0]["is_taken"], false);
+    let late = app.call("browser.input", at(&aside)).await;
+    assert_eq!(late.map_err(why), Err(not_yours));
+
+    drop(run);
+    for action in ["browser.take_control", "browser.hand_back"] {
+        let gone = app.call(action, json!({ "page": 1 })).await;
+        let refused = gone.map_err(|error| error.code());
+        assert_eq!(refused, Err(ErrorCode::PageClosed), "{action}");
+    }
+    tab.close().await?;
     app.close_chrome().await
 }

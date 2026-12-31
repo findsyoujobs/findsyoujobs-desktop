@@ -2,8 +2,10 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
+import { Casey, Face, type FaceState, type Pose } from "./Casey";
 import { Icon, type IconName } from "./icons";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "./tests/fakes";
 
@@ -23,10 +25,14 @@ function frame(): Element | null | undefined {
   return document.getElementById("root")?.firstElementChild;
 }
 
+function host(drawing: ReactElement): HTMLElement {
+  const page = document.createElement("div");
+  page.innerHTML = renderToStaticMarkup(drawing);
+  return page;
+}
+
 function drawn(name: IconName, size: number): string {
-  const host = document.createElement("div");
-  host.innerHTML = renderToStaticMarkup(<Icon name={name} size={size} />);
-  return host.innerHTML;
+  return host(<Icon name={name} size={size} />).innerHTML;
 }
 
 afterEach(() => {
@@ -77,6 +83,20 @@ test("ui.md section 3.4: Casey is drawn in its outline, latches and blush, with 
   expect([...new Set(colours)].sort()).toEqual(
     ["#1F2328", "#F2C14E", "#FF5A4A", "#D9955B", "#B06B3A", "#8A4F27", "#F7DEC0", "#FBE3A0", "#fff", "rgba(0,0,0,.16)", "rgba(190,236,255,.6)"].sort(),
   );
+});
+
+test("ui.md section 3.4: each mood of the chat has its own face and arms, without the lens", () => {
+  const moods: Pose[] = ["wink", "joy", "think", "calm"];
+  const drawings = moods.map((pose) => host(<Casey width={96} pose={pose} />).querySelector("svg"));
+  expect(new Set(drawings.map((drawing) => drawing?.innerHTML)).size).toBe(4);
+  expect(drawings.map((drawing) => [drawing?.getAttribute("height"), drawing?.innerHTML.includes("rgba(190,236,255,.6)")])).toEqual(moods.map(() => ["84", false]));
+});
+
+test("ui.md section 3.4: the 12 faces differ in their hue, and each state has its own mark", () => {
+  const states: FaceState[] = ["idle", "open", "unread", "working"];
+  const face = (number: number, state: FaceState) => host(<Face face={number} size={40} state={state} />).querySelector("span");
+  expect(Array.from({ length: 12 }, (_, number) => face(number, "idle")?.style.getPropertyValue("--hue"))).toEqual(["15", "45", "75", "105", "135", "165", "195", "225", "255", "285", "315", "345"]);
+  expect(states.map((state) => classes(face(0, state)))).toEqual([["face"], ["face", "face-open"], ["face", "face-unread"], ["face", "face-working"]]);
 });
 
 test.each([

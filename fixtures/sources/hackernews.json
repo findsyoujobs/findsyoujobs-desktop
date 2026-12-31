@@ -1,0 +1,102 @@
+{
+ "exhaustive": {
+  "nbHits": true,
+  "typo": true
+ },
+ "exhaustiveNbHits": true,
+ "exhaustiveTypo": true,
+ "hits": [
+  {
+   "comment_text": "SumerSports | Remote (US) | ML Ops Platform Engineer | Full-Time | $170-200K + 15% Bonus | fully paid health care benefits | Unlimited PTO | US Work Authorization Required - ** No Visa Sponsorship or Transfer support at this time **<p>SumerSports is a leading American football intelligence technology company that specializes in providing an innovative suite of products for American football fans and NFL clubs. We are a collection of executives, engineers, data scientists, and visionaries from NFL clubs, technology startups, Big Tech, finance, and academia.<p>ML Ops Platform Engineer: strong mid&#x2F;senior level engineer 4+ years industry experience at both infra&#x2F;ops&#x2F;systems AND machine learning OR data science.<p>Apply directly: <a href=\"https:&#x2F;&#x2F;sumersports.com&#x2F;careers&#x2F;?jobId=65f3a402-7cba-40ac-aa47-d0e1a447fb1f\" rel=\"nofollow\">https:&#x2F;&#x2F;sumersports.com&#x2F;careers&#x2F;?jobId=65f3a402-7cba-40ac-aa...</a> and mention &quot;HackerNews&quot; in your resume&#x2F;CV",
+   "created_at": "2026-12-11T04:21:05Z",
+   "created_at_i": 1796962865,
+   "objectID": "50848540",
+   "parent_id": 50716606,
+   "story_id": 50716606,
+   "story_title": "Ask HN: Who is hiring? (December 2026)"
+  },
+  {
+   "comment_text": "Exponent | Senior Software Engineer, Software Engineer | New York City (Flatiron) | HYBRID | Full-time | Senior $175k-$190k, Software Engineer $130k-$145k, plus bonus and equity | <a href=\"https:&#x2F;&#x2F;exponentfi.com&#x2F;careers\" rel=\"nofollow\">https:&#x2F;&#x2F;exponentfi.com&#x2F;careers</a><p>Exponent is a fintech for franchise and multi-unit restaurant operators. We give them charge cards, bill pay, loans and an AI-powered Accountant in one platform. We&#x27;re a small engineering team that ships to production every day.<p>Most of the engineering work right now is in the Accountant. It pulls an operator&#x27;s POS, bank, payroll and processor data, classifies and reconciles it with LLMs and ML models, and automates the monthly close. The hard parts are third-party APIs that send duplicate, late or partial data, background jobs that have to be safe to retry and replay, and money that has to reconcile to the cent.<p>Stack: Ruby on Rails, Hotwire, PostgreSQL, Sidekiq, AWS. Rails is strongly preferred, but depth in another server-side framework works if you ramp quickly.<p>Senior Software Engineer ($175k-$190k): 4+ years of full-stack engineering, and direct experience in fintech (payments, money movement, lending) or accounting systems (general ledger, reconciliation, QuickBooks&#x2F;Sage&#x2F;R365 integrations). Individual contributor role with a path to leading engineers as the team grows.<p>Software Engineer ($130k-$145k): early-career. A CS or related degree, or equivalent proof of work (internships, open source, software people use), plus strong fundamentals and hands-on experience building a database-backed web app.<p>We build with AI every day, and we hire engineers who can write and explain the code without it.<p>Apply here:\nSenior: <a href=\"https:&#x2F;&#x2F;exponentfi.com&#x2F;careers#senior-software-engineer\" rel=\"nofollow\">https:&#x2F;&#x2F;exponentfi.com&#x2F;careers#senior-software-engineer</a>\nSoftware Engineer: <a href=\"https:&#x2F;&#x2F;exponentfi.com&#x2F;careers#software-engineer\" rel=\"nofollow\">https:&#x2F;&#x2F;exponentfi.com&#x2F;careers#software-engineer</a>",
+   "created_at": "2026-12-16T16:37:54Z",
+   "created_at_i": 1797439074,
+   "objectID": "50922007",
+   "parent_id": 50716606,
+   "story_id": 50716606,
+   "story_title": "Ask HN: Who is hiring? (December 2026)"
+  },
+  {
+   "children": [
+    50736058
+   ],
+   "comment_text": "46elks | Linux coder&#x2F;sysadmin | ONSITE | Uppsala, Sweden<p>We build APIs on top of the mobile networks and own+operate all of our servers ourselves. Developers use our service for sending SMS text messages, allocating virtual phone numbers and building voice apps (with or without AI).<p>Read more here (in Swedish):\n<a href=\"https:&#x2F;&#x2F;46elks.se&#x2F;jobb&#x2F;drifttekniker\" rel=\"nofollow\">https:&#x2F;&#x2F;46elks.se&#x2F;jobb&#x2F;drifttekniker</a><p>You can email or sms me directly if you want some quick answers, I am the technical founder former CEO now CTO.<p>redacted@example.com",
+   "created_at": "2026-12-02T20:15:01Z",
+   "created_at_i": 1796242501,
+   "objectID": "50735329",
+   "parent_id": 50716606,
+   "story_id": 50716606,
+   "story_title": "Ask HN: Who is hiring? (December 2026)"
+  },
+  {
+   "children": [
+    50731083
+   ],
+   "comment_text": "Eagle | NYC | ONSITE | Full-time | $200K-$300K + equity<p>We&#x27;re building a next-gen civil engineering firm to better design roads, bridges, schools, housing, and energy systems.<p>We&#x27;re hiring across: Staff Software Engineer, Forward Deployed Engineer, Design Engineer, Embedded PM, Deployment Strategist.<p>Apply: <a href=\"https:&#x2F;&#x2F;www.eagleeng.com&#x2F;#careers\" rel=\"nofollow\">https:&#x2F;&#x2F;www.eagleeng.com&#x2F;#careers</a>",
+   "created_at": "2026-12-01T20:52:51Z",
+   "created_at_i": 1796158371,
+   "objectID": "50720867",
+   "parent_id": 50716606,
+   "story_id": 50716606,
+   "story_title": "Ask HN: Who is hiring? (December 2026)"
+  },
+  {
+   "children": [
+    50900168
+   ],
+   "comment_text": "Machina | Software Engineer | San Francisco, CA | ONSITE | Full-time | <a href=\"https:&#x2F;&#x2F;www.machina.how&#x2F;hiring?utm_source=hackernews&amp;utm_medium=comment&amp;utm_campaign=swe_jan2027&amp;utm_content=50828100\" rel=\"nofollow\">https:&#x2F;&#x2F;www.machina.how&#x2F;hiring?utm_source=hackernews&amp;utm_med...</a><p>Hiring 5 engineers for January (SF, in-person).<p>We&#x27;re building simulations and AI models for real-world engineering. Team from Mercor, SpaceX, Tesla, and Harvard, backed by $10M+ from investors at Physical Intelligence, Google DeepMind, OpenAI, and Anthropic.<p>Comp: up to $400k cash with substantial equity and cash bonuses. Also offering a $50k referral bonus for SWEs starting before Jan 1 ($25k standard).<p>Apply directly on our site: <a href=\"https:&#x2F;&#x2F;www.machina.how&#x2F;hiring?utm_source=hackernews&amp;utm_medium=comment&amp;utm_campaign=swe_jan2027&amp;utm_content=50828100\" rel=\"nofollow\">https:&#x2F;&#x2F;www.machina.how&#x2F;hiring?utm_source=hackernews&amp;utm_med...</a>",
+   "created_at": "2026-12-09T20:08:11Z",
+   "created_at_i": 1796846891,
+   "objectID": "50828100",
+   "parent_id": 50716606,
+   "story_id": 50716606,
+   "story_title": "Ask HN: Who is hiring? (December 2026)"
+  },
+  {
+   "comment_text": "Do you ever consider India-based contractors for future projects?",
+   "created_at": "2026-12-26T16:04:09Z",
+   "created_at_i": 1798301049,
+   "objectID": "51062622",
+   "parent_id": 50880351,
+   "story_id": 50716606,
+   "story_title": "Ask HN: Who is hiring? (December 2026)"
+  }
+ ],
+ "hitsPerPage": 1000,
+ "nbHits": 397,
+ "nbPages": 1,
+ "page": 0,
+ "params": "tags=comment%2Cstory_50716606&hitsPerPage=1000&advancedSyntax=true&analyticsTags=backend",
+ "processingTimeMS": 3,
+ "processingTimingsMS": {
+  "_request": {
+   "queue": 52,
+   "roundTrip": 15
+  },
+  "afterFetch": {
+   "format": {
+    "highlighting": 17,
+    "total": 21
+   },
+   "merge": {
+    "mergeLoop": {
+     "prepareNextHit": 2,
+     "total": 2
+    },
+    "total": 2
+   },
+   "total": 2
+  },
+  "total": 3
+ },
+ "query": "",
+ "serverTimeMS": 77
+}

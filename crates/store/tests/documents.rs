@@ -42,6 +42,7 @@ fn tailor(id: &str, application_id: &str) -> New {
         id: id.to_owned(),
         kind: "tailor".to_owned(),
         requested_by: RequestedBy::User,
+        parent_id: None,
         subject: Subject {
             application_id: Some(application_id.to_owned()),
             ..Subject::default()

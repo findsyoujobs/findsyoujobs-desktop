@@ -2,7 +2,8 @@
 //! `test-seams` feature, so a release build holds none of this code.
 
 use std::ffi::{OsStr, OsString};
-use std::io::{self, BufRead};
+use std::io::{self, BufRead, Write};
+use std::net::TcpStream;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,10 +11,12 @@ use std::{error, fmt, fs, process, thread};
 
 use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Seam};
+use findsyoujobs_core::dispatch::OpenLink;
 use findsyoujobs_core::mail::Postbox;
+use findsyoujobs_mail::oauth::App;
 use findsyoujobs_mail::trust::Trust;
 
-pub use findsyoujobs_core::seams::{CHROME, CLOCK, MAIL_AUTHORITY};
+pub use findsyoujobs_core::seams::{CHROME, CLOCK, GOOGLE, LINKS, MAIL_AUTHORITY};
 
 #[derive(Debug)]
 pub enum SeamError {
@@ -73,9 +76,27 @@ pub fn clock(real: Clock, start: Option<i64>, lines: impl BufRead + Send + 'stat
 }
 
 /// The mail seam. `file` is the value of `FINDSYOUJOBS_MAIL_AUTHORITY`: the certificate, as DER, of the
-/// only authority whose mail server the app trusts.
-pub fn postbox(file: &OsStr) -> Result<Postbox, Box<dyn error::Error>> {
-    Ok(Postbox::trusting(Trust::only(&fs::read(file)?)?))
+/// only authority whose mail server the app trusts. `google` is the value of `FINDSYOUJOBS_GOOGLE`: the
+/// address of the program that stands in for Google, with a slash at its end.
+pub fn postbox(file: &OsStr, google: Option<String>) -> Result<Postbox, Box<dyn error::Error>> {
+    let postbox = Postbox::trusting(Trust::only(&fs::read(file)?)?);
+    let Some(google) = google else {
+        return Ok(postbox);
+    };
+    Ok(postbox.at_google(App {
+        id: "an-app.apps.googleusercontent.com".to_owned(),
+        secret: "an-app-secret".to_owned(),
+        consent: format!("{google}o/oauth2/v2/auth").parse()?,
+        tokens: format!("{google}token").parse()?,
+        revoke: format!("{google}revoke").parse()?,
+        api: format!("{google}gmail/v1/users/me/").parse()?,
+    }))
+}
+
+/// The link seam. `listener` is the value of `FINDSYOUJOBS_LINKS`: the address of the program that
+/// hears each link on a line of its own, in place of the user's browser.
+pub fn links(listener: String) -> OpenLink {
+    Arc::new(move |link| writeln!(TcpStream::connect(&listener)?, "{}", link.as_str()))
 }
 
 /// The Chrome path seam. `chrome` is the value of `FINDSYOUJOBS_CHROME`: the only place where the app

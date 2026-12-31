@@ -1,4 +1,4 @@
-import { call, type Input, on } from "../api/client";
+import { CoreError, call, type Input, on } from "../api/client";
 import type { MailFolder, MailSignals, MailStatus } from "../api/types";
 
 type Loading = { phase: "loading" };
@@ -8,16 +8,13 @@ export type Kept = {
   phase: "kept";
   status: MailStatus;
   kept: MailSignals;
-  /** The form that connects a mailbox, while the user connects the same one again or a try runs or failed. */
-  form: { saving: boolean; error: unknown } | undefined;
+  /** The way to connect a mailbox, while the user connects the same one again or a try runs or failed. A try that waits has the provider's page open in the user's browser. */
+  form: { phase: "open" | "connecting" | "waiting"; error: unknown } | undefined;
   /** The folders of the mailbox, once the user wants the app to read only 1. */
   folders: Folders | undefined;
   /** Why the last change did not happen. */
   failed: { error: unknown } | undefined;
 };
-/** The mail server of Gmail, shown as an example. */
-export const exampleHost = "imap.gmail.com";
-
 export type MailboxState = Loading | Unopened | Kept;
 export type MailboxStore = {
   read: () => MailboxState;
@@ -25,9 +22,13 @@ export type MailboxStore = {
   open: () => void;
   enable: () => void;
   disable: () => void;
+  /** Connects a mailbox by its password. The press that starts it lets the app read the mailbox. */
   connect: (input: Input<"mail.connect">) => void;
+  /** Connects a mailbox on the provider's own page, as `connect` does by a password. */
+  signIn: (input: Input<"mail.sign_in">) => void;
+  cancelSignIn: () => void;
   reconnect: (open: boolean) => void;
-  disconnect: () => void;
+  signOut: () => void;
   checkNow: () => void;
   listFolders: () => void;
   set: (input: Input<"mail.settings.set">) => void;
@@ -127,20 +128,26 @@ export function startMailbox(changed: () => void): MailboxStore {
     }
   }
 
-  async function connect(input: Input<"mail.connect">): Promise<void> {
-    change({ form: { saving: true, error: undefined }, failed: undefined });
+  async function connect(phase: "connecting" | "waiting", ask: () => Promise<MailStatus>): Promise<void> {
+    change({ form: { phase, error: undefined }, failed: undefined });
     try {
-      await refresh(() => call("mail.connect", input));
+      if (state.phase === "kept" && !state.status.is_on) await call("mail.enable", {});
+      await ask();
+      await reread();
     } catch (error: unknown) {
+      if (error instanceof CoreError && error.code === "cancelled") {
+        change({ form: undefined });
+        return;
+      }
       reportError(error);
-      change({ form: { saving: false, error } });
+      change({ form: { phase: "open", error } });
       return;
     }
     change({ form: undefined, folders: undefined });
     await listPicked();
   }
 
-  async function disconnect(): Promise<void> {
+  async function signOut(): Promise<void> {
     await refresh(() => call("mail.disconnect", {}));
     change({ form: undefined, folders: undefined });
     changed();
@@ -172,9 +179,11 @@ export function startMailbox(changed: () => void): MailboxStore {
     open: () => void open(),
     enable: () => void attempt(() => refresh(() => call("mail.enable", {}))),
     disable: () => void attempt(() => refresh(() => call("mail.disable", {}))),
-    connect: (input) => void connect(input),
-    reconnect: (isOpen) => change({ form: isOpen ? { saving: false, error: undefined } : undefined }),
-    disconnect: () => void attempt(disconnect),
+    connect: (input) => void connect("connecting", () => call("mail.connect", input)),
+    signIn: (input) => void connect("waiting", () => call("mail.sign_in", input)),
+    cancelSignIn: () => void attempt(() => refresh(() => call("mail.cancel_sign_in", {}))),
+    reconnect: (isOpen) => change({ form: isOpen ? { phase: "open", error: undefined } : undefined }),
+    signOut: () => void attempt(signOut),
     checkNow: () => void attempt(() => refresh(() => call("mail.check_now", {}))),
     listFolders: () => void listFolders(),
     set: (input) => void attempt(() => set(input)),

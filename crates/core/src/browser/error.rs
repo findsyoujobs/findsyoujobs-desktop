@@ -12,6 +12,8 @@ pub enum BrowserError {
     ProfileInUse,
     /// Chrome ended before its first answer, or did not start.
     LaunchFailed { reason: String },
+    /// Chrome can't show sites the identity that the app asked for.
+    IdentityNotApplied { reason: String },
     /// The work did not end in time.
     Deadline,
     /// The tab had ended before the work's turn came, and Chrome still ran.
@@ -27,6 +29,7 @@ impl BrowserError {
             Self::Missing { .. } => "browser_missing",
             Self::ProfileInUse => "profile_in_use",
             Self::LaunchFailed { .. } => "launch_failed",
+            Self::IdentityNotApplied { .. } => "identity_not_applied",
             Self::Deadline => "deadline",
             Self::PageClosed => "page_closed",
             Self::Page(error) => error.code(),
@@ -38,7 +41,9 @@ impl fmt::Display for BrowserError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing { looked_at } => write!(formatter, "{}: {looked_at:?}", self.code()),
-            Self::LaunchFailed { reason } => write!(formatter, "{}: {reason}", self.code()),
+            Self::LaunchFailed { reason } | Self::IdentityNotApplied { reason } => {
+                write!(formatter, "{}: {reason}", self.code())
+            }
             Self::ProfileInUse | Self::Deadline | Self::PageClosed => {
                 formatter.write_str(self.code())
             }

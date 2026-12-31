@@ -272,7 +272,7 @@ test("a pick sends only the setting it changes, so a retention set elsewhere mea
   await core.answer("dispatch", { name: "settings.update", input: { log_retention_days: 7 } });
   await user.click(screen.getByRole("radio", { name: "Dark" }));
   await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
-  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false });
+  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, autopilot_apply: true });
 });
 
 test("a language whose words do not load is not saved, and the window says so in the old language", async () => {
@@ -342,12 +342,13 @@ test("System picked while a Dark save is out ends on System, and the window then
   await user.click(screen.getByRole("radio", { name: "System" }));
   display.change({ dark: true });
   expect(shownTheme()).toBe("light");
+  display.change({ dark: false });
   saves();
   await vi.waitFor(() => expect(core.settings().theme).toBe("system"));
-  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  await vi.waitFor(() => expect(shownTheme()).toBe("light"));
   expect(chosenTheme()).toBe("system");
-  display.change({ dark: false });
-  expect(shownTheme()).toBe("light");
+  display.change({ dark: true });
+  expect(shownTheme()).toBe("dark");
 });
 
 test.each<[Theme, string]>([

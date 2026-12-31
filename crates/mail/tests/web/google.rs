@@ -17,6 +17,7 @@ use super::{Answer, Outcome, Request, Server};
 
 pub const ADDRESS: &str = "asha.raman.jobs@gmail.com";
 const ID: &str = "an-app.apps.googleusercontent.com";
+const SECRET: &str = "an-app-secret";
 const SCOPE: &str = "https://www.googleapis.com/auth/gmail.readonly";
 const AT: &str = "/gmail/v1/users/me/";
 
@@ -44,6 +45,8 @@ struct State {
     /// Gmail forgot what came before this place in the history.
     forgot: u64,
     codes: HashMap<String, (String, String)>,
+    /// The secret that the app must know.
+    secret: String,
     /// The tokens that count now.
     access: String,
     refresh: String,
@@ -69,10 +72,23 @@ impl State {
     }
 
     fn tokens(&mut self, asked: &Request) -> Answer {
-        let no =
-            |error: &str| Answer::json(400, &json!({ "error": error, "error_description": "No." }));
+        let refused = |status, error: &str, words: &str| {
+            Answer::json(
+                status,
+                &json!({ "error": error, "error_description": words }),
+            )
+        };
+        let no = |error: &str| refused(400, error, "Bad Request");
         if asked.field("client_id") != ID {
-            return no("invalid_client");
+            return refused(401, "invalid_client", "The OAuth client was not found.");
+        }
+        match asked.field("client_secret") {
+            "" => return refused(400, "invalid_request", "client_secret is missing."),
+            secret if secret == self.secret => {}
+            _ => {
+                let words = "The provided client secret is invalid.";
+                return refused(401, "invalid_client", words);
+            }
         }
         match asked.field("grant_type") {
             "authorization_code" => {
@@ -286,6 +302,7 @@ impl FakeGoogle {
         let state = Arc::new(Mutex::new(State {
             address: ADDRESS.to_owned(),
             scope: SCOPE.to_owned(),
+            secret: SECRET.to_owned(),
             ..State::default()
         }));
         let kept = Arc::clone(&state);
@@ -301,6 +318,11 @@ impl FakeGoogle {
         self.server.authority()
     }
 
+    /// The address before every path of this Google.
+    pub fn address(&self) -> Outcome<Url> {
+        self.server.url("")
+    }
+
     /// Where the API answers.
     pub fn api(&self) -> Outcome<Url> {
         self.server.url(AT.trim_start_matches('/'))
@@ -310,11 +332,11 @@ impl FakeGoogle {
     pub fn app(&self) -> Outcome<App> {
         Ok(App {
             id: ID.to_owned(),
+            secret: SECRET.to_owned(),
             consent: self.server.url("o/oauth2/v2/auth")?,
             tokens: self.server.url("token")?,
             revoke: self.server.url("revoke")?,
             api: self.api()?,
-            ..App::google("", None)?
         })
     }
 
@@ -346,9 +368,26 @@ impl FakeGoogle {
         Ok(Url::parse_with_params(&back, answer)?)
     }
 
+    /// The same, once the candidate said no.
+    pub fn says_no(&self, page: &Url) -> Outcome<Url> {
+        let value = |name: &str| {
+            let mut pairs = page.query_pairs();
+            pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()))
+        };
+        let back = value("redirect_uri").ok_or("the page has no redirect_uri")?;
+        let state = value("state").ok_or("the page has no state")?;
+        let answer = [("error", "access_denied"), ("state", &state)];
+        Ok(Url::parse_with_params(&back, answer)?)
+    }
+
     /// The scope that the candidate leaves checked.
     pub fn grants(&self, scope: &str) {
         scope.clone_into(&mut self.state().scope);
+    }
+
+    /// Refuses the app from now on, as Google does once its registration has another secret.
+    pub fn refuse_app(&self) {
+        "another-secret".clone_into(&mut self.state().secret);
     }
 
     /// Ends the sign-in, as Google does when the candidate takes the access back.

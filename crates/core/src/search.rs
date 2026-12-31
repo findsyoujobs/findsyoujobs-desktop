@@ -7,17 +7,18 @@ use std::time::UNIX_EPOCH;
 use std::{env, fmt, io};
 
 use findsyoujobs_sources::filters::{Filter, Preferences, WantedTitle, hidden_by};
+use findsyoujobs_sources::job_boards::JobBoard;
 use findsyoujobs_sources::posting::{Posting, Workplace as PostedWorkplace};
 use findsyoujobs_sources::salary::Salary;
 use findsyoujobs_store::jobs::{self, FoundJob};
-use findsyoujobs_store::{Connection, Store, StoreError, prefs as rows};
+use findsyoujobs_store::{Connection, Store, StoreError, prefs as rows, settings};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::Workplace;
-use crate::places::{self, Index, PlaceMatch, WantedPlace};
+use crate::places::{self, Index, Located, PlaceMatch, WantedPlace};
 use crate::prefs;
 use crate::settings::{known, stored};
 
@@ -70,6 +71,8 @@ pub(crate) struct Fits {
 pub(crate) struct Search {
     preferences: Preferences,
     pub places: Vec<WantedPlace>,
+    /// The code of the user's country, once they picked it.
+    country: Option<String>,
     index: &'static Index,
     /// The moment that a posting's age counts to.
     pub now: i64,
@@ -83,6 +86,7 @@ impl Search {
         Ok(Self {
             preferences: prefs.filters(),
             places: prefs.places,
+            country: settings::get(db)?.country,
             index,
             now,
             found: AtomicU32::new(0),
@@ -91,6 +95,48 @@ impl Search {
 
     pub fn titles(&self) -> &[WantedTitle] {
         &self.preferences.titles
+    }
+
+    /// The wanted places that the app can locate, which leaves out one such as "Remote".
+    fn located(&self) -> Vec<Located> {
+        let wanted = self.places.iter();
+        wanted
+            .filter_map(|place| self.index.locate(&place.label))
+            .collect()
+    }
+
+    /// The code of each country with a wanted place, or of the user's own if the app can locate no wanted place.
+    pub fn countries(&self) -> Vec<&str> {
+        let mut codes: Vec<&str> = Vec::new();
+        for place in self.located() {
+            if !codes.contains(&place.country.code) {
+                codes.push(place.country.code);
+            }
+        }
+        if codes.is_empty() {
+            codes.extend(self.country.as_deref());
+        }
+        codes
+    }
+
+    /// Where to search on a job board: each wanted place in a country that the board serves, by the board's own name,
+    /// and an empty text for a whole country. If the app can locate no wanted place, it searches the boards of the
+    /// user's country.
+    pub fn places_on(&self, board: &JobBoard) -> Vec<String> {
+        let located = self.located();
+        if located.is_empty() {
+            let is_home = self.country.iter().any(|country| board.serves(country));
+            return is_home.then(String::new).into_iter().collect();
+        }
+        let mut places: Vec<String> = Vec::new();
+        for place in located {
+            let name = place.city.or(place.region).unwrap_or_default();
+            let name = board.place(&name);
+            if board.serves(place.country.code) && !places.contains(&name) {
+                places.push(name);
+            }
+        }
+        places
     }
 
     pub fn fits(&self, posting: &Posting) -> Fits {

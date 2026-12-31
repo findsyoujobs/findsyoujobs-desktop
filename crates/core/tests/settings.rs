@@ -42,6 +42,7 @@ fn row(operations: impl Into<Value>, logs: impl Into<Value>) -> Value {
         "spend_limit_month_usd": 25.0,
         "spend_limit_day_usd": 3.0,
         "extra_usage_allowed": false,
+        "autopilot_apply": true,
     })
 }
 
@@ -56,6 +57,7 @@ fn arabic_and_dark() -> Value {
         "spend_limit_month_usd": 25.0,
         "spend_limit_day_usd": 3.0,
         "extra_usage_allowed": false,
+        "autopilot_apply": true,
     })
 }
 
