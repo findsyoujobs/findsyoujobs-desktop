@@ -4,6 +4,7 @@
 mod chrome;
 mod error;
 mod hang;
+mod held_back;
 mod installed;
 pub mod live;
 mod tab;
@@ -18,6 +19,7 @@ pub use findsyoujobs_cdp::page::{
 
 pub use chrome::installed_at;
 pub use error::BrowserError;
+pub use held_back::HeldBack;
 pub use installed::{BrowserStatus, InstalledChrome, status};
 pub use live::{Answers, Frame, Live, Watched};
 pub use tab::Tab;

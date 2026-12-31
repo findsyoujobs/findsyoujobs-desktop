@@ -10,6 +10,7 @@ use tokio::process::Child;
 use tokio::sync::{Mutex, watch};
 
 use super::BrowserError;
+use super::held_back::Gate;
 use crate::clock::{Clock, Deadline, TimedOut};
 
 const PROFILE_IN_USE: i32 = 21;
@@ -66,6 +67,7 @@ pub(super) struct Profile {
 pub(super) struct Running {
     pub client: Client,
     pub version: String,
+    pub gate: Arc<Gate>,
     child: Mutex<Child>,
     tabs: watch::Sender<usize>,
 }
@@ -186,6 +188,7 @@ impl Profile {
             Ok(Running {
                 client,
                 version: product.split('/').next_back().unwrap_or_default().into(),
+                gate: Arc::default(),
                 child: Mutex::new(child),
                 tabs: watch::Sender::new(0),
             })

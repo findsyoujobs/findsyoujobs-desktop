@@ -22,7 +22,7 @@ use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
-use crate::browser::{BrowserError, Jar, Node, PageError, Watched};
+use crate::browser::{BrowserError, HeldBack, Jar, Node, PageError, Watched};
 use crate::clock::Deadline;
 use crate::countries::{COUNTRIES, Country};
 use crate::documents as writing;
@@ -109,8 +109,18 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
     let unsent = ctx.store.read(refused).await?;
     let run_id = ctx.store.write(start).await?;
     let sent = async {
-        let filler = opened(run, &run_id, id, found).await?;
-        through(filler, sends, unsent, settling).await
+        let (filler, held_back) = opened(run, &run_id, id, found, unsent.is_some()).await?;
+        let end = through(filler, sends, unsent, settling);
+        let Some(mut held_back) = held_back else {
+            return end.await;
+        };
+        select! {
+            biased;
+            request = held_back.next() => {
+                Err(Stop::new(Status::Failed, ErrorCode::StoppedBeforeSubmit, request?))
+            }
+            end = end => end,
+        }
     };
     let end = match sent.await {
         Ok(end) => end,
@@ -236,7 +246,13 @@ fn place_of(
     }
 }
 
-async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Filler, Stop> {
+async fn opened(
+    run: OpCtx,
+    run_id: &str,
+    id: String,
+    found: Found,
+    stops: bool,
+) -> Result<(Filler, Option<HeldBack>), Stop> {
     let ctx = run.core.clone();
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
@@ -265,6 +281,13 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         has_code_apart: false,
     };
     let tab = ctx.browser.open(Jar::Profile).await?;
+    let held_back = match stops {
+        true => Some(tab.hold_back(&me.facts.email).await?),
+        false => {
+            tab.hold_nothing_back().await?;
+            None
+        }
+    };
     let sheet = Sheet::new(ctx.clone(), tab);
     match sheet.load(&found.link).await {
         Err(BrowserError::Page(PageError::HttpStatus {
@@ -291,7 +314,8 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         ),
     };
     let ids = (run_id.to_owned(), id);
-    Ok(Filler::new(run, ids, folder, sheet, me, material, live))
+    let filler = Filler::new(run, ids, folder, sheet, me, material, live);
+    Ok((filler, held_back))
 }
 
 /// What stops the app on a page, whatever fields it has.

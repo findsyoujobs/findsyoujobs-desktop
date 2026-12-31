@@ -12,6 +12,7 @@ use tokio::sync::{Mutex, watch};
 
 use super::chrome::{InUse, Profile};
 use super::hang::end_hang;
+use super::held_back::HeldBack;
 use super::{BrowserError, Jar};
 use crate::clock::{Clock, Deadline};
 
@@ -146,6 +147,22 @@ impl Tab {
             Some(ended) => ended.into(),
             None => error.into(),
         })
+    }
+
+    /// Has this Chrome send no form that holds `text`, from any tab, until
+    /// [`Tab::hold_nothing_back`] or its end.
+    pub async fn hold_back(&self, text: &str) -> Result<HeldBack, BrowserError> {
+        let chrome = &self.chrome.0;
+        let hold = chrome.gate.hold_back(&chrome.client, text);
+        let held = self.clock.within(Deadline::PAGE_ACTION, hold).await;
+        Ok(held.map_err(|_| BrowserError::Deadline)??)
+    }
+
+    pub async fn hold_nothing_back(&self) -> Result<(), BrowserError> {
+        let chrome = &self.chrome.0;
+        let end = chrome.gate.hold_nothing_back(&chrome.client);
+        let ended = self.clock.within(Deadline::PAGE_ACTION, end).await;
+        Ok(ended.map_err(|_| BrowserError::Deadline)??)
     }
 
     /// Closes the page, and returns once it is gone.
