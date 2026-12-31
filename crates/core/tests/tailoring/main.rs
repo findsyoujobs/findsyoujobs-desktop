@@ -14,7 +14,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -91,12 +90,6 @@ fn posting(title: &str, description: &str) -> ScannedJob {
     }
 }
 
-/// The app's Chrome on the computer's clock. The clock of the other parts stands still, so a Chrome that hangs
-/// would never reach its deadline.
-fn chrome(folder: &Path) -> Host {
-    Host::new(installed_at(), folder, Arc::new(Clock::start(0)))
-}
-
 /// 1 run of the app on a data folder, with its queue going.
 struct App {
     fake: FakeLlm,
@@ -113,7 +106,6 @@ impl App {
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
             secrets,
-            browser: Arc::new(chrome(folder.path())),
             downloads: Some(folder.path().join("Downloads")),
             ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
         };

@@ -6,6 +6,7 @@ use findsyoujobs_core::clock::{Clock, Deadline};
 use serde_json::json;
 use tokio::select;
 
+use crate::closing::close_without_a_wait;
 use crate::rig::{Outcome, Rig, click, read, refused};
 use crate::waits::{Failure, MINUTE, within};
 
@@ -146,20 +147,11 @@ async fn a_chrome_that_answers_nothing_is_killed_and_every_tab_of_it_says_so() -
 #[tokio::test]
 async fn a_chrome_that_the_app_kills_takes_a_helper_that_hangs_with_it() -> Outcome {
     let (clock, hands) = Clock::seam(0, 0);
-    let mut waits = hands.waits();
     let mut rig = Rig::with_clock(clock).await?;
     let tab = rig.at(Jar::Profile, "blur.html").await?;
     stop(&rig.network_services("chrome")?)?;
     stop(&rig.chromes("chrome")?)?;
-    let each_wait_passes = async {
-        while waits.changed().await.is_ok() {
-            hands.run(Duration::from_secs(3));
-        }
-    };
-    select! {
-        () = rig.host()?.close() => {},
-        () = each_wait_passes => return Err("the host is gone".into()),
-    }
+    close_without_a_wait(rig.host()?, &hands).await?;
     drop(tab);
     rig.every_chrome_is_gone().await?;
     assert_eq!(rig.network_services("chrome")?, Vec::<String>::new());

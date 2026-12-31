@@ -1,6 +1,8 @@
 #![cfg(unix)]
 
 mod chrome;
+#[path = "../common/closing.rs"]
+mod closing;
 #[allow(dead_code, reason = "each test program uses its own part of it")]
 #[path = "../common/mod.rs"]
 mod common;
