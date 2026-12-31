@@ -918,6 +918,34 @@ async fn r12_10_an_ask_whose_click_never_came_is_tried_again_after_a_day() -> Ou
 
 #[cfg(unix)]
 #[tokio::test]
+async fn r12_10_the_look_right_after_the_click_is_the_first_of_the_3() -> Outcome {
+    let app = App::in_chrome().await?;
+    app.site.on("people", one_person(2));
+    let not_there = || {
+        let outcome = Ended::NotSent { why: Why::NotThere };
+        Ok(Found::Settled {
+            outcome,
+            rest_ms: 0,
+        })
+    };
+    app.site.on("invite", after_a_send(BARE, not_there()));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    app.stand(&[("Omar S.", "checking")]).await?;
+    for look in 1..=2 {
+        app.site.on("is_invited", Says::Now(not_there()));
+        app.seam.run(MINUTE * 10);
+        app.until("referrals.list", |_| app.site.times("is_invited") == look)
+            .await?;
+    }
+    app.stand(&[("Omar S.", "not_confirmed")]).await?;
+    assert_eq!(app.site.times("invite"), 1);
+    app.end().await
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn r12_15_a_person_who_accepts_no_invite_in_60_days_is_archived() -> Outcome {
     let app = App::in_chrome().await?;
     app.site.on("people", one_person(2));

@@ -182,16 +182,20 @@ fn settle(
     rest_ms: u64,
     now: i64,
 ) -> Result<(), StoreError> {
-    let state = store::get_ask(db, &ask.id)?.map(|ask| ask.state);
+    let Some(fresh) = store::get_ask(db, &ask.id)? else {
+        return Ok(());
+    };
     match outcome {
         Outcome::Sent => store::sent(db, &ask.id, now)?,
-        Outcome::NotSent { why: Why::NotThere } | Outcome::Unconfirmed => look_again(db, ask, now)?,
+        Outcome::NotSent { why: Why::NotThere } | Outcome::Unconfirmed => {
+            look_again(db, &fresh, now)?;
+        }
         Outcome::NotSent {
             why: Why::DraftInTheWay,
         } => store::put_off(db, &ask.id, now + DAY_MS)?,
         Outcome::NotSent { why } => store::not_sent(db, &ask.id, word(*why), now)?,
     }
-    if state == Some(AskState::Sending) && ask.state == AskState::Queued {
+    if fresh.state == AskState::Sending && ask.state == AskState::Queued {
         let mut account = store::account(db)?;
         account.next_send_at = now.saturating_add(i64::try_from(rest_ms).unwrap_or(i64::MAX));
         store::set_account(db, &account)?;
