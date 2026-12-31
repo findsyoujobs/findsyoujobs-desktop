@@ -22,12 +22,6 @@ struct Form {
     can_note: bool,
 }
 
-#[derive(Deserialize)]
-struct Chat {
-    head: String,
-    text: String,
-}
-
 fn settled(link: &Link, outcome: Outcome) -> Found {
     let rest_ms = link.rest_ms;
     Found::Settled { outcome, rest_ms }
@@ -102,7 +96,7 @@ async fn through_form(
             link.unsent().await?;
             link.click("button", &["Add a note"]).await?;
             link.look().await?;
-            link.type_in("note", note).await?;
+            link.type_in("note", &[], note).await?;
             link.look().await?;
             link.send(vec![Meter::Invites, Meter::Notes], "button", &["Send"])
                 .await?;
@@ -157,18 +151,15 @@ pub(crate) async fn message(
         return Err(changed("the person's own Message"));
     }
     link.click("message", &[]).await?;
-    let chat: Chat = link.see("box", &[]).await?;
-    if !chat.head.contains(name) {
-        return Err(changed("the person's name over the message box"));
-    }
-    if !one_line(text).starts_with(&one_line(&chat.text)) {
+    let draft: String = link.see("chatWith", &[name]).await?;
+    if !one_line(text).starts_with(&one_line(&draft)) {
         return Ok(not_sent(link, Why::DraftInTheWay));
     }
-    link.type_in("writeIn", text).await?;
+    link.type_in("writeIn", &[name], text).await?;
     link.look().await?;
-    link.send(vec![Meter::Messages], "send", &[]).await?;
+    link.send(vec![Meter::Messages], "send", &[name]).await?;
     link.look().await?;
-    let lines = link.read("lines", &[]).await?;
+    let lines = link.read("lines", &[name]).await?;
     let outcome = if ends_with(&lines, name, text) {
         Outcome::Sent
     } else {

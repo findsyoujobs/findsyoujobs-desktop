@@ -145,9 +145,14 @@ impl Link {
         self.act(act).await.map(drop)
     }
 
-    pub(crate) async fn type_in(&mut self, name: &str, text: &str) -> Result<(), Fault> {
+    pub(crate) async fn type_in(
+        &mut self,
+        name: &str,
+        arguments: &[&str],
+        text: &str,
+    ) -> Result<(), Fault> {
         let act = Act::Type {
-            find: script(name, &[]),
+            find: script(name, arguments),
             keys: human::typing(&mut self.rng, text),
         };
         self.act(act).await.map(drop)

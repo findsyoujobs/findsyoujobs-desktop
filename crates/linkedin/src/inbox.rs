@@ -1,12 +1,7 @@
 use findsyoujobs_people::{Fault, Found, Line, Talk};
-use serde::Deserialize;
+use serde_json::Value;
 
 use crate::link::{Link, changed};
-
-#[derive(Deserialize)]
-struct Chat {
-    head: String,
-}
 
 async fn talks(link: &mut Link, origin: &str) -> Result<Vec<Talk>, Fault> {
     link.open(&format!("{origin}/messaging/")).await?;
@@ -33,11 +28,8 @@ pub(crate) async fn thread(link: &mut Link, origin: &str, name: &str) -> Result<
         _ => return Err(changed("1 conversation with this name")),
     }
     link.click("talk", &[name]).await?;
-    link.wait_for("said").await?;
+    link.see::<Value>("chatWith", &[name]).await?;
+    link.see::<Value>("said", &[name]).await?;
     link.look().await?;
-    let chat: Chat = link.see("box", &[]).await?;
-    if !chat.head.contains(name) {
-        return Err(changed("the person's name over the conversation"));
-    }
-    link.read("lines", &[]).await
+    link.read("lines", &[name]).await
 }

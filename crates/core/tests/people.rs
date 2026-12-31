@@ -13,6 +13,9 @@
 
 #[path = "common/model.rs"]
 mod model;
+#[cfg(unix)]
+#[path = "people/recorded.rs"]
+mod recorded;
 #[path = "../../sources/tests/sources/server.rs"]
 #[expect(
     dead_code,
@@ -74,12 +77,14 @@ enum Says {
     After(Vec<Act>, Result<Found, Fault>),
     Held(Arc<Notify>, &'static [Meter]),
     PanicsAfter(Vec<Act>),
+    Real,
 }
 
 type Script = Arc<Mutex<VecDeque<(&'static str, Says)>>>;
 
 #[derive(Clone, Default)]
 struct Site {
+    origin: String,
     script: Script,
     asked: Arc<Mutex<Vec<String>>>,
     refused: Arc<Mutex<Vec<String>>>,
@@ -100,7 +105,10 @@ fn budget(meter: Meter, window: Window, most: u32) -> Budget {
 
 impl Site {
     fn new() -> Self {
-        let site = Self::default();
+        let site = Self {
+            origin: "https://people.example".to_owned(),
+            ..Self::default()
+        };
         *locked(&site.budgets) = vec![
             budget(Meter::Invites, Window::Day, 13),
             budget(Meter::Notes, Window::Month, 3),
@@ -118,7 +126,7 @@ impl Site {
         let site = self.clone();
         Module {
             name: "Peoplesite",
-            origin: "https://people.example".to_owned(),
+            origin: self.origin.clone(),
             sent: "/sent/",
             serve: Arc::new(move |request, end| Box::pin(site.clone().serve(request, end))),
         }
@@ -161,6 +169,7 @@ impl Site {
                 let acted = self.act(&mut end, acts).await;
                 assert!(acted.is_err(), "the module breaks");
             }
+            Some(Says::Real) => findsyoujobs_linkedin::serve(request, end).await,
             Some(Says::Held(..)) | None => {
                 let wanted = format!("a script for {kind}");
                 tell(&end, Err(Fault::PageChanged { wanted })).await;
@@ -324,14 +333,13 @@ struct App {
 
 impl App {
     async fn new() -> Outcome<Self> {
-        Self::with(Vec::new()).await
+        Self::with(Site::new(), Vec::new()).await
     }
 
-    async fn with(chromes: Vec<PathBuf>) -> Outcome<Self> {
+    async fn with(site: Site, chromes: Vec<PathBuf>) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
-        let site = Site::new();
         let clock = Arc::new(clock);
         let browser = Host::new(chromes, folder.path(), Arc::clone(&clock));
         let ctx = Ctx {
@@ -374,7 +382,7 @@ impl App {
     }
 
     async fn in_chrome() -> Outcome<Self> {
-        let app = Self::with(installed_at()).await?;
+        let app = Self::with(Site::new(), installed_at()).await?;
         app.sign_in().await?;
         Ok(app)
     }

@@ -112,6 +112,11 @@ The crate reads what the pages show, and calls none of LinkedIn's internal API. 
 
 A page that does not show what the module waits for within 20 s ends the run as `browser_timed_out`, and the run names that wait. A page that shows something else ends it as `site_changed`. A slow page and a changed one can look the same, so the app waits a day after either.
 
+The site puts other pages in frames of the page the app opened. The recorded profile has 3 of the same origin ([`PROVENANCE.md`][recorded-page]): an advertisement, a picture, and a second page of LinkedIn that nobody sees. So a read takes its answer from the page itself, and never from a frame. 2 reads look in every frame. One looks for a warning. The other looks for the name of the signed-in account, because the top bar stands in the second page:
+
+- The name is the one on the "Me" button of that bar, which opens the account's own menu. The app takes it from nowhere else. On 2027-01-01 it took the name of the first picture in any top bar, and showed a company from an advertisement as the account.
+- For 163 ms the button said `{:memberName}`, until LinkedIn filled it in. The app waits while a name holds a brace.
+
 A run that ends in one of these 2 ways keeps the page: the text it missed, what the page holds and a picture, in `people-pages/` of the data folder. The newest of each kind stays, and `people.disconnect` deletes them all.
 
 The `send` module follows the rules the lab's sends taught ([design section 6.4][s6.4], Fact (lab) [[E28]][ev28], [X37][x37]):
@@ -123,11 +128,14 @@ The `send` module follows the rules the lab's sends taught ([design section 6.4]
   - With no trace of it there, that read is the first of the 3 ([section 5.4][s5.4]), and nobody sends the ask again.
 - Some members accept an invite only from someone who knows their email. Their form asks for the email and disables "Send without a note", as 1 of 5 members did. `send` reads the form before the send, records the reason, and moves on.
 - The profile is the main route. 0 of 5 members, all 3rd-degree or further, offered Connect on a search card, and 4 of 5 profiles hid Connect in the "..." menu.
+- A profile names its person in the title of the tab and in a heading, and the 2 have to agree. The degree, "Pending", "More" and "Message" are read in the card around that heading. The page also lists other members, with a degree and buttons of their own.
+- A search card can name a second person, a connection in common. In the lab's 112 recorded cards, 13 of the 125 links to a person were of somebody else ([the count][cards-count]). So a card gives 1 person, the owner of its first link. Each of the 112 cards starts with that owner's name and has 1 degree, so the app takes nobody from a card with 2.
 - `send` clicks only the invite link of the person whose page is open, on the page or in the "..." menu. That link goes to `/preload/custom-invite/` and names the person's own handle in `vanityName`, as in X37, where 10 of 10 invites reached the right person. A name does not decide it, because the profile's side list offers Connect for other members, and one of them can have the same name. `send` also clicks only an element drawn at its own centre, because a hidden sticky header copies the profile's buttons.
 - The form that opens then has to name the person before `send` presses anything in it. 15 of 16 recorded forms name them, and the other one asks for the email, which stops the send too.
 - If the page has a Connect that fits none of these rules, `send` stops as `site_changed` before it counts the invite. A page with no Connect for the person ends as "no invite".
 - The person's own "Message" is a link to `/messaging/compose/` with no `aria-label`, in 4 of 4 recorded sends. The links of the side list are labelled "Message NAME". `send` takes the 1 address that the links with no label share, before it counts the message, and stops as `site_changed` if there is none or more than 1.
-- A message step closes every open chat window before it opens a composer, reads the person's name over the box, and confirms the send by reading the thread. In X37, 3 of 4 asks typed into a second chat box were never sent.
+- A message step closes every open chat window before it opens a composer, and confirms the send by reading the thread. In X37, 3 of 4 asks typed into a second chat box were never sent.
+- The app finds a chat by the name over it: 1 element outside the messages and outside the box whose whole text is the person's name. The typing, "Send" and the read of the thread look for that chat again each time. If no chat or more than 1 has the name, the app writes nothing. No page with an open chat is recorded, so this is unproven on a real one.
 - A chat that holds a draft of the candidate stays as it is, and the ask waits a day. The start of the ask's own text is no draft. The app left it there when it stopped between the typing and the click.
 - A message counts as sent only if it is the last line of the thread, and ours ([R12.10][R12.10]). The app writes to a person once, so a last line of ours with the ask's words is newer than the attempt. If the person has answered by then, the look ends as "not there", the app never sends the ask again, and the reply still counts.
 - After a send that broke past its point of no return, the next one waits 15 minutes, the longest rest of [R12.11][R12.11]. An app that died there waits the gap that the write before the click kept.
@@ -245,6 +253,8 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | Status mapping per [R12.8][R12.8], from recorded responses | Rust unit | [R12.8][R12.8] |
 | A search of 1 company: each act is 1 message, and the pauses are acts of their own. A text goes out as 1 act with its whole plan, and the app types it past the limit of a short act | Rust integration, the typing in a real Chrome on a recorded form | [R12.9][R12.9] |
 | An invite with a Connect that the app does not know, with a form that names somebody else, and a message on a page with no Message of the person's own: each stops as `site_changed`, and nothing goes out | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
+| On a recorded profile with its 3 frames: the account's name comes from its own button, a template and a missing top bar give no name, no frame says that a form has closed, and the person's name and degree come from their own card. A message starts at the link of that card. Each card of a list gives 1 person, by name | Rust integration, in a real Chrome on a recorded page | [R12.10][R12.10], [R12.16][R12.16] |
+| A chat with somebody else gets no letter, and its lines settle nothing | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
 | A wait that runs out names itself and keeps the page | Rust integration, in a real Chrome | [R12.20][R12.20] |
 | Casey sets every choice of `people.set` but the switch, and starts a referral only while "Submit on autopilot" is on | Rust integration | [R13.2][R13.2], [R13.6][R13.6] |
 | Settle for invites and DMs: each outcome, a last line that is theirs, and a retry of an unconfirmed send that reads first | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
@@ -274,7 +284,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 
 5 rows are unbuilt and have no test: [R12.4][R12.4], [R12.18][R12.18], [R12.19][R12.19], [R12.24][R12.24] and [R12.25][R12.25]. So are the notification of [R12.21][R12.21] and the model of [R12.20][R12.20]. [Section 4.1][s4.1] says why no test can exist yet.
 
-`page.js` has no test on a signed-in page yet, because nobody recorded one. The lab kept lists of the controls and the texts it read ([X37][x37]), and the readers follow those lists. A recorded profile with its menu open and a side list of other members, the Sent list, the inbox and 1 thread close that gap.
+1 signed-in page is recorded: the profile of a connection, with its frames. It proves the reads of the account, the profile, the person's own "Message", the closed form and the names in a list. The other readers of `page.js` follow the lists of controls and texts that the lab kept ([X37][x37]), and no recorded page proves them. A profile of a stranger with its menu open, a page of search results, the Sent list, the inbox and 1 thread close that gap.
 
 ## 7. Tasks
 
@@ -372,3 +382,5 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [R13.16]: 13-chat-agent.md#r13-16
 [s05-5.7]: 05-discovery.md#57-the-boards-table
 [R4.29]: 04-onboarding.md#r4-29
+[recorded-page]: ../../fixtures/linkedin/PROVENANCE.md
+[cards-count]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-linkedin/record/names_in_cards.py
