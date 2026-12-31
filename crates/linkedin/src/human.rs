@@ -1,6 +1,5 @@
 use fastrand::Rng;
-
-use crate::message::{Move, Stroke, Turn};
+use findsyoujobs_people::{Move, Stroke, Turn};
 
 const FRAME_MS: f64 = 16.7;
 const GAP_SHAPE: f64 = 0.8;

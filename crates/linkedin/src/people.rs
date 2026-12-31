@@ -1,8 +1,7 @@
+use findsyoujobs_people::{Card, Company, Fault, Found, Meter};
 use url::form_urlencoded;
 
 use crate::link::Link;
-use crate::message::{Card, Company, Fault, Found};
-use crate::pacing::Meter;
 
 const PULLS: u32 = 4;
 

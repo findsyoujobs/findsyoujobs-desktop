@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::pacing::{Budget, Choices, Meter};
+use crate::budget::{Budget, Choices, Meter};
 
 /// 1 thing the app wants from the site, and the address of the site.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Request {
-    /// Such as `https://www.linkedin.com`, with no slash at its end.
+    /// It starts with `https://` and has no slash at its end.
     pub origin: String,
     pub ask: Ask,
 }

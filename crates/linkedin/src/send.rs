@@ -1,11 +1,10 @@
+use findsyoujobs_people::{Fault, Found, Line, Meter, Outcome, Person, Why};
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::human;
 use crate::inbox;
 use crate::link::{Link, changed};
-use crate::message::{Fault, Found, Line, Outcome, Person, Why};
-use crate::pacing::Meter;
 use crate::router;
 
 #[derive(Deserialize)]

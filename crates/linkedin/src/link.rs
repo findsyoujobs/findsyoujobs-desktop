@@ -1,44 +1,19 @@
 use fastrand::Rng;
+use findsyoujobs_people::{Act, Arrival, Broke, Fault, FromModule, Meter, ModuleEnd, ToModule};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
 
 use crate::human;
-use crate::message::{Act, Arrival, Broke, Fault, FromModule, ToModule};
-use crate::pacing::Meter;
 use crate::router;
 
 const PAGE: &str = include_str!("page.js").trim_ascii_end();
 const APPEARS_MS: u64 = 20_000;
 const TRIES: u32 = 3;
 
-/// The app's end of 1 request.
-pub struct Line {
-    pub from_module: mpsc::Receiver<FromModule>,
-    pub to_module: mpsc::Sender<ToModule>,
-}
-
-/// The module's end of 1 request.
-pub struct Link {
-    out: mpsc::Sender<FromModule>,
-    heard: mpsc::Receiver<ToModule>,
+/// The module's side of 1 request, and the dice for its pace.
+pub(crate) struct Link {
+    end: ModuleEnd,
     pub(crate) rng: Rng,
-}
-
-/// The 2 ends that 1 request runs over.
-pub fn line() -> (Line, Link) {
-    let (out, from_module) = mpsc::channel(1);
-    let (to_module, heard) = mpsc::channel(1);
-    let line = Line {
-        from_module,
-        to_module,
-    };
-    let link = Link {
-        out,
-        heard,
-        rng: Rng::new(),
-    };
-    (line, link)
 }
 
 /// A call of a function of `page.js`.
@@ -54,14 +29,21 @@ fn script(name: &str, arguments: &[&str]) -> String {
 }
 
 impl Link {
+    pub(crate) fn new(end: ModuleEnd) -> Self {
+        Self {
+            end,
+            rng: Rng::new(),
+        }
+    }
+
     pub(crate) async fn say(&self, message: FromModule) -> Result<(), Fault> {
-        let said = self.out.send(message).await;
+        let said = self.end.to_app.send(message).await;
         said.map_err(|_| Fault::Cancelled)
     }
 
     async fn act(&mut self, act: Act) -> Result<Value, Fault> {
         self.say(FromModule::Browser(act)).await?;
-        match self.heard.recv().await {
+        match self.end.from_app.recv().await {
             Some(ToModule::Browser(Ok(read))) => Ok(read),
             Some(ToModule::Browser(Err(broke))) => Err(self.why(broke).await),
             Some(ToModule::Cancel) | None => Err(Fault::Cancelled),
@@ -81,7 +63,7 @@ impl Link {
         if self.say(look).await.is_err() {
             return Fault::Cancelled;
         }
-        match self.heard.recv().await {
+        match self.end.from_app.recv().await {
             Some(ToModule::Browser(Ok(read))) => wall(read).unwrap_or(fault),
             Some(ToModule::Browser(Err(_))) => fault,
             Some(ToModule::Cancel) | None => Fault::Cancelled,

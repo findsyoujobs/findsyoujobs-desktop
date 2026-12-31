@@ -1,105 +1,37 @@
-use serde::{Deserialize, Serialize};
+use findsyoujobs_people::{Budget, Choices, Membership, Meter, Window};
 
-const HOUR_MS: i64 = 60 * 60 * 1_000;
-
-/// What the account spends on the site.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Meter {
-    Invites,
-    /// Invites that carry a note.
-    Notes,
-    Messages,
-    Profiles,
-    Searches,
-    JobPages,
-}
-
-/// How far back a budget looks. Every window rolls.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Window {
-    Hour,
-    Day,
-    Week,
-    /// 31 days.
-    Month,
-}
-
-impl Window {
-    pub fn ms(self) -> i64 {
-        match self {
-            Self::Hour => HOUR_MS,
-            Self::Day => 24 * HOUR_MS,
-            Self::Week => 7 * 24 * HOUR_MS,
-            Self::Month => 31 * 24 * HOUR_MS,
-        }
+/// The estimated limits, from `coding-agent/specs/12-linkedin-plugin.md`, R12.5.
+fn limits(membership: Membership) -> Vec<Budget> {
+    let budget = |meter, window, most| Budget {
+        meter,
+        window,
+        most,
+    };
+    let (day, week, profiles, searches) = match membership {
+        Membership::Free => (17, 83, 42, 250),
+        Membership::Premium => (25, 125, 83, 500),
+        Membership::SalesNavigator => (33, 160, 125, 800),
+        Membership::RecruiterLite => (42, 200, 165, 1_000),
+    };
+    let mut limits = vec![
+        budget(Meter::Invites, Window::Day, 13),
+        budget(Meter::Invites, Window::Week, 50),
+        budget(Meter::Messages, Window::Day, day),
+        budget(Meter::Messages, Window::Week, week),
+        budget(Meter::Profiles, Window::Day, profiles),
+        budget(Meter::Searches, Window::Month, searches),
+        budget(Meter::JobPages, Window::Hour, 7),
+    ];
+    if membership == Membership::Free {
+        limits.push(budget(Meter::Notes, Window::Month, 3));
     }
-}
-
-/// What the candidate pays the site for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Membership {
-    #[default]
-    Free,
-    Premium,
-    SalesNavigator,
-    RecruiterLite,
-}
-
-/// The most of 1 meter in 1 window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Budget {
-    pub meter: Meter,
-    pub window: Window,
-    pub most: u32,
-}
-
-/// What the candidate chose. The budgets follow from it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Choices {
-    pub membership: Membership,
-    /// How much of the site's estimated limit the app may use, from 10 to 100.
-    pub risk_pct: u8,
-    /// Each one takes the place of the budget with the same meter and window.
-    pub overrides: Vec<Budget>,
-}
-
-impl Membership {
-    /// The estimated limits, from `coding-agent/specs/12-linkedin-plugin.md`, R12.5.
-    fn limits(self) -> Vec<Budget> {
-        let budget = |meter, window, most| Budget {
-            meter,
-            window,
-            most,
-        };
-        let (day, week, profiles, searches) = match self {
-            Self::Free => (17, 83, 42, 250),
-            Self::Premium => (25, 125, 83, 500),
-            Self::SalesNavigator => (33, 160, 125, 800),
-            Self::RecruiterLite => (42, 200, 165, 1_000),
-        };
-        let mut limits = vec![
-            budget(Meter::Invites, Window::Day, 13),
-            budget(Meter::Invites, Window::Week, 50),
-            budget(Meter::Messages, Window::Day, day),
-            budget(Meter::Messages, Window::Week, week),
-            budget(Meter::Profiles, Window::Day, profiles),
-            budget(Meter::Searches, Window::Month, searches),
-            budget(Meter::JobPages, Window::Hour, 7),
-        ];
-        if self == Self::Free {
-            limits.push(budget(Meter::Notes, Window::Month, 3));
-        }
-        limits
-    }
+    limits
 }
 
 /// The most the account may do, by the candidate's choices.
 pub(crate) fn budgets(choices: &Choices) -> Vec<Budget> {
     let risk = u32::from(choices.risk_pct.clamp(10, 100));
-    let mut budgets = choices.membership.limits();
+    let mut budgets = limits(choices.membership);
     for budget in &mut budgets {
         let own = choices
             .overrides

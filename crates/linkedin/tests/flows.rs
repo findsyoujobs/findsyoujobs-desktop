@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 use std::error::Error;
 
-use findsyoujobs_linkedin::{
+use findsyoujobs_linkedin::serve;
+use findsyoujobs_people::{
     Act, Arrival, Ask, Broke, Fault, Found, FromModule, Meter, Outcome, Person, Request, ToModule,
-    Why, line, serve,
+    Why, channel,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -114,7 +115,7 @@ impl App {
             ask,
         };
         let request = over_the_wire(&request)?;
-        let (mut app, module) = line();
+        let (mut app, module) = channel();
         let serving = tokio::spawn(serve(request, module));
         let ended = loop {
             let said = app.from_module.recv().await.ok_or("the module left")?;
@@ -497,7 +498,7 @@ async fn a_button_that_is_gone_is_the_wall_that_took_its_place_or_a_changed_page
 
 #[tokio::test]
 async fn a_cancel_ends_the_request_at_its_next_act() -> Test {
-    let (mut app, module) = line();
+    let (mut app, module) = channel();
     let request = Request {
         origin: SITE.to_owned(),
         ask: Ask::Inbox,

@@ -140,9 +140,9 @@
 
     noteIs: () => shown("textarea").map((node) => [node, node.value]),
 
-    invited: () => (/\/invitation-manager\//.test(location.pathname) ? linked("in", /\bWithdraw\b/).map(({ link, handle }) => [link, handle]) : []),
+    invited: () => (location.pathname.includes("/invitation-manager/") ? linked("in", /\bWithdraw\b/).map(({ link, handle }) => [link, handle]) : []),
 
-    listed: () => (/\/invitation-manager\//.test(location.pathname) && /\bSent\b/.test(main()?.innerText ?? "") ? true : null),
+    listed: () => (location.pathname.includes("/invitation-manager/") && /\bSent\b/.test(main()?.innerText ?? "") ? true : null),
 
     chats: () => found(pressable().filter((node) => names(node).some((name) => /^Close your .*conversation/.test(name)))).slice(0, 1),
 

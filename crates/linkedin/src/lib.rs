@@ -4,26 +4,23 @@
 mod human;
 mod inbox;
 mod link;
-mod message;
 mod pacing;
 mod people;
 mod router;
 mod send;
 mod session;
 
-pub use link::{Line, Link, line};
-pub use message::{
-    Act, Arrival, Ask, Broke, Card, Company, Fault, Found, FromModule, Line as Said, Move, Outcome,
-    Person, Request, Stroke, Talk, ToModule, Turn, Why,
-};
-pub use pacing::{Budget, Choices, Membership, Meter, Window};
+use findsyoujobs_people::{Ask, Fault, Found, FromModule, ModuleEnd, Request};
+
+use link::Link;
 
 /// The site's name on a screen.
 pub const NAME: &str = "LinkedIn";
 pub const ORIGIN: &str = "https://www.linkedin.com";
 
-/// Serves 1 request over `link`. Its last message is a result or an error.
-pub async fn serve(request: Request, mut link: Link) {
+/// Serves 1 request over its end of the channel. Its last message is a result or an error.
+pub async fn serve(request: Request, end: ModuleEnd) {
+    let mut link = Link::new(end);
     let ended = match answer(&request, &mut link).await {
         Ok(found) => FromModule::Result(found),
         Err(fault) => FromModule::Error(fault),

@@ -1,8 +1,8 @@
+use findsyoujobs_people::{Fault, Found};
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::link::{Link, changed};
-use crate::message::{Fault, Found};
 
 const SIGN_IN_MS: u64 = 15 * 60 * 1_000;
 

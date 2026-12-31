@@ -1439,6 +1439,7 @@ name = "findsyoujobs-linkedin"
 version = "0.1.0"
 dependencies = [
  "fastrand",
+ "findsyoujobs-people",
  "regex",
  "serde",
  "serde_json",
@@ -1468,6 +1469,15 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "url",
+]
+
+[[package]]
+name = "findsyoujobs-people"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

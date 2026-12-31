@@ -1,9 +1,8 @@
+use findsyoujobs_people::{Broke, Fault};
 use std::sync::LazyLock;
 
 use regex::Regex;
 use url::Url;
-
-use crate::message::{Broke, Fault};
 
 const SIGN_IN: [&str; 6] = [
     "/authwall",

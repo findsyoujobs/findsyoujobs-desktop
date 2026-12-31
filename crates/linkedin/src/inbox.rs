@@ -1,7 +1,7 @@
+use findsyoujobs_people::{Fault, Found, Line, Talk};
 use serde::Deserialize;
 
 use crate::link::{Link, changed};
-use crate::message::{Fault, Found, Line, Talk};
 
 #[derive(Deserialize)]
 struct Chat {
