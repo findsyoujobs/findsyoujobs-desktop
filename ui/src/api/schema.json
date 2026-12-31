@@ -21,6 +21,7 @@
       "description": "The input of `applicant.answer`.",
       "properties": {
         "answer": {
+          "description": "With 1 option on each line when the question takes several.",
           "type": "string"
         },
         "key": {
@@ -769,6 +770,7 @@
       "description": "1 question that a form waits for.",
       "properties": {
         "answer": {
+          "description": "With 1 option on each line when it takes several.",
           "type": [
             "string",
             "null"
@@ -2740,6 +2742,7 @@
     "FormQuestion": {
       "properties": {
         "answer": {
+          "description": "With 1 option on each line when it takes several.",
           "type": [
             "string",
             "null"

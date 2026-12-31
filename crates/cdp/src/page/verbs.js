@@ -120,9 +120,10 @@
     target.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     await inView(target);
     if (!drawn(target)) return { hidden: true };
-    const { x, y } = middle(target);
-    const hit = topmost(target, x, y);
-    return activates(hit, node) ? { x, y } : { blocked: describe(hit) };
+    const parts = target === node ? [] : [...target.querySelectorAll("*")].filter(drawn);
+    const spots = [target, ...parts].map(middle);
+    const over = ({ x, y }) => topmost(target, x, y);
+    return spots.find((spot) => activates(over(spot), node)) ?? { blocked: describe(over(spots[0])) };
   };
 
   const until = (read) =>

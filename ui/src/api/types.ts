@@ -1397,6 +1397,9 @@ export interface OpenedLink {
  * The input of `applicant.answer`.
  */
 export interface AnswerQuestion {
+  /**
+   * With 1 option on each line when the question takes several.
+   */
   answer: string;
   key: string;
 }
@@ -1481,6 +1484,9 @@ export interface WorkRight {
   right: RightToWork | null;
 }
 export interface FormQuestion {
+  /**
+   * With 1 option on each line when it takes several.
+   */
   answer: string | null;
   key: string;
   kind: AnswerKind;
@@ -1830,6 +1836,9 @@ export interface Writing {
  * 1 question that a form waits for.
  */
 export interface AskedQuestion {
+  /**
+   * With 1 option on each line when it takes several.
+   */
   answer: string | null;
   /**
    * Whether the form still waits for an answer that it did not refuse.
