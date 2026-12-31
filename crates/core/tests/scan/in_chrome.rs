@@ -503,7 +503,7 @@ async fn a_board_is_read_in_its_first_try_when_chrome_hangs_at_its_start() -> Ou
     let the_first_hangs = async {
         spawn_blocking(|| fs::read(started)).await??;
         assert_eq!(app.pages_asked(), Vec::<String>::new());
-        app.seam.run(Duration::from_secs(15));
+        app.seam.run(STANDS_STILL);
         Ok::<_, Box<dyn Error>>(())
     };
     let (report, passed) = tokio::join!(app.report(), the_first_hangs);
