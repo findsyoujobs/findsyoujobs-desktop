@@ -32,7 +32,7 @@ The director's words from 2026-12-31: "One feature branch: go and build everythi
 The manager adopted the numbered items of [a study of 7 agent-team methods][adopt] on 2026-12-31.
 
 - **1 branch.** Verified work lives on the branch `build`. A builder owns a whole feature, and no other builder edits its files. Its worktree holds its unverified commits.
-- **Small issues.** The feature is cut into Linear issues that each fit 1 fresh context and name what blocks them, and the builder takes them in order ([item 1][adopt]).
+- **Small issues.** The builder cuts its feature into Linear issues that each fit 1 fresh context and name what blocks them, and takes them in order ([item 1][adopt]).
 - **Grok checks twice, both times before the change enters `build`.** It first reads the builder's edge cases and failing tests against the spec rows, before the code is written. Its second check covers the finished change, its proof, and each changed screen's screenshot against its canvas board ([item 6][adopt]).
 - **1 commit per verdict.** A verdict names the commit it judged, and a later round checks only what changed since ([item 2][adopt]).
 - **The verifier's brief** gives it 1 prepared diff file and the spec path ([item 3][adopt]).

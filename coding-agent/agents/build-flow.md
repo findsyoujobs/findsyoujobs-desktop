@@ -12,7 +12,7 @@ Read this file when you run the build. [The manager's loop](manager.md#the-loop)
 pstack's `poteto-mode` skill routes each task to a playbook. In Claude Code, read `docs/harness/claude-code.md` from the plugin folder once per session first. `~/.claude/rules/pstack-models.md` sets each role's model.
 
 1. **Plan.** The manager writes the step's plan file in `coding-agent/plans/`: 1 section per feature, with its files, the change, the live check and the perf check. A fork that a run can settle gets a prototype first. The manager gives the "go", and takes a question of [product direction or money](manager.md#when-to-go-to-the-director) to the director first.
-2. **Linear.** The manager cuts each feature into Linear issues, as [its loop](manager.md#the-loop) says, and links each one to its plan section.
+2. **Linear.** The builder cuts its feature into Linear issues, as [the manager's loop](manager.md#the-loop) says.
 3. **Build.** 1 builder per feature follows [`builder.md`](builder.md). The first line of each brief is `Read <pstack>/skills/poteto-mode/worker.md before anything else.` Each brief also carries "Make no paid call and read no key".
 4. **Verify.** The manager starts Grok through T3 Code for each of the 2 checks in [`verifier.md`](verifier.md). pstack's `interrogate` runs on a contested design before the code.
 5. **Merge.** A delegate follows [`ci-and-merge.md`](ci-and-merge.md).
@@ -31,6 +31,8 @@ pstack names 2 skills from `cursor-team-kit`, `deslop` and `control-ui`. That pl
 ## Screens
 
 The maintainer approved every v0.1.0 screen on 2026-12-23 (SRI-15). They are in [1 Claude Design canvas][canvas], and [`specs/ui.md`](../specs/ui.md) carries it in words. In the lab repo, `coding-agent/canvas/2026-12-25/` holds its source, and `coding-agent/evidence/2026-12-27-ux-gaps/shots/` holds 262 board screenshots, such as `accounts-empty-canvas.png`. A new screen gets a canvas design, and the maintainer's approval, before its code.
+
+A UX agent may improve a board, on the maintainer's word of 2026-12-31: "We are free to improve the design artifact too if the UX/UI agent feels so." The board changes first, in the canvas and in its screenshot, and the code then follows the board.
 
 ## Live submits during the build
 
