@@ -49,8 +49,9 @@ impl Seam {
         self.time.ran.notify_waiters();
     }
 
-    /// Changes each time the app begins a wait on this clock, which shows that the app goes on.
-    pub fn waits(&self) -> watch::Receiver<()> {
+    /// How long each wait that goes on now may take. It changes each time the app begins a wait on this
+    /// clock, which shows that the app goes on.
+    pub fn waits(&self) -> watch::Receiver<Vec<Duration>> {
         self.time.waits.subscribe()
     }
 
@@ -67,7 +68,24 @@ impl Seam {
 pub(super) struct Time {
     hands: Mutex<Hands>,
     ran: Notify,
-    waits: watch::Sender<()>,
+    waits: watch::Sender<Vec<Duration>>,
+}
+
+/// 1 wait on the clock, from its beginning until it ends or nobody waits any more.
+struct Wait<'a> {
+    time: &'a Time,
+    limit: Duration,
+}
+
+impl Drop for Wait<'_> {
+    fn drop(&mut self) {
+        self.time.waits.send_if_modified(|waits| {
+            if let Some(at) = waits.iter().position(|limit| *limit == self.limit) {
+                waits.swap_remove(at);
+            }
+            false
+        });
+    }
 }
 
 struct Hands {
@@ -96,7 +114,7 @@ impl Time {
     }
 
     pub async fn reaches(&self, awake: Duration) -> Reading {
-        self.waits.send_replace(());
+        let _wait = self.begin(awake.saturating_sub(self.read().awake));
         loop {
             let ran = self.ran.notified();
             if let Some(reading) = self.passed(awake) {
@@ -104,6 +122,11 @@ impl Time {
             }
             ran.await;
         }
+    }
+
+    fn begin(&self, limit: Duration) -> Wait<'_> {
+        self.waits.send_modify(|waits| waits.push(limit));
+        Wait { time: self, limit }
     }
 
     pub fn last_wake_ms(&self) -> Option<i64> {
