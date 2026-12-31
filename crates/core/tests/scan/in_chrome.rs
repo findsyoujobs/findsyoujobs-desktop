@@ -1,14 +1,18 @@
 //! The job boards that a scan reads in Chrome: recorded pages in a real Chrome, from the search to the list.
 
+use std::path::PathBuf;
+use std::process::Command;
 use std::sync::atomic::{self, AtomicBool, AtomicUsize};
 
-use findsyoujobs_core::browser::Screen;
+use findsyoujobs_core::browser::{Host, Screen, installed_at};
 use findsyoujobs_core::clock::Deadline;
 use findsyoujobs_sources::job_boards::{JobBoard, shipped};
 use findsyoujobs_store::{MIGRATIONS, jobs, sources};
+use tokio::task::spawn_blocking;
 
 use super::*;
 use crate::left_out::{berlin, place, pune};
+use crate::program::write_program;
 
 /// 2026-12-31 at 00:00 UTC, the day of the recordings.
 const RECORDED: i64 = 1_798_675_200_000;
@@ -138,10 +142,20 @@ impl App {
         rows: impl FnOnce(u16) -> Result<&'static [JobBoard], Box<dyn Error>>,
         respond: impl Fn(&server::Request) -> Answer + Send + Sync + 'static,
     ) -> Result<Self, Box<dyn Error>> {
+        Self::in_the_first_of(installed_at(), folder, rows, respond).await
+    }
+
+    async fn in_the_first_of(
+        chromes: Vec<PathBuf>,
+        folder: TempDir,
+        rows: impl FnOnce(u16) -> Result<&'static [JobBoard], Box<dyn Error>>,
+        respond: impl Fn(&server::Request) -> Answer + Send + Sync + 'static,
+    ) -> Result<Self, Box<dyn Error>> {
         let server = Server::plain(respond).await?;
         let (mut ctx, seam) = core(folder.path(), server.network(), RECORDED)?;
         keep_boards(&ctx, &[]).await?;
         ctx.job_boards = rows(server.address.port())?;
+        ctx.browser = Arc::new(Host::new(chromes, folder.path(), Arc::clone(&ctx.clock)));
         ctx.browser.is_on(Screen {
             width: 3456,
             height: 2234,
@@ -463,6 +477,39 @@ async fn a_board_that_refuses_the_users_own_chrome_too_is_not_read() -> Outcome 
         [true, false, false],
         "2 tries, and 1 more in headless"
     );
+    app.close().await
+}
+
+/// 1 of 8,728 starts of Chrome on a Mac hung on 2026-12-31.
+#[tokio::test]
+async fn a_board_gets_its_second_try_when_chrome_hangs_at_its_start() -> Outcome {
+    let folder = TempDir::new()?;
+    let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
+    let chrome = chrome.ok_or("this computer has no Google Chrome")?;
+    let [hangs_once, hung, started] =
+        ["hangs-once", "hung", "started"].map(|name| folder.path().join(name));
+    let made = Command::new("mkfifo").arg(&started).status()?;
+    assert!(made.success(), "mkfifo: {made}");
+    let script = format!(
+        "#!/bin/sh\nmkdir '{}' 2>/dev/null && : >'{}' && exec tail -f /dev/null\nexec '{}' \"$@\"\n",
+        hung.display(),
+        started.display(),
+        chrome.display()
+    );
+    write_program(&hangs_once, &script)?;
+    let xings = |port| rows(&["xing"], port);
+    let app = App::in_the_first_of(vec![hangs_once], folder, xings, xing).await?;
+    app.look_for("Software Engineer", berlin()).await?;
+    let a_minute_passes = async {
+        spawn_blocking(|| fs::read(started)).await??;
+        assert_eq!(app.pages_asked(), Vec::<String>::new());
+        app.seam.run(A_MINUTE);
+        Ok::<_, Box<dyn Error>>(())
+    };
+    let (report, passed) = tokio::join!(app.report(), a_minute_passes);
+    passed?;
+    assert_eq!(report?["failure"], Value::Null);
+    assert_eq!(app.whole("all").await?.len(), 2);
     app.close().await
 }
 

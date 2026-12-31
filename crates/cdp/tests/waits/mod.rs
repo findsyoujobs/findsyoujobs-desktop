@@ -1,10 +1,12 @@
+mod look;
+
 use std::error::Error;
 use std::panic::Location;
 use std::pin::pin;
-use std::process::Command;
 use std::time::Duration;
 
 use findsyoujobs_cdp::CdpError;
+use look::what_the_chromes_do;
 use tokio::time::timeout;
 
 pub type Failure = Box<dyn Error>;
@@ -35,14 +37,6 @@ pub fn within<T>(
             }
             late.into()
         })
-    }
-}
-
-fn what_the_chromes_do() -> String {
-    let look = include_str!("look.sh");
-    match Command::new("sh").args(["-c", look]).output() {
-        Ok(seen) => String::from_utf8_lossy(&[seen.stdout, seen.stderr].concat()).into_owned(),
-        Err(error) => format!("the look at the Chromes failed: {error}"),
     }
 }
 

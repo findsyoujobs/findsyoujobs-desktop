@@ -90,6 +90,15 @@ test("the sidebar names the spend of the last 7 days, and Usage shows the dollar
   expect(screen.getByRole("group", { name: "Runs" }).textContent).toContain("1,320");
 });
 
+test("ui.md section 4.1: the sidebar names a spend under 1 cent in whole words, which wrap where they do not fit", async () => {
+  const core = spent();
+  core.usage.show({ last_7_days_usd: 0.000136 });
+  await open(core);
+  const row = screen.getByRole("button", { name: "Usage: <$0.01 in 7 days" });
+  expect([...within(row).getByText("<$0.01 in 7 days").classList]).not.toContain("truncate");
+  expect([...within(row).getByText("Usage").classList]).toContain("shrink-0");
+});
+
 test("each kind of work has its runs, calls, tokens and dollars, and a cost nobody knows is never $0.00", async () => {
   await open();
   expect(rowsOf("Where it went, by kind of work")).toEqual([
