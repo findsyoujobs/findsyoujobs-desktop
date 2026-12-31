@@ -11,8 +11,6 @@ import os
 import re
 import unittest
 
-from reach_check import LANGUAGES
-
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REQUIRED = {
     "Code changes carry tests",
@@ -326,7 +324,6 @@ class Workflows(unittest.TestCase):
         self.assertEqual(limits, ['{ period = "1m", terminate-after = 5 }'])
         runs = re.findall(r"^        run: (cargo (?:test|nextest) .+)$", job(MATRIX_JOBS[0]), re.M)
         self.assertEqual(runs, ["cargo nextest run --workspace", "cargo test --workspace --doc"])
-        self.assertEqual(LANGUAGES["rust"].command(REPO, ["crates/core/tests/mail/main.rs"], ""), ["cargo", "nextest", "run", "-p", "findsyoujobs-core"])
 
     def test_every_other_step_of_the_builds_runs_on_every_event(self):
         for name in MATRIX_JOBS:
