@@ -6,7 +6,7 @@ Read this file when you own CI, or when you merge. The code and its pull request
 
 CI runs on each push to a pull request, on each merge group and on each push to `main`. A merge group is the commit that GitHub's merge queue builds: `main`, the pull requests ahead, and this one.
 
-- **Required.** `main` requires 14 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing.
+- **Required.** `main` requires 14 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing. The pull request from `build` to `main` has no limit.
 - **Skipped.** A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)).
 - **Slow.** Mutation testing runs only on a pull request labelled `slow-checks`. The Kani proofs also run on merge groups and on `main`.
 - **Reruns.** A newer push cancels the older run. Only the `Proof` workflow reruns when the body changes. After a pull request changes its base branch, `Proof` fails until a push, or closing and reopening it, runs every check on the new base.
