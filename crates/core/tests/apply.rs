@@ -389,6 +389,21 @@ async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
     never_goes_out_without_its_resume(form).await
 }
 
+/// Qube Cinema's form hides its file input until a press on "Attach resume".
+#[tokio::test]
+async fn r11_32_a_resume_goes_in_behind_the_button_that_hides_its_field() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-attach-resume.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().cloned().unwrap_or_default();
+    let resume = answers.iter().find(|one| one["label"] == "Resume");
+    let resume = resume.ok_or("the record has no resume")?;
+    assert_eq!(resume["state"], "filled", "{:#}", form["runs"][0]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 #[tokio::test]
 async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
     let form = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");

@@ -174,7 +174,7 @@ VALUES ('<a fixed UUIDv7 written in the file>', 'autopilot', 30, 0, 1);   -- wit
 | `classify` | [R11.13][R11.13] | Old app `classifier.py` |
 | `rules` | The code pass's 118 rules as data (`rules.toml`: match on label patterns and control type; ground from a named source; decline when it can't), plus the derivers | Carried from old app `decide.py` with provenance |
 | `passes` | Per page: code pass over every field, then 1 model call for the declined and reported fields ([R11.7][R11.7]), each answer checked against its cited source ([R11.4][R11.4]) | New; the model prompt carried per [Q-PROMPTS][q-prompts] |
-| `act` | 1 handler per control type: text, text area, native select, typeahead combobox, radio group, checkbox, yes-or-no buttons (Ashby), button dropdowns (BambooHR), date, file upload (input and drag-and-drop zone). Each types with trusted input and reads back ([R11.9][R11.9]). A file waits until the page that holds its field has asked the network for nothing for 500 ms, at most 20 s ([the lost resume][resume-lost]) | Old app `executor.py`'s handlers |
+| `act` | 1 handler per control type: text, text area, native select, typeahead combobox, radio group, checkbox, yes-or-no buttons (Ashby), button dropdowns (BambooHR), date, file upload (input and drag-and-drop zone). Each types with trusted input and reads back ([R11.9][R11.9]). A file waits until the page that holds its field has asked the network for nothing for 500 ms, at most 20 s ([the lost resume][resume-lost]). JazzHR, the system behind applytojob.com, hides its file input until a press on "Attach resume", so the app presses that button first ([the attach button][attach-button]) | Old app `executor.py`'s handlers |
 | `accounts` | The Workday driver; then 1 driver per enterprise family as each is measured | Old app [`workday-accounts.md`][workdayaccounts] |
 | `submit` | Finds the submit control, runs it inside `browser::settle` with the 3-step verify read ([R11.16][R11.16]) | Old app `submit.py`, [design section 19.7, settle by reading][browser-5] |
 | `bench` | The benchmark binary ([section 5.6][s5.6]) | Old app BENCH-1, fixed |
@@ -255,6 +255,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | A run's plan rows exist before a real form's page opens; a killed run replays the same answers; a field the plan lacks makes 1 model call and joins the plan | live | [R11.31][R11.31] |
 | Unbuilt. The fixture forms are deleted. A fixture form with a required field and a consent box that its fixture API omits: the run stops before the click and names both | Rust integration | [R11.32][R11.32] |
 | InMobi's real Greenhouse form, recorded after it lost the resume, once with its error and once with no word of it: the run stops before the click and names "Resume/CV" | Rust integration | [R11.32][R11.32] |
+| Qube Cinema's real JazzHR form, recorded before a press on "Attach resume": the page shows the resume after the app put it in | Rust integration | [R11.32][R11.32] |
 | 2 workspaces answer 1 label differently and each keeps its own; an edited answer reaches the next form; the lookup order picks the same employer's answer first | Rust integration | [R11.33][R11.33] |
 | Unbuilt. The fixture it names is deleted. A PAN field on a known ATS fixture is filled; on a free form builder's fixture it stops and asks | Rust integration | [R11.34][R11.34] |
 | Unbuilt. The fixture page it names is deleted. A fixture page that says "You have already applied" settles as Already applied, with no retry | Rust integration | [R11.35][R11.35] |
@@ -292,6 +293,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 20. A review that cut each label at 70 characters hid "in Canada" from a visa sponsorship question, and the model's No was false. The Applier passes and checks the full label.
 21. Ashby runs its own check only at the Submit click. It refused 5 lab tries, for a skipped resume and a missed field, and each settled as `not_sent`.
 22. Greenhouse's page asks for the keys of its uploads after its load event. A resume put in before they came was lost, the hidden file input still held it, and the app went on to Submit ([the lost resume][resume-lost]).
+23. JazzHR hides its file input until a press on "Attach resume". A resume put in before that press showed nowhere on the page, and each run ended with `field_not_filled` ([the attach button][attach-button]).
 
 ## 7. Tasks
 
@@ -391,6 +393,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [jazzhr-date]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#the-date-field
 [box-sets]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#sets-of-boxes-names-and-the-candidates-record
 [resume-lost]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-30-resume-lost/README.md
+[attach-button]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md
 [x36]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
 [ui]: ui.md
 [ui-2]: ui.md#2-where-the-design-disagrees-with-the-values
