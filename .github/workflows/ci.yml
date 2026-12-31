@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  BASE: ${{ github.event_name != 'push' && 'HEAD^1' || github.ref == 'refs/heads/build' && github.event.before || 'origin/build' }}
+  BASE: ${{ github.event_name != 'push' && 'HEAD^1' || github.ref != 'refs/heads/build' && 'origin/build' || github.event.created && 'origin/main' || github.event.before }}
   SLOW: ${{ contains(github.event.pull_request.labels.*.name, 'slow-checks') }}
 
 jobs:
