@@ -8,13 +8,13 @@ use findsyoujobs_people::{Budget, Meter};
 use findsyoujobs_store::applications::Stage;
 use findsyoujobs_store::ops::{self, State};
 use findsyoujobs_store::people::{
-    self as store, Account, AccountState, Answer, Ask, AskKind, AskState, Pause, Person, Referral,
-    Reply, Spend, Try,
+    self as store, Account, AccountState, Answer, Ask, AskKind, AskState, Company, Employer, Pause,
+    Person, Referral, Reply, Spend, Try,
 };
 use findsyoujobs_store::{Connection, StoreError};
 use serde::{Deserialize, Serialize};
 
-use super::{CHECK, FIND, PITCH, READ, REPLY, SEND, SIGN_IN, limits, words};
+use super::{CHECK, FIND, PITCH, READ, REPLY, SEND, SIGN_IN, employer, limits, words};
 use crate::error::ErrorCode;
 
 const MINUTE_MS: i64 = 60 * 1_000;
@@ -46,6 +46,7 @@ pub(super) struct Desk {
     /// The oldest first.
     pub asks: Vec<Ask>,
     pub replies: Vec<Reply>,
+    employers: Vec<Employer>,
     finds: HashMap<String, Try>,
     pitches: HashMap<String, Try>,
     applies: HashMap<String, Try>,
@@ -114,6 +115,7 @@ impl Desk {
             people: store::people(db)?,
             asks: store::asks(db)?,
             replies: store::replies(db)?,
+            employers: store::employers(db)?,
             finds: tries(FIND)?,
             pitches: tries(PITCH)?,
             applies: tries(crate::apply::KIND)?,
@@ -138,6 +140,14 @@ impl Desk {
     /// Whether the app looks for people for an application now.
     pub fn is_searching(&self, application: &str) -> bool {
         self.finds.get(application).is_some_and(is_going)
+    }
+
+    /// The companies that the employer of an application can be, while the candidate has to say which.
+    pub fn asks_which(&self, referral: &Referral) -> &[Company] {
+        let key = employer::key(referral);
+        let mut open = self.employers.iter().filter(|one| one.picked_at.is_none());
+        let asked = open.find(|one| one.key == key);
+        asked.map_or(&[], |one| one.companies.as_slice())
     }
 
     pub fn people_of(&self, application: &str) -> impl Iterator<Item = &Person> {
@@ -413,8 +423,10 @@ impl Desk {
             && let Some(free_at) = limits::free_at(Meter::Searches, budgets, &self.spends, now)
         {
             let open = self.referrals.iter().filter(|one| waits(one));
-            for referral in open.filter(|one| one.searched_at.is_none()) {
+            let open = open.filter(|one| one.searched_at.is_none());
+            for referral in open.filter(|one| self.asks_which(one).is_empty()) {
                 let tried = self.finds.get(&referral.application_id);
+                let tried = tried.filter(|one| one.state != State::Succeeded);
                 if let Some(at) = try_at(tried, now) {
                     let step = Step::Find(referral.application_id.clone());
                     let at = at.max(free_at);

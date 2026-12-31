@@ -4,10 +4,10 @@
 
 use std::fmt;
 
-use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
+use rusqlite::types::{FromSql, FromSqlResult, Type, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::ops::{State, named};
 use crate::{StoreError, new_id};
@@ -57,8 +57,14 @@ const PITCH: &str = "UPDATE referrals SET experience = ?2, employer = ?3, detail
     WHERE application_id = ?1";
 const END: &str =
     "UPDATE referrals SET ended_at = ?2 WHERE application_id = ?1 AND ended_at IS NULL";
+const EMPLOYERS: &str = "SELECT key, companies, handle, picked_at FROM people_employers";
+const SET_EMPLOYER: &str = "INSERT INTO people_employers (key, companies, handle, picked_at)
+    VALUES (?1, ?2, ?3, ?4)
+    ON CONFLICT (key) DO UPDATE SET companies = excluded.companies, handle = excluded.handle,
+        picked_at = excluded.picked_at";
+const FORGET_EMPLOYER: &str = "DELETE FROM people_employers WHERE key = ?1";
 const REFERRALS: &str = "SELECT r.application_id, job.id AS job_id, job.title, job.company,
-        job.location_text, job.score, a.stage, r.wanted_at, r.next_page, r.searched_at, r.experience,
+        job.board_url, job.location_text, job.score, a.stage, r.wanted_at, r.next_page, r.searched_at, r.experience,
         r.employer, r.detail, r.ended_at, a.archived_at IS NOT NULL AS is_archived,
         job.closed_at IS NOT NULL AS is_closed
     FROM referrals AS r JOIN applications AS a ON a.id = r.application_id
@@ -129,6 +135,9 @@ pub(crate) const STATEMENTS: &[&str] = &[
     WANT,
     PITCH,
     END,
+    EMPLOYERS,
+    SET_EMPLOYER,
+    FORGET_EMPLOYER,
     REFERRALS,
     PEOPLE,
     ASKS,
@@ -359,6 +368,33 @@ pub struct Pitch {
     pub detail: String,
 }
 
+/// A company as the site lists it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "ListedCompany")
+)]
+pub struct Company {
+    /// The last part of the address of its page.
+    pub handle: String,
+    pub name: String,
+    /// What the site says under the name, such as the trade and the city.
+    pub about: String,
+}
+
+/// Which company on the site an employer is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Employer {
+    pub key: String,
+    /// The companies that it could be.
+    pub companies: Vec<Company>,
+    /// The one that it is, or none until somebody says, and none when it is none of them.
+    pub handle: Option<String>,
+    /// When the app or the candidate said which. The candidate has to say it while there is no time.
+    pub picked_at: Option<i64>,
+}
+
 /// An application that waits for a referral, or waited.
 #[derive(Clone, Debug)]
 pub struct Referral {
@@ -366,6 +402,8 @@ pub struct Referral {
     pub job_id: String,
     pub title: String,
     pub company: String,
+    /// The employer's own job board, or none for a job that came from no board.
+    pub board_url: Option<String>,
     pub place: String,
     pub score: Option<u8>,
     pub stage: crate::applications::Stage,
@@ -613,6 +651,40 @@ pub fn tries(db: &Connection, kind: &str) -> Result<Vec<Try>, StoreError> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Every employer that the app looked up on the site.
+pub fn employers(db: &Connection) -> Result<Vec<Employer>, StoreError> {
+    let mut query = db.prepare(EMPLOYERS)?;
+    let rows = query.query_map([], |row| {
+        let companies: Value = row.get(1)?;
+        Ok(Employer {
+            key: row.get(0)?,
+            companies: serde_json::from_value(companies).map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(1, Type::Text, Box::new(error))
+            })?,
+            handle: row.get(2)?,
+            picked_at: row.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn set_employer(db: &Connection, employer: &Employer) -> Result<(), StoreError> {
+    let Employer {
+        key,
+        companies,
+        handle,
+        picked_at,
+    } = employer;
+    db.execute(SET_EMPLOYER, (key, json!(companies), handle, picked_at))?;
+    Ok(())
+}
+
+/// The next look at the site finds the employer's company anew.
+pub fn forget_employer(db: &Connection, key: &str) -> Result<(), StoreError> {
+    db.execute(FORGET_EMPLOYER, [key])?;
+    Ok(())
+}
+
 /// Every application that waits or waited for a referral, the best-scored job first.
 pub fn referrals(db: &Connection) -> Result<Vec<Referral>, StoreError> {
     let mut query = db.prepare(REFERRALS)?;
@@ -635,6 +707,7 @@ fn referral(row: &Row<'_>) -> rusqlite::Result<Referral> {
         job_id: row.get("job_id")?,
         title: row.get("title")?,
         company: row.get("company")?,
+        board_url: row.get("board_url")?,
         place: row.get("location_text")?,
         score: row.get("score")?,
         stage: row.get("stage")?,

@@ -1059,6 +1059,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, people::list),
     },
     ActionSpec {
+        name: "referrals.resolve_company",
+        description: "Says which company on the people site an employer is, for a job whose `companies` in referrals.list are not empty. Takes the application and the handle of 1 of them, or null when it is none. The answer holds for every later job at that employer",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<people::CompanyInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, people::resolve_company),
+    },
+    ActionSpec {
         name: "referrals.start",
         description: "Starts an application for 1 job that waits for a referral: it queues the resume, asks people at the company, and sends the application after the days the user chose, or sooner when somebody answers",
         cost: Cost::Application,

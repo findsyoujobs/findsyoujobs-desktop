@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use findsyoujobs_store::applications::{self as rows, Stage};
 use findsyoujobs_store::ops::{RequestedBy, Subject};
 use findsyoujobs_store::people::{
-    self as store, Answer, Ask, AskKind, AskState, Person, Referral, Role,
+    self as store, Answer, Ask, AskKind, AskState, Company, Employer, Person, Referral, Role,
 };
 use findsyoujobs_store::{Connection, StoreError};
 #[cfg(feature = "schema")]
@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::plan::{self, Desk, WaitEnd};
-use super::{FIND, PeopleAccount, account_of, ask_once, changed, connected, desk, open_site, site};
+use super::{
+    FIND, PeopleAccount, account_of, ask_once, changed, connected, desk, employer, open_site, site,
+};
 use crate::app::{NoInput, NoOutput};
 use crate::applications::{Application, ApplicationInput};
 use crate::dispatch::Ctx;
@@ -64,6 +66,9 @@ pub struct JobReferral {
     pub is_searching: bool,
     /// Whether it has looked at all.
     pub is_searched: bool,
+    /// The companies on the site that the employer can be, while the candidate has to say which. The app
+    /// looks for nobody until then.
+    pub companies: Vec<Company>,
     /// The people the app asks come first, in the order it picked them.
     pub people: Vec<ReferralPerson>,
 }
@@ -202,6 +207,19 @@ pub struct TheirReply {
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
     )]
     pub read_at: i64,
+}
+
+/// The input of `referrals.resolve_company`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct CompanyInput {
+    /// The application whose employer it is.
+    pub id: String,
+    /// The handle of 1 of the job's `companies`, or null when the employer is none of them.
+    #[serde(deserialize_with = "Option::deserialize")]
+    #[cfg_attr(feature = "schema", schemars(required))]
+    pub handle: Option<String>,
 }
 
 /// The input of `asks.stop`.
@@ -346,6 +364,7 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Referrals, CoreError> {
             ended_at: referral.ended_at,
             is_searching: desk.is_searching(id),
             is_searched: referral.searched_at.is_some(),
+            companies: desk.asks_which(referral).to_vec(),
             people,
         });
     }
@@ -384,11 +403,23 @@ pub async fn start(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
     crate::applications::get(ctx, ApplicationInput { id }).await
 }
 
-/// Looks for 10 more people for 1 application.
+/// Looks for 10 more people for 1 application. An employer that was none of the listed companies is looked up
+/// again.
 pub async fn discover(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, CoreError> {
-    let desk = open_site(&ctx).await?;
+    open_site(&ctx).await?;
     let id = input.id.clone();
-    if !desk.referrals.iter().any(|one| one.application_id == id) {
+    let look_again = move |db: &Connection| {
+        let employer = employer_of(db, &id)?;
+        if let Some((key, Some(known))) = &employer
+            && known.picked_at.is_some()
+            && known.handle.is_none()
+        {
+            store::forget_employer(db, key)?;
+        }
+        Ok(employer.is_some())
+    };
+    let id = input.id;
+    if !ctx.store.write(look_again).await? {
         return Err(CoreError::new(ErrorCode::UnknownApplication, id));
     }
     let subject = Subject {
@@ -396,6 +427,58 @@ pub async fn discover(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, Cor
         ..Subject::default()
     };
     ask_once(&ctx, FIND, RequestedBy::User, subject, json!({ "id": id })).await?;
+    changed(&ctx);
+    Ok(NoOutput {})
+}
+
+/// The key of an application's employer, and what the app knows of it. `None` says that the application asks
+/// nobody.
+fn employer_of(
+    db: &Connection,
+    application: &str,
+) -> Result<Option<(String, Option<Employer>)>, StoreError> {
+    let mut referrals = store::referrals(db)?.into_iter();
+    let Some(referral) = referrals.find(|one| one.application_id == application) else {
+        return Ok(None);
+    };
+    let key = employer::key(&referral);
+    let known = store::employers(db)?.into_iter().find(|one| one.key == key);
+    Ok(Some((key, known)))
+}
+
+/// Keeps which company on the site an employer is, for this job and every later one. The search for people
+/// starts by itself.
+pub async fn resolve_company(ctx: Ctx, input: CompanyInput) -> Result<NoOutput, CoreError> {
+    let CompanyInput { id, handle } = input;
+    let now = ctx.clock.now();
+    let of = id.clone();
+    let keep = move |db: &Connection| {
+        let Some((_, known)) = employer_of(db, &of)? else {
+            return Ok(Err((ErrorCode::UnknownApplication, of)));
+        };
+        let open = known.filter(|one| one.picked_at.is_none());
+        let is_offered = |one: &Employer| {
+            let mut offered = one.companies.iter().map(|company| &company.handle);
+            handle
+                .as_ref()
+                .is_none_or(|handle| offered.any(|one| one == handle))
+        };
+        let Some(employer) = open.filter(is_offered) else {
+            let detail = "the app asked for no such company".to_owned();
+            return Ok(Err((ErrorCode::InvalidInput, detail)));
+        };
+        store::set_employer(
+            db,
+            &Employer {
+                handle,
+                picked_at: Some(now),
+                ..employer
+            },
+        )?;
+        Ok(Ok(()))
+    };
+    let kept = ctx.store.write(keep).await?;
+    kept.map_err(|(code, detail)| CoreError::new(code, detail))?;
     changed(&ctx);
     Ok(NoOutput {})
 }

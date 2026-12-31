@@ -412,29 +412,79 @@ async fn a_message_in_doubt_is_looked_up_in_its_thread() -> Test {
     Ok(())
 }
 
+const CANNED: &str =
+    "/search/results/people/?currentCompany=%5B%221441%22%5D&origin=FACETED_SEARCH";
+
+fn at_northwind(roles: &[&str], page: u32) -> Ask {
+    Ask::People {
+        company: "northwind-robotics".to_owned(),
+        roles: roles.iter().map(|role| (*role).to_owned()).collect(),
+        page,
+    }
+}
+
+fn on_the_company_page() -> App {
+    App::new(&[("staff", json!("[\"1441\"]")), ("ofCompany", json!(true))])
+}
+
 #[tokio::test]
-async fn only_people_whose_card_names_the_company_come_back() -> Test {
-    let card = |handle: &str, headline: &str| json!({ "person": { "handle": handle, "name": handle }, "degree": 2, "headline": headline, "place": "", "is_invited": false });
-    let cards = json!([
-        card("a", "Staff Engineer at Northwind Robotics"),
-        card("b", "Engineer, ex-Northwind"),
-        card("c", "Recruiter @ northwind robotics, hiring"),
-    ]);
-    let mut app = App::new(&[("cards", cards)]);
-    let ask = Ask::People {
-        company: "Northwind Robotics".to_owned(),
-        role: "engineer".to_owned(),
-        page: 2,
-    };
-    let Ok(Found::People { people }) = app.run(ask).await? else {
+async fn people_come_from_the_company_itself_and_never_from_a_name_in_a_headline() -> Test {
+    let card = json!([{ "person": { "handle": "a", "name": "A" }, "degree": 2, "headline": "Staff Engineer", "place": "", "is_invited": false }]);
+    let mut app = on_the_company_page();
+    app.shows.insert("cards", card);
+    let Ok(Found::People { people }) = app.run(at_northwind(&["engineer", ""], 2)).await? else {
         return Err("no people".into());
     };
-    let handles: Vec<_> = people
-        .iter()
-        .map(|card| card.person.handle.as_str())
-        .collect();
-    assert_eq!(handles, ["a", "c"]);
-    assert!(app.place("spend Searches") < app.place("open /search/results/people/?keywords=engineer+Northwind+Robotics&origin=GLOBAL_SEARCH_HEADER&page=2"));
+    assert_eq!(people[0].person.handle, "a");
+    let search = format!("open {CANNED}&keywords=engineer&page=2");
+    assert_eq!(
+        app.log,
+        [
+            "open /company/northwind-robotics/",
+            "spend Searches",
+            search.as_str()
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn with_nobody_of_a_role_the_search_takes_anybody_at_the_company() -> Test {
+    let mut app = on_the_company_page();
+    app.shows.insert("results", json!(false));
+    let people = Vec::new();
+    assert_eq!(
+        app.run(at_northwind(&["engineer", ""], 1)).await?,
+        Ok(Found::People { people })
+    );
+    let search = format!("open {CANNED}&keywords=engineer");
+    let anybody = format!("open {CANNED}");
+    assert_eq!(
+        app.log[1..],
+        [
+            "spend Searches",
+            search.as_str(),
+            "spend Searches",
+            anybody.as_str()
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_search_that_left_the_company_gives_nobody() -> Test {
+    for (gone, wanted) in [
+        ("staff", "the people of the company"),
+        ("ofCompany", "ofCompany"),
+    ] {
+        let mut app = on_the_company_page();
+        app.shows.remove(gone);
+        let wanted = wanted.to_owned();
+        assert_eq!(
+            app.run(at_northwind(&[""], 1)).await?,
+            Err(Fault::PageChanged { wanted })
+        );
+    }
     Ok(())
 }
 
@@ -444,23 +494,22 @@ async fn a_list_that_the_app_cannot_read_is_a_changed_page_and_never_an_empty_on
     let changed = |wanted: &str| Fault::PageChanged {
         wanted: wanted.to_owned(),
     };
-    let ask = || Ask::People {
-        company: "Northwind Robotics".to_owned(),
-        role: "engineer".to_owned(),
-        page: 1,
-    };
-    let mut app = App::new(&[]);
-    assert_eq!(app.run(ask()).await?, Err(changed("cards")));
+    let mut app = on_the_company_page();
+    assert_eq!(
+        app.run(at_northwind(&[""], 1)).await?,
+        Err(changed("cards"))
+    );
     app.shows.insert("cards", unread);
-    assert_eq!(app.run(ask()).await?, Err(changed("a headline")));
+    assert_eq!(
+        app.run(at_northwind(&[""], 1)).await?,
+        Err(changed("a headline"))
+    );
     let name = "Northwind Robotics".to_owned();
     assert_eq!(
         app.run(Ask::Companies { name: name.clone() }).await?,
         Err(changed("companies"))
     );
     let mut nobody = App::new(&[("results", json!(false))]);
-    let people = Vec::new();
-    assert_eq!(nobody.run(ask()).await?, Ok(Found::People { people }));
     let companies = Vec::new();
     assert_eq!(
         nobody.run(Ask::Companies { name }).await?,

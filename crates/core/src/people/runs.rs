@@ -2,7 +2,9 @@
 //! (`coding-agent/specs/12-linkedin-plugin.md`, R12.6 to R12.10, R12.14).
 
 use findsyoujobs_people::{Ask as Want, Card, Fault, Found, Line, Outcome, Person, Talk, Why};
-use findsyoujobs_store::people::{self as store, AccountState, Ask, AskKind, AskState, Signal};
+use findsyoujobs_store::people::{
+    self as store, AccountState, Ask, AskKind, AskState, Employer, Referral, Signal,
+};
 use findsyoujobs_store::{Connection, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -10,7 +12,7 @@ use serde_json::Value;
 use super::limits::{self, Shown};
 use super::plan::{ALREADY_CONNECTED, LOOK_AGAIN_MS, meter};
 use super::site::{self, About};
-use super::{changed, words};
+use super::{changed, employer, words};
 use crate::app::{NoInput, NoOutput};
 use crate::applications::ApplicationInput;
 use crate::error::{CoreError, ErrorCode};
@@ -71,42 +73,67 @@ async fn session(run: &OpCtx, want: Want, about: About) -> Result<NoOutput, Core
     Ok(NoOutput {})
 }
 
-/// Finds people at the company of 1 application: by the job's title first, and by the company alone when
-/// that finds nobody.
+/// Finds people at the company of 1 application, by the job's title first and anybody there when that finds
+/// nobody. It stops at the question which company it is, and the answer starts the next search.
 pub(crate) async fn find(run: OpCtx, input: ApplicationInput) -> Result<NoOutput, CoreError> {
     let id = input.id.clone();
     let read = move |db: &Connection| {
         let mut referrals = store::referrals(db)?.into_iter();
-        Ok(referrals.find(|referral| referral.application_id == id))
+        let Some(referral) = referrals.find(|referral| referral.application_id == id) else {
+            return Ok(None);
+        };
+        let key = employer::key(&referral);
+        let known = store::employers(db)?.into_iter().find(|one| one.key == key);
+        Ok(Some((referral, known)))
     };
-    let Some(referral) = run.core.store.read(read).await? else {
+    let Some((referral, known)) = run.core.store.read(read).await? else {
         return Err(CoreError::new(ErrorCode::UnknownApplication, input.id));
     };
+    let known = match known {
+        Some(known) => Some(known),
+        None => look_up(&run, &referral).await?,
+    };
+    let company = match known {
+        Some(Employer {
+            picked_at: None, ..
+        }) => return Ok(NoOutput {}),
+        Some(known) => known.handle,
+        None => None,
+    };
     let mut people = Vec::new();
-    for role in [referral.title.as_str(), ""] {
+    if let Some(company) = company {
         let want = Want::People {
-            company: referral.company.clone(),
-            role: role.to_owned(),
+            company,
+            roles: vec![referral.title.clone(), String::new()],
             page: referral.next_page,
         };
-        let Found::People { people: found } = asked(&run, want, About::default(), None).await?
-        else {
+        let found = asked(&run, want, About::default(), None).await?;
+        let Found::People { people: found } = found else {
             return Err(off_script("people"));
         };
-        people = found;
-        if !people.is_empty() {
-            break;
-        }
+        people.extend(found.into_iter().map(|card| person(card, &referral.title)));
     }
-    let people: Vec<_> = people
-        .into_iter()
-        .map(|card| person(card, &referral.title))
-        .collect();
     let now = run.core.clock.now();
     let keep = move |db: &Connection| store::found(db, &referral.application_id, &people, now);
     run.core.store.write(keep).await?;
     changed(&run.core);
     Ok(NoOutput {})
+}
+
+/// Reads which companies of the site the employer could be, and keeps what they say.
+async fn look_up(run: &OpCtx, referral: &Referral) -> Result<Option<Employer>, CoreError> {
+    let name = referral.company.clone();
+    let found = asked(run, Want::Companies { name }, About::default(), None).await?;
+    let Found::Companies { companies } = found else {
+        return Err(off_script("companies"));
+    };
+    let known = employer::read(referral, companies, run.core.clock.now());
+    if let Some(known) = known.clone() {
+        let keep = move |db: &Connection| store::set_employer(db, &known);
+        run.core.store.write(keep).await?;
+        changed(&run.core);
+    }
+    Ok(known)
 }
 
 fn person(card: Card, title: &str) -> store::Found {
