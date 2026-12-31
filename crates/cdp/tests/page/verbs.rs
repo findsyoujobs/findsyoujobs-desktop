@@ -39,6 +39,19 @@ async fn j9_36_a_covered_button_is_never_pressed_and_the_cover_is_named() -> Out
 }
 
 #[tokio::test]
+async fn a_node_that_the_page_takes_away_as_it_scrolls_there_is_hidden() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("veil.html").await?;
+    let far = done(page.find("#far")).await?;
+    let taken =
+        "document.addEventListener('scroll', () => document.querySelector('#far').remove())";
+    reads(&page, taken).await?;
+    let hidden = refused(page.click(&far, &path())).await?;
+    assert_eq!(hidden, PageError::TargetHidden);
+    Ok(())
+}
+
+#[tokio::test]
 async fn j9_36_a_field_the_page_clears_or_reformats_reads_as_changed() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.at("mask.html").await?;
