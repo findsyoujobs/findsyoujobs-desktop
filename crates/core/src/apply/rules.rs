@@ -109,7 +109,7 @@ pub(super) enum Decision {
     AskOnce(Vec<String>, &'static [&'static str]),
     /// The form wants a file that the app does not have.
     NeedsFile,
-    /// The form wants a signature, and the app does not know the candidate's name.
+    /// The form wants a signature, and the app does not know the candidate's first and last name.
     NeedsName,
 }
 
@@ -750,7 +750,7 @@ impl Me {
         if is_private(&asked) {
             return missing(field);
         }
-        if is_about_high_school(key) && !takes_yes_or_no(options) {
+        if line.is_none() && is_about_high_school(key) && !takes_yes_or_no(options) {
             return self.high_school(field, &label, options);
         }
         let is_own_terms = asked.has_any(&PAY) || asks_notice_period(&asked);
@@ -768,7 +768,10 @@ impl Me {
                 known.or_else(|| (!has_city && asks_home(&label)).then(|| missing(field)))
             }
         };
-        known.unwrap_or(Decision::AskModel)
+        match known.unwrap_or(Decision::AskModel) {
+            Decision::AskModel if line.is_some() => missing(field),
+            known => known,
+        }
     }
 
     fn full_name(&self) -> Option<String> {
@@ -782,7 +785,8 @@ impl Me {
         let ToSign::Name { is_dated } = line else {
             return Some(Decision::Fill(Fill::Text(day), Source::Rule));
         };
-        let text = match (self.full_name(), is_dated) {
+        let is_whole = !self.facts.first_name.is_empty() && !self.facts.last_name.is_empty();
+        let text = match (self.full_name().filter(|_| is_whole), is_dated) {
             (Some(name), true) => format!("{name}, {day}"),
             (Some(name), false) => name,
             (None, _) if field.required => return Some(Decision::NeedsName),
@@ -3086,9 +3090,11 @@ mod tests {
         let sets = [Control::Menu, Control::Radio, Control::Checkboxes];
         let fields = lists.into_iter().chain(sets).map(of).chain([number]);
         for one in fields {
-            for label in [RUBRIK, "Signature", "Date"] {
+            let asks = [RUBRIK, "Signature", "Date"].map(|label| (label, ""));
+            for (label, section) in asks.into_iter().chain([("Signature", "High School")]) {
                 let line = Field {
                     label: label.to_owned(),
+                    section: section.to_owned(),
                     ..one.clone()
                 };
                 for options in [&[][..], &["Ada", "Grace", "Mary"]] {
