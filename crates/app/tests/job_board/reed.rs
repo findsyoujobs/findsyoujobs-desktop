@@ -64,7 +64,7 @@ fn app(folder: OsString) -> Outcome {
         Builder::default().plugin(scans_at_ready()),
         unseen_context(),
         Path::new(&folder),
-        App::primary_monitor,
+        findsyoujobs::main_display,
         keep_out_of_the_dock,
     )
 }
