@@ -55,7 +55,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | <a id="r13-23"></a>R13.23 | The second button of the alert of a missing model is "Open AI models", the name that Settings gives that section. The board `CaseyNoModel` reads "Open Settings, AI providers" | Decision taken by the agent, 2026-12-31 |
 | <a id="r13-24"></a>R13.24 | No alert says that jobs still get a keyword score, because the app gives none. The boards `CaseyLimit` and `CaseyNoModel` say so in their foot | Decision taken by the agent, 2026-12-31 |
 | <a id="r13-25"></a>R13.25 | **Unbuilt.** `browser.click` comes back, and [R13.19][R13.19] ends, once the Applier's press and Casey's click go through the same 1 place in the app. That place refuses a press that sends. Casey has no second check of its own | Decision, manager, 2026-12-31 |
-| <a id="r13-26"></a>R13.26 | **Unbuilt.** What that place decides depends on no word, tag, type or field of the page, because real pages give no sure sign. On Qube Cinema's form, "Attach resume" and "Submit Application" are both `<a href="#">` in the same form. On DoorDash's Greenhouse posting, "Apply" only leads down to the form | Decision, manager, 2026-12-31 |
+| <a id="r13-26"></a>R13.26 | **Unbuilt.** What that place decides depends on no word, tag, type or field of the page, because real pages give no sure sign. On Qube Cinema's form, "Attach resume" and "Submit Application" are both `<a href="#">` in the same form. On DoorDash's Greenhouse posting, "Apply" only leads down to the form, and the old check of the words refused it ([the run][old-words]) | Decision, manager, 2026-12-31 |
 | <a id="r13-27"></a>R13.27 | **Unbuilt.** A send from Casey is only ever `apply.start`, with its level and its switch ([R13.6][R13.6], [R13.18][R13.18]). A click that would send fails with `only_the_user` at every level, also while Submit autopilot is on, and the reason names `apply.start` | Decision, manager, 2026-12-31. The code is a decision taken by the agent |
 
 ## 5. Design
@@ -312,6 +312,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [R13.26]: #r13-26
 [R13.27]: #r13-27
 [onward]: https://github.com/findsyoujobs/findsyoujobs-desktop/blob/ffba1ebb/crates/core/src/apply/run.rs#L353-L366
+[old-words]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-casey/step2/tests-with-the-old-check-of-the-words.txt
 [opengov]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#10-why-forms-were-not-sent
 [applier]: 11-applier.md#55-the-ui
 [naukri]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#11-next-experiments

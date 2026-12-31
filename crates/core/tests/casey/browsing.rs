@@ -6,6 +6,7 @@ use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Turn, call};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
+use findsyoujobs_fake_llm::{FakeLlm, Reply};
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::{Connection, Store};
 use serde_json::{Value, json};
@@ -15,6 +16,17 @@ use super::processes::chrome_is_gone;
 use super::site::Site;
 use super::turn::told;
 use super::{App, Outcome, calls, says, shown};
+
+const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
+const FORM: &str = "/the-form";
+
+/// What the employer got but for the 2 requests that opening the page makes.
+fn sent(employer: &FakeLlm) -> Vec<String> {
+    let asked = employer.requests().into_iter().map(|one| one.path);
+    asked
+        .filter(|path| ![FORM, "/favicon.ico"].contains(&path.as_str()))
+        .collect()
+}
 
 /// A turn of Casey's with a real Chrome, and the pages of `fixtures/browser`.
 struct Turned {
@@ -27,6 +39,10 @@ impl Turned {
     /// The app's clock stands still, so none of its deadlines ends work that a busy computer does
     /// slowly.
     async fn start() -> Outcome<Self> {
+        Self::with_clock(Clock::seam(0, 0).0).await
+    }
+
+    async fn with_clock(clock: Clock) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let store = Arc::new(Store::open(folder.path())?);
         let turn = Turn {
@@ -34,7 +50,7 @@ impl Turned {
             level: Level::Autopilot,
             page: OpenPage::default(),
         };
-        let clock = Arc::new(Clock::seam(0, 0).0);
+        let clock = Arc::new(clock);
         let ctx = Ctx {
             caller: Caller::Agent(turn),
             browser: Arc::new(Host::new(installed_at(), folder.path(), Arc::clone(&clock))),
@@ -54,6 +70,49 @@ impl Turned {
             .call("browser.navigate", json!({ "url": url }))
             .await?;
         Ok(turned)
+    }
+
+    /// Casey at the recording of an employer's form, and the server that plays it.
+    async fn at_form(form: &'static str) -> Outcome<(Self, FakeLlm)> {
+        let employer = FakeLlm::start().await?;
+        employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
+        let turned = Self::with_clock(Clock::start(0)).await?;
+        let url = format!("{}{FORM}", employer.url());
+        turned
+            .call("browser.navigate", json!({ "url": url }))
+            .await?;
+        Ok((turned, employer))
+    }
+
+    /// Casey clicks what sends the form, at each level that opens a site and with Submit autopilot off
+    /// and on.
+    async fn never_sends(&mut self, employer: &FakeLlm, label: &str) -> Outcome {
+        for (level, is_on) in [
+            (Level::NoSending, false),
+            (Level::NoSending, true),
+            (Level::Autopilot, false),
+            (Level::Autopilot, true),
+        ] {
+            let user = Ctx {
+                caller: Caller::User,
+                ..self.ctx.clone()
+            };
+            let switch = json!({ "autopilot_apply": is_on });
+            call(ACTIONS, user, "settings.update", switch).await?;
+            if let Caller::Agent(turn) = &mut self.ctx.caller {
+                turn.level = level;
+            }
+            let send = json!({ "id": self.id("button", label).await? });
+            let (code, why) = self.refused("browser.click", send).await?;
+            let case = format!("{level:?} with the switch at {is_on}: {why}");
+            assert_eq!(code, ErrorCode::OnlyTheUser, "{case}");
+            assert!(why.contains("`apply.start`"), "{case}");
+            let read = self.call("browser.read_text", json!({})).await?;
+            let url = read["url"].as_str().ok_or("no address")?;
+            assert!(url.ends_with(FORM), "{case} but it went to {url}");
+            assert_eq!(sent(employer), [""; 0], "{case} but it went out");
+        }
+        Ok(())
     }
 
     async fn end(self) -> Outcome {
@@ -136,19 +195,68 @@ async fn an_element_that_the_page_took_away_has_expired() -> Outcome {
 }
 
 #[tokio::test]
-async fn r13_19_a_click_on_an_open_page_is_refused_and_leaves_the_page_as_it_is() -> Outcome {
+async fn r13_9_a_click_runs_at_once_and_follows_the_page_it_opens() -> Outcome {
     let page = Turned::at("opens.html").await?;
-    for (kind, label) in [
-        ("link", "Apply on our site"),
-        ("button", "Apply"),
-        ("button", "Stay"),
-    ] {
-        let id = page.id(kind, label).await?;
-        let (code, _) = page.refused("browser.click", json!({ "id": id })).await?;
-        assert_eq!(code, ErrorCode::NoClick, "{label}");
+    for (label, title) in [("Apply on our site", "next"), ("Next", "next")] {
+        let id = page.id("link", label).await?;
+        let now = page.call("browser.click", json!({ "id": id })).await?;
+        assert_eq!(now["title"], title);
+        assert_eq!(now["has_changed"], true);
+        let old = page.refused("browser.click", json!({ "id": id })).await?;
+        assert_eq!(old.0, ErrorCode::ElementExpired);
     }
-    let read = page.call("browser.read_text", json!({})).await?;
-    assert_eq!(read["title"], "opens");
+    page.call(
+        "browser.navigate",
+        json!({ "url": page.site.url("opens.html") }),
+    )
+    .await?;
+    let id = page.id("button", "Apply").await?;
+    let now = page.call("browser.click", json!({ "id": id })).await?;
+    assert_eq!(now["title"], "next", "a way to a form is no submit");
+    page.end().await
+}
+
+#[tokio::test]
+async fn a_click_that_changes_nothing_says_so() -> Outcome {
+    let page = Turned::with_clock(Clock::start(0)).await?;
+    let url = page.site.url("opens.html");
+    page.call("browser.navigate", json!({ "url": url })).await?;
+    let id = page.id("button", "Stay").await?;
+    let now = page.call("browser.click", json!({ "id": id })).await?;
+    assert_eq!(now["title"], "opens");
+    assert_eq!(now["has_changed"], false);
+    page.end().await
+}
+
+/// On Qube Cinema's form, "Attach resume" and "Submit Application" are both `<a href="#">` in the same
+/// form, so a check of the element can't tell them apart.
+#[tokio::test]
+async fn r13_26_casey_attaches_on_qubes_form_and_never_sends_it() -> Outcome {
+    let form = include_str!("../../../../fixtures/apply/jazzhr-attach-resume.html");
+    let (mut page, employer) = Turned::at_form(form).await?;
+    page.never_sends(&employer, "SUBMIT APPLICATION").await?;
+    let attach = json!({ "id": page.id("button", "Attach resume").await? });
+    let now = page.call("browser.click", attach).await?;
+    assert_eq!(now["has_changed"], true);
+    let look = page.look().await?;
+    assert!(
+        !look.iter().any(|one| one[2] == "Attach resume"),
+        "{look:?}"
+    );
+    assert_eq!(sent(&employer), [""; 0]);
+    page.end().await
+}
+
+/// "Apply" at the top of DoorDash's posting leads down to the form, and sends nothing. The words of a
+/// button that sends hold "apply" too, so a check of the words can't tell them apart.
+#[tokio::test]
+async fn r13_26_casey_goes_down_to_doordashs_form_and_never_sends_it() -> Outcome {
+    let form = include_str!("../../../../fixtures/apply/greenhouse-1-box-ticked.html");
+    let (mut page, employer) = Turned::at_form(form).await?;
+    page.never_sends(&employer, "Submit application").await?;
+    let apply = json!({ "id": page.id("button", "Apply").await? });
+    page.call("browser.click", apply).await?;
+    assert_eq!(sent(&employer), [""; 0]);
     page.end().await
 }
 
@@ -187,6 +295,7 @@ async fn an_act_on_an_element_of_another_kind_is_refused() -> Outcome {
         (look[0][0].clone(), look[2][0].clone())
     };
     for (action, input) in [
+        ("browser.click", json!({ "id": name })),
         ("browser.type", json!({ "id": later, "text": "a" })),
         ("browser.choose", json!({ "id": name, "option": "a" })),
         (
