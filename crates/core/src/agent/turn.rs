@@ -1,8 +1,6 @@
 //! 1 turn of a chat: Casey asks the model, runs the tool it names, and asks again
 //! (`coding-agent/specs/13-chat-agent.md` section 5.1).
 
-use std::sync::Arc;
-
 use findsyoujobs_store::chats::{self, CardState, Chat, Message as Kept, New, Role};
 use findsyoujobs_store::{Connection, StoreError, ops, settings};
 use serde::Deserialize;
@@ -43,14 +41,19 @@ pub(crate) async fn run(run: OpCtx, input: Answer) -> Result<NoOutput, CoreError
         chat_id: input.chat_id,
         page: OpenPage::default(),
     };
-    tokio::select! {
+    let ended = tokio::select! {
         biased;
-        () = cancel.cancelled() => {
-            core.runner.end_what_waits(&id).await?;
-            Err(CoreError::new(ErrorCode::Cancelled, "the user stopped the turn"))
-        }
+        () = cancel.cancelled() => Err(stopped()),
         ended = answering.whole() => ended,
+    };
+    if cancel.is_cancelled() {
+        core.runner.end_what_waits(&id).await?;
     }
+    ended
+}
+
+fn stopped() -> CoreError {
+    CoreError::new(ErrorCode::Cancelled, "the user stopped the turn")
 }
 
 /// Runs the tool, and says what it changed of what its action `reads`.
@@ -277,8 +280,7 @@ impl Answering {
         changing(&self.run.core, &self.chat_id, start).await
     }
 
-    /// Writes the last words of the turn and ends it, unless the user wrote after the place `read_up_to`. A
-    /// Stop that comes later does not reach the work that the turn queued.
+    /// Writes the last words of the turn and ends it, unless the user wrote after the place `read_up_to`.
     async fn write(
         &self,
         text: &str,
@@ -298,12 +300,9 @@ impl Answering {
             chats::add(db, &last, now)?;
             chats::end_turn(db, chat, read_up_to)
         };
-        let (runner, turn) = (Arc::clone(&self.run.core.runner), self.run.id.clone());
-        let let_go = move |has_ended: &bool| {
-            if *has_ended {
-                runner.let_go_of_the_work_of(&turn);
-            }
-        };
-        changing_then(&self.run.core, &self.chat_id, write, let_go).await
+        let last_words = self.run.core.runner.last_words_of(&self.run.id);
+        let last_words = last_words.ok_or_else(stopped)?;
+        let saved = move |ended: &bool| last_words.are_saved(*ended);
+        changing_then(&self.run.core, &self.chat_id, write, saved).await
     }
 }

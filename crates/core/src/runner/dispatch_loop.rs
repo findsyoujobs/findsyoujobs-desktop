@@ -51,8 +51,7 @@ impl Runs {
     }
 }
 
-/// Runs an operation to its end, or for 2 s after its cancel. A cancel that came before the start leaves
-/// nothing to run. A result or an error that comes after
+/// Runs an operation to its end, or for 2 s after its cancel. A result or an error that comes after
 /// the cancel is dropped, because the candidate no longer wants the run.
 async fn run_or_cancel(core: Ctx, run: Claimed, cancel: CancellationToken) -> Left {
     if cancel.is_cancelled() {
@@ -251,7 +250,7 @@ impl Runner {
     }
 
     /// Frees the lane of a run and keeps what it waits for. A cancel that came before the row says
-    /// `waiting` reached only the run, so it ends the operation and the work it queued here.
+    /// `waiting` reached only the run, so it ends the operation here.
     async fn park(
         &self,
         id: &str,

@@ -26,11 +26,10 @@ macro_rules! filtered {
     };
 }
 
-/// Whether the turn that queued an operation has written its last words in its chat.
-macro_rules! outlives_its_turn {
+macro_rules! unfinished_parent {
     () => {
-        "EXISTS (SELECT 1 FROM chat_messages JOIN chats ON chats.id = chat_id
-            WHERE operation_id = parent_id AND turn_id IS NOT parent_id)"
+        "(SELECT id FROM operations AS parent
+            WHERE parent.id = operations.parent_id AND parent.finished_at IS NULL)"
     };
 }
 
@@ -50,9 +49,8 @@ const NEXT: &str =
     ORDER BY o.requested_by IN ('user', 'agent') DESC, p.value, o.rowid LIMIT 1";
 const CLAIM: &str = concat!(
     "UPDATE operations SET state = 'running', started_at = ?2
-    WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input, iif(",
-    outlives_its_turn!(),
-    ", NULL, parent_id)"
+    WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input, ",
+    unfinished_parent!()
 );
 const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?5,
     error_detail = ?6, finished_at = ?7, finished_running_ms = ?8, hold_id = NULL
@@ -64,8 +62,8 @@ const NOT_STARTED: &str = "SELECT id, state FROM operations
     WHERE kind = ?1 AND state IN ('queued', 'waiting') ORDER BY rowid";
 const NOT_STARTED_OF: &str = concat!(
     "SELECT id, state FROM operations WHERE state IN ('queued', 'waiting')
-        AND (id = ?1 OR parent_id = ?1 AND NOT ",
-    outlives_its_turn!(),
+        AND (id = ?1 OR parent_id = ?1 AND ?1 = ",
+    unfinished_parent!(),
     ") ORDER BY rowid"
 );
 const REQUESTED_BY: &str = "SELECT requested_by FROM operations WHERE id = ?1";
@@ -256,7 +254,6 @@ pub struct Claimed {
     pub id: String,
     pub kind: String,
     pub input: Value,
-    /// The turn that queued it and that has not written its last words yet.
     pub turn: Option<String>,
 }
 
@@ -418,8 +415,6 @@ pub fn not_started(db: &Connection, kind: &str) -> Result<Vec<(String, State)>, 
     ids_and_states(db, NOT_STARTED, kind)
 }
 
-/// The same of 1 operation and the work it queued. The work of a turn that has written its last words in
-/// the chat is not its own any more.
 pub fn not_started_of(db: &Connection, id: &str) -> Result<Vec<(String, State)>, StoreError> {
     ids_and_states(db, NOT_STARTED_OF, id)
 }

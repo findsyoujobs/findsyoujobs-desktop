@@ -250,7 +250,6 @@ pub(super) async fn changing<T: Send + 'static>(
     changing_then(ctx, id, job, |_| ()).await
 }
 
-/// The same, with `then` between the write and the news of it.
 pub(super) async fn changing_then<T: Send + 'static>(
     ctx: &Ctx,
     id: &str,

@@ -188,30 +188,40 @@ impl Runner {
         Ok(recovered.await?)
     }
 
-    /// Tells a running operation and the running work of a turn to stop, then ends in the store what is
-    /// queued or waits. What the store starts meanwhile stops before it begins. The runner drops a run
+    /// Stops a queued operation at once, and tells a running one to stop, each with the work it queued. A
+    /// turn that saves its last words stops only if the store does not keep them. The runner drops a run
     /// that goes on for 2 s. An operation that has ended stays as it is.
     pub async fn cancel(&self, id: &str) -> Result<(), CoreError> {
         if self.news.stop(id) {
             return Ok(());
         }
-        let ended = self.end_what_waits(id).await;
-        self.news.forget_the_stop_of(id);
-        Ok(ended?)
+        let stop = Stop {
+            news: Arc::clone(&self.news),
+            id: id.to_owned(),
+        };
+        Ok(self.end_what_waits_then(id, move || drop(stop)).await?)
     }
 
-    /// Ends a stopped operation and the work it queued, those that are queued or wait. The work of a turn
-    /// that has written its last words goes on. The store writes in the order it is asked, so it first
-    /// finishes what the turn asked it to keep.
     pub(crate) async fn end_what_waits(&self, id: &str) -> Result<(), StoreError> {
+        self.end_what_waits_then(id, || ()).await
+    }
+
+    async fn end_what_waits_then(
+        &self,
+        id: &str,
+        then: impl FnOnce() + Send + 'static,
+    ) -> Result<(), StoreError> {
         let id = id.to_owned();
         let waits = move |db: &Connection| ops::not_started_of(db, &id);
-        self.cancel_each(waits, |_| ()).await
+        self.cancel_each(waits, |_| then()).await
     }
 
-    /// Lets the work of a turn go on, because the turn wrote its last words.
-    pub(crate) fn let_go_of_the_work_of(&self, turn: &str) {
-        self.news.let_go_of_the_work_of(turn);
+    pub(crate) fn last_words_of(&self, turn: &str) -> Option<LastWords> {
+        self.news.saves_the_last_words_of(turn).then(|| LastWords {
+            news: Arc::clone(&self.news),
+            turn: turn.to_owned(),
+            end_the_turn: false,
+        })
     }
 
     /// Stops every operation of `kind` that is queued or waits for a hold. The running ones go on.
@@ -229,7 +239,6 @@ impl Runner {
         Ok(self.cancel_each(queued, running).await?)
     }
 
-    /// Ends the operations of `waits`, which are queued or wait for a hold, in 1 write.
     async fn cancel_each(
         &self,
         waits: impl FnOnce(&Connection) -> Result<Vec<(String, State)>, StoreError> + Send + 'static,
@@ -350,6 +359,37 @@ impl Runner {
     }
 }
 
+struct Stop {
+    news: Arc<News>,
+    id: OperationId,
+}
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        self.news.forget_the_stop_of(&self.id);
+    }
+}
+
+pub(crate) struct LastWords {
+    news: Arc<News>,
+    turn: OperationId,
+    end_the_turn: bool,
+}
+
+impl LastWords {
+    pub(crate) fn are_saved(mut self, end_the_turn: bool) {
+        self.end_the_turn = end_the_turn;
+    }
+}
+
+impl Drop for LastWords {
+    fn drop(&mut self) {
+        if !self.end_the_turn {
+            self.news.goes_on(&self.turn);
+        }
+    }
+}
+
 struct News {
     events: broadcast::Sender<Event>,
     wake: Notify,
@@ -359,7 +399,6 @@ struct News {
 #[derive(Default)]
 struct Now {
     running: HashMap<OperationId, Running>,
-    /// What the user stopped and the store may still start.
     stopped: HashSet<OperationId>,
 }
 
@@ -367,8 +406,30 @@ struct Running {
     kind: String,
     cancel: CancellationToken,
     progress: Option<Progress>,
-    /// The turn whose Stop reaches this run too.
     turn: Option<OperationId>,
+    last_words: Option<BeingSaved>,
+}
+
+struct BeingSaved {
+    a_stop_waits: bool,
+}
+
+impl Now {
+    fn stop(&mut self, id: &str) -> bool {
+        let run = self.running.get_mut(id);
+        let runs = run.is_some();
+        if let Some(last_words) = run.and_then(|run| run.last_words.as_mut()) {
+            last_words.a_stop_waits = true;
+            return runs;
+        }
+        self.stopped.insert(id.to_owned());
+        for (each, run) in &self.running {
+            if each == id || run.turn.as_deref() == Some(id) {
+                run.cancel.cancel();
+            }
+        }
+        runs
+    }
 }
 
 #[derive(Clone)]
@@ -396,6 +457,7 @@ impl News {
                 cancel,
                 progress: None,
                 turn: run.turn.clone(),
+                last_words: None,
             };
             now.running.insert(run.id.clone(), started);
         });
@@ -418,6 +480,12 @@ impl News {
         self.now.send_modify(|now| {
             now.running.remove(&ended.id);
             now.stopped.remove(&ended.id);
+            if ended.state != State::Waiting {
+                let of_turn = |run: &&mut Running| run.turn.as_ref() == Some(&ended.id);
+                for run in now.running.values_mut().filter(of_turn) {
+                    run.turn = None;
+                }
+            }
         });
         self.changed(&ended.id, &ended.kind, ended.state, None, error_code);
     }
@@ -429,19 +497,10 @@ impl News {
         }
     }
 
-    /// Tells a run and the running work of a turn to stop, and remembers it for what starts next. `false`
-    /// says that no run has this id.
+    /// Tells a run to stop. `false` says that no run has this id.
     fn stop(&self, id: &str) -> bool {
         let mut runs = false;
-        self.now.send_modify(|now| {
-            runs = now.running.contains_key(id);
-            now.stopped.insert(id.to_owned());
-            for (each, run) in &now.running {
-                if each == id || run.turn.as_deref() == Some(id) {
-                    run.cancel.cancel();
-                }
-            }
-        });
+        self.now.send_modify(|now| runs = now.stop(id));
         runs
     }
 
@@ -451,11 +510,27 @@ impl News {
         });
     }
 
-    fn let_go_of_the_work_of(&self, turn: &str) {
+    fn saves_the_last_words_of(&self, turn: &str) -> bool {
+        self.now.send_if_modified(|now| {
+            let Some(run) = now.running.get_mut(turn) else {
+                return false;
+            };
+            if run.cancel.is_cancelled() {
+                return false;
+            }
+            run.last_words = Some(BeingSaved {
+                a_stop_waits: false,
+            });
+            true
+        })
+    }
+
+    fn goes_on(&self, turn: &str) {
         self.now.send_modify(|now| {
-            let running = now.running.values_mut();
-            for run in running.filter(|run| run.turn.as_deref() == Some(turn)) {
-                run.turn = None;
+            let run = now.running.get_mut(turn);
+            let last_words = run.and_then(|run| run.last_words.take());
+            if last_words.is_some_and(|last_words| last_words.a_stop_waits) {
+                now.stop(turn);
             }
         });
     }
@@ -620,5 +695,45 @@ pub async fn get(ctx: Ctx, input: OperationInput) -> Result<Operation, CoreError
     match ctx.store.read(move |db| ops::get(db, &id)).await? {
         Some(row) => Operation::of(row, &ctx.runner.news),
         None => Err(CoreError::new(ErrorCode::UnknownOperation, input.id)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn a_turn_runs() -> (News, CancellationToken) {
+        let news = News {
+            events: broadcast::channel(8).0,
+            wake: Notify::new(),
+            now: watch::Sender::default(),
+        };
+        let turn = Claimed {
+            id: "turn".to_owned(),
+            kind: "chat".to_owned(),
+            input: Value::Null,
+            turn: None,
+        };
+        let cancel = CancellationToken::new();
+        news.started(&turn, cancel.clone());
+        (news, cancel)
+    }
+
+    #[test]
+    fn a_turn_that_was_stopped_hands_no_last_words_to_the_store() {
+        let (news, cancel) = a_turn_runs();
+        assert!(news.stop("turn"));
+        assert!(!news.saves_the_last_words_of("turn"));
+        assert!(cancel.is_cancelled());
+    }
+
+    #[test]
+    fn a_stop_waits_only_while_the_store_saves_the_last_words() {
+        let (news, cancel) = a_turn_runs();
+        assert!(news.saves_the_last_words_of("turn"));
+        news.goes_on("turn");
+        assert!(!cancel.is_cancelled());
+        assert!(news.stop("turn"));
+        assert!(cancel.is_cancelled());
     }
 }

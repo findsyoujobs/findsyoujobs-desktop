@@ -1,3 +1,5 @@
+use std::future::ready;
+
 use super::*;
 
 /// Stops when it is told to, and returns a result that a cancelled run must not keep.
@@ -211,7 +213,6 @@ async fn r2_9_a_cancel_that_meets_the_claim_stops_the_run() -> Outcome {
 }
 
 impl Lab {
-    /// A turn, and the work that it queued.
     async fn turn_with_work(&self) -> Result<[String; 2], Box<dyn Error>> {
         let turn = self.submit("test.stops", RequestedBy::User).await?;
         let work = self.submit("test.stops", RequestedBy::Agent).await?;
@@ -270,8 +271,6 @@ async fn r2_9_a_stop_of_a_turn_that_waits_reaches_its_running_work_before_the_st
     lab.until(&["cancelled"], 2).await
 }
 
-/// Stops the turn or its work, by `stopped`, while the store claims the turn or its work, by `claimed`. Fails
-/// unless `runs` of them began and the others ended as cancelled without a run.
 async fn stopped_in_a_claim(stopped: usize, claimed: usize, runs: usize) -> Outcome {
     let lab = Lab::open(&[("test.stops", "two")]).await?;
     let both = lab.turn_with_work().await?;
@@ -362,6 +361,26 @@ async fn r2_40_a_cancel_that_the_store_refused_does_not_stop_a_later_run() -> Ou
         assert_eq!(db.query_row(sql, [], |row| row.get(0)), Ok(0));
     })?;
     assert_eq!(code(lab.cancel(&id).await), Some(ErrorCode::StorePanicked));
+    lab.probe.gate.add_permits(1);
+    let _loop = lab.run_loop();
+    lab.until(&["succeeded"], 1).await
+}
+
+#[tokio::test]
+async fn r2_40_a_refused_cancel_whose_caller_left_does_not_stop_a_later_run() -> Outcome {
+    let lab = Lab::open(&[("test.gate", "one")]).await?;
+    let id = lab.submit("test.gate", RequestedBy::User).await?;
+    lab.ctx.store.before_commit(|db| {
+        let sql = "SELECT count(*) FROM operations WHERE state = 'cancelled'";
+        assert_eq!(db.query_row(sql, [], |row| row.get(0)), Ok(0));
+    })?;
+    let release = lab.hold_the_writer().await?;
+    tokio::select! {
+        biased;
+        told = lab.ctx.runner.cancel(&id) => panic!("the store answered: {told:?}"),
+        () = ready(()) => {}
+    }
+    release.send(())?;
     lab.probe.gate.add_permits(1);
     let _loop = lab.run_loop();
     lab.until(&["succeeded"], 1).await
