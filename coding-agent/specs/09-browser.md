@@ -49,6 +49,7 @@ The design's requirements are in [design section 19.7][browser]. This step adds:
 | <a id="r9-13"></a>R9.13 | No Chrome the app launches opens a debugging port, on any OS. The app speaks CDP only over the launch pipe | Requirement, [ADR 0006][adr6]: a port lets any local program drive the profile and its sign-ins |
 | <a id="r9-14"></a>R9.14 | A second Chrome on a profile folder in use is refused with `profile_in_use`, and the first Chrome keeps working | Requirement, [design section 12.6][d12.6]. [The step 9 prototypes][proto]: Chrome exits with code 21 and the first instance keeps answering |
 | <a id="r9-15"></a>R9.15 | A helper that acts ends by reading the act's effect in the page, never by the reply to its command. Before a press, the topmost element at the press point is the target or inside it, or the helper fails with `click_blocked`, naming what covers it. After typing, the helper rereads the field once the next animation frame after the leave key has run, and a value that differs fails with `value_changed`. `settle` rereads every field the run filled right before the act ([the step 9 plan][plan-verbs]) | Requirement, [design section 5.7][d5.7]. The rule is a Decision taken by the coordinator, 2026-12-23, on the maintainer's word to use judgement, after a click on an overlay ran the page's handler 0 times with every reply in |
+| <a id="r9-16"></a>R9.16 | For a test run on a live form ([R11.46][R11.46]), the app's Chrome holds back the applicant's email. Before the form's page loads, the app tells Chrome to pause each request of every tab, frame and worker before it leaves the computer. The app refuses a request in 2 cases. In the first, it is not GET, HEAD or OPTIONS, and the text of its body holds the email. In the second, it loads a page, and its address holds the email, because a form with the method GET sends its answers in the address. Upper case and percent signs make no difference. All other requests go out, so an upload that carries a file alone goes out too. When the app can't tell what a request carries, it refuses it. Each refusal tells the runs in that Chrome its method and its address without the query. This holds until Chrome closes, or until a run starts with the setting off. While no test run asks for it, Chrome pauses no request. The app does not see the email in 3 cases: a WebSocket, a compressed body, and a request that sends the form after the server already has the email ([the measurement][held-back]) | Decision, manager, 2026-12-31, the second of the 2 layers of [R11.46][R11.46] |
 
 ## 5. Design
 
@@ -73,6 +74,7 @@ The client sends these commands and reads these events, from [design section 19.
 - `Page.setDocumentContent`, for `print_pdf`, and `Page.stopLoading`, after a load that passed its deadline.
 - `Browser.setDownloadBehavior` with `deny`, and `Browser.downloadWillBegin`.
 - `Accessibility.getFullAXTree`, because the Applier reads each form through its accessibility tree ([ADR 0001][adr1]).
+- `Fetch.enable` on the browser itself, `Fetch.requestPaused`, `Fetch.continueRequest` and `Fetch.failRequest`, for a test run alone ([R9.16][R9.16]).
 - `Emulation.setFocusEmulationEnabled` on each tab ([R9.12][R9.12]).
 - `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Input.insertText` and `Input.dispatchDragEvent`.
 - `Inspector.targetCrashed`, `Target.detachedFromTarget` and `Target.targetDestroyed`.
@@ -193,6 +195,8 @@ The failure suite is the heart of this step. Each test runs against a real headl
 | `settle` whose mark refuses | `settle` returns the mark's code, and the fixture inbox shows nothing sent | [R9.8][R9.8] |
 | Chrome removed while the app runs, through the Chrome path seam: the next `Host::open` returns `browser_missing`, and `browser.status_changed` reports it. Chrome put back: `browser.status_changed` reports `ready` within 6 s, the 5 s check plus the version probe's launch | [R9.9][R9.9] |
 | Idle budget: 1 live profile nobody watches, 60 s: the app's own processes at 0.5% of 1 core or less, and the whole tree within 1 point of plain headless Chrome on the same page | [design section 19.7, idle cost][browser-7] |
+| A press on Submit in the recordings of WPForms' form, which sends a POST, and of NICE's form, which has the method GET, while Chrome holds back their email. NICE's email field has no name, so Chrome would leave it out of the address, and the test names it. Then the same 2 presses once Chrome holds back nothing | The first 2 presses send nothing, and the app is told the method and the address of each. The next 2 send the form | [R9.16][R9.16] |
+| A script on the recording of Qube Cinema's form sends the resume alone, as the site's own script does. The PDF holds the email that Chrome holds back | The server gets the file | [R9.16][R9.16] |
 | Settings' Browser group found, missing and too old, and `LivePage` watching and in control. Light, dark, Arabic, axe | [`ui.md`][ui] |
 
 ## 7. Tasks
@@ -231,6 +235,9 @@ The check covers T9.1 to T9.9.
 [R9.13]: 09-browser.md#r9-13
 [R9.14]: 09-browser.md#r9-14
 [R9.15]: 09-browser.md#r9-15
+[R9.16]: 09-browser.md#r9-16
+[R11.46]: 11-applier.md#r11-46
+[held-back]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-stop-before-press/README.md
 [R9.8]: 09-browser.md#r9-8
 [R5.38]: 05-discovery.md#r5-38
 [audit20261014-4.2]: ../../../finds-you-jobs/docs/internal/audit-2026-10-14.md#42-aud-3-and-aud-7-a-stuck-browser

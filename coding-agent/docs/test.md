@@ -109,10 +109,10 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | Tailoring and the fact gate | v0.1.0 | 7 | A false fact on a resume sent under the candidate's name | [P15][vp15] | [J7.1 to J7.6][t-j7], [J7.10 to J7.22][t-j7] | [J7.13][t-j7] |
 | PDF export | v0.1.0 | 7 | A document an ATS can't read, or one that names a tool | [P16][vp16] | [J7.7 to J7.9][t-j7], [J7.17][t-j7] | Inside every Applier gate submit |
 | The tracker, history and contacts | v0.1.0 | 8 | A lost application or a referral asked twice | None | [J8.1 to J8.18][t-j8] | None |
-| The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.36][t-j9] | [J9.30][t-j9], and every Applier gate submit |
+| The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.37][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.65][t-j11], [J11.69 to J11.73][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.65][t-j11], [J11.69 to J11.73][t-j11], [J11.77 to J11.79][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13] | None |
@@ -763,6 +763,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J9.34 | The release build runs a page on each OS | The Chrome process tree holds no listening socket, the profile folder holds no `DevToolsActivePort` file, and no Chrome the app starts has `--no-sandbox` on its command line | [R9.13][sp9-13] |
 | J9.35 | On a signed-in screen on each OS, 5 rounds: remove Chrome through the seam while the app runs, switch to another app, put Chrome back, then click the app window | The run records each `WindowEvent::Focused(true)` and the time `browser.status_changed` reports `ready`. Its result decides whether the window's focus event replaces the 5 s check, by the step 9 plan's ruling 5 | [R9.9][sp9-9] |
 | J9.36 | The acting helpers on fixture pages: a button under an overlay, a field a page script clears, a masked phone input, a field that validates on blur, and 2 buttons a script enables | Each helper returns the code its read finds: `click_blocked` naming the overlay, `value_changed` with the value read, `field_invalid` with the page's message, `target_disabled` with no press sent, and a trusted click once the button is enabled. `settle` refuses the act when a filled field changed | [R9.15][sp9-15] |
+| J9.37 | Chrome holds back an email, and a mouse presses Submit on the recordings of WPForms' form and of NICE's form. Then a script on Qube Cinema's recording uploads a PDF that holds the email | The 2 forms do not reach the server, and the app is told the address of each. The PDF reaches it. Once Chrome holds nothing back, both forms reach the server | [R9.16][sp9-16] |
 
 ### 11.10 Step 10: mail
 
@@ -858,8 +859,11 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.69 | NICE's real Greenhouse form with every answer in, for a test run with `stops_before_submit` on. Then the setting goes off, and the form is sent again | The first run ends with `stopped_before_submit` and a picture of the form. The server that plays the recording gets no form, and the application is not sent. The second run presses Submit once | [R11.46][sp11-46] |
 | J11.70 | The same form. The setting goes on while the app already fills it | The run stops before Submit | [R11.46][sp11-46] |
 | J11.71 | The same form with the setting on. The app quits while it fills the form, and starts again | The run starts by itself, and it stops before Submit | [R11.46][sp11-46] |
-| J11.72 | The same form, which sends itself when Enter goes to a box of 1 line. The setting goes on while the candidate has the page, and they press Enter. In a second run it is on, and they ask for the page. In a third run, an answer has 2 lines | The page gets no Enter. The app does not give the page away. It types no Enter itself. The server gets no form | [R11.46][sp11-46] |
-| J11.73 | The run script, on an app that knows the setting, on one that does not, and on one that says it is off | Only the first app gets the word to start the form, and only after it said that the setting is on | [R11.46][sp11-46] |
+| J11.72 | The same form, which sends itself when Enter goes to a box of 1 line. The setting goes on while the candidate has the page, and they press Enter there, then Submit with the mouse. In a second run it is on, and they ask for the page. In a third run, the app would press Enter to search a list | The page gets no Enter and no click. The app does not give the page away. It presses no Enter itself. The server gets no form | [R11.46][sp11-46] |
+| J11.73 | The run script launches an app that knows the setting, one that does not, one that says it is off, and one that never answers. Then it starts a form | Only the first app ends the launch, with the setting on. The form starts only after the app said again that the setting is on. After `launch --submits` it does not start | [R11.46][sp11-46] |
+| J11.77 | Qube Cinema's JazzHR form with every answer in and the setting on. Its last button is a link | The run ends with `stopped_before_submit` and a picture of the form | [R11.46][sp11-46] |
+| J11.78 | With the setting on, another tab of the same Chrome sends NICE's form while a run fills it | The server gets no form. The run ends with `stopped_before_submit`, and names the request | [R9.16][sp9-16], [R11.46][sp11-46] |
+| J11.79 | Casey starts NICE's form at Autopilot with "Submit on autopilot" and the setting on. Then Casey clicks a link on a page | The run stops before Submit. The click is refused with `stopped_before_submit` | [R11.46][sp11-46] |
 
 ### 11.12 Step 12: LinkedIn
 
@@ -1285,6 +1289,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp9-13]: ../specs/09-browser.md#r9-13
 [sp9-14]: ../specs/09-browser.md#r9-14
 [sp9-15]: ../specs/09-browser.md#r9-15
+[sp9-16]: ../specs/09-browser.md#r9-16
 [sp10-1]: ../specs/10-mail.md#r10-1
 [sp10-2]: ../specs/10-mail.md#r10-2
 [sp10-3]: ../specs/10-mail.md#r10-3
