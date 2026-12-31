@@ -14,6 +14,7 @@ CI runs on each push to a pull request, on each merge group, and on each push to
 - **The Windows disk.** On GitHub's Windows machines the tests write to `D:`, by the variable `TMP`. The tests took 453 to 483 s with their files on `C:` and 243 to 251 s with them on `D:` ([run 52928370102](https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52928370102)). A disk in memory saved 5% on Linux and nothing on macOS, so those 2 keep their own temp folder.
 - **Slow.** Mutation testing runs only on a pull request labelled `slow-checks`. The Kani proofs also run on merge groups and on `main`.
 - **The app.** Each push to `build` also builds the macOS app, so nobody compiles it on the Mac ([how to install it](#the-installed-app)). While 1 build runs, only the newest push waits for the next.
+- **Proof.** The `Proof` check reads the links to the video and the screenshots from a pull request's body. A push to `build` has no body, so the check judges that work on the pull request from `build` to `main`, before it reaches `main`.
 - **Reruns.** A newer push cancels the older run. Only the `Proof` workflow reruns when the body changes. After a pull request changes its base branch, `Proof` fails until a push, or closing and reopening it, runs every check on the new base.
 - **A chance failure.** Never rerun a test for a pass. It is [a defect](manager.md#the-loop).
 
