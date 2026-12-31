@@ -81,6 +81,14 @@ impl Planned {
         let is_place = matches!(self.fill, Some(Fill::Search(_, Want::Place(_))));
         self.required && self.is_not_offered && (is_place || self.source == Source::Candidate)
     }
+
+    /// Whether the page shows the answer. The words that the app typed to search a list are none, when no
+    /// option took them.
+    fn is_shown(&self, field: &Field) -> bool {
+        let is_search = matches!(self.fill, Some(Fill::Search(..)));
+        let is_left_over = is_search && self.state == AnswerState::Failed;
+        !is_left_over && self.fill.as_ref().is_some_and(|fill| holds(field, fill))
+    }
 }
 
 /// What became of an answer in its field.
@@ -535,7 +543,10 @@ impl Filler {
     /// Puts the planned answer in its field.
     async fn put(&mut self, key: &FieldKey) -> Result<(), Stop> {
         for tries in 1..=MOST_TRIES {
-            let Some(fill) = self.plan.get(key).and_then(|planned| planned.fill.clone()) else {
+            let Some(planned) = self.plan.get(key) else {
+                return Ok(());
+            };
+            let Some(fill) = planned.fill.clone() else {
                 return Ok(());
             };
             let spots = self.sheet.seen_fields().await?;
@@ -543,7 +554,7 @@ impl Filler {
                 self.set(key, AnswerState::Failed, None);
                 return Ok(());
             };
-            if holds(&spot.field, &fill) {
+            if planned.is_shown(&spot.field) {
                 self.set(key, AnswerState::Filled, None);
                 return Ok(());
             }
@@ -572,8 +583,8 @@ impl Filler {
                 }
                 Err(_) => {}
             }
+            self.set(key, AnswerState::Failed, None);
         }
-        self.set(key, AnswerState::Failed, None);
         Ok(())
     }
 
@@ -672,10 +683,7 @@ impl Filler {
                 let Some(planned) = self.plan.get(&spot.key) else {
                     continue;
                 };
-                let is_right = match &planned.fill {
-                    Some(fill) => holds(&spot.field, fill),
-                    None => true,
-                };
+                let is_right = planned.fill.is_none() || planned.is_shown(&spot.field);
                 let is_blank = spot.field.value.is_empty()
                     && !spot.field.on
                     && !spot.field.choices.iter().any(|choice| choice.on);

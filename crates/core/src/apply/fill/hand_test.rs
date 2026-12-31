@@ -183,3 +183,26 @@ fn r11_32_a_menu_holds_an_answer_only_when_it_shows_that_and_nothing_more() -> O
     }
     Ok(())
 }
+
+#[test]
+fn r11_3_the_words_typed_in_a_list_are_no_answer_once_the_list_did_not_offer_them() -> Outcome {
+    let menu = field("combobox", "Brooklyn", &json!([]))?;
+    let town = || "Brooklyn".to_owned();
+    for (fill, state, is_shown) in [
+        (
+            Fill::Search(town(), Want::Named(town())),
+            AnswerState::Planned,
+            true,
+        ),
+        (
+            Fill::Search(town(), Want::Named(town())),
+            AnswerState::Failed,
+            false,
+        ),
+        (Fill::Pick(vec![town()]), AnswerState::Failed, true),
+    ] {
+        let planned = planned(Some(fill), state);
+        assert_eq!(planned.is_shown(&menu), is_shown, "{state:?}");
+    }
+    Ok(())
+}

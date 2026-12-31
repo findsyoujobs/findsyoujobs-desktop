@@ -221,6 +221,8 @@
     return "text";
   };
 
+  const isReactSelect = (input) => input.parentElement?.dataset.value !== undefined;
+
   const holds = (node, control, question) => {
     if (control === "select") return node.value === "" ? "" : clean(node.selectedOptions[0]?.label);
     if (control === "file") {
@@ -233,7 +235,7 @@
       return NOT_CHOSEN.test(shown) ? "" : shown;
     }
     if (control === "prompt") return chosenIn(question).join("\n");
-    if (control === "combobox") return chosenIn(question).join("\n") || (node.value ?? "");
+    if (control === "combobox") return chosenIn(question).join("\n") || (isReactSelect(node) ? "" : (node.value ?? ""));
     if (control === "checkbox") return "";
     return valueOf(node) ?? "";
   };
