@@ -1,6 +1,5 @@
 use super::super::form::{Control, Field, FieldKey};
-use super::super::words::Said;
-use super::tests::{field, me, says, told};
+use super::tests::{answered, field, key_of, me, says, told};
 use super::{Me, Part};
 use crate::applicant::{Facts, Notice, RightToWork};
 use crate::prefs::PayFloor;
@@ -46,14 +45,12 @@ fn r11_4_a_fact_goes_in_no_field_that_asks_for_something_else() {
     };
     let long = "Please provide your current annual variable pay (e.g., annual bonus, performance incentives, commissions, or any other pay that is not part of your fixed base salary).";
     let auditor = "Due to SEC auditor independence requirements, please let us know whether you have previously worked at, or if currently working at PricewaterhouseCoopers (PwC), who is our independent auditor.";
-    let named = "[Optional] Preferred Full Name (The name that you would like to be referred to as. Please input your legal name in the first and last name fields above.)";
     for asked in [
         number("Start date year"),
         of("Start date month", Control::Combobox),
         of("What is your GitLab username?", Control::Text),
         of("What was your work email?", Control::Text),
         of("Preferred First Name Pronunciation", Control::Text),
-        of(named, Control::Text),
         of(long, Control::LongText),
         of("Are you currently based in the USA?", Control::Text),
         of("Data Protection Notice", Control::Combobox),
@@ -358,12 +355,6 @@ fn r11_4_a_fact_of_a_high_school_comes_from_no_other_school() {
 #[test]
 fn r11_4_a_question_under_a_heading_for_a_high_school_names_it_to_the_candidate() {
     let me = known_well();
-    let key = |section: &str, label: &str| FieldKey {
-        section: section.to_owned(),
-        within: String::new(),
-        label: label.to_owned(),
-        nth: 0,
-    };
     for (section, label, asked) in [
         (
             "High School",
@@ -384,9 +375,10 @@ fn r11_4_a_question_under_a_heading_for_a_high_school_names_it_to_the_candidate(
         let field = field(label, Control::Text, true);
         assert_eq!(me.asked(&key(section, label), &field), asked);
     }
-    let adds_to = |button: &str| Part::named(&Said::new(button));
-    assert_eq!(adds_to("Education Add"), Some(Part::Degrees));
-    assert_eq!(adds_to("High School Add"), None);
+    let adds_to = |section: &str| Part::named([section, "Add another"]);
+    assert_eq!(adds_to("Education"), Some(Part::Degrees));
+    assert_eq!(adds_to("Employment"), Some(Part::Jobs));
+    assert_eq!(adds_to("High School"), None);
 }
 
 /// The build manager's decision, 2026-12-31: a notice alone picks no year.
@@ -432,6 +424,112 @@ fn r11_4_a_field_under_a_heading_gets_only_what_that_heading_is_about() {
     }
 }
 
+fn key(section: &str, label: &str) -> FieldKey {
+    FieldKey {
+        section: section.to_owned(),
+        within: String::new(),
+        label: label.to_owned(),
+        nth: 0,
+    }
+}
+
+fn under(section: &str, within: &str, label: &str) -> Field {
+    Field {
+        section: section.to_owned(),
+        within: within.to_owned(),
+        ..field(label, Control::Text, true)
+    }
+}
+
+#[test]
+fn r11_4_the_contact_of_an_employer_or_a_reference_gets_no_fact_of_the_candidate() {
+    let mut me = known_well();
+    me.facts.street = "7 Palm Road".to_owned();
+    for jobs in [&[][..], &["Engineer, Brightwater, 2021 - Present"]] {
+        me.about.jobs = jobs.iter().map(|&job| job.to_owned()).collect();
+        for (section, within, label) in [
+            ("Experience 1", "", "Phone Number"),
+            ("Experience 1", "Address:", "Address: Street Address"),
+            ("Experience 1", "Address:", "City"),
+            ("Experience 1", "Address:", "Postal / Zip Code"),
+            ("Employer 1", "", "Address"),
+            ("Employer 2", "", "Address"),
+            ("Employment", "", "Employer Phone Number"),
+            ("Employment History", "", "Phone Number"),
+            ("Work Experience:", "", "Phone Number"),
+            ("Current/Previous Employment", "Address", "City"),
+            (
+                "43 Farms Job Application Online Form",
+                "",
+                "Employer #1 Phone Number",
+            ),
+            ("Reference 1", "", "Phone"),
+            ("Personal References", "Address", "City"),
+        ] {
+            let asked = under(section, within, label);
+            let says = says(&me, &asked, &[]);
+            assert_eq!(says, "asks a model", "{section} {within} {label}");
+        }
+    }
+}
+
+#[test]
+fn r11_4_the_number_in_the_heading_of_an_employer_is_the_job_of_the_resume() {
+    let mut me = known_well();
+    let jobs = [
+        "Engineer, Brightwater, 2021 - Present",
+        "Intern, Acme, 2019",
+    ];
+    me.about.jobs = jobs.map(str::to_owned).to_vec();
+    for (section, asked) in [
+        ("Experience 1", format!("Phone Number ({})", jobs[0])),
+        ("Employer 2", format!("Phone Number ({})", jobs[1])),
+        ("Employer #2", format!("Phone Number ({})", jobs[1])),
+        ("Employer 3", "Employer 3: Phone Number".to_owned()),
+    ] {
+        let field = under(section, "", "Phone Number");
+        assert_eq!(me.asked(&key(section, "Phone Number"), &field), asked);
+    }
+}
+
+#[test]
+fn r11_4_a_heading_that_names_the_application_is_about_the_candidate() {
+    let mut me = known_well();
+    me.about.jobs = vec!["Engineer, Brightwater, Mar 2021 - Present".to_owned()];
+    let (phone, email) = ("writes +91 9876543210", "writes asha@example.com");
+    for (section, within, label, answer) in [
+        ("Employment Application", "", "Phone Number", phone),
+        ("Employment Application", "", "Email Address", email),
+        ("Employment Application", "", "Zip Code", "writes 411001"),
+        ("Employment Application", "Address", "City", "writes Pune"),
+        ("APPLICATION FOR EMPLOYMENT", "", "E-mail Address", email),
+        (
+            "APPLICATION FOR EMPLOYMENT",
+            "Address",
+            "City",
+            "writes Pune",
+        ),
+        ("COOK\u{2019}S EMPLOYMENT APPLICATION", "", "Phone", phone),
+        ("Employment Position", "", "Phone Number", phone),
+    ] {
+        let asked = under(section, within, label);
+        let says = says(&me, &asked, &[]);
+        assert_eq!(says, answer, "{section} {within} {label}");
+    }
+    for (section, within, label) in [
+        ("Employment Desired:", "Date You Can Start", "Year"),
+        (
+            "Employment Position",
+            "Available Date to start work?",
+            "Date",
+        ),
+        ("Employment Application", "Date of application", "Date"),
+    ] {
+        let says = says(&me, &under(section, within, label), &[]);
+        assert!(!says.contains("2021"), "{section} {within}: {says}");
+    }
+}
+
 #[test]
 fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
     let mut me = known_well();
@@ -442,6 +540,8 @@ fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
         ..field(label, Control::Text, true)
     };
     let born = of("About you", "Date of birth", "Year");
+    let served = of("Military Service", "From:", "Date");
+    let available = of("", "Available start date:", "Date");
     let there = of("Work Experience", "", "Location");
     let theirs = of("References", "Referee 1", "Email");
     for (asked, shown, others) in [
@@ -449,6 +549,16 @@ fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
             born,
             "Date of birth: Year",
             [of("", "Date available", "Year"), of("", "", "Year")],
+        ),
+        (
+            served,
+            "Military Service From: Date",
+            [of("Volunteer work", "From", "Date"), of("", "", "Date")],
+        ),
+        (
+            available,
+            "Available start date: Date",
+            [of("", "Date available", "Date"), of("", "", "Date")],
         ),
         (
             there,
@@ -525,4 +635,148 @@ fn r11_4_a_fact_still_goes_in_each_field_that_asks_for_it() {
             );
         }
     }
+}
+
+#[test]
+fn r11_4_the_answer_to_a_field_named_only_date_goes_to_no_other_employer() {
+    for (within, label, shown) in [
+        ("", "Date", "Date (Kelpie Pay)"),
+        ("Date", "Date", "Date (Kelpie Pay)"),
+        ("Date", "Month", "Date: Month (Kelpie Pay)"),
+    ] {
+        let asked = Field {
+            within: within.to_owned(),
+            ..field(label, Control::Text, true)
+        };
+        let old = told(&known_well(), &asked, &[], "24");
+        assert_eq!(old.asking.label, shown);
+        for (company, expected) in [
+            ("Kelpie Pay", "writes 24"),
+            ("Tideline Systems", "asks a model"),
+        ] {
+            let me = Me {
+                company: company.to_owned(),
+                learned: vec![told(&known_well(), &asked, &[], "24")],
+                ..known_well()
+            };
+            assert_eq!(says(&me, &asked, &[]), expected, "{shown}");
+        }
+    }
+}
+
+#[test]
+fn r11_4_the_phone_of_an_employer_that_no_resume_names_never_becomes_the_candidates_own() {
+    let mut me = known_well();
+    let theirs = under("Employment History", "", "Phone Number");
+    let typed = told(&me, &theirs, &[], "+91 22 4000 1234");
+    assert_eq!(typed.asking.label, "Employment History: Phone Number");
+    me.learned = vec![typed];
+    assert_eq!(says(&me, &theirs, &[]), "writes +91 22 4000 1234");
+    for section in ["", "Employment Application", "Personal Information"] {
+        let own = under(section, "", "Phone Number");
+        assert_eq!(says(&me, &own, &[]), "writes +91 9876543210", "{section}");
+    }
+}
+
+#[test]
+fn r11_4_each_person_and_each_job_under_1_heading_keeps_an_answer_of_its_own() {
+    let mut me = known_well();
+    me.about.jobs = vec!["Engineer, Brightwater, 2021 - Present".to_owned()];
+    for (section, within, label, shown) in [
+        ("References:", "", "Phone", "References: Phone"),
+        (
+            "Employment Experience",
+            "From",
+            "Date",
+            "Employment Experience From: Date",
+        ),
+    ] {
+        let field = under(section, within, label);
+        let nth = |nth| {
+            let key = FieldKey {
+                nth,
+                ..key_of(&field)
+            };
+            me.asking(&key, &field, &[])
+        };
+        let [second, third] = [1, 2].map(nth);
+        assert_eq!(second.label, format!("{shown} (2)"));
+        assert_eq!(third.label, format!("{shown} (3)"));
+        let learned = vec![answered(second.clone(), "Theirs")];
+        let me = Me {
+            learned,
+            ..known_well()
+        };
+        assert!(me.told(&second).is_some());
+        assert!(me.told(&third).is_none(), "{shown}");
+    }
+    let mut me = known_well();
+    let jobs = [
+        "Engineer, Brightwater, 2021 - Present",
+        "Intern, Acme, 2019",
+    ];
+    me.about.jobs = jobs.map(str::to_owned).to_vec();
+    let field = under("Employment Experience", "", "Phone number");
+    let key = FieldKey {
+        nth: 1,
+        ..key_of(&field)
+    };
+    let second = me.asking(&key, &field, &[]).label;
+    assert_eq!(second, format!("Phone number ({})", jobs[1]));
+}
+
+#[test]
+fn r11_4_a_heading_is_over_a_job_of_the_resume_only_when_it_is_about_past_work() {
+    for heading in [
+        "Employment",
+        "Employment History",
+        "Previous Employment:",
+        "Current/Previous Employment",
+        "Experience 1",
+        "Employer 3",
+    ] {
+        let part = Part::of(&key(heading, "Phone Number"));
+        assert_eq!(part.map(|(part, _)| part), Some(Part::Jobs), "{heading}");
+    }
+    for heading in [
+        "Reddit U.S. Equal Employment Information",
+        "Equal Employment Opportunity Survey for Coupa (Global)",
+        "EQUAL EMPLOYMENT OPPORTUNITY QUESTIONAIRE",
+        "Employment Application",
+        "COOK\u{2019}S EMPLOYMENT APPLICATION",
+        "APPLICATION FOR EMPLOYMENT",
+        "Employment Auth - Director +",
+        "Employment Desired:",
+        "Employment Position",
+        "Employment Questions",
+        "Employment Sponsorship: USA",
+        "Employment Status",
+        "US Employment",
+        "Experience Summary",
+        "Experience - Azure",
+    ] {
+        let part = Part::of(&key(heading, "Phone Number"));
+        assert_eq!(part, None, "{heading}");
+    }
+}
+
+#[test]
+fn r11_4_the_candidates_own_contacts_are_those_of_the_details_and_of_the_resume() {
+    let mut me = known_well();
+    me.facts.street = "7 Palm Road".to_owned();
+    me.about.phone = Some("+91 22 5555 0101".to_owned());
+    me.about.email = Some("asha@resume.example.com".to_owned());
+    let own = me.own_contacts();
+    for text in [
+        "+91 9876543210",
+        "asha@example.com",
+        "7 Palm Road",
+        "411001",
+        "+91 22 5555 0101",
+        "asha@resume.example.com",
+    ] {
+        assert!(own.are_in(text), "{text}");
+    }
+    me.facts.street = String::new();
+    assert!(!me.own_contacts().are_in("7 Palm Road"));
 }

@@ -66,8 +66,13 @@ const ADD: &str = "INSERT INTO chat_messages
         (id, chat_id, operation_id, role, body, sees, card, card_state, error_code, created_at)
     VALUES (:id, :chat_id, :operation_id, :role, :body, :sees, :card, :card_state, :error_code, :now)";
 const TOUCH: &str = "UPDATE chats SET updated_at = ?2 WHERE id = ?1";
-const REWRITE: &str =
-    "UPDATE chat_messages SET body = ?2, card = ?3, card_state = ?4 WHERE id = ?1";
+const SET_BODY: &str = "UPDATE chat_messages SET body = ?2 WHERE id = ?1";
+const SET_CARD: &str = "UPDATE chat_messages SET card = ?2, card_state = ?3 WHERE id = ?1";
+const STEP: &str = "SELECT id FROM chat_messages WHERE operation_id = ?1 AND role = 'tool' ORDER BY rowid DESC LIMIT 1";
+const SET_UNDO: &str =
+    "UPDATE chat_messages SET card = json_set(card, '$.undo[#-1].args.is_enabled', json(?2))
+    WHERE card ->> '$.undo[#-1].tool' = 'sources.set_enabled' AND card ->> '$.undo[#-1].args.source' = ?1
+        AND CASE role WHEN 'tool' THEN body ->> '$.call.tool' END IN ('sources.follow', 'sources.unfollow')";
 const ALL: &str = concat!(messages!(), " WHERE chat_id = ?1 ORDER BY rowid");
 const LAST: &str = concat!(
     messages!(),
@@ -78,10 +83,11 @@ const TAKE_TURN: &str = "UPDATE chats SET turn_id = ?2 WHERE id = ?1
     AND NOT EXISTS (SELECT 1 FROM operations WHERE id = chats.turn_id AND finished_at IS NULL)";
 const END_TURN: &str = "UPDATE chats SET turn_id = NULL WHERE id = ?1 AND NOT EXISTS
     (SELECT 1 FROM chat_messages WHERE chat_id = ?1 AND role = 'user' AND rowid > ?2)";
+const OF_TURN: &str = "SELECT id FROM chats WHERE turn_id = ?1";
 
 pub(crate) const STATEMENTS: &[&str] = &[
-    LIST, GET, COUNTS, NEW, TO_OPEN, RENAME, NAME, SET_LEVEL, DELETE, READ, ADD, TOUCH, REWRITE,
-    ALL, LAST, CALLS, TAKE_TURN, END_TURN,
+    LIST, GET, COUNTS, NEW, TO_OPEN, RENAME, NAME, SET_LEVEL, DELETE, READ, ADD, TOUCH, SET_BODY,
+    SET_CARD, STEP, SET_UNDO, ALL, LAST, CALLS, TAKE_TURN, END_TURN, OF_TURN,
 ];
 
 /// What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.
@@ -321,15 +327,31 @@ pub fn add(db: &Connection, new: &New<'_>, now: i64) -> Result<String, StoreErro
     Ok(id)
 }
 
-/// Replaces what a message holds, such as a step that ended.
-pub fn rewrite(
+/// Replaces the body of a message, such as the one of a step that ended. Its card stays.
+pub fn set_body(db: &Connection, id: &str, body: &str) -> Result<(), StoreError> {
+    db.execute(SET_BODY, (id, body))?;
+    Ok(())
+}
+
+pub fn set_card(
     db: &Connection,
     id: &str,
-    body: &str,
     card: Option<&(Value, CardState)>,
 ) -> Result<(), StoreError> {
     let (card, state) = card.map(|(card, state)| (card, state.to_string())).unzip();
-    db.execute(REWRITE, (id, body, card, state))?;
+    db.execute(SET_CARD, (id, card, state))?;
+    Ok(())
+}
+
+/// The message of the step that a turn is at.
+pub fn step(db: &Connection, turn: &str) -> Result<String, StoreError> {
+    Ok(db.query_row(STEP, [turn], |row| row.get(0))?)
+}
+
+/// Puts the switch that the user just turned into each change that followed or unfollowed that job board, so its
+/// undo leaves the switch there.
+pub fn keep_switch(db: &Connection, source: &str, is_enabled: bool) -> Result<(), StoreError> {
+    db.execute(SET_UNDO, (source, is_enabled.to_string()))?;
     Ok(())
 }
 
@@ -363,4 +385,20 @@ pub fn take_turn(db: &Connection, id: &str, turn: &str) -> Result<bool, StoreErr
 /// wrote more since.
 pub fn end_turn(db: &Connection, id: &str, place: i64) -> Result<bool, StoreError> {
     Ok(db.execute(END_TURN, (id, place))? == 1)
+}
+
+/// Says in its chat that the user stopped this turn. A turn that had ended before the stop keeps its
+/// last words, and an operation that is no turn has no chat.
+pub(crate) fn stopped(db: &Connection, turn: &str, now: i64) -> Result<(), StoreError> {
+    let chat: Option<String> = db.query_row(OF_TURN, [turn], |row| row.get(0)).optional()?;
+    if let Some(chat) = chat {
+        let line = New {
+            operation_id: Some(turn),
+            role: Role::Casey,
+            error_code: Some("turn_stopped"),
+            ..New::in_chat(&chat)
+        };
+        add(db, &line, now)?;
+    }
+    Ok(())
 }

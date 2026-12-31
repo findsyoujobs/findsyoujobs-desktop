@@ -1,12 +1,15 @@
-use findsyoujobs_sources::board::{Board, lists_newest};
+use std::collections::HashSet;
+
+use findsyoujobs_sources::board::{Board, is_open_board, lists_newest};
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::sources::{self, Source};
-use findsyoujobs_store::{DueAt, ops};
+use findsyoujobs_store::{DueAt, chats, jobs, ops};
 use serde::{Deserialize, Serialize};
 
+use crate::agent::change;
 use crate::app::{NoInput, NoOutput};
 use crate::boards;
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::places;
 use crate::prefs::{self, Prefs, spelled_out};
@@ -30,6 +33,16 @@ pub struct Unfollow {
     pub url: String,
 }
 
+/// The input of `sources.set_enabled`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Enabled {
+    /// A `source` of the `job_boards` that `sources.list` returns, such as `naukri`.
+    pub source: String,
+    pub is_enabled: bool,
+}
+
 /// The output of `sources.follow`.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -44,11 +57,16 @@ pub struct FollowedBoard {
     pub was_followed: bool,
 }
 
-/// The output of `sources.list`: the job boards the candidate follows, the oldest first.
+/// The output of `sources.list`: the job boards the candidate follows, the oldest first, and the boards of many companies.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Sources {
     pub sources: Vec<FollowedSource>,
+    /// The boards of many companies in the countries of the user's search, then those for every country. A scan reads
+    /// each one that is on.
+    pub job_boards: Vec<SearchedBoard>,
+    /// How many kinds of company board a scan reads, such as Greenhouse and Lever.
+    pub company_systems: u32,
     /// The job boards that the app can't read yet, for each country of the user's search that has some.
     pub missing: Vec<MissingBoards>,
     /// Null until a scan finished.
@@ -129,6 +147,35 @@ pub struct FollowedSource {
     pub last_read: Option<LastRead>,
 }
 
+/// A job board of many companies. A scan searches it for the user's titles and places, or reads its newest jobs.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SearchedBoard {
+    /// The kind of job board, such as `naukri`.
+    pub source: String,
+    /// The countries it has jobs in, by their ISO 3166-1 alpha-2 codes. Empty when it has jobs in every country.
+    pub countries: Vec<String>,
+    /// False once the user turned it off.
+    pub is_enabled: bool,
+    /// How many of its jobs are in the user's list, whatever the filters.
+    pub in_list: u32,
+    /// Null when the last finished scan did not include this board.
+    pub last_read: Option<LastRead>,
+}
+
+impl SearchedBoard {
+    fn add_site(&mut self, other: Self) {
+        self.countries.extend(other.countries);
+        let read = self.last_read.take().into_iter().chain(other.last_read);
+        self.last_read = read.reduce(|one, other| LastRead {
+            at: one.at,
+            jobs: one.jobs + other.jobs,
+            not_wanted: one.not_wanted + other.not_wanted,
+            failure: one.failure.or(other.failure),
+        });
+    }
+}
+
 /// What the last finished scan got from 1 job board.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -149,8 +196,7 @@ pub struct LastRead {
 
 pub async fn follow(ctx: Ctx, input: Follow) -> Result<FollowedBoard, CoreError> {
     let now = ctx.clock.now();
-    let read = |db: &_| Ok((sources::enabled(db)?, sources::followed(db)?));
-    let (known, followed) = ctx.store.read(read).await?;
+    let known = ctx.store.read(sources::enabled).await?;
     let typed = input.company.trim();
     let shipped = |url: &str| known.iter().find(|board| board.url == url).cloned();
     let board = match Board::find(typed).or_else(|_| Board::find(&format!("https://{typed}"))) {
@@ -164,12 +210,29 @@ pub async fn follow(ctx: Ctx, input: Follow) -> Result<FollowedBoard, CoreError>
             None => return Err(unknown.into()),
         },
     };
-    let (url, source) = (board.url.clone(), board.source.clone());
-    ctx.store
-        .write(move |db| sources::follow(db, &url, &source, now))
-        .await?;
+    let (caller, followed) = (ctx.caller, board.clone());
+    let follow = move |db: &_| {
+        let Source {
+            url,
+            source,
+            company,
+        } = &followed;
+        let was_followed = sources::followed(db)?.iter().any(|other| other.url == *url);
+        let act = || sources::follow(db, url, source, now);
+        match &caller {
+            Caller::User => {
+                act()?;
+                chats::keep_switch(db, source, true)?;
+            }
+            Caller::Agent(turn) => {
+                let about = company.as_ref().unwrap_or(url);
+                change::of_board(db, turn, about, (Some(url), source), act)?;
+            }
+        }
+        Ok(was_followed)
+    };
     Ok(FollowedBoard {
-        was_followed: followed.iter().any(|other| other.url == board.url),
+        was_followed: ctx.store.write(follow).await?,
         url: board.url,
         source: board.source,
         company: board.company,
@@ -221,10 +284,40 @@ fn site_name(typed: &str) -> Option<&str> {
 }
 
 pub async fn unfollow(ctx: Ctx, input: Unfollow) -> Result<NoOutput, CoreError> {
-    let board = Board::find(&input.url)?;
-    ctx.store
-        .write(move |db| sources::unfollow(db, &board.url))
-        .await?;
+    let Board { source, url, .. } = Board::find(&input.url)?;
+    let caller = ctx.caller;
+    let unfollow = move |db: &_| {
+        let act = || sources::unfollow(db, &url);
+        match &caller {
+            Caller::User => act(),
+            Caller::Agent(turn) => {
+                change::of_board(db, turn, &input.url, (Some(&url), source.name), act)
+            }
+        }
+    };
+    ctx.store.write(unfollow).await?;
+    Ok(NoOutput {})
+}
+
+pub async fn set_enabled(ctx: Ctx, input: Enabled) -> Result<NoOutput, CoreError> {
+    let Enabled { source, is_enabled } = input;
+    let is_in_chrome = ctx.job_boards.iter().any(|board| board.name == source);
+    if !is_in_chrome && !is_open_board(&source) {
+        let unknown = format!("the app reads no job board named {source}");
+        return Err(CoreError::new(ErrorCode::BoardUnknown, unknown));
+    }
+    let caller = ctx.caller;
+    let switch = move |db: &_| {
+        let act = || sources::set_enabled(db, &source, is_enabled);
+        match &caller {
+            Caller::User => {
+                act()?;
+                chats::keep_switch(db, &source, is_enabled)
+            }
+            Caller::Agent(turn) => change::of_board(db, turn, &source, (None, &source), act),
+        }
+    };
+    ctx.store.write(switch).await?;
     Ok(NoOutput {})
 }
 
@@ -238,10 +331,12 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             last,
             prefs::read(db),
             Plan::read(db)?,
+            sources::turned_off(db)?,
+            jobs::by_source(db)?,
             Search::read(db, index, now),
         ))
     };
-    let (followed, boards, last, wanted, plan, search) = ctx.store.read(read).await?;
+    let (followed, boards, last, wanted, plan, off, in_list, search) = ctx.store.read(read).await?;
     let (wanted, plan, search) = (wanted?, plan?, search?);
     let last: Option<(i64, ScanReport)> = last
         .map(|(at, result)| serde_json::from_value(result).map(|report| (at, report)))
@@ -266,6 +361,28 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             source: board.source,
         })
         .collect();
+    let job_board = |source: &str, url: &str, countries: &[String]| SearchedBoard {
+        source: source.to_owned(),
+        countries: countries.to_owned(),
+        is_enabled: !off.contains(source),
+        in_list: in_list.get(source).copied().unwrap_or_default(),
+        last_read: last_read(url),
+    };
+    let mut job_boards: Vec<SearchedBoard> = Vec::new();
+    for board in boards::serving(&ctx, &search) {
+        let on_site = job_board(&board.name, &board.url, &board.countries);
+        match job_boards
+            .last_mut()
+            .filter(|last| last.source == on_site.source)
+        {
+            Some(board) => board.add_site(on_site),
+            None => job_boards.push(on_site),
+        }
+    }
+    let open = boards.iter().filter(|board| is_open_board(&board.source));
+    job_boards.extend(open.map(|board| job_board(&board.source, &board.url, &[])));
+    let of_companies = boards.iter().map(|board| &board.source);
+    let of_companies: HashSet<_> = of_companies.filter(|kind| !lists_newest(kind)).collect();
     let missing = search.countries().into_iter().map(|country| MissingBoards {
         country: country.to_owned(),
         boards: boards::missing(&ctx, country),
@@ -273,6 +390,8 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
     let last_scan = last.map(|(_, report)| LastScan::of(report, &boards, &wanted));
     Ok(Sources {
         sources,
+        job_boards,
+        company_systems: of_companies.len() as u32,
         missing: missing.filter(|gap| !gap.boards.is_empty()).collect(),
         last_scan,
         scan_every: plan.every,

@@ -1,4 +1,5 @@
-import type { JobList, JobRow, Pay, SearchPart, Sources } from "../api/types";
+import type { JobList, JobRow, Language, LastRead, MissingBoards, Pay, SearchPart, Sources } from "../api/types";
+import { countryName } from "../countries";
 import type { Translate } from "../i18n/i18n";
 
 const day = 86_400_000;
@@ -63,6 +64,12 @@ export function boardName(source: string): string {
   return name;
 }
 
+/** Each country beside the job boards that the app can't read there yet, such as "Indeed, LinkedIn, and StepStone". */
+export function unreadBoards(language: Language, missing: readonly MissingBoards[]): { country: string; boards: string }[] {
+  const names = new Intl.ListFormat(language);
+  return missing.map(({ country, boards }) => ({ country: countryName(language, country), boards: names.format(boards.map(boardName)) }));
+}
+
 /** The company a job board belongs to, or the board's address while the app does not know its name. */
 export function companyName({ company, url }: { company: string | null; url: string }): string {
   return company ?? url.replace("https://", "");
@@ -73,6 +80,12 @@ export function moment(language: string, at: number): string {
   return new Intl.DateTimeFormat(language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
 }
 
+/** What the last scan got from a job board, and when. */
+export function lastRead(t: Translate, language: string, read: LastRead | null): string {
+  if (read === null) return t("discover.follow.unread");
+  return t("discover.follow.read", { number: count(language, read.jobs), when: moment(language, read.at) });
+}
+
 /** When the next scan starts by itself, or what starts it when no time does. */
 export function nextScan(t: Translate, language: string, { scan_every, next_scan_at }: Pick<Sources, "scan_every" | "next_scan_at">): string {
   if (scan_every === "app_open") return t("discover.next_open");
@@ -80,10 +93,10 @@ export function nextScan(t: Translate, language: string, { scan_every, next_scan
   return next_scan_at === null ? "" : t("discover.next_scan", { when: moment(language, next_scan_at) });
 }
 
-/** How long work took, such as "7 minutes 24 seconds". */
-export function lasted(language: string, ms: number): string {
+/** How long work took, such as "7 minutes 24 seconds", or "7m 24s" when it is narrow. */
+export function lasted(language: string, ms: number, unitDisplay: "long" | "narrow" = "long"): string {
   const seconds = Math.max(1, Math.round(ms / 1000));
-  const words = (unit: "minute" | "second", amount: number): string => new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(amount);
+  const words = (unit: "minute" | "second", amount: number): string => new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay }).format(amount);
   const [minutes, rest] = [Math.floor(seconds / 60), seconds % 60];
   return [minutes > 0 ? words("minute", minutes) : "", rest > 0 ? words("second", rest) : ""].filter((part) => part !== "").join(" ");
 }

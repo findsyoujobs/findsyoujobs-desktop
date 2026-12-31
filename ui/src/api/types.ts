@@ -305,6 +305,7 @@ export type ErrorCode =
   | "needs_answer"
   | "answer_not_offered"
   | "file_needed"
+  | "name_needed"
   | "account_needed"
   | "captcha_shown"
   | "email_code_needed"
@@ -337,11 +338,16 @@ export type ErrorCode =
   | "unknown_chat"
   | "agent_unparseable"
   | "too_many_calls"
+  | "turn_stopped"
   | "only_the_user"
   | "autopilot_off"
   | "no_sending"
   | "read_only"
   | "no_page"
+  | "no_click"
+  | "no_choose"
+  | "no_type"
+  | "no_upload"
   | "element_expired";
 /**
  * Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the
@@ -570,7 +576,7 @@ export type StepState =
    */
   | "waiting"
   /**
-   * The turn ended before the tool did.
+   * The turn ended before the tool did, or the user stopped the work that the tool queued.
    */
   | "stopped";
 /**
@@ -742,6 +748,35 @@ export type MailProvider =
  * A provider with a sign-in of its own.
  */
 export type SignInAt = "google" | "microsoft";
+/**
+ * What Casey says, and what a press on it opens.
+ */
+export type Nudge =
+  | {
+      application_id: string;
+      company: string;
+      /**
+       * An employer asks for an interview or a test, or makes an offer.
+       */
+      type: "reply";
+    }
+  | {
+      company: string;
+      job_id: string;
+      score: number;
+      title: string;
+      /**
+       * A new job fits the user's resume.
+       */
+      type: "great_fit";
+    }
+  | {
+      number: number;
+      /**
+       * How many jobs are new since yesterday.
+       */
+      type: "new_jobs";
+    };
 /**
  * A step of onboarding, in the order the user meets them.
  */
@@ -1257,6 +1292,10 @@ export interface Contract {
       input: NoInput;
       output: MailStatus;
     };
+    "nudges.next": {
+      input: NoInput;
+      output: TodaysNudge;
+    };
     "onboarding.complete": {
       input: At;
       output: At;
@@ -1345,6 +1384,10 @@ export interface Contract {
       input: NoInput;
       output: Sources;
     };
+    "sources.set_enabled": {
+      input: Enabled;
+      output: NoOutput;
+    };
     "sources.unfollow": {
       input: Unfollow;
       output: NoOutput;
@@ -1392,6 +1435,9 @@ export interface OpenedLink {
  * The input of `applicant.answer`.
  */
 export interface AnswerQuestion {
+  /**
+   * With 1 option on each line when the question takes several.
+   */
   answer: string;
   key: string;
 }
@@ -1476,6 +1522,9 @@ export interface WorkRight {
   right: RightToWork | null;
 }
 export interface FormQuestion {
+  /**
+   * With 1 option on each line when it takes several.
+   */
   answer: string | null;
   key: string;
   kind: AnswerKind;
@@ -1825,6 +1874,9 @@ export interface Writing {
  * 1 question that a form waits for.
  */
 export interface AskedQuestion {
+  /**
+   * With 1 option on each line when it takes several.
+   */
   answer: string | null;
   /**
    * Whether the form still waits for an answer that it did not refuse.
@@ -2108,7 +2160,7 @@ export interface Chat {
   card: ChatCard;
   messages: ChatMessage[];
   /**
-   * What the turn waits for before it goes on, or null.
+   * What the turn, or the work that a turn queued, waits for before it goes on, or null.
    */
   waits_for: Hold | null;
 }
@@ -3226,6 +3278,12 @@ export interface MailSignals {
    */
   total: number;
 }
+export interface TodaysNudge {
+  /**
+   * Null when the user had 1 today, or when nothing came.
+   */
+  nudge: Nudge | null;
+}
 /**
  * The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input
  * of `onboarding.complete`.
@@ -3628,9 +3686,18 @@ export interface FollowedBoard {
   was_followed: boolean;
 }
 /**
- * The output of `sources.list`: the job boards the candidate follows, the oldest first.
+ * The output of `sources.list`: the job boards the candidate follows, the oldest first, and the boards of many companies.
  */
 export interface Sources {
+  /**
+   * How many kinds of company board a scan reads, such as Greenhouse and Lever.
+   */
+  company_systems: number;
+  /**
+   * The boards of many companies in the countries of the user's search, then those for every country. A scan reads
+   * each one that is on.
+   */
+  job_boards: SearchedBoard[];
   /**
    * Null until a scan finished.
    */
@@ -3646,6 +3713,52 @@ export interface Sources {
   next_scan_at: number | null;
   scan_every: ScanEvery;
   sources: FollowedSource[];
+}
+/**
+ * A job board of many companies. A scan searches it for the user's titles and places, or reads its newest jobs.
+ */
+export interface SearchedBoard {
+  /**
+   * The countries it has jobs in, by their ISO 3166-1 alpha-2 codes. Empty when it has jobs in every country.
+   */
+  countries: string[];
+  /**
+   * How many of its jobs are in the user's list, whatever the filters.
+   */
+  in_list: number;
+  /**
+   * False once the user turned it off.
+   */
+  is_enabled: boolean;
+  /**
+   * Null when the last finished scan did not include this board.
+   */
+  last_read: LastRead | null;
+  /**
+   * The kind of job board, such as `naukri`.
+   */
+  source: string;
+}
+/**
+ * What the last finished scan got from 1 job board.
+ */
+export interface LastRead {
+  /**
+   * Milliseconds since 1970, UTC.
+   */
+  at: number;
+  /**
+   * Why the app did not read the whole board, or null when it did.
+   */
+  failure: ErrorCode | null;
+  /**
+   * How many jobs the board listed.
+   */
+  jobs: number;
+  /**
+   * How many new jobs the app left out, because they miss what the user looks for.
+   */
+  not_wanted: number;
 }
 /**
  * What the last finished scan did with all its job boards, followed or not.
@@ -3741,25 +3854,14 @@ export interface FollowedSource {
   url: string;
 }
 /**
- * What the last finished scan got from 1 job board.
+ * The input of `sources.set_enabled`.
  */
-export interface LastRead {
+export interface Enabled {
+  is_enabled: boolean;
   /**
-   * Milliseconds since 1970, UTC.
+   * A `source` of the `job_boards` that `sources.list` returns, such as `naukri`.
    */
-  at: number;
-  /**
-   * Why the app did not read the whole board, or null when it did.
-   */
-  failure: ErrorCode | null;
-  /**
-   * How many jobs the board listed.
-   */
-  jobs: number;
-  /**
-   * How many new jobs the app left out, because they miss what the user looks for.
-   */
-  not_wanted: number;
+  source: string;
 }
 /**
  * The board that `sources.unfollow` is about: any link into it.
@@ -3870,7 +3972,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -4468,8 +4570,16 @@ export function readEmptyTitle(value: unknown, at: string, fail: Fail): EmptyTit
   };
 }
 
+export function readEnabled(value: unknown, at: string, fail: Fail): Enabled {
+  const fields = readFields(value, at, fail, ["is_enabled", "source"]);
+  return {
+    "is_enabled": readBoolean(fields["is_enabled"], child(at, "is_enabled"), fail),
+    "source": readString(fields["source"], child(at, "source"), fail),
+  };
+}
+
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired"]);
 }
 
 export function readErrorWords(value: unknown, at: string, fail: Fail): ErrorWords {
@@ -5235,6 +5345,38 @@ export function readNotice(value: unknown, at: string, fail: Fail): Notice {
   }
 }
 
+export function readNudge(value: unknown, at: string, fail: Fail): Nudge {
+  switch (readTag(value, at, fail)) {
+    case "reply": {
+  const fields = readFields(value, at, fail, ["application_id", "company", "type"]);
+    return {
+      "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+      "company": readString(fields["company"], child(at, "company"), fail),
+      "type": "reply",
+    };
+    }
+    case "great_fit": {
+  const fields = readFields(value, at, fail, ["company", "job_id", "score", "title", "type"]);
+    return {
+      "company": readString(fields["company"], child(at, "company"), fail),
+      "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
+      "score": readInteger(fields["score"], child(at, "score"), fail, 0, 255),
+      "title": readString(fields["title"], child(at, "title"), fail),
+      "type": "great_fit",
+    };
+    }
+    case "new_jobs": {
+  const fields = readFields(value, at, fail, ["number", "type"]);
+    return {
+      "number": readInteger(fields["number"], child(at, "number"), fail, 0, 4294967295),
+      "type": "new_jobs",
+    };
+    }
+    default:
+      return fail(child(at, "type"), "one of \"reply\", \"great_fit\", \"new_jobs\"");
+  }
+}
+
 export function readOpenExternal(value: unknown, at: string, fail: Fail): OpenExternal {
   const fields = readFields(value, at, fail, ["url"]);
   return {
@@ -5599,6 +5741,17 @@ export function readSearchPart(value: unknown, at: string, fail: Fail): SearchPa
   return readOneOf(value, at, fail, ["title", "place", "workplace", "job_type", "pay", "company", "keyword", "age"]);
 }
 
+export function readSearchedBoard(value: unknown, at: string, fail: Fail): SearchedBoard {
+  const fields = readFields(value, at, fail, ["countries", "in_list", "is_enabled", "last_read", "source"]);
+  return {
+    "countries": readList(fields["countries"], child(at, "countries"), fail, (item, at) => readString(item, at, fail)),
+    "in_list": readInteger(fields["in_list"], child(at, "in_list"), fail, 0, 4294967295),
+    "is_enabled": readBoolean(fields["is_enabled"], child(at, "is_enabled"), fail),
+    "last_read": (fields["last_read"] === null ? null : readLastRead(fields["last_read"], child(at, "last_read"), fail)),
+    "source": readString(fields["source"], child(at, "source"), fail),
+  };
+}
+
 export function readSees(value: unknown, at: string, fail: Fail): Sees {
   const fields = readFields(value, at, fail, ["application_id", "job_id", "screen"]);
   return {
@@ -5705,8 +5858,10 @@ export function readSourceFormat(value: unknown, at: string, fail: Fail): Source
 }
 
 export function readSources(value: unknown, at: string, fail: Fail): Sources {
-  const fields = readFields(value, at, fail, ["last_scan", "missing", "next_scan_at", "scan_every", "sources"]);
+  const fields = readFields(value, at, fail, ["company_systems", "job_boards", "last_scan", "missing", "next_scan_at", "scan_every", "sources"]);
   return {
+    "company_systems": readInteger(fields["company_systems"], child(at, "company_systems"), fail, 0, 4294967295),
+    "job_boards": readList(fields["job_boards"], child(at, "job_boards"), fail, (item, at) => readSearchedBoard(item, at, fail)),
     "last_scan": (fields["last_scan"] === null ? null : readLastScan(fields["last_scan"], child(at, "last_scan"), fail)),
     "missing": readList(fields["missing"], child(at, "missing"), fail, (item, at) => readMissingBoards(item, at, fail)),
     "next_scan_at": (fields["next_scan_at"] === null ? null : readInteger(fields["next_scan_at"], child(at, "next_scan_at"), fail, 0, 9007199254740991)),
@@ -5803,6 +5958,13 @@ export function readTitlesCall(value: unknown, at: string, fail: Fail): TitlesCa
     "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)),
     "state": readOperationState(fields["state"], child(at, "state"), fail),
     "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
+  };
+}
+
+export function readTodaysNudge(value: unknown, at: string, fail: Fail): TodaysNudge {
+  const fields = readFields(value, at, fail, ["nudge"]);
+  return {
+    "nudge": (fields["nudge"] === null ? null : readNudge(fields["nudge"], child(at, "nudge"), fail)),
   };
 }
 
@@ -6028,6 +6190,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "mail.sign_in": (value, fail) => readMailStatus(value, "", fail),
   "mail.signals": (value, fail) => readMailSignals(value, "", fail),
   "mail.status": (value, fail) => readMailStatus(value, "", fail),
+  "nudges.next": (value, fail) => readTodaysNudge(value, "", fail),
   "onboarding.complete": (value, fail) => readAt(value, "", fail),
   "onboarding.state": (value, fail) => readAt(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),
@@ -6050,6 +6213,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "settings.update": (value, fail) => readSettings(value, "", fail),
   "sources.follow": (value, fail) => readFollowedBoard(value, "", fail),
   "sources.list": (value, fail) => readSources(value, "", fail),
+  "sources.set_enabled": (value, fail) => readNoOutput(value, "", fail),
   "sources.unfollow": (value, fail) => readNoOutput(value, "", fail),
   "titles.from_resume": (value, fail) => readPrefs(value, "", fail),
   "titles.suggest": (value, fail) => readSuggestedTitles(value, "", fail),

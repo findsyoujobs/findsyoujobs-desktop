@@ -16,7 +16,12 @@ const sameInEnglish = {
   "about.version": codes,
   "about.licence": ["fr"],
   "about.licence_name": codes,
+  "casey.actions_one": ["fr"],
+  "casey.actions_other": ["fr"],
+  "casey.chats": ["de"],
+  "casey.level.autopilot": ["de", "pl"],
   "discover.filters": ["nl"],
+  "discover.missing_country": codes.filter((code) => code !== "fr"),
   "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],
   "mailbox.form.port": ["de", "fr", "pl"],
@@ -33,6 +38,7 @@ const sameInEnglish = {
   "onboarding.step.chrome": codes,
   "settings.general": ["es"],
   "settings.mailbox": ["nl"],
+  "wanted.boards.sources": ["fr"],
 };
 
 function words(code) {

@@ -21,6 +21,7 @@
       "description": "The input of `applicant.answer`.",
       "properties": {
         "answer": {
+          "description": "With 1 option on each line when the question takes several.",
           "type": "string"
         },
         "key": {
@@ -769,6 +770,7 @@
       "description": "1 question that a form waits for.",
       "properties": {
         "answer": {
+          "description": "With 1 option on each line when it takes several.",
           "type": [
             "string",
             "null"
@@ -1046,7 +1048,7 @@
               "type": "null"
             }
           ],
-          "description": "What the turn waits for before it goes on, or null."
+          "description": "What the turn, or the work that a turn queued, waits for before it goes on, or null."
         }
       },
       "required": [
@@ -2004,6 +2006,25 @@
       "title": "EmptyTitle",
       "type": "object"
     },
+    "Enabled": {
+      "additionalProperties": false,
+      "description": "The input of `sources.set_enabled`.",
+      "properties": {
+        "is_enabled": {
+          "type": "boolean"
+        },
+        "source": {
+          "description": "A `source` of the `job_boards` that `sources.list` returns, such as `naukri`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "is_enabled"
+      ],
+      "title": "Enabled",
+      "type": "object"
+    },
     "ErrorCode": {
       "description": "Why an action failed. The UI shows the translation of `error.<code>`.",
       "enum": [
@@ -2102,6 +2123,7 @@
         "needs_answer",
         "answer_not_offered",
         "file_needed",
+        "name_needed",
         "account_needed",
         "captcha_shown",
         "email_code_needed",
@@ -2134,11 +2156,16 @@
         "unknown_chat",
         "agent_unparseable",
         "too_many_calls",
+        "turn_stopped",
         "only_the_user",
         "autopilot_off",
         "no_sending",
         "read_only",
         "no_page",
+        "no_click",
+        "no_choose",
+        "no_type",
+        "no_upload",
         "element_expired"
       ],
       "title": "ErrorCode",
@@ -2720,6 +2747,7 @@
     "FormQuestion": {
       "properties": {
         "answer": {
+          "description": "With 1 option on each line when it takes several.",
           "type": [
             "string",
             "null"
@@ -5059,6 +5087,84 @@
       ],
       "title": "Notice"
     },
+    "Nudge": {
+      "description": "What Casey says, and what a press on it opens.",
+      "oneOf": [
+        {
+          "description": "An employer asks for an interview or a test, or makes an offer.",
+          "properties": {
+            "application_id": {
+              "type": "string"
+            },
+            "company": {
+              "type": "string"
+            },
+            "type": {
+              "const": "reply",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "application_id",
+            "company"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A new job fits the user's resume.",
+          "properties": {
+            "company": {
+              "type": "string"
+            },
+            "job_id": {
+              "type": "string"
+            },
+            "score": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": {
+              "type": "string"
+            },
+            "type": {
+              "const": "great_fit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "job_id",
+            "title",
+            "company",
+            "score"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "How many jobs are new since yesterday.",
+          "properties": {
+            "number": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "new_jobs",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "number"
+          ],
+          "type": "object"
+        }
+      ],
+      "title": "Nudge"
+    },
     "OpenExternal": {
       "additionalProperties": false,
       "description": "The input of `app.open_external`.",
@@ -6350,6 +6456,52 @@
       "title": "SearchPart",
       "type": "string"
     },
+    "SearchedBoard": {
+      "description": "A job board of many companies. A scan searches it for the user's titles and places, or reads its newest jobs.",
+      "properties": {
+        "countries": {
+          "description": "The countries it has jobs in, by their ISO 3166-1 alpha-2 codes. Empty when it has jobs in every country.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "in_list": {
+          "description": "How many of its jobs are in the user's list, whatever the filters.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "is_enabled": {
+          "description": "False once the user turned it off.",
+          "type": "boolean"
+        },
+        "last_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastRead"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the last finished scan did not include this board."
+        },
+        "source": {
+          "description": "The kind of job board, such as `naukri`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "countries",
+        "is_enabled",
+        "in_list",
+        "last_read"
+      ],
+      "title": "SearchedBoard",
+      "type": "object"
+    },
     "Sees": {
       "additionalProperties": false,
       "description": "The screen the user is on, and what is open on it.",
@@ -6703,8 +6855,21 @@
       "type": "string"
     },
     "Sources": {
-      "description": "The output of `sources.list`: the job boards the candidate follows, the oldest first.",
+      "description": "The output of `sources.list`: the job boards the candidate follows, the oldest first, and the boards of many companies.",
       "properties": {
+        "company_systems": {
+          "description": "How many kinds of company board a scan reads, such as Greenhouse and Lever.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "job_boards": {
+          "description": "The boards of many companies in the countries of the user's search, then those for every country. A scan reads\neach one that is on.",
+          "items": {
+            "$ref": "#/$defs/SearchedBoard"
+          },
+          "type": "array"
+        },
         "last_scan": {
           "anyOf": [
             {
@@ -6745,6 +6910,8 @@
       },
       "required": [
         "sources",
+        "job_boards",
+        "company_systems",
         "missing",
         "last_scan",
         "scan_every",
@@ -6816,7 +6983,7 @@
         },
         {
           "const": "stopped",
-          "description": "The turn ended before the tool did.",
+          "description": "The turn ended before the tool did, or the user stopped the work that the tool queued.",
           "type": "string"
         }
       ],
@@ -7138,6 +7305,26 @@
         "waits_for"
       ],
       "title": "TitlesCall",
+      "type": "object"
+    },
+    "TodaysNudge": {
+      "properties": {
+        "nudge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nudge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the user had 1 today, or when nothing came."
+        }
+      },
+      "required": [
+        "nudge"
+      ],
+      "title": "TodaysNudge",
       "type": "object"
     },
     "TriedForm": {
@@ -8855,6 +9042,22 @@
           ],
           "type": "object"
         },
+        "nudges.next": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/TodaysNudge"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "onboarding.complete": {
           "additionalProperties": false,
           "properties": {
@@ -9207,6 +9410,22 @@
           ],
           "type": "object"
         },
+        "sources.set_enabled": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Enabled"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "sources.unfollow": {
           "additionalProperties": false,
           "properties": {
@@ -9351,6 +9570,7 @@
         "mail.sign_in",
         "mail.signals",
         "mail.status",
+        "nudges.next",
         "onboarding.complete",
         "onboarding.state",
         "operations.cancel",
@@ -9373,6 +9593,7 @@
         "settings.update",
         "sources.follow",
         "sources.list",
+        "sources.set_enabled",
         "sources.unfollow",
         "titles.from_resume",
         "titles.suggest",

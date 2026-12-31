@@ -9,9 +9,10 @@ use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status};
 
 use super::ask::{self, Material};
+use super::contact::{Contact, mark_those_of_another};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
-use super::words::{Said, Want};
+use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
 use crate::documents;
@@ -79,14 +80,21 @@ impl Planned {
     /// city that the app means.
     fn needs_another(&self) -> bool {
         let is_place = matches!(self.fill, Some(Fill::Search(_, Want::Place(_))));
-        self.required && self.is_not_offered && (is_place || self.source == Source::Candidate)
+        let is_missed = self.is_not_offered && self.state == AnswerState::Failed;
+        is_missed && (self.source == Source::Candidate || self.required && is_place)
     }
 
-    /// Whether the page shows the answer. The words that the app typed to search a list are none, when no
-    /// option took them.
+    /// Whether the page shows the answer. The words that search a list are none, when no option took them. A
+    /// text box shows them before anybody picks an option.
     fn is_shown(&self, field: &Field) -> bool {
-        let is_search = matches!(self.fill, Some(Fill::Search(..)));
-        let is_left_over = is_search && self.state == AnswerState::Failed;
+        let is_left_over = match &self.fill {
+            Some(Fill::Search(_, Want::Picked(_))) => false,
+            Some(Fill::Search(typed, _)) => {
+                let is_typed = field.control == Control::Typeahead && field.value == *typed;
+                is_typed || self.state == AnswerState::Failed
+            }
+            _ => false,
+        };
         !is_left_over && self.fill.as_ref().is_some_and(|fill| holds(field, fill))
     }
 }
@@ -133,7 +141,9 @@ pub(super) struct Filler {
 
 fn said(fill: &Fill) -> String {
     match fill {
-        Fill::Text(text) | Fill::Search(text, _) => text.clone(),
+        Fill::Text(text) | Fill::Search(_, Want::Picked(text)) | Fill::Search(text, _) => {
+            text.clone()
+        }
         Fill::Pick(labels) => labels.join(", "),
         Fill::Tick(true) => "Yes".to_owned(),
         Fill::Tick(false) => "No".to_owned(),
@@ -196,11 +206,8 @@ fn holds(field: &Field, fill: &Fill) -> bool {
         }
         (_, Fill::Pick(labels)) => {
             let held: Vec<&str> = field.value.split('\n').collect();
-            let is_held = |label: &String| {
-                let is_part = |held: &&str| !held.is_empty() && label.contains(*held);
-                held.contains(&label.as_str()) || held.iter().any(is_part)
-            };
-            let is_planned = |held: &&str| labels.iter().any(|label| label.contains(*held));
+            let is_held = |label: &String| held.iter().any(|held| shows(held, label));
+            let is_planned = |held: &&str| labels.iter().any(|label| shows(held, label));
             labels.iter().all(is_held) && held.iter().all(is_planned)
         }
         (_, Fill::Search(_, want)) => {
@@ -246,6 +253,8 @@ impl Filler {
     pub fn turn(&mut self) {
         self.page += 1;
         self.filled_before += self.count(AnswerState::Filled);
+        let asked = self.plan.keys().filter_map(Contact::of_the_candidate);
+        self.me.asked_on_earlier_pages.extend(asked);
         self.plan.clear();
         self.wrong.clear();
         self.places.clear();
@@ -270,9 +279,9 @@ impl Filler {
     pub async fn fill_page(&mut self) -> Result<(), Stop> {
         for _ in 0..MOST_LOOKS {
             self.sheet.end_banner().await?;
-            let mut spots = self.sheet.fields().await?;
+            let mut spots = self.fields().await?;
             if self.add_entries(&spots).await? {
-                spots = self.sheet.fields().await?;
+                spots = self.fields().await?;
             }
             self.me.has_code_apart |= spots.iter().any(|spot| is_phone_code(&spot.field));
             for spot in &spots {
@@ -299,6 +308,13 @@ impl Filler {
         Err(Stop::new(Status::Failed, ErrorCode::FormStuck, detail))
     }
 
+    async fn fields(&self) -> Result<Vec<Spot>, BrowserError> {
+        let mut spots = self.sheet.fields().await?;
+        let page = spots.iter_mut().map(|spot| (&spot.key, &mut spot.field));
+        mark_those_of_another(page.collect(), &self.me.asked_on_earlier_pages);
+        Ok(spots)
+    }
+
     /// Presses "Add" until the page has room for every job and every degree of the resume.
     async fn add_entries(&self, spots: &[Spot]) -> Result<bool, Stop> {
         let mut has_added = false;
@@ -309,8 +325,7 @@ impl Filler {
             for _ in shown..self.me.heads(part).len() {
                 let buttons = self.sheet.buttons().await?.into_iter();
                 let mut adds = buttons.filter(|(_, one)| {
-                    let heading = Said::new(&format!("{} {}", one.section, one.text));
-                    one.adds() && Part::named(&heading) == Some(part)
+                    one.adds() && Part::named([&one.section, &one.text]) == Some(part)
                 });
                 let Some((node, _)) = adds.next() else {
                     break;
@@ -362,6 +377,10 @@ impl Filler {
                 Decision::NeedsFile => {
                     let label = spot.field.label;
                     return Err(Stop::new(Status::Blocked, ErrorCode::FileNeeded, label));
+                }
+                Decision::NeedsName => {
+                    let (status, label) = (Status::WaitingForUser, spot.field.label);
+                    return Err(Stop::new(status, ErrorCode::NameNeeded, label));
                 }
                 Decision::AskModel => asked.push(Asked {
                     head: self.me.head(&spot.key).cloned(),
@@ -653,7 +672,9 @@ impl Filler {
                     .pick(spot, typed, |offered| want.among(offered))
                     .await?;
                 return Ok(match picked {
-                    Picked::Option(label) => Put::Held(Fill::Pick(vec![label])),
+                    Picked::Option(label) => {
+                        Put::Held(Fill::Search(typed.clone(), Want::Picked(label)))
+                    }
                     Picked::NotOffered => Put::NotOffered,
                     Picked::Lost => Put::Lost,
                 });
@@ -670,7 +691,7 @@ impl Filler {
     async fn verify(&mut self) -> Result<(), Stop> {
         for tries in 1..=MOST_TRIES {
             let mut strays = Vec::new();
-            let spots = self.sheet.fields().await?;
+            let spots = self.fields().await?;
             let lost = self.lost_files().await?;
             if !lost.is_empty() {
                 return Err(self.not_filled(&lost).await?);
@@ -749,7 +770,7 @@ impl Filler {
     /// Keeps each answer that the candidate put in the form while they had it. On a page the app has
     /// not read yet, it cannot tell theirs from the form's own.
     pub async fn adopt(&mut self) -> Result<(), Stop> {
-        let spots = self.sheet.fields().await?;
+        let spots = self.fields().await?;
         if !spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
             self.turn();
         } else {

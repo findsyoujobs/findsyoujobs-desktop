@@ -77,7 +77,9 @@
       (text) => typeof text === "string" && TRAP.test(text),
     );
 
-  const isControl = (node) => !(node.localName === "input" && BUTTONS.has(node.type)) && !node.closest("[role=listbox]");
+  const holdsNative = (node) => node.matches("[role=radio], [role=checkbox]") && [...node.querySelectorAll("input[type=radio], input[type=checkbox]")].some(isSeen);
+
+  const isControl = (node) => !(node.localName === "input" && BUTTONS.has(node.type)) && !node.closest("[role=listbox]") && !holdsNative(node);
 
   const isDummy = (node) => node.getAttribute("aria-hidden") === "true" && node.tabIndex < 0;
 
@@ -224,10 +226,12 @@
     return "text";
   };
 
+  const isNoAnswer = (option) => option.value === "" || (option.index === 0 && /^\W*no answer\W*$/i.test(option.label));
+
   const isReactSelect = (input) => input.parentElement?.dataset.value !== undefined;
 
   const holds = (node, control, question) => {
-    if (control === "select") return node.value === "" ? "" : clean(node.selectedOptions[0]?.label);
+    if (control === "select") return [...node.selectedOptions].filter((option) => !isNoAnswer(option)).map((option) => clean(option.label)).join("\n");
     if (control === "file") {
       const names = [...node.files].map((file) => file.name);
       const chips = [...question.querySelectorAll("*")].filter((one) => one.childElementCount === 0 && /\.(pdf|docx?|txt)$/i.test(clean(one.textContent)));
@@ -244,7 +248,7 @@
   };
 
   const optionsOf = (node) =>
-    [...node.options].filter((option) => option.value !== "" && !option.disabled).map((option) => ({ label: clean(option.label), on: option.selected }));
+    [...node.options].filter((option) => !isNoAnswer(option) && !option.disabled).map((option) => ({ label: clean(option.label), on: option.selected }));
 
   const isOn = (node) => node.checked ?? node.getAttribute("aria-checked") === "true";
 
@@ -282,7 +286,8 @@
     const name = box && (box.querySelectorAll(CONTROL).length > 1 || node.getAttribute("role") === "spinbutton") && (byId(box, "aria-labelledby")[0] ?? box.querySelector(":scope > legend"));
     const around = name ? readable(words(name)) : "";
     const label = nameOf(text);
-    const required = !OPTIONAL.test(text) && (isMarked(group, text, from) || isMarked([], around, []));
+    const hidden = [...question.querySelectorAll("input")].filter(isDummy);
+    const required = !OPTIONAL.test(text) && (isMarked([...group, ...hidden], text, from) || isMarked([], around, []));
     const aboveOf = (one, at) => {
       if (control !== "checkboxes" || (at > 0 && one.name && one.name === group[at - 1].name)) return null;
       const asked = at > 0 ? readable(between(question, group[at - 1], one)) : questionText(group).text;
@@ -305,6 +310,7 @@
       on: !isGroup && control === "checkbox" && isOn(node),
       limit: node.maxLength > 0 ? node.maxLength : null,
       format: clean(node.placeholder) || (node.matches(JAZZHR_DATE) ? "YYYY-MM-DD" : ""),
+      signs: /signature/i.test(node.name),
       trap: isTrap(node, text),
       error: errorOf(group, question, label),
       refusal: refusalOf(group),

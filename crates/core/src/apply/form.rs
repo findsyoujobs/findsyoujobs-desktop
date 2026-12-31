@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
-use super::rules::shown;
+use super::rules::{dates_the_line_before, shown};
 use super::words::{Said, Want};
 use crate::browser::{
     BrowserError, Key, MousePath, Node, Page, PageError, Pressed, Tab, TypingPlan,
@@ -91,6 +91,8 @@ pub(super) struct Field {
     pub limit: Option<usize>,
     /// What the empty field shows, such as "MM/DD/YYYY".
     pub format: String,
+    /// The page's own name for it has the word "signature".
+    pub signs: bool,
     /// It is there to catch a robot.
     pub trap: bool,
     pub error: Option<FormError>,
@@ -102,6 +104,32 @@ pub(super) struct Field {
     /// How many fields before it on the page ask the same words.
     #[serde(default)]
     pub twins: u32,
+    #[serde(default)]
+    pub dates_signature: bool,
+    #[serde(default)]
+    pub is_of_another: bool,
+}
+
+pub(super) fn keyed<'a>(
+    field: &mut Field,
+    before: impl Iterator<Item = (&'a FieldKey, &'a Field)> + Clone,
+) -> FieldKey {
+    let said = Said::new(&field.label);
+    let asks = |(_, one): &(&FieldKey, &Field)| Said::new(&one.label) == said;
+    field.twins = before.clone().filter(asks).map(|_| 1).sum();
+    let mut key = FieldKey {
+        section: field.section.clone(),
+        within: field.within.clone(),
+        label: field.label.clone(),
+        nth: 0,
+    };
+    let is_twin = |(one, _): &(&FieldKey, &Field)| {
+        (&one.section, &one.within, &one.label) == (&key.section, &key.within, &key.label)
+    };
+    key.nth = before.clone().filter(is_twin).count();
+    let last = before.last();
+    field.dates_signature = last.is_some_and(|(key, one)| dates_the_line_before(field, key, one));
+    key
 }
 
 impl Field {
@@ -434,20 +462,8 @@ impl Sheet {
         for (first, set, choices) in sets {
             let mut choices = choices.into_iter();
             for mut field in questions(set) {
-                let said = Said::new(&field.label);
-                let asks = |spot: &&Spot| Said::new(&spot.field.label) == said;
-                field.twins = spots.iter().filter(asks).map(|_| 1).sum();
-                let mut key = FieldKey {
-                    section: field.section.clone(),
-                    within: field.within.clone(),
-                    label: field.label.clone(),
-                    nth: 0,
-                };
-                let is_twin = |spot: &&Spot| {
-                    (&spot.key.section, &spot.key.within, &spot.key.label)
-                        == (&key.section, &key.within, &key.label)
-                };
-                key.nth = spots.iter().filter(is_twin).count();
+                let before = spots.iter().map(|spot| (&spot.key, &spot.field));
+                let key = keyed(&mut field, before);
                 let choices: Vec<Node> = choices.by_ref().take(field.choices.len()).collect();
                 spots.push(Spot {
                     node: choices.first().unwrap_or(&first).clone(),
@@ -827,19 +843,18 @@ mod banner_tests {
     use crate::clock::Clock;
     use crate::secrets::Secrets;
 
-    /// Qube Cinema's real form with its cookie banner, which takes 0.2 s to fade out after the press.
-    const FORM: &str = include_str!("../../../../fixtures/apply/jazzhr-cookie-banner.html");
-
-    /// What ending the banner of Qube Cinema's form gives, and the banner's buttons before and after.
-    async fn ended(
+    /// A real form in the app's own browser, and the folder that browser keeps its data in. `scripts`
+    /// says which scripts of the page may run.
+    async fn opened(
+        form: &'static str,
         scripts: &'static str,
-    ) -> Result<(Result<(), ErrorCode>, [Vec<String>; 2]), Box<dyn Error>> {
+    ) -> Result<(TempDir, Sheet), Box<dyn Error>> {
         let (folder, employer) = (TempDir::new()?, FakeLlm::start().await?);
         let page = [
             ("Content-Type", "text/html; charset=utf-8"),
             ("Content-Security-Policy", scripts),
         ];
-        employer.otherwise(move |_| Reply::new(200, &page).chunk(FORM));
+        employer.otherwise(move |_| Reply::new(200, &page).chunk(form));
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
             secrets: Secrets::in_memory()?,
@@ -847,6 +862,16 @@ mod banner_tests {
         };
         let sheet = Sheet::new(ctx.clone(), ctx.browser.open(Jar::Profile).await?);
         sheet.load(employer.url()).await?;
+        Ok((folder, sheet))
+    }
+
+    /// What ending the banner of Qube Cinema's form gives, and the banner's buttons before and after.
+    /// The banner takes 0.2 s to fade out after the press.
+    async fn ended(
+        scripts: &'static str,
+    ) -> Result<(Result<(), ErrorCode>, [Vec<String>; 2]), Box<dyn Error>> {
+        let form = include_str!("../../../../fixtures/apply/jazzhr-cookie-banner.html");
+        let (_folder, sheet) = opened(form, scripts).await?;
         let shown = async || -> Result<Vec<String>, BrowserError> {
             let buttons = sheet.buttons().await?.into_iter();
             let ends = buttons.filter(|(_, one)| one.ends_banner().is_some());
@@ -856,7 +881,7 @@ mod banner_tests {
         let ended = sheet.end_banner().await;
         let ended = ended.map_err(|error| error.code());
         let after = shown().await?;
-        ctx.browser.close().await;
+        sheet.ctx.browser.close().await;
         Ok((ended, [before, after]))
     }
 
@@ -869,11 +894,89 @@ mod banner_tests {
         Ok(())
     }
 
+    /// The middle of the short label "Yes" is a gap between its box and its word that takes no press.
+    #[tokio::test]
+    async fn a_box_is_ticked_when_the_middle_of_its_label_takes_no_press()
+    -> Result<(), Box<dyn Error>> {
+        let form = include_str!("../../../../fixtures/apply/forminator-yes-no-boxes.html");
+        let (_folder, sheet) = opened(form, "script-src 'none'").await?;
+        let seasonal = async || -> Result<Spot, Box<dyn Error>> {
+            let label = "Are you comfortable with Seasonal Employment?";
+            let mut spots = sheet.seen_fields().await?.into_iter();
+            Ok(spots.find(|spot| spot.field.label == label).ok_or(label)?)
+        };
+        sheet
+            .set_checked(&seasonal().await?.choices[0], true)
+            .await?;
+        let ticked = seasonal().await?.field.choices;
+        let ticked: Vec<(&str, bool)> = ticked.iter().map(|one| (&*one.label, one.on)).collect();
+        assert_eq!(ticked, [("Yes", true), ("No", false)]);
+        sheet.ctx.browser.close().await;
+        Ok(())
+    }
+
+    /// The page chooses the first option of both lists on load.
+    #[tokio::test]
+    async fn no_answer_is_no_option_and_decline_to_answer_is_1() -> Result<(), Box<dyn Error>> {
+        let form = include_str!("../../../../fixtures/apply/jazzhr-several-options.html");
+        let (_folder, sheet) = opened(form, "script-src 'unsafe-inline'").await?;
+        let fields = sheet.fields().await?;
+        for (label, value, first) in [
+            (
+                "What's your citizenship / employment eligibility?",
+                "",
+                "I am a U.S. Citizen/Permanent Resident",
+            ),
+            ("Gender", "Decline to answer", "Decline to answer"),
+        ] {
+            let field = fields.iter().find(|spot| spot.field.label == label);
+            let field = &field.ok_or(label)?.field;
+            assert_eq!(
+                (field.value.as_str(), field.choices[0].label.as_str()),
+                (value, first)
+            );
+        }
+        sheet.ctx.browser.close().await;
+        Ok(())
+    }
+
     #[tokio::test]
     async fn a_cookie_banner_that_stays_is_a_failure_with_a_code() -> Result<(), Box<dyn Error>> {
         let (ended, [before, after]) = ended("script-src 'none'").await?;
         assert_eq!(before, after);
         assert_eq!(ended, Err(ErrorCode::BannerStays));
+        Ok(())
+    }
+
+    /// Lever shows the last 2 fields once the candidate chose a disability status. The recording has no
+    /// script, so this one shows them. JazzHR shows all 3 from the start.
+    #[tokio::test]
+    async fn r11_30_the_reader_finds_the_signature_on_2_disability_forms()
+    -> Result<(), Box<dyn Error>> {
+        let lever = concat!(
+            include_str!("../../../../fixtures/apply/lever-open-list.html"),
+            r#"<script>document.getElementById("disabilitySignatureSection").style.display = "block"</script>"#
+        );
+        let jazzhr = include_str!("../../../../fixtures/apply/jazzhr-disability-form.html");
+        for (form, heading) in [
+            (lever, "How do you know if you have a disability?"),
+            (jazzhr, ""),
+        ] {
+            let (_folder, sheet) = opened(form, "script-src 'unsafe-inline'").await?;
+            let fields = sheet.fields().await?.into_iter().map(|spot| spot.field);
+            let read: Vec<_> = fields
+                .filter(|one| ["Name", "Date"].contains(&one.label.as_str()))
+                .map(|one| (one.section, one.label, one.signs, one.dates_signature))
+                .collect();
+            let read_as =
+                |label: &str, signs, dates| (heading.to_owned(), label.to_owned(), signs, dates);
+            let [name, date] = &read[..] else {
+                return Err(format!("{read:?}").into());
+            };
+            assert_eq!(name, &read_as("Name", true, false));
+            assert_eq!(date, &read_as("Date", !heading.is_empty(), true));
+            sheet.ctx.browser.close().await;
+        }
         Ok(())
     }
 
@@ -899,12 +1002,15 @@ mod banner_tests {
             on: false,
             limit: None,
             format: String::new(),
+            signs: false,
             trap: false,
             error: None,
             refusal: None,
             about: String::new(),
             choices: choices.collect(),
             twins: 0,
+            dates_signature: false,
+            is_of_another: false,
         }
     }
 
@@ -947,6 +1053,44 @@ mod banner_tests {
             asked(&helped),
             [("Please answer".to_owned(), true, languages)]
         );
+    }
+
+    /// No recorded form has 2 questions in 1 set of boxes. So this moves the parts of Digital Green's
+    /// second question under its first, and the reader must still find both.
+    #[tokio::test]
+    async fn the_reader_finds_the_words_between_2_pairs_of_boxes() -> Result<(), Box<dyn Error>> {
+        const MOVE: &str = r#"() => {
+            const partsOf = (id) => document.getElementById(`resumator-questionnaire-q${id}-label`).parentElement;
+            const first = partsOf(2851574);
+            first.append(...partsOf(2851578).childNodes);
+            return [[first, first.querySelectorAll("input[type=checkbox]").length]];
+        }"#;
+        let form = include_str!("../../../../fixtures/apply/jazzhr-yes-no-boxes.html");
+        let (_folder, sheet) = opened(form, "script-src 'none'").await?;
+        let pairs = async || -> Result<Vec<(String, bool, bool, String)>, BrowserError> {
+            let fields = sheet
+                .seen_fields()
+                .await?
+                .into_iter()
+                .map(|spot| spot.field);
+            let fields = fields.filter(|one| one.choices.len() > 1);
+            let told = |one: Field| {
+                let options = shown(&one.choices).join(", ");
+                (one.label, one.required, one.multiple, options)
+            };
+            Ok(fields.map(told).collect())
+        };
+        let labels = [
+            "Do you have at least a basic understanding of embeddings, similarity search, or how LLMs retrieve relevant information?",
+            "Are you willing to come for an in person interview ?",
+        ];
+        let both = labels.map(|label| (label.to_owned(), true, false, "Yes, No".to_owned()));
+        assert_eq!(pairs().await?, both);
+        let moved = sheet.act(async |page| page.survey::<usize>(MOVE).await);
+        assert_eq!(moved.await?[0].1, 4);
+        assert_eq!(pairs().await?, both);
+        sheet.ctx.browser.close().await;
+        Ok(())
     }
 
     #[test]

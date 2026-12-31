@@ -13,7 +13,7 @@ use findsyoujobs_sources::job_boards::{Card, JobBoard, Opens, serves};
 use findsyoujobs_sources::posting::Posting;
 use findsyoujobs_sources::text::plain;
 use findsyoujobs_store::DueAt;
-use findsyoujobs_store::sources::{Source, pause_over};
+use findsyoujobs_store::sources::pause_over;
 use serde_json::json;
 
 use crate::apply::mouse;
@@ -29,8 +29,10 @@ const PAGES_A_SEARCH: usize = 4;
 
 /// How many jobs a page of results says there are, once it shows those it has. A heading such as "1 - 20 of 451" names
 /// its own ones first, and one with no number says there are none. A page that loads more results as it scrolls can hide
-/// them all for a moment.
+/// them all for a moment. On a board with no such heading the app counts the results that the page shows, and the box
+/// of `none` means 0.
 const TOTAL: &str = "(verbs, row) => {
+    if (row.none) return verbs.find(row.none).length ? 0 : verbs.find(row.card).filter(verbs.drawn).length || null;
     const [heading] = verbs.find(row.total);
     if (!heading) return null;
     const [, total] = heading.innerText.match(/(?:\\d+ - \\d+ of )?(\\d[\\d.,]*)/) ?? ['', '0'];
@@ -40,7 +42,7 @@ const TOTAL: &str = "(verbs, row) => {
 /// Each result that the page shows, by its link without the query, which only names the search, or by the address of its
 /// id. An advert of another site has neither, so the listing names it as a job that the app can't read.
 const CARDS: &str = "(verbs, row) => {
-    const text = (node) => node?.innerText.trim() ?? '';
+    const text = (node) => node?.innerText.trim().replace(/\\s+/g, ' ') ?? '';
     return verbs.find(row.card).map((card) => {
         const link = card.querySelector(row.link);
         const posted = row.posted && card.querySelector(row.posted);
@@ -70,15 +72,10 @@ const IN_REACH: &str = "async (verbs, node, dismiss) => {
     return true;
 }";
 
-/// The job boards in Chrome that can have a job for this search, as rows of a scan.
-pub(crate) fn serving(ctx: &Ctx, search: &Search) -> impl Iterator<Item = Source> {
+/// The job boards in Chrome that can have a job for this search.
+pub(crate) fn serving(ctx: &Ctx, search: &Search) -> impl Iterator<Item = &'static JobBoard> {
     let boards = ctx.job_boards.iter();
-    let serving = boards.filter(|board| !search.places_on(board).is_empty());
-    serving.map(|board| Source {
-        url: board.url.clone(),
-        source: board.name.clone(),
-        company: None,
-    })
+    boards.filter(|board| !search.places_on(board).is_empty())
 }
 
 /// The names of the job boards with jobs in this country that the app can't read there yet.

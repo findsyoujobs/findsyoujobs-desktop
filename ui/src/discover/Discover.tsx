@@ -2,7 +2,6 @@ import { type KeyboardEvent, type ReactNode, type UIEvent, useState, useSyncExte
 import { CoreError } from "../api/client";
 import type { JobRow, JobSort, JobTab, LastScan, MissingBoards } from "../api/types";
 import { Casey } from "../Casey";
-import { countryName } from "../countries";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { ModelsStore } from "../settings/models";
@@ -18,7 +17,7 @@ import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
 import { ScoringBar } from "./ScoringBar";
 import { Unread } from "./Unread";
-import { ago, boardName, count, moment, nextScan, parts, payEnds, place, unclearWords } from "./words";
+import { ago, boardName, count, moment, nextScan, parts, payEnds, place, unclearWords, unreadBoards } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed", "left_out"];
 const nearTheEnd = 800;
@@ -105,8 +104,28 @@ function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans 
   );
 }
 
+function Missing({ shell: { t, settings }, missing }: Pick<Props, "shell"> & { missing: readonly MissingBoards[] }) {
+  const rows = unreadBoards(settings.language, missing);
+  const [first, ...others] = rows;
+  if (first === undefined) return null;
+  if (others.length === 0) return <p className="text-12.5 leading-1.3 text-ink3">{t("discover.missing", first)}</p>;
+  return (
+    <div className="text-12.5 leading-1.3 text-ink3">
+      <p id="missing-boards">{t("discover.missing_title")}</p>
+      <ul aria-labelledby="missing-boards" className="mt-0.5 flex flex-col gap-0.5">
+        {rows.map(({ country, boards }) => (
+          <li key={country}>
+            <span className="font-semibold">{t("discover.missing_country", { country })}</span> {boards}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** What the last scan could not read, what it did not look for, and the titles it found no job for. */
-function ScanNotes({ shell: { t, settings }, store, lastScan, missing, openUnread }: Omit<Props, "state"> & { lastScan: LastScan; missing: readonly MissingBoards[]; openUnread: () => void }) {
+function ScanNotes({ shell, store, lastScan, missing, openUnread }: Omit<Props, "state"> & { lastScan: LastScan; missing: readonly MissingBoards[]; openUnread: () => void }) {
+  const { t, settings } = shell;
   const number = (value: number): string => count(settings.language, value);
   const { unread, is_search_old, empty_titles } = lastScan;
   return (
@@ -120,11 +139,7 @@ function ScanNotes({ shell: { t, settings }, store, lastScan, missing, openUnrea
           </span>
         </button>
       )}
-      {missing.map(({ country, boards }) => (
-        <p key={country} className="text-12.5 text-ink3">
-          {t("discover.missing", { country: countryName(settings.language, country), boards: new Intl.ListFormat(settings.language).format(boards.map(boardName)) })}
-        </p>
-      ))}
+      <Missing shell={shell} missing={missing} />
       {is_search_old && (
         <div role="status" className={box}>
           <p className="min-w-0 flex-1 text-13 font-semibold">{t("discover.search_old")}</p>
@@ -445,7 +460,7 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
   );
 }
 
-function Pane({ shell, store, models, state: { jobs, view, detail, failed, started }, set, applications, track }: Props & Tracking & { models: ModelsStore; set: (setting: Setting) => void }): ReactNode {
+function Pane({ shell, store, models, state: { jobs, view, detail, failed, started }, set, applications, track, ask }: Props & Tracking & { models: ModelsStore; set: (setting: Setting) => void }): ReactNode {
   const { t } = shell;
   switch (detail?.phase) {
     case undefined:
@@ -455,13 +470,13 @@ function Pane({ shell, store, models, state: { jobs, view, detail, failed, start
     case "unopened":
       return <Failure t={t} title={t("discover.job_unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.select(detail.id)} />;
     case "shown":
-      return <JobDetail shell={shell} store={store} models={models} job={detail.job} moved={leaves(detail.job, view.tab)} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} />;
+      return <JobDetail shell={shell} store={store} models={models} job={detail.job} moved={leaves(detail.job, view.tab)} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} ask={ask} />;
   }
 }
 
 type Screen = { shell: Ready; store: DiscoverStore; models: ModelsStore; usage: UsageStore; wide: boolean; set: (setting: Setting) => void } & Tracking;
 
-export function Discover({ shell, store, models, usage, wide, set, applications, track }: Screen) {
+export function Discover({ shell, store, models, usage, wide, set, applications, track, ask }: Screen) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   const [open, setOpen] = useState<Open>();
   const { t } = shell;
@@ -486,7 +501,7 @@ export function Discover({ shell, store, models, usage, wide, set, applications,
         )}
       </div>
       <div key={detail?.id} className="scroll-pane min-h-0 ps-8 pe-[22px] pt-6 pb-12">
-        <Pane shell={shell} store={store} models={models} state={state} set={set} applications={applications} track={track} />
+        <Pane shell={shell} store={store} models={models} state={state} set={set} applications={applications} track={track} ask={ask} />
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}
       {jobs.phase === "shown" && open === "companies" && <Companies shell={shell} store={store} sources={jobs.sources} close={close} />}

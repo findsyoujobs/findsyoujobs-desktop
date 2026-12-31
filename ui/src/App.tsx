@@ -1,7 +1,11 @@
 import { useState, useSyncExternalStore } from "react";
+import type { Nudge } from "./api/types";
 import type { ApplicantStore } from "./applicant/store";
 import { Applications } from "./applications/Applications";
 import type { ApplicationsStore } from "./applications/tracker";
+import { CaseyWindow } from "./casey/CaseyWindow";
+import type { ChatsStore } from "./casey/chats";
+import { viewOf } from "./casey/view";
 import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
@@ -43,10 +47,10 @@ type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications
 
 type Place = Exclude<Screen, "settings"> | Section | "live";
 
-function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, wide, place, open, track }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
+function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, ask, wide, place, open, track }: Stores & { shell: Ready; ask: (job: string) => void; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} models={models} usage={usage} wide={wide} set={open} applications={applications} track={track} />;
+      return <Discover shell={shell} store={discover} models={models} usage={usage} wide={wide} set={open} applications={applications} track={track} ask={ask} />;
     case "applications":
       return <Applications shell={shell} store={applications} models={models} go={open} />;
     case "live":
@@ -58,6 +62,7 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
     case "general":
     case "models":
     case "wanted":
+    case "applying":
     case "applicant":
     case "mailbox":
     case "about":
@@ -65,12 +70,16 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
   }
 }
 
-function Screens({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
+function Screens({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, chats, wide }: Stores & { shell: Ready; chats: ChatsStore; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
-  const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
-  const { list } = useSyncExternalStore(applications.subscribe, applications.read);
+  const found = useSyncExternalStore(discover.subscribe, discover.read);
+  const tracked = useSyncExternalStore(applications.subscribe, applications.read);
+  const { jobs } = found;
+  const { list } = tracked;
   const { usage: spend, holds, paidExtra } = useSyncExternalStore(usage.subscribe, usage.read);
   const summary = spend.phase === "shown" ? spend.summary : undefined;
+  const behind = place === "live" ? "applications" : place;
+  const screen = behind === "discover" || behind === "applications" || behind === "resume" || behind === "usage" ? behind : "settings";
 
   function go(screen: Screen): void {
     if (screen === "discover") discover.refresh();
@@ -96,12 +105,19 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
     open("applications");
   }
 
+  function follow(nudge: Nudge): void {
+    go(nudge.type === "reply" ? "applications" : "discover");
+    if (nudge.type === "reply") applications.open(nudge.application_id);
+    if (nudge.type === "great_fit") discover.select(nudge.job_id);
+    if (nudge.type === "new_jobs") discover.look({ tab: "new" });
+  }
+
   return (
     <div ref={sendReady} className={columns(wide)}>
       <Sidebar
         shell={shell}
         wide={wide}
-        open={place === "discover" || place === "applications" || place === "resume" || place === "usage" || place === "live" ? place : "settings"}
+        open={place === "live" ? place : screen}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         cards={list.phase === "listed" ? list.cards : []}
         spent={summary?.last_7_days_usd}
@@ -110,8 +126,9 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
         <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
-        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} track={track} />
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} ask={chats.about} wide={wide} place={place} open={open} track={track} />
       </div>
+      <CaseyWindow shell={shell} store={chats} models={models} view={viewOf(shell.t, screen, found, tracked)} wide={wide} open={open} follow={follow} />
     </div>
   );
 }
@@ -124,7 +141,7 @@ function Broken({ shell: { t }, error, retry }: { shell: Pick<Ready, "t">; error
   );
 }
 
-export function App({ store, onboarding, chrome, ...stores }: Stores & { store: ShellStore; onboarding: OnboardingStore; chrome: ChromeStore }) {
+export function App({ store, onboarding, chrome, chats, ...stores }: Stores & { store: ShellStore; onboarding: OnboardingStore; chrome: ChromeStore; chats: ChatsStore }) {
   const shell = useSyncExternalStore(store.subscribe, store.read);
   const start = useSyncExternalStore(onboarding.subscribe, onboarding.read);
   const wide = useWide();
@@ -138,6 +155,6 @@ export function App({ store, onboarding, chrome, ...stores }: Stores & { store: 
     case "going":
       return <Onboarding shell={shell} onboarding={onboarding} chrome={chrome} going={start} {...stores} />;
     case "finished":
-      return <Screens shell={shell} {...stores} wide={wide} />;
+      return <Screens shell={shell} {...stores} chats={chats} wide={wide} />;
   }
 }
