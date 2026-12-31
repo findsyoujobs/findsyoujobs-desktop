@@ -254,7 +254,7 @@ Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `O
 
 The title reads "Set up your job search." with "3 of 8 ready." after it in `ink3`, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
 
-The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. At steps 1 to 5 the card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. At step 6 the card is as tall as the canvas draws it, and the page below the header scrolls. The page stays at its end, so a message above a button moves the rows up and leaves the button in sight. The buttons that connect a mailbox stand inside the step's body, and on 2026-12-30 a body that scrolled cut them in a window of 1280 by 800 (Decision taken by the agent). The reason for a failed save shows above the button, outside the part of the card that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
+The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. At steps 1 to 5 the card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. At steps 6 and 7 the card is as tall as the canvas draws it, and the page below the header scrolls. The page stays at its end, so a message above a button moves the rows up and leaves the button in sight. The buttons that connect a mailbox stand inside the step's body, and on 2026-12-30 a body that scrolled cut them in a window of 1280 by 800 (Decision taken by the agent). The reason for a failed save shows above the button, outside the part of the card that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
 
 - "Change" and "Set up" open a finished step in the card. The card then goes back to the step the candidate was on. That step's row keeps its number in an `acc` ring, with the line "You are here". The button of steps 1 and 3 reads "Save". Step 2 keeps "Continue", because the form of each provider has its own "Save".
 - "Cancel" beside the button goes back too. On step 1 it brings back the language and the country from before. On step 2 it closes an open form, and a provider the candidate saved stays connected. Step 3 has no "Cancel" while a new file or an edit waits, because "Keep the old one", or the editor's own "Cancel", drops it.
@@ -269,7 +269,7 @@ The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, a
 | 3 | "Your resume" | "PDF, Word, Pages or text, or build one here" | "Asha_Raman_Resume.pdf · 2 pages" |
 | 4 | "What you want" | "Titles, places, pay and job types" | "4 titles · 4 places · all job types" |
 | 5 | "Google Chrome" | none | "Found on this Mac · version 143" |
-| 6 | "Job-search mailbox", optional | "Sign-in codes, receipts and replies" | "asha.raman.jobs@gmail.com · Gmail" |
+| 6 | "Job-search mailbox", optional | "Sign-in codes, receipts and replies" | "asha.raman.jobs@gmail.com · Gmail", or "Skipped · you type sign-in codes yourself" |
 | 7 | "LinkedIn", optional | "Referral asks" | "Connected", or "Skipped · no referral asks" |
 | 8 | "Autopilot and schedule" | "Auto-apply, scans and the minimum score" | "Auto-apply on · every 4 hours · 75 or more" |
 
@@ -388,7 +388,7 @@ The buttons on every page are "Back" and "Next".
 - The page in the browser says "Your mailbox is connected", or "The mailbox did not connect" with the reason, and "You can close this tab and go back to Finds you jobs."
 - If the resume's address is not at Gmail, the last line says "that mailbox" and not "that Gmail".
 - "Sign in with Microsoft" answers that this version cannot sign in there yet ([step 10 section 5.7][s10-built]).
-- Step 6 is the last step today, so the title counts 6 steps. The done line and the skipped line of row 6 need a step after it.
+- Once the card is past step 6, its row names the mailbox. If the app could not read that mailbox, the row says why.
 
 **Step 7, "LinkedIn".** The cards "What the app does with it" and "What it never does" sit side by side.
 
@@ -399,6 +399,13 @@ The buttons on every page are "Back" and "Next".
 | "Waits up to 2 days for a reply before it applies, then applies anyway." | "Sends your LinkedIn sign-in anywhere. It stays on this computer." |
 
 The build shows `RefOff`'s second line in place of "Sends each a connection invite…" ([section 6][s-notdrawn]). A switch reads "Also find jobs people post on LinkedIn", with "They show in Discover like any other job." A shield line reads "**The risk to your account.** LinkedIn's rules don't allow tools like this. The app keeps a slow, human pace and stops on any warning, but LinkedIn could still limit your account. Turn referrals off any time in Settings." The buttons are "Connect LinkedIn" and "Skip this step", with "Skip, and applications go out without a referral ask."
+
+- The build shows no switch yet, because the app reads no posts ([R12.24][R12.24]).
+- "Connect LinkedIn" opens the sign-in sheet of Referrals over the setup ([step 12's list of differences][s12-differs]). The site's own page stands in it.
+- Once an account is connected, the step shows its row of Settings, Referrals, with "Check now" and "Disconnect", over "Continue". It waits for "Continue", so the candidate sees that the sign-in worked.
+- If the sign-in page does not open, the reason shows above the buttons.
+- Step 7 is the last step today, so the title counts 7 steps. The done line and the skipped line of row 7 need a step after it.
+- An app built without the module for LinkedIn has no step 7, and its title counts 6 steps ([R12.1][R12.1]).
 
 **Step 8, "Autopilot and schedule".** Radio cards, each with its line.
 
@@ -1566,6 +1573,8 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
 [R11.45]: 11-applier.md#r11-45
+[R12.1]: 12-linkedin-plugin.md#r12-1
+[s12-differs]: 12-linkedin-plugin.md#56-the-ui
 [R12.5]: 12-linkedin-plugin.md#r12-5
 [R12.13]: 12-linkedin-plugin.md#r12-13
 [R12.17]: 12-linkedin-plugin.md#r12-17

@@ -184,6 +184,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 |---|---|---|
 | Referrals, a job whose employer can be 2 companies | A card in place of "Find 10 more people": "Which company is Kelpie Pay on LinkedIn?", 1 button per company with its trade and city, and "None of these" | [R12.13][R12.13]. No board draws it. It has the look of the card for a mailed code |
 | The sign-in sheet | The site's own page inside a dialog, with the candidate's hands on it | The candidate signs in inside the app. The board opens a second window |
+| Onboarding's step 7 | The 2 lists and the risk line of the Referrals screen, and the same sign-in sheet. No switch for posts | The app reads no posts yet ([R12.24][R12.24]) |
 | "Years there" | "Not known" | The search card does not say it, and the app opens no profile for it |
 | "2 hours ago" | The time, such as "10:09 AM" | A time stays true while the screen stands open |
 | "Resets Jan 1" for invite notes | The day the next note is free | The limit counts the last 31 days, not a calendar month |
@@ -213,6 +214,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | Labels on 4 recorded replies with the fake engine: 2 yeses give 2 History rows, each with its quote; a "send me the link" is other; a reply the engine fails on is other with its quote | Rust integration | [R12.23][R12.23] |
 | The router: each rule's fixture; an unknown page reaches the model fallback (fake engine) and shows its label | Rust integration | [R12.20][R12.20] |
 | A job keeps 1 referrer, and refuses a contact that is neither an email address nor a phone number. Without the tick a recorded form gets "No", and with it the name. A yes answers for its own job and for no other | Rust integration, on a recorded form | [R12.26][R12.26], [R11.38][R11.38] |
+| The setup's step for the site: what the app does there, the risk, a sign-in, a skip, and an account that did not load. An app built without the module ends its setup at the mailbox, and 2 presses of the last step start 1 scan | UI, vitest, and Rust integration | [R12.3][R12.3], [R4.29][R4.29] |
 | The Referrals section of Settings with each state; the Referrals screen with each outcome of an ask; the banner. English, Arabic, axe | UI, vitest | [`ui.md`][ui] |
 | Live, on the maintainer's logged-in account, per old app D99: find people at 1 company; 1 DM over 500 characters and 1 invite to the maintainer's test profile; a forced kill mid-DM settles by reading; a logged-out job search page | live, the maintainer | [design section 19][brief] done bar |
 
@@ -297,3 +299,5 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [ui-47]: ui.md#47-referrals
 [ui-411]: ui.md#411-settings
 [R12.26]: 12-linkedin-plugin.md#r12-26
+[R12.24]: 12-linkedin-plugin.md#r12-24
+[R4.29]: 04-onboarding.md#r4-29
