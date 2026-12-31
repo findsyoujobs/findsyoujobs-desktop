@@ -17,6 +17,7 @@ const sameInEnglish = {
   "about.licence": ["fr"],
   "about.licence_name": codes,
   "discover.filters": ["nl"],
+  "discover.missing_country": codes.filter((code) => code !== "fr"),
   "discover.referrer.name": ["de"],
   "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],
@@ -38,6 +39,7 @@ const sameInEnglish = {
   "referrals.settings.limit_in.week": ["nl"],
   "settings.general": ["es"],
   "settings.mailbox": ["nl"],
+  "wanted.boards.sources": ["fr"],
 };
 
 function words(code) {

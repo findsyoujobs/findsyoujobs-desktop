@@ -71,7 +71,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
     let properties = &contract["properties"];
     assert_eq!(
         target(&contract, &properties["error_code"]).map(|codes| &codes["enum"]),
-        Some(&json!([
+        Some(&Value::from(vec![
             "unknown_action",
             "invalid_input",
             "invalid_output",
@@ -167,6 +167,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "needs_answer",
             "answer_not_offered",
             "file_needed",
+            "name_needed",
             "account_needed",
             "captcha_shown",
             "email_code_needed",

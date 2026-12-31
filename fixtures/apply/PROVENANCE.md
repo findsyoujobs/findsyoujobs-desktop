@@ -71,6 +71,20 @@ The test adds 1 script to this recording, and that script is ours. It does what 
 |---|---|---|---|
 | `lever-pronouns.html` | 11:02:13 | It drew 11 boxes for pronouns. The first 10 have the name `pronouns`, and "Custom" has no name. The app's reader crashed on "Custom" | `d4f26fc254cfa172b51cfb6c8bc5fb7b8287c9f50781092a895a7db475dceedb` |
 
+`workable-drawn-radios.html` is [SupportYourApp's posting 6E21B9ACD9](https://apply.workable.com/supportyourapp/j/6E21B9ACD9/) on Workable, "(English C1) L1 Phone Technical Support Specialist, Home & Audio (remote)", recorded on 2026-12-31. The app had opened the form and typed nothing.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `workable-drawn-radios.html` | 11:24:50 | It drew each choice as an element with the role `radio`, around a radio of the browser that it hides from screen readers. The app read each of the 12 questions twice. In 6 of them, 1 of the 2 readings had options with no words | `8654bfde2863281d5efcb167d2a6ae293b7acb2d030aa653ab29d09b72502f39` |
+
+`workable-hidden-required.html` is [ALL.SPACE's posting 212445E14D](https://apply.workable.com/allspace/j/212445E14D/) on Workable, "Embedded Software Engineer", recorded on 2026-12-31. The app had opened the form and typed nothing.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `workable-hidden-required.html` | 11:31:52 | It drew 2 menus. The form requires "Do you hold a dual citizenship?" and does not require "Have you ever held other citizenships in the past?". Only the hidden input beside the first menu has the `required` attribute. The app read both menus as optional | `a649749763c1fbb17b685630742bd0cf1e4845b5367b2adc1a454616b2a8ef27` |
+
+The style sheet of both Workable forms is on another host, so the recordings leave it out. The app reads the same fields without it.
+
 ## The lost city
 
 The file is [Together AI's posting 5309323007](https://job-boards.greenhouse.io/togetherai/jobs/5309323007) on Greenhouse, "Senior Software Engineer - AI Compute, Together Cloud", recorded on 2026-12-31. The posting's location is "India". The app gave "India" to "Location (City)", a list that offers cities only, and the run ended there. The recording is the page right before that field is filled. Chrome gave the file input a made-up resume, and a receiver on the same computer answered its upload, so Greenhouse did not get it. The page shows the resume's name.
@@ -136,6 +150,12 @@ Chrome pressed the same 2 buttons first as on Digital Green's form, and this rec
 A further file, `jazzhr-date-field.html`, is [IPinfo's posting rfX3FIWx5Y](https://ipinfo.applytojob.com/apply/rfX3FIWx5Y/Data-Engineer) on JazzHR, for a data engineer, recorded on 2026-12-31 at 07:20:00 IST. The page's own script drops each letter that a person types in the field "Earliest start date?". The app typed "30 January 2027", so the field held "302027". The field's own calendar writes a date as `2026-12-01`. SHA-256: `ed4d232e622e3c77f8017f45b28c08a186619bbccb490bad8b4ac680acd49300`.
 
 Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page. So a test on it sees what the app types, and it does not see a letter dropped.
+
+## The several options of Cassia's form
+
+A further file, `jazzhr-several-options.html`, is [Cassia's posting LyXke9NF71](https://cassia.applytojob.com/apply/LyXke9NF71/Registered-Nurse-RN-5000-Bonus) on JazzHR, for a registered nurse, recorded on 2026-12-31 at 08:39:59 IST. Its required question "What shifts are you applying for?" has 3 boxes, and a nurse may take several shifts. The app let the candidate pick 1. The first option of its list of citizenships is "No answer", with the value `0`, and the page chooses it on load. The app offered it to the candidate as an answer. SHA-256: `92c14ddd5f3fe0bb90f5da3d6d2cb3439a928b1f44cffd741dc6a021813f1410`.
+
+Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page.
 
 ## The consent boxes of Clarisights' form
 

@@ -1334,7 +1334,10 @@ dependencies = [
  "findsyoujobs",
  "findsyoujobs-core",
  "findsyoujobs-mail",
+ "findsyoujobs-sources",
  "findsyoujobs-store",
+ "rcgen",
+ "reqwest",
  "security-framework",
  "serde",
  "serde_json",
@@ -1343,6 +1346,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tempfile",
  "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]

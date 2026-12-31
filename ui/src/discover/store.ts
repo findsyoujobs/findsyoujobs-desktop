@@ -22,14 +22,17 @@ export const noFilters: Filters = { days: null, without: [], onlyWithPay: false,
 /** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
 export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
 /** `view` is the one that the list is of. The user can already ask for another. */
-export type Shown = { phase: "shown"; view: View; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring } & Pick<Sources, "scan_every" | "next_scan_at" | "missing">;
+export type Shown = { phase: "shown"; view: View; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring } & Pick<Sources, "scan_every" | "next_scan_at" | "job_boards" | "company_systems" | "missing">;
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
 export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
-/** `started` is the job whose application the user starts or started here, so its pane stays. While the list `isHeld`, the rows that the user sees keep their places, because scores arrive. */
-export type DiscoverState = { jobs: Jobs; view: View; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean; isHeld: boolean };
+/** A job board that the user turned on or off. */
+export type BoardTurn = readonly [source: string, isEnabled: boolean];
+
+/** `started` is the job whose application the user starts or started here, so its pane stays. While the list `isHeld`, the rows that the user sees keep their places, because scores arrive. `turns` are the job boards that the user turned and `jobs` does not show yet, in the order of the clicks. */
+export type DiscoverState = { jobs: Jobs; view: View; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean; isHeld: boolean; turns: readonly BoardTurn[] };
 export type DiscoverStore = {
   read: () => DiscoverState;
   subscribe: (changed: () => void) => () => void;
@@ -54,6 +57,8 @@ export type DiscoverStore = {
   /** Follows a company by its name or a link, and scans when the user did not follow it yet. */
   follow: (company: string) => Promise<FollowedBoard>;
   unfollow: (url: string) => Promise<void>;
+  /** Turns a job board of many companies on or off, once the core has the turns before it. */
+  turnBoard: (source: string, isEnabled: boolean) => Promise<void>;
   /** Puts a title in the place of another in the job search, and scans. */
   swapTitle: (title: string, other: string) => void;
   score: () => void;
@@ -119,10 +124,12 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     started: undefined,
     hushed: false,
     isHeld: false,
+    turns: [],
   };
   let rows = page;
   let listening = false;
-  let reloading = false;
+  let reloading: Promise<void> | undefined;
+  let turning: Promise<unknown> = Promise.resolve();
   let stale = false;
   let shown: View | undefined;
   /** Whether the user just came to this list, so an open job that is not in it leaves the pane. */
@@ -177,15 +184,19 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     }
   }
 
-  async function reload(): Promise<void> {
-    stale = true;
-    if (reloading) return;
-    reloading = true;
+  async function loadUntilFresh(): Promise<void> {
     while (stale) {
       stale = false;
       await loadOnce();
     }
-    reloading = false;
+    reloading = undefined;
+  }
+
+  /** Ends once the screen has what the core says now. */
+  function reload(): Promise<void> {
+    stale = true;
+    reloading ??= loadUntilFresh();
+    return reloading;
   }
 
   async function detail(id: string): Promise<void> {
@@ -306,6 +317,23 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       const board = await call("sources.follow", { company });
       if (!board.was_followed) await scan();
       return board;
+    },
+    async turnBoard(source, isEnabled) {
+      const turn: BoardTurn = [source, isEnabled];
+      show({ turns: [...state.turns, turn] });
+      const before = turning;
+      const work = async (): Promise<void> => {
+        await before;
+        try {
+          await call("sources.set_enabled", { source, is_enabled: isEnabled });
+          await reload();
+        } finally {
+          show({ turns: state.turns.filter((each) => each !== turn) });
+        }
+      };
+      const done = work();
+      turning = Promise.allSettled([done]);
+      await done;
     },
     async unfollow(url) {
       await call("sources.unfollow", { url });
