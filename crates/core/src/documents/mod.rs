@@ -7,7 +7,7 @@ use findsyoujobs_docs::{Changes, Finding, MAX_TEXT_BYTES, Master, changes, html}
 use findsyoujobs_store::applications::{self, Application as Tracked};
 use findsyoujobs_store::documents::{self, Document as Row, Run};
 use findsyoujobs_store::jobs::{self, Job};
-use findsyoujobs_store::ops::{RequestedBy, State, Subject};
+use findsyoujobs_store::ops::{State, Subject};
 use findsyoujobs_store::resume::{self, Resume};
 use findsyoujobs_store::{Connection, StoreError, holds};
 #[cfg(feature = "schema")]
@@ -209,18 +209,16 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
             let detail = "the job is in the trash";
             return Err(CoreError::new(ErrorCode::InvalidInput, detail));
         }
-        let (id, now) = (input.id.clone(), ctx.clock.now());
+        let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
         let start = move |db: &_| {
-            let Some(application) = applications::start(db, &id, RequestedBy::User, now)? else {
+            let Some(application) = applications::start(db, &id, by, now)? else {
                 return Ok(Vec::new());
             };
             let has_resume = documents::newest(db, &application)?.is_some();
             let new = (!has_resume).then(|| one(&id, &application, ""));
             Ok(new.into_iter().collect())
         };
-        ctx.runner
-            .submit_batch(KIND, RequestedBy::User, start)
-            .await?;
+        ctx.runner.submit_batch(KIND, &ctx.caller, start).await?;
     }
     let id = input.id.clone();
     let read = move |db: &_| {
@@ -229,8 +227,8 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
     };
     let started = ctx.store.read(read).await?;
     started
-        .map(Application::from)
-        .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, input.id))
+        .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, input.id))?
+        .try_into()
 }
 
 /// Brings back an application that was removed or archived. If the removal stopped the writing of
@@ -241,9 +239,7 @@ pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
         let stopped = applications::restore(db, &id)?;
         Ok(stopped.map(|job| one(&job, &id, "")).into_iter().collect())
     };
-    ctx.runner
-        .submit_batch(KIND, RequestedBy::User, restore)
-        .await?;
+    ctx.runner.submit_batch(KIND, &ctx.caller, restore).await?;
     let id = input.id.clone();
     let read = move |db: &_| Ok((tracker::find(db, &id)?, applications::is_removed(db, &id)?));
     let (found, is_removed) = ctx.store.read(read).await?;
@@ -281,9 +277,7 @@ pub async fn generate(ctx: Ctx, input: Generate) -> Result<ApplicationResume, Co
             .into_iter()
             .collect())
     };
-    ctx.runner
-        .submit_batch(KIND, RequestedBy::User, find)
-        .await?;
+    ctx.runner.submit_batch(KIND, &ctx.caller, find).await?;
     let id = input.application_id;
     get(ctx, ApplicationInput { id }).await
 }
@@ -374,11 +368,11 @@ pub async fn update(ctx: Ctx, input: EditDocument) -> Result<ApplicationResume, 
         let detail = format!("the most is {MAX_TEXT_BYTES} bytes of text");
         return Err(CoreError::new(ErrorCode::DocTooLarge, detail));
     }
-    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
     let edit = move |db: &_| {
         let found = documents::get(db, &id)?;
         if found.as_ref().is_some_and(|row| !row.is_superseded) {
-            documents::edit(db, &id, &input.markdown, RequestedBy::User, now)?;
+            documents::edit(db, &id, &input.markdown, by, now)?;
         }
         Ok(found)
     };

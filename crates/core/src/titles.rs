@@ -225,7 +225,8 @@ pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
         let detail = "no model does the work extract";
         return Err(CoreError::new(ErrorCode::NoModel, detail));
     }
-    let claim = |db: &Connection, id: &str| {
+    let by = ctx.caller.requested_by();
+    let claim = move |db: &Connection, id: &str| {
         let last = match resume::titles_id(db)?.flatten() {
             Some(last) => ops::get(db, &last)?,
             None => None,
@@ -233,13 +234,13 @@ pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
         let open = last
             .filter(|last| matches!(last.state, State::Queued | State::Running | State::Waiting));
         match &open {
-            Some(open) => ops::hurry(db, &open.id, RequestedBy::User)?,
+            Some(open) => ops::hurry(db, &open.id, by)?,
             None => resume::set_titles_id(db, id)?,
         }
         Ok(open.is_none())
     };
     ctx.runner
-        .submit_if(KIND, RequestedBy::User, json!({}), claim)
+        .submit_if(KIND, &ctx.caller, json!({}), claim)
         .await?;
     prefs::get(ctx, input).await
 }

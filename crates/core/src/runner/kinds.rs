@@ -4,6 +4,7 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use super::OperationId;
+use crate::agent::turn;
 use crate::dispatch::{BoxFuture, Ctx, json_call};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm;
@@ -35,6 +36,13 @@ pub enum Retry {
 
 /// Every kind the app can run.
 pub static KINDS: &[KindSpec] = &[
+    KindSpec {
+        name: turn::KIND,
+        priority: 0,
+        network: true,
+        retry: Retry::FromSurface("models.work.chat"),
+        run: |ctx, input| json_call(ctx, input, turn::run),
+    },
     KindSpec {
         name: scan::KIND,
         priority: 9,

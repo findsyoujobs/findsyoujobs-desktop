@@ -16,7 +16,9 @@ use crate::countries::{COUNTRIES, Country};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 
+mod forms;
 mod posted;
+pub(crate) use forms::Names;
 pub use posted::PlaceMatch;
 
 const CITIES: &[u8] = include_bytes!("../data/cities.tsv.gz");
@@ -26,6 +28,7 @@ const AREAS: &str = include_str!("../data/areas.tsv");
 const NAMES: &str = include_str!("../data/names.tsv");
 const POSTED_NAMES: &str = include_str!("../data/posted.tsv");
 const POSTED_CODES: &str = include_str!("../data/codes.tsv");
+const FORM_NAMES: &str = include_str!("../data/form_names.tsv");
 const SUBURBS: &str = include_str!("../data/suburbs.tsv");
 const COUNTRY_NAMES: &str = include_str!("../data/country_names.tsv");
 
@@ -139,6 +142,8 @@ pub struct Index {
     posted: Vec<(Box<str>, Spot)>,
     /// The city around each borough and suburb, both by their place in `cities`.
     around: HashMap<u32, u32>,
+    /// What forms call a city, where it is not the name in `cities`, by the city's place there.
+    form_names: HashMap<u32, &'static str>,
 }
 
 static INDEX: LazyLock<Result<Index, String>> = LazyLock::new(Index::load);
@@ -150,6 +155,15 @@ pub async fn index() -> Result<&'static Index, CoreError> {
         .await
         .map_err(|stopped| broken(stopped.to_string()))?
         .map_err(|error| broken(format!("the place data is broken: {error}")))
+}
+
+/// The index, for a test that waits for nothing.
+#[cfg(test)]
+pub(crate) fn loaded() -> &'static Index {
+    match &*INDEX {
+        Ok(index) => index,
+        Err(error) => unreachable!("the place data is broken: {error}"),
+    }
 }
 
 pub async fn suggest(ctx: Ctx, input: Typed) -> Result<SuggestedPlaces, CoreError> {
@@ -190,6 +204,7 @@ impl Index {
             names: Vec::new(),
             posted: Vec::new(),
             around: HashMap::new(),
+            form_names: HashMap::new(),
         };
         for (at, country) in COUNTRIES.iter().enumerate() {
             let spot = Spot::Country(at as u16);
@@ -293,6 +308,13 @@ impl Index {
             }
         }
         self.posted.sort_unstable();
+        for line in FORM_NAMES.lines() {
+            let [city, name] = fields(line)?;
+            let Spot::City(city) = self.written(city, divisions)? else {
+                return Err(format!("{name} is not a city"));
+            };
+            self.form_names.insert(city, name);
+        }
         for line in SUBURBS.lines() {
             let [name, city, parts] = fields(line)?;
             let Spot::City(city) = self.written(city, divisions)? else {
@@ -433,37 +455,6 @@ impl Index {
             spots.retain(|spot| around.iter().any(|(_, outer)| self.holds(*outer, *spot)));
         }
         spots
-    }
-
-    /// The place that a posting's or a resume's words name first. Of 2 places with 1 name it takes the
-    /// one where more people live.
-    pub(crate) fn locate(&self, text: &str) -> Option<Located> {
-        let texts = text.split([';', '|', '/', '\n', '(', ')']);
-        let texts = texts.flat_map(|text| text.split(" or ")).flat_map(|text| {
-            let (first, last) = text.split_once(" - ").unwrap_or((text, ""));
-            [text, first, last]
-        });
-        for text in texts {
-            let spots = self.meant(text).into_iter();
-            let known = spots.filter(|spot| !matches!(spot, Spot::Area(_)));
-            let Some(spot) = known.max_by_key(|spot| self.weight(*spot)) else {
-                continue;
-            };
-            let division = match spot {
-                Spot::Division(at) => Some(at),
-                Spot::City(at) => self.cities[at as usize].division,
-                _ => None,
-            };
-            return Some(Located {
-                city: match spot {
-                    Spot::City(at) => Some(self.cities[at as usize].name.to_string()),
-                    _ => None,
-                },
-                region: division.map(|at| self.divisions[usize::from(at)].name.to_string()),
-                country: self.countries[usize::from(self.country_of(spot)?)].0,
-            });
-        }
-        None
     }
 
     /// Up to 8 places for what the user typed, the best first. More people live in a better one, and an
@@ -618,6 +609,76 @@ impl Index {
             label: parts.join(", "),
             kind,
         }
+    }
+
+    /// What forms call a city. Greenhouse's list of cities finds nothing for some names of the index.
+    fn on_forms(&self, city: u32) -> &str {
+        let own = &self.cities[city as usize].name;
+        self.form_names.get(&city).copied().unwrap_or(own)
+    }
+
+    /// The smallest region or country around an area, such as California for "Bay Area". An area of several
+    /// countries has none, and any other place is itself.
+    fn around(&self, spot: Spot) -> Option<Spot> {
+        let Spot::Area(at) = spot else {
+            return Some(spot);
+        };
+        let part = self.parts(at).next()?;
+        let division = match part {
+            Spot::City(at) => self.cities[at as usize].division,
+            _ => None,
+        };
+        let country = self.country_of(part).map(Spot::Country);
+        let around = [division.map(Spot::Division), country];
+        let mut around = around.into_iter().flatten();
+        around.find(|outer| self.holds(*outer, spot))
+    }
+
+    /// The city, the region and the country of a place in the index, by their names. There is no city for a name that
+    /// the index does not know, or that 2 cities of about the same size have.
+    fn spots_of(&self, place: &Located) -> [Option<Spot>; 3] {
+        let country = self.by_id.get(&place.country.geonames_id).copied();
+        let called = |text: &str, is_kind: fn(&Spot) -> bool| -> Vec<Spot> {
+            let is_there = |spot: &Spot| country.is_some_and(|country| self.holds(country, *spot));
+            let mut spots = self.meant(text);
+            spots.retain(|spot| is_kind(spot) && is_there(spot));
+            spots.sort_unstable_by_key(|spot| self.weight(*spot));
+            spots
+        };
+        let region = place.region.as_deref();
+        let city = place.city.as_deref().and_then(|city| {
+            let city = region.map_or(city.to_owned(), |region| format!("{city}, {region}"));
+            let mut cities = called(&city, |spot| matches!(spot, Spot::City(_)));
+            let largest = cities.pop()?;
+            let is_sure = !cities.iter().any(|city| self.is_rival(*city, largest));
+            is_sure.then_some(largest)
+        });
+        let named = region.and_then(|region| {
+            let mut regions = called(region, |spot| matches!(spot, Spot::Division(_)));
+            regions.pop()
+        });
+        let around = match city {
+            Some(Spot::City(at)) => self.cities[at as usize].division.map(Spot::Division),
+            _ => None,
+        };
+        [city, named.or(around), country]
+    }
+
+    fn located(&self, spot: Spot) -> Option<Located> {
+        let spot = self.around(spot)?;
+        let division = match spot {
+            Spot::Division(at) => Some(at),
+            Spot::City(at) => self.cities[at as usize].division,
+            _ => None,
+        };
+        Some(Located {
+            city: match spot {
+                Spot::City(at) => Some(self.on_forms(at).to_owned()),
+                _ => None,
+            },
+            region: division.map(|at| self.divisions[usize::from(at)].name.to_string()),
+            country: self.countries[usize::from(self.country_of(spot)?)].0,
+        })
     }
 
     /// Where the place is in the index, or `None` for remote work, a typed place and one that is not in it.

@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import type { ApplicantStore } from "./applicant/store";
 import { Applications } from "./applications/Applications";
-import { type ApplicationsStore, inProgress } from "./applications/tracker";
+import type { ApplicationsStore } from "./applications/tracker";
 import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
@@ -48,30 +48,14 @@ type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications
 
 type Place = Exclude<Screen, "settings"> | Section | "live";
 
-function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
-  function track(id: string): void {
-    applications.open(id);
-    open("applications");
-  }
-
+function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, wide, place, open, track }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
   switch (place) {
     case "discover":
       return <Discover shell={shell} store={discover} models={models} usage={usage} referrals={referrals} wide={wide} set={open} applications={applications} track={track} />;
     case "applications":
-      return <Applications shell={shell} store={applications} models={models} applicant={applicant} watch={() => open("live")} />;
+      return <Applications shell={shell} store={applications} models={models} go={open} />;
     case "live":
-      return (
-        <LiveView
-          shell={shell}
-          store={live}
-          applications={applications}
-          leave={() => open("applications")}
-          queue={() => {
-            applications.close();
-            open("applications");
-          }}
-        />
-      );
+      return <LiveView shell={shell} store={live} applications={applications} go={open} />;
     case "referrals":
       return <Referrals shell={shell} store={referrals} discover={() => open("discover")} settings={() => open("asks")} />;
     case "resume":
@@ -117,6 +101,11 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
     setPlace(next);
   }
 
+  function track(id: string): void {
+    applications.open(id);
+    open("applications");
+  }
+
   return (
     <div ref={sendReady} className={columns(wide)}>
       <Sidebar
@@ -124,17 +113,18 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         wide={wide}
         open={place === "discover" || place === "applications" || place === "referrals" || place === "resume" || place === "usage" || place === "live" ? place : "settings"}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
-        applications={list.phase === "listed" ? inProgress(list.cards) : 0}
+        cards={list.phase === "listed" ? list.cards : []}
         replies={people.phase === "listed" ? waitingOnYou(people.list) : 0}
         spent={summary?.last_7_days_usd}
         go={go}
+        track={track}
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
         <div>
           <ReferralsBanner shell={shell} store={referrals} open={place === "referrals" ? undefined : () => open("referrals")} />
           <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
         </div>
-        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} referrals={referrals} wide={wide} place={place} open={open} />
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} referrals={referrals} wide={wide} place={place} open={open} track={track} />
       </div>
       <SignInSheet shell={shell} store={referrals} live={live} />
     </div>

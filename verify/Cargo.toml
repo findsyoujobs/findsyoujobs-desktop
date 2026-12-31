@@ -11,6 +11,7 @@ path = "props/p22_migrations.rs"
 
 [target.'cfg(kani)'.dependencies]
 findsyoujobs-core = { path = "../crates/core" }
+findsyoujobs-store = { path = "../crates/store" }
 
 [dev-dependencies]
 findsyoujobs-store = { path = "../crates/store" }

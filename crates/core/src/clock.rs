@@ -78,6 +78,9 @@ impl Deadline {
     /// From the open of a list, or the last letter typed in one, to its options.
     pub const LIST_OPENS: Self = Self(Duration::from_secs(5));
 
+    /// From the press on a cookie banner's button to the end of the banner.
+    pub const BANNER_GOES: Self = Self(Duration::from_secs(2));
+
     /// From a page's load to the moment its scripts have all they asked for. On 15 live forms it took
     /// 4.2 s at most.
     pub const FORM_QUIET: Self = Self(Duration::from_secs(20));
@@ -87,6 +90,9 @@ impl Deadline {
 
     /// From a page's load, or a press of its Next, to the fields that its script draws.
     pub const FORM_SHOWS: Self = Self(Duration::from_secs(20));
+
+    /// From a click that Casey makes to what the page shows of it.
+    pub const PAGE_CHANGES: Self = Self(Duration::from_secs(5));
 
     /// From the submit click to the words that say what became of it.
     pub const SUBMIT_ANSWER: Self = Self(Duration::from_mins(1));
@@ -110,6 +116,10 @@ impl Deadline {
     /// From the moment an employer sends a code or a link by mail to its arrival.
     pub const MAIL_CODE: Self = Self(Duration::from_mins(3));
 
+    /// How long the page of a form stays open for the candidate to type the code that its site mailed.
+    /// It is the budget of a whole run (`coding-agent/specs/11-applier.md`, section 5.3).
+    pub const CODE_TYPED: Self = Self(Duration::from_mins(20));
+
     /// From a click or a load to what a script of a people site draws.
     pub const SITE_SHOWS: Self = Self(Duration::from_secs(20));
 
@@ -121,6 +131,11 @@ impl Deadline {
     #[must_use]
     pub const fn plus(self, pace: Duration) -> Self {
         Self(self.0.saturating_add(pace))
+    }
+
+    /// The wall time at which this deadline passes for a wait that starts at `now`.
+    pub fn after(self, now: i64) -> i64 {
+        now.saturating_add_unsigned(u64::try_from(self.0.as_millis()).unwrap_or(u64::MAX))
     }
 
     /// A deadline for a Rust test.
