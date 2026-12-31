@@ -72,7 +72,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 - The work of a step, such as `tailor`, says what it likely costs. The ledger says what it did cost.
 - A call that spends and is in no plan becomes a step of the card, so nothing is spent that the card does not show.
 - A second plan in a turn keeps the steps that started and replaces the others.
-- A step is `failed` when the work it queued failed, and `waiting` when that work waits for a hold. The plan is done when every step is done.
+- A step is `failed` when the work it queued failed, and `waiting` when that work waits for a hold. Once the work goes on, `chats.get` shows how it stands now, also after the turn ended. The plan is done when every step is done.
 
 **The action card.** A tool that changes something the user can put back leaves the change on its step: what it is about, the old value and the new one of each setting, and the calls that put the old ones back. `chats.undo` runs those calls as the user, once. The model reads that the user undid it.
 
@@ -132,7 +132,7 @@ The chat's mood is computed from its turn, its last message and its plan, so no 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
 | `chats.list` | Free, Read | The chats by page, the one that changed last first, and how many are unread |
-| `chats.get` | Free, Read | 1 chat: its messages, each step of Casey's, and what its turn waits for |
+| `chats.get` | Free, Read | 1 chat: its messages, each step of Casey's, and what its turn, or the work that a turn queued, waits for |
 | `chats.new` | Free, ReversibleWrite | A chat about 1 job, or about nothing yet. A job keeps the 1 chat it has, and an empty chat is as good as a new one |
 | `chats.rename`, `chats.delete` | Free, ReversibleWrite | A delete stops the turn first |
 | `chats.read` | Free, ReversibleWrite | Keeps that the user read the chat up to now |

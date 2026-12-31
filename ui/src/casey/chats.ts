@@ -128,9 +128,10 @@ export function startChats(): ChatsStore {
 
   inTurn(load);
   on("operation.changed", ({ kind }) => {
-    if (kind !== "chat") return;
-    inTurn(load);
-    inTurn(loadOpened);
+    const detail = state.opened?.detail;
+    const waits = detail?.phase === "found" && detail.chat.messages.some(({ step }) => step?.state === "waiting");
+    if (kind === "chat") inTurn(load);
+    if (kind === "chat" || waits) inTurn(loadOpened);
   }).catch(reportError);
   on("chat.changed", ({ id }) => {
     inTurn(load);

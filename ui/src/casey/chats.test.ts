@@ -179,3 +179,25 @@ test("the list asks for older chats a page at a time, and keeps them when one ch
   await vi.waitFor(() => expect(sent(core, "chats.list")).toEqual([{}, { offset: 30 }, { offset: 60 }]));
   await vi.waitFor(() => expect(store.read().list).toMatchObject({ chats: { 61: { title: "The first one" } } }));
 });
+
+async function ended(kind: string, state: "succeeded" | "failed" | "running"): Promise<void> {
+  await emit(eventChannel, { type: "operation.changed", id: `a-${kind}`, kind, state, progress: null, progress_note: null, error_code: null });
+}
+
+test("the open chat loads again as the work that it queued goes on after a wait, and at no other work", async () => {
+  const core = fakeCore();
+  const scoring = (state: "waiting" | "done") => message("I score it.", { role: "tool", step: { tool: "scoring.run", state, error_code: null } });
+  core.chats.keep(chat("Today", {}, [scoring("waiting")]));
+  const { store } = await launch(core);
+  store.open();
+  await vi.waitFor(() => expect(store.read().opened?.detail.phase).toBe("found"));
+  const loads = (): number => sent(core, "chats.get").length;
+  const before = loads();
+  core.chats.keep(chat("Today", {}, [scoring("done")]));
+  await ended("score", "succeeded");
+  await vi.waitFor(() => expect(store.read().opened?.detail).toMatchObject({ chat: { messages: [{ step: { state: "done" } }] } }));
+  expect(loads()).toBe(before + 1);
+  await ended("score", "succeeded");
+  await emit(eventChannel, { type: "chat.changed", id: "Today" });
+  await vi.waitFor(() => expect(loads()).toBe(before + 2));
+});
