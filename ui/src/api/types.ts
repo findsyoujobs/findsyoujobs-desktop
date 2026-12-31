@@ -403,11 +403,26 @@ export type ApplicationEventKind =
   /**
    * A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.
    */
-  | "form_tried";
+  | "form_tried"
+  /**
+   * A person whom the app asked for a referral wrote back. `replies` holds it, so no event is ever
+   * stored for it.
+   */
+  | "person_replied";
 /**
  * Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
  */
 export type RequestedBy = "user" | "agent" | "schedule" | "app";
+/**
+ * What a reply says to the ask.
+ */
+export type ReplyAnswer =
+  | "yes"
+  | "no"
+  /**
+   * A question, or a request such as a link to the job.
+   */
+  | "other";
 /**
  * Who found out what a mail says.
  */
@@ -952,16 +967,6 @@ export type NotAsked =
    * It never showed on the site.
    */
   | "not_there";
-/**
- * What a reply says to the ask.
- */
-export type ReplyAnswer =
-  | "yes"
-  | "no"
-  /**
-   * A question, or a request such as a link to the job.
-   */
-  | "other";
 /**
  * What a person does at the company, from their own headline.
  */
@@ -1900,6 +1905,10 @@ export interface ApplicationEvent {
    * The mail that made the app write it, or null.
    */
   mail: CausingMail | null;
+  /**
+   * Who wrote back and what, of a `person_replied`.
+   */
+  reply: HeardReply | null;
   to_stage: ApplicationStage | null;
 }
 /**
@@ -1921,6 +1930,17 @@ export interface CausingMail {
   sender: string;
   sender_name: string;
   subject: string;
+}
+/**
+ * What a person whom the app asked for a referral wrote back.
+ */
+export interface HeardReply {
+  answer: ReplyAnswer;
+  name: string;
+  /**
+   * The first line of the reply.
+   */
+  quote: string;
 }
 /**
  * What the app kept of 1 mail. The text is not here, because the app does not keep it.
@@ -4521,7 +4541,7 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
 }
 
 export function readApplicationEvent(value: unknown, at: string, fail: Fail): ApplicationEvent {
-  const fields = readFields(value, at, fail, ["at", "form", "from_stage", "kind", "made_by", "mail", "to_stage"]);
+  const fields = readFields(value, at, fail, ["at", "form", "from_stage", "kind", "made_by", "mail", "reply", "to_stage"]);
   return {
     "at": readInteger(fields["at"], child(at, "at"), fail, -9007199254740991, 9007199254740991),
     "form": (fields["form"] === null ? null : readTriedForm(fields["form"], child(at, "form"), fail)),
@@ -4529,12 +4549,13 @@ export function readApplicationEvent(value: unknown, at: string, fail: Fail): Ap
     "kind": readApplicationEventKind(fields["kind"], child(at, "kind"), fail),
     "made_by": readRequestedBy(fields["made_by"], child(at, "made_by"), fail),
     "mail": (fields["mail"] === null ? null : readCausingMail(fields["mail"], child(at, "mail"), fail)),
+    "reply": (fields["reply"] === null ? null : readHeardReply(fields["reply"], child(at, "reply"), fail)),
     "to_stage": (fields["to_stage"] === null ? null : readApplicationStage(fields["to_stage"], child(at, "to_stage"), fail)),
   };
 }
 
 export function readApplicationEventKind(value: unknown, at: string, fail: Fail): ApplicationEventKind {
-  return readOneOf(value, at, fail, ["logged", "stage_change", "notes", "resume_edited", "started", "resume_written", "form_tried"]);
+  return readOneOf(value, at, fail, ["logged", "stage_change", "notes", "resume_edited", "started", "resume_written", "form_tried", "person_replied"]);
 }
 
 export function readApplicationForm(value: unknown, at: string, fail: Fail): ApplicationForm {
@@ -5271,6 +5292,15 @@ export function readHand(value: unknown, at: string, fail: Fail): Hand {
     default:
       return fail(child(at, "type"), "one of \"mouse\", \"key\", \"text\"");
   }
+}
+
+export function readHeardReply(value: unknown, at: string, fail: Fail): HeardReply {
+  const fields = readFields(value, at, fail, ["answer", "name", "quote"]);
+  return {
+    "answer": readReplyAnswer(fields["answer"], child(at, "answer"), fail),
+    "name": readString(fields["name"], child(at, "name"), fail),
+    "quote": readString(fields["quote"], child(at, "quote"), fail),
+  };
 }
 
 export function readHold(value: unknown, at: string, fail: Fail): Hold {

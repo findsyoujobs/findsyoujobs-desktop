@@ -357,7 +357,12 @@
       "free": "Gratuit",
       "started": "Vous avez commencé cette candidature",
       "resume_written": "L'app a écrit un CV adapté",
-      "resume_edited": "Vous avez modifié le CV"
+      "resume_edited": "Vous avez modifié le CV",
+      "replied": {
+        "yes": "{{name}} a dit oui à une recommandation",
+        "no": "{{name}} a dit non à une recommandation",
+        "other": "{{name}} a répondu au sujet de la recommandation"
+      }
     },
     "by": {
       "user": "Vous",

@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
+import { type Event, eventChannel } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { application } from "../tests/tracker";
 
@@ -313,6 +315,29 @@ test("a posting the browser does not open says so in the application", async () 
   const detail = await openCard(user, "Backend Engineer");
   await user.click(await detail.findByRole("button", { name: "Open posting" }));
   expect(within(await detail.findByRole("alert")).getByRole("heading", { name: "The posting did not open" })).toBeTruthy();
+});
+
+test("R12.23: each reply to a referral ask is 1 row of the history, with who wrote it and their first line", async () => {
+  const made = application();
+  const event = { kind: "person_replied", from_stage: null, to_stage: null, made_by: "app", mail: null, form: null } as const;
+  const core = fakeCore({ applications: [{ ...made, history: [{ ...event, at: 9, reply: { name: "Mira K.", quote: "Happy to refer you.", answer: "yes" } }, ...made.history] }] });
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay();
+  await openPage();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  const detail = await openCard(user, "Backend Engineer");
+  await detail.findByText("Mira K. said yes to a referral");
+  expect(detail.getAllByRole("listitem")[0]?.textContent).toContain('They replied: "Happy to refer you."The app');
+  const history = [
+    { ...event, at: 11, reply: { name: "Dev P.", quote: "Which role?", answer: "other" } },
+    { ...event, at: 10, reply: { name: "Ada W.", quote: "Sorry, we are not hiring.", answer: "no" } },
+    ...made.history,
+  ] as const;
+  core.answers.set("applications.get", { ...made, history });
+  await emit(eventChannel, { type: "operation.changed", id: "reply-1", kind: "referral_reply", state: "succeeded", progress: null, progress_note: null, error_code: null } satisfies Event);
+  await detail.findByText("Dev P. wrote back about a referral");
+  expect(detail.getByText("Ada W. said no to a referral")).toBeTruthy();
 });
 
 test("a new stage moves the card and adds a line to the history", async () => {

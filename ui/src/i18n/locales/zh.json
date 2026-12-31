@@ -355,7 +355,12 @@
       "free": "免费",
       "started": "你开始了这份申请",
       "resume_written": "应用写了一份针对职位的简历",
-      "resume_edited": "你修改了简历"
+      "resume_edited": "你修改了简历",
+      "replied": {
+        "yes": "{{name}} 答应内推",
+        "no": "{{name}} 拒绝内推",
+        "other": "{{name}} 回复了内推请求"
+      }
     },
     "by": {
       "user": "你",

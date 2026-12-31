@@ -357,7 +357,12 @@
       "free": "Gratis",
       "started": "Hai iniziato questa candidatura",
       "resume_written": "L'app ha scritto un Curriculum su misura",
-      "resume_edited": "Hai modificato il curriculum"
+      "resume_edited": "Hai modificato il curriculum",
+      "replied": {
+        "yes": "{{name}} ha detto di sì a una segnalazione",
+        "no": "{{name}} ha detto di no a una segnalazione",
+        "other": "{{name}} ha risposto sulla segnalazione"
+      }
     },
     "by": {
       "user": "Tu",

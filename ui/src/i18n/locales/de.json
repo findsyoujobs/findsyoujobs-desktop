@@ -355,7 +355,12 @@
       "free": "Kostenlos",
       "started": "Du hast diese Bewerbung begonnen",
       "resume_written": "Die App hat einen angepassten Lebenslauf geschrieben",
-      "resume_edited": "Du hast den Lebenslauf bearbeitet"
+      "resume_edited": "Du hast den Lebenslauf bearbeitet",
+      "replied": {
+        "yes": "{{name}} hat Ja zu einer Empfehlung gesagt",
+        "no": "{{name}} hat Nein zu einer Empfehlung gesagt",
+        "other": "{{name}} hat zur Empfehlung zurückgeschrieben"
+      }
     },
     "by": {
       "user": "Du",
