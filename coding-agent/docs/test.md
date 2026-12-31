@@ -112,7 +112,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.36][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.60][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.61][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13] | None |
@@ -846,6 +846,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.58 | Labels of real forms for the 4 kinds of offer, as an optional box and as a menu with yes and no | The app asks once for each kind, in its own words, and the answer fills each later box and menu of that kind. No rule and no model answers one | [R11.44][sp11-44] |
 | J11.59 | Extreme Networks' real Lever form, recorded with "Pune" typed in "Current location" and its list of 4 places open. The candidate lives in the fourth, Puna. A script takes the options out of the page when the mouse goes down, as Lever's own does | The field holds "Puna, Una, Himachal Pradesh, IND", and the run goes on to press Submit | [R11.9][sp11-9] |
 | J11.60 | The same recording, for a candidate with no city on file | The app asks for "Current location". None of the 4 places is in the question | [R11.33][sp11-33] |
+| J11.61 | Coupa's real Lever form. Its question about pronouns has a box "Custom" with no name, in no group | The app reads the page and begins to fill it | [R11.32][sp11-32] |
 
 ### 11.12 Step 12: LinkedIn
 

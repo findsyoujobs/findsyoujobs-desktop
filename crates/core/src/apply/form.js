@@ -308,6 +308,7 @@
         continue;
       }
       const same = nodes.filter((other) => {
+        if (other === node) return true;
         if (other.type !== node.type || other.getAttribute("role") !== role || other.getRootNode() !== node.getRootNode()) return false;
         if (node.name && node.name === other.name && node.form === other.form) return true;
         const box = node.closest(isRadio ? "[role=radiogroup], fieldset" : "fieldset, [role=group]");

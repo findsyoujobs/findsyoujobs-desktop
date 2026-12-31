@@ -48,6 +48,12 @@ The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.
 
 The test adds 1 script to this recording, and that script is ours. It does what the page did at the `mousedown`. Lever's own script for the list, `retrieveLocations.js`, states no license, so we do not carry it.
 
+`lever-pronouns.html` is [Coupa's posting 0d055227](https://jobs.lever.co/coupa/0d055227-841e-4268-86ac-894beaee23de) on Lever, "AI Engineer - 11968", recorded on 2026-12-31. The app had opened the form and typed nothing.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `lever-pronouns.html` | 11:02:13 | It drew 11 boxes for pronouns. The first 10 have the name `pronouns`, and "Custom" has no name. The app's reader crashed on "Custom" | `d4f26fc254cfa172b51cfb6c8bc5fb7b8287c9f50781092a895a7db475dceedb` |
+
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 
 The recording leaves out these parts of the page:
