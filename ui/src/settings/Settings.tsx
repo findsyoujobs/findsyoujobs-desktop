@@ -12,6 +12,7 @@ import { Wanted } from "../wanted/Wanted";
 import type { WantedStore } from "../wanted/store";
 import { About } from "./About";
 import { AiModels } from "./AiModels";
+import { foot } from "./controls";
 import { General } from "./General";
 import { Mailbox } from "./Mailbox";
 import type { MailboxStore } from "./mail";
@@ -30,11 +31,11 @@ function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" |
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
   ];
   return (
-    <nav aria-label={t("settings.sections")} className="min-h-0 overflow-y-auto border-e border-line bg-panel px-2.5 pt-[18px] pb-3">
-      <h1 className="px-2 pb-2.5 text-[20px] font-extrabold tracking-[-0.02em]">{t("nav.settings")}</h1>
+    <nav aria-label={t("settings.sections")} className="scroll-pane min-h-0 border-e border-line bg-panel ps-2.5 pt-[18px] pb-3">
+      <h1 className="px-2 pb-2.5 text-20 font-extrabold tracking-title">{t("nav.settings")}</h1>
       {groups.map(({ title, items }) => (
         <div key={title}>
-          <p className="px-2 pt-2.5 pb-1 text-[11px] font-bold tracking-[.09em] text-mute uppercase">{title}</p>
+          <p className="px-2 pt-2.5 pb-1 text-11 font-bold tracking-group text-mute uppercase">{title}</p>
           <ul aria-label={title}>
             {items.map((item) => (
               <li key={item.section}>
@@ -42,7 +43,7 @@ function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" |
                   type="button"
                   aria-current={item.section === section ? "page" : undefined}
                   onClick={() => open(item.section)}
-                  className={`flex min-h-[34px] w-full items-center gap-[9px] rounded-[9px] px-[9px] text-start text-[13px] ${
+                  className={`flex min-h-[34px] w-full items-center gap-[9px] rounded-[9px] px-[9px] text-start text-13 outline-offset-[-2px] ${
                     item.section === section ? "bg-accSoft font-bold text-accText" : "font-semibold text-ink2"
                   }`}
                 >
@@ -68,15 +69,15 @@ export function Settings({ shell, discover, applicant, models, wanted, mailbox, 
       <Sections shell={shell} section={section} open={open} />
       <section aria-label={title} className="flex min-h-0 flex-col">
         <div className="flex items-start justify-between gap-4 px-7 pt-[18px]">
-          <h2 className="text-[26px] font-extrabold tracking-[-0.02em]">{title}</h2>
+          <h2 className="text-26 font-extrabold tracking-title">{title}</h2>
           {!unsaved && !holdsUnsaved && (
-            <p className="flex items-center gap-1.5 rounded-full bg-goodSoft px-[11px] py-[5px] text-[11.5px] font-bold text-goodInk">
+            <p className="flex items-center gap-1.5 rounded-full bg-goodSoft px-[11px] py-[5px] text-11.5 font-bold text-goodInk">
               <Icon name="check" size={13} />
               {t("settings.saved")}
             </p>
           )}
         </div>
-        <div className="flex min-h-0 max-w-[776px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">
+        <div className="flex min-h-0 max-w-[776px] flex-1 scroll-pane flex-col gap-4 ps-7 pe-[18px] pt-4 pb-[26px]">
           <NotSaved shell={shell} />
           {section === "general" && <General shell={shell} />}
           {section === "models" && <AiModels shell={shell} store={models} usage={usage} />}
@@ -85,7 +86,7 @@ export function Settings({ shell, discover, applicant, models, wanted, mailbox, 
               <Wanted shell={shell} store={wanted} models={models} fix={() => open("models")} />
               <JobBoards shell={shell} discover={discover} />
               <Schedule shell={shell} store={wanted} discover={discover} />
-              <p className="text-[12.5px] text-ink3">{t("wanted.next_scan")}</p>
+              <p className={foot}>{t("wanted.next_scan")}</p>
             </>
           )}
           {section === "applicant" && <Details shell={shell} store={applicant} />}

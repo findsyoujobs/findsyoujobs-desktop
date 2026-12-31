@@ -1,24 +1,28 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 import type { ApplicationCard, ApplicationStage } from "../api/types";
-import type { ApplicantStore } from "../applicant/store";
 import { Casey } from "../Casey";
+import { badgeTone } from "../discover/Score";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
+import type { Go } from "./CodeCard";
 import { Detail } from "./Detail";
 import { dueDay, shortDay } from "./dates";
 import { LogForm } from "./LogForm";
+import { needsUser, type Standing, standing } from "./needs";
 import { TailoredDialog } from "./Tailored";
 import { type ApplicationsStore, inProgress, type Moved, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore };
 
 /** What comes next for an application, or where it stands. */
-function NextStep({ shell: { t, settings }, card: { stage, stage_since, news } }: { shell: Ready; card: ApplicationCard }) {
+function NextStep({ shell: { t, settings }, card: { stage, stage_since, news }, now }: { shell: Ready; card: ApplicationCard; now: Standing | undefined }) {
   const { language } = settings;
+  const next = now?.act ?? (now?.of === "form" ? now.says : undefined);
+  if (next !== undefined) return <span className={`font-bold ${now?.is === "stopped" ? "text-ink2" : "text-warnInk"}`}>{next}</span>;
   const stands = t(`applications.stage.${stage}`);
   if (stage === "interviewing" && news?.kind === "assessment") {
     return (
@@ -41,20 +45,22 @@ function NextStep({ shell: { t, settings }, card: { stage, stage_since, news } }
 function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
   const { t, settings } = shell;
   const { title, company, origin, applied_at, resume, score, has_new_mail, is_archived } = card;
+  const now = standing(shell, card);
+  const isStopped = now?.of === "form" && now.is !== "going";
   return (
     <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh">
       <span className="flex w-full items-start gap-[9px]">
         <Avatar company={company} size="card" />
         <span className="min-w-0 flex-1">
-          <strong dir="auto" className="block text-[13.5px] leading-[1.3] font-semibold wrap-anywhere">
+          <strong dir="auto" className="block text-13.5 leading-1.3 font-semibold wrap-anywhere">
             {title}
           </strong>
-          <span dir="auto" className="block truncate text-[12px] text-ink3">
+          <span dir="auto" className="block truncate text-12 text-ink3">
             {company}
           </span>
         </span>
         {score !== null && (
-          <span title={t("applications.score")} className="grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-accSoft px-1.5 text-[12.5px] font-extrabold text-accText">
+          <span title={t("applications.score")} className={`grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg px-1.5 text-13 font-extrabold ${badgeTone(score)}`}>
             {new Intl.NumberFormat(settings.language).format(score)}
           </span>
         )}
@@ -65,52 +71,60 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
         )}
       </span>
       {origin === "manual" && (
-        <span className="inline-flex min-h-[22px] items-center self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">{t("applications.logged_badge")}</span>
+        <span className="inline-flex min-h-[22px] items-center self-start rounded-full bg-fill px-[9px] text-11.5 font-bold text-ink2">{t("applications.logged_badge")}</span>
       )}
       {is_archived && (
-        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">
+        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-fill px-[9px] text-11.5 font-bold text-ink2">
           <Icon name="inbox" size={12} />
           {t("applications.archived_badge")}
         </span>
       )}
-      {resume !== null && (
-        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-[11.5px] font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
+      {isStopped && (
+        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-11.5 font-bold ${now.is === "stopped" ? "bg-fill text-ink2" : "bg-warnSoft text-warnInk"}`}>
+          <Icon name={now.is === "stopped" ? "stop" : "alert"} size={12} />
+          {now.says}
+        </span>
+      )}
+      {resume !== null && !(resume === "ready" && now?.of === "form") && (
+        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-11.5 font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
           <Icon name="doc" size={12} />
           {t(`tailored.badge.${resume}`)}
         </span>
       )}
       {has_new_mail && (
-        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-accSoft px-[9px] text-[11.5px] font-bold text-accText">
+        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-accSoft px-[9px] text-11.5 font-bold text-accText">
           <Icon name="mail" size={12} />
           {t("applications.mail.new")}
         </span>
       )}
-      <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
-        <NextStep shell={shell} card={card} />
+      <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-12">
+        <NextStep shell={shell} card={card} now={now} />
         {applied_at !== null && (
-          <span className="ms-auto shrink-0 text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
+          <span className="ms-auto shrink-0 font-medium text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
         )}
       </span>
     </button>
   );
 }
 
-function Column({ shell, stage, cards, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
+function Column({ shell, stage, cards: unsorted, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
   const { t, settings } = shell;
+  const waits = (card: ApplicationCard) => Number(standing(shell, card)?.is === "needs_user");
+  const cards = [...unsorted].sort((one, other) => waits(other) - waits(one));
   return (
     <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 max-w-[236px] min-w-[168px] flex-[1_0_168px] flex-col">
       <div className="flex items-center gap-[7px] px-1 pb-[5px]">
-        <h2 className="text-[14px] font-bold">{t(`applications.stage.${stage}`)}</h2>
-        <span className="text-[12px] font-semibold text-ink3">{new Intl.NumberFormat(settings.language).format(cards.length)}</span>
+        <h2 className="text-14 font-bold">{t(`applications.stage.${stage}`)}</h2>
+        <span className="text-12 font-semibold text-ink3">{new Intl.NumberFormat(settings.language).format(cards.length)}</span>
       </div>
-      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-1">
+      <div className="scroll-pane -ms-1 -me-3.5 flex min-h-0 flex-1 flex-col gap-2.5 p-1">
         {cards.map((card) => (
           <Card key={card.id} shell={shell} card={card} open={() => open(card.id)} />
         ))}
         {cards.length === 0 && (
           <div className="flex min-h-[132px] flex-1 flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-ring p-3.5 text-center">
             {stage === "offer" && !searching && <Casey width={64} />}
-            <p className="text-[12.5px] leading-[1.45] text-ink3">{t(searching ? "applications.no_match" : `applications.nothing.${stage}`)}</p>
+            <p className="text-12.5 leading-1.45 text-ink3">{t(searching ? "applications.no_match" : `applications.nothing.${stage}`)}</p>
           </div>
         )}
       </div>
@@ -125,7 +139,7 @@ function Switch({ words, on, change }: { words: string; on: boolean; change: (on
       role="switch"
       aria-checked={on}
       onClick={() => change(!on)}
-      className="flex min-h-9 items-center gap-[9px] rounded-[10px] bg-panel px-3 text-[13px] font-semibold shadow-flat"
+      className="flex min-h-9 items-center gap-[9px] rounded-[10px] bg-panel px-3 text-13 font-semibold shadow-flat"
     >
       {words}
       <span className={`flex h-[19px] w-8 items-center rounded-full p-0.5 ${on ? "justify-end bg-acc" : "justify-start bg-ringStrong"}`}>
@@ -158,18 +172,18 @@ function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCar
             placeholder={t("applications.search")}
             value={search}
             onChange={({ target }) => setSearch(target.value)}
-            className="min-w-0 flex-1 text-[13.5px] text-ink outline-none"
+            className="min-w-0 flex-1 text-13.5 text-ink outline-none"
           />
         </label>
         <Switch words={t("applications.hide_rejected")} on={hideRejected} change={store.hideRejected} />
         {hasArchived && <Switch words={t("applications.show_archived")} on={showArchived} change={store.showArchived} />}
         {hideRejected && rejected > 0 && (
-          <p role="status" className="text-[12.5px] font-semibold text-ink2">
+          <p role="status" className="text-12.5 font-semibold text-ink2">
             {t("applications.rejected_hidden", { number: new Intl.NumberFormat(settings.language).format(rejected) })}
           </p>
         )}
       </div>
-      <div className="board mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
+      <div className="mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
         {shown.map((stage) => (
           <Column key={stage} shell={shell} stage={stage} cards={found.filter((card) => card.stage === stage)} searching={words !== ""} open={store.open} />
         ))}
@@ -187,10 +201,10 @@ function MovedLine({ shell: { t }, store, moved: { card, act, error } }: Props &
   return (
     <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-fill py-1.5 ps-4 pe-1.5">
       <Icon name={act === "remove" ? "trash" : "inbox"} size={17} />
-      <p className="min-w-0 flex-[1_1_240px] text-[13px] leading-[1.5]">
-        <strong className="font-extrabold">{t(`applications.moved.${act}`)}</strong> {t(`applications.moved.${act}_line`, { title: card.title, company: card.company })}
+      <p className="min-w-0 flex-[1_1_240px] text-13.5 leading-1.45">
+        <strong className="font-bold">{t(`applications.moved.${act}`)}</strong> {t(`applications.moved.${act}_line`, { title: card.title, company: card.company })}
       </p>
-      <button type="button" onClick={() => store.put("restore", card)} className="min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat">
+      <button type="button" onClick={() => store.put("restore", card)} className="min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat">
         {t("applications.undo")}
       </button>
       <CloseButton words={t("applications.detail.close")} close={store.forget} />
@@ -200,7 +214,7 @@ function MovedLine({ shell: { t }, store, moved: { card, act, error } }: Props &
 
 function AddButton({ words, add }: { words: string; add: () => void }) {
   return (
-    <button type="button" onClick={add} className="flex min-h-[38px] shrink-0 items-center gap-[7px] rounded-[10px] bg-acc px-3.5 text-[13.5px] font-bold text-white">
+    <button type="button" onClick={add} className="flex min-h-[38px] shrink-0 items-center gap-[7px] rounded-[10px] bg-acc px-3.5 text-13.5 font-bold text-white">
       <Icon name="plus" size={16} />
       {words}
     </button>
@@ -211,8 +225,8 @@ function Screen({ title, line, add, busy, children }: { title: string; line?: st
   return (
     <main aria-busy={busy} className="flex min-h-0 min-w-0 flex-col ps-[18px] pt-5">
       <div className="flex min-h-[38px] items-center gap-2.5 pe-[18px]">
-        <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">{title}</h1>
-        <p className="flex-1 text-[13px] text-ink3">{line}</p>
+        <h1 className="text-26 font-extrabold tracking-title">{title}</h1>
+        <p className="flex-1 text-13 font-medium text-ink3">{line}</p>
         {add}
       </div>
       {children}
@@ -220,7 +234,7 @@ function Screen({ title, line, add, busy, children }: { title: string; line?: st
   );
 }
 
-export function Applications({ shell, store, models, applicant, watch }: Props & { models: ModelsStore; applicant: ApplicantStore; watch: () => void }) {
+export function Applications({ shell, store, models, go }: Props & { models: ModelsStore; go: Go }) {
   const { t, settings } = shell;
   const { list, opened, logging, drafts, moved } = useSyncExternalStore(store.subscribe, store.read);
   const { reading } = useSyncExternalStore(store.tailored.subscribe, store.tailored.read);
@@ -249,9 +263,12 @@ export function Applications({ shell, store, models, applicant, watch }: Props &
   }
   const { cards } = list;
   const empty = cards.length === 0;
-  const line = empty ? t("applications.none") : t("applications.in_progress", { number: new Intl.NumberFormat(settings.language).format(inProgress(cards)) });
+  const number = (many: number) => new Intl.NumberFormat(settings.language).format(many);
+  const needs = needsUser(shell, cards);
+  const going = t("applications.in_progress", { number: number(inProgress(cards)) });
+  const some = needs === 0 ? going : `${going} · ${t("applications.needs.count", { number: number(needs) })}`;
   return (
-    <Screen title={title} line={line} add={empty ? undefined : addButton}>
+    <Screen title={title} line={empty ? t("applications.none") : some} add={empty ? undefined : addButton}>
       {moved && (
         <div className="pt-3 pe-[18px]">
           <MovedLine shell={shell} store={store} moved={moved} />
@@ -260,13 +277,13 @@ export function Applications({ shell, store, models, applicant, watch }: Props &
       {empty ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 pe-[18px] pb-6">
           <Casey width={104} />
-          <p className="text-[17px] font-extrabold">{t("applications.empty")}</p>
+          <p className="text-17 font-extrabold">{t("applications.empty")}</p>
           {addButton}
         </div>
       ) : (
         <Board shell={shell} store={store} cards={cards} />
       )}
-      {opened && <Detail shell={shell} store={store} models={models} applicant={applicant} watch={watch} opened={opened} draft={drafts.get(opened.id)} />}
+      {opened && <Detail shell={shell} store={store} models={models} go={go} opened={opened} draft={drafts.get(opened.id)} />}
       {reading && <TailoredDialog key={reading.card.id} shell={shell} store={store.tailored} models={models} reading={reading} />}
       {logging && <LogForm shell={shell} store={store} logging={logging} />}
     </Screen>

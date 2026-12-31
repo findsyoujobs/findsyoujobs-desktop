@@ -1,7 +1,7 @@
 //! The job boards that the app reads in Chrome, and what 1 result of a search says
 //! (`coding-agent/specs/05-discovery.md`, R5.26).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 use std::sync::LazyLock;
 
@@ -111,14 +111,21 @@ pub struct Card {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Table {
-    board: Vec<JobBoard>,
+pub struct JobBoards {
+    /// The countries of each board that the app can't read in all of them yet, by its name.
+    pub planned: BTreeMap<String, Vec<String>>,
+    #[serde(rename = "board")]
+    pub rows: Vec<JobBoard>,
 }
 
 /// The job boards that the app ships with.
-pub fn shipped() -> Result<Vec<JobBoard>, toml::de::Error> {
-    let table: Table = toml::from_str(include_str!("../data/boards.toml"))?;
-    Ok(table.board)
+pub fn shipped() -> Result<JobBoards, toml::de::Error> {
+    toml::from_str(include_str!("../data/boards.toml"))
+}
+
+/// Whether a board of these countries has jobs in this one. A board with no country serves every country.
+pub fn serves(countries: &[String], country: &str) -> bool {
+    countries.is_empty() || countries.iter().any(|served| served == country)
 }
 
 /// What a card writes after its city: how far it is, or how many more places the job has.
@@ -127,7 +134,7 @@ static AFTER_CITY: LazyLock<Regex> =
 
 impl JobBoard {
     pub fn serves(&self, country: &str) -> bool {
-        self.countries.is_empty() || self.countries.iter().any(|served| served == country)
+        serves(&self.countries, country)
     }
 
     /// The board's name for a place that the app calls `name`. The app writes the long vowels of an Indian name, as in

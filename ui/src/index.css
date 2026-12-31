@@ -1,4 +1,5 @@
 @import "tailwindcss" source("..");
+@import "@fontsource/plus-jakarta-sans/400.css";
 @import "@fontsource/plus-jakarta-sans/500.css";
 @import "@fontsource/plus-jakarta-sans/600.css";
 @import "@fontsource/plus-jakarta-sans/700.css";
@@ -52,14 +53,70 @@
   --shadow-flat: var(--flat);
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-wordmark: "Fredoka", system-ui, sans-serif;
+  --text-*: initial;
+  --text-28: 28px;
+  --text-26: 26px;
+  --text-24: 24px;
+  --text-23: 23px;
+  --text-22: 22px;
+  --text-20: 20px;
+  --text-19: 19px;
+  --text-18: 18px;
+  --text-17: 17px;
+  --text-16: 16px;
+  --text-15: 15px;
+  --text-14_5: 14.5px;
+  --text-14: 14px;
+  --text-13_5: 13.5px;
+  --text-13: 13px;
+  --text-12_5: 12.5px;
+  --text-12: 12px;
+  --text-11_5: 11.5px;
+  --text-11: 11px;
+  --text-10_5: 10.5px;
+  --leading-*: initial;
+  --leading-normal: normal;
+  --leading-1: 1;
+  --leading-1_2: 1.2;
+  --leading-1_25: 1.25;
+  --leading-1_3: 1.3;
+  --leading-1_4: 1.4;
+  --leading-1_45: 1.45;
+  --leading-1_5: 1.5;
+  --leading-1_55: 1.55;
+  --leading-1_6: 1.6;
+  --tracking-*: initial;
+  --tracking-title: -0.02em;
+  --tracking-panel: -0.01em;
+  --tracking-name: .02em;
+  --tracking-figure: .07em;
+  --tracking-label: .08em;
+  --tracking-group: .09em;
+  --tracking-paper: .12em;
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
   --ease-slide: cubic-bezier(.3, .7, .3, 1);
 }
 
+@property --bar {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 @layer base {
+  * {
+    --bar: 0;
+  }
+
   html {
     background: var(--bg);
     color: var(--ink);
-    font-weight: 500;
+    font-weight: 400;
     line-height: normal;
   }
 
@@ -95,6 +152,18 @@
   }
 }
 
+@keyframes halo {
+  0%,
+  100% {
+    opacity: .22;
+  }
+
+  50% {
+    opacity: .9;
+    transform: scale(1.08);
+  }
+}
+
 @layer components {
   .avatar {
     background: oklch(.93 .05 var(--hue));
@@ -105,20 +174,68 @@
     background: oklch(.32 .06 var(--hue));
     color: oklch(.85 .09 var(--hue));
   }
+
+  .face {
+    --skin: oklch(.88 .09 var(--hue));
+    --rim: oklch(.56 .15 var(--hue));
+    position: relative;
+    display: grid;
+    flex: none;
+    border-radius: 50%;
+  }
+
+  .face-open {
+    padding: 4px;
+    outline: 2px solid var(--rim);
+    outline-offset: 2px;
+  }
+
+  .face-unread::after {
+    position: absolute;
+    top: -2px;
+    inset-inline-end: -2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--rim);
+    content: "";
+  }
+
+  .face-working::before {
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--rim);
+    border-radius: 50%;
+    animation: halo 1.6s ease-in-out infinite;
+    content: "";
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .face-working::before {
+      animation: none;
+    }
+  }
 }
 
 .more-below {
   background:
     linear-gradient(var(--panel), var(--panel)) bottom / 100% 1px no-repeat local,
-    linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat scroll;
+    linear-gradient(var(--line), var(--line)) bottom / calc(100% - 20px) 1px no-repeat scroll;
 }
 
-.board::-webkit-scrollbar {
+@utility scroll-pane {
+  overflow-y: scroll;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
   height: 10px;
 }
 
-.board::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-thumb {
+  min-width: 36px;
+  min-height: 36px;
   border: 3px solid transparent;
   border-radius: 999px;
-  background: var(--ringStrong) content-box;
+  background: color-mix(in srgb, var(--ringStrong) calc(var(--bar) * 100%), transparent) content-box;
 }

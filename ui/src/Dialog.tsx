@@ -46,8 +46,8 @@ export function TitledDialog({ name, line, icon, closes, close, children }: Titl
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <h2 className="text-[18px] font-extrabold tracking-[-0.01em]">{name}</h2>
-            {line && <p className="text-[13px] text-ink2">{line}</p>}
+            <h2 className="text-18 font-extrabold">{name}</h2>
+            {line && <p className="text-13 text-ink2">{line}</p>}
           </div>
           <button type="button" aria-label={closes} title={closes} onClick={close} className="grid size-[34px] place-items-center rounded-[9px] bg-fill text-ink2">
             <Icon name="x" size={16} />

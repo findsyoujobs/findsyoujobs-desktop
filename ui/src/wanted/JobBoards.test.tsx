@@ -13,7 +13,7 @@ const reed: SearchedBoard = { source: "reed", countries: ["GB"], is_enabled: tru
 const xing: SearchedBoard = { source: "xing", countries: ["AT", "CH", "DE"], is_enabled: false, last_read: null };
 
 function sources(...boards: SearchedBoard[]): Sources {
-  return { sources: [], job_boards: boards, last_scan: null, scan_every: "day", next_scan_at: null };
+  return { sources: [], job_boards: boards, missing: [], last_scan: null, scan_every: "day", next_scan_at: null };
 }
 
 async function launch(...boards: SearchedBoard[]) {

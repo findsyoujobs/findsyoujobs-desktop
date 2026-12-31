@@ -10,11 +10,11 @@ import { Needs, type Setting } from "./Fit";
 import type { DiscoverState, DiscoverStore, Shown } from "./store";
 import { count } from "./words";
 
-const quiet = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat";
-const link = "min-h-[24px] text-[12.5px] font-bold text-accText";
-const main = "min-h-[31px] shrink-0 rounded-[9px] bg-acc px-3 text-[12.5px] font-bold text-white";
+const quiet = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat";
+const link = "min-h-[24px] text-12.5 font-bold text-accText";
+const main = "min-h-[31px] shrink-0 rounded-[9px] bg-acc px-3 text-13 font-bold text-white";
 const priceId = "scoring-price";
-const small = "text-[12.5px] leading-[1.45]";
+const small = "text-12.5 leading-1.45";
 
 /** Where the user fixes what made the calls fail, or nothing if another press is all they can do. */
 function fixOf(error: ErrorCode): "resume" | "models" | undefined {
@@ -25,7 +25,7 @@ function fixOf(error: ErrorCode): "resume" | "models" | undefined {
 function Head({ words, isGoing = false, name, press }: { words: string; isGoing?: boolean; name: string; press: (() => void) | undefined }) {
   return (
     <div className="flex min-h-[31px] items-center gap-3">
-      <p role={isGoing ? "status" : undefined} className={`min-w-0 flex-1 text-[13px] ${isGoing ? "font-bold text-accText" : "font-semibold"}`}>
+      <p role={isGoing ? "status" : undefined} className={`min-w-0 flex-1 text-13 ${isGoing ? "font-bold text-accText" : "font-semibold"}`}>
         {words}
       </p>
       {press && (
@@ -78,7 +78,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
               {run !== null && (
                 <Head isGoing words={t(hold ? "discover.score.waits" : "discover.score.going", { done: number(run.scored), total: number(run.total) })} name={t("discover.score.stop")} press={store.stopScoring} />
               )}
-              {run?.is_resumed && <p className={`${small} text-ink3`}>{t("discover.score.resumed")}</p>}
+              {run?.is_resumed && <p className={`${small} text-ink2`}>{t("discover.score.resumed")}</p>}
               {(to_score.length > 0 || run === null) && <Head words={t("discover.score.to_score", { number: number(to_score.length) })} name={t("discover.score.now")} press={to_score.length > 0 ? store.score : undefined} />}
               {warnings.map((words) => (
                 <p key={words} className={`${small} font-semibold text-warnInk`}>
@@ -86,7 +86,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
                 </p>
               ))}
               {isPriced && (
-                <p id={priceId} className={`${small} text-ink3`}>
+                <p id={priceId} className={`${small} text-ink2`}>
                   {cost}
                   {limit !== "" && <span className="font-semibold text-warnInk">{` ${limit}`}</span>}
                 </p>

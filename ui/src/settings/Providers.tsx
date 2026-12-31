@@ -10,7 +10,7 @@ import type { Ready } from "../shell";
 import { because, goesOn, joined, waitsForReset } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Group } from "./Card";
-import { quiet, strong } from "./controls";
+import { foot, intoView, quiet, rowLine, rowName, stepQuiet, stepStrong, strong } from "./controls";
 import { anyCost, checkCost, paidWords, readsResume } from "./cost";
 import { exampleAddress, isAllOff, isRefused, type Kept, type ModelsStore, pickOf, subscriptionOf } from "./models";
 import { Opened } from "./Opened";
@@ -49,11 +49,16 @@ const looks: Readonly<Record<Health, string>> = {
   paused: "bg-badSoft text-bad",
 };
 const payers = { per_call: "models.pays", plan: "models.plan_pays", free: "models.key_none" } as const satisfies Record<Billing, string>;
-const field = "h-10 w-full min-w-0 rounded-[10px] bg-fill px-3 font-mono text-[13.5px]";
+const field = "h-10 w-full min-w-0 rounded-[10px] bg-fill px-3 font-mono text-13.5";
 /** A ring of 18 px with a dot of 10 px once it is picked, also in a window without the focus, where macOS greys its own. */
 const dot =
   "size-[18px] shrink-0 appearance-none rounded-full border-[1.5px] border-ring bg-clip-content p-[2.5px] checked:border-acc checked:bg-acc forced-colors:appearance-auto";
-const small = "text-[12.5px] leading-[1.45] text-mute";
+const inSettings = { name: rowName, line: rowLine, pill: "text-11.5", quiet, strong };
+const inStep: typeof inSettings = { name: "text-14 font-bold", line: "text-12.5 leading-1.45 text-mute", pill: "text-12", quiet: stepQuiet, strong: stepStrong };
+
+function lookOf({ inOnboarding }: Pick<Props, "inOnboarding">): typeof inSettings {
+  return inOnboarding ? inStep : inSettings;
+}
 
 export function companyName(t: Translate, company: Company): string {
   return company === "local" ? t("models.name.local") : companies[company];
@@ -140,10 +145,10 @@ function lineOf(props: HeldProps): string {
   return shell.t(connection.has_key ? "models.key_kept" : payers[billing]);
 }
 
-function Pill({ health, children }: { health: Health; children: ReactNode }) {
+function Pill({ health, size, children }: { health: Health; size: string; children: ReactNode }) {
   if (health === "none") return null;
   return (
-    <span className={`flex shrink-0 items-center gap-[5px] rounded-full px-[9px] py-[3px] text-[12px] font-bold ${looks[health]}`}>
+    <span className={`flex shrink-0 items-center gap-[5px] rounded-full px-[9px] py-[3px] font-bold ${size} ${looks[health]}`}>
       {health === "ready" && <Icon name="check" size={13} />}
       {children}
     </span>
@@ -152,7 +157,7 @@ function Pill({ health, children }: { health: Health; children: ReactNode }) {
 
 function Tile({ company }: { company: Company }) {
   return (
-    <span aria-hidden className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-[15px] font-extrabold text-ink2">
+    <span aria-hidden className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-15 font-extrabold text-ink2">
       {company === "local" ? <Icon name="window" size={18} /> : companies[company].charAt(0)}
     </span>
   );
@@ -169,10 +174,10 @@ function openLink(url: string): void {
   void call("app.open_external", { url }).catch(reportError);
 }
 
-function KeysLink({ shell: { t }, known: { company, keys_page } }: OptionProps) {
+function KeysLink({ shell: { t }, inOnboarding, known: { company, keys_page } }: OptionProps) {
   if (keys_page === null) return null;
   return (
-    <button type="button" onClick={() => openLink(keys_page)} className={`${quiet} flex items-center gap-1.5`}>
+    <button type="button" onClick={() => openLink(keys_page)} className={`${lookOf({ inOnboarding }).quiet} flex items-center gap-1.5`}>
       {t("models.open_keys", { name: companyName(t, company) })}
       <Icon name="external" size={13} />
     </button>
@@ -182,7 +187,7 @@ function KeysLink({ shell: { t }, known: { company, keys_page } }: OptionProps) 
 function Address({ shell: { t }, known: { provider, connection, default_base_url }, isReadOnly }: OptionProps & { isReadOnly: boolean }) {
   const own = connection !== null && connection.base_url !== default_base_url ? connection.base_url : null;
   return (
-    <label className="flex flex-col gap-1 text-[12.5px] font-semibold text-ink2">
+    <label className="flex flex-col gap-1 text-12.5 font-semibold text-ink2">
       {t("models.address")}
       <input
         name="base_url"
@@ -208,6 +213,7 @@ function KeyForm(props: OptionProps & { form: Kept["form"] }) {
   const isLocal = provider === "local";
   const reads = isAllOff(kept) ? readsResume(shell, kept, known) : "";
   const isSaving = form?.saving ?? false;
+  const look = lookOf(props);
   return (
     <form
       aria-label={t(`models.name.${provider}`)}
@@ -232,34 +238,30 @@ function KeyForm(props: OptionProps & { form: Kept["form"] }) {
           dir="ltr"
           className={field}
         />
-        <button type="submit" disabled={isSaving} className={`${strong} h-10`}>
+        <button type="submit" disabled={isSaving} className={`${look.strong} h-10`}>
           {t(isLocal ? "models.test" : "models.check_key")}
         </button>
       </div>
       {!isLocal && !inOnboarding && (
         <details>
-          <summary className="cursor-pointer text-[12.5px] font-semibold text-ink2">{t("models.advanced")}</summary>
+          <summary className="cursor-pointer text-12.5 font-semibold text-ink2">{t("models.advanced")}</summary>
           <div className="pt-2">
             <Address {...props} isReadOnly={isSaving} />
           </div>
         </details>
       )}
-      <p className={small}>{joined(t("models.key_note"), ...(isLocal ? [] : [t("models.check_note"), checkCost(shell, known)]))}</p>
-      {reads !== "" && <p className="text-[12.5px] leading-[1.45] text-ink2">{reads}</p>}
+      <p className={look.line}>{joined(t("models.key_note"), ...(isLocal ? [] : [t("models.check_note"), checkCost(shell, known)]))}</p>
+      {reads !== "" && <p className="text-12.5 leading-1.45 text-ink2">{reads}</p>}
       <div className="flex flex-wrap gap-2">
         <KeysLink {...props} />
         {form && (
-          <button type="button" disabled={isSaving} onClick={() => store.edit(undefined)} className={quiet}>
+          <button type="button" disabled={isSaving} onClick={() => store.edit(undefined)} className={look.quiet}>
             {t("resume.cancel")}
           </button>
         )}
       </div>
     </form>
   );
-}
-
-function intoView(shown: HTMLElement | null): void {
-  shown?.scrollIntoView({ block: "nearest" });
 }
 
 /** What the last result said: why the provider does not work, or the model that answered the test. */
@@ -273,10 +275,10 @@ function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionPr
         <Icon name="alert" size={17} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-bold">{title}</p>
+        <p className="text-14 font-bold">{title}</p>
         <details className="pt-1">
-          <summary className="cursor-pointer text-[13px] font-semibold text-ink2">{t("models.details")}</summary>
-          <code dir="ltr" className="font-mono text-[12px] text-ink3">
+          <summary className="cursor-pointer text-13 font-semibold text-ink2">{t("models.details")}</summary>
+          <code dir="ltr" className="font-mono text-12 text-ink3">
             {code}
           </code>
         </details>
@@ -296,8 +298,8 @@ function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionPr
         <Icon name="check" size={17} />
       </span>
       <div className="min-w-0 flex-1">
-        {connection?.has_key && <p className="text-[14px] font-bold">{t("models.works")}</p>}
-        <p className="text-[13px] leading-[1.5] text-ink2">{`${t("models.answered", { model, time })} ${paidWords(t, cost_source, cost_usd, (way) => t(`models.cost.${way}`, { cost, date }))}`}</p>
+        {connection?.has_key && <p className="text-14 font-bold">{t("models.works")}</p>}
+        <p className="text-13 leading-1.5 text-ink2">{`${t("models.answered", { model, time })} ${paidWords(t, cost_source, cost_usd, (way) => t(`models.cost.${way}`, { cost, date }))}`}</p>
       </div>
     </div>
   );
@@ -309,8 +311,8 @@ function Waits({ shell, hold }: { shell: Ready; hold: Hold }) {
   const waits = waiting === 0 ? "" : shell.t("holds.waiting", { number: count(shell.settings.language, waiting) });
   return (
     <div>
-      <p className="text-[12.5px] leading-[1.45] text-bad">{joined(because(shell, hold), goesOn(shell, hold), waits)}</p>
-      <p className="font-mono text-[11.5px] wrap-anywhere text-ink2">
+      <p className="text-12.5 leading-1.45 text-bad">{joined(because(shell, hold), goesOn(shell, hold), waits)}</p>
+      <p className="font-mono text-11.5 wrap-anywhere text-ink2">
         <span dir="ltr">{[reason, model, detail].filter((part) => part !== null && part !== "").join(" · ")}</span>
       </p>
     </div>
@@ -318,14 +320,14 @@ function Waits({ shell, hold }: { shell: Ready; hold: Hold }) {
 }
 
 /** How to sign in to a plan, for a tool that is on this computer. */
-function SignIn({ shell: { t }, store, known: { provider, command } }: OptionProps) {
+function SignIn({ shell: { t }, store, inOnboarding, known: { provider, command } }: OptionProps) {
   if (command === null) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <code dir="ltr" className="rounded-[9px] bg-fill px-3 py-[7px] font-mono text-[13px] select-all">
+      <code dir="ltr" className="rounded-[9px] bg-fill px-3 py-[7px] font-mono text-13 select-all">
         {command.sign_in}
       </code>
-      <button type="button" aria-label={`${t("failed.retry")}, ${t(`models.name.${provider}`)}`} onClick={() => store.check(provider)} className={quiet}>
+      <button type="button" aria-label={`${t("failed.retry")}, ${t(`models.name.${provider}`)}`} onClick={() => store.check(provider)} className={lookOf({ inOnboarding }).quiet}>
         {t("failed.retry")}
       </button>
     </div>
@@ -336,9 +338,10 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
   const { provider, command, connection, is_supported } = known;
   const { t } = shell;
   const name = t(`models.name.${provider}`);
-  const note = (text: string): ReactNode => text !== "" && <p className={`basis-full ${small} ${inOnboarding ? "ps-[30px]" : ""}`}>{text}</p>;
-  const button = (words: string, press: () => void, look = quiet, disabled = false): ReactNode => (
-    <button type="button" aria-label={`${words}, ${name}`} disabled={disabled} onClick={press} className={look}>
+  const look = lookOf({ inOnboarding });
+  const note = (text: string): ReactNode => text !== "" && <p className={`basis-full ${look.line} ${inOnboarding ? "ps-[30px]" : ""}`}>{text}</p>;
+  const button = (words: string, press: () => void, className = look.quiet, disabled = false): ReactNode => (
+    <button type="button" aria-label={`${words}, ${name}`} disabled={disabled} onClick={press} className={className}>
       {words}
     </button>
   );
@@ -358,7 +361,7 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
     if (state === "signed_in" && !inOnboarding && (connection === null || isRefused(known))) {
       return (
         <>
-          {button(t("models.plan.connect"), () => store.connect({ provider }), strong, kept.busy.includes(provider))}
+          {button(t("models.plan.connect"), () => store.connect({ provider }), look.strong, kept.busy.includes(provider))}
           {remove}
           {isAllOff(kept) && note(readsResume(shell, kept, known))}
         </>
@@ -375,7 +378,7 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
     <>
       {canRetry && button(t("failed.retry"), () => usage.retry(provider))}
       {canGetWork && button(t("models.use_for_all"), () => void store.use(provider))}
-      {canTest && button(t("models.test"), () => store.test(provider), quiet, health === "testing")}
+      {canTest && button(t("models.test"), () => store.test(provider), look.quiet, health === "testing")}
       {command === null && !needsKey(known) && button(t("models.change"), edit)}
       {remove}
       {canRetry && holds.some(({ waiting }) => waiting > 0) && note(joined(t("wanted.one_call"), anyCost(shell, known)))}
@@ -399,10 +402,11 @@ function Option(props: OptionProps & { ring?: string }) {
   const form = kept.form?.provider === provider ? kept.form : undefined;
   const name = optionName(t, known, isOnly);
   const plan = kept.plans[provider];
+  const look = lookOf(props);
   const words = (
     <span className="min-w-0 flex-[1_1_180px]">
-      <span className="block text-[14px] font-bold">{name}</span>
-      <span className="block text-[12.5px] leading-[1.45] wrap-anywhere text-mute">{lineOf({ ...props, holds })}</span>
+      <span className={`block ${look.name}`}>{name}</span>
+      <span className={`block wrap-anywhere ${look.line}`}>{lineOf({ ...props, holds })}</span>
     </span>
   );
   const isPicked = pickOf(kept)?.provider === provider;
@@ -430,16 +434,16 @@ function Option(props: OptionProps & { ring?: string }) {
             {words}
           </>
         )}
-        <Pill health={health}>{health !== "none" && (paused?.until != null ? t("models.paused_until", { when: moment(settings.language, paused.until) }) : t(`models.state.${health}`))}</Pill>
+        <Pill health={health} size={look.pill}>{health !== "none" && (paused?.until != null ? t("models.paused_until", { when: moment(settings.language, paused.until) }) : t(`models.state.${health}`))}</Pill>
         {!form && <Buttons {...props} holds={holds} health={health} />}
       </div>
       {connection !== null && connection.base_url !== default_base_url && (
-        <p className="text-[12.5px] leading-[1.45] wrap-anywhere text-ink3">
+        <p className="text-12.5 leading-1.45 wrap-anywhere text-ink3">
           <span dir="ltr">{connection.base_url}</span>
         </p>
       )}
       {needsSignIn(kept, known) && <SignIn {...props} />}
-      {command !== null && connection === null && health === "ready" && <p className={small}>{t("models.plan.runs")}</p>}
+      {command !== null && connection === null && health === "ready" && <p className={look.line}>{t("models.plan.runs")}</p>}
       {plan?.phase === "failed" && <Failure t={t} title={t("models.plan.unknown")} error={plan.error} again={t("failed.retry")} retry={() => store.check(provider)} />}
       {holds.map((hold) => (
         <Waits key={hold.model} shell={shell} hold={hold} />
@@ -464,7 +468,7 @@ function CompanyRow(props: KeptProps & { company: Company; options: readonly Kno
     <li className={ring}>
       <div className="flex items-center gap-3 px-3.5 py-[11px]">
         <Tile company={company} />
-        <p className="text-[14px] font-bold">{name}</p>
+        <p className={lookOf(props).name}>{name}</p>
       </div>
       <ul aria-label={name}>
         {options.map((known) => (
@@ -496,7 +500,7 @@ export function ProviderList(props: KeptProps) {
   if (inOnboarding) {
     return (
       <>
-        {hasNoPlan(kept) && <p className="rounded-xl bg-fill px-3.5 py-3 text-[13px] leading-[1.5] text-ink2">{t("models.plan.none")}</p>}
+        {hasNoPlan(kept) && <p className="rounded-xl bg-fill px-3.5 py-3 text-13 leading-1.5 text-ink2">{t("models.plan.none")}</p>}
         {list}
       </>
     );
@@ -504,7 +508,7 @@ export function ProviderList(props: KeptProps) {
   return (
     <Group id="providers" title={t("models.providers")}>
       {list}
-      <p className="text-[12.5px] text-mute">{t("models.providers_foot")}</p>
+      <p className={foot}>{t("models.providers_foot")}</p>
     </Group>
   );
 }

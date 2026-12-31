@@ -11,11 +11,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::app::{NoInput, NoOutput};
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::{Job, JobInput, get};
 use crate::llm::holds::Hold;
 use crate::llm::{CallPrice, Kind, at_most, complete};
+use crate::runner::Asker;
 use crate::runner::kinds::OpCtx;
 use crate::settings::{known, stored};
 
@@ -338,9 +339,11 @@ pub async fn run(ctx: Ctx, input: ScoreJobs) -> Result<Scoring, CoreError> {
         let ids = jobs::still_to_score(db, &input.jobs)?;
         Ok(asked(ids, &input.price))
     };
-    ctx.runner
-        .submit_batch(KIND, RequestedBy::App, find)
-        .await?;
+    let asker = match &ctx.caller {
+        Caller::User => Asker::from(RequestedBy::App),
+        casey @ Caller::Agent(_) => casey.into(),
+    };
+    ctx.runner.submit_batch(KIND, asker, find).await?;
     status(ctx, NoInput {}).await
 }
 
@@ -358,19 +361,18 @@ pub async fn rescore(ctx: Ctx, input: ScoreAgain) -> Result<Job, CoreError> {
     }
     Missing::refuse(missing)?;
     let (id, price) = (input.id.clone(), input.price);
+    let by = ctx.caller.requested_by();
     let find = move |db: &_| {
         let Some((job, _)) = jobs::get(db, &id)? else {
             return Ok(Vec::new());
         };
         if let Some(asked) = ops::unfinished(db, KIND, &id)? {
-            ops::hurry(db, &asked, RequestedBy::User)?;
+            ops::hurry(db, &asked, by)?;
         }
         let is_needed = job.scoring.is_none() && !job.is_score_current;
         Ok(asked(is_needed.then_some(id).into_iter().collect(), &price))
     };
-    ctx.runner
-        .submit_batch(KIND, RequestedBy::User, find)
-        .await?;
+    ctx.runner.submit_batch(KIND, &ctx.caller, find).await?;
     get(ctx, JobInput { id: input.id }).await
 }
 

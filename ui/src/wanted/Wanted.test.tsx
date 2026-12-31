@@ -318,6 +318,23 @@ test("Escape closes the list, a title already there is not offered again, and a 
   expect((await screen.findByRole("alert")).textContent).toBe("The app could not read or save your data.");
 });
 
+test.each([
+  ["Settings", "done", "text-ink"],
+  ["onboarding", "wanted", "text-accText"],
+] as const)("ui.md section 3.2: in %s a chosen chip has the tone of its board", async (_place, step, tone) => {
+  mockIPC(fakeCore({ step, prefs: { titles: ["Cook"], workplaces: ["remote"], freshness_days: null } }).answer);
+  fakeDisplay();
+  await openPage();
+  if (step === "done") {
+    const user = userEvent.setup();
+    await openSettings(user);
+    await user.click(screen.getByRole("button", { name: "Job search" }));
+  }
+  const tones = (name: string): string[] => [...screen.getByRole("button", { name }).classList].filter((style) => /^text-[a-z]/i.test(style));
+  await screen.findByRole("button", { name: "Remote" });
+  expect([tones("Remote"), tones("Any"), tones("On-site")]).toEqual([[tone], [tone], ["text-ink2"]]);
+});
+
 test("the last title, workplace and job type stay, each with its reason", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], workplaces: ["remote"], job_types: ["contract"] } }));
   const remove = await screen.findByRole<HTMLButtonElement>("button", { name: "Remove Cook" });
@@ -509,14 +526,14 @@ const nine = new Date(2026, 11, 28, 9, 0).getTime();
 test("R5.20: the user picks how often the app looks for jobs, and the screen says when the next scan is and what the last one did", async () => {
   const core = fakeCore({ prefs: { titles: ["Cook"] } });
   core.answers.set("operations.list", { operations: [scanned], total: 1 });
-  core.answers.set("sources.list", { sources: [], job_boards: [], last_scan: read, scan_every: "day", next_scan_at: nine });
+  core.answers.set("sources.list", { sources: [], job_boards: [], missing: [], last_scan: read, scan_every: "day", next_scan_at: nine });
   const { user } = await launch(core);
   const picks = await screen.findByRole("radiogroup", { name: "Look for new jobs" });
   expect(within(picks).getAllByRole("radio").map((radio) => radio.parentElement?.textContent)).toEqual(["Every hour", "Every 4 hours", "Every day", "On app open", "Never"]);
   expect(within(picks).getByRole<HTMLInputElement>("radio", { name: "Every day" }).checked).toBe(true);
   expect(await screen.findByText("Next scan: Dec 28, 9:00 AM. The last scan read 19 sources in 7 minutes 24 seconds. New jobs: 23.")).toBeTruthy();
 
-  core.answers.set("sources.list", { sources: [], job_boards: [], last_scan: read, scan_every: "off", next_scan_at: null });
+  core.answers.set("sources.list", { sources: [], job_boards: [], missing: [], last_scan: read, scan_every: "off", next_scan_at: null });
   await user.click(within(picks).getByRole("radio", { name: "Never" }));
   expect(await screen.findByText(/^The next scan starts when you press Scan now\. The last scan read 19/)).toBeTruthy();
   expect(saved(core)).toEqual([{ scan_every: "off" }]);

@@ -77,6 +77,8 @@ while True:
         mode = "alert"
     if verb == "click" and json.loads(args)["name"] == "About":
         screen = "About"
+    if verb == "click" and json.loads(args).get("first"):
+        screen = "The first of them"
     visitor.sendall(json.dumps(json.dumps(answer)).encode())
     visitor.close()
 '''
@@ -282,6 +284,13 @@ class QaTest(unittest.TestCase):
         run = self.launched()
         code, said = self.qa("click", "--run", run, "--role", "button", "--name", "About")
         self.assertEqual((code, said), (0, '- button "About" [current=page]\n'))
+
+    def test_a_click_on_the_first_of_several_tells_the_driver_and_the_log(self) -> None:
+        run = self.launched()
+        code, said = self.qa("click", "--run", run, "--role", "button", "--name", "Try again", "--first")
+        self.assertEqual((code, said), (0, '- button "The first of them" [current=page]\n'))
+        steps = (Path(run) / "evidence" / "steps.log").read_text(encoding="utf-8")
+        self.assertRegex(steps, r'click \{"role": "button", "name": "Try again", "first": true\} ok\n$')
 
     def test_a_refused_step_fails_and_logs_why(self) -> None:
         run = self.launched()

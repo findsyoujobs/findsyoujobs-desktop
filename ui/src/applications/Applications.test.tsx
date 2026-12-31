@@ -54,6 +54,16 @@ async function openCard(user: ReturnType<typeof userEvent.setup>, title: string)
   return within(await screen.findByRole("dialog", { name: "Application" }));
 }
 
+test.each([
+  [86, "text-goodInk"],
+  [78, "text-warnInk"],
+  [40, "text-bad"],
+])("ui.md section 3.5: a card's score of %s is in the tone it has in Discover", async (score, tone) => {
+  const scored = application();
+  await launch(fakeCore({ applications: [{ ...scored, card: { ...scored.card, score } }] }));
+  expect([...(await screen.findByTitle("How well the job fits you, of 100")).classList]).toContain(tone);
+});
+
 function field(name: string): HTMLInputElement {
   return screen.getByRole<HTMLInputElement>("textbox", { name });
 }

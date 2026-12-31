@@ -17,7 +17,7 @@ const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "green
 const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, not_wanted: 0, failure: "board_closed" } };
 
 const lastScan: LastScan = { read: 2, new_jobs: 3, unread: [], read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
-const daily = { job_boards: [], scan_every: "day", next_scan_at: null } satisfies Partial<Sources>;
+const daily = { job_boards: [], missing: [], scan_every: "day", next_scan_at: null } satisfies Partial<Sources>;
 const unreadBoards = (number: number): LastScan["unread"] => Array.from({ length: number }, (_, at) => ({ url: `https://jobs.lever.co/acme${at}`, source: "lever", company: `Acme ${at}`, failure: "board_unreachable" }));
 
 function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
@@ -218,6 +218,8 @@ test("the user follows a company by its name or its link, the app says which one
   const { core, user } = await launch(fakeCore());
   await user.click(press("Companies you follow"));
   const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
+  const { className } = dialog.getByRole("heading", { name: "Companies you follow" });
+  expect(className, "ui.md section 3.2: a dialog's title has no letter spacing").toBe("text-18 font-extrabold");
   const field = dialog.getByRole<HTMLInputElement>("textbox", { name: "A company's name, or a link to its job board" });
   expect(dialog.getByText(/^The app reads job boards on Arbeitnow, Arbeitsagentur, Ashby, .* and XING\.$/)).toBeTruthy();
   core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse", company: "Halcyon Labs", was_followed: false });
@@ -465,11 +467,11 @@ test("R5.33: the count beside Discover is the whole list, and only the tabs foll
   core.answers.set("jobs.list", list(rows, { counts: { all: 28, new: 5, closed: 0, trashed: 4, left_out: 0 }, hidden: 90, unfiltered: 118 }));
   const { user } = await launch(core);
   expect(press("Discover").textContent).toBe("Discover118");
-  expect(screen.getByRole("button", { name: "All28" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "All 28" })).toBeTruthy();
   expect(screen.getByText("Jobs your filters hide: 90")).toBeTruthy();
   core.answers.set("jobs.list", list(rows, { counts: { all: 3, new: 1, closed: 0, trashed: 0, left_out: 0 }, unfiltered: 118 }));
   await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "k");
-  expect(await screen.findByRole("button", { name: "All3" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "All 3" })).toBeTruthy();
   expect(press("Discover").textContent).toBe("Discover118");
 });
 
@@ -527,17 +529,16 @@ test("R5.10: after the job search changes, Discover shows the jobs it leaves out
   const left = [row("2", "Backend Engineer", { misses: "title" }), row("3", "Data Engineer", { misses: "place" })];
   core.answers.set("jobs.list", list(left, { counts }));
   core.answers.set("jobs.get", job({ id: "2", title: "Backend Engineer", misses: "title" }));
-  await user.click(screen.getByRole("button", { name: "Left out2" }));
+  await user.click(screen.getByRole("button", { name: "Left out 2" }));
   await vi.waitFor(() => expect(titles()).toEqual(["Backend Engineer", "Data Engineer"]));
   expect(sent(core, "jobs.list").at(-1)).toMatchObject({ tab: "left_out" });
   const tabs = screen.getByRole("group", { name: "Job state" });
   expect(tabs.classList.contains("flex-wrap"), "5 tabs stay on 1 line").toBe(false);
-  const picked = within(tabs).getByRole("button", { pressed: true });
-  expect(picked.classList.contains("flex-col"), "the count is under the name").toBe(true);
-  const others = within(tabs).getAllByRole("button", { pressed: false });
-  expect(picked.classList.contains("shrink-0"), "the open tab shows its whole name").toBe(true);
-  expect(others.map(({ title }) => title)).toEqual(["All", "New", "Closed", "Trashed"]);
-  expect(others.every(({ classList }) => classList.contains("min-w-0")), "the others may get narrower").toBe(true);
+  expect(tabs.parentElement?.classList.contains("overflow-x-auto"), "a tab that finds no room scrolls into sight").toBe(true);
+  const each = within(tabs).getAllByRole("button");
+  expect(each.map(({ textContent }) => textContent), "the count is on the line of the name").toEqual(["All 1", "New 0", "Closed 0", "Trashed 0", "Left out 2"]);
+  expect(each.filter(({ classList }) => !classList.contains("shrink-0") || classList.contains("flex-col")), "every tab shows its whole name").toEqual([]);
+  expect(within(tabs).getByRole("button", { pressed: true }).textContent).toBe("Left out 2");
   await user.click(jobButton("Backend Engineer"));
   expect(await screen.findByRole("article", { name: "Backend Engineer" })).toBeTruthy();
   expect(jobButton("Backend Engineer").textContent).toContain("Misses: Job titles");
@@ -546,7 +547,7 @@ test("R5.10: after the job search changes, Discover shows the jobs it leaves out
   const none = { ...counts, left_out: 0 };
   core.answers.set("jobs.list", list([], { counts: none }));
   await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "z");
-  const tab = await screen.findByRole("button", { name: "Left out0" });
+  const tab = await screen.findByRole("button", { name: "Left out 0" });
   expect(tab.getAttribute("aria-pressed")).toBe("true");
   core.answers.set("jobs.list", list(left, { counts }));
   await user.clear(screen.getByRole("searchbox", { name: "Search jobs" }));
@@ -569,7 +570,7 @@ async function launchLeftOut() {
   const { user } = await launch(core);
   await screen.findByRole("article");
   core.answers.set("jobs.list", list([row("3", "Data Engineer", { misses: "place" })], { counts }));
-  await user.click(press("Left out1"));
+  await user.click(press("Left out 1"));
   await vi.waitFor(() => expect(titles()).toEqual(["Data Engineer"]));
   core.answers.set("jobs.get", job(unread));
   return { core, user };
@@ -958,6 +959,23 @@ test("the count of the sources not read opens the list of them, each with its re
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+test("R5.39: after a scan Discover names the job boards that the app can't read yet, by country", async () => {
+  const core = full();
+  const missing = [
+    { country: "IN", boards: ["linkedin"] },
+    { country: "GB", boards: ["adzuna", "cvlibrary", "cwjobs", "glassdoor", "indeed", "linkedin", "seek", "stepstone", "totaljobs"] },
+  ];
+  core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing });
+  await launch(core);
+  expect(screen.getByText("Job boards the app can't read yet (India): LinkedIn")).toBeTruthy();
+  expect(screen.getByText("Job boards the app can't read yet (United Kingdom): Adzuna, CV-Library, CWJobs, Glassdoor, Indeed, LinkedIn, Seek, StepStone, and Totaljobs")).toBeTruthy();
+  expect(screen.queryByText(/^Sources not fully read/)).toBeNull();
+  expect(await violations()).toEqual([]);
+  scans(core, scan("running", { progress_note: "0/2/0" }), scan("succeeded", { id: "scan-0" }));
+  await moved("running");
+  await vi.waitFor(() => expect(screen.queryByText(/^Job boards the app can't read yet/)).toBeNull());
+});
+
 test("a followed company whose board is closed says so in the companies, and the user stops following it", async () => {
   const { core, user } = await launch();
   await user.click(press("Companies you follow"));
@@ -1338,6 +1356,15 @@ test.each([
   core.answers.set("jobs.list", list(rows, { to_score: named(jobs), price: { ...key8, each_usd } }));
   await launch(core);
   expect(await price()).toBe(`${eachIs} ${words}`);
+});
+
+test("ui.md section 3.2: on the grey box of the scoring, the 2 lines are in ink2", async () => {
+  const core = full();
+  scoring(core, { run: going(1, 3, { is_resumed: true }) });
+  core.answers.set("jobs.list", list(rows, { to_score: named(3) }));
+  await launch(core);
+  const lines = [await screen.findByText(/^The app closed during this run/), screen.getByText(new RegExp(`^${eachIs}`))];
+  expect(lines.map(({ classList }) => classList.contains("text-ink2"))).toEqual([true, true]);
 });
 
 test.each([

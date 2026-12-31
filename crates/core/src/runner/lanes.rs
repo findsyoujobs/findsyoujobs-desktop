@@ -15,6 +15,10 @@ pub static LANES: &[Lane] = &[
         cap: 4,
     },
     Lane {
+        name: "chat",
+        cap: 4,
+    },
+    Lane {
         name: "maintenance",
         cap: 1,
     },

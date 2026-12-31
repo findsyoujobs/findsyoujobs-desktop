@@ -14,7 +14,7 @@ use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::dispatch::{ACTIONS, Cost, Dispatcher, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::identity;
-use findsyoujobs_core::llm::Tools;
+use findsyoujobs_core::llm::{Kind, Tools};
 use findsyoujobs_fake_llm::FakeLlm;
 use model::{connect_to, streamed};
 use price::price;
@@ -108,7 +108,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "applications.restore",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Tailor)),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -117,6 +117,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
+            ),
+            (
+                "apply.code",
+                Cost::Application,
+                Reversibility::Irreversible,
+                false
             ),
             ("apply.get", Cost::Free, Reversibility::Read, true),
             (
@@ -131,10 +137,110 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::Irreversible,
                 false
             ),
+            (
+                "apply.take_over",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "browser.choose",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "browser.click",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "browser.hand_back",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("browser.hide", Cost::Free, Reversibility::Read, true),
+            (
+                "browser.input",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "browser.navigate",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("browser.observe", Cost::Free, Reversibility::Read, true),
             ("browser.pages", Cost::Free, Reversibility::Read, true),
+            ("browser.read_text", Cost::Free, Reversibility::Read, true),
             ("browser.show", Cost::Free, Reversibility::Read, true),
             ("browser.status", Cost::Free, Reversibility::Read, true),
+            (
+                "browser.take_control",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "browser.type",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "browser.upload",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.delete",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("chats.get", Cost::Free, Reversibility::Read, true),
+            ("chats.list", Cost::Free, Reversibility::Read, true),
+            (
+                "chats.new",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.read",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.rename",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.send",
+                Cost::LlmSpend(Some(Kind::Chat)),
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.set_level",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.undo",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("countries.list", Cost::Free, Reversibility::Read, true),
             (
                 "documents.export_pdf",
@@ -144,7 +250,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "documents.generate",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Tailor)),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -157,7 +263,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "jobs.apply",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Tailor)),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -190,7 +296,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("llm.holds.list", Cost::Free, Reversibility::Read, true),
             (
                 "llm.holds.retry",
-                Cost::LlmSpend,
+                Cost::LlmSpend(None),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -210,7 +316,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("llm.providers.list", Cost::Free, Reversibility::Read, true),
             (
                 "llm.providers.test",
-                Cost::LlmSpend,
+                Cost::LlmSpend(None),
                 Reversibility::Read,
                 true
             ),
@@ -331,17 +437,22 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("scan.run", Cost::Free, Reversibility::ReversibleWrite, true),
             (
                 "scoring.rescore",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Score)),
                 Reversibility::ReversibleWrite,
                 true
             ),
             (
                 "scoring.run",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Score)),
                 Reversibility::ReversibleWrite,
                 true
             ),
-            ("scoring.score", Cost::LlmSpend, Reversibility::Read, true),
+            (
+                "scoring.score",
+                Cost::LlmSpend(Some(Kind::Score)),
+                Reversibility::Read,
+                true
+            ),
             ("scoring.status", Cost::Free, Reversibility::Read, true),
             (
                 "scoring.stop",
@@ -377,7 +488,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "titles.from_resume",
-                Cost::LlmSpend,
+                Cost::LlmSpend(Some(Kind::Extract)),
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -480,15 +591,27 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at)
                 VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0),
                     ('event-2', 'application-2', 'started', 'queued', 'user', 0);
-                INSERT INTO questions (key, label, options, application_id, asked_at)
-                VALUES ('your tax id', 'Your tax ID', '[]', 'application-1', 0);
+                INSERT INTO questions (key, label, options, asked_at)
+                VALUES ('your tax id', 'Your tax ID', '[]', 0);
                 INSERT INTO apply_runs (id, application_id, operation_id, status, code, source_url,
                     started_at, ended_at)
                 VALUES ('run-1', 'application-1', 'operation-0', 'unconfirmed', 'submit_unconfirmed',
                     'https://a.b/c', 0, 0);
+                INSERT INTO chats (id, title, face, created_at, updated_at)
+                VALUES ('chat-1', '', 0, 0, 0), ('chat-2', '', 1, 0, 0);
                 INSERT INTO form_answers (run_id, page, position, section, label, required, source,
                     answer, state)
                 VALUES ('run-1', 1, 0, '', 'Email', 1, 'applicant', 'asha@example.com', 'filled');",
+            )?;
+            let trash = json!({ "tool": "jobs.trash", "args": { "id": "job-1" } });
+            let restore = json!({ "tool": "jobs.restore", "args": { "id": "job-1" } });
+            db.execute(
+                "INSERT INTO chat_messages (id, chat_id, operation_id, role, body, card, card_state, created_at)
+                VALUES ('step-1', 'chat-2', 'operation-0', 'tool', ?1, ?2, 'open', 0)",
+                (
+                    json!({ "say": "I tidy up.", "call": trash, "outcome": null }),
+                    json!({ "about": [], "fields": [], "undo": [restore] }),
+                ),
             )?;
             Ok(())
         })
@@ -528,13 +651,27 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "notice": { "type": "working", "days": 30 },
                 "current_pay": null,
             }),
-            "apply.get" | "apply.start" => json!({ "id": "application-1" }),
+            "apply.get" | "apply.start" | "apply.take_over" => json!({ "id": "application-1" }),
+            "apply.code" => json!({ "id": "application-1", "code": "hQ7rTz2M" }),
             "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
             "applications.archive" | "applications.get" => json!({ "id": "application-1" }),
             "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
+            "browser.choose" => json!({ "id": "a-1", "option": "on" }),
+            "browser.click" => json!({ "id": "a-1" }),
+            "browser.navigate" => json!({ "url": "https://a.b/c" }),
             "browser.show" => json!({ "page": 1, "width": 756, "height": 469 }),
+            "browser.input" => json!({ "page": 1, "events": [] }),
+            "browser.hand_back" | "browser.take_control" => json!({ "page": 1 }),
+            "browser.type" => json!({ "id": "a-1", "text": "a text" }),
+            "browser.upload" => json!({ "id": "a-1", "document_id": "resume" }),
+            "chats.delete" => json!({ "id": "chat-1" }),
+            "chats.get" | "chats.read" => json!({ "id": "chat-2" }),
+            "chats.rename" => json!({ "id": "chat-2", "title": "a name" }),
+            "chats.send" => json!({ "id": "chat-2", "text": "Hello" }),
+            "chats.set_level" => json!({ "id": "chat-2", "level": "read_only" }),
+            "chats.undo" => json!({ "id": "chat-2", "message_id": "step-1" }),
             "documents.export_pdf" => json!({ "id": "no-document" }),
             "documents.generate" => json!({ "application_id": "application-1" }),
             "documents.get" => json!({ "id": "application-1" }),
@@ -564,7 +701,9 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "address": "asha@example.com", "host": "localhost", "port": 1, "password": "a-password",
             }),
             "mail.seen" => json!({ "id": "application-1" }),
-            "mail.sign_in" => json!({ "provider": "microsoft", "goodbye": "Go back." }),
+            "mail.sign_in" => {
+                json!({ "provider": "microsoft", "goodbye": { "connected": "", "failed": "", "reasons": [], "back": "" } })
+            }
             "onboarding.complete" => json!({ "step": "language" }),
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
@@ -585,7 +724,13 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             assert_eq!(no_kind_ships_yet, Err(ErrorCode::UnknownKind));
             continue;
         }
-        if action.name == "browser.show" {
+        let on_a_page = [
+            "browser.hand_back",
+            "browser.input",
+            "browser.show",
+            "browser.take_control",
+        ];
+        if on_a_page.contains(&action.name) {
             let no_run_is_on = answer.map_err(|error| error.code());
             assert_eq!(no_run_is_on, Err(ErrorCode::PageClosed));
             continue;
@@ -593,6 +738,17 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         if action.name == "documents.export_pdf" {
             let starts_no_chrome = answer.map_err(|error| error.code());
             assert_eq!(starts_no_chrome, Err(ErrorCode::UnknownDocument));
+            continue;
+        }
+        if action.name == "apply.code" {
+            let no_form_waits = answer.map_err(|error| error.code());
+            assert_eq!(no_form_waits, Err(ErrorCode::InvalidInput));
+            continue;
+        }
+        let is_for_the_window = ["browser.hide", "browser.pages", "browser.status"];
+        if action.name.starts_with("browser.") && !is_for_the_window.contains(&action.name) {
+            let has_no_page = answer.map_err(|error| error.code());
+            assert_eq!(has_no_page, Err(ErrorCode::NoPage), "{}", action.name);
             continue;
         }
         if action.name == "apply.start" {

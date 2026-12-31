@@ -20,11 +20,11 @@ function Board({ shell: { t, settings }, board: { source, countries, is_enabled,
       <label className="flex items-center gap-3 py-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <p className="text-[14px] font-semibold">{boardName(source)}</p>
-            <p className="text-[12px] text-ink3">{new Intl.ListFormat(language).format(countries.map((code) => countryName(language, code)))}</p>
+            <p className="text-14 font-semibold">{boardName(source)}</p>
+            <p className="text-12.5 text-ink3">{new Intl.ListFormat(language).format(countries.map((code) => countryName(language, code)))}</p>
           </div>
-          {(is_enabled || last_read !== null) && <p className="text-[12px] text-ink3">{lastRead(t, language, last_read)}</p>}
-          {failure !== null && <p className="text-[12px] text-bad">{t(`error.${failure}`)}</p>}
+          {(is_enabled || last_read !== null) && <p className="text-12.5 text-ink3">{lastRead(t, language, last_read)}</p>}
+          {failure !== null && <p className="text-12.5 text-bad">{t(`error.${failure}`)}</p>}
         </div>
         <Switch on={is_enabled} turn={turn} />
       </label>
@@ -50,10 +50,10 @@ function BoardsDialog({ shell, discover, boards, close }: Props & { boards: read
     <TitledDialog name={t("wanted.boards.dialog")} line={t("wanted.boards.from")} icon="globe" closes={t("discover.follow.close")} close={close}>
       {failed && <Failure t={t} title={t("wanted.boards.failed", { board: boardName(failed.source) })} error={failed.error} />}
       <section aria-labelledby="job-boards" className="flex min-h-0 flex-col gap-1.5">
-        <h3 id="job-boards" className="text-[11px] font-bold tracking-[.09em] text-mute uppercase">
+        <h3 id="job-boards" className="text-11 font-bold tracking-group text-mute uppercase">
           {t("wanted.boards.title")}
         </h3>
-        <ul className="min-h-0 divide-y divide-line overflow-y-auto border-t border-line">
+        <ul className="scroll-pane -me-3.5 min-h-0 divide-y divide-line border-t border-line pe-1">
           {boards.map((board) => (
             <Board key={board.source} shell={shell} board={board} turn={(on) => void turn(board.source, on)} />
           ))}

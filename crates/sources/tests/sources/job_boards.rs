@@ -1,10 +1,13 @@
 //! The job boards that the app reads in Chrome: their rows, their addresses, and what a card says.
 
+use dom_query::{Document, Selection};
 use findsyoujobs_sources::board::{Listing, lists_newest};
 use findsyoujobs_sources::job_boards::{ApplyAt, Card, JobBoard, shipped};
 use findsyoujobs_sources::posting::{JobType, Posting, Workplace};
+use url::Url;
 
 use crate::Checked;
+use crate::boards::fixture;
 
 /// 2026-12-31 at 09:00 UTC.
 const NOW: i64 = 1_798_707_600_000;
@@ -13,7 +16,7 @@ const HOUR: i64 = 3_600_000;
 const TODAY: i64 = NOW - 9 * HOUR;
 
 fn row(name: &str) -> Result<&'static JobBoard, Box<dyn std::error::Error>> {
-    let rows: &'static [JobBoard] = shipped()?.leak();
+    let rows: &'static [JobBoard] = shipped()?.rows.leak();
     let row = rows.iter().find(|row| row.name == name);
     Ok(row.ok_or(format!("no row {name}"))?)
 }
@@ -50,7 +53,7 @@ fn posted_at(posted: &str) -> Result<Option<i64>, Box<dyn std::error::Error>> {
 
 #[test]
 fn every_row_says_where_a_job_board_works_and_where_its_apply_button_leads() -> Checked {
-    let rows = shipped()?;
+    let rows = shipped()?.rows;
     let read: Vec<_> = rows
         .iter()
         .map(|row| {
@@ -75,6 +78,182 @@ fn every_row_says_where_a_job_board_works_and_where_its_apply_button_leads() -> 
         assert!(lists_newest(&row.name), "{}", row.name);
     }
     assert!(!lists_newest("greenhouse"));
+    Ok(())
+}
+
+/// What each result of a recorded page says, by the selectors of the board's row.
+fn cards(row: &JobBoard, page: &Document) -> Vec<Card> {
+    let text = |node: Selection| {
+        let text = node.text();
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let read = |card: Selection| {
+        let link = card.select_single(&row.link);
+        let first = |selector: &str| text(card.select_single(selector));
+        let id = row.by_id.as_ref().and_then(|by_id| {
+            let id = [&card, &link].map(|node| node.attr(&by_id.attribute));
+            let id = id.into_iter().flatten().next()?;
+            Some(by_id.address.replace("{id}", &id))
+        });
+        let href = link.attr("href").and_then(|href| {
+            let site = Url::parse(&row.url).ok()?;
+            let mut link = site.join(&href).ok()?;
+            link.set_query(None);
+            Some(link.to_string())
+        });
+        let posted = row.posted.iter().map(|posted| card.select_single(posted));
+        let posted = posted.map(|node| {
+            let said = ["datetime", "title"].map(|name| node.attr(name));
+            let said = said.into_iter().flatten().next();
+            said.map_or_else(|| text(node), |said| said.to_string())
+        });
+        Card {
+            id: String::new(),
+            link: id.or(href).unwrap_or_default(),
+            title: first(&row.title),
+            company: first(&row.company),
+            place: first(&row.place),
+            facts: card.select(&row.facts).iter().map(text).collect(),
+            posted: posted.collect(),
+        }
+    };
+    page.select(&row.card).iter().map(read).collect()
+}
+
+/// The jobs that a page gives and those the app can't read, then the title, company, place, pay, age in days and link of
+/// the first one. Indeed hides 1 of its 4 results, which only a browser can see.
+#[test]
+fn every_row_reads_the_results_of_its_recorded_page() -> Checked {
+    let mut names: Vec<_> = shipped()?.rows.into_iter().map(|row| row.name).collect();
+    for (name, country, jobs, first) in [
+        (
+            "arbeitsagentur",
+            "Germany",
+            (3, 0),
+            [
+                "Embedded Linux Entwickler - Robotik & DevOps (w/m/d)",
+                "Brunel GmbH NL Mannheim",
+                "Puchheim, Oberbayern, Germany",
+                "",
+                "3",
+                "https://www.arbeitsagentur.de/jobsuche/jobdetail/12362-TR312871_10741CS-S",
+            ],
+        ),
+        (
+            "xing",
+            "Germany",
+            (2, 1),
+            [
+                "Software Engineer Plattformen Anwendungen (m/w/d)",
+                "Korsch AG",
+                "Berlin, Germany",
+                "€56,500 – €70,500",
+                "",
+                "https://www.xing.com/jobs/berlin-software-engineer-plattformen-anwendungen-158813256",
+            ],
+        ),
+        (
+            "reed",
+            "United Kingdom",
+            (3, 0),
+            [
+                "Trainee Software Developer",
+                "ITOL Recruit",
+                "London, United Kingdom",
+                "",
+                "36",
+                "https://www.reed.co.uk/jobs/trainee-software-developer/57610261",
+            ],
+        ),
+        (
+            "foundit",
+            "India",
+            (3, 0),
+            [
+                "Custom Software Engineer",
+                "Accenture",
+                "Bengaluru, India",
+                "",
+                "0",
+                "https://www.foundit.in/job/70503022",
+            ],
+        ),
+        (
+            "glassdoor",
+            "India",
+            (3, 0),
+            [
+                "Software Engineer",
+                "Cisco",
+                "Bengaluru, India",
+                "₹1L - ₹10L (Glassdoor Est.)",
+                "6",
+                "https://www.glassdoor.co.in/job-listing/-JV.htm?jl=1010362731432",
+            ],
+        ),
+        (
+            "indeed",
+            "India",
+            (4, 0),
+            [
+                "Associate Software Engineer",
+                "Lowe's",
+                "Bengaluru, Karnataka, India",
+                "",
+                "",
+                "https://in.indeed.com/viewjob?jk=ece9a6a24cf32bc1",
+            ],
+        ),
+        (
+            "instahyre",
+            "India",
+            (3, 0),
+            [
+                "Principal / Staff Software Engineer",
+                "Nykaa",
+                "Bangalore, Noida, India",
+                "",
+                "",
+                "https://www.instahyre.com/job-444818-principal-staff-software-engineer-at-nykaa-bangalore-noida",
+            ],
+        ),
+        (
+            "naukri",
+            "India",
+            (3, 0),
+            [
+                "Custom Software Engineer",
+                "Accenture",
+                "Bengaluru, India",
+                "",
+                "1",
+                "https://www.naukri.com/job-listings-custom-software-engineer-accenture-solutions-pvt-ltd-bengaluru-2-to-7-years-301226920232",
+            ],
+        ),
+    ] {
+        let row = row(name)?;
+        let page = Document::from(fixture(&format!("boards/{name}.html"))?);
+        assert!(page.select(&row.total).exists(), "{name} says no total");
+        let mut listing = Listing::default();
+        row.add(&mut listing, cards(row, &page), Some(country), NOW);
+        let read = (listing.postings.len(), listing.rejected.len());
+        assert_eq!(read, jobs, "{name}");
+        let job = listing.postings.first().ok_or(name)?;
+        let days = job
+            .posted_at
+            .map(|at| ((NOW - at) / (24 * HOUR)).to_string());
+        let read = [
+            &*job.title,
+            &job.company,
+            &job.location_text,
+            &job.salary_text,
+            &days.unwrap_or_default(),
+            job.url.as_deref().unwrap_or_default(),
+        ];
+        assert_eq!(read, first, "{name}");
+        names.retain(|other| other != name);
+    }
+    assert_eq!(names, [""; 0], "a row with no recorded page");
     Ok(())
 }
 
@@ -122,7 +301,7 @@ fn a_board_finds_an_indian_city_without_the_long_sign_on_its_vowels() -> Checked
 #[test]
 fn only_a_board_with_the_page_in_its_address_has_a_second_page() -> Checked {
     let mut paged = Vec::new();
-    for row in &shipped()? {
+    for row in &shipped()?.rows {
         paged.push((row.name.clone(), row.is_paged()));
     }
     let single: Vec<_> = paged.iter().filter(|(_, is_paged)| !is_paged).collect();

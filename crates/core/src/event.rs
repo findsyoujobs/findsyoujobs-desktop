@@ -28,4 +28,7 @@ pub enum Event {
     /// A live page came, went or moved to another address. `browser.pages` names those that are left.
     #[serde(rename = "browser.pages_changed")]
     PagesChanged,
+    /// A chat has a new message, name, level or turn.
+    #[serde(rename = "chat.changed")]
+    ChatChanged { id: String },
 }

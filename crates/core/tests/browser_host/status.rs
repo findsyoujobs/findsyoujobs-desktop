@@ -1,7 +1,6 @@
 //! What the app says of Google Chrome, and how it notices a Chrome that the user installs while it runs.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -17,6 +16,7 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::TryRecvError;
 
 use crate::common::context;
+use crate::program::write_program;
 use crate::rig::Outcome;
 use crate::waits::{Failure, MINUTE, within};
 
@@ -49,8 +49,7 @@ impl App {
     /// Puts a program at the place where the app looks, whole from its first moment.
     fn install(&self, script: &str) -> Result<PathBuf, Failure> {
         let (half, whole) = (self.folder.path().join("half"), chrome_in(&self.folder));
-        fs::write(&half, script)?;
-        fs::set_permissions(&half, fs::Permissions::from_mode(0o755))?;
+        write_program(&half, script)?;
         fs::rename(half, &whole)?;
         Ok(whole)
     }

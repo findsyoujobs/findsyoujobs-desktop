@@ -61,6 +61,8 @@ pub struct Sources {
     pub sources: Vec<FollowedSource>,
     /// The boards of many companies in the countries of the user's search. A scan searches each one that is on.
     pub job_boards: Vec<SearchedBoard>,
+    /// The job boards that the app can't read yet, for each country of the user's search that has some.
+    pub missing: Vec<MissingBoards>,
     /// Null until a scan finished.
     pub last_scan: Option<LastScan>,
     pub scan_every: ScanEvery,
@@ -71,6 +73,16 @@ pub struct Sources {
         schemars(range(min = 0, max = 9_007_199_254_740_991_u64))
     )]
     pub next_scan_at: Option<i64>,
+}
+
+/// The job boards of 1 country that the app can't read there yet.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct MissingBoards {
+    /// The country's ISO 3166-1 alpha-2 code.
+    pub country: String,
+    /// The kinds of job board, such as `linkedin`.
+    pub boards: Vec<String>,
 }
 
 /// What the last finished scan did with all its job boards, followed or not.
@@ -301,10 +313,15 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             last_read: last_read(&board.url),
         })
         .collect();
+    let missing = search.countries().into_iter().map(|country| MissingBoards {
+        country: country.to_owned(),
+        boards: boards::missing(&ctx, country),
+    });
     let last_scan = last.map(|(_, report)| LastScan::of(report, &boards, &wanted));
     Ok(Sources {
         sources,
         job_boards,
+        missing: missing.filter(|gap| !gap.boards.is_empty()).collect(),
         last_scan,
         scan_every: plan.every,
         next_scan_at: plan.next(now).map(DueAt::at_ms),
