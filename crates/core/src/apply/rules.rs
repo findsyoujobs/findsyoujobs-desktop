@@ -9,7 +9,7 @@ use findsyoujobs_store::applicant::{Asking, Question};
 use findsyoujobs_store::apply::{Kind, Source};
 
 use super::form::{Choice, Control, Field, FieldKey};
-use super::words::{Level, Said, Span, Want, When, month_name};
+use super::words::{Level, Said, Span, Want, When, is_year, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
 use crate::countries::{COUNTRIES, Country};
 use crate::places::{Index, Located};
@@ -51,7 +51,7 @@ pub(super) enum Part {
 
 impl Part {
     pub fn named(heading: &Said) -> Option<Self> {
-        if heading.count() > LONGEST_HEADING || heading.has("high school") {
+        if heading.count() > LONGEST_HEADING || heading.has_any(&HIGH_SCHOOL) {
             return None;
         }
         if heading.has_any(&["education", "academic", "school", "degree"]) {
@@ -70,6 +70,9 @@ impl Part {
 
     /// The part that a field is about, and which entry of it, counted from 0.
     pub fn of(key: &FieldKey) -> Option<(Self, usize)> {
+        if is_about_high_school(key) {
+            return None;
+        }
         let part = Self::named(&Said::new(&format!("{} {}", key.section, key.within)))?;
         let number = |text: &String| text.split_whitespace().next_back()?.parse::<usize>().ok();
         let number = number(&key.within).or_else(|| number(&key.section));
@@ -304,7 +307,7 @@ const PAY: [&str; 12] = [
     "day rate",
     "monthly rate",
 ];
-const START: [&str; 13] = [
+const START: [&str; 14] = [
     "start date",
     "available to start",
     "start work",
@@ -316,6 +319,7 @@ const START: [&str; 13] = [
     "date of availability",
     "earliest start",
     "earliest date",
+    "earliest doj",
     "joining date",
     "how soon",
 ];
@@ -490,6 +494,13 @@ const SKILL: &[&str] = &[
     "fluent",
     "worked with",
     "hands on",
+];
+const HIGH_SCHOOL: [&str; 5] = [
+    "high school",
+    "secondary school",
+    "higher secondary",
+    "12th",
+    "10th",
 ];
 /// More words than this over a field are a question of their own, and not the heading of a section.
 const LONGEST_HEADING: usize = 10;
@@ -681,6 +692,9 @@ impl Me {
         if (asked.has_any(&SECRETS) || asks_record(&asked)) && !asks_of_job(&asked) {
             return missing(field);
         }
+        if is_about_high_school(key) && !takes_yes_or_no(options) {
+            return self.high_school(field, &label, options);
+        }
         let is_own_terms = asked.has_any(&PAY) || asks_notice_period(&asked);
         let known = match Part::of(key) {
             Some(_) if !is_own_terms => self
@@ -703,8 +717,11 @@ impl Me {
     pub fn asked(&self, key: &FieldKey, field: &Field) -> String {
         let label = if is_part_of_date(field) {
             format!("{}: {}", field.within, field.label)
-        } else if is_about_another(key) {
-            format!("{} {}: {}", key.section, key.within, field.label)
+        } else if is_about_another(key)
+            || is_about_high_school(key) && !names_high_school(&field.label)
+        {
+            let heading = format!("{} {}", key.section, key.within);
+            format!("{}: {}", heading.trim(), field.label)
         } else {
             field.label.clone()
         };
@@ -716,9 +733,7 @@ impl Me {
 
     /// What the candidate said of an offer of this kind. A required box is a consent, and no offer.
     fn offer(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
-        let is_choice = [Want::Yes, Want::No]
-            .iter()
-            .all(|want| want.among(options).is_some());
+        let is_choice = takes_yes_or_no(options);
         let is_box = field.control == Control::Checkbox && !field.required;
         let is_unread_menu = field.control == Control::Combobox && options.is_empty();
         let (asked, names) = OFFERS.iter().find(|(_, names)| label.has_any(names))?;
@@ -829,6 +844,23 @@ impl Me {
         None
     }
 
+    /// What the resume says of a high school, and of no other school.
+    fn high_school(&self, field: &Field, label: &Said, options: &[String]) -> Decision {
+        let is_10th = label.has("10th");
+        let mut heads = self.about.degrees.iter();
+        let head = heads.find(|head| {
+            Level::of(head) == Some(Level::School) && Said::new(head).has("10th") == is_10th
+        });
+        let Some(head) = head else {
+            return missing(field);
+        };
+        let rest = HIGH_SCHOOL.iter().fold(label.clone(), |rest, name| {
+            rest.saying(&Said::new(name), "")
+        });
+        let entry = self.entry(head, field, &rest, options);
+        entry.unwrap_or(Decision::AskModel)
+    }
+
     fn known(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
         let facts = &self.facts;
         let is_choice = !options.is_empty();
@@ -886,6 +918,9 @@ impl Me {
                 None => missing(field),
                 Some(days) => self.notice(field, options, days),
             });
+        }
+        if label.has_any(&START) && options.iter().any(|option| is_year(option)) {
+            return Some(missing(field));
         }
         if label.has_any(&START) && !label.has_any(&["month", "year"]) {
             return Some(match self.days_left() {
@@ -992,8 +1027,7 @@ impl Me {
         ]) {
             return yes_or_no(true, Source::Rule);
         }
-        let offers = |want: &Want| want.among(options).is_some();
-        if is_choice && offers(&Want::Yes) && offers(&Want::No) {
+        if takes_yes_or_no(options) {
             let is_flexible = label.has_any(&[
                 "willing",
                 "comfortable",
@@ -1320,11 +1354,18 @@ impl Me {
 
     fn notice(&self, field: &Field, options: &[String], days: u32) -> Decision {
         let label = Said::new(&field.label);
-        let unit = label.unit();
-        let text = match days {
-            _ if field.kind == "number" => days.div_ceil(unit.unwrap_or(1)).to_string(),
-            _ if unit == Some(1) => days.to_string(),
-            _ => self.notice_said(&label, days),
+        let unit = notice_unit(field);
+        let is_bare = label.unit() == Some(1) && self.notice_date(&label, days).is_none();
+        let text = match field.kind.as_str() {
+            "number" => {
+                let unit = unit.unwrap_or(1);
+                if !days.is_multiple_of(unit) {
+                    return missing(field);
+                }
+                (days / unit).to_string()
+            }
+            _ if is_bare => days.to_string(),
+            _ => self.notice_said(field, &label, days),
         };
         let at_once = Want::FirstOf(&["immediate", "immediately", "available now", "none"]);
         let want = match days {
@@ -1338,22 +1379,32 @@ impl Me {
     }
 
     /// The notice in words, with the date that a question asks for beside it.
-    fn notice_said(&self, label: &Said, days: u32) -> String {
+    fn notice_said(&self, field: &Field, label: &Said, days: u32) -> String {
         if days == 0 {
             return "Available immediately".to_owned();
         }
-        let dated = |name: &str, [year, month, day]: [u32; 3]| {
-            format!("{days} days. {name}: {day} {} {year}", month_name(month))
+        let notice = match notice_unit(field) {
+            Some(7) => in_parts(days, 7, "week"),
+            Some(30) => in_parts(days, 30, "month"),
+            _ => counted(days, "day"),
         };
-        match &self.facts.notice {
-            Some(Notice::Serving { .. }) if label.has("last working day") => {
-                dated("Last working day", later(self.today, days))
-            }
-            _ if label.has_any(&START) && asks_notice_period(label) => {
-                dated("Earliest start date", later(self.today, days))
-            }
-            _ => format!("{days} days"),
+        match self.notice_date(label, days) {
+            Some(date) => format!("{notice}. {date}"),
+            None => notice,
         }
+    }
+
+    fn notice_date(&self, label: &Said, days: u32) -> Option<String> {
+        if days == 0 {
+            return None;
+        }
+        let name = match &self.facts.notice {
+            Some(Notice::Serving { .. }) if label.has("last working day") => "Last working day",
+            _ if label.has_any(&START) && asks_notice_period(label) => "Earliest start date",
+            _ => return None,
+        };
+        let [year, month, day] = later(self.today, days);
+        Some(format!("{name}: {day} {} {year}", month_name(month)))
     }
 
     fn pay(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
@@ -1380,6 +1431,7 @@ impl Me {
             label.has("variable pay") && !label.has_any(&["ctc", "fixed and variable pay"]);
         if asks_part
             || label.is_yes_or_no()
+            || takes_yes_or_no(options)
             || label.has_any(&["hourly", "per hour", "daily", "per day", "day rate"])
             || !is_current && !is_wanted
         {
@@ -1403,9 +1455,15 @@ impl Me {
         if is_in_parts && (is_exact || examples.len() > 1) {
             return Some(missing(field));
         }
+        let is_monthly = label.has_any(&["monthly", "per month", "a month"]);
+        let is_yearly = label.has_any(&["annually", "annual", "yearly", "per year", "a year"]);
+        let takes_both = is_monthly && is_yearly && !in_lakhs;
+        if takes_both && is_bare {
+            return Some(missing(field));
+        }
         let notice = match (asks_notice, self.days_left()) {
             (true, None) => return Some(missing(field)),
-            (true, Some(days)) => Some(self.notice_said(label, days)),
+            (true, Some(days)) => Some(self.notice_said(field, label, days)),
             (false, _) => None,
         };
         let mut pays = Vec::new();
@@ -1442,12 +1500,12 @@ impl Me {
                 false => Decision::Leave,
             });
         }
-        let is_monthly = label.has_any(&["monthly", "per month", "a month"]);
         let written = pays.into_iter().map(|(name, yearly, currency)| {
-            let amount = yearly / if is_monthly { 12 } else { 1 };
+            let amount = yearly / if is_monthly && !is_yearly { 12 } else { 1 };
             let text = match in_lakhs {
                 true => tenths(amount / 10_000),
                 false if is_bare => amount.to_string(),
+                false if takes_both => format!("{currency} {} a year", grouped(amount)),
                 false => format!("{currency} {}", grouped(amount)),
             };
             let unit = if in_lakhs { 100_000.0 } else { 1.0 };
@@ -1850,6 +1908,53 @@ fn is_about_another(key: &FieldKey) -> bool {
             "referees",
             "emergency",
         ])
+}
+
+/// Whether a field is about a high school, by its own words or by the heading over it.
+fn is_about_high_school(key: &FieldKey) -> bool {
+    let label = Said::new(&key.label);
+    let heading = format!("{} {}", key.section, key.within);
+    let is_heading = Said::new(&heading).count() <= LONGEST_HEADING;
+    !label.is_yes_or_no()
+        && !label.has("highest")
+        && (names_high_school(&key.label) || is_heading && names_high_school(&heading))
+}
+
+fn names_high_school(text: &str) -> bool {
+    Said::new(text).has_any(&HIGH_SCHOOL)
+}
+
+fn takes_yes_or_no(options: &[String]) -> bool {
+    let mut wants = [Want::Yes, Want::No].into_iter();
+    wants.all(|want| want.among(options).is_some())
+}
+
+/// The days in 1 of what a field counts a notice in. The month in "pay per month" counts no notice.
+fn notice_unit(field: &Field) -> Option<u32> {
+    let counts = |text: &str| {
+        let of_pay = ["per month", "a month"].map(Said::new);
+        let rest = of_pay
+            .iter()
+            .fold(Said::new(text), |rest, pay| rest.saying(pay, ""));
+        rest.unit()
+    };
+    counts(&field.label).or_else(|| counts(&field.format))
+}
+
+/// So many days in a longer unit, with the days that are left over, such as "4 weeks and 2 days".
+fn in_parts(days: u32, unit: u32, name: &str) -> String {
+    match (days / unit, days % unit) {
+        (0, _) => counted(days, "day"),
+        (whole, 0) => counted(whole, name),
+        (whole, rest) => format!("{} and {}", counted(whole, name), counted(rest, "day")),
+    }
+}
+
+fn counted(count: u32, name: &str) -> String {
+    match count {
+        1 => format!("1 {name}"),
+        _ => format!("{count} {name}s"),
+    }
 }
 
 fn is_part_of_date(field: &Field) -> bool {

@@ -43,6 +43,11 @@ jobs:
       - name: The Rust toolchain that rust-toolchain.toml pins
         if: steps.scope.outputs.rust == 'true'
         run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        if: steps.scope.outputs.rust == 'true'
+        with:
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Python for the crate lints check
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         uses: actions/setup-python@v7

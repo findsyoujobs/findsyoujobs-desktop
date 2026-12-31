@@ -1,5 +1,6 @@
 """Tests for the size cap. Run: python3 -m unittest discover .github/scripts"""
 
+import json
 import os
 import subprocess
 import sys
@@ -158,13 +159,43 @@ class SizeCheck(unittest.TestCase):
         self.git("rm", "--quiet", "old/moved.rs")
         self.assertIn("adds 0 lines", self.run_script().stdout)
 
-    def test_no_branch_name_turns_the_check_off(self):
-        for number, branch in enumerate(("gh-readonly-queue/evil", "gh-readonly-queue/main/pr-7-abc")):
+    def run_on(self, head, base="main", head_repo="us/app"):
+        """The check on GitHub's record of a pull request from `head` to `base` of the repository us/app."""
+        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as event:
+            ends = {"head": {"ref": head, "repo": head_repo and {"full_name": head_repo}}, "base": {"ref": base, "repo": {"full_name": "us/app"}}}
+            json.dump({"pull_request": ends}, event)
+            event.flush()
+            return self.run_script(event.name, HEAD_REF=head, GITHUB_HEAD_REF=head)
+
+    def test_no_other_branch_name_turns_the_limit_off(self):
+        for number, branch in enumerate(("gh-readonly-queue/evil", "gh-readonly-queue/main/pr-7-abc", "build-2", "x/build")):
             self.git("checkout", "--quiet", "-b", branch)
             self.write(f"crates/core/src/{number}.rs", LIMIT + 1)
-            result = self.run_script(branch, HEAD_REF=branch, GITHUB_HEAD_REF=branch)
+            result = self.run_on(branch)
             self.assertEqual(result.returncode, 1, branch)
             self.assertIn("adds 801 lines", result.stdout)
+
+    def test_the_pull_request_that_lands_build_on_main_passes_over_the_limit_and_names_its_count(self):
+        self.write("crates/core/src/a.rs", LIMIT + 1)
+        result = self.run_on("build")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("adds 801 lines of product code", result.stdout)
+        self.assertIn("lands `build` on `main`, so it has no limit", result.stdout)
+
+    def test_a_branch_named_build_of_a_fork_or_into_another_branch_keeps_the_limit(self):
+        for number, (base, head_repo) in enumerate((("main", "them/app"), ("main", None), ("release", "us/app"))):
+            self.write(f"crates/core/src/{number}.rs", LIMIT + 1)
+            self.assertEqual(self.run_on("build", base, head_repo).returncode, 1, (base, head_repo))
+
+    def test_the_pull_request_that_lands_build_still_fails_on_code_that_hides_from_the_count(self):
+        self.write("crates/x/tests/logic.rs", 10)
+        os.makedirs(os.path.join(self.root, "crates/x/src"))
+        os.symlink("../tests/logic.rs", os.path.join(self.root, "crates/x/src/logic.rs"))
+        self.assertIn("found a symlink", self.run_on("build").stdout)
+        self.write("crates/x/tests/more.rs", 10)
+        os.symlink("../tests/more.rs", os.path.join(self.root, "crates/x/src/more.rs"))
+        self.write("crates/core/src/a.rs", LIMIT + 1)
+        self.assertEqual(self.run_on("build").returncode, 1)
 
     def test_5000_lines_of_code_in_a_fixtures_folder_fail_and_5000_lines_of_recorded_data_pass(self):
         for path in (
