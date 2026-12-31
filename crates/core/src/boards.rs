@@ -15,7 +15,7 @@ use findsyoujobs_store::sources::Source;
 use serde_json::json;
 
 use crate::apply::mouse;
-use crate::browser::{BrowserError, Jar, Node, Page, PageError, Tab};
+use crate::browser::{BrowserError, Identity, Jar, Node, Page, PageError, Tab};
 use crate::clock::Deadline;
 use crate::countries;
 use crate::dispatch::Ctx;
@@ -244,16 +244,37 @@ impl InChrome {
         })
     }
 
+    /// Shows the page of results. A board that refuses the headless Chrome gets the candidate's own from then on, and so
+    /// does every other site (`coding-agent/specs/09-browser.md`, R9.3).
     async fn show(&mut self, ctx: &Ctx) -> Result<(), SourceError> {
-        ctx.http.page_pause().await;
-        if self.tab.is_none() {
-            let jar = match self.board.needs_sign_in {
-                true => Jar::Profile,
-                false => Jar::Clean,
-            };
-            let opened = ctx.browser.open(jar).await;
-            self.tab = Some(opened.map_err(|broken| self.unread(broken))?);
+        let seen = self.open_tab(ctx).await?;
+        let shown = self.load(ctx).await;
+        let is_refused = matches!(shown, Err(SourceError::Status { status: 403, .. }));
+        if !is_refused || seen == Identity::Chrome {
+            return shown;
         }
+        let changed = ctx.browser.set_identity(Identity::Chrome).await;
+        changed.map_err(|broken| self.unread(broken))?;
+        self.open_tab(ctx).await?;
+        self.load(ctx).await
+    }
+
+    /// Opens the board's tab when it has none, and returns what the board sees there.
+    async fn open_tab(&mut self, ctx: &Ctx) -> Result<Identity, SourceError> {
+        if let Some(tab) = &self.tab {
+            return Ok(tab.identity());
+        }
+        let jar = match self.board.needs_sign_in {
+            true => Jar::Profile,
+            false => Jar::Clean,
+        };
+        let opened = ctx.browser.open(jar).await;
+        let opened = opened.map_err(|broken| self.unread(broken))?;
+        Ok(self.tab.insert(opened).identity())
+    }
+
+    async fn load(&mut self, ctx: &Ctx) -> Result<(), SourceError> {
+        ctx.http.page_pause().await;
         let url = self.shown.clone().unwrap_or_default();
         let load = |page: Page, _| async move { page.navigate(&url).await.map(drop) };
         self.run(load).await

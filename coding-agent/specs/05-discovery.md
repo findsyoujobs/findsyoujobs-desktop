@@ -295,6 +295,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - `sources.follow` also takes the link of a feed. The app knows a feed by its link: the link ends in `.rss`, `.xml`, `.atom` or `.rdf`, or a part of it is `rss`, `feed` or `atom`. A job's company comes from its own element, or from its title when most titles of the feed have the form "Acme: Pilot", "Pilot at Acme" or "Pilot // Acme". On 2026-12-31 the app read 9 of 11 feeds it tried. The feeds of VueJobs and Hasjob name no company, so the app says that it can read none of their jobs ([proof][boards-proof]).
 - 3 boards of [section 5.7][s5.7] are rows of `boards.toml`: Arbeitsagentur, Xing and Reed. The built code read each one on 2026-12-31, signed out, from a home line in India ([proof][boards-proof]). The other 12 have no row. LinkedIn waits for step 12, and the other 11 answered the app's Chrome with status 403 that day.
 - A scan searches a job board for each wanted title in each wanted place, if the board serves the country of that place. If the app can locate no wanted place, such as "Remote", it searches the boards of the candidate's country with no place. A board has no entry in `sources`, so the candidate can't turn 1 off yet.
+- A site can answer Chrome with no window, which says so in its user agent, with status 403. The scan then switches the app's Chrome to the identity `chrome` of [R9.3][R9.3] and asks the board 1 more time. Every later read uses that identity, on every board. A board that refuses this identity too counts as not read, with the reason `board_refused`.
 - A scan reads at most 4 pages of results for 1 title in 1 place. On a board of 25 jobs a page they hold 100 jobs, as many as 1 scan reads the texts of on 1 board. The first page of each search comes before any second page.
 - A row says what its board calls a place that it does not find by the app's name. Arbeitsagentur finds nothing for "Munich" and finds "München". If a board can't find a state at all, such as Xing with Hesse, the row makes the search cover the whole country, and the app leaves out the jobs that are elsewhere.
 - Reed ignores an order by date in its address, so its row asks for the jobs of the last week: 159 of 1,113 for "Software Engineer" in London on 2026-12-31.
@@ -528,6 +529,7 @@ CREATE TABLE company_facts (
 [gmaps-exit]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-gmaps-by-exit/README.md
 [R2.45]: 02-store-and-runner.md#r2-45
 [R2.19]: 02-store-and-runner.md#r2-19
+[R9.3]: 09-browser.md#r9-3
 [R9.11]: 09-browser.md#r9-11
 [build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [as42]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as42

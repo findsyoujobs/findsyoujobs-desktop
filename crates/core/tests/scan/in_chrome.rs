@@ -2,6 +2,7 @@
 
 use std::sync::atomic::{self, AtomicBool, AtomicUsize};
 
+use findsyoujobs_core::browser::Screen;
 use findsyoujobs_sources::job_boards::{JobBoard, shipped};
 
 use super::*;
@@ -72,10 +73,18 @@ fn on_this_machine(text: &str, port: &str) -> String {
     SITES.iter().fold(text.to_owned(), on_port)
 }
 
-/// The rows of these boards, on the test's own site.
+/// The rows of these boards, on the test's own site. A name that comes again is a board of its own.
 fn rows(names: &[&str], port: u16) -> Result<&'static [JobBoard], Box<dyn Error>> {
-    let mut rows = shipped()?;
-    rows.retain(|row| names.contains(&&*row.name));
+    let shipped = shipped()?;
+    let mut rows: Vec<JobBoard> = Vec::new();
+    for name in names {
+        let row = shipped.iter().find(|row| row.name == *name);
+        let mut row = row.ok_or("no such board")?.clone();
+        while rows.iter().any(|other| other.url == row.url) {
+            row.url.push('+');
+        }
+        rows.push(row);
+    }
     let text = on_this_machine(&serde_json::to_string(&rows)?, &port.to_string());
     let rows: Vec<JobBoard> = serde_json::from_str(&text)?;
     Ok(rows.leak())
@@ -92,6 +101,11 @@ impl App {
         let (mut ctx, seam) = core(folder.path(), server.network(), RECORDED)?;
         keep_boards(&ctx, &[]).await?;
         ctx.job_boards = rows(names, server.address.port())?;
+        ctx.browser.is_on(Screen {
+            width: 3456,
+            height: 2234,
+            scale: 2.0,
+        });
         Self::start(folder, Boards::default(), server, (ctx, seam)).await
     }
 
@@ -138,6 +152,15 @@ impl App {
         paths
     }
 
+    /// Each page of results that Chrome asked for, and whether it said there that it runs headless.
+    fn searches(&self) -> Vec<(String, bool)> {
+        let mut seen = self.server.seen();
+        seen.retain(|request| request.path.contains('?'));
+        seen.iter()
+            .map(|request| (request.host.clone(), is_headless(request)))
+            .collect()
+    }
+
     async fn close(self) -> Outcome {
         self.ctx.browser.close().await;
         Ok(())
@@ -153,6 +176,11 @@ fn with_words(page: Answer, words: &str, others: &str) -> Answer {
         }
         held => held,
     }
+}
+
+fn is_headless(request: &server::Request) -> bool {
+    let agent = request.headers.get("user-agent");
+    agent.is_some_and(|agent| agent.contains("HeadlessChrome"))
 }
 
 fn says(job: &Value, words: &str) -> bool {
@@ -262,6 +290,8 @@ async fn a_scan_goes_on_at_the_page_of_results_that_failed_and_ends_at_the_last_
         .map(|(_, page)| page)
         .collect();
     assert_eq!(Vec::from_iter(pages), ["1", "2"], "{asked:?}");
+    let is_headless = |(_, is_headless): &(String, bool)| *is_headless;
+    assert!(app.searches().iter().all(is_headless), "503 is no refusal");
     let again = app.report().await?;
     assert_eq!(
         (&again["seen_again"], &again["inserted"]),
@@ -346,6 +376,84 @@ async fn a_job_board_that_refuses_the_app_leaves_the_others_read() -> Outcome {
     assert!(says(job, "RESTful APIs and microservices"), "{job}");
     let xing = format!("http://xing.localhost:{}/jobs", app.server.address.port());
     assert_eq!(app.unread().await?, [(xing, "board_refused".to_owned())]);
+    app.close().await
+}
+
+/// Reed refuses a headless Chrome while Xing still reads its jobs in it.
+#[tokio::test]
+async fn a_board_that_refuses_a_headless_chrome_is_read_in_the_users_own() -> Outcome {
+    let app = App::in_chrome(&["xing", "reed"], |request| {
+        if request.host.starts_with("xing") {
+            let list = match request.path.ends_with("&page=1") {
+                true => "xing.html",
+                false => "xing-none.html",
+            };
+            return recorded(request, &[&[("/jobs/search", list)], XING].concat());
+        }
+        if is_headless(request) {
+            return reply(403, &[], b"no");
+        }
+        recorded(request, REED)
+    })
+    .await?;
+    let places = json!({ "places": [berlin()["places"][0], london()["places"][0]] });
+    app.look_for("Software Engineer", places).await?;
+    app.scan().await?;
+    assert_eq!(app.unread().await?, []);
+    let jobs = app.whole("all").await?;
+    let companies: Vec<_> = jobs.iter().map(|job| &job["company"]).collect();
+    assert_eq!(companies, ["BearingPoint GmbH", "Akkodis", "Korsch AG"]);
+    assert!(says(&jobs[1], "RESTful APIs and microservices"));
+    let of_reed = |searches: Vec<(String, bool)>| -> Vec<bool> {
+        let of_reed = searches
+            .into_iter()
+            .filter(|(host, _)| host.starts_with("reed"));
+        of_reed.map(|(_, is_headless)| is_headless).collect()
+    };
+    let first = of_reed(app.searches());
+    assert_eq!(first.iter().filter(|headless| **headless).count(), 1);
+    assert!(first[0] && first.len() > 1, "{first:?}");
+    app.scan().await?;
+    let second = &of_reed(app.searches())[first.len()..];
+    assert!(!second.is_empty() && !second.contains(&true), "{second:?}");
+    app.close().await
+}
+
+#[tokio::test]
+async fn a_board_that_refuses_the_users_own_chrome_too_is_not_read() -> Outcome {
+    let app = App::in_chrome(&["reed"], |_| reply(403, &[], b"no")).await?;
+    app.look_for("Software Engineer", london()).await?;
+    app.scan().await?;
+    let reed = format!("http://reed.localhost:{}/jobs", app.server.address.port());
+    assert_eq!(app.unread().await?, [(reed, "board_refused".to_owned())]);
+    let asked: Vec<bool> = app.searches().into_iter().map(|(_, own)| own).collect();
+    assert_eq!(
+        asked,
+        [true, false, false],
+        "2 tries, and 1 more in headless"
+    );
+    app.close().await
+}
+
+/// The scan reads 8 boards at once. The first one fails and waits for its second turn until 1 of the other 8 is done,
+/// and those wait for a Chrome with no open tab.
+#[tokio::test]
+async fn a_board_that_waits_for_its_second_turn_holds_up_no_other_one() -> Outcome {
+    let names = [&["xing"][..], &["reed"; 8]].concat();
+    let app = App::in_chrome(&names, |request| match is_headless(request) {
+        _ if request.host.starts_with("xing") => reply(503, &[], b"later"),
+        true => reply(403, &[], b"no"),
+        false => recorded(request, &[("/jobs", "reed-none.html")]),
+    })
+    .await?;
+    let places = json!({ "places": [berlin()["places"][0], london()["places"][0]] });
+    app.look_for("Software Engineer", places).await?;
+    app.scan().await?;
+    let unread = app.unread().await?;
+    let [(xing, _)] = &unread[..] else {
+        return Err(format!("{unread:?}").into());
+    };
+    assert!(xing.starts_with("http://xing"), "{xing}");
     app.close().await
 }
 
