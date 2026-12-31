@@ -41,11 +41,9 @@ const FOLDER: &str = "FINDSYOUJOBS_QUIT_TEST_FOLDER";
 /// The child of this variable starts Chrome before it is ready.
 const CHROME: &str = "FINDSYOUJOBS_QUIT_TEST_CHROME";
 const READY: &str = "the window is ready";
-const WAIT: Duration = Duration::from_secs(5);
-/// macOS checks each new program before its first instruction. On a busy Mac that took over 5 s for the
-/// fake `claude`.
-#[cfg(unix)]
-const START: Duration = Duration::from_secs(30);
+/// This limit ends a test that hangs. The app itself gives its tools 5 s and its Chrome 3 s to end, and a
+/// busy Mac took over 5 s to start the fake `claude`.
+const WAIT: Duration = Duration::from_secs(30);
 #[cfg(unix)]
 const SIGKILL: i32 = 9;
 
@@ -288,7 +286,7 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     });
 
     let mut app = the_app_on(&folder, screen)?.env("SHELL", shell).spawn()?;
-    let started = arrived(&told, START).map_err(|error| format!("no call started: {error}"));
+    let started = arrived(&told, WAIT).map_err(|error| format!("no call started: {error}"));
     if started.is_err() {
         run(&mut kill("-KILL", app.id()))?;
     }
@@ -387,7 +385,7 @@ fn fake_tools(home: &Path) -> Result<PathBuf, Box<dyn Error>> {
         "claude",
         r#"if [ "$1" = auth ]; then echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit; fi
 exec 3>"$(dirname "$0")/alive"
-sleep 30 &
+sleep 300 &
 echo "the child runs" >&3
 wait"#,
     )?;
@@ -515,7 +513,7 @@ impl Dock {
         });
         #[expect(
             clippy::disallowed_methods,
-            reason = "the wait is on lsappinfo's first line, and a silent lsappinfo fails the test after 5 s instead of hanging it"
+            reason = "the wait is on lsappinfo's first line, and a silent lsappinfo fails the test after `WAIT` instead of hanging it"
         )]
         while !records.recv_timeout(WAIT)??.contains("sessionID=") {}
         Ok(Self(Some((listener, records))))
@@ -531,7 +529,7 @@ impl Dock {
         loop {
             #[expect(
                 clippy::disallowed_methods,
-                reason = "the wait is on macOS's next record, and a record that never comes fails the test after 5 s instead of hanging it"
+                reason = "the wait is on macOS's next record, and a record that never comes fails the test after `WAIT` instead of hanging it"
             )]
             let waited = records.recv_timeout(end.saturating_duration_since(Instant::now()));
             let record = waited.map_err(|error| {
