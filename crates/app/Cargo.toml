@@ -6,6 +6,8 @@ license.workspace = true
 publish = false
 
 [features]
+default = ["linkedin"]
+linkedin = ["findsyoujobs-core/linkedin"]
 test-seams = ["dep:findsyoujobs-mail", "findsyoujobs-core/test-seams"]
 
 [[test]]
@@ -25,7 +27,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 dirs = "7"
-findsyoujobs-core = { path = "../core" }
+findsyoujobs-core = { path = "../core", default-features = false }
 findsyoujobs-mail = { path = "../mail", features = ["test-seams"], optional = true }
 findsyoujobs-store = { path = "../store" }
 serde = { version = "1", features = ["derive"] }
