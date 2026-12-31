@@ -116,6 +116,17 @@ test("ui.md section 4.5: a card narrower than the board draws has its title belo
   expect([...score.classList]).toContain("ms-auto");
 });
 
+test.each([
+  ["a stage", "offer", null, /^Offer · /],
+  ["a coding test", "interviewing", { kind: "assessment", received_at: 0, due_on: "2026-12-23" }, /^Coding test, due /],
+  ["a reply", "interviewing", { kind: "interview", received_at: 0, due_on: null }, /^Replied /],
+] as const)("ui.md section 4.5: %s with a date of another year wraps on a narrow card, and its date stays whole", async (_what, stage, news, words) => {
+  const { card, ...rest } = application("Forward Deployed Engineer");
+  await launch(fakeCore({ applications: [{ ...rest, card: { ...card, stage, news } }] }));
+  const next = await screen.findByText(words);
+  expect([...next.classList]).not.toContain("truncate");
+});
+
 test("SRI-82: a rejected application stays in sight, and Hide rejected says how many it hides, also in a search", async () => {
   const { user } = await launch(three());
   const hide = await screen.findByRole("switch", { name: "Hide rejected" });
