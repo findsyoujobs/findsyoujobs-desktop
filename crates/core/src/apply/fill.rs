@@ -11,7 +11,7 @@ use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Stat
 use super::ask::{self, Material};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
-use super::words::{Said, Want};
+use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
 use crate::documents;
@@ -85,8 +85,11 @@ impl Planned {
     /// Whether the page shows the answer. The words that the app typed to search a list are none, when no
     /// option took them.
     fn is_shown(&self, field: &Field) -> bool {
-        let is_search = matches!(self.fill, Some(Fill::Search(..)));
-        let is_left_over = is_search && self.state == AnswerState::Failed;
+        let is_typed = match &self.fill {
+            Some(Fill::Search(_, want)) => !matches!(want, Want::Picked(_)),
+            _ => false,
+        };
+        let is_left_over = is_typed && self.state == AnswerState::Failed;
         !is_left_over && self.fill.as_ref().is_some_and(|fill| holds(field, fill))
     }
 }
@@ -133,7 +136,9 @@ pub(super) struct Filler {
 
 fn said(fill: &Fill) -> String {
     match fill {
-        Fill::Text(text) | Fill::Search(text, _) => text.clone(),
+        Fill::Text(text) | Fill::Search(_, Want::Picked(text)) | Fill::Search(text, _) => {
+            text.clone()
+        }
         Fill::Pick(labels) => labels.join(", "),
         Fill::Tick(true) => "Yes".to_owned(),
         Fill::Tick(false) => "No".to_owned(),
@@ -196,11 +201,8 @@ fn holds(field: &Field, fill: &Fill) -> bool {
         }
         (_, Fill::Pick(labels)) => {
             let held: Vec<&str> = field.value.split('\n').collect();
-            let is_held = |label: &String| {
-                let is_part = |held: &&str| !held.is_empty() && label.contains(*held);
-                held.contains(&label.as_str()) || held.iter().any(is_part)
-            };
-            let is_planned = |held: &&str| labels.iter().any(|label| label.contains(*held));
+            let is_held = |label: &String| held.iter().any(|held| shows(held, label));
+            let is_planned = |held: &&str| labels.iter().any(|label| shows(held, label));
             labels.iter().all(is_held) && held.iter().all(is_planned)
         }
         (_, Fill::Search(_, want)) => {
@@ -653,7 +655,9 @@ impl Filler {
                     .pick(spot, typed, |offered| want.among(offered))
                     .await?;
                 return Ok(match picked {
-                    Picked::Option(label) => Put::Held(Fill::Pick(vec![label])),
+                    Picked::Option(label) => {
+                        Put::Held(Fill::Search(typed.clone(), Want::Picked(label)))
+                    }
                     Picked::NotOffered => Put::NotOffered,
                     Picked::Lost => Put::Lost,
                 });
