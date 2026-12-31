@@ -441,7 +441,6 @@ impl App {
     async fn start_linked(&self, title: &str, link: Option<&str>) -> Outcome<Value> {
         let job = self.job(title, link).await?;
         let started = self.call("referrals.start", json!({ "id": job })).await?;
-        assert_eq!(started["card"]["stage"], "seeking_referral");
         Ok(started["card"]["id"].clone())
     }
 
@@ -1748,7 +1747,9 @@ async fn an_employer_that_the_site_does_not_list_has_nobody() -> Outcome {
 async fn a_question_that_nobody_answers_holds_the_application_no_longer_than_its_wait() -> Outcome {
     let app = App::connected().await?;
     app.site.on("companies", companies(THREE));
-    app.start_for("Backend Engineer").await?;
+    let job = app.job("Backend Engineer", None).await?;
+    let started = app.call("referrals.start", json!({ "id": job })).await?;
+    assert_eq!(started["card"]["stage"], "seeking_referral");
     app.until("referrals.list", |list| {
         !offered(&list["jobs"][0]).is_empty()
     })
