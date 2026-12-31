@@ -154,6 +154,7 @@ impl Page {
         let mut events = self.0.client.events()?;
         let asked = self.asked();
         let press = async {
+            let _input = self.input().await?;
             self.mouse_event(MouseAction::Press, at).await?;
             self.mouse_event(MouseAction::Release, at).await
         };
@@ -202,6 +203,7 @@ impl Page {
 
     /// Presses `key` in `node`. Enter in a field outside a list can submit a form.
     pub async fn press(&self, node: &Node, key: Key) -> Result<(), PageError> {
+        let _input = self.input().await?;
         self.focus(node).await?;
         self.press_key(node, key.event()).await
     }
@@ -236,6 +238,7 @@ impl Page {
             .on(node, "startTyping", vec![breaks, json!(text)])
             .await?;
         let picked = ready.passed(TYPED)?.picked;
+        let input = self.input().await?;
         self.focus(node).await?;
         if picked {
             self.on::<Value>(node, "hold", vec![json!(text)]).await?;
@@ -244,14 +247,17 @@ impl Page {
             if plan.leave == Leave::Tab {
                 self.on::<Value>(node, "leave", vec![]).await?;
             }
+            drop(input);
             return self.typed(node, &text, plan.leave).await;
         }
         let held: Checked = self.on(node, "selectAll", vec![]).await?;
         if plan.keys.is_empty() && held.filled {
             self.press_key(node, plain_key("Backspace", 8)).await?;
         }
+        drop(input);
         for key in &plan.keys {
             pace(key.gap).await;
+            let _input = self.input().await?;
             match key_for(key.character) {
                 Some(event) => self.press_key(node, event).await?,
                 None => {
@@ -262,6 +268,7 @@ impl Page {
             }
         }
         if plan.leave == Leave::Tab {
+            let _input = self.input().await?;
             self.press_key(node, plain_key("Tab", 9)).await?;
         }
         self.typed(node, &text, plan.leave).await
@@ -282,6 +289,7 @@ impl Page {
     /// because on macOS it is a menu of the operating system.
     pub async fn select_option(&self, node: &Node, label: &str) -> Result<(), PageError> {
         let label = label.trim();
+        let _input = self.input().await?;
         let choice: Checked = self.on(node, "choose", vec![json!(label)]).await?;
         let choice = choice.passed(SELECT)?;
         if let Some(offered) = choice.offered {
@@ -325,7 +333,11 @@ impl Page {
             files: files.to_vec(),
             backend_node_id: node.id,
         };
-        let (receipt, sent) = self.receipt_of(node, self.send_to(node, &set)).await;
+        let send = async {
+            let _input = self.input().await?;
+            self.send_to(node, &set).await
+        };
+        let (receipt, sent) = self.receipt_of(node, send).await;
         sent?;
         let read = match receipt? {
             Some(changed) => changed.files,
@@ -347,6 +359,7 @@ impl Page {
         let wanted = listed(files)?;
         let Point { x, y } = self.reach(node, path, "drop").await?;
         let drag = async {
+            let _input = self.input().await?;
             for action in [
                 DragAction::DragEnter,
                 DragAction::DragOver,
@@ -380,9 +393,11 @@ impl Page {
                 x: from.x + dx * step.along - dy * step.aside,
                 y: from.y + dy * step.along + dx * step.aside,
             };
+            let _input = self.input().await?;
             self.mouse_event(MouseAction::Move, on_the_way).await?;
         }
         let at = self.aim(node, "aimToReceive", vec![json!(event)]).await?;
+        let _input = self.input().await?;
         self.mouse_event(MouseAction::Move, at).await?;
         Ok(at)
     }

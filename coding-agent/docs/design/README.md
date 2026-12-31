@@ -1,6 +1,6 @@
 # Finds you jobs: the design
 
-The design is 6 files in this folder and 1 in the lab repo. This file is the hub: every agent reads it first, then only the file for its area. Each file keeps the section numbers of the 1 design doc it came from, so "section 5.7" means the same thing everywhere.
+The design is 6 files in this folder and 1 in the lab repo. This file is the hub. Open it, or a file of the table, only at the section that a spec row, a doc or your brief points to ([`AGENTS.md`](../../AGENTS.md#read-only-what-the-task-needs)). Each file keeps the section numbers of the 1 design doc it came from, so "section 5.7" means the same thing everywhere.
 
 | File | Sections | Read it when the task touches |
 |---|---|---|

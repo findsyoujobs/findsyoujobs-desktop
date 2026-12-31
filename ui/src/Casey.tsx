@@ -3,12 +3,27 @@ const brass = "#F2C14E";
 const blush = "#FF5A4A";
 const tan = { light: "#D9955B", dark: "#B06B3A", handle: "#8A4F27", stitch: "#F7DEC0" };
 
-export function Casey({ width }: { width: number }) {
+function Glass() {
+  return (
+    <>
+      <path d="M132 84 Q150 86 151 74" stroke={outline} strokeWidth="4.5" />
+      <path d="M151 72 L157 60" stroke={outline} strokeWidth="8" />
+      <circle cx="151" cy="76" r="5" fill={outline} />
+      <circle cx="167" cy="38" r="23" fill="rgba(190,236,255,.6)" stroke={outline} strokeWidth="5" />
+      <path d="M154 31 Q158 23 167 22" stroke="#fff" strokeWidth="3.5" />
+      <circle cx="178" cy="48" r="2.5" fill="#fff" opacity=".8" />
+    </>
+  );
+}
+
+/** Casey looks for jobs with a glass in hand. A calm one rests, with both arms down. */
+export function Casey({ width, isCalm = false }: { width: number; isCalm?: boolean }) {
+  const room = isCalm ? 158 : 194;
   return (
     <svg
-      viewBox="0 4 194 138"
+      viewBox={`0 4 ${room} 138`}
       width={width}
-      height={Math.round((width * 138) / 194)}
+      height={Math.round((width * 138) / room)}
       aria-hidden="true"
       fill="none"
       strokeLinecap="round"
@@ -18,9 +33,12 @@ export function Casey({ width }: { width: number }) {
       <ellipse cx="78" cy="134" rx="42" ry="5.5" fill="rgba(0,0,0,.16)" />
       <g stroke={outline} strokeWidth="4.5">
         <path d="M60 110 L58 127 h-7 M96 110 L98 127 h7" />
-        <path d="M24 72 Q8 68 10 50" />
+        <path d={isCalm ? "M24 82 Q10 90 13 102 M132 82 Q146 90 143 102" : "M24 72 Q8 68 10 50"} />
       </g>
-      <circle cx="10" cy="47" r="5" fill={outline} />
+      <g fill={outline}>
+        <circle cx={isCalm ? 13 : 10} cy={isCalm ? 104 : 47} r="5" />
+        {isCalm && <circle cx="143" cy="104" r="5" />}
+      </g>
       <rect x="60" y="10" width="36" height="15" rx="7.5" fill={tan.handle} stroke={outline} strokeWidth="4" />
       <g fill={brass} stroke={outline} strokeWidth="3.5">
         <rect x="59" y="20" width="10" height="12" rx="2.5" />
@@ -37,17 +55,16 @@ export function Casey({ width }: { width: number }) {
         <ellipse cx="54" cy="57" rx="6.5" ry="3.8" />
         <ellipse cx="102" cy="57" rx="6.5" ry="3.8" />
       </g>
-      <g fill={outline}>
-        <circle cx="63" cy="49" r="4.6" />
-        <circle cx="93" cy="49" r="4.6" />
-      </g>
-      <path d="M72 54 Q78 60 84 54" stroke={outline} strokeWidth="3" />
-      <path d="M132 84 Q150 86 151 74" stroke={outline} strokeWidth="4.5" />
-      <path d="M151 72 L157 60" stroke={outline} strokeWidth="8" />
-      <circle cx="151" cy="76" r="5" fill={outline} />
-      <circle cx="167" cy="38" r="23" fill="rgba(190,236,255,.6)" stroke={outline} strokeWidth="5" />
-      <path d="M154 31 Q158 23 167 22" stroke="#fff" strokeWidth="3.5" />
-      <circle cx="178" cy="48" r="2.5" fill="#fff" opacity=".8" />
+      {isCalm ? (
+        <path d="M58 48 Q63 53 68 48 M88 48 Q93 53 98 48" stroke={outline} strokeWidth="3.4" />
+      ) : (
+        <g fill={outline}>
+          <circle cx="63" cy="49" r="4.6" />
+          <circle cx="93" cy="49" r="4.6" />
+        </g>
+      )}
+      <path d={isCalm ? "M73 55 Q78 59 83 55" : "M72 54 Q78 60 84 54"} stroke={outline} strokeWidth="3" />
+      {!isCalm && <Glass />}
     </svg>
   );
 }

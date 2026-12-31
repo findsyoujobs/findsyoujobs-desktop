@@ -26,7 +26,7 @@ const START: &str = "INSERT INTO apply_runs
 const LEAVE: &str = "UPDATE apply_runs SET status = 'interrupted', ended_at = ?2
     WHERE application_id = ?1 AND status = 'filling'";
 const SUBMITTING: &str = "UPDATE apply_runs
-    SET status = 'submitting', submitted_at = ?2, clicks = clicks + 1
+    SET status = 'submitting', submitted_at = ?2, clicks = clicks + ?3
     WHERE id = ?1 AND status = 'filling' AND application_id IN (SELECT id FROM applications
         WHERE removed_at IS NULL AND stage IN ('queued', 'seeking_referral'))";
 const NOT_SENT: &str = "UPDATE apply_runs SET status = 'filling', submitted_at = NULL
@@ -109,7 +109,7 @@ const CLOCKS_DIFFER: i64 = 60 * 1_000;
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     Filling,
-    /// The app is past the submit click and reads what the page answers.
+    /// The app is past the submit click, or the candidate has the page, so the form may be out.
     Submitting,
     Submitted,
     /// The page says that the employer had this application before.
@@ -269,10 +269,10 @@ pub fn start(
     Ok(id)
 }
 
-/// Passes the point of no return, before the click. `false` says that the run may not click: it
-/// clicked before, or its application was removed or moved to a stage that sends nothing.
-pub fn submitting(db: &Connection, id: &str, now: i64) -> Result<bool, StoreError> {
-    Ok(db.execute(SUBMITTING, (id, now))? == 1)
+/// Passes the point of no return, for the app's click or the candidate's hands. `false` says that
+/// the run clicked before, or that its application was removed or moved to a stage that sends nothing.
+pub fn submitting(db: &Connection, id: &str, now: i64, clicks: bool) -> Result<bool, StoreError> {
+    Ok(db.execute(SUBMITTING, (id, now, clicks))? == 1)
 }
 
 /// Goes back before the point of no return, when it is certain that nothing went out.

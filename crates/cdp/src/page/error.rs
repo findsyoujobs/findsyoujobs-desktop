@@ -53,6 +53,10 @@ pub enum PageError {
     FieldInvalid { message: String },
     /// A site keeps cookies that the app removed.
     CookiesStay { left: usize },
+    /// The candidate has the page, so the app sends nothing.
+    TakenOver,
+    /// The candidate's input came while the page was not theirs. Nothing was sent.
+    NotInControl,
 }
 
 impl PageError {
@@ -85,6 +89,8 @@ impl PageError {
             Self::ValueChanged { .. } => "value_changed",
             Self::FieldInvalid { .. } => "field_invalid",
             Self::CookiesStay { .. } => "cookies_stay",
+            Self::TakenOver => "taken_over",
+            Self::NotInControl => "not_in_control",
         }
     }
 }
@@ -132,7 +138,9 @@ impl fmt::Display for PageError {
             | Self::TargetDisabled
             | Self::ClickNotReceived
             | Self::DropNotReceived
-            | Self::LineBreakRefused => Ok(()),
+            | Self::LineBreakRefused
+            | Self::TakenOver
+            | Self::NotInControl => Ok(()),
         }
     }
 }

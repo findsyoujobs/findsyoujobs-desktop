@@ -129,7 +129,7 @@ pub(super) struct Button {
     pub over: String,
 }
 
-const SENDS: [&str; 14] = [
+pub(super) const SENDS: [&str; 14] = [
     "submit",
     "submit application",
     "submit your application",
@@ -246,6 +246,9 @@ pub(super) struct Sight {
     pub lines: Vec<String>,
     pub passwords: usize,
     pub challenge: bool,
+    pub fields: usize,
+    /// The words of each button pressed since the document came, but for one that opens the form.
+    pub presses: Vec<String>,
     pub top: bool,
     /// Whether the whole page has come.
     pub ready: bool,

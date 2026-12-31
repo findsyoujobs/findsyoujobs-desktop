@@ -12,14 +12,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub use findsyoujobs_cdp::page::{
-    Arrival, AxEntry, Dialog, DialogAnswer, Key, Keystroke, Leave, MousePath, Node, Page,
+    Arrival, AxEntry, Dialog, DialogAnswer, Driver, Key, Keystroke, Leave, MousePath, Node, Page,
     PageError, Paper, PathStep, PdfOptions, Pressed, TypingPlan,
 };
 
 pub use chrome::installed_at;
 pub use error::BrowserError;
 pub use installed::{BrowserStatus, InstalledChrome, status};
-pub use live::{Frame, Live, Watched};
+pub use live::{Answers, Frame, Live, Watched};
 pub use tab::Tab;
 
 use crate::clock::{Clock, Deadline};
