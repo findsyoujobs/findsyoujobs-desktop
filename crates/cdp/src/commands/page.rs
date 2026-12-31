@@ -277,6 +277,18 @@ impl EventKind for FrameNavigated {
     const METHOD: &'static str = "Page.frameNavigated";
 }
 
+/// A frame changed its address and kept its document, as a script or a `#` link does.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NavigatedWithinDocument {
+    pub frame_id: FrameId,
+    pub url: String,
+}
+
+impl EventKind for NavigatedWithinDocument {
+    const METHOD: &'static str = "Page.navigatedWithinDocument";
+}
+
 /// A frame asked for a new document, or asked for one to open elsewhere. From then until the new
 /// document comes, Chrome answers no read of the old one.
 #[derive(Debug, PartialEq, Eq, Deserialize)]

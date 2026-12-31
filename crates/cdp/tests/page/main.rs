@@ -3,6 +3,7 @@
 mod cast;
 #[path = "../chrome/mod.rs"]
 mod chrome;
+mod control;
 #[path = "../crash_handler/mod.rs"]
 mod crash_handler;
 mod fields;

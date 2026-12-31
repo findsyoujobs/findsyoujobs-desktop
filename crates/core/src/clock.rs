@@ -91,6 +91,9 @@ impl Deadline {
     /// From the submit click to the words that say what became of it.
     pub const SUBMIT_ANSWER: Self = Self(Duration::from_mins(1));
 
+    /// The live view says how many pictures came in a second, so it counts them for 1.
+    pub const PICTURES_COUNTED: Self = Self(Duration::from_secs(1));
+
     /// How long an application waits for the resume that the app writes for it.
     pub const RESUME_WRITTEN: Self = Self(Duration::from_mins(10));
 
