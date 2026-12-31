@@ -62,6 +62,8 @@
 
   const unmarked = (text) => clean(text.replace(MARK, "").replace(/\(\s*(required|optional)\s*\)/gi, ""));
 
+  const nameOf = (text) => unmarked(text).replace(/\s*:$/, "");
+
   const readable = (text) => (text && !NO_LABEL.test(clean(text.replace(MARK, ""))) ? text : "");
 
   const isTrap = (node, label) =>
@@ -240,6 +242,10 @@
 
   const isBox = (node) => node.type === "checkbox" || node.getAttribute("role") === "checkbox";
 
+  const startOf = (box) => labelsOf(box).find((label) => label.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) ?? box;
+
+  const between = (up, one, next) => clean(words(up, startOf(next)).slice(words(up, startOf(one)).length).replace(said(one), ""));
+
   const boxesOf = (box) => {
     for (let up = parentOf(box); up && !up.matches(WHOLE); up = parentOf(up)) {
       const all = controlsIn(up);
@@ -258,17 +264,21 @@
     const box = !isGroup && node.closest("[role=group], fieldset");
     const name = box && (box.querySelectorAll(CONTROL).length > 1 || node.getAttribute("role") === "spinbutton") && (byId(box, "aria-labelledby")[0] ?? box.querySelector(":scope > legend"));
     const around = name ? readable(words(name)) : "";
-    const label = unmarked(text).replace(/\s*:$/, "");
+    const label = nameOf(text);
+    const required = !OPTIONAL.test(text) && (isMarked(group, text, from) || isMarked([], around, []));
+    const aboveOf = (one, at) => {
+      if (control !== "checkboxes" || (at > 0 && one.name && one.name === group[at - 1].name)) return null;
+      const asked = at > 0 ? readable(between(question, group[at - 1], one)) : questionText(group).text;
+      return asked ? { label: nameOf(asked), required: !OPTIONAL.test(asked) && (required || isMarked([], asked, [])) } : null;
+    };
     return {
       section: sectionOf(node, around && !question.contains(box) ? box : question),
       within: unmarked(around),
       label,
       control,
       kind: node.type ?? "",
-      required: !OPTIONAL.test(text) && (isMarked(group, text, from) || isMarked([], around, [])),
-      multiple:
-        !isYesNo(group) &&
-        (node.multiple === true || node.getAttribute("aria-multiselectable") === "true" || /\[\]$/.test(node.id) || control === "checkboxes"),
+      required,
+      multiple: node.multiple === true || node.getAttribute("aria-multiselectable") === "true" || /\[\]$/.test(node.id) || control === "checkboxes",
       value: isGroup ? "" : holds(node, control, question),
       on: !isGroup && control === "checkbox" && isOn(node),
       limit: node.maxLength > 0 ? node.maxLength : null,
@@ -277,7 +287,7 @@
       error: errorOf(group, question, label),
       refusal: refusalOf(group),
       about: clean(question.innerText).slice(0, 600),
-      choices,
+      choices: choices.map((choice, at) => ({ ...choice, above: aboveOf(group[at], at) })),
     };
   };
 

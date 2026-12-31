@@ -817,6 +817,7 @@
     "email_code_needed": "La page demande un code reçu par e-mail. L'app ne le lit pas encore.",
     "form_not_found": "L'app n'a trouvé aucun formulaire de candidature sur la page.",
     "form_stuck": "Le formulaire n'est pas passé à la page suivante.",
+    "banner_stays": "Une bannière de cookies est restée sur la page après que l'app a appuyé sur son bouton.",
     "field_not_filled": "Un champ du formulaire n'a pas gardé la réponse.",
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
