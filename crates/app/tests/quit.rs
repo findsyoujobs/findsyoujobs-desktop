@@ -40,6 +40,9 @@ const FOLDER: &str = "FINDSYOUJOBS_QUIT_TEST_FOLDER";
 const CHROME: &str = "FINDSYOUJOBS_QUIT_TEST_CHROME";
 const READY: &str = "the window is ready";
 const WAIT: Duration = Duration::from_secs(5);
+/// Ends a test whose app hangs. A quit gives Chrome up to 3 s to close, and on a busy Mac a whole quit took
+/// over 5 s.
+const END: Duration = Duration::from_secs(30);
 /// macOS checks each new program before its first instruction. On a busy Mac that took over 5 s for the
 /// fake `claude`.
 #[cfg(unix)]
@@ -440,11 +443,11 @@ fn ended(mut app: Child) -> Result<ExitStatus, Box<dyn Error>> {
     let id = app.id();
     let (done, waiting) = mpsc::channel();
     thread::spawn(move || done.send(app.wait()));
-    match arrived(&waiting, WAIT) {
+    match arrived(&waiting, END) {
         Ok(status) => Ok(status?),
         Err(_) => {
             run(&mut kill("-KILL", id))?;
-            Err(format!("the app still ran after {WAIT:?}").into())
+            Err(format!("the app still ran after {END:?}").into())
         }
     }
 }
