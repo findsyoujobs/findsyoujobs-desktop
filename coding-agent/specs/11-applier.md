@@ -260,6 +260,8 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | DoorDash's real Greenhouse form, recorded with its last menu empty beside 3 menus that hold the answer planned for it: the run stops before the click and names the empty menu | Rust integration | [R11.32][R11.32] |
 | DoorDash's real Greenhouse form, recorded with 1 box ticked in each of its 2 required groups: the candidate gives each group's answer, and the app presses Submit | Rust integration | [R11.32][R11.32] |
 | WPForms' own live form, recorded with 1 of its 2 required consents ticked, both under 1 name, and with a required "Date" empty that takes no typing: the app ticks each consent by rule, stops before the click and names "Date" | Rust integration | [R11.32][R11.32] |
+| Extreme Networks' real Lever form, recorded with its list of places open, and a script that takes the options out when the mouse goes down, as Lever's own does: the app picks the candidate's place, fills the rest and presses Submit | Rust integration | [R11.9][R11.9] |
+| The same recording: the app asks for "Current location", with none of the listed places in the question | Rust integration | [R11.33][R11.33] |
 | NICE's real Greenhouse form shows "No" in a menu, and the candidate's answer is "Yes": the run stops before the click and names the menu | Rust integration | [R11.32][R11.32] |
 | 6sense's real Greenhouse form, recorded with its last menu answered: the picture of the whole form leaves Submit where it was | Rust integration | [R11.16][R11.16] |
 | 2 workspaces answer 1 label differently and each keeps its own; an edited answer reaches the next form; the lookup order picks the same employer's answer first | Rust integration | [R11.33][R11.33] |
@@ -311,6 +313,8 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 32. A rule answered "No" to every offer of marketing mail, and a model answered the rest ([the wrong facts][wrong-facts]). Both belong to the candidate. Now the app asks once for each kind of offer, in its own words, so 1 answer fits every form's words. A label that turns the offer round, such as "I do not want to receive marketing mail", goes to the candidate in the form's own words.
 33. The reader left out an answered menu of Greenhouse, because its input has an opacity of 0. So the read before Submit never compared such a menu with the plan ([the wrong facts][wrong-facts]). Now it reads each one. The options that another open menu of the page shows are not its own.
 34. The reader left out each input that takes no typing. WPForms draws a calendar for "Date", and its input is read-only, so the app went on to Submit with that required field empty ([the wrong facts][wrong-facts]). Now the reader counts a read-only input that is required and empty. The app can't pick a day in such a calendar yet, so the run stops and names the field.
+35. Lever's list of places takes the choice when the mouse goes down, and its script takes the options out of the page before the mouse comes up. So no click reaches the option. The app waited for that click on a node that had left the page, and nothing could end the wait. Each run on Extreme Networks' form ended as `browser_timed_out` at "Current location" ([the Lever form][lever-fill]). Now the wait ends when the node has left the page, the click ends as `click_not_received`, and the read of the field says whether the place is in.
+36. Lever draws that list inside the `label` element of its field. While the list was open, the app read the question as "Current location Pune, Maharashtra, IND" with every other place behind it ([the Lever form][lever-fill]). A question under another name is a new one, so the app could not find the answer it had planned. Now a list that a field offers is no part of its question.
 
 ## 7. Tasks
 
@@ -407,6 +411,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [resume-lost]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-30-resume-lost/README.md
 [zero-lost]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-nice-zero-answer/README.md
 [wrong-facts]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-wrong-fact-answers/README.md
+[lever-fill]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-lever-fill/README.md
 [press-lost]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-greenhouse-submit/README.md
 [browser-flags]: 09-browser.md#52-the-host
 [faults]: #6-tests
