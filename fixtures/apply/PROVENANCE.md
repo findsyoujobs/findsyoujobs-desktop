@@ -47,7 +47,7 @@ Chrome pressed the same 2 buttons first as on Digital Green's form, and this rec
 
 ## The consent boxes of Clarisights' form
 
-A further file, `teamtailor-consent-boxes.html`, is [Clarisights' posting 8354887](https://clarisights.teamtailor.com/jobs/8354887-technical-account-manager/applications/new) on Teamtailor, for a technical account manager in Bengaluru, recorded on 2026-12-31 at 05:27:02 IST. 1 element of the page holds its 2 consent boxes and no other field. They are 2 questions, so a rule that joins any 2 boxes would be wrong. SHA-256: `1445f9c81b7d7a3f6b138c8f129a84dbac16494b37583a982382bdcc33b02568`.
+A further file, `teamtailor-consent-boxes.html`, is [Clarisights' posting 8354887](https://clarisights.teamtailor.com/jobs/8354887-technical-account-manager/applications/new) on Teamtailor, for a technical account manager in Bengaluru, recorded on 2026-12-31 at 05:27:02 IST. 1 element of the page holds its 2 consent boxes and no other field. They are 2 questions, so a rule that joins any 2 boxes would be wrong. The form also writes "Required" beside the name of each required field, for screen readers alone. The app took that word into the label, and asked the candidate for "First name Required". SHA-256: `1445f9c81b7d7a3f6b138c8f129a84dbac16494b37583a982382bdcc33b02568`.
 
 Chrome first pressed "Decline all non-necessary cookies". The recording is the form after that.
 

@@ -11,6 +11,7 @@
   const BUTTONS = new Set(["button", "image", "reset", "submit", "hidden"]);
   const MARK = /[*✱＊]/g;
   const OPTIONAL = /\(\s*optional\s*\)|\boptional\b/i;
+  const SPOKEN_MARK = /^\W*required\W*$/i;
   const TRAP =
     /(^|[^a-z])hp_|honey-?pot|beecatcher|hpcsaf|leave-blank|resumator-resumetext-value|resumator-xml-value|for robots only|leave (this|it) (field )?(blank|empty)/i;
   const NO_LABEL =
@@ -43,6 +44,10 @@
       if (at.nodeType !== Node.ELEMENT_NODE && at.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return true;
       if (at !== node && at.nodeType === Node.ELEMENT_NODE && at.matches(UNREAD)) return !(before && at.contains(before));
       if (at.nodeType === Node.ELEMENT_NODE && getComputedStyle(at).display === "none") return !(before && at.contains(before));
+      if (at !== node && SPOKEN_MARK.test(at.textContent) && !seen(at)) {
+        parts.push("(required)");
+        return !(before && at.contains(before));
+      }
       return [...at.childNodes].every(walk);
     };
     walk(node);
@@ -54,6 +59,8 @@
       .split(/\s+/)
       .map((id) => (id ? node.getRootNode().getElementById(id) : null))
       .filter(Boolean);
+
+  const unmarked = (text) => clean(text.replace(MARK, "").replace(/\(\s*(required|optional)\s*\)/gi, ""));
 
   const readable = (text) => (text && !NO_LABEL.test(clean(text.replace(MARK, ""))) ? text : "");
 
@@ -248,10 +255,10 @@
     const box = !isGroup && node.closest("[role=group], fieldset");
     const name = box && (box.querySelectorAll(CONTROL).length > 1 || node.getAttribute("role") === "spinbutton") && (byId(box, "aria-labelledby")[0] ?? box.querySelector(":scope > legend"));
     const around = name ? readable(words(name)) : "";
-    const label = clean(text.replace(MARK, "").replace(/\(\s*(required|optional)\s*\)/gi, "")).replace(/\s*:$/, "");
+    const label = unmarked(text).replace(/\s*:$/, "");
     return {
       section: sectionOf(node, around && !question.contains(box) ? box : question),
-      within: clean(around.replace(MARK, "")),
+      within: unmarked(around),
       label,
       control,
       kind: node.type ?? "",

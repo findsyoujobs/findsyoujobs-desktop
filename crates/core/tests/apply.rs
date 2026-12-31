@@ -332,7 +332,8 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
     chrome_is_gone(app.folder.path()).await
 }
 
-/// Clarisights' form has 2 consent boxes next to each other, and only the first is required.
+/// Clarisights' form has 2 consent boxes next to each other, and only the first is required. It writes
+/// "Required" for screen readers beside "First name", so the app once asked the candidate their name.
 #[tokio::test]
 async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome {
     let form = include_str!("../../../fixtures/apply/teamtailor-consent-boxes.html");
@@ -352,6 +353,8 @@ async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome
     let agrees = (&json!(true), &json!("Yes"), &json!("filled"));
     let is_open = (&json!(false), &json!(""), &json!("empty"));
     assert_eq!(consents, [agrees, is_open], "{form:#}");
+    let asked = "Years of Experience; Which BI tools have you used hands-on to build reports or dashboards?; Why do you think this role is great for you ?";
+    assert_eq!(form["runs"][0]["detail"], asked);
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
