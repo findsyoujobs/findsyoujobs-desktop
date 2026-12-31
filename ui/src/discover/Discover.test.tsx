@@ -18,7 +18,7 @@ const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "green
 const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, not_wanted: 0, failure: "board_closed" } };
 
 const lastScan: LastScan = { read: 2, new_jobs: 3, unread: [], read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
-const daily = { missing: [], scan_every: "day", next_scan_at: null } satisfies Partial<Sources>;
+const daily = { job_boards: [], turned_off: [], company_systems: 0, missing: [], scan_every: "day", next_scan_at: null } satisfies Partial<Sources>;
 const unreadBoards = (number: number): LastScan["unread"] => Array.from({ length: number }, (_, at) => ({ url: `https://jobs.lever.co/acme${at}`, source: "lever", company: `Acme ${at}`, failure: "board_unreachable" }));
 
 function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
@@ -961,7 +961,27 @@ test("the count of the sources not read opens the list of them, each with its re
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("R5.39: after a scan Discover names the job boards that the app can't read yet, by country", async () => {
+const unreadable = "Job boards the app can't read yet";
+
+test("R5.39: after a scan Discover names the job boards that the app can't read yet for the only country", async () => {
+  const core = full();
+  core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing: [{ country: "IN", boards: ["linkedin"] }] });
+  await launch(core);
+  expect(screen.getByText(`${unreadable} (India): LinkedIn`)).toBeTruthy();
+  expect(screen.queryByText(unreadable)).toBeNull();
+  expect(screen.queryByText(/^Sources not fully read/)).toBeNull();
+  expect(await violations()).toEqual([]);
+});
+
+test("R5.39: when the app reads each job board of the wanted countries, Discover says nothing of them", async () => {
+  const core = full();
+  core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing: [] });
+  await launch(core);
+  expect(screen.getByText(/^Updated/)).toBeTruthy();
+  expect(screen.queryByText(new RegExp(`^${unreadable}`))).toBeNull();
+});
+
+test("R5.39: for 2 countries or more, the words stand 1 time over a row for each country", async () => {
   const core = full();
   const missing = [
     { country: "IN", boards: ["linkedin"] },
@@ -969,13 +989,17 @@ test("R5.39: after a scan Discover names the job boards that the app can't read 
   ];
   core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing });
   await launch(core);
-  expect(screen.getByText("Job boards the app can't read yet (India): LinkedIn")).toBeTruthy();
-  expect(screen.getByText("Job boards the app can't read yet (United Kingdom): Adzuna, CV-Library, CWJobs, Glassdoor, Indeed, LinkedIn, Seek, StepStone, and Totaljobs")).toBeTruthy();
-  expect(screen.queryByText(/^Sources not fully read/)).toBeNull();
+  const rows = within(screen.getByRole("list", { name: unreadable })).getAllByRole("listitem");
+  expect(rows.map(({ textContent }) => textContent)).toEqual([
+    "India: LinkedIn",
+    "United Kingdom: Adzuna, CV-Library, CWJobs, Glassdoor, Indeed, LinkedIn, Seek, StepStone, and Totaljobs",
+  ]);
+  expect(screen.getByText("United Kingdom:").className).toContain("font-semibold");
+  expect(screen.queryByText(/^Job boards the app can't read yet \(/)).toBeNull();
   expect(await violations()).toEqual([]);
   scans(core, scan("running", { progress_note: "0/2/0" }), scan("succeeded", { id: "scan-0" }));
   await moved("running");
-  await vi.waitFor(() => expect(screen.queryByText(/^Job boards the app can't read yet/)).toBeNull());
+  await vi.waitFor(() => expect(screen.queryByText(unreadable)).toBeNull());
 });
 
 test("a followed company whose board is closed says so in the companies, and the user stops following it", async () => {

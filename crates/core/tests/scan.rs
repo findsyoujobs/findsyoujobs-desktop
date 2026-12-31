@@ -346,6 +346,17 @@ impl App {
         let list = self.call("sources.list", json!({})).await?;
         Ok(list["sources"].as_array().ok_or("no sources")?.clone())
     }
+
+    async fn job_boards(&self) -> Result<Vec<Value>, Box<dyn Error>> {
+        let list = self.call("sources.list", json!({})).await?;
+        Ok(list["job_boards"].as_array().ok_or("no boards")?.clone())
+    }
+
+    /// Turns a job board on or off.
+    async fn turn(&self, source: &str, is_enabled: bool) -> Result<Value, CoreError> {
+        let input = json!({ "source": source, "is_enabled": is_enabled });
+        self.call("sources.set_enabled", input).await
+    }
 }
 
 async fn ended(

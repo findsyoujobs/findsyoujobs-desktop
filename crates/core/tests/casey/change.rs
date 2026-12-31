@@ -178,6 +178,129 @@ async fn each_change_that_another_action_takes_back_has_its_undo() -> Outcome {
     Ok(())
 }
 
+#[tokio::test]
+async fn r5_40_a_job_board_that_casey_turned_off_goes_on_again() -> Outcome {
+    let app = App::new().await?;
+    let is_on = async || {
+        let list = app.call("sources.list", json!({})).await?;
+        let mut boards = list["job_boards"].as_array().into_iter().flatten();
+        let board = boards.find(|board| board["source"] == "hackernews");
+        Ok::<_, Box<dyn std::error::Error>>(board.ok_or("no Hacker News")?["is_enabled"].clone())
+    };
+    let off = json!({ "source": "hackernews", "is_enabled": false });
+    let (chat, call) = changed(&app, "sources.set_enabled", off.clone()).await?;
+    assert_eq!(call["change"]["about"], json!(["hackernews"]), "{call}");
+    let fields = json!([{ "name": "is_enabled", "from": ["true"], "to": ["false"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    assert_eq!(is_on().await?, false);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(is_on().await?, true);
+
+    app.call("sources.set_enabled", off.clone()).await?;
+    let (_, call) = changed(&app, "sources.set_enabled", off).await?;
+    assert!(call["change"].is_null(), "it was off before: {call}");
+    Ok(())
+}
+
+async fn look_in(app: &App, id: u32, label: &str) -> Outcome {
+    let place = json!({ "geonames_id": id, "label": label, "kind": "city" });
+    app.call("prefs.save", json!({ "places": [place] })).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_40_the_undo_turns_on_a_job_board_that_serves_none_of_the_wanted_countries() -> Outcome {
+    let app = App::new().await?;
+    let reed = async || {
+        look_in(&app, 2_643_743, "London").await?;
+        let list = app.call("sources.list", json!({})).await?;
+        let mut boards = list["job_boards"].as_array().into_iter().flatten();
+        let reed = boards.find(|board| board["source"] == "reed");
+        let is_on = reed.ok_or("no Reed in London")?["is_enabled"].clone();
+        look_in(&app, 1_259_229, "Pune").await?;
+        Ok::<_, Box<dyn std::error::Error>>(is_on)
+    };
+    assert_eq!(reed().await?, true);
+    let off = json!({ "source": "reed", "is_enabled": false });
+    let (chat, call) = changed(&app, "sources.set_enabled", off.clone()).await?;
+    let fields = json!([{ "name": "is_enabled", "from": ["true"], "to": ["false"] }]);
+    assert_eq!(call["change"]["fields"], fields, "{call}");
+    assert_eq!(reed().await?, false);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(reed().await?, true);
+
+    app.call("sources.set_enabled", off.clone()).await?;
+    let (_, call) = changed(&app, "sources.set_enabled", off).await?;
+    assert!(call["change"].is_null(), "it was off before: {call}");
+    Ok(())
+}
+
+/// Each row says whether the user follows Remotive and whether it is on, before Casey's call and after it.
+#[tokio::test]
+async fn r5_40_the_undo_of_a_follow_or_an_unfollow_puts_the_switch_back_too() -> Outcome {
+    let app = App::new().await?;
+    let other = json!({ "source": "hackernews", "is_enabled": false });
+    app.call("sources.set_enabled", other).await?;
+    let remotive = "https://remotive.com";
+    let follow = ("sources.follow", json!({ "company": remotive }));
+    let unfollow = ("sources.unfollow", json!({ "url": remotive }));
+    let now = async || {
+        let list = app.call("sources.list", json!({})).await?;
+        let of = |name: &str| {
+            let mut boards = list[name].as_array().into_iter().flatten();
+            boards.find(|board| board["source"] == "remotive").cloned()
+        };
+        let is_on = of("job_boards").ok_or("no Remotive")?["is_enabled"] == true;
+        Ok::<_, Box<dyn std::error::Error>>([of("sources").is_some(), is_on])
+    };
+    for ((tool, args), before, after) in [
+        (&follow, [false, true], [true, true]),
+        (&follow, [false, false], [true, true]),
+        (&follow, [true, false], [true, true]),
+        (&unfollow, [true, true], [false, true]),
+        (&unfollow, [true, false], [false, false]),
+    ] {
+        let [is_followed, is_on] = before;
+        let (first, link) = if is_followed { &follow } else { &unfollow };
+        app.call(first, link.clone()).await?;
+        let switch = json!({ "source": "remotive", "is_enabled": is_on });
+        app.call("sources.set_enabled", switch).await?;
+        assert_eq!(now().await?, before);
+        let (chat, call) = changed(&app, tool, args.clone()).await?;
+        assert_eq!(now().await?, after, "{tool} at {before:?}");
+        let switched = json!([{ "name": "is_enabled", "from": ["false"], "to": ["true"] }]);
+        let fields = if after[1] == is_on {
+            json!([])
+        } else {
+            switched
+        };
+        assert_eq!(call["change"]["fields"], fields, "{tool} at {before:?}");
+        undo(&app, &chat, &call).await?;
+        assert_eq!(now().await?, before, "the undo of {tool}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_unfollow_by_any_link_into_the_board_has_its_undo() -> Outcome {
+    let app = App::new().await?;
+    let board = "https://boards.greenhouse.io/kelpie";
+    let sources = async || {
+        let list = app.call("sources.list", json!({})).await?;
+        Ok::<_, Box<dyn std::error::Error>>(list["sources"].clone())
+    };
+    app.call("sources.follow", json!({ "company": board }))
+        .await?;
+    let followed = sources().await?;
+    assert_eq!(followed[0]["url"], board);
+    let link = json!({ "url": format!("{board}/jobs/4000001") });
+    let (chat, call) = changed(&app, "sources.unfollow", link).await?;
+    assert_eq!(sources().await?, json!([]));
+    undo(&app, &chat, &call).await?;
+    assert_eq!(sources().await?, followed);
+    Ok(())
+}
+
 /// With a resume in the store, a new route also starts the call that reads titles from it.
 #[tokio::test]
 async fn a_kind_of_work_goes_back_to_the_model_it_had() -> Outcome {
