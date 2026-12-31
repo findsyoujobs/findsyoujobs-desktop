@@ -191,13 +191,22 @@ impl Runner {
     /// Stops a queued operation at once, and tells a running one to stop. The runner drops a run
     /// that goes on for 2 s. An operation that has ended stays as it is.
     pub async fn cancel(&self, id: &str) -> Result<(), CoreError> {
+        match self.stop(id).await? {
+            true => self.cancel_work_of(id).await,
+            false => Ok(()),
+        }
+    }
+
+    /// Returns whether the operation ended here. A running one stops the work it queued by itself.
+    async fn stop(&self, id: &str) -> Result<bool, CoreError> {
         if self.news.cancel(id) {
-            return Ok(());
+            return Ok(false);
         }
         let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
         let (asked, id) = (id.to_owned(), id.to_owned());
         let news = Arc::clone(&self.news);
-        self.store
+        let ended = self
+            .store
             .write_then(
                 move |db| match ops::get(db, &asked)?.map(|row| row.state) {
                     Some(state @ (State::Queued | State::Waiting)) => {
@@ -214,7 +223,7 @@ impl Runner {
                 },
             )
             .await?;
-        Ok(())
+        Ok(ended.is_some())
     }
 
     /// Stops every operation that a turn of a chat queued.
@@ -222,7 +231,7 @@ impl Runner {
         let turn = turn.to_owned();
         let unfinished = move |db: &_| ops::unfinished_of(db, &turn);
         for id in self.store.read(unfinished).await? {
-            self.cancel(&id).await?;
+            self.stop(&id).await?;
         }
         Ok(())
     }

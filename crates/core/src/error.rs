@@ -136,6 +136,7 @@ pub enum ErrorCode {
     UnknownChat,
     AgentUnparseable,
     TooManyCalls,
+    TurnStopped,
     OnlyTheUser,
     AutopilotOff,
     NoSending,

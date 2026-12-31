@@ -199,6 +199,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_chat",
             "agent_unparseable",
             "too_many_calls",
+            "turn_stopped",
             "only_the_user",
             "autopilot_off",
             "no_sending",

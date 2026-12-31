@@ -979,6 +979,7 @@
     "unknown_chat": "De app heeft deze chat niet meer.",
     "agent_unparseable": "Het antwoord van Casey had geen vorm die de app kan lezen.",
     "too_many_calls": "Casey stopte na 8 acties in 1 beurt. Zeg dat Casey verder mag gaan.",
+    "turn_stopped": "Je hebt Casey gestopt.",
     "only_the_user": "Alleen jij kunt dit doen. Casey kan het niet.",
     "autopilot_off": "Versturen op de automatische piloot staat uit in Instellingen, Solliciteren, dus Casey verstuurt dit niet.",
     "no_sending": "De chat van Casey staat op Niets versturen, dus er is niets verstuurd.",

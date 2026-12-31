@@ -2134,6 +2134,7 @@
         "unknown_chat",
         "agent_unparseable",
         "too_many_calls",
+        "turn_stopped",
         "only_the_user",
         "autopilot_off",
         "no_sending",

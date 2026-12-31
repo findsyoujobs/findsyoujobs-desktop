@@ -1487,7 +1487,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 
 1. The candidate presses the Casey bubble, or "Ask Casey" on Job detail, which opens a chat about that job ([section 4.8][s-casey]).
 2. The candidate types in the composer, or presses a chip such as "Who can refer me?", then presses "Send".
-3. Casey works. The header reads "Casey · working for 6s", the work log grows, and "Stop Casey" replaces "Send".
+3. Casey works. The header reads "Casey · working for 6s", the work log grows, and "Stop Casey" replaces "Send". After a press on it, the chat reads "You stopped Casey."
 4. Before work that spends money, Casey shows its plan card and runs it. Each action shows as an action card with "Undo" or "Stop".
 5. A rule, such as "never apply to staffing agencies", saves as an action card "Rule saved, 10:12" and a rules card that names "Settings, Applying, Your rules".
 6. The model chip picks which model answers this chat. The autonomy chip picks "Autopilot", "No sending" or "Read only" for Casey alone.

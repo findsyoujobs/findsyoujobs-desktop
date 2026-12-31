@@ -276,7 +276,13 @@ async fn a_stop_ends_the_turn_and_the_work_it_queued() -> Outcome {
     let turn = running["card"]["turn"]["operation_id"].clone();
     app.call("operations.cancel", json!({ "id": turn })).await?;
     let stopped = app.rested(&chat).await?;
-    assert_eq!(shown(&stopped)[1], line("tool", "I test it.", "stopped"));
+    assert_eq!(
+        shown(&stopped)[1..],
+        [
+            line("tool", "I test it.", "stopped"),
+            line("casey", "", "turn_stopped"),
+        ]
+    );
     let none_goes_on = async {
         app.fake.until_a_client_left().await?;
         let mut events = app.ctx.events.subscribe();
@@ -291,6 +297,91 @@ async fn a_stop_ends_the_turn_and_the_work_it_queued() -> Outcome {
         .call("operations.list", json!({ "states": ["cancelled"] }))
         .await?;
     assert_eq!(list["total"], 2, "{list}");
+    Ok(())
+}
+
+async fn stop(app: &App, chat: &str) -> Outcome<Value> {
+    let running = app.call("chats.get", json!({ "id": chat })).await?;
+    let turn = &running["card"]["turn"]["operation_id"];
+    app.call("operations.cancel", json!({ "id": turn })).await?;
+    app.rested(chat).await
+}
+
+#[tokio::test]
+async fn a_stop_before_the_first_step_leaves_a_line_that_the_user_stopped_casey() -> Outcome {
+    let app = App::new().await?;
+    let chat = app.chat().await?;
+    let (held, reached, _release) = Reply::stream().hold();
+    app.fake.script(held);
+    app.send(&chat, "Hello").await?;
+    reached.await?;
+    let stopped = stop(&app, &chat).await?;
+    assert_eq!(
+        shown(&stopped),
+        [line("user", "Hello", ""), line("casey", "", "turn_stopped")]
+    );
+    app.fake.script(streamed(&says("Hello.")));
+    app.send(&chat, "Go on").await?;
+    let answered = app.rested(&chat).await?;
+    assert_eq!(shown(&answered)[3], line("casey", "Hello.", ""));
+    let last = told(&app.fake.requests().pop().ok_or("no request")?)?;
+    assert!(last[0].1.contains("turn_stopped"), "{last:?}");
+    Ok(())
+}
+
+/// Casey's call that scores 1 job, which waits because the user's limit for a day is $0.
+async fn scores_at_the_limit(app: &App) -> Outcome<String> {
+    app.application("An older job").await?;
+    let long = ScannedJob {
+        description: "We run payments on Kafka and Postgres.\n".repeat(40),
+        ..job("Data engineer")
+    };
+    let keep = move |db: &Connection| jobs::insert(db, &long, NOW);
+    let job = app.ctx.store.write(keep).await?;
+    app.call("settings.update", json!({ "spend_limit_day_usd": 0.0 }))
+        .await?;
+    let list = app.call("jobs.list", json!({})).await?;
+    let of_1 = json!({ "jobs": [job], "price": list["price"] });
+    Ok(calls("I score it.", "scoring.run", of_1))
+}
+
+async fn waiting(app: &App) -> Outcome<Value> {
+    let waits = json!({ "states": ["waiting"] });
+    Ok(app.call("operations.list", waits).await?["total"].take())
+}
+
+#[tokio::test]
+async fn a_stop_while_casey_waits_for_credits_says_so_and_stops_the_work_that_waits_too() -> Outcome
+{
+    let app = App::new().await?;
+    let chat = app.chat().await?;
+    app.fake.script(streamed(&scores_at_the_limit(&app).await?));
+    app.fake.script(refused(402));
+    app.send(&chat, "Score the job").await?;
+    app.until(&chat, |chat| chat["card"]["turn"]["state"] == "waiting")
+        .await?;
+    assert_eq!(waiting(&app).await?, 2, "the turn and its score");
+    let stopped = stop(&app, &chat).await?;
+    let shown = shown(&stopped);
+    assert_eq!(shown.last(), Some(&line("casey", "", "turn_stopped")));
+    assert_eq!(waiting(&app).await?, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_stop_that_comes_after_the_answer_changes_nothing() -> Outcome {
+    let app = App::new().await?;
+    let replies = [
+        scores_at_the_limit(&app).await?,
+        says("It waits for your limit."),
+    ];
+    let chat = app.asked("Score the job", &replies).await?;
+    assert_eq!(chat["waits_for"]["reason"], "spend_limit_day", "{chat}");
+    let turn = &chat["messages"][1]["turn_id"];
+    app.call("operations.cancel", json!({ "id": turn })).await?;
+    let id = json!({ "id": chat["card"]["id"] });
+    assert_eq!(app.call("chats.get", id).await?, chat);
+    assert_eq!(waiting(&app).await?, 1);
     Ok(())
 }
 

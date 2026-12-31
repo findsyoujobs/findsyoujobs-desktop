@@ -70,11 +70,11 @@ export function fakeChats() {
       update(id, { turn: null, is_unread: true, last_text: text }, [message(text, { role: "casey", ...more })]);
       return { type: "chat.changed", id };
     },
-    /** Ends the turn of a chat with no word in it, as Stop does. The core then tells of the operation alone. */
+    /** Ends the turn of a chat as Stop does. The core then tells of the operation alone. */
     stop(id: string): Extract<Event, { type: "operation.changed" }> {
       const { turn } = find(id).card;
       if (turn === null) throw new Error(`nothing runs in the chat ${id}`);
-      update(id, { turn: null, mood: "happy" });
+      update(id, { turn: null, mood: "happy", last_text: null, last_error: "turn_stopped" }, [message("", { role: "casey", turn_id: turn.operation_id, error_code: "turn_stopped" })]);
       return { type: "operation.changed", id: turn.operation_id, kind: "chat", state: "cancelled", progress: null, progress_note: null, error_code: null };
     },
     run(name: string, input: unknown): unknown {

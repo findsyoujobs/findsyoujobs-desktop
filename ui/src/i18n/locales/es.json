@@ -983,6 +983,7 @@
     "unknown_chat": "La app ya no tiene este chat.",
     "agent_unparseable": "La respuesta de Casey no tenía una forma que la app pueda leer.",
     "too_many_calls": "Casey paró tras 8 acciones en 1 turno. Dile que siga.",
+    "turn_stopped": "Detuviste a Casey.",
     "only_the_user": "Solo tú puedes hacer esto. Casey no puede.",
     "autopilot_off": "Enviar en piloto automático está desactivado en Ajustes, Candidaturas, así que Casey no envía esto.",
     "no_sending": "El chat de Casey está en Sin envíos, así que no se envió nada.",
