@@ -147,10 +147,12 @@ pub struct WindowUse {
     pub span: PeopleWindow,
     pub used: u32,
     pub most: u32,
+    /// The number that the candidate set by hand, which takes the place of the app's estimate.
+    pub own: Option<u32>,
 }
 
 /// How far back a budget looks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum PeopleWindow {
@@ -245,6 +247,25 @@ pub struct PeoplePatch {
     )]
     #[cfg_attr(feature = "schema", schemars(with = "BackOff"))]
     pub back_off: Option<BackOff>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "OwnLimit"))]
+    pub limit: Option<OwnLimit>,
+}
+
+/// A limit that the candidate sets by hand. A change of `membership` takes every one away.
+#[derive(Clone, Copy, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct OwnLimit {
+    pub meter: PeopleMeter,
+    pub span: PeopleWindow,
+    /// Null brings the app's estimate back.
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 1_000)))]
+    pub most: Option<u32>,
 }
 
 impl PeopleMeter {
@@ -266,6 +287,17 @@ impl From<Window> for PeopleWindow {
             Window::Day => Self::Day,
             Window::Week => Self::Week,
             Window::Month => Self::Month,
+        }
+    }
+}
+
+impl From<PeopleWindow> for Window {
+    fn from(window: PeopleWindow) -> Self {
+        match window {
+            PeopleWindow::Hour => Self::Hour,
+            PeopleWindow::Day => Self::Day,
+            PeopleWindow::Week => Self::Week,
+            PeopleWindow::Month => Self::Month,
         }
     }
 }
@@ -299,8 +331,8 @@ fn changed(ctx: &Ctx) {
     }
 }
 
-/// What a meter shows, by the budgets that hold now.
-fn uses(desk: &Desk, budgets: &[Budget], now: i64) -> Vec<MeterUse> {
+/// What a meter shows, by the budgets that hold now and the candidate's `own` limits.
+fn uses(desk: &Desk, budgets: &[Budget], own: &[Budget], now: i64) -> Vec<MeterUse> {
     let uses = PeopleMeter::ALL.map(|meter| {
         let of = meter.meter();
         let windows = budgets.iter().filter(|budget| budget.meter == of);
@@ -308,6 +340,10 @@ fn uses(desk: &Desk, budgets: &[Budget], now: i64) -> Vec<MeterUse> {
             span: budget.window.into(),
             used: limits::used(of, budget.window, &desk.spends, now),
             most: budget.most,
+            own: own
+                .iter()
+                .find(|own| (own.meter, own.window) == (of, budget.window))
+                .map(|own| own.most),
         });
         MeterUse {
             meter,
@@ -364,7 +400,10 @@ async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> 
     let now = ctx.clock.now();
     let module = ctx.people.as_ref();
     let meters = match module {
-        Some(_) => uses(desk, &site::budgets(ctx).await?, now),
+        Some(_) => {
+            let own = limits::choices(&desk.account)?.overrides;
+            uses(desk, &site::budgets(ctx).await?, &own, now)
+        }
         None => Vec::new(),
     };
     let read = |db: &Connection| {
@@ -508,6 +547,14 @@ pub async fn resume(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError
     get(ctx, input).await
 }
 
+/// Tells if the site counts by this meter and window, and if a limit there may be this high.
+async fn takes(ctx: &Ctx, OwnLimit { meter, span, most }: OwnLimit) -> Result<bool, CoreError> {
+    let of = (meter.meter(), Window::from(span));
+    let budgets = site::budgets(ctx).await?;
+    let is_counted = budgets.iter().any(|one| (one.meter, one.window) == of);
+    Ok(is_counted && most.is_none_or(|most| (1..=1_000).contains(&most)))
+}
+
 /// Changes the choices of Settings, Referrals, that `patch` names.
 pub async fn set(ctx: Ctx, patch: PeoplePatch) -> Result<PeopleAccount, CoreError> {
     if patch.asks_first.is_some() && matches!(ctx.caller, Caller::Agent(_)) {
@@ -518,7 +565,11 @@ pub async fn set(ctx: Ctx, patch: PeoplePatch) -> Result<PeopleAccount, CoreErro
         .people_per_job
         .is_none_or(|people| (1..=4).contains(&people))
         && patch.wait_days.is_none_or(|days| days <= 3)
-        && patch.risk_pct.is_none_or(|pct| (10..=100).contains(&pct));
+        && patch.risk_pct.is_none_or(|pct| (10..=100).contains(&pct))
+        && match patch.limit {
+            Some(limit) => takes(&ctx, limit).await?,
+            None => true,
+        };
     if !is_offered {
         let detail = "a choice is outside what Settings offers";
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
@@ -541,9 +592,15 @@ pub async fn set(ctx: Ctx, patch: PeoplePatch) -> Result<PeopleAccount, CoreErro
         account.wait_days = patch.wait_days.unwrap_or(account.wait_days);
         account.risk_pct = patch.risk_pct.unwrap_or(account.risk_pct);
         account.back_off = patch.back_off.unwrap_or(account.back_off);
-        store::set_account(db, &account)
+        if let Some(OwnLimit { meter, span, most }) = patch.limit {
+            match limits::with_own(&account, (meter.meter(), span.into()), most) {
+                Ok(overrides) => account.overrides = overrides,
+                Err(error) => return Ok(Err(error)),
+            }
+        }
+        store::set_account(db, &account).map(Ok)
     };
-    ctx.store.write(keep).await?;
+    ctx.store.write(keep).await??;
     changed(&ctx);
     get(ctx, NoInput {}).await
 }

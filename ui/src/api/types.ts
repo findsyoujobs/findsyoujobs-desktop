@@ -2690,6 +2690,10 @@ export interface MeterUse {
 }
 export interface WindowUse {
   most: number;
+  /**
+   * The number that the candidate set by hand, which takes the place of the app's estimate.
+   */
+  own: number | null;
   span: PeopleWindow;
   used: number;
 }
@@ -3726,11 +3730,23 @@ export interface PeoplePatch {
    */
   asks_first?: boolean;
   back_off?: BackOff;
+  limit?: OwnLimit;
   membership?: PeopleMembership;
   note_asks?: boolean;
   people_per_job?: number;
   risk_pct?: number;
   wait_days?: number;
+}
+/**
+ * A limit that the candidate sets by hand. A change of `membership` takes every one away.
+ */
+export interface OwnLimit {
+  meter: PeopleMeter;
+  /**
+   * Null brings the app's estimate back.
+   */
+  most?: number | null;
+  span: PeopleWindow;
 }
 /**
  * The input of `places.suggest` and `titles.suggest`: what the user typed so far.
@@ -6023,6 +6039,15 @@ export function readOperations(value: unknown, at: string, fail: Fail): Operatio
   };
 }
 
+export function readOwnLimit(value: unknown, at: string, fail: Fail): OwnLimit {
+  const fields = readFields(value, at, fail, ["meter", "most", "span"]);
+  return {
+    "meter": readPeopleMeter(fields["meter"], child(at, "meter"), fail),
+    ...(fields["most"] === undefined ? {} : { "most": (fields["most"] === null ? null : readInteger(fields["most"], child(at, "most"), fail, 1, 1000)) }),
+    "span": readPeopleWindow(fields["span"], child(at, "span"), fail),
+  };
+}
+
 export function readPageElements(value: unknown, at: string, fail: Fail): PageElements {
   const fields = readFields(value, at, fail, ["elements", "title", "url"]);
   return {
@@ -6107,10 +6132,11 @@ export function readPeopleMeter(value: unknown, at: string, fail: Fail): PeopleM
 }
 
 export function readPeoplePatch(value: unknown, at: string, fail: Fail): PeoplePatch {
-  const fields = readFields(value, at, fail, ["asks_first", "back_off", "membership", "note_asks", "people_per_job", "risk_pct", "wait_days"]);
+  const fields = readFields(value, at, fail, ["asks_first", "back_off", "limit", "membership", "note_asks", "people_per_job", "risk_pct", "wait_days"]);
   return {
     ...(fields["asks_first"] === undefined ? {} : { "asks_first": readBoolean(fields["asks_first"], child(at, "asks_first"), fail) }),
     ...(fields["back_off"] === undefined ? {} : { "back_off": readBackOff(fields["back_off"], child(at, "back_off"), fail) }),
+    ...(fields["limit"] === undefined ? {} : { "limit": readOwnLimit(fields["limit"], child(at, "limit"), fail) }),
     ...(fields["membership"] === undefined ? {} : { "membership": readPeopleMembership(fields["membership"], child(at, "membership"), fail) }),
     ...(fields["note_asks"] === undefined ? {} : { "note_asks": readBoolean(fields["note_asks"], child(at, "note_asks"), fail) }),
     ...(fields["people_per_job"] === undefined ? {} : { "people_per_job": readInteger(fields["people_per_job"], child(at, "people_per_job"), fail, 1, 4) }),
@@ -6818,9 +6844,10 @@ export function readWantedWorkplace(value: unknown, at: string, fail: Fail): Wan
 }
 
 export function readWindowUse(value: unknown, at: string, fail: Fail): WindowUse {
-  const fields = readFields(value, at, fail, ["most", "span", "used"]);
+  const fields = readFields(value, at, fail, ["most", "own", "span", "used"]);
   return {
     "most": readInteger(fields["most"], child(at, "most"), fail, 0, 4294967295),
+    "own": (fields["own"] === null ? null : readInteger(fields["own"], child(at, "own"), fail, 0, 4294967295)),
     "span": readPeopleWindow(fields["span"], child(at, "span"), fail),
     "used": readInteger(fields["used"], child(at, "used"), fail, 0, 4294967295),
   };

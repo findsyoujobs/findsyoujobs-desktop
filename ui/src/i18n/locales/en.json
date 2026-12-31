@@ -1647,6 +1647,17 @@
       },
       "share": "How much of the limits to use",
       "share_line": "The limits are the app's estimate of what {{site}} accepts from an account like yours.",
+      "limits": "Your own limits",
+      "limits_line": "Above the app's estimate, {{site}} is more likely to limit your account. A change of your {{site}} plan takes your own numbers away.",
+      "limit_in": {
+        "hour": "{{what}} in 1 hour",
+        "day": "{{what}} in 1 day",
+        "week": "{{what}} in 1 week",
+        "month": "{{what}} in 1 month"
+      },
+      "estimate": "The app's estimate is {{number}}.",
+      "own": "Your own number. Empty the field, and the app's estimate counts again.",
+      "limit_wrong": "Type a whole number from 1 to {{most}}.",
       "none": "This version of the app has no site to ask on."
     },
     "failed": {

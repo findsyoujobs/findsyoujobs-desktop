@@ -1658,6 +1658,17 @@
       },
       "share": "Part des limites à utiliser",
       "share_line": "Les limites sont l'estimation par l'app de ce que {{site}} accepte d'un compte comme le vôtre.",
+      "limits": "Vos propres limites",
+      "limits_line": "Au-dessus de l'estimation de l'app, {{site}} risque davantage de limiter votre compte. Si vous changez de formule {{site}}, vos propres nombres disparaissent.",
+      "limit_in": {
+        "hour": "{{what}} en 1 heure",
+        "day": "{{what}} en 1 jour",
+        "week": "{{what}} en 1 semaine",
+        "month": "{{what}} en 1 mois"
+      },
+      "estimate": "L'app estime {{number}}.",
+      "own": "Votre propre nombre. Videz le champ, et l'estimation de l'app compte à nouveau.",
+      "limit_wrong": "Saisissez un nombre entier de 1 à {{most}}.",
       "none": "Cette version de l'app n'a aucun site où demander."
     },
     "failed": {

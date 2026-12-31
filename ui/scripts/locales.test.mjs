@@ -35,6 +35,7 @@ const sameInEnglish = {
   "onboarding.step.people": codes,
   "referrals.head.person": ["de"],
   "referrals.meter.messages": ["fr"],
+  "referrals.settings.limit_in.week": ["nl"],
   "settings.general": ["es"],
   "settings.mailbox": ["nl"],
 };

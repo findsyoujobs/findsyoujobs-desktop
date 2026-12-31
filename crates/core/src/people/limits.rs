@@ -4,7 +4,7 @@
 use findsyoujobs_people::{Budget, Choices, Meter, Window};
 use findsyoujobs_store::people::{Account, BackOff, Pause, Signal, Spend};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::error::CoreError;
 use crate::settings::{known, stored};
@@ -38,6 +38,23 @@ pub(super) fn choices(account: &Account) -> Result<Choices, CoreError> {
         risk_pct: account.risk_pct,
         overrides: stored("overrides", account.overrides.clone())?,
     })
+}
+
+/// The candidate's own limits, with `most` in the place of the one of this meter and window. `None`
+/// brings the estimate back.
+pub(super) fn with_own(
+    account: &Account,
+    (meter, window): (Meter, Window),
+    most: Option<u32>,
+) -> Result<Value, CoreError> {
+    let mut own = choices(account)?.overrides;
+    own.retain(|one| (one.meter, one.window) != (meter, window));
+    own.extend(most.map(|most| Budget {
+        meter,
+        window,
+        most,
+    }));
+    Ok(json!(own))
 }
 
 /// How often the account did it since `now` less the window.

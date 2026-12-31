@@ -1,5 +1,5 @@
 import type { Input } from "../api/client";
-import type { JobReferral, PeopleAccount, PeoplePatch, PeopleSettings, ReferralPerson, Referrals, SentAsk } from "../api/types";
+import type { JobReferral, MeterUse, PeopleAccount, PeoplePatch, PeopleSettings, ReferralPerson, Referrals, SentAsk } from "../api/types";
 import { application } from "./tracker";
 
 const hour = 3_600_000;
@@ -17,9 +17,9 @@ const off: PeopleAccount = {
   read_at: null,
   pause: null,
   meters: [
-    { meter: "notes", windows: [{ span: "month", used: 2, most: 3 }], free_at: null },
-    { meter: "invites", windows: [{ span: "day", used: 6, most: 13 }, { span: "week", used: 21, most: 50 }], free_at: null },
-    { meter: "messages", windows: [{ span: "day", used: 4, most: 17 }, { span: "week", used: 31, most: 83 }], free_at: null },
+    { meter: "notes", windows: [{ span: "month", used: 2, most: 3, own: null }], free_at: null },
+    { meter: "invites", windows: [{ span: "day", used: 6, most: 13, own: null }, { span: "week", used: 21, most: 50, own: null }], free_at: null },
+    { meter: "messages", windows: [{ span: "day", used: 4, most: 17, own: null }, { span: "week", used: 31, most: 83, own: null }], free_at: null },
   ],
   settings: choices,
   signing_in: null,
@@ -118,8 +118,12 @@ export function fakeReferrals() {
           return change({ state: "off", name: "", checked_at: null });
         case "people.resume":
           return change({ state: "connected" });
-        case "people.set":
-          return change({ settings: { ...list.account.settings, ...(input as PeoplePatch) } });
+        case "people.set": {
+          const { limit, ...choice } = input as PeoplePatch;
+          const { meters, settings } = list.account;
+          const set = ({ meter, windows, ...use }: MeterUse): MeterUse => ({ ...use, meter, windows: windows.map((one) => (limit?.meter === meter && limit.span === one.span ? { ...one, most: limit.most ?? 13, own: limit.most ?? null } : one)) });
+          return change({ settings: { ...settings, ...choice }, meters: meters.map(set) });
+        }
         case "contacts.sync":
           return change({ is_reading: true });
         case "referrals.discover":

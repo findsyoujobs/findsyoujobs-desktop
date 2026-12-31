@@ -1658,6 +1658,17 @@
       },
       "share": "Quanto usare dei limiti",
       "share_line": "I limiti sono la stima dell'app di ciò che {{site}} accetta da un account come il tuo.",
+      "limits": "I tuoi limiti",
+      "limits_line": "Sopra la stima dell'app, è più probabile che {{site}} limiti il tuo account. Se cambi il tuo piano {{site}}, i tuoi numeri spariscono.",
+      "limit_in": {
+        "hour": "{{what}} in 1 ora",
+        "day": "{{what}} in 1 giorno",
+        "week": "{{what}} in 1 settimana",
+        "month": "{{what}} in 1 mese"
+      },
+      "estimate": "La stima dell'app è {{number}}.",
+      "own": "Un numero tuo. Svuota il campo e vale di nuovo la stima dell'app.",
+      "limit_wrong": "Scrivi un numero intero da 1 a {{most}}.",
       "none": "Questa versione dell'app non ha un sito su cui chiedere."
     },
     "failed": {
