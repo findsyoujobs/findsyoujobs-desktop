@@ -83,7 +83,13 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 - A second plan in a turn keeps the steps that started and replaces the others.
 - A step is `failed` when the work it queued failed, and `waiting` when that work waits for a hold. Once the work goes on, `chats.get` shows how it stands now, also after the turn ended. The plan is done when every step is done.
 
-**The action card.** A tool that changes something the user can put back leaves the change on its step: what it is about, the old value and the new one of each setting, and the calls that put the old ones back. `chats.undo` runs those calls as the user, once. The model reads that the user undid it. The store saves a change of a job board and the calls that undo it in 1 transaction, so the user's own turn of that switch comes before both or after both ([R5.40][R5.40]).
+**The action card.** A tool that changes something the user can put back leaves the change on its step: what it is about, the old value and the new one of each setting, and the calls that put the old ones back. `chats.undo` runs those calls as the user, once. The model reads that the user undid it.
+
+**The undo of a job board.** The store saves a change of a job board and the calls that undo it in 1 transaction. The undo reads the card, runs its calls and marks the card as undone in 1 transaction too. So the user's own turn of the board's switch never falls inside either of them ([R5.40][R5.40]). If the user changed the board after Casey did, these rules hold (Decision taken by the agent, 2026-12-31):
+
+- The undo of a follow or an unfollow leaves the switch where the user last put it by hand. A press on Undo of another card is no turn of the switch by hand, so 2 cards undone from the newest to the oldest leave the board as it was before both.
+- What the card names goes back, even if the user changed it since: the follow, or the switch on the card of a switch. The press on Undo is the user's newest word on it, and the card then says "Undone".
+- What the user does after the press on Undo stays.
 
 | What Casey calls | What the undo calls |
 |---|---|
