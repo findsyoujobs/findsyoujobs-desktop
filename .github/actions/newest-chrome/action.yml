@@ -1,0 +1,33 @@
+name: The newest Chrome
+description: Installs Google's newest stable Chrome on Linux and macOS, prints its version, and fails if a form can lose a row in it. The machine image can hold an older one. No test starts Chrome on Windows.
+runs:
+  using: composite
+  steps:
+    - name: Google's package for Linux
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        curl -sSfL --retry 5 https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o "$RUNNER_TEMP/chrome.deb"
+        sudo dpkg --install "$RUNNER_TEMP/chrome.deb"
+    - name: Google's disk image for macOS
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        curl -sSfL --retry 5 https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg -o "$RUNNER_TEMP/chrome.dmg"
+        hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/chrome" "$RUNNER_TEMP/chrome.dmg"
+        sudo rm -rf "/Applications/Google Chrome.app"
+        sudo cp -R "$RUNNER_TEMP/chrome/Google Chrome.app" /Applications/
+        hdiutil detach -quiet "$RUNNER_TEMP/chrome"
+    - name: Its version, which must draw every row of a form
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        CHROME: ${{ runner.os == 'macOS' && '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' || '/opt/google/chrome/chrome' }}
+        OLDEST: 159.0.8154.107
+      run: |
+        version=$("$CHROME" --version)
+        echo "$CHROME is $version"
+        if ! printf '%s\n' "$OLDEST" "$(grep -oE '[0-9][0-9.]+' <<< "$version" | head -n 1)" | sort -C -V; then
+          echo "::error::This Chrome is older than $OLDEST, so a form that arrives in 2 parts can lose a row in it"
+          exit 1
+        fi

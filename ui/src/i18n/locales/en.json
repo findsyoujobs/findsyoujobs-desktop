@@ -1236,6 +1236,7 @@
     "unopened": "The state of the form did not open",
     "step": {
       "queued": "It starts soon.",
+      "chrome": "Google Chrome is starting. The first start can take a minute.",
       "resume": "The app gets your resume ready.",
       "opening": "The app opens the form.",
       "filling": "The app fills the form.",

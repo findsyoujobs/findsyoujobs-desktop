@@ -21,6 +21,8 @@ GROUP = "process group"
 OUTSIDE = "outside this agent's own places"
 GIT = "git state that other worktrees share"
 DOCKER = "docker"
+MARK = "opens the app with T3 Code's mark"
+WITHOUT_THE_MARK = 'env -u T3CODE_CLAUDE_CLI open -g "$HOME/Applications/Finds you jobs.app"'
 
 BLOCKED = {
     NAME: [
@@ -157,6 +159,32 @@ BLOCKED = {
         "docker --context remote system prune",
         "docker volume rm $(docker volume ls -q)",
     ],
+    MARK: [
+        'open "$HOME/Applications/Finds you jobs.app"',
+        "open -g ~/Applications/Finds\\ you\\ jobs.app/",
+        "/usr/bin/open -n '/Applications/Finds you jobs.app' --args x",
+        'open -a "Finds you jobs"',
+        "open -a 'finds you jobs.app'",
+        "open -b com.findsyoujobs.app",
+        'app="$HOME/Applications/Finds you jobs.app"; open "$app"',
+        "tar -xzf app.tar.gz -C ~/Applications && open ~/Applications/'Finds you jobs.app'",
+        "sh -c 'open -b com.findsyoujobs.app'",
+        "nohup open -b com.findsyoujobs.app &",
+        "env open -b com.findsyoujobs.app",
+        "caffeinate -i open -b com.findsyoujobs.app",
+        "env -u HOME open -b com.findsyoujobs.app",
+        "env -u T3CODE_CLAUDE_CLI true; open -b com.findsyoujobs.app",
+        'open "$HOME/Applications/Finds you jobs.app/."',
+        "open -bcom.findsyoujobs.app",
+        'open -a"Finds you jobs"',
+        "open -gna 'Finds you jobs'",
+        "open -a '/Applications/Finds you jobs.app' report.html",
+        'args="-b com.findsyoujobs.app" && open $args',
+        "env -u T3CODE_CLAUDE_CLI T3CODE_CLAUDE_CLI=1 open -b com.findsyoujobs.app",
+        "env -i T3CODE_CLAUDE_CLI=1 open -b com.findsyoujobs.app",
+        "env -uHOME open -b com.findsyoujobs.app",
+        "env --unset=T3CODE_CLAUDE_CLI open -b com.findsyoujobs.app",
+    ],
 }
 
 MUST_PASS = [
@@ -225,6 +253,23 @@ ALLOWED = [
     "docker ps -a",
     "docker stop $(docker compose ps -q)",
     "rm --help # pkill",
+    WITHOUT_THE_MARK,
+    "nohup env -u T3CODE_CLAUDE_CLI -u HOME open -b com.findsyoujobs.app",
+    "env -u T3CODE_CLAUDE_CLI sh -c 'open -b com.findsyoujobs.app'",
+    "open .",
+    "open 'Finds you jobs.app.md' target/report.html",
+    "ls ~/Applications/'Finds you jobs.app'",
+    "echo 'open -b com.findsyoujobs.app'",
+    "env -u",
+    'open ~/Documents/"Finds you jobs"',
+    "open -R '/Applications/Finds you jobs.app'",
+    "open -gR '/Applications/Finds you jobs.app'",
+    "open --reveal '/Applications/Finds you jobs.app'",
+    "open -a Safari --args 'Finds you jobs.app'",
+    "open -a",
+    "env -i open -b com.findsyoujobs.app",
+    "env - open -b com.findsyoujobs.app",
+    "env -uT3CODE_CLAUDE_CLI open -b com.findsyoujobs.app",
 ]
 
 
@@ -284,6 +329,9 @@ class Mistakes(Case):
         for command in ("rm -rf /tmp/old", "rm -rf /private/tmp/old", 'rm -rf "$TMPDIR/old"', "cd /tmp && rm -rf old"):
             self.assert_blocked(command, OUTSIDE)
 
+    def test_2026_12_31_an_open_that_let_t3_code_kill_the_app_3_times(self):
+        self.assert_blocked('open ~/Applications/"Finds you jobs.app"; date;', MARK)
+
 
 class Blocks(Case):
     def test_a_kill_by_name_or_pattern(self):
@@ -305,6 +353,13 @@ class Blocks(Case):
     def test_a_removal_of_every_docker_container_or_volume(self):
         for command in BLOCKED[DOCKER]:
             self.assert_blocked(command, DOCKER)
+
+    def test_an_open_of_the_app_that_keeps_the_mark(self):
+        for command in BLOCKED[MARK]:
+            self.assert_blocked(command, MARK)
+
+    def test_the_message_gives_the_command_that_opens_the_app_without_the_mark(self):
+        self.assertIn(f"`{WITHOUT_THE_MARK}`", self.judge("open -b com.findsyoujobs.app").stderr)
 
     def test_git_clean_outside_the_worktree(self):
         for command in ("git clean -fdx {other}", "git -C {other} clean -fd", "cd /tmp/x && git clean -fd",

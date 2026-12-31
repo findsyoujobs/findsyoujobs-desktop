@@ -332,6 +332,7 @@ impl InChrome {
             },
             BrowserError::ProfileInUse
             | BrowserError::LaunchFailed { .. }
+            | BrowserError::NoAnswer { .. }
             | BrowserError::IdentityNotApplied { .. } => SourceError::NoChrome {
                 is_missing: false,
                 reason,

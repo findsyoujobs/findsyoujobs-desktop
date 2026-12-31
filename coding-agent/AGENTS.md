@@ -12,7 +12,7 @@ An agent takes each requirement from the doc, the spec row or the canvas screens
 | Role | What it reads after this file |
 |---|---|
 | Builder | [`VALUES.md`](VALUES.md), [`agents/builder.md`](agents/builder.md), and the spec rows and canvas screenshots its brief names |
-| Grok, the verifier | [`VALUES.md`](VALUES.md), [`agents/verifier.md`](agents/verifier.md), and the same rows and screenshots |
+| The verifier | [`VALUES.md`](VALUES.md), [`agents/verifier.md`](agents/verifier.md), and the same rows and screenshots |
 | CI owner, and the integrator, who merges | [`agents/ci-and-merge.md`](agents/ci-and-merge.md) |
 | Manager | [`VALUES.md`](VALUES.md), "Where things stand" in [`talk.md`](talk.md), [`agents/manager.md`](agents/manager.md) and [`agents/build-flow.md`](agents/build-flow.md) |
 | Anyone who researches, writes a spec or a design doc, reads the old app, or carries outside code | [`VALUES.md`](VALUES.md) and [`agents/research-and-docs.md`](agents/research-and-docs.md) |
@@ -48,6 +48,12 @@ The old app's Applier submitted 0 of 8 real forms. Real submits on real forms ar
 4. **Small.** A small download, few dependencies.
 
 The user is job hunting under stress. The app feels like a quick, competent assistant: calm, no streaks, no pressure.
+
+**The app does not interrupt the candidate.** After the setup, a run that goes well needs no input from them. They can watch it and stop it at any time. The director, 2026-12-31: "what a human needs is not interruption, not seeking attention. That's the whole point of this app." So: <!-- voice-ok -->
+
+- Each question, dialog and notification is a cost. Before you build one, show that the app can't get the answer from the resume, the saved facts, the mailbox or the page.
+- The app asks a question once and saves the answer for every later form.
+- A run that has to stop holds up no other run, and says in 1 sentence what it needs.
 
 ## How I work
 
@@ -125,7 +131,7 @@ Fix a known defect in the code that ships today. A worker fixes the ones in its 
 1. CI passes, and so does the done bar ([design section 19.2](docs/design/product-and-build.md#192-budgets-and-the-done-bar)). Skip its lines on the test hook, mutation testing and the Applier gate. [The rules table](agents/ci-and-merge.md#rules-and-what-enforces-them) and [the test plan's section 3](docs/test.md#3-what-keeps-a-test-honest), rule 16, replaced them.
 2. Each changed screen has a screenshot, and you looked at it beside its canvas board.
 3. A feature that touches a site ran on the real site, auto-submit included.
-4. A video shows the change running, and [Grok](agents/verifier.md) judged the change and its proof.
+4. A video shows the change running, and [the verifier](agents/verifier.md) used the change in the app and judged its proof.
 
 ## Engineering defaults
 

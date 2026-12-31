@@ -64,6 +64,7 @@ CRATE_EXT = {".sql", ".toml"}
 SCRIPT_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 SKIP_LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "skips.toml")
 SKIP_RULE = "A skip that must stay names its path, its line and its reason in .github/scripts/skips.toml"
+TITLE_RULE = "The check cannot read the title of this `test.each`. Write it as a string, first in the bracket after the table"
 
 _HEADER = "diff --git a/"
 _RENAMED = "rename to "
@@ -73,7 +74,7 @@ _IMPORT = re.compile(r"^\s*((pub(\([^)]*\))?\s+)?(use|mod)\b|extern crate\b|impo
 _TEST = {
     ".rs": re.compile(r"#\[(\w+::)*test\b"),
     ".py": re.compile(r"^\s*(async\s+)?def test\w*\s*\("),
-    **dict.fromkeys(SCRIPT_EXT, re.compile(r"(?<![.\w])(test|it)(\.each)?\s*\(")),
+    **dict.fromkeys(SCRIPT_EXT, re.compile(r"(?<![.\w])(test|it)(\.each\s*(?=[(<`])|\s*\()")),
 }
 _ASSERTION = {
     ".rs": re.compile(r"\b\w*assert\w*!"),
@@ -83,8 +84,8 @@ _ASSERTION = {
 _TITLE = {
     ".rs": re.compile(r"\bfn\s+\w+"),
     ".py": re.compile(r"\bdef\s+\w+"),
-    **dict.fromkeys(SCRIPT_EXT, re.compile(r"(?<![.\w])(test|it)(\.each)?\s*\(\s*(\"[^\"]*\"|'[^']*'|`[^`]*`)")),
 }
+_SCRIPT_TITLE = re.compile(rf"\(\s*({_STRING.pattern})")
 _TEXT = {
     ".rs": re.compile(r"""//[^\n]*|/\*.*?\*/|\br(#*)".*?"\1|"(?:\\.|[^"\\])*"|'(?:\\.[^']*|[^'\\])'""", re.S),
     ".py": re.compile(r"""\#[^\n]*|\"{3}.*?\"{3}|'{3}.*?'{3}|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""", re.S),
@@ -351,8 +352,12 @@ def _keep(change: FileChange, line: str, added: bool, number: int) -> None:
     change.after_numbers.append(number)
 
 
-def _count(pattern: re.Pattern[str] | None, lines: list[str]) -> int:
-    return sum(1 for line in lines if pattern and pattern.search(line))
+def _starts_test(ext: str, line: str) -> bool:
+    return bool(_TEST[ext].search(code_only(line, ext)))
+
+
+def _count_tests(ext: str, lines: list[str]) -> int:
+    return sum(1 for line in lines if _starts_test(ext, line)) if ext in _TEST else 0
 
 
 def _assertions(ext: str, lines: list[str]) -> list[str]:
@@ -363,18 +368,84 @@ def _can_fail(ext: str, lines: list[str]) -> int:
     return sum(1 for line in _assertions(ext, lines) if not never_fails(line, ext))
 
 
+def _skip_spaces(text: str, start: int) -> int:
+    return len(text) - len(text[start:].lstrip())
+
+
+def _after_brackets(code: str, start: int) -> int:
+    """The index after the bracket that closes the one at `start`. The `>` of a `=>` closes no type."""
+    opens, closes = ("<", ">") if code.startswith("<", start) else ("([{", ")]}")
+    depth = 0
+    for index in range(start, len(code)):
+        depth += (code[index] in opens) - (code[index] in closes and code[index - 1 : index + 1] != "=>")
+        if depth == 0:
+            return index + 1
+    return len(code)
+
+
+def _title_bracket(text: str, code: str, start: int) -> int:
+    """The index of the bracket that holds the title of a `test.each`, whose type or table starts at `start`."""
+    start = _skip_spaces(text, start)
+    if code.startswith("<", start):
+        start = _skip_spaces(text, _after_brackets(code, start))
+    template = _STRING.match(text, start)
+    return _skip_spaces(text, template.end() if template else _after_brackets(code, start))
+
+
+@dataclass(frozen=True)
+class ScriptTest:
+    """A `test` or `it` call by the line that it starts on. A title that is no string is None."""
+
+    line: int
+    has_table: bool
+    title: str | None
+
+
+def _script_tests(ext: str, lines: list[str]) -> list[ScriptTest]:
+    text = "\n".join(lines)
+    code = code_only(text, ext)
+    tests = []
+    for test in _TEST[ext].finditer(code):
+        has_table = test.group(2).startswith(".each")
+        bracket = _title_bracket(text, code, test.start(2) + len(".each")) if has_table else test.end() - 1
+        title = _SCRIPT_TITLE.match(text, bracket)
+        call = "" if has_table else f"{test.group(1)}("
+        tests.append(ScriptTest(text.count("\n", 0, test.start()), has_table, f"{call}{title.group(1)}" if title else None))
+    return tests
+
+
+def _titles(ext: str, lines: list[str]) -> dict[int, str | None]:
+    """The title of each test by its line, and None at the line of a function that is no test."""
+    if ext in SCRIPT_EXT:
+        return {test.line: test.title for test in _script_tests(ext, lines)}
+    titles: dict[int, str | None] = {}
+    marked = False
+    for number, line in enumerate(lines):
+        marked = marked or _starts_test(ext, line)
+        found = _TITLE[ext].search(line)
+        if found:
+            titles[number], marked = found.group(0) if marked else None, False
+    return titles
+
+
 def _asserting(ext: str, lines: list[str]) -> dict[str, int]:
     """Each test in a file by its title, with how many of its lines hold an assertion that can fail."""
     tests: dict[str, int] = {}
-    title, marked = None, False
-    for line in lines:
-        marked = marked or bool(_TEST[ext].search(line))
-        found = _TITLE[ext].search(line)
-        if found:
-            title, marked = found.group(0) if marked else None, False
+    titles = _titles(ext, lines)
+    title = None
+    for number, line in enumerate(lines):
+        title = titles.get(number, title)
         if title:
             tests[title] = tests.get(title, 0) + _can_fail(ext, [line])
     return tests
+
+
+def _unread_titles(change: FileChange) -> list[str]:
+    ext = os.path.splitext(change.path)[1]
+    tests = _script_tests(ext, change.after) if ext in SCRIPT_EXT else []
+    return [
+        f"{change.path}:{change.after_numbers[test.line]}: {TITLE_RULE}" for test in tests if test.has_table and test.title is None
+    ]
 
 
 def _emptied(change: FileChange) -> list[str]:
@@ -407,7 +478,7 @@ def _why_not_a_test_change(change: FileChange, removed: Counter[str]) -> str | N
         return "it renames a test file and adds no line to it" if change.renamed else "it adds no line of code"
     if ext not in _TEST:
         return f"the check reads no tests in {ext} files"
-    if not _count(_TEST[ext], change.after):
+    if not _count_tests(ext, change.after):
         return "it has no test in it"
     if _can_fail(ext, change.removed) > _can_fail(ext, change.added):
         return "it removes more assertions than it adds"
@@ -424,8 +495,8 @@ def _take(removed: Counter[str], line: str) -> bool:
 
 
 def _tests_lost(change: FileChange) -> int:
-    pattern = _TEST.get(os.path.splitext(change.path)[1])
-    return _count(pattern, change.removed) - _count(pattern, change.added)
+    ext = os.path.splitext(change.path)[1]
+    return _count_tests(ext, change.removed) - _count_tests(ext, change.added)
 
 
 def _first_statement(lines: list[str], marker: int, ext: str) -> tuple[int, str] | None:
@@ -463,7 +534,7 @@ def _skips(change: FileChange, allowed: Sequence[dict[str, str]]) -> list[str]:
     for skip in (skip for skip in SKIPS.values() if ext in skip.exts):
         if skip.first_statement:
             for marker, line in enumerate(change.after):
-                first = _TEST[ext].search(line) and _first_statement(change.after, marker, ext)
+                first = _starts_test(ext, line) and _first_statement(change.after, marker, ext)
                 if first and change.after_added[first[0]] and skip.finds(first[1]):
                     found.append((first[0], skip))
         else:
@@ -499,6 +570,7 @@ def check(diff: str, allowed: Sequence[dict[str, str]] = ()) -> list[str]:
             break
     if not problems:
         problems = [problem for test in tests for problem in _emptied(test)]
+    problems += [problem for test in tests for problem in _unread_titles(test)]
     for change in changes:
         if _is_code_file(change.path) and not change.deleted:
             problems += _skips(change, allowed)
