@@ -56,6 +56,8 @@ jobs:
         run: cargo fmt --all --check
       - uses: ./.github/actions/debian-packages
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
+      - uses: ./.github/actions/newest-chrome
+        if: steps.scope.outputs.rust == 'true'
       - name: cargo clippy
         if: steps.scope.outputs.rust == 'true'
         run: cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings
@@ -66,6 +68,14 @@ jobs:
         if: steps.scope.outputs.rust == 'true'
         with:
           tool: cargo-nextest@0.9.155
+      - name: Chrome draws without the Mac's virtual graphics processor, which hangs
+        if: runner.os == 'macOS' && steps.scope.outputs.rust == 'true'
+        run: |
+          policy="/Library/Managed Preferences/com.google.Chrome.plist"
+          sudo mkdir -p "/Library/Managed Preferences"
+          sudo plutil -create xml1 "$policy"
+          sudo plutil -insert HardwareAccelerationModeEnabled -bool false "$policy"
+          sudo chmod 644 "$policy"
       - name: The Rust tests, each with the time limit of .config/nextest.toml
         if: steps.scope.outputs.rust == 'true'
         env:
@@ -112,6 +122,8 @@ jobs:
         with:
           python-version: "3.13"
       - uses: ./.github/actions/debian-packages
+        if: steps.scope.outputs.rust == 'true'
+      - uses: ./.github/actions/newest-chrome
         if: steps.scope.outputs.rust == 'true'
       - uses: taiki-e/install-action@v2
         if: steps.scope.outputs.rust == 'true'

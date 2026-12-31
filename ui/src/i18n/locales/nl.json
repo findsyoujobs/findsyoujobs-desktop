@@ -1236,6 +1236,7 @@
     "unopened": "De stand van het formulier ging niet open",
     "step": {
       "queued": "Het begint zo.",
+      "chrome": "Google Chrome start op. De eerste keer kan een minuut duren.",
       "resume": "De app maakt je cv klaar.",
       "opening": "De app opent het formulier.",
       "filling": "De app vult het formulier in.",

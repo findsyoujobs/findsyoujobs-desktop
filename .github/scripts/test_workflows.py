@@ -31,8 +31,9 @@ REQUIRED = {
     "Kani",
 }
 GITHUBS_MACHINES = {"ubuntu-22.04", "ubuntu-latest", "macos-15", "macos-26", "windows-latest"}
-PUSHES = {"ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
+PUSHES = {"app.yml": '["*", "!main"]', "ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
 EVENTS = ("pull_request", "merge_group", "push")
+SYSTEMS = ("Linux", "macOS", "Windows")
 BRANCH_PUSH = "a push to a builder's branch"
 NEW_BRANCH = "the first push to a builder's branch"
 NEW_BUILD = "a push that makes build again"
@@ -42,6 +43,8 @@ SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
 DEBIAN = "./.github/actions/debian-packages"
+NEW_CHROME = "./.github/actions/newest-chrome"
+OLDEST_CHROME = "159.0.8154.107"
 REACH_JOB = "Each assertion in a changed Rust test runs"
 APP_JOB = "The macOS app"
 CACHE_JOB = "The dependencies that CI starts from (${{ matrix.os }})"
@@ -192,6 +195,50 @@ class Workflows(unittest.TestCase):
         self.assertEqual(sorted(users), sorted([CACHE_JOB, *SCOPED_JOBS]))
         self.assertEqual(condition(dict(steps(job(CACHE_JOB)))[DEBIAN], 8), "runner.os == 'Linux'")
 
+    def test_a_job_that_runs_the_rust_tests_installs_the_newest_chrome_first(self):
+        for name, tests in ((MATRIX_JOBS[0], "run: cargo nextest run"), (REACH_JOB, "reach_check.py rust")):
+            order = [step for step, text in steps(job(name)) if step == NEW_CHROME or tests in text]
+            self.assertEqual(order[:1], [NEW_CHROME], name)
+            self.assertEqual(len(order), 2, name)
+
+    def test_a_chrome_that_leaves_out_a_row_of_a_form_fails_the_job(self):
+        with open(os.path.join(REPO, NEW_CHROME, "action.yml"), encoding="utf-8") as handle:
+            action = handle.read()
+        self.assertEqual(re.findall(r"\d+(?:\.\d+){3}", action), [OLDEST_CHROME])
+        check = textwrap.dedent(re.search(r"\n      run: \|\n( +version=.+)\Z", action, re.S).group(1))
+        answers = {
+            "159.0.8154.58": 1,
+            "159.0.8154.58 (64-bit)": 1,
+            "159.0.8154.106": 1,
+            "99.0.9999.999": 1,
+            "": 1,
+            OLDEST_CHROME: 0,
+            "159.0.8154.1000": 0,
+            "160.0.8210.3": 0,
+            "160.0.0.0 (64-bit)": 0,
+            "160.0.0.0-beta.1": 0,
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            chrome = os.path.join(folder, "chrome")
+            for version, code in answers.items():
+                with open(chrome, "w", encoding="utf-8") as handle:
+                    handle.write(f"#!/bin/sh\necho 'Google Chrome {version} '\n")
+                os.chmod(chrome, 0o755)
+                ran = subprocess.run(
+                    ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", check],
+                    env={"PATH": os.defpath, "CHROME": chrome, "OLDEST": OLDEST_CHROME},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(ran.returncode, code, f"{version}: {ran.stdout}{ran.stderr}")
+                self.assertIn(f"{chrome} is Google Chrome {version}", ran.stdout)
+
+    def test_the_chrome_whose_version_is_checked_is_the_one_that_the_tests_start(self):
+        with open(os.path.join(REPO, "crates/cdp/tests/chrome/mod.rs"), encoding="utf-8") as handle:
+            paths = re.search(r'pub const CHROME: &str = if cfg!\(target_os = "macos"\) \{\s+"(.+?)"\s+\} else \{\s+"(.+?)"', handle.read())
+        with open(os.path.join(REPO, NEW_CHROME, "action.yml"), encoding="utf-8") as handle:
+            self.assertIn(f"        CHROME: ${{{{ runner.os == 'macOS' && '{paths[1]}' || '{paths[2]}' }}}}\n", handle.read())
+
     def test_the_reach_check_runs_beside_the_rust_job(self):
         self.assertNotIn("reach_check.py", job(MATRIX_JOBS[0]))
         self.assertNotIn("    needs:", job(REACH_JOB))
@@ -225,15 +272,22 @@ class Workflows(unittest.TestCase):
             self.assertRegex(triggers(name), r"(?m)^  pull_request:$", name)
             self.assertRegex(triggers(name), r"(?m)^  merge_group:$", name)
 
-    def test_a_push_to_build_runs_the_checks_and_keeps_the_app_it_builds(self):
+    def test_a_push_to_build_or_to_a_builders_branch_runs_the_checks_and_keeps_the_app_it_builds(self):
         for name, branches in PUSHES.items():
             self.assertIn(f"  push:\n    branches: {branches}", triggers(name), name)
-        self.assertEqual(triggers("app.yml"), "  push:\n    branches: [build]")
         self.assertNotIn("cancel-in-progress", workflows()["app.yml"])
         app = dict(steps(job(APP_JOB)))
         self.assertIn("        run: pnpm tauri build --debug --bundles app\n", app["The bundle"])
         self.assertRegex(job(APP_JOB), r"(?m)^      FINDSYOUJOBS_GOOGLE_CLIENT_ID: \S+$")
         self.assertIn("          if-no-files-found: error\n", app["actions/upload-artifact@v7"])
+
+    def test_an_app_waits_only_for_an_older_app_of_its_own_branch(self):
+        group = re.search(r"^  group: (.+)$", workflows()["app.yml"], re.M).group(1)
+        text = " + '-' + ".join(re.findall(r"\$\{\{ (.+?) \}\}", group))
+        self.assertEqual([evaluate(text, event) for event in (BRANCH_PUSH, "push")], ["W-refs/heads/boards-8", "W-refs/heads/build"])
+
+    def test_only_a_push_to_build_saves_the_cache_of_the_app_since_no_other_branch_can_read_it(self):
+        self.assertIn("          save-if: ${{ github.ref == 'refs/heads/build' }}\n", dict(steps(job(APP_JOB)))[RUST_CACHE])
 
     def test_a_job_with_a_matrix_has_no_condition_since_a_skipped_matrix_reports_no_name_per_os(self):
         for name in MATRIX_JOBS:
@@ -365,11 +419,14 @@ class Workflows(unittest.TestCase):
         tests = next(text for _, text in steps(job(MATRIX_JOBS[0])) if "run: cargo nextest run" in text)
         self.assertIn("          TMP: ${{ runner.temp }}\n", tests)
 
-    def test_every_other_step_of_the_builds_runs_on_every_event(self):
+    def test_every_other_step_of_the_builds_runs_on_every_event_on_the_systems_it_names(self):
         for name in MATRIX_JOBS:
-            every = [step for step, _ in steps(job(name)) if step not in SLOW_STEPS[name]]
-            for event in EVENTS:
-                self.assertEqual([step for step in running(name, event) if step not in SLOW_STEPS[name]], every, name)
+            for os_name in SYSTEMS:
+                named = {step: re.findall(r"runner\.os == '(\w+)'", condition(text, 8)) for step, text in steps(job(name))}
+                every = [step for step, systems in named.items() if step not in SLOW_STEPS[name] and os_name in (systems or SYSTEMS)]
+                for event in EVENTS:
+                    ran = [step for step in running(name, event, os_name=os_name) if step not in SLOW_STEPS[name]]
+                    self.assertEqual(ran, every, f"{name} on {event} on {os_name}")
 
     def test_a_job_that_the_change_cannot_affect_runs_no_step_after_it_reads_the_scope(self):
         for name, output in SCOPED_JOBS.items():

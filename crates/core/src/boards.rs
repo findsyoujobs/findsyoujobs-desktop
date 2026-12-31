@@ -29,8 +29,10 @@ const PAGES_A_SEARCH: usize = 4;
 
 /// How many jobs a page of results says there are, once it shows those it has. A heading such as "1 - 20 of 451" names
 /// its own ones first, and one with no number says there are none. A page that loads more results as it scrolls can hide
-/// them all for a moment.
+/// them all for a moment. On a board with no such heading the app counts the results that the page shows, and the box
+/// of `none` means 0.
 const TOTAL: &str = "(verbs, row) => {
+    if (row.none) return verbs.find(row.none).length ? 0 : verbs.find(row.card).filter(verbs.drawn).length || null;
     const [heading] = verbs.find(row.total);
     if (!heading) return null;
     const [, total] = heading.innerText.match(/(?:\\d+ - \\d+ of )?(\\d[\\d.,]*)/) ?? ['', '0'];
@@ -40,7 +42,7 @@ const TOTAL: &str = "(verbs, row) => {
 /// Each result that the page shows, by its link without the query, which only names the search, or by the address of its
 /// id. An advert of another site has neither, so the listing names it as a job that the app can't read.
 const CARDS: &str = "(verbs, row) => {
-    const text = (node) => node?.innerText.trim() ?? '';
+    const text = (node) => node?.innerText.trim().replace(/\\s+/g, ' ') ?? '';
     return verbs.find(row.card).map((card) => {
         const link = card.querySelector(row.link);
         const posted = row.posted && card.querySelector(row.posted);
@@ -330,6 +332,7 @@ impl InChrome {
             },
             BrowserError::ProfileInUse
             | BrowserError::LaunchFailed { .. }
+            | BrowserError::NoAnswer { .. }
             | BrowserError::IdentityNotApplied { .. } => SourceError::NoChrome {
                 is_missing: false,
                 reason,

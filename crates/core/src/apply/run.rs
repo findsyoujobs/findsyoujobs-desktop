@@ -97,7 +97,7 @@ pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreErro
 
 async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutput, CoreError> {
     let id = input.application_id;
-    run.progress(0.0, "resume");
+    run.progress(0.0, "chrome");
     let found = found(&run, &id).await?;
     let ctx = run.core.clone();
     let (application, operation, now) = (id.clone(), run.id.clone(), ctx.clock.now());
@@ -233,6 +233,8 @@ fn place_of(
 
 async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Filler, Stop> {
     let ctx = run.core.clone();
+    ctx.browser.start().await?;
+    run.progress(0.0, "resume");
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
     let places = index().await?;
@@ -258,6 +260,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         today: [1970, 1, 1],
         resume,
         has_code_apart: false,
+        asked_on_earlier_pages: Vec::new(),
     };
     let tab = ctx.browser.open(Jar::Profile).await?;
     let sheet = Sheet::new(ctx.clone(), tab);
@@ -276,6 +279,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
     me.today = sheet.today().await?;
     let material = Material {
         facts: me.sheet(),
+        own: me.own_contacts(),
         resume: found.own,
         posting: format!(
             "Title: {}\nCompany: {}\nLocation: {}\n\n{}",

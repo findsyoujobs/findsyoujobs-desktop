@@ -1236,6 +1236,7 @@
     "unopened": "Der Stand des Formulars wurde nicht geöffnet",
     "step": {
       "queued": "Es geht gleich los.",
+      "chrome": "Google Chrome startet. Der erste Start kann eine Minute dauern.",
       "resume": "Die App bereitet deinen Lebenslauf vor.",
       "opening": "Die App öffnet das Formular.",
       "filling": "Die App füllt das Formular aus.",

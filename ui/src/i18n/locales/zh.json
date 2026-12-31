@@ -1236,6 +1236,7 @@
     "unopened": "申请表的状态没有打开",
     "step": {
       "queued": "即将开始。",
+      "chrome": "正在启动 Google Chrome。首次启动可能需要 1 分钟。",
       "resume": "应用正在准备你的简历。",
       "opening": "应用正在打开申请表。",
       "filling": "应用正在填写申请表。",
