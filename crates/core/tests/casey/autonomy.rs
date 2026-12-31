@@ -160,12 +160,28 @@ async fn r13_2_casey_is_told_why_only_the_user_may_call_an_excluded_action() -> 
 }
 
 #[tokio::test]
-async fn r13_19_r13_28_a_click_and_a_choice_are_refused_at_every_level_each_with_its_own_code()
+async fn r13_19_r13_28_r13_29_r13_30_each_act_on_a_page_is_refused_at_every_level_with_its_own_code()
 -> Outcome {
     let (ctx, _folder) = context()?;
-    let click = ("browser.click", json!({ "id": "a-1" }));
-    let choose = ("browser.choose", json!({ "id": "a-1", "option": "Yes" }));
-    for ((action, input), own) in [(click, ErrorCode::NoClick), (choose, ErrorCode::NoChoose)] {
+    let id = "a-1";
+    for (action, input, own) in [
+        ("browser.click", json!({ "id": id }), ErrorCode::NoClick),
+        (
+            "browser.choose",
+            json!({ "id": id, "option": "Yes" }),
+            ErrorCode::NoChoose,
+        ),
+        (
+            "browser.type",
+            json!({ "id": id, "text": "Asha" }),
+            ErrorCode::NoType,
+        ),
+        (
+            "browser.upload",
+            json!({ "id": id, "document_id": "resume" }),
+            ErrorCode::NoUpload,
+        ),
+    ] {
         for level in LEVELS {
             let refused = casey(&ctx, level, action, input.clone()).await;
             let (code, why) = refused.err().ok_or("it went on")?;

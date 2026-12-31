@@ -1,11 +1,12 @@
 ((verbs) => {
-  const { drawn, everyRoot, find, judge, labelsOf, valueOf } = verbs;
+  const { drawn, everyRoot, find, judge, valueOf } = verbs;
   const CONTROL =
     "input, textarea, select, button[aria-haspopup=listbox], [contenteditable=true], [role=radio], [role=checkbox], [role=switch], [role=combobox]:not(input)";
   const OUTSIDE = "header, nav, footer, [role=banner], [role=navigation], [role=search], [role=contentinfo]";
   const HEADING = "legend, h1, h2, h3, h4, h5, [role=heading], .education--header, .employment-form > .header-row";
   const WHOLE = "form, main, body, [role=main], [role=dialog], [role=form]";
-  const UNREAD = "input, textarea, select, button, option, script, style, svg, noscript, [role=listbox], [role=option], [role=menu], [aria-live]";
+  const RESULTS = "[class*=dropdown-results], [class*=autocomplete-results]";
+  const UNREAD = `input, textarea, select, button, option, script, style, svg, noscript, [role=listbox], [role=option], [role=menu], [aria-live], [class*=dropdown-container], ${RESULTS}`;
   const ERROR = "[role=alert], [class*=error i], [class*=failure i], [data-automation-id=errorMessage]";
   const stale = (globalThis.stale ??= new WeakMap());
   const GROUPS = new Set(["radio", "checkboxes", "buttons"]);
@@ -23,6 +24,8 @@
   const CONSENT = /\b(agree|accept|consent|acknowledge|certify|confirm|authori[sz]e|attest|declare|have read|understand that|terms|privacy)\b/i;
   const REFUSAL = /^no\b|\b(not|don.t|decline to) (agree|accept|consent|acknowledge|confirm|authori[sz]e)\b/i;
   const NOTHING_FOUND = /\bno (options|results|matches|locations?|items)\b|nothing found|(type|start typing) to search/i;
+
+  const labelsOf = (node) => verbs.labelsOf(node).filter((label, _, all) => !all.some((other) => other !== label && label.contains(other)));
 
   const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
 
@@ -74,7 +77,9 @@
       (text) => typeof text === "string" && TRAP.test(text),
     );
 
-  const isControl = (node) => !(node.localName === "input" && BUTTONS.has(node.type)) && !node.closest("[role=listbox]");
+  const holdsNative = (node) => node.matches("[role=radio], [role=checkbox]") && [...node.querySelectorAll("input[type=radio], input[type=checkbox]")].some(isSeen);
+
+  const isControl = (node) => !(node.localName === "input" && BUTTONS.has(node.type)) && !node.closest("[role=listbox]") && !holdsNative(node);
 
   const isDummy = (node) => node.getAttribute("aria-hidden") === "true" && node.tabIndex < 0;
 
@@ -217,7 +222,7 @@
     const list = /list|both/.test(node.getAttribute("aria-autocomplete") ?? "");
     if (role === "combobox" || list) return "combobox";
     if (role === "switch" || role === "checkbox" || node.type === "checkbox") return "checkbox";
-    if (TYPEAHEAD.test(node.className) || question.querySelector("[class*=dropdown-results], [class*=autocomplete-results]")) return "typeahead";
+    if (TYPEAHEAD.test(node.className) || question.querySelector(RESULTS)) return "typeahead";
     return "text";
   };
 
@@ -279,7 +284,8 @@
     const name = box && (box.querySelectorAll(CONTROL).length > 1 || node.getAttribute("role") === "spinbutton") && (byId(box, "aria-labelledby")[0] ?? box.querySelector(":scope > legend"));
     const around = name ? readable(words(name)) : "";
     const label = nameOf(text);
-    const required = !OPTIONAL.test(text) && (isMarked(group, text, from) || isMarked([], around, []));
+    const hidden = [...question.querySelectorAll("input")].filter(isDummy);
+    const required = !OPTIONAL.test(text) && (isMarked([...group, ...hidden], text, from) || isMarked([], around, []));
     const aboveOf = (one, at) => {
       if (control !== "checkboxes" || (at > 0 && one.name && one.name === group[at - 1].name)) return null;
       const asked = at > 0 ? readable(between(question, group[at - 1], one)) : questionText(group).text;

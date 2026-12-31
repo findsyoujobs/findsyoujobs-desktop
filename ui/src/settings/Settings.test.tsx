@@ -343,12 +343,13 @@ test("System picked while a Dark save is out ends on System, and the window then
   await user.click(screen.getByRole("radio", { name: "System" }));
   display.change({ dark: true });
   expect(shownTheme()).toBe("light");
+  display.change({ dark: false });
   saves();
   await vi.waitFor(() => expect(core.settings().theme).toBe("system"));
-  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  await vi.waitFor(() => expect(shownTheme()).toBe("light"));
   expect(chosenTheme()).toBe("system");
-  display.change({ dark: false });
-  expect(shownTheme()).toBe("light");
+  display.change({ dark: true });
+  expect(shownTheme()).toBe("dark");
 });
 
 test.each<[Theme, string]>([

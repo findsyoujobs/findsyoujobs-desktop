@@ -57,11 +57,33 @@ The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.
 |---|---|---|---|
 | `wpforms-1-consent-ticked.html` | 09:25:10 | It has 2 required boxes with the name `wpforms[fields][40][]`: "I authorize direct deposit of my payments" and "I agree to the terms and conditions". The app read them as 1 question, ticked the first, left the second empty and went on to Submit. The required "Date" was empty too. Its input is read-only, because the page draws a calendar for it | `2d4de1700c93e24996395d2fc931012af629f80fab8a8fb5675a254555e611f4` |
 
+`lever-open-list.html` is [Extreme Networks' posting fda310fa](https://jobs.lever.co/extremenetworks/fda310fa-472e-4e60-8257-28a51a68b9e9) on Lever, "Senior Forward Deployed Engineer (10569)", recorded on 2026-12-31. The app had typed a made-up person's phone number and "Pune", and was about to click the first place of the list.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `lever-open-list.html` | 10:31:25 | It took the place at the `mousedown` on it. Within 1 ms it hid the list and took the 4 options out of the page. The `mouseup` came 1 ms after that and landed on another element, so the option got no click | `e2bf55aced43e9a2f80e188b5c9997d523d5155809781bfa0d014f89f5e5e4ab` |
+
+The test adds 1 script to this recording, and that script is ours. It does what the page did at the `mousedown`. Lever's own script for the list, `retrieveLocations.js`, states no license, so we do not carry it.
+
 `lever-pronouns.html` is [Coupa's posting 0d055227](https://jobs.lever.co/coupa/0d055227-841e-4268-86ac-894beaee23de) on Lever, "AI Engineer - 11968", recorded on 2026-12-31. The app had opened the form and typed nothing.
 
 | File | Recorded at, IST | What the page did | SHA-256 |
 |---|---|---|---|
 | `lever-pronouns.html` | 11:02:13 | It drew 11 boxes for pronouns. The first 10 have the name `pronouns`, and "Custom" has no name. The app's reader crashed on "Custom" | `d4f26fc254cfa172b51cfb6c8bc5fb7b8287c9f50781092a895a7db475dceedb` |
+
+`workable-drawn-radios.html` is [SupportYourApp's posting 6E21B9ACD9](https://apply.workable.com/supportyourapp/j/6E21B9ACD9/) on Workable, "(English C1) L1 Phone Technical Support Specialist, Home & Audio (remote)", recorded on 2026-12-31. The app had opened the form and typed nothing.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `workable-drawn-radios.html` | 11:24:50 | It drew each choice as an element with the role `radio`, around a radio of the browser that it hides from screen readers. The app read each of the 12 questions twice. In 6 of them, 1 of the 2 readings had options with no words | `8654bfde2863281d5efcb167d2a6ae293b7acb2d030aa653ab29d09b72502f39` |
+
+`workable-hidden-required.html` is [ALL.SPACE's posting 212445E14D](https://apply.workable.com/allspace/j/212445E14D/) on Workable, "Embedded Software Engineer", recorded on 2026-12-31. The app had opened the form and typed nothing.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `workable-hidden-required.html` | 11:31:52 | It drew 2 menus. The form requires "Do you hold a dual citizenship?" and does not require "Have you ever held other citizenships in the past?". Only the hidden input beside the first menu has the `required` attribute. The app read both menus as optional | `a649749763c1fbb17b685630742bd0cf1e4845b5367b2adc1a454616b2a8ef27` |
+
+The style sheet of both Workable forms is on another host, so the recordings leave it out. The app reads the same fields without it.
 
 ## The lost city
 
@@ -128,6 +150,12 @@ Chrome pressed the same 2 buttons first as on Digital Green's form, and this rec
 A further file, `jazzhr-date-field.html`, is [IPinfo's posting rfX3FIWx5Y](https://ipinfo.applytojob.com/apply/rfX3FIWx5Y/Data-Engineer) on JazzHR, for a data engineer, recorded on 2026-12-31 at 07:20:00 IST. The page's own script drops each letter that a person types in the field "Earliest start date?". The app typed "30 January 2027", so the field held "302027". The field's own calendar writes a date as `2026-12-01`. SHA-256: `ed4d232e622e3c77f8017f45b28c08a186619bbccb490bad8b4ac680acd49300`.
 
 Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page. So a test on it sees what the app types, and it does not see a letter dropped.
+
+## The several options of Cassia's form
+
+A further file, `jazzhr-several-options.html`, is [Cassia's posting LyXke9NF71](https://cassia.applytojob.com/apply/LyXke9NF71/Registered-Nurse-RN-5000-Bonus) on JazzHR, for a registered nurse, recorded on 2026-12-31 at 08:39:59 IST. Its required question "What shifts are you applying for?" has 3 boxes, and a nurse may take several shifts. The app let the candidate pick 1. The first option of its list of citizenships is "No answer", with the value `0`, and the page chooses it on load. The app offered it to the candidate as an answer. SHA-256: `92c14ddd5f3fe0bb90f5da3d6d2cb3439a928b1f44cffd741dc6a021813f1410`.
+
+Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page.
 
 ## The consent boxes of Clarisights' form
 

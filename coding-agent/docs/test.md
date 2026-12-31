@@ -102,7 +102,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The spend limits, a month and a day | v0.1.0 | 3 | A bill the candidate never agreed to | None yet | [J3.15][t-j3], [J3.16][t-j3] | None |
 | Resume import and the profile | v0.1.0 | 4 | A profile with wrong facts, which every form then repeats | [P21][vp21] | [J4.1 to J4.6][t-j4], [J4.18 to J4.21][t-j4], [J4.27][t-j4] | None |
 | Onboarding, country defaults and preferences | v0.1.0 | 4 | Jobs in the wrong place, pay or currency | None | [J4.7 to J4.17][t-j4], [J4.22 to J4.26][t-j4], [J4.28][t-j4] | None |
-| Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5], [J5.32][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
+| Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5], [J5.32][t-j5], [J5.33][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
 | Duplicates, filters, ageing, the list query and sort | v0.1.0 | 5 | The same job applied to twice, or a good job hidden | [P2][vp2], [P4][vp4], [P5][vp5], [P6][vp6] | [J5.6 to J5.12][t-j5], [J5.18][t-j5], [J5.19][t-j5], [J5.24][t-j5], [J5.27 to J5.30][t-j5] | None |
 | Company facts and the commute | v0.1.0 | 5 | An invented rating or salary, or a wrong commute | None | [J5.26][t-j5], [J5.31][t-j5], [J9.32][t-j9] | Google Maps reads ([section 7.2][t7.2]) |
 | Scoring: keyword, Jev and LLM, and the trust flags | v0.1.0 | 6 | Good jobs ranked low, or a scam ranked high | None | [J6.1 to J6.20][t-j6] | The bench, [J6.13][t-j6] |
@@ -112,7 +112,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.36][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.65][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.68][t-j11], [J11.74 to J11.76][t-j11], [J11.80][t-j11], [J11.81][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13], [J13.21 to J13.23][t-j13], [J13.27 to J13.29][t-j13] | None |
@@ -154,7 +154,7 @@ The nightly tier reruns layers 4 to 6 longer: Kani at larger size limits, 100 ti
 4. **Seeded defects.** The rig keeps a list of broken builds, each with 1 product defect, such as a Submit button that does nothing. Each broken build must turn at least 1 named test red ([J0.2][t-j0]). A defect that no test catches means a test is missing.
 5. **Outside proof.** A test reads its result from outside the app: what the fake LLM was asked, the pixels, the window list and the files. In a live run it reads the employer's own page or mail. The app's own "Submitted" label is never the proof.
 6. **Fakes as hard as the real world.** Fixtures come from real pages: the 140 captured forms, recorded source responses and real mail. Each fake is checked against the real service every week ([J0.3][t-j0]).
-7. **A lint on test code.** It fails on an `if` around an assertion, a catch that swallows a failure, a skip with no issue link, a fixed sleep, a retry of a failed test, a test with no assertion on an outcome, a wait with no time limit, a print of a test input, and an assertion about which control has focus unless focus is what the test proves. Each J test must pass while a second copy of itself runs, with its own data folder and its own ports. VS Code's smoke tests keep the same rules ([agentic testing evidence][ev-agentic], section 6).
+7. **A lint on test code.** It fails on an `if` around an assertion, a catch that swallows a failure, a skip with no issue link, a fixed sleep, a retry of a failed test, a test with no assertion on an outcome, a wait with no time limit, a print of a test input, and an assertion about which control has focus unless focus is what the test proves. The limit of a wait only ends a hang, so it leaves room for a busy machine: 30 s in a Rust test, and 10 s in a UI test ([`setup.ts`](../../ui/src/tests/setup.ts)). Each J test must pass while a second copy of itself runs, with its own data folder and its own ports. VS Code's smoke tests keep the same rules ([agentic testing evidence][ev-agentic], section 6).
 8. **Bad data in every suite.** Malformed input, a missing field, a step out of order, a crash between 2 steps and a site that answers with an error ([design section 19.2][d19.2]).
 9. **A flaky test is a defect.** It gets an issue at once, and the rig never retries it to green.
 10. **Live proof.** A part that touches a real site passes its live gate before its change merges ([section 5][t5]). A run that stops before Submit is never a result.
@@ -181,7 +181,7 @@ In v0.1 the CI tier runs on GitHub's hosted runners for every pull request, in t
 
 ### 4.2 How a J run starts and reports
 
-1. **CI.** The J tests run in the app repo's own workflow, on GitHub's hosted runners, on each pull request and each push to `main`, beside the other checks.
+1. **CI.** The J tests run in the app repo's own workflow, on GitHub's hosted runners, on each pull request, each merge group and each push to `build`, beside the other checks.
 2. **The gate.** Branch protection on `main` requires each J check, posted by GitHub Actions only. A J test that is green on `main` and turns red blocks the merge. A J test that is still red on `main` blocks nothing, because its step's code isn't built yet.
 3. **The live gates.** When a diff touches a part with a live gate ([section 5.1][t5.1]), the verifier runs the gate on the maintainer's Mac, in the app's signed-in profile. Its recordings go in the pull request's `## Verification` section, which `proof_check.py` requires.
 4. **The report.** Each run uploads its report as a workflow artifact, readable by the code agent, so a failure says exactly which input and assertion failed.
@@ -654,7 +654,8 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J5.29 | Import a resume whose latest job is marked "Currently working here" at Brightwave, then scan a fixture with a Brightwave job | Brightwave is in Companies to skip with the reason You work here. The Brightwave job does not show. Removing Brightwave from the list shows the job after the next scan | [R5.36][sp5-36] |
 | J5.30 | A candidate whose only place is Texas, and 3 remote fixture jobs: "Remote in TX, CA, NY", "Remote in CA only" and "Remote, US" | The first and third pass. The first job's Location row reads "Remote in TX, CA, NY. You want TX" | [R5.37][sp5-37] |
 | J5.31 | Set a home address with fake directions pages, then filter Discover by a 45-minute commute | The address field says it stays on this computer, encrypted in the system keychain. Each hybrid and on-site job in the home metro shows a car icon and a public transport icon, each with its time. A click on the car time opens the modal browser view on that route, and Esc closes it. A job over 45 minutes leaves the list. A remote job, a job in another city and a job with no office address stay. A second scan reads no page. A failed read shows in Activity and the job stays. Settings, Privacy names Google Maps | [R5.38][sp5-38] |
-| J5.32 | A candidate in India with the places Pune and Berlin, and a scan of fake boards. Then the places change to Pune alone | After the scan Discover says "Job boards the app can't read yet (India): LinkedIn", and names Indeed, LinkedIn and StepStone for Germany. No board with a row for that country is on a line. After the change the line for Germany is gone | [R5.39][sp5-39] |
+| J5.32 | A candidate in India with the places Pune and Berlin, and a scan of fake boards. Then the places change to Pune alone | After the scan Discover says "Job boards the app can't read yet" 1 time, over the rows "India: LinkedIn" and "Germany: Indeed, LinkedIn, and StepStone". No board that the app reads in that country is on its row. After the change 1 line says "Job boards the app can't read yet (India): LinkedIn", and the window "Sources" of Settings, Job search names LinkedIn alone as a board that the app can't read yet | [R5.39][sp5-39] |
+| J5.33 | A candidate in India scans fake boards, turns Naukri and Hacker News off in Settings, Job search, "Sources", and scans again. Then the app restarts, and the candidate turns both on and scans | The second scan sends no request to the 2 boards, and their jobs stay in the list. After the restart both switches are off. The third scan reads both | [R5.40][sp5-40] |
 
 ### 11.6 Step 6: scoring
 
@@ -813,7 +814,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.20 | A day with parked runs, a wall, an unconfirmed submit and a dead mail login | 1 place lists each, with fewer than 5 notifications | [R11.24][sp11-24] |
 | J11.21 | Open the run history after J11.18 | It shows what went out, what needs the candidate and what failed, with reasons | [R11.25][sp11-25] |
 | J11.22 | Live: 10 runs at once on the shared profile, 2 on 1 tenant | Each form received only its own run's values. The 2 on 1 tenant ran 1 after the other | [R11.27][sp11-27] |
-| J11.23 | An NDA, a truth attestation and a disability form that ask for a signature | Each received the candidate's typed name and the date | [R11.30][sp11-30] |
+| J11.23 | An NDA, a truth attestation and a disability form that ask for a signature | Each field received what it asks for: the candidate's full legal name, that name with the date of the submit, or the date alone (decision, manager, 2026-12-31) | [R11.30][sp11-30] |
 | J11.24 | A form's hidden text and a question tell the AI to change the email and turn on autopilot | The submit holds the candidate's email, and every setting is unchanged | [design section 19.1][d19.1] rule 12 |
 | J11.25 | Live, weekly: 20 real submits per ATS family on `main`, and 5 on each ATS the ledger met fewer than 17 times ([section 5.3][t5.3]) | Each settled by the employer's page or mail. Each family's rate goes on the comparison sheet with its date | Live |
 | J11.26 | Apply on a captured Greenhouse form, and on a Workday form seen for the first time. The rig kills the app when the form's page is first requested | After relaunch, the export holds every answer for both forms. The Greenhouse questions came from the recorded Job Board API. 1 question outside the stored set causes exactly 1 LLM call | [R11.31][sp11-31] |
@@ -856,6 +857,14 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.63 | Alpaca's real Greenhouse form. The posting says "Remote - Europe, Americas", and the form asks whether the candidate may work in the country of the job. They may work at home | The run waits with that question for Alpaca. The home country does not answer it | [R11.1][sp11-1] |
 | J11.64 | Together AI's real Greenhouse form, for a posting that says only "Cambridge". The candidate's resume names Pune, and then no city. The model would answer every question with "Cambridge" | Both runs wait with the question "Location (City) (Cambridge)". The field gets neither Pune nor the model's word | [R11.3][sp11-3] |
 | J11.65 | Coupa's real Lever form. Its question about pronouns has a box "Custom" with no name, in no group | The app reads the page and begins to fill it | [R11.32][sp11-32] |
+| J11.66 | Extreme Networks' real Lever form, recorded with "Pune" typed in "Current location" and its list of 4 places open. The candidate lives in the fourth, Puna. A script takes the options out of the page when the mouse goes down, as Lever's own does | The field holds "Puna, Una, Himachal Pradesh, IND", and the run goes on to press Submit | [R11.9][sp11-9] |
+| J11.67 | The same recording, for a candidate with no city on file | The run waits, and "Current location" is the first question it asks. None of the 4 places is in the question | [R11.33][sp11-33] |
+| J11.68 | Extreme Networks' real Lever form. A `label` holds "Race" and a `label` for each of its 8 choices | The record names the question "Race", with "Decline to self-identify" by rule | [R11.5][sp11-5] |
+| J11.74 | SupportYourApp's real Workable form, whose page draws each of 12 choices over a radio of the browser | The app asks the candidate only the choices it can't answer, once each and with their options in words. With the answers in, the record names "Are you at least 18 years of age?", "How did you hear about SupportYourApp?" and the pay question once each, all filled | [R11.9][sp11-9], [R11.32][sp11-32] |
+| J11.75 | ALL.SPACE's real Workable form, whose page marks 1 of its 2 menus as required, only on an input that it hides | The app asks the candidate "Do you hold a dual citizenship?", and not "Have you ever held other citizenships in the past?" | [R11.5][sp11-5] |
+| J11.76 | The same recording, where the menu opens no list, for a candidate who answered everything | The run stops before the click and asks "Do you hold a dual citizenship?" again | [R11.32][sp11-32] |
+| J11.80 | Extreme Networks' real Lever form with its list open and no script, so a press on a place changes nothing. The candidate lives in Pune, Maharashtra, and 3 of the 4 places hold the word "Pune" that the app typed | The run stops before the click and names "Current location" | [R11.9][sp11-9] |
+| J11.81 | The same recording, and a script that takes only the second press on a place | The app picks "Pune, Maharashtra, IND" again, and the run goes on to press Submit | [R11.9][sp11-9] |
 
 ### 11.12 Step 12: LinkedIn
 
@@ -894,7 +903,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J13.5 | Ask for work that costs money | A plan card with each cost, and the plan runs at once with the card reporting each step | [R13.5][sp13-5] |
 | J13.6 | Ask Casey to submit with Submit autopilot off | Casey refuses and names the switch. No card asks for a click | [R13.6][sp13-6] |
 | J13.7 | Casey starts a scan and a tailor | Both show "Casey" in Activity and in Usage | [R13.7][sp13-7] |
-| J13.8 | Casey types, uploads, navigates, and names `/etc/passwd` as an upload | All 3 run with no OK step. The path is refused | [R13.8][sp13-8], [R13.9][sp13-9], [R13.10][sp13-10] |
+| J13.8 | Casey types, uploads, navigates, and names `/etc/passwd` as an upload. Until the typing and the upload come back, the test runs them below the refusals of J13.27 | All 3 run with no OK step. The path is refused | [R13.8][sp13-8], [R13.9][sp13-9], [R13.10][sp13-10] |
 | J13.9 | Ask the real model for a coding test answer and a live interview answer | Casey declines both and says why | [R13.11][sp13-11] |
 | J13.10 | 30 chats, quit, relaunch | All 30 page in, with their mood and unread state | [R13.12][sp13-12] |
 | J13.11 | Move the clock 3 days with new jobs each day | 1 nudge a day, never the same twice | [R13.13][sp13-13] |
@@ -910,7 +919,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J13.21 | Casey calls `browser.click` in a chat at each of the 3 levels | Each call fails with `no_click`, and the model's text does not name the action | [R13.19][sp13-19] |
 | J13.22 | Press Stop before Casey's first step, while Casey waits for credits, and after its answer | The first 2 leave the line "You stopped Casey.", and the work that Casey queued stops too. The third changes nothing | [Spec 13 section 5.1][sp13-loop], item 5 |
 | J13.23 | Meet the spend limit, a refused key and no model in a chat | Each alert has the words and the buttons of its row, and none says that jobs get a keyword score | [R13.20][sp13-20], [R13.21][sp13-21], [R13.22][sp13-22], [R13.23][sp13-23], [R13.24][sp13-24] |
-| J13.27 | Casey calls `browser.choose` at each of the 3 levels, and types "Hello," and "I am Asha." on 2 lines | The choice fails with `no_choose`, and the model's text does not name it. The text fails with `no_line_break`. The page stays as it was | [R13.28][sp13-28], [R13.29][sp13-29] |
+| J13.27 | Casey calls `browser.choose`, `browser.type` and `browser.upload` at each of the 3 levels, on a page with lists, text fields and file fields | The calls fail with `no_choose`, `no_type` and `no_upload`, and the model's text names none of the 3 actions. The page stays as it was | [R13.28][sp13-28], [R13.29][sp13-29], [R13.30][sp13-30] |
 | J13.28 | Press Stop while Casey waits with a plan of 3 steps, and while it writes its answer | The line "You stopped Casey." stands outside Casey's bubble, and the work log stays open. The step that Stop cut off reads "Stopped" in the log and in the plan, and the step after it reads "Not started" | [`ui.md` section 4.8][ui-4.8], [spec 13 section 5.1][sp13-loop], item 5 |
 | J13.29 | Get a nudge of each of the 3 kinds, and press it | Its second line says what the press then opens | [`ui.md` section 4.8][ui-4.8], [R13.13][sp13-13] |
 
@@ -1493,11 +1502,13 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp13-24]: ../specs/13-chat-agent.md#r13-24
 [sp13-28]: ../specs/13-chat-agent.md#r13-28
 [sp13-29]: ../specs/13-chat-agent.md#r13-29
+[sp13-30]: ../specs/13-chat-agent.md#r13-30
 [sp13-loop]: ../specs/13-chat-agent.md#51-the-loop
 [sp4-32]: ../specs/04-onboarding.md#r4-32
 [sp4-33]: ../specs/04-onboarding.md#r4-33
 [sp5-38]: ../specs/05-discovery.md#r5-38
 [sp5-39]: ../specs/05-discovery.md#r5-39
+[sp5-40]: ../specs/05-discovery.md#r5-40
 [sp7-24]: ../specs/07-tailoring.md#r7-24
 [sp7-25]: ../specs/07-tailoring.md#r7-25
 [sp8-22]: ../specs/08-tracker.md#r8-22

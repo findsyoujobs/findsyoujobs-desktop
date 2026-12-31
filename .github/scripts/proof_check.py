@@ -10,8 +10,8 @@ App source in CODE_EXT needs the video. So does every file under `ui/` but a
 test, such as a stylesheet, the HTML page or an icon, because the UI ships it.
 A crate's `.toml` or `.sql` needs a test (tdd_check.py), not a video.
 
-A change to a workflow, a CI script, a hook or `.claude/settings.json` can
-loosen a gate, so its body needs a line `Countersigned by the verifier: <URL>`
+A change to a workflow, a local action, a CI script, a hook or
+`.claude/settings.json` can loosen a gate, so its body needs a line `Countersigned by the verifier: <URL>`
 (coding-agent/docs/test.md section 3, rule 1). Only a URL counts, so a pending
 countersign stays red.
 
@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", ".claude"
 tdd_gate = __import__("tdd_gate")
 
 TOOLING = (".github/", ".claude/", "lint/")
-CHECKS = (".github/workflows/", ".github/scripts/", ".claude/hooks/", ".claude/settings.json")
+CHECKS = (".github/workflows/", ".github/actions/", ".github/scripts/", ".claude/hooks/", ".claude/settings.json")
 SCREEN_EXT = {".tsx", ".jsx", ".css", ".html"}
 UI = "ui/"
 _COUNTERSIGN = re.compile(r"^Countersigned by the verifier: https?://\S+\s*$", re.M)

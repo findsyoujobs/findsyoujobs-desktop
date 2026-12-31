@@ -8,7 +8,7 @@ pub mod plan;
 mod prompt;
 pub mod reply;
 mod step;
-pub(crate) mod tools;
+mod tools;
 pub mod turn;
 
 /// What Casey is told before every turn. The first 2 forms of a reply, the 8 calls, and the rules on

@@ -1,4 +1,6 @@
-use findsyoujobs_sources::board::{Board, lists_newest};
+use std::collections::HashSet;
+
+use findsyoujobs_sources::board::{Board, is_open_board, lists_newest};
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::sources::{self, Source};
 use findsyoujobs_store::{DueAt, ops};
@@ -30,6 +32,16 @@ pub struct Unfollow {
     pub url: String,
 }
 
+/// The input of `sources.set_enabled`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Enabled {
+    /// A `source` of the `job_boards` that `sources.list` returns, such as `naukri`.
+    pub source: String,
+    pub is_enabled: bool,
+}
+
 /// The output of `sources.follow`.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -44,11 +56,18 @@ pub struct FollowedBoard {
     pub was_followed: bool,
 }
 
-/// The output of `sources.list`: the job boards the candidate follows, the oldest first.
+/// The output of `sources.list`: the job boards the candidate follows, the oldest first, and the boards of many companies.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Sources {
     pub sources: Vec<FollowedSource>,
+    /// The boards of many companies in the countries of the user's search, then those for every country. A scan reads
+    /// each one that is on.
+    pub job_boards: Vec<SearchedBoard>,
+    /// Each `source` of a board of many companies that the user turned off, whatever countries it serves.
+    pub turned_off: Vec<String>,
+    /// How many kinds of company board a scan reads, such as Greenhouse and Lever.
+    pub company_systems: u32,
     /// The job boards that the app can't read yet, for each country of the user's search that has some.
     pub missing: Vec<MissingBoards>,
     /// Null until a scan finished.
@@ -125,6 +144,20 @@ pub struct FollowedSource {
     pub source: String,
     /// The company's name, or null until the app has 1 of its jobs, and for a board of many companies.
     pub company: Option<String>,
+    /// Null when the last finished scan did not include this board.
+    pub last_read: Option<LastRead>,
+}
+
+/// A job board of many companies. A scan searches it for the user's titles and places, or reads its newest jobs.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SearchedBoard {
+    /// The kind of job board, such as `naukri`.
+    pub source: String,
+    /// The countries it has jobs in, by their ISO 3166-1 alpha-2 codes. Empty when it has jobs in every country.
+    pub countries: Vec<String>,
+    /// False once the user turned it off.
+    pub is_enabled: bool,
     /// Null when the last finished scan did not include this board.
     pub last_read: Option<LastRead>,
 }
@@ -228,6 +261,19 @@ pub async fn unfollow(ctx: Ctx, input: Unfollow) -> Result<NoOutput, CoreError> 
     Ok(NoOutput {})
 }
 
+pub async fn set_enabled(ctx: Ctx, input: Enabled) -> Result<NoOutput, CoreError> {
+    let Enabled { source, is_enabled } = input;
+    let is_in_chrome = ctx.job_boards.iter().any(|board| board.name == source);
+    if !is_in_chrome && !is_open_board(&source) {
+        let unknown = format!("the app reads no job board named {source}");
+        return Err(CoreError::new(ErrorCode::BoardUnknown, unknown));
+    }
+    ctx.store
+        .write(move |db| sources::set_enabled(db, &source, is_enabled))
+        .await?;
+    Ok(NoOutput {})
+}
+
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
     let (index, now) = (places::index().await?, ctx.clock.now());
     let read = move |db: &_| {
@@ -238,10 +284,11 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             last,
             prefs::read(db),
             Plan::read(db)?,
+            sources::turned_off(db)?,
             Search::read(db, index, now),
         ))
     };
-    let (followed, boards, last, wanted, plan, search) = ctx.store.read(read).await?;
+    let (followed, boards, last, wanted, plan, off, search) = ctx.store.read(read).await?;
     let (wanted, plan, search) = (wanted?, plan?, search?);
     let last: Option<(i64, ScanReport)> = last
         .map(|(at, result)| serde_json::from_value(result).map(|report| (at, report)))
@@ -266,6 +313,19 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             source: board.source,
         })
         .collect();
+    let job_board = |source: &str, url: &str, countries: &[String]| SearchedBoard {
+        source: source.to_owned(),
+        countries: countries.to_owned(),
+        is_enabled: !off.contains(source),
+        last_read: last_read(url),
+    };
+    let in_chrome = boards::serving(&ctx, &search)
+        .map(|board| job_board(&board.name, &board.url, &board.countries));
+    let open = boards.iter().filter(|board| is_open_board(&board.source));
+    let open = open.map(|board| job_board(&board.source, &board.url, &[]));
+    let job_boards = in_chrome.chain(open).collect();
+    let of_companies = boards.iter().map(|board| &board.source);
+    let of_companies: HashSet<_> = of_companies.filter(|kind| !lists_newest(kind)).collect();
     let missing = search.countries().into_iter().map(|country| MissingBoards {
         country: country.to_owned(),
         boards: boards::missing(&ctx, country),
@@ -273,6 +333,9 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
     let last_scan = last.map(|(_, report)| LastScan::of(report, &boards, &wanted));
     Ok(Sources {
         sources,
+        job_boards,
+        turned_off: off.into_iter().collect(),
+        company_systems: of_companies.len() as u32,
         missing: missing.filter(|gap| !gap.boards.is_empty()).collect(),
         last_scan,
         scan_every: plan.every,

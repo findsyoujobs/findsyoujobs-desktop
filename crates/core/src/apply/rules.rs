@@ -109,6 +109,8 @@ pub(super) enum Decision {
     AskOnce(Vec<String>, &'static [&'static str]),
     /// The form wants a file that the app does not have.
     NeedsFile,
+    /// The form wants a signature, and the app does not know the candidate's first and last name.
+    NeedsName,
 }
 
 /// What a rule answers, before it fits the kind of field.
@@ -612,6 +614,29 @@ const SOURCES: &[&str] = &[
     "internet",
     "other",
 ];
+const DATE_SIGNED: [&str; 5] = [
+    "date",
+    "today s date",
+    "date signed",
+    "signature date",
+    "date of signature",
+];
+const SIGNATURE: [&str; 7] = [
+    "signature",
+    "your signature",
+    "electronic signature",
+    "e signature",
+    "type your name",
+    "signature full name",
+    "name signature field",
+];
+/// Words that ask a candidate to sign by their own name.
+const TYPE_NAME: [&str; 4] = [
+    "enter your full name",
+    "enter your full legal",
+    "typing your full name",
+    "typing your full legal",
+];
 const COUNTRY: [&str; 6] = [
     "country",
     "country region",
@@ -634,6 +659,35 @@ const REGION: [&str; 8] = [
 pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
 const CAREERS_PAGE: &str = "Company careers page";
 
+/// What a line to sign, or the date beside one, asks for.
+#[derive(Clone, Copy)]
+enum ToSign {
+    Name { is_dated: bool },
+    Date,
+}
+
+impl ToSign {
+    /// The words of the label ask for it, or the help text under a label that states something does.
+    fn of(key: &FieldKey, field: &Field, label: &Said) -> Option<Self> {
+        if is_private(label) {
+            return None;
+        }
+        if label.is_any(&DATE_SIGNED) {
+            let is_own = Part::of(key).is_none() && !is_about_another(key);
+            return is_own.then_some(Self::Date);
+        }
+        let help = Said::new(&field.about);
+        let line = match label.is_any(&SIGNATURE) || label.has_any(&TYPE_NAME) {
+            true => label,
+            false if label.has_any(&CONSENT) && help.has_any(&TYPE_NAME) => &help,
+            false => return None,
+        };
+        Some(Self::Name {
+            is_dated: line.has("today s date"),
+        })
+    }
+}
+
 impl Me {
     /// What the candidate's data says to a field that offers `options`. The first rule that knows the
     /// question decides.
@@ -644,6 +698,14 @@ impl Me {
         let label = Said::new(&field.label);
         if field.control == Control::File {
             return self.file(field, &label);
+        }
+        let asked = match is_part_of_date(field) {
+            true => Said::new(&field.within),
+            false => label.saying(&Said::new(&self.company), "this company"),
+        };
+        let line = ToSign::of(key, field, &asked);
+        if let Some(signed) = line.and_then(|line| self.signed(field, line)) {
+            return signed;
         }
         if let Some(answer) = self.told(&self.asking(key, field, options)) {
             let say = match answer.to_lowercase().as_str() {
@@ -680,19 +742,15 @@ impl Me {
                 false => Decision::Leave,
             };
         }
-        let asked = match is_part_of_date(field) {
-            true => Said::new(&field.within),
-            false => label.saying(&Said::new(&self.company), "this company"),
-        };
         if Part::of(key).is_none()
             && let Some(agreed) = agreed(field, &asked, options)
         {
             return agreed;
         }
-        if (asked.has_any(&SECRETS) || asks_record(&asked)) && !asks_of_job(&asked) {
+        if is_private(&asked) {
             return missing(field);
         }
-        if is_about_high_school(key) && !takes_yes_or_no(options) {
+        if line.is_none() && is_about_high_school(key) && !takes_yes_or_no(options) {
             return self.high_school(field, &label, options);
         }
         let is_own_terms = asked.has_any(&PAY) || asks_notice_period(&asked);
@@ -710,7 +768,31 @@ impl Me {
                 known.or_else(|| (!has_city && asks_home(&label)).then(|| missing(field)))
             }
         };
-        known.unwrap_or(Decision::AskModel)
+        match known.unwrap_or(Decision::AskModel) {
+            Decision::AskModel if line.is_some() => missing(field),
+            known => known,
+        }
+    }
+
+    fn full_name(&self) -> Option<String> {
+        let name = format!("{} {}", self.facts.first_name, self.facts.last_name);
+        Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+    }
+
+    /// What goes on a line to sign or in the date beside one, or `None` when the field takes no text.
+    fn signed(&self, field: &Field, line: ToSign) -> Option<Decision> {
+        let day = dated_text(field, self.today)?;
+        let ToSign::Name { is_dated } = line else {
+            return Some(Decision::Fill(Fill::Text(day), Source::Rule));
+        };
+        let is_whole = !self.facts.first_name.is_empty() && !self.facts.last_name.is_empty();
+        let text = match (self.full_name().filter(|_| is_whole), is_dated) {
+            (Some(name), true) => format!("{name}, {day}"),
+            (Some(name), false) => name,
+            (None, _) if field.required => return Some(Decision::NeedsName),
+            (None, _) => return Some(Decision::Leave),
+        };
+        Some(Decision::Fill(Fill::Text(text), Source::Applicant))
     }
 
     /// The words of a question, with the date, the person or the entry of the resume that it is about.
@@ -890,6 +972,9 @@ impl Me {
             })
         };
 
+        if label.has("preferred full name") {
+            return fact(own(&facts.preferred_name));
+        }
         let is_wanted = label.has_any(&WANTED);
         let kinds = kinds(options, if is_wanted { 2 } else { 3 });
         let is_hours = |kind: &JobType| [JobType::FullTime, JobType::PartTime].contains(kind);
@@ -1052,15 +1137,6 @@ impl Me {
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
             return give(say, Source::Rule);
         }
-        if label.is_any(&[
-            "date",
-            "today s date",
-            "date signed",
-            "signature date",
-            "date of signature",
-        ]) {
-            return give(Answer::Day(self.today), Source::Rule);
-        }
         if options
             .iter()
             .filter(|option| has_phone_code(option))
@@ -1087,10 +1163,6 @@ impl Me {
         if label.count() > 7 || label.is_yes_or_no() {
             return None;
         }
-        let full = own(&format!("{} {}", facts.first_name, facts.last_name));
-        let full = full
-            .map(|name| name.trim().to_owned())
-            .filter(|name| !name.is_empty());
         if label.is_any(&[
             "first name",
             "given name",
@@ -1132,14 +1204,8 @@ impl Me {
             "candidate name",
             "applicant name",
             "first and last name",
-            "signature",
-            "your signature",
-            "electronic signature",
-            "e signature",
-            "type your name",
-            "signature full name",
         ]) {
-            return fact(full);
+            return fact(self.full_name());
         }
         if label.asks_for(&["email", "e mail"]) {
             return fact(own(&facts.email));
@@ -1695,6 +1761,11 @@ fn asks_record(label: &Said) -> bool {
     may_drive || label.has_any(&CHECKS) && !accepts && !label.has("experience")
 }
 
+/// Whether only the candidate may answer a question, because it asks for a secret or their record.
+fn is_private(label: &Said) -> bool {
+    (label.has_any(&SECRETS) || asks_record(label)) && !asks_of_job(label)
+}
+
 /// Whether a question asks what the job needs, and nothing of the candidate.
 fn asks_of_job(label: &Said) -> bool {
     let is_question = ["does", "is", "will"].iter().any(|word| label.starts(word));
@@ -2238,6 +2309,7 @@ mod tests {
             Decision::AskCandidate => "asks the candidate".to_owned(),
             Decision::AskOnce(asked, _) => format!("asks once: {}", asked.join(" | ")),
             Decision::NeedsFile => "needs a file".to_owned(),
+            Decision::NeedsName => "needs a name".to_owned(),
         }
     }
 
@@ -2550,6 +2622,40 @@ mod tests {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
+    /// What Lever's live list "Current location" offered for "Pune" (`fixtures/apply/lever-open-list.html`).
+    const ON_LEVER: [&str; 4] = [
+        "Pune, Maharashtra, IND",
+        "Pune, Mahārāshtra, IND",
+        "Pune, Phungyar, Kamjong, Manipur, IND",
+        "Puna, Una, Himachal Pradesh, IND",
+    ];
+
+    #[test]
+    fn r11_3_a_list_may_name_a_district_between_the_city_and_its_region() {
+        let list = field("Current location", Control::Combobox, true);
+        let [pune, _, in_manipur, puna] = ON_LEVER;
+        let in_kangra = "Puna, Kangra, Himachal Pradesh, IND";
+        for (city, region, options, picks) in [
+            ("Puna", "Himachal Pradesh", &ON_LEVER[..], Some(puna)),
+            ("Pune", "Maharashtra", &ON_LEVER[..], Some(pune)),
+            ("Pune", "Manipur", &ON_LEVER[..], Some(in_manipur)),
+            ("Puna", "Gujarat", &ON_LEVER[..], None),
+            ("Una", "Himachal Pradesh", &ON_LEVER[..], None),
+            ("Puna", "Himachal Pradesh", &[puna, puna], Some(puna)),
+            ("Puna", "Himachal Pradesh", &[puna, in_kangra], None),
+            ("Puna", "Himachal Pradesh", &[pune, "Puna, Una, IND"], None),
+        ] {
+            let mut me = me(None, "IN");
+            if let Some(place) = &mut me.place {
+                (place.city, place.region) = (Some(city.to_owned()), Some(region.to_owned()));
+            }
+            let wanted = picks.map_or("asks the candidate".to_owned(), |one| {
+                format!("picks {one}")
+            });
+            assert_eq!(says(&me, &list, options), wanted, "{city}, {region}");
+        }
+    }
+
     #[test]
     fn an_answer_of_the_candidate_takes_the_only_option_that_can_be_it() {
         let label = "Location (City)";
@@ -2842,6 +2948,235 @@ mod tests {
         ] {
             let field = field(label, Control::Radio, true);
             assert_eq!(says(&me, &field, &YES_NO), answer, "{label}");
+        }
+    }
+
+    const CASSIA: &str = "I verify the information provided on this application is true and correct to the best of my knowledge. (enter your full name and today's date to confirm this)";
+    const RUBRIK: &str =
+        "Please Review the NDA and indicate your agreement by typing your full name below";
+    const BLOCK: &str = "I certify that all of the information I have provided is correct and complete and realize that falsification or misrepresentation, including omission, on this or any other personnel record, or in the hiring process, may be grounds for refusal of employment, or if hired, may lead to disciplinary action, up to and including termination. By signing this Electronic Signature Acknowledgment Online Form, I agree that my electronic signature is the legally binding equivalent to my handwritten signature. Whenever I execute an electronic signature, it has the same validity and meaning as my handwritten signature. I will not, at any time in the future, repudiate the meaning of my electronic signature or claim that my electronic signature is not legally binding. Please sign by typing your Full Legal First, Middle Initial, and Last Name.";
+    const LYFT: &str = "I certify that the facts set forth in this Application for Employment are true and complete to the best of my knowledge. I understand that if I am employed, false statements, omissions or misrepresentations may result in my dismissal. I authorize the Employer to make an investigation of any of the facts set forth in this application and release the Employer from any liability. The employer may contact any provided references.";
+    /// The words under Lyft's field, which the reader gives in `about` after the label.
+    const LYFT_HELP: &str = "Please enter your full name and today's date to signify your electronic signature for this statement.";
+    const SERVICENOW: &str = "Name (Signature Field):";
+    const EUROFINS: &str = "Please enter your full name.";
+    const ASANA: &str = "[Optional] Preferred Full Name (The name that you would like to be referred to as. Please input your legal name in the first and last name fields above.)";
+
+    fn ada() -> Me {
+        Me {
+            facts: Facts {
+                first_name: "Ada".to_owned(),
+                last_name: "Lovelace".to_owned(),
+                preferred_name: "Addie".to_owned(),
+                ..Facts::default()
+            },
+            ..me(None, "US")
+        }
+    }
+
+    /// `me`, who once typed `answer` in this field.
+    fn gave(me: Me, field: &Field, answer: &str) -> Me {
+        let learned = vec![told(&me, field, &[], answer)];
+        Me { learned, ..me }
+    }
+
+    /// A text field as the reader gives it, with the words around it in `about`.
+    fn to_sign(label: &str, required: bool) -> Field {
+        let help = if label == LYFT { LYFT_HELP } else { "" };
+        Field {
+            about: format!("{label} {help}"),
+            ..field(label, Control::Text, required)
+        }
+    }
+
+    #[test]
+    fn a_line_to_sign_gets_the_candidates_full_name() {
+        for label in [RUBRIK, BLOCK, SERVICENOW, EUROFINS] {
+            for control in [Control::Text, Control::LongText] {
+                for required in [true, false] {
+                    let line = field(label, control, required);
+                    assert_eq!(says(&ada(), &line, &[]), "writes Ada Lovelace", "{label}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_line_to_sign_gets_the_date_only_when_it_asks_for_one() {
+        for label in [CASSIA, LYFT] {
+            let line = to_sign(label, true);
+            let signed = "writes Ada Lovelace, 25 December 2026";
+            assert_eq!(says(&ada(), &line, &[]), signed, "{label}");
+        }
+        let lever = Field {
+            section: "VOLUNTARY SELF-IDENTIFICATION OF DISABILITY".to_owned(),
+            ..to_sign("Date", true)
+        };
+        for apart in [lever, to_sign("Today's date", true)] {
+            assert_eq!(says(&ada(), &apart, &[]), "writes 25 December 2026");
+        }
+    }
+
+    /// Workday gives a date 3 fields.
+    #[test]
+    fn each_part_of_a_date_beside_a_signature_gets_its_number() {
+        for (label, number) in [("Month", "12"), ("Day", "25"), ("Year", "2026")] {
+            let part = Field {
+                within: "Date".to_owned(),
+                ..to_sign(label, true)
+            };
+            assert_eq!(says(&ada(), &part, &[]), format!("writes {number}"));
+        }
+    }
+
+    #[test]
+    fn a_date_of_a_job_or_of_another_person_is_not_the_day_of_the_submit() {
+        let mut ada = ada();
+        ada.about.jobs = vec!["Analyst, Engine Works, Mar 2021 - Present".to_owned()];
+        for (section, day) in [
+            ("Work Experience 1", "asks a model"),
+            ("References", "asks a model"),
+            ("Signature", "writes 25 December 2026"),
+        ] {
+            let below = |label| Field {
+                section: section.to_owned(),
+                ..to_sign(label, true)
+            };
+            assert_eq!(says(&ada, &below("Date"), &[]), day, "{section}");
+            let signed = says(&ada, &below(RUBRIK), &[]);
+            assert_eq!(signed, "writes Ada Lovelace", "{section}");
+        }
+    }
+
+    #[test]
+    fn no_answer_of_an_older_day_signs_a_form() {
+        for (label, old, signed) in [
+            (
+                CASSIA,
+                "Ada Lovelace, 24 December 2026",
+                "writes Ada Lovelace, 25 December 2026",
+            ),
+            ("Date", "24 December 2026", "writes 25 December 2026"),
+        ] {
+            let line = to_sign(label, true);
+            let me = gave(ada(), &line, old);
+            assert_eq!(says(&me, &line, &[]), signed, "{label}");
+        }
+    }
+
+    /// The app then stops when the page cuts the text, and no older answer goes in for it.
+    #[test]
+    fn a_line_to_sign_with_too_little_room_gets_no_other_answer() {
+        for (label, signed) in [
+            (CASSIA, "writes Ada Lovelace, 25 December 2026"),
+            (RUBRIK, "writes Ada Lovelace"),
+            ("Date", "writes 25 December 2026"),
+        ] {
+            let line = Field {
+                limit: Some(5),
+                ..to_sign(label, true)
+            };
+            let me = gave(ada(), &line, "24/12");
+            assert_eq!(says(&me, &line, &[]), signed, "{label}");
+        }
+    }
+
+    /// TELUS Digital's field, whose help text asks for the name and whose label states nothing.
+    #[test]
+    fn a_field_for_the_full_name_is_no_line_to_sign() {
+        let field = Field {
+            about: "Full Name Please enter your full legal name".to_owned(),
+            ..field("Full Name", Control::Text, true)
+        };
+        assert_eq!(says(&ada(), &field, &[]), "writes Ada Lovelace");
+        let me = gave(ada(), &field, "Ada King Lovelace");
+        assert_eq!(says(&me, &field, &[]), "writes Ada King Lovelace");
+    }
+
+    #[test]
+    fn a_line_to_sign_waits_for_the_whole_name_and_never_for_a_typed_answer() {
+        for (first, last) in [("", ""), ("Ada", ""), ("", "Lovelace")] {
+            let mut half = me(None, "US");
+            half.facts.first_name = first.to_owned();
+            half.facts.last_name = last.to_owned();
+            for label in [CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
+                for (required, said) in [(true, "needs a name"), (false, "leaves it")] {
+                    let line = to_sign(label, required);
+                    let typed = told(&half, &line, &[], "Ada Lovelace, 24 December 2026");
+                    for learned in [Vec::new(), vec![typed]] {
+                        half.learned = learned;
+                        let says = says(&half, &line, &[]);
+                        assert_eq!(says, said, "{first:?} {last:?} {label}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_field_to_sign_that_takes_no_text_never_goes_to_a_model() {
+        let number = Field {
+            kind: "number".to_owned(),
+            ..field("", Control::Text, true)
+        };
+        let of = |control| field("", control, true);
+        let lists = [Control::Select, Control::Combobox, Control::Prompt];
+        let sets = [Control::Menu, Control::Radio, Control::Checkboxes];
+        let fields = lists.into_iter().chain(sets).map(of).chain([number]);
+        let mut pupil = ada();
+        let school = "Higher Secondary (12th), Delhi Public School, 2011 - 2013";
+        pupil.about.degrees = vec![school.to_owned()];
+        for one in fields {
+            let asks = [RUBRIK, "Signature", "Date"].map(|label| (label, ""));
+            for (label, section) in asks.into_iter().chain([("Signature", "High School")]) {
+                let line = Field {
+                    label: label.to_owned(),
+                    section: section.to_owned(),
+                    ..one.clone()
+                };
+                for options in [&[][..], &["Ada", "Grace", "Mary"]] {
+                    let says = says(&pupil, &line, options);
+                    assert_eq!(says, "asks the candidate", "{line:?} {options:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_box_beside_a_line_to_sign_gets_a_tick_and_no_name() {
+        let agree = field(RUBRIK, Control::Checkbox, true);
+        assert_eq!(says(&ada(), &agree, &[]), "ticks true");
+    }
+
+    #[test]
+    fn a_preferred_full_name_is_never_the_legal_one() {
+        let field = field(ASANA, Control::Text, false);
+        assert_eq!(says(&ada(), &field, &[]), "writes Addie");
+        let mut formal = ada();
+        formal.facts.preferred_name.clear();
+        assert_eq!(says(&formal, &field, &[]), "leaves it");
+    }
+
+    #[test]
+    fn a_line_to_sign_that_states_a_record_goes_to_the_candidate() {
+        let felony = "I certify that I have never been convicted of a felony. (enter your full name and today's date to confirm this)";
+        let line = field(felony, Control::Text, true);
+        assert_eq!(says(&ada(), &line, &[]), "asks the candidate");
+    }
+
+    #[test]
+    fn a_question_that_only_names_a_name_is_no_line_to_sign() {
+        for label in [
+            "Please provide the name of your current (or most recent) company",
+            "Have you ever applied, interviewed, received an offer, or been employed with PwC or its predecessor firms? If yes, please provide firm name, estimated date, location, position, and name at time of application.",
+            "If you were referred by a TELUS Digital employee, please enter their name below.",
+            "If your application is a referral from an employee of Mercari Group, please enter the employee's name. If your application is not a referral, please enter NA",
+            "Did you sign any non-competition or non-solicitation agreement with your current employer (or other company) that might impact or prevent you to work in any way for Intel?",
+        ] {
+            for control in [Control::Text, Control::LongText] {
+                let said = says(&ada(), &field(label, control, true), &[]);
+                assert!(!said.contains("Lovelace"), "{label}: {said}");
+            }
         }
     }
 
