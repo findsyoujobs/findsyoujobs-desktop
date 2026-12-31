@@ -593,33 +593,38 @@ async fn r5_40_a_job_board_stays_off_while_the_user_looks_in_another_country() -
 
 #[tokio::test]
 async fn r5_40_a_board_with_a_site_for_each_country_is_1_board_with_1_switch() -> Outcome {
-    let refuses = Arc::new(AtomicBool::new(true));
-    let refused = refuses.clone();
+    let scans = Arc::new(AtomicUsize::new(0));
+    let ended = scans.clone();
     let app = App::in_chrome(&["indeed DE", "indeed US"], move |request| {
-        match request.host.starts_with("de") {
-            true if refused.load(atomic::Ordering::SeqCst) => reply(403, &[], b"no"),
-            true => recorded(request, &[("/jobs", "indeed-de-none.html")]),
-            false => recorded(request, &[("/", "indeed-us.html")]),
+        let refuses = ["de", "www"].get(ended.load(atomic::Ordering::SeqCst));
+        match request.host.split('.').next() {
+            site if site == refuses.copied() => reply(403, &[], b"no"),
+            Some("de") => recorded(request, &[("/jobs", "indeed-de-none.html")]),
+            _ => recorded(request, &[("/", "indeed-us.html")]),
         }
     })
     .await?;
     let chicago = place(4_887_398, "Chicago", "city");
     let places = json!({ "places": [berlin()["places"][0], chicago["places"][0]] });
-    app.look_for("Software Engineer", places).await?;
+    app.look_for("Pilot", places.clone()).await?;
     let indeed = |is_enabled, in_list, last_read| {
         [
             json!({ "source": "indeed", "countries": ["DE", "US"], "is_enabled": is_enabled, "in_list": in_list, "last_read": last_read }),
         ]
     };
     assert_eq!(app.job_boards().await?, indeed(true, 0, Value::Null));
-    app.scan().await?;
-    let read = |failure| json!({ "at": RECORDED, "jobs": 1, "not_wanted": 0, "failure": failure });
-    let half = indeed(true, 1, read(json!("board_refused")));
-    assert_eq!(app.job_boards().await?, half);
-    refuses.store(false, atomic::Ordering::SeqCst);
+    let read = |jobs, not_wanted, failure| json!({ "at": RECORDED, "jobs": jobs, "not_wanted": not_wanted, "failure": failure });
+    for (jobs, site) in [(1, "de"), (0, "www")] {
+        app.scan().await?;
+        scans.fetch_add(1, atomic::Ordering::SeqCst);
+        let half = indeed(true, 0, read(jobs, jobs, json!("board_refused")));
+        assert_eq!(app.job_boards().await?, half, "{site} refuses");
+    }
+    app.look_for("Software Engineer", places).await?;
     app.scan().await?;
     assert_eq!(app.unread().await?, []);
-    assert_eq!(app.job_boards().await?, indeed(true, 1, read(Value::Null)));
+    let whole = indeed(true, 1, read(1, 0, Value::Null));
+    assert_eq!(app.job_boards().await?, whole);
     let jobs = app.whole("all").await?;
     let [job] = &jobs[..] else {
         return Err(format!("{jobs:#?}").into());
@@ -663,6 +668,10 @@ async fn r5_39_the_app_names_the_job_boards_of_each_wanted_country_that_it_cant_
     app.call("prefs.save", json!({ "places": [] })).await?;
     let australia = json!({ "country": "AU", "boards": ["linkedin", "seek"] });
     assert_eq!(missing().await?, json!([australia]), "where the user lives");
+    app.call("settings.update", json!({ "country": "BG" }))
+        .await?;
+    let bulgaria = json!({ "country": "BG", "boards": ["linkedin"] });
+    assert_eq!(missing().await?, json!([bulgaria]), "Indeed has no site");
     app.call("prefs.save", pune()).await?;
     let india = json!({ "country": "IN", "boards": ["linkedin"] });
     assert_eq!(missing().await?, json!([india]), "the places come first");
@@ -934,6 +943,28 @@ async fn a_scan_reads_each_job_of_indeed_beside_its_results() -> Outcome {
     let port = app.server.address.port();
     let link = format!("http://indeed.localhost:{port}/viewjob?jk=199898564eddf28a");
     assert_eq!(cisco["url"], link);
+    app.close().await
+}
+
+/// The results of Indeed have a name here that the row does not know, and its box for no result is not there.
+#[tokio::test]
+async fn a_page_of_indeed_that_shows_neither_a_result_nor_that_there_is_none_is_not_read() -> Outcome
+{
+    let app = App::in_chrome(&["indeed", "reed"], |request| {
+        if request.host.starts_with("reed") {
+            return recorded(request, &[("/jobs", "reed-none.html")]);
+        }
+        let results = recorded(request, INDEED);
+        with_words(results, "job_seen_beacon", "job-seen-beacon")
+    })
+    .await?;
+    let places = json!({ "places": [bengaluru()["places"][0], london()["places"][0]] });
+    app.look_for("Software Engineer", places).await?;
+    app.report_past("/jobs?q=", 2).await?;
+    let port = app.server.address.port();
+    let indeed = format!("http://indeed.localhost:{port}/jobs");
+    let late = [(indeed, "board_timed_out".to_owned())];
+    assert_eq!(app.unread().await?, late);
     app.close().await
 }
 
