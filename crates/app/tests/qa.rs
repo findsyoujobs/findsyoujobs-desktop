@@ -27,7 +27,7 @@ use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Once, mpsc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{env, io, process, thread};
 
 use real_window::{Helper, Screen, has_listed};
@@ -207,6 +207,19 @@ fn drive(port: u16, verb: &str, args: &Value) -> Result<Value, Box<dyn Error>> {
         return Err(format!("the driver's {verb} answered no text").into());
     };
     Ok(serde_json::from_str(&answer)?)
+}
+
+/// What the app's own core answers to an action that the driver starts.
+fn core(port: u16, name: &str, input: &Value) -> Result<Value, Box<dyn Error>> {
+    let call = json!({"id": format!("{name} {input}"), "name": name, "input": input});
+    let asked = Instant::now();
+    while asked.elapsed() < WAIT {
+        let answer = drive(port, "core", &call)?["core"].take();
+        if answer["pending"] != true {
+            return Ok(answer);
+        }
+    }
+    Err(format!("the core did not answer {name} in {WAIT:?}").into())
 }
 
 const CONTROLS: &str = r#"
@@ -480,6 +493,34 @@ fn cases() -> Vec<Case> {
     ]
 }
 
+type Told = (&'static str, &'static str, Value, fn(&Value) -> bool);
+
+fn told_by_the_core() -> [Told; 3] {
+    [
+        (
+            "r11_46_the_stop_before_submit_goes_on_in_the_running_app",
+            "settings.update",
+            json!({"stops_before_submit": true}),
+            |answer| answer["value"]["stops_before_submit"] == true,
+        ),
+        (
+            "r11_46_the_running_app_says_that_the_stop_is_on",
+            "settings.get",
+            json!({}),
+            |answer| answer["value"]["stops_before_submit"] == true,
+        ),
+        (
+            "a_setting_that_the_app_lacks_is_an_error",
+            "settings.update",
+            json!({"stops_before_the_end": true}),
+            |answer| {
+                let error = answer["error"].as_str();
+                error.is_some_and(|error| error.contains("stops_before_the_end"))
+            },
+        ),
+    ]
+}
+
 fn the_door_runs_the_driver_on_a_page() -> Outcome {
     let screen = Screen::start()?;
     let home = TempDir::new()?;
@@ -509,8 +550,19 @@ fn the_door_runs_the_driver_on_a_page() -> Outcome {
             println!("test {name} ... FAILED\n    {verb} {args} answered {answer:#}");
         }
     }
+    let told = told_by_the_core();
+    for (name, action, input, holds) in &told {
+        let answer = core(port, action, input)?;
+        if holds(&answer) {
+            println!("test {name} ... ok");
+        } else {
+            failed += 1;
+            println!("test {name} ... FAILED\n    {action} {input} answered {answer:#}");
+        }
+    }
     if failed > 0 {
-        return Err(format!("{failed} of {} driver cases failed", cases.len()).into());
+        let all = cases.len() + told.len();
+        return Err(format!("{failed} of {all} driver cases failed").into());
     }
     Ok(())
 }
