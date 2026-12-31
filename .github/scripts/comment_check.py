@@ -39,7 +39,7 @@ _KEEP = re.compile(
     r"(eslint-disable(-next-line|-line)?|noqa|type: ignore)\S*.* -- \S"
 )
 BAN_RULES = {"no-restricted-globals", "no-restricted-imports", "no-restricted-properties", "no-restricted-syntax"}
-BAN_FIX = "Fix the code the ban names (coding-agent/AGENTS.md, the rule table)"
+BAN_FIX = "Fix the code the ban names (coding-agent/agents/ci-and-merge.md, the rules table)"
 _DIRECTIVE = re.compile(r"^(?://|/\*)\s*(eslint-disable(?:-next-line|-line)?|eslint)(?=\s|\*/|$)(.*)")
 _REASON = re.compile(r"\s-{2,}\s")
 _CONFIGURED = re.compile(r"([\w@/-]+)\s*:")

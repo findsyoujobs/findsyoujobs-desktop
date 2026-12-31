@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt;
 
 use rusqlite::types::Type;
@@ -127,6 +128,14 @@ macro_rules! in_tab {
     };
 }
 
+/// Whether the job is in the tab "All" when no filter is set.
+macro_rules! in_list {
+    () => {
+        "trashed_at IS NULL AND closed_at IS NULL AND misses IS NULL
+            AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)"
+    };
+}
+
 /// `searched` holds the jobs that match the words, and says of each if it passes the filters, and if it does without the one of the
 /// unclear places. `tab` holds those of the tab that pass.
 /// `shown_at` is the place of a job that the user already sees, and a score takes none of those out of the filters.
@@ -227,10 +236,15 @@ const COUNTS: &str = concat!(
         (SELECT score_error FROM tab JOIN jobs ON jobs.rowid = tab.at WHERE is_given_up AND ",
     in_sight!(),
     " GROUP BY score_error ORDER BY count(*) DESC, score_error LIMIT 1),
-        (SELECT count(*) FROM jobs
-            WHERE trashed_at IS NULL AND closed_at IS NULL AND misses IS NULL
-                AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL))
+        (SELECT count(*) FROM jobs WHERE ",
+    in_list!(),
+    ")
     FROM searched"
+);
+const BY_SOURCE: &str = concat!(
+    "SELECT source, count(*) FROM jobs INDEXED BY ix_jobs_list WHERE ",
+    in_list!(),
+    " GROUP BY source"
 );
 const PAGE: &str = concat!(
     searched!(),
@@ -319,6 +333,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TRASH,
     RESTORE,
     COUNTS,
+    BY_SOURCE,
     PAGE,
     STILL_TO_SCORE,
     GET,
@@ -860,6 +875,13 @@ impl Filters {
             (":reversed", &query.reversed),
         ]
     }
+}
+
+/// How many jobs of each kind of job board are in the list, with no filter. A kind with none is not in it.
+pub fn by_source(db: &Connection) -> Result<HashMap<String, u32>, StoreError> {
+    let mut query = db.prepare_cached(BY_SOURCE)?;
+    let read = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(read.collect::<Result<_, _>>()?)
 }
 
 /// The counts of every tab, and 1 page of the query's own tab in its order, the older ones last.

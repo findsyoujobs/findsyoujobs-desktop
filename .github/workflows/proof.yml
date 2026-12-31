@@ -17,7 +17,7 @@ permissions:
 jobs:
   proof:
     name: Proof in the pull request
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
       - name: In the merge queue this passes, since each pull request's body passed it
         if: github.event_name == 'merge_group'
