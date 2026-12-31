@@ -1,6 +1,6 @@
 //! What a tool of Casey's changed, and how the user puts it back (R13.2).
 
-use findsyoujobs_sources::board::is_open_board;
+use findsyoujobs_sources::board::{Board, is_open_board};
 use findsyoujobs_store::chats::{self, CardState, Message};
 use findsyoujobs_store::{Connection, StoreError, sources};
 #[cfg(feature = "schema")]
@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 use super::reply::Call;
 use crate::dispatch::Turn;
 use crate::error::{CoreError, ErrorCode};
+use crate::sources::{Enabled, Follow, Unfollow};
 
 /// The card of a change.
 #[derive(Serialize, Deserialize)]
@@ -25,11 +26,55 @@ impl Change {
     /// What a step changed, and whether the user can still put it back.
     pub fn of(message: &Message) -> Result<Option<(Self, CardState)>, CoreError> {
         let read = |(card, state): &(Value, CardState)| Ok((Self::deserialize(card)?, *state));
-        let read = message.card.as_ref().map(read).transpose();
-        read.map_err(|error: serde_json::Error| {
-            let detail = format!("the stored change of a step is broken: {error}");
-            CoreError::new(ErrorCode::StoreFailed, detail)
-        })
+        message.card.as_ref().map(read).transpose().map_err(broken)
+    }
+
+    /// The steps that put a job board back, or none when the change is of something else.
+    pub(super) fn board_steps(&self) -> Result<Option<Vec<BoardStep>>, CoreError> {
+        let steps = self.undo.iter().map(|call| BoardStep::of(call).transpose());
+        steps.collect::<Option<Result<_, _>>>().transpose()
+    }
+}
+
+fn broken(error: serde_json::Error) -> CoreError {
+    let detail = format!("the stored change of a step is broken: {error}");
+    CoreError::new(ErrorCode::StoreFailed, detail)
+}
+
+/// 1 step of the undo of a change of a job board.
+pub(super) enum BoardStep {
+    Follow(Board),
+    Unfollow(Board),
+    Turn(Enabled),
+}
+
+impl BoardStep {
+    fn of(Call { tool, args }: &Call) -> Result<Option<Self>, CoreError> {
+        let args = Value::Object(args.clone());
+        Ok(Some(match tool.as_str() {
+            "sources.follow" => {
+                let Follow { company } = Follow::deserialize(args).map_err(broken)?;
+                Self::Follow(Board::find(&company)?)
+            }
+            "sources.unfollow" => {
+                let Unfollow { url } = Unfollow::deserialize(args).map_err(broken)?;
+                Self::Unfollow(Board::find(&url)?)
+            }
+            "sources.set_enabled" => Self::Turn(Enabled::deserialize(args).map_err(broken)?),
+            _ => return Ok(None),
+        }))
+    }
+
+    /// Takes the step in the transaction of `db`. It is no turn of the switch by hand, so the undo of an earlier change
+    /// still puts the switch where it was before that change.
+    pub(super) fn take(&self, db: &Connection, now: i64) -> Result<(), StoreError> {
+        match self {
+            Self::Follow(board) => sources::follow(db, &board.url, board.source.name, now),
+            Self::Unfollow(board) => sources::unfollow(db, &board.url),
+            Self::Turn(Enabled { source, is_enabled }) => {
+                sources::set_enabled(db, source, *is_enabled)
+            }
+        }
     }
 }
 
