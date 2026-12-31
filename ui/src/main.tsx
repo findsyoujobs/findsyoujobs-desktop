@@ -4,6 +4,7 @@ import { App } from "./App";
 import { startApplicant } from "./applicant/store";
 import { startApplications } from "./applications/tracker";
 import { startDiscover } from "./discover/store";
+import { startLive } from "./live/store";
 import { startChrome } from "./onboarding/chrome";
 import { startOnboarding } from "./onboarding/store";
 import { startResume } from "./resume/resume";
@@ -39,6 +40,7 @@ createRoot(root).render(
       discover={discover}
       applicant={applicant}
       applications={applications}
+      live={startLive()}
       resume={resume}
       models={models}
       wanted={wanted}

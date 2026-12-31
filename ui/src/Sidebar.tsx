@@ -6,7 +6,7 @@ import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
 export type Screen = "discover" | "applications" | "resume" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen; jobs: number; applications: number; spent: number | undefined; go: (screen: Screen) => void };
+type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; applications: number; spent: number | undefined; go: (screen: Screen) => void };
 
 export function Sidebar({ shell: { t, settings }, wide, open, jobs, applications, spent, go }: Props) {
   function item(screen: Screen, icon: IconName, size: string, iconSize: number, holds = 0, line?: string) {

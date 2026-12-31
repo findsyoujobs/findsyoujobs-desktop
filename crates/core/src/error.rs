@@ -72,6 +72,7 @@ pub enum ErrorCode {
     BrowserMissing,
     BrowserFailed,
     BrowserTimedOut,
+    PageClosed,
     FileNotWritten,
     TitlesUnparseable,
     NoTitle,

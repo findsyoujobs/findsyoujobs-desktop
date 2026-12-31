@@ -131,6 +131,9 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::Irreversible,
                 false
             ),
+            ("browser.hide", Cost::Free, Reversibility::Read, true),
+            ("browser.pages", Cost::Free, Reversibility::Read, true),
+            ("browser.show", Cost::Free, Reversibility::Read, true),
             ("browser.status", Cost::Free, Reversibility::Read, true),
             ("countries.list", Cost::Free, Reversibility::Read, true),
             (
@@ -525,6 +528,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
+            "browser.show" => json!({ "page": 1, "width": 756, "height": 469 }),
             "documents.export_pdf" => json!({ "id": "no-document" }),
             "documents.generate" => json!({ "application_id": "application-1" }),
             "documents.get" => json!({ "id": "application-1" }),
@@ -572,6 +576,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         if action.name == "operations.retry" {
             let no_kind_ships_yet = answer.map_err(|error| error.code());
             assert_eq!(no_kind_ships_yet, Err(ErrorCode::UnknownKind));
+            continue;
+        }
+        if action.name == "browser.show" {
+            let no_run_is_on = answer.map_err(|error| error.code());
+            assert_eq!(no_run_is_on, Err(ErrorCode::PageClosed));
             continue;
         }
         if action.name == "documents.export_pdf" {

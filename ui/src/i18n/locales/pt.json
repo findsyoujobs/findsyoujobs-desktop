@@ -806,6 +806,7 @@
     "browser_missing": "O Google Chrome não está neste computador. O app precisa dele para criar um PDF.",
     "browser_failed": "O Google Chrome não conseguiu criar o PDF.",
     "browser_timed_out": "O Google Chrome demorou demais para criar o PDF.",
+    "page_closed": "O app terminou com esta página e a fechou.",
     "file_not_written": "O app não conseguiu gravar o arquivo na sua pasta Downloads.",
     "paused": "O provedor de IA continuou falhando, então o app pausou as chamadas.",
     "unknown_question": "O app não tem mais esta pergunta.",
@@ -1096,6 +1097,11 @@
       "send": "Enviar para {{company}}"
     },
     "calls": "O app pode chamar o seu modelo de IA para algumas respostas."
+  },
+  "live": {
+    "open": "Abrir a visão ao vivo",
+    "page": "A página em que o app trabalha",
+    "failed": "A página não apareceu"
   },
   "mailbox": {
     "line": "O único endereço que toda a sua busca de emprego usa.",
