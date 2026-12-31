@@ -431,62 +431,6 @@ fn r11_4_a_field_under_a_heading_gets_only_what_that_heading_is_about() {
 }
 
 #[test]
-fn r11_30_a_date_that_is_a_fact_of_the_candidate_never_gets_the_day_of_the_submit() {
-    let me = known_well();
-    let mut unsaid = known_well();
-    unsaid.facts.notice = None;
-    let start = ["writes 24 January 2027", "asks the candidate"];
-    let private = ["asks the candidate"; 2];
-    let unknown = ["asks a model"; 2];
-    for (section, within, expected) in [
-        ("", "Available start date:", start),
-        ("", "Earliest Possible Start Date", start),
-        (
-            "Available Positions & Job Descriptions",
-            "Available Start Date",
-            start,
-        ),
-        (
-            "Eligibility and Availability",
-            "Available start date",
-            start,
-        ),
-        (
-            "General Information",
-            "On what date are you available to begin work?",
-            start,
-        ),
-        ("Applicant Information", "Date of Birth", private),
-        ("Driver Information", "Date of Birth", private),
-        ("Driver's License Request Form", "Date of Birth", private),
-        ("Driver Information", "License Expiration", unknown),
-        (
-            "Driver's License Request Form",
-            "Date of Expiration",
-            unknown,
-        ),
-        ("Military Service", "From:", unknown),
-        ("Military Service", "To:", unknown),
-        ("Experience 1", "Date started", unknown),
-        ("Experience 1", "Date ended", unknown),
-    ] {
-        let asked = Field {
-            section: section.to_owned(),
-            within: within.to_owned(),
-            ..field("Date", Control::Text, true)
-        };
-        let said = [&me, &unsaid].map(|me| says(me, &asked, &[]));
-        assert_eq!(said, expected, "{section} {within}");
-        let optional = Field {
-            required: false,
-            ..asked
-        };
-        let empty = expected[1].replace("asks the candidate", "leaves it");
-        assert_eq!(says(&unsaid, &optional, &[]), empty, "{section} {within}");
-    }
-}
-
-#[test]
 fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
     let mut me = known_well();
     me.about.jobs = vec!["Engineer, Brightwater, 2021 - Present".to_owned()];

@@ -1357,7 +1357,7 @@ impl Me {
     /// The key and the words that the app keeps a question under. A question about a place has 1 answer for
     /// each place that a posting names, by the posting's own words when the app can't tell the place. A question
     /// about the right to work that names no country has 1 for each country, and 1 for each employer whose
-    /// posting names no country. A field named only "Date" has 1 for each employer.
+    /// posting names no country.
     fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
         let asks_where = asks_home(&said) || said.is_any(&COUNTRY) || said.is_any(&REGION);
@@ -2087,15 +2087,18 @@ fn counted(count: u32, name: &str) -> String {
     }
 }
 
-/// Whether `field` asks for a date and no more, in the same section and group as `before`, which is a line
-/// to sign. A group named "Date" is the date itself, so then the section alone counts.
-pub(super) fn is_date_of(field: &Field, key: &FieldKey, before: &Field) -> bool {
+pub(super) fn dates_the_line_before(field: &Field, key: &FieldKey, before: &Field) -> bool {
     let is_date = |words: &str| Said::new(words).is_any(&["date"]);
     let is_group = is_date(&field.within);
-    let is_bare = is_date(&field.label) || is_group && is_part_of_date(field);
-    let is_near = field.section == key.section && (is_group || field.within == key.within);
-    let line = || ToSign::of(key, before, &Said::new(&before.label));
-    is_bare && is_near && matches!(line(), Some(ToSign::Name { .. }))
+    let is_bare = match is_group {
+        true => is_part_of_date(field),
+        false => field.within.is_empty() && is_date(&field.label),
+    };
+    let line = ToSign::of(key, before, &Said::new(&before.label));
+    let is_line = before.within.is_empty() && matches!(line, Some(ToSign::Name { .. }));
+    let is_next_part =
+        before.dates_signature && before.within == field.within && !is_date(&field.label);
+    is_bare && field.section == before.section && (is_line || is_next_part)
 }
 
 fn is_part_of_date(field: &Field) -> bool {
@@ -2283,6 +2286,7 @@ mod tests {
     use std::collections::HashMap;
 
     use crate::applicant::WorkRight;
+    use crate::apply::form::keyed;
     use crate::places::loaded;
 
     /// A candidate who said `right` of Germany, for a job in the country `job`.
@@ -2340,6 +2344,15 @@ mod tests {
             twins: 0,
             dates_signature: false,
         }
+    }
+
+    pub fn read_in_order(fields: Vec<Field>) -> Vec<(FieldKey, Field)> {
+        let mut read: Vec<(FieldKey, Field)> = Vec::new();
+        for mut field in fields {
+            let key = keyed(&mut field, read.iter().map(|(key, one)| (key, one)));
+            read.push((key, field));
+        }
+        read
     }
 
     pub fn key_of(field: &Field) -> FieldKey {
@@ -3273,16 +3286,22 @@ mod tests {
     #[test]
     fn each_part_of_a_date_beside_a_signature_gets_its_number() {
         let section = "VOLUNTARY SELF-IDENTIFICATION OF DISABILITY";
-        let line = placed(section, "", "Name");
-        for (label, number) in [
-            ("Month", "12"),
-            ("Day", "25"),
-            ("Year", "2026"),
-            ("Date", "25 December 2026"),
-        ] {
-            let part = after(&line, placed(section, "Date", label));
-            assert_eq!(says(&ada(), &part, &[]), format!("writes {number}"));
-        }
+        let line = || placed(section, "", "Name");
+        let part = |label: &str| placed(section, "Date", label);
+        let read = read_in_order(vec![line(), part("Month"), part("Day"), part("Year")]);
+        let given = read.iter().map(|(_, field)| says(&ada(), field, &[]));
+        let signed = ["Ada Lovelace", "12", "25", "2026"].map(|text| format!("writes {text}"));
+        assert_eq!(given.collect::<Vec<_>>(), signed);
+        let read = read_in_order(vec![line(), part("Date"), part("Date")]);
+        let given = read.iter().map(|(_, field)| says(&ada(), field, &[]));
+        let signed = [
+            "writes Ada Lovelace",
+            "writes 25 December 2026",
+            "asks a model",
+        ];
+        assert_eq!(given.collect::<Vec<_>>(), signed);
+        let page = vec![line(), placed(section, "", "Date"), part("Month")];
+        assert_eq!(says_to_the_last(page), "asks a model");
     }
 
     #[test]
@@ -3304,13 +3323,6 @@ mod tests {
         }
     }
 
-    fn after(line: &Field, date: Field) -> Field {
-        Field {
-            dates_signature: is_date_of(&date, &key_of(line), line),
-            ..date
-        }
-    }
-
     fn placed(section: &str, within: &str, label: &str) -> Field {
         Field {
             section: section.to_owned(),
@@ -3319,21 +3331,36 @@ mod tests {
         }
     }
 
-    #[test]
-    fn r11_30_a_field_named_only_date_gets_the_day_of_the_submit_only_after_a_line_to_sign() {
-        let name = |section: &str| Field {
+    fn says_to_the_last(page: Vec<Field>) -> String {
+        let read = read_in_order(page);
+        read.last()
+            .map_or_else(String::new, |(_, field)| says(&ada(), field, &[]))
+    }
+
+    fn signature(section: &str, within: &str) -> Field {
+        Field {
             signs: true,
-            ..placed(section, "", "Name")
-        };
-        let disability = "How do you know if you have a disability?";
-        for section in [disability, "Apply for this position", ""] {
-            let date = after(&name(section), placed(section, "", "Date"));
-            assert_eq!(
-                says(&ada(), &date, &[]),
-                "writes 25 December 2026",
-                "{section}"
-            );
+            ..placed(section, within, "Name")
         }
+    }
+
+    #[test]
+    fn r11_30_a_field_named_only_date_gets_the_day_of_the_submit_right_after_a_line_to_sign() {
+        let day = "writes 25 December 2026";
+        for section in [
+            "How do you know if you have a disability?",
+            "Apply for this position",
+            "",
+        ] {
+            let page = vec![signature(section, ""), placed(section, "", "Date")];
+            assert_eq!(says_to_the_last(page), day, "{section}");
+        }
+        let named = placed("CDL Driver Application", "Today's Date", "Date");
+        assert_eq!(says_to_the_last(vec![named]), day);
+    }
+
+    #[test]
+    fn r11_30_a_field_named_only_date_with_no_line_to_sign_right_before_it_gets_no_day() {
         let consent = Field {
             control: Control::Checkbox,
             ..placed(
@@ -3342,39 +3369,72 @@ mod tests {
                 "I agree to the terms and conditions",
             )
         };
+        let general = "General Information";
         let equal = "EQUAL EMPLOYMENT OPPORTUNITY QUESTIONAIRE";
         let jobs = "Positions available:";
-        for (before, within) in [
-            (placed("General Information", "", "Name (print)"), "Date"),
-            (placed(equal, "", "Tilte of Position Applied for"), "Date"),
-            (placed(jobs, "", "Full Name"), ""),
-            (consent, ""),
+        for (before, section, within) in [
+            (vec![placed(general, "", "Name (print)")], general, "Date"),
+            (
+                vec![placed(equal, "", "Tilte of Position Applied for")],
+                equal,
+                "Date",
+            ),
+            (vec![placed(jobs, "", "Full Name")], jobs, ""),
+            (vec![consent], "Employee Information", ""),
+            (vec![signature(general, "")], jobs, ""),
+            (vec![signature(general, "")], jobs, "Date"),
+            (vec![signature(general, "")], general, "From:"),
+            (vec![signature(general, "Applicant")], general, ""),
+            (vec![signature("Education", "")], "Education", "Date"),
+            (
+                vec![signature(general, ""), placed(general, "", "Name (print)")],
+                general,
+                "",
+            ),
+            (
+                vec![signature(general, ""), placed(general, "", "Name (print)")],
+                general,
+                "Date",
+            ),
+            (
+                vec![signature(general, ""), placed(general, "From:", "Date")],
+                general,
+                "Date",
+            ),
         ] {
-            let date = after(&before, placed(&before.section, within, "Date"));
-            let says = says(&ada(), &date, &[]);
-            assert_eq!(says, "asks a model", "{}", before.label);
+            let last = before.last().map(|one| one.label.clone());
+            let page = before.into_iter().chain([placed(section, within, "Date")]);
+            let says = says_to_the_last(page.collect());
+            assert_eq!(says, "asks a model", "{last:?} {section} {within}");
         }
-        let named = placed("CDL Driver Application", "Today's Date", "Date");
-        assert_eq!(says(&ada(), &named, &[]), "writes 25 December 2026");
-        let far = after(&name(disability), placed(jobs, "", "Date"));
-        assert_eq!(says(&ada(), &far, &[]), "asks a model");
-        let service = "Military Service";
-        let other = after(&name(service), placed(service, "From:", "Date"));
-        assert_eq!(says(&ada(), &other, &[]), "asks a model");
     }
 
     #[test]
-    fn r11_30_a_date_in_a_group_of_a_signature_which_no_recording_shows_never_gets_the_name() {
-        let line = Field {
-            signs: true,
-            ..placed("", "Signature", "Name")
-        };
-        let signed = after(&line, placed("", "Signature", "Date"));
-        assert_eq!(says(&ada(), &signed, &[]), "writes 25 December 2026");
-        for part in ["Date", "Month", "Day", "Year"] {
-            let alone = placed("", "Signature", part);
-            assert_eq!(says(&ada(), &alone, &[]), "asks a model", "{part}");
+    fn r11_30_a_group_that_asks_for_another_fact_dates_no_signature_in_it() {
+        let driver = "Driver Information";
+        for (group, answer) in [
+            ("Today's Date of Birth", "asks the candidate"),
+            ("Date of Birth", "asks the candidate"),
+            ("License Expiration", "asks a model"),
+        ] {
+            let page = vec![signature(driver, group), placed(driver, group, "Date")];
+            assert_eq!(says_to_the_last(page), answer, "{group}");
         }
+        for part in ["Date", "Month", "Day", "Year"] {
+            let page = vec![signature("", "Signature"), placed("", "Signature", part)];
+            assert_eq!(says_to_the_last(page), "asks a model", "{part}");
+        }
+    }
+
+    #[test]
+    fn a_field_knows_how_many_before_it_on_the_page_ask_the_same() {
+        let date = |within: &str| placed("Employment Experience", within, "Date");
+        let read = read_in_order(["From", "To", "From", "To"].map(date).to_vec());
+        let counted = read.iter().map(|(key, field)| (key.nth, field.twins));
+        assert_eq!(
+            counted.collect::<Vec<_>>(),
+            [(0, 0), (0, 1), (1, 2), (1, 3)]
+        );
     }
 
     #[test]

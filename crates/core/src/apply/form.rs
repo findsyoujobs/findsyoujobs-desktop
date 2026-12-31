@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
-use super::rules::{is_date_of, shown};
+use super::rules::{dates_the_line_before, shown};
 use super::words::{Said, Want};
 use crate::browser::{
     BrowserError, Key, MousePath, Node, Page, PageError, Pressed, Tab, TypingPlan,
@@ -104,9 +104,30 @@ pub(super) struct Field {
     /// How many fields before it on the page ask the same words.
     #[serde(default)]
     pub twins: u32,
-    /// It asks for a date and no more, and a line to sign is before it in the same section and group.
     #[serde(default)]
     pub dates_signature: bool,
+}
+
+pub(super) fn keyed<'a>(
+    field: &mut Field,
+    before: impl Iterator<Item = (&'a FieldKey, &'a Field)> + Clone,
+) -> FieldKey {
+    let said = Said::new(&field.label);
+    let asks = |(_, one): &(&FieldKey, &Field)| Said::new(&one.label) == said;
+    field.twins = before.clone().filter(asks).map(|_| 1).sum();
+    let mut key = FieldKey {
+        section: field.section.clone(),
+        within: field.within.clone(),
+        label: field.label.clone(),
+        nth: 0,
+    };
+    let is_twin = |(one, _): &(&FieldKey, &Field)| {
+        (&one.section, &one.within, &one.label) == (&key.section, &key.within, &key.label)
+    };
+    key.nth = before.clone().filter(is_twin).count();
+    let last = before.last();
+    field.dates_signature = last.is_some_and(|(key, one)| dates_the_line_before(field, key, one));
+    key
 }
 
 impl Field {
@@ -439,23 +460,8 @@ impl Sheet {
         for (first, set, choices) in sets {
             let mut choices = choices.into_iter();
             for mut field in questions(set) {
-                let said = Said::new(&field.label);
-                let asks = |spot: &&Spot| Said::new(&spot.field.label) == said;
-                field.twins = spots.iter().filter(asks).map(|_| 1).sum();
-                let mut before = spots.iter();
-                field.dates_signature =
-                    before.any(|spot| is_date_of(&field, &spot.key, &spot.field));
-                let mut key = FieldKey {
-                    section: field.section.clone(),
-                    within: field.within.clone(),
-                    label: field.label.clone(),
-                    nth: 0,
-                };
-                let is_twin = |spot: &&Spot| {
-                    (&spot.key.section, &spot.key.within, &spot.key.label)
-                        == (&key.section, &key.within, &key.label)
-                };
-                key.nth = spots.iter().filter(is_twin).count();
+                let before = spots.iter().map(|spot| (&spot.key, &spot.field));
+                let key = keyed(&mut field, before);
                 let choices: Vec<Node> = choices.by_ref().take(field.choices.len()).collect();
                 spots.push(Spot {
                     node: choices.first().unwrap_or(&first).clone(),

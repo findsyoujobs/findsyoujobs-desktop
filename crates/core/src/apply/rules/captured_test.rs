@@ -5,7 +5,8 @@ use std::error::Error;
 
 use serde::Deserialize;
 
-use super::tests::{me, says};
+use super::facts_test::known_well;
+use super::tests::{me, read_in_order, says};
 use super::*;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -251,6 +252,120 @@ fn a_question_on_a_level_of_skill_or_on_years_of_experience_is_a_threshold() -> 
         let (_, read) = asked(&forms, source, starts)?;
         let label = Said::new(&read.field.label);
         assert_eq!(is_threshold(&label), is_one, "{source}: {starts}");
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct Reading {
+    source: String,
+    fields: Vec<Field>,
+}
+
+#[test]
+fn r11_30_on_7_recorded_forms_each_date_gets_what_its_group_asks_for() -> Outcome {
+    let readings = include_str!("../../../../../fixtures/apply/jotform-readings.json");
+    let readings: Vec<Reading> = serde_json::from_str(readings)?;
+    let mut forms = Vec::new();
+    for Reading { source, fields } in readings {
+        let id = source.rsplit('/').next().unwrap_or_default().to_owned();
+        let read = read_in_order(fields).into_iter();
+        let texts =
+            read.filter(|(_, one)| matches!(one.control, Control::Text | Control::LongText));
+        forms.extend(texts.map(|(_, field)| (id.clone(), field)));
+    }
+    let me = known_well();
+    let unsaid_on = |day| {
+        let mut me = known_well();
+        me.facts.notice = None;
+        me.today = [2026, 12, day];
+        me
+    };
+    let [unsaid, tomorrow] = [25, 26].map(unsaid_on);
+    let dated = forms
+        .iter()
+        .filter(|(_, field)| says(&unsaid, field, &[]) != says(&tomorrow, field, &[]));
+    let dated: Vec<_> = dated
+        .map(|(id, one)| [id, &one.section, &one.within, &one.label].map(String::as_str))
+        .collect();
+    let named = [
+        "261665564731059",
+        "CDL Driver Application",
+        "Today's Date",
+        "Date",
+    ];
+    assert_eq!(dated, [named]);
+
+    let start = ["writes 24 January 2027", "asks the candidate"];
+    let in_us = ["writes 01/24/2027", "asks the candidate"];
+    let private = ["asks the candidate"; 2];
+    let unknown = ["asks a model"; 2];
+    for (id, section, within, expected) in [
+        ("240984503967165", "", "Available start date:", start),
+        ("240984503967165", "Experience 1", "Date started", unknown),
+        ("240984503967165", "Experience 1", "Date ended", unknown),
+        ("252054690935158", "", "Earliest Possible Start Date", start),
+        (
+            "262155971495063",
+            "Applicant Information",
+            "Date of Birth",
+            private,
+        ),
+        (
+            "262155971495063",
+            "Eligibility and Availability",
+            "Available start date",
+            start,
+        ),
+        (
+            "230987663193064",
+            "Available Positions & Job Descriptions",
+            "Available Start Date",
+            in_us,
+        ),
+        (
+            "261665564731059",
+            "Driver Information",
+            "Date of Birth",
+            private,
+        ),
+        (
+            "261665564731059",
+            "Driver Information",
+            "License Expiration",
+            unknown,
+        ),
+        (
+            "91694358314161",
+            "Driver's License Request Form",
+            "Date of Birth",
+            private,
+        ),
+        (
+            "91694358314161",
+            "Driver's License Request Form",
+            "Date of Expiration",
+            unknown,
+        ),
+        (
+            "242356519912056",
+            "General Information",
+            "On what date are you available to begin work?",
+            start,
+        ),
+        ("242356519912056", "Military Service", "From:", unknown),
+        ("242356519912056", "Military Service", "To:", unknown),
+    ] {
+        let mut fields = forms.iter().filter(|(of, one)| {
+            [of, &one.section, &one.within, &one.label] == [id, section, within, "Date"]
+        });
+        let (_, field) = fields.next().ok_or(within)?;
+        let must = Field {
+            required: true,
+            ..field.clone()
+        };
+        let given = [&me, &unsaid].map(|me| says(me, &must, &[]));
+        assert_eq!(given, expected, "{id} {section} {within}");
     }
     Ok(())
 }
