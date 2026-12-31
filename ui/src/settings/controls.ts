@@ -11,6 +11,8 @@ export const stepStrong = `${blue} text-13`;
 /** The same buttons on My resume. */
 export const pageQuiet = `${white} text-13.5`;
 export const pageStrong = `${blue} text-13.5`;
+/** A button on the card of a resume file. */
+export const cardQuiet = "min-h-[30px] shrink-0 rounded-lg bg-fill px-2.5 text-13 font-semibold text-ink2 disabled:opacity-50";
 
 export const field = "h-[34px] w-full rounded-[9px] bg-fill px-3 text-13 font-semibold placeholder:font-normal placeholder:text-ink3";
 

@@ -527,6 +527,8 @@ test("a file that takes the place of the first is the only one saved", async () 
   await screen.findByLabelText("Choose a file");
   await pick(user, "Choose a file", "# First", "first.md");
   await screen.findByRole("article", { name: "first.md" });
+  const { classList } = screen.getByText("Replace file");
+  expect(["bg-fill", "text-13", "font-semibold", "text-ink2"].filter((style) => !classList.contains(style)), "the type of the OnbResume board").toEqual([]);
   await pick(user, "Replace file", "# Second", "second.md");
   await screen.findByRole("article", { name: "second.md" });
   await press(user, "Continue");

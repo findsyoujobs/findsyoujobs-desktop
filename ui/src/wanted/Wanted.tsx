@@ -157,7 +157,7 @@ function Workplaces({ shell: { t }, look, prefs, save }: FormProps) {
               disabled={locked}
               title={locked ? t("wanted.keep_one") : undefined}
               onClick={() => save({ workplaces: turned(workplaces, prefs.workplaces, workplace) })}
-              className={`${pill} ${look.chip} flex items-center gap-1.5 ${chosen(on)}`}
+              className={`${pill} ${look.chip} flex items-center gap-1.5 ${chosen(on, look.chosen)}`}
             >
               <Icon name={on ? "check" : "plus"} size={13} />
               {t(`discover.workplace.${workplace}`)}
@@ -209,7 +209,7 @@ function More({ shell: { t, settings }, look, prefs, save }: FormProps) {
                 type="button"
                 aria-pressed={prefs.freshness_days === days}
                 onClick={() => save({ freshness_days: days })}
-                className={`${pill} ${look.chip} ${chosen(prefs.freshness_days === days)}`}
+                className={`${pill} ${look.chip} ${chosen(prefs.freshness_days === days, look.chosen)}`}
               >
                 {days === null ? t("discover.any") : daysWords(settings.language, days)}
               </button>

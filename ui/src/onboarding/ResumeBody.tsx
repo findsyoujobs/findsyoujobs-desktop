@@ -5,7 +5,7 @@ import type { Translate } from "../i18n/i18n";
 import { Check } from "../resume/Check";
 import { Blocks, FileButton, FileCard, Page, Reading, savedWords, sizeWords, Text, Upload } from "../resume/MyResume";
 import type { Editing, Read, ResumeState, ResumeStore } from "../resume/resume";
-import { pageQuiet, stepQuiet } from "../settings/controls";
+import { cardQuiet, pageQuiet, stepQuiet } from "../settings/controls";
 import { readCost } from "../settings/cost";
 import { type ModelsState, readerOf } from "../settings/models";
 import type { Ready } from "../shell";
@@ -47,11 +47,11 @@ function ReadFile({ shell: { t, settings }, store, read, resume }: Props & { rea
     <>
       <FileCard isRead name={file.name} line={sizeWords(settings.language, file)}>
         {!saving && resume !== null && (
-          <button type="button" onClick={store.drop} className={stepQuiet}>
+          <button type="button" onClick={store.drop} className={cardQuiet}>
             {t("resume.keep")}
           </button>
         )}
-        {!saving && <FileButton words={t("resume.replace")} pick={store.pick} />}
+        {!saving && <FileButton look={cardQuiet} words={t("resume.replace")} pick={store.pick} />}
       </FileCard>
       <Check t={t} markdown={imported.markdown} warnings={imported.warnings} />
       <Page name={file.name} markdown={imported.markdown} />
@@ -65,10 +65,10 @@ function KeptFile({ shell, store, resume }: Props & { resume: Resume }) {
   return (
     <>
       <FileCard isRead name={resume.source_filename ?? name} line={savedWords(shell, resume)}>
-        <button type="button" onClick={() => store.edit(resume)} className={stepQuiet}>
+        <button type="button" onClick={() => store.edit(resume)} className={cardQuiet}>
           {t("resume.edit")}
         </button>
-        <FileButton words={t("resume.replace")} pick={store.pick} />
+        <FileButton look={cardQuiet} words={t("resume.replace")} pick={store.pick} />
       </FileCard>
       <Check t={t} markdown={resume.markdown} warnings={resume.warnings} />
       <Page name={name} markdown={resume.markdown} />

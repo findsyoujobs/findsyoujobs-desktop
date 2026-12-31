@@ -173,6 +173,7 @@ test.each([
   ["body text", "ink", ["bg", "panel", "navSel", "segOn", "fill"]],
   ["an item that is not chosen", "ink2", ["bg", "panel", "fill"]],
   ["a chosen item", "accText", ["navSel", "bg"]],
+  ["a chosen chip of Job search in Settings", "ink", ["panel/accSoft"]],
   ["a chosen section", "accText", ["panel/accSoft"]],
   ["a second line", "ink3", ["bg", "panel"]],
   ["a group label in the Settings nav", "mute", ["panel"]],

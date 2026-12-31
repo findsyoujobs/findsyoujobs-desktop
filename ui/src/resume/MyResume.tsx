@@ -2,7 +2,7 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import type { Language, Resume } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
-import { pageQuiet, pageStrong, quiet, stepQuiet } from "../settings/controls";
+import { cardQuiet, pageQuiet, pageStrong, quiet, stepQuiet } from "../settings/controls";
 import { readCost } from "../settings/cost";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
@@ -19,12 +19,10 @@ export function fileKinds(language: Language): string {
   return new Intl.ListFormat(language, { type: "disjunction" }).format(formats);
 }
 
-export function FileButton({ words, primary, pick }: { words: string; primary?: boolean; pick: (file: File) => void }) {
+export function FileButton({ words, look, pick }: { words: string; look: string; pick: (file: File) => void }) {
   return (
     <label
-      className={`relative inline-flex shrink-0 items-center overflow-hidden outline-offset-2 outline-acc has-focus-visible:outline-2 ${
-        primary ? "min-h-10 rounded-[10px] bg-acc px-5 text-14 font-bold text-white" : stepQuiet
-      }`}
+      className={`relative inline-flex shrink-0 items-center overflow-hidden outline-offset-2 outline-acc has-focus-visible:outline-2 ${look}`}
     >
       {words}
       <input
@@ -51,7 +49,7 @@ export function Upload({ shell: { t, settings }, store, short = false, children 
         </span>
         <h2 className="text-16 font-bold">{t("resume.upload")}</h2>
         <p className="text-12.5 text-ink3">{t("resume.limits", { formats: fileKinds(settings.language), size })}</p>
-        <FileButton primary words={t("resume.choose")} pick={store.pick} />
+        <FileButton look="min-h-10 rounded-[10px] bg-acc px-5 text-14 font-bold text-white" words={t("resume.choose")} pick={store.pick} />
       </div>
       {children}
       <p className="flex items-center justify-center gap-2 text-12.5 text-ink3">
@@ -85,7 +83,7 @@ export function FileCard({ name, line, isRead = false, children }: { name: strin
 export function Reading({ shell: { t, settings }, store, file }: Props & { file: File }) {
   return (
     <FileCard name={file.name} line={`${sizeWords(settings.language, file)} · ${t("resume.reading")}`}>
-      <button type="button" onClick={store.drop} className={stepQuiet}>
+      <button type="button" onClick={store.drop} className={cardQuiet}>
         {t("resume.cancel")}
       </button>
     </FileCard>
@@ -255,7 +253,7 @@ function takesAFile({ kept, work }: ResumeState): boolean {
 /** The button that picks another file, while the app can take one. */
 function ImportFile({ shell, store }: Props) {
   const state = useSyncExternalStore(store.subscribe, store.read);
-  return takesAFile(state) && <FileButton words={shell.t("resume.import")} pick={store.pick} />;
+  return takesAFile(state) && <FileButton look={stepQuiet} words={shell.t("resume.import")} pick={store.pick} />;
 }
 
 export function MyResume(props: Props) {

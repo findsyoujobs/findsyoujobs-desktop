@@ -129,6 +129,8 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 | Sidebar: a screen, Usage and Settings, the selected one | 14 px, 13.5 px | 500, 600, 700 | none | `ink2`, `ink2`, `accText` |
 | Primary button: onboarding, a screen, a Settings row | 14 px, 13.5 px, 12.5 px | 700 | none | White |
 | Secondary button: a screen, onboarding, a Settings row | 13 px, 13 px, 12.5 px | 600 | none | `ink` |
+| A button on the card of a resume file | 13 px | 600 | none | `ink2` |
+| A chosen chip of Job search: onboarding, Settings | 13 px, 12.5 px | 600 | none | `accText`, `ink` |
 | Text in a field: a screen, a Settings pane | 13.5 px, 13 px | 400, 600 | none | `ink` |
 | Counts, times, chips and badges | 11 to 12.5 px | 500 to 800 | none | The tone of what they count |
 | On the page of a resume: the name, uppercase | 23 px, normal | 800 | name | `ink` |
@@ -144,7 +146,7 @@ The canvas draws many second lines in `mute`. In light, `mute` on `bg`, `fill`, 
 ### 3.3 Shape and motion
 
 - **Radius.** 7 to 8 px for badges and small buttons, 9 to 10 px for nav items, inputs and buttons, 11 to 12 px for rows and status strips, 13 to 14 px for cards, 16 px for the onboarding card and the Fit card, 18 px for modals, 22 px for the Casey panel, and 999 px for chips, pills and switches.
-- **Buttons.** A primary button is `acc` with white text, a secondary button `fill` with `ink` text, and a danger button `badSoft` with `bad` text. Heights run from 30 to 42 px: 38 px in a screen header, 34 px in the live view's header, 31 px inside a step log box.
+- **Buttons.** A primary button is `acc` with white text, and a danger button `badSoft` with `bad` text. A secondary button has `ink` text, on `fill` or on `panel` with the `flat` ring. In onboarding, a button on a row and on the card of a resume file is `fill` with `ink2` text. Heights run from 30 to 42 px: 38 px in a screen header, 34 px in the live view's header, 31 px inside a step log box.
 - **Switches.** On is `good`, and `acc` in onboarding. Off is `segTodo`, and the knob is white.
 
 | Switch | Track | Knob |
