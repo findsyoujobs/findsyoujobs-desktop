@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::Workplace;
-use crate::places::{self, Index, PlaceMatch, WantedPlace};
+use crate::places::{self, Index, Located, PlaceMatch, WantedPlace};
 use crate::prefs;
 use crate::settings::{known, stored};
 
@@ -97,14 +97,33 @@ impl Search {
         &self.preferences.titles
     }
 
-    /// Where to search on a job board: each wanted place in a country that the board serves, by the board's own name,
-    /// and an empty text for a whole country. If the app can locate no wanted place, as "Remote", it searches the boards
-    /// of the user's country.
-    pub fn places_on(&self, board: &JobBoard) -> Vec<String> {
+    /// The wanted places that the app can locate, which leaves out one such as "Remote".
+    fn located(&self) -> Vec<Located> {
         let wanted = self.places.iter();
-        let located: Vec<_> = wanted
+        wanted
             .filter_map(|place| self.index.locate(&place.label))
-            .collect();
+            .collect()
+    }
+
+    /// The code of each country with a wanted place, or of the user's own if the app can locate no wanted place.
+    pub fn countries(&self) -> Vec<&str> {
+        let mut codes: Vec<&str> = Vec::new();
+        for place in self.located() {
+            if !codes.contains(&place.country.code) {
+                codes.push(place.country.code);
+            }
+        }
+        if codes.is_empty() {
+            codes.extend(self.country.as_deref());
+        }
+        codes
+    }
+
+    /// Where to search on a job board: each wanted place in a country that the board serves, by the board's own name,
+    /// and an empty text for a whole country. If the app can locate no wanted place, it searches the boards of the
+    /// user's country.
+    pub fn places_on(&self, board: &JobBoard) -> Vec<String> {
+        let located = self.located();
         if located.is_empty() {
             let is_home = self.country.iter().any(|country| board.serves(country));
             return is_home.then(String::new).into_iter().collect();

@@ -84,6 +84,7 @@
     "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
     "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
     "unread_title": "Nicht ganz gelesene Quellen",
+    "missing": "Jobbörsen, die die App noch nicht lesen kann ({{country}}): {{boards}}",
     "search_old": "Deine Jobsuche hat sich nach dieser Suche geändert. Die nächste Suche findet die Jobs, die dazu passen.",
     "no_title": "Keine Anzeige hat den Titel „{{title}}“.",
     "title_elsewhere": "Kein Job für „{{title}}“ passt zum Rest deiner Jobsuche. Anzeigen mit diesem Titel: {{number}}.",

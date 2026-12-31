@@ -86,6 +86,7 @@
     "kept": "Le offerte qui sotto vengono dalla ricerca del {{when}}.",
     "unread": "Fonti non lette per intero: {{number}}. La prossima ricerca le legge di nuovo.",
     "unread_title": "Fonti non lette per intero",
+    "missing": "Bacheche di lavoro che l'app non può ancora leggere ({{country}}): {{boards}}",
     "search_old": "Hai cambiato ciò che cerchi dopo questa ricerca. La prossima trova le offerte che corrispondono.",
     "no_title": "Nessun annuncio ha il ruolo “{{title}}”.",
     "title_elsewhere": "Nessuna offerta per “{{title}}” corrisponde al resto di ciò che cerchi. Annunci con quel ruolo: {{number}}.",

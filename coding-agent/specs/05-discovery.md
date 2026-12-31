@@ -295,6 +295,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - `sources.follow` also takes the link of a feed. The app knows a feed by its link: the link ends in `.rss`, `.xml`, `.atom` or `.rdf`, or a part of it is `rss`, `feed` or `atom`. A job's company comes from its own element, or from its title when most titles of the feed have the form "Acme: Pilot", "Pilot at Acme" or "Pilot // Acme". On 2026-12-31 the app read 9 of 11 feeds it tried. The feeds of VueJobs and Hasjob name no company, so the app says that it can read none of their jobs ([proof][boards-proof]).
 - 8 boards of [section 5.7][s5.7] are rows of `boards.toml`: Arbeitsagentur, foundit, Glassdoor, Indeed, Instahyre, Naukri, Reed and Xing. The built code read each one on 2026-12-31, signed out, from a home line in India ([proof][boards-proof]). The rows of Glassdoor and Indeed read their sites for India only.
 - The other 7 have no row. LinkedIn waits for step 12. StepStone, CV-Library, Totaljobs and CWJobs refused the identity `chrome` too, and Seek and Adzuna showed it a check for humans ([matrix][board-identities]).
+- Discover names the boards that the app can't read yet, 1 line for each wanted country: "Job boards the app can't read yet (Germany): Indeed, LinkedIn, and StepStone". The table `planned` of `boards.toml` holds each board of [section 5.7][s5.7] with a country that has no row, and the countries that it serves. The app takes away those with a row for the wanted country, so a new row also ends its line. `sources.list` returns the rest in `missing`, each time from the places the candidate wants now. The line comes after a scan. It is not a warning, because the next scan does not change it.
 - A scan searches a job board for each wanted title in each wanted place, if the board serves the country of that place. If the app can locate no wanted place, such as "Remote", it searches the boards of the candidate's country with no place. A board has no entry in `sources`, so the candidate can't turn 1 off yet.
 - A site can answer Chrome with no window, which says so in its user agent, with status 403. The scan then switches the app's Chrome to the identity `chrome` of [R9.3][R9.3] and asks the board 1 more time. Every later read uses that identity, on every board. A board that refuses this identity too counts as not read, with the reason `board_refused`.
 - A scan reads at most 4 pages of results for 1 title in 1 place. On a board of 25 jobs a page they hold 100 jobs, as many as 1 scan reads the texts of on 1 board. The first page of each search comes before any second page.
@@ -304,7 +305,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - Indeed puts 1 job into its results that it hides from people, with an id such as `123456789abcdef0`. The app lists only results that the page draws, so it never opens that one.
 - Cards on Indeed and Instahyre name no date. Their rows ask for the last week on Indeed, and for the site's own order on Instahyre.
 - A row says what its board calls a place that it does not find by the app's name. Arbeitsagentur finds nothing for "Munich" and finds "München". If a board can't find a state at all, such as Xing with Hesse, the row makes the search cover the whole country, and the app leaves out the jobs that are elsewhere. Glassdoor finds a place only by a number, so its row holds the numbers of 27 Indian cities and of Delhi, and searches all of India for any other place. No board gets the long vowels of the app's Indian names, as in "Thāne", because Naukri, foundit and Instahyre find only "Thane".
-- Reed ignores an order by date in its address, so its row asks for the jobs of the last week: 159 of 1,113 for "Software Engineer" in London on 2026-12-31.
+- Reed ignores an order by date in its address, so its row asks for the jobs of the last week: 160 of 1,113 for "Software Engineer" in London on 2026-12-31 ([proof][boards-proof]).
 - Some results have no text on the board. Arbeitsagentur shows only a link to another site for them, and the app keeps such a job with the failure `posting_empty`. An advert of another site between Xing's results has no page on Xing, so the scan names it as a job it can't read.
 - Arbeitnow answers about 15 pages a minute and then sends status 429. The scan waits the 60 s it asks for and goes on at the next page.
 - A Hacker News comment is a job when its first line has the site's usual form, such as "Acme | Engineer | Berlin | ONSITE". The part with a word such as "engineer" or "designer" is the title. On 2026-12-31 the app read 159 of the 224 comments on the thread, and it names the other 65 as not read.
@@ -362,7 +363,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 
 ### 5.7 The boards table
 
-`crates/sources/data/boards.toml` holds 1 row per job board ([R5.26][R5.26]). Step 1's country turns on every board whose row lists that country or lists every country ([`04-onboarding.md` section 5.6][04-5.6]). The boards that get a row, and what the lab saw on 2026-12-21 ([board reads][boardreads]). [Section 5.6][s5.6] says which rows ship today.
+`crates/sources/data/boards.toml` holds 1 row per job board ([R5.26][R5.26]). Step 1's country turns on every board whose row lists that country or lists every country ([`04-onboarding.md` section 5.6][04-5.6]). The boards that get a row, and what the lab saw on 2026-12-21 ([board reads][boardreads]). [Section 5.6][s5.6] says which rows ship today, and how Discover names the boards that have none.
 
 | Board | Countries | Read signed out | Apply leads to | Proof |
 |---|---|---|---|---|
@@ -382,7 +383,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 | Totaljobs | GB | The list from an address placed in Germany. Refuses addresses placed in India. Postings not read | Not tried | [board matrix][boardmatrix] |
 | CWJobs | GB | Refused all 4 addresses tried, a UK one included | Not reached | [board matrix][boardmatrix] |
 
-A country with no board of its own gets the boards that list every country. A board that refuses the candidate's address writes 1 Activity row with the status code and the board's name, and the scan goes on. The app never changes the candidate's network to reach a board. The table is data: a row changes without a code change, and a test reads every row ([section 6][s6]).
+A country with no board of its own gets the boards that list every country. A board that has no row for the candidate's country is named in Discover ([section 5.6][s5.6]). A board that refuses the candidate's address writes 1 Activity row with the status code and the board's name, and the scan goes on. The app never changes the candidate's network to reach a board. The table is data: a row changes without a code change, and a test reads every row ([section 6][s6]).
 
 ### 5.8 Company facts
 

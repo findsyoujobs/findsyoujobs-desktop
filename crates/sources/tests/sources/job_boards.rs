@@ -16,7 +16,7 @@ const HOUR: i64 = 3_600_000;
 const TODAY: i64 = NOW - 9 * HOUR;
 
 fn row(name: &str) -> Result<&'static JobBoard, Box<dyn std::error::Error>> {
-    let rows: &'static [JobBoard] = shipped()?.leak();
+    let rows: &'static [JobBoard] = shipped()?.rows.leak();
     let row = rows.iter().find(|row| row.name == name);
     Ok(row.ok_or(format!("no row {name}"))?)
 }
@@ -53,7 +53,7 @@ fn posted_at(posted: &str) -> Result<Option<i64>, Box<dyn std::error::Error>> {
 
 #[test]
 fn every_row_says_where_a_job_board_works_and_where_its_apply_button_leads() -> Checked {
-    let rows = shipped()?;
+    let rows = shipped()?.rows;
     let read: Vec<_> = rows
         .iter()
         .map(|row| {
@@ -124,7 +124,7 @@ fn cards(row: &JobBoard, page: &Document) -> Vec<Card> {
 /// the first one. Indeed hides 1 of its 4 results, which only a browser can see.
 #[test]
 fn every_row_reads_the_results_of_its_recorded_page() -> Checked {
-    let mut names: Vec<_> = shipped()?.into_iter().map(|row| row.name).collect();
+    let mut names: Vec<_> = shipped()?.rows.into_iter().map(|row| row.name).collect();
     for (name, country, jobs, first) in [
         (
             "arbeitsagentur",
@@ -301,7 +301,7 @@ fn a_board_finds_an_indian_city_without_the_long_sign_on_its_vowels() -> Checked
 #[test]
 fn only_a_board_with_the_page_in_its_address_has_a_second_page() -> Checked {
     let mut paged = Vec::new();
-    for row in &shipped()? {
+    for row in &shipped()?.rows {
         paged.push((row.name.clone(), row.is_paged()));
     }
     let single: Vec<_> = paged.iter().filter(|(_, is_paged)| !is_paged).collect();

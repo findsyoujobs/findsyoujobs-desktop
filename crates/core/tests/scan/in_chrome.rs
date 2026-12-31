@@ -93,7 +93,7 @@ fn on_this_machine(text: &str, port: &str) -> String {
 
 /// The rows of these boards, on the test's own site. A name that comes again is a board of its own.
 fn rows(names: &[&str], port: u16) -> Result<&'static [JobBoard], Box<dyn Error>> {
-    let shipped = shipped()?;
+    let shipped = shipped()?.rows;
     let mut rows: Vec<JobBoard> = Vec::new();
     for name in names {
         let row = shipped.iter().find(|row| row.name == *name);
@@ -521,6 +521,47 @@ async fn the_wanted_places_decide_which_job_boards_a_scan_reads() -> Outcome {
     app.scan().await?;
     let reed = "/jobs?keywords=Pilot&location=&dateCreatedOffSet=lastweek&pageno=1";
     assert_eq!(app.pages_asked(), [search, reed], "Reed finds neither");
+    app.close().await
+}
+
+#[tokio::test]
+async fn the_app_names_the_job_boards_of_each_wanted_country_that_it_cant_read_yet() -> Outcome {
+    let ships = |_| Ok(&*shipped()?.rows.leak());
+    let app = App::on_boards(ships, |_| reply(404, &[], b"no")).await?;
+    let missing = async || -> Result<Value, CoreError> {
+        Ok(app.call("sources.list", json!({})).await?["missing"].clone())
+    };
+    assert_eq!(missing().await?, json!([]), "no country is known");
+    app.call("settings.update", json!({ "country": "AU" }))
+        .await?;
+    app.call("prefs.save", json!({ "places": [] })).await?;
+    let australia = json!({ "country": "AU", "boards": ["indeed", "linkedin", "seek"] });
+    assert_eq!(missing().await?, json!([australia]), "where the user lives");
+    app.call("prefs.save", pune()).await?;
+    let india = json!({ "country": "IN", "boards": ["linkedin"] });
+    assert_eq!(missing().await?, json!([india]), "the places come first");
+    let new_york = place(5_128_581, "New York City", "city");
+    let places = [pune(), london(), berlin(), new_york, bengaluru()];
+    let places: Vec<_> = places.iter().map(|wanted| &wanted["places"][0]).collect();
+    app.call("prefs.save", json!({ "places": places })).await?;
+    let britain = [
+        "adzuna",
+        "cvlibrary",
+        "cwjobs",
+        "indeed",
+        "linkedin",
+        "totaljobs",
+    ];
+    assert_eq!(
+        missing().await?,
+        json!([
+            india,
+            { "country": "GB", "boards": britain },
+            { "country": "DE", "boards": ["indeed", "linkedin", "stepstone"] },
+            { "country": "US", "boards": ["glassdoor", "indeed", "linkedin"] },
+        ]),
+        "in the order of the places, each country once"
+    );
     app.close().await
 }
 

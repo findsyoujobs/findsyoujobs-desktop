@@ -86,6 +86,7 @@
     "kept": "Los empleos de abajo son de la búsqueda del {{when}}.",
     "unread": "Fuentes no leídas del todo: {{number}}. La próxima búsqueda las lee de nuevo.",
     "unread_title": "Fuentes no leídas del todo",
+    "missing": "Bolsas de empleo que la app aún no puede leer ({{country}}): {{boards}}",
     "search_old": "Cambiaste lo que buscas después de esta búsqueda. La próxima encuentra los empleos que encajan.",
     "no_title": "Ningún anuncio tiene el puesto “{{title}}”.",
     "title_elsewhere": "Ningún empleo de “{{title}}” encaja con el resto de lo que buscas. Anuncios con ese puesto: {{number}}.",
