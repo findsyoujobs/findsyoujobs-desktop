@@ -74,6 +74,29 @@ async fn r13_3_a_turn_runs_each_call_in_order_and_ends_at_the_reply_without_1() 
 }
 
 #[tokio::test]
+async fn a_chat_takes_the_first_line_of_its_first_message_as_its_name_up_to_the_last_whole_word()
+-> Outcome {
+    let sixty = "Find software jobs in Bengaluru and score the 2 newest ones.";
+    assert_eq!(sixty.len(), 60);
+    let word = "n".repeat(61);
+    for (text, name) in [
+        ("Find jobs\nin Pune", "Find jobs"),
+        (sixty, sixty),
+        (&format!("{sixty} Then stop."), sixty),
+        (
+            &sixty.replace("2 newest", "20 newest"),
+            "Find software jobs in Bengaluru and score the 20 newest",
+        ),
+        (&word, &word[..60]),
+    ] {
+        let app = App::new().await?;
+        let chat = app.asked(text, &[says("Yes.")]).await?;
+        assert_eq!(chat["card"]["title"], name, "{text:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn r13_4_the_9th_call_of_a_turn_does_not_run() -> Outcome {
     let app = App::new().await?;
     let looks: Vec<String> = (1..=9)

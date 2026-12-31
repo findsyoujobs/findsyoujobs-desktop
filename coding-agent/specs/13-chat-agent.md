@@ -138,7 +138,7 @@ The chat's mood is computed from its turn, its last message and its plan, so no 
 | `chats.read` | Free, ReversibleWrite | Keeps that the user read the chat up to now |
 | `chats.set_level` | Free, ReversibleWrite | The chat's level ([R13.18][R13.18]) |
 | `chats.undo` | Free, ReversibleWrite | Puts back what 1 step of Casey's changed ([section 5.1](#51-the-loop)) |
-| `chats.send` | LlmSpend, ReversibleWrite | 1 user message, with what the user sees. Queues the turn |
+| `chats.send` | LlmSpend, ReversibleWrite | 1 user message, with what the user sees. Queues the turn. The first message names the chat: its first line, up to the last whole word within 60 characters |
 | `nudges.next` | Free, Read | Today's nudge, if any |
 | `browser.*` | Free | The page that a turn has open ([section 5.5](#55-the-browser-tools)) |
 
