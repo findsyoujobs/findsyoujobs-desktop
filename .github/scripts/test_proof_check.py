@@ -83,7 +83,7 @@ class Countersign(unittest.TestCase):
 
     def test_each_check_folder_needs_the_countersign(self):
         for path in [".github/workflows/repo.yml", ".github/scripts/testmap.py", ".github/scripts/test_doclint.py",
-                     ".claude/hooks/tdd_gate.py", ".claude/settings.json"]:
+                     ".github/actions/debian-packages/action.yml", ".claude/hooks/tdd_gate.py", ".claude/settings.json"]:
             self.assertEqual(check([path], body("none")), [UNSIGNED], path)
 
     def test_a_countersign_line_with_a_url_passes(self):
