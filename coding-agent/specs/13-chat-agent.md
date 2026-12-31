@@ -83,7 +83,8 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 | `applications.archive`, `applications.remove` | `applications.restore` |
 | `jobs.trash`, `jobs.restore` | The other of the 2 |
 | `jobs.apply` | `applications.remove`, when the application is new |
-| `sources.follow`, `sources.unfollow` | The other of the 2 |
+| `sources.follow`, `sources.unfollow` | The other of the 2. If the board was off before the call, also `sources.set_enabled`, which turns it off again, because a follow turns it on ([R5.40][R5.40]) |
+| `sources.set_enabled` | The same action, with the old value ([R5.40][R5.40]) |
 
 ### 5.2 The tables
 
@@ -211,6 +212,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 4. [`talk.md`][talk] names step 14, task T14.1, as next.
 
 <!-- link targets -->
+[R5.40]: 05-discovery.md#r5-40
 [R2.3]: 02-store-and-runner.md#r2-3
 [agents]: ../AGENTS.md#engineering-defaults
 [R1.3]: 01-skeleton.md#r1-3
