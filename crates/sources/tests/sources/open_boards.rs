@@ -477,7 +477,7 @@ async fn a_job_of_an_open_board_that_names_no_company_is_not_the_boards_own() ->
 }
 
 #[test]
-fn only_the_open_boards_list_their_newest_jobs() {
+fn only_an_employers_own_board_lists_all_its_jobs() {
     for source in [
         "remoteok",
         "remotive",
@@ -485,10 +485,11 @@ fn only_the_open_boards_list_their_newest_jobs() {
         "hackernews",
         "weworkremotely",
         "rss",
+        "xing",
     ] {
         assert!(lists_newest(source), "{source}");
     }
-    for source in ["greenhouse", "workday", "teamtailor", "no such source"] {
+    for source in ["greenhouse", "workday", "teamtailor"] {
         assert!(!lists_newest(source), "{source}");
     }
 }

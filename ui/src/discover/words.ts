@@ -6,6 +6,7 @@ const day = 86_400_000;
 /** Every kind of job board the core reads, by the name its site gives itself. */
 export const boards: Readonly<Record<string, string>> = {
   arbeitnow: "Arbeitnow",
+  arbeitsagentur: "Arbeitsagentur",
   ashby: "Ashby",
   bamboohr: "BambooHR",
   breezy: "Breezy",
@@ -14,6 +15,7 @@ export const boards: Readonly<Record<string, string>> = {
   lever: "Lever",
   personio: "Personio",
   recruitee: "Recruitee",
+  reed: "Reed",
   remoteok: "Remote OK",
   remotive: "Remotive",
   rss: "RSS",
@@ -22,6 +24,7 @@ export const boards: Readonly<Record<string, string>> = {
   weworkremotely: "We Work Remotely",
   workable: "Workable",
   workday: "Workday",
+  xing: "XING",
 };
 
 /** The name of each part of a job search. */

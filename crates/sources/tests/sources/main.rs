@@ -9,6 +9,7 @@ mod feeds;
 mod filters;
 mod http;
 mod identity;
+mod job_boards;
 mod job_type;
 mod open_boards;
 mod place;

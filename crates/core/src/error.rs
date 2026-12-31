@@ -221,6 +221,10 @@ impl From<SourceError> for CoreError {
             SourceError::RateLimited { .. } | SourceError::CoolingDown { .. } => {
                 ErrorCode::BoardBusy
             }
+            SourceError::NoChrome {
+                is_missing: true, ..
+            } => ErrorCode::BrowserMissing,
+            SourceError::NoChrome { .. } => ErrorCode::BrowserFailed,
             SourceError::TooManyRedirects { .. }
             | SourceError::TooLarge { .. }
             | SourceError::NotText { .. }

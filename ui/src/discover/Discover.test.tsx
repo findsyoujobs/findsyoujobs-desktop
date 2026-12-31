@@ -219,7 +219,7 @@ test("the user follows a company by its name or its link, the app says which one
   await user.click(press("Companies you follow"));
   const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
   const field = dialog.getByRole<HTMLInputElement>("textbox", { name: "A company's name, or a link to its job board" });
-  expect(dialog.getByText(/^The app reads job boards on Arbeitnow, Ashby, BambooHR, .* and Workday\.$/)).toBeTruthy();
+  expect(dialog.getByText(/^The app reads job boards on Arbeitnow, Arbeitsagentur, Ashby, .* and XING\.$/)).toBeTruthy();
   core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse", company: "Halcyon Labs", was_followed: false });
   core.answers.set("scan.run", scan("queued"));
   core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: null }], last_scan: null, ...daily });
