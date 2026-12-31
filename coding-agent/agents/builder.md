@@ -16,6 +16,10 @@ You own a whole feature, and no other builder edits its files. Your brief names 
 
 Never edit a test to turn it green, special-case a fixture or hardcode an answer. Each counts as a failed task. If a test is wrong, leave it red and [report it][t14].
 
+## The build
+
+- **Debug information.** A build keeps the file and the line of each function, so a panic's backtrace names them. It leaves out what only a debugger reads, such as the variables. For a debugger session, build with `CARGO_PROFILE_DEV_DEBUG=2`.
+
 ## Design rules
 
 - **Stack.** [ADR 0001](../adr/0001-desktop-stack.md) decided it: a Rust core in a Tauri 2 app, driving headless Chrome over CDP on a profile of the app's own. Each new architecture decision gets an ADR, with its evidence and the options it beat.
