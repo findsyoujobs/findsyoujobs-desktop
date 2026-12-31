@@ -154,7 +154,6 @@ async fn r13_2_casey_is_told_why_only_the_user_may_call_an_excluded_action() -> 
             "people.connect",
             "people.disconnect",
             "people.resume",
-            "people.set",
             "resume.import",
             "resume.save",
         ]
@@ -175,6 +174,13 @@ async fn r13_2_casey_changes_a_setting_but_never_its_own_limit() -> Outcome {
     let changed = changed.map_err(|(code, why)| format!("{code}: {why}"))?;
     assert_eq!(changed["scoring_cap"], 8);
     assert_eq!(changed["autopilot_apply"], false);
+
+    let off = json!({ "asks_first": false, "wait_days": 1 });
+    let refused = code(&ctx, Level::Autopilot, "people.set", off).await;
+    assert_eq!(refused, Some(ErrorCode::OnlyTheUser));
+    let account = call(ACTIONS, ctx.clone(), "people.get", json!({})).await?;
+    assert_eq!(account["settings"]["asks_first"], true);
+    assert_eq!(account["settings"]["wait_days"], 2);
     Ok(())
 }
 

@@ -5925,8 +5925,46 @@
       "title": "PeopleMeter",
       "type": "string"
     },
-    "PeopleSettings": {
+    "PeoplePatch": {
       "additionalProperties": false,
+      "description": "The input of `people.set`. A field it leaves out stays as it is.",
+      "properties": {
+        "asks_first": {
+          "description": "Only the user changes it.",
+          "type": "boolean"
+        },
+        "back_off": {
+          "$ref": "#/$defs/BackOff"
+        },
+        "membership": {
+          "$ref": "#/$defs/PeopleMembership"
+        },
+        "note_asks": {
+          "type": "boolean"
+        },
+        "people_per_job": {
+          "format": "uint8",
+          "maximum": 4,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "risk_pct": {
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 10,
+          "type": "integer"
+        },
+        "wait_days": {
+          "format": "uint8",
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "title": "PeoplePatch",
+      "type": "object"
+    },
+    "PeopleSettings": {
       "description": "The choices of Settings, Referrals.",
       "properties": {
         "asks_first": {
@@ -10077,7 +10115,7 @@
           "additionalProperties": false,
           "properties": {
             "input": {
-              "$ref": "#/$defs/PeopleSettings"
+              "$ref": "#/$defs/PeoplePatch"
             },
             "output": {
               "$ref": "#/$defs/PeopleAccount"

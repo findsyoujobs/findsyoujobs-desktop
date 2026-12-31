@@ -1358,13 +1358,13 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "people.set",
-        description: "Replaces the choices for the asks: whether the app asks at all, what an invite says, how many people it asks for a job, how long an application waits, and how the app backs off",
+        description: "Changes the choices for the asks that it names and leaves the rest: whether the app asks at all, which only the user changes, whether the note of an invite carries the ask, how many people it asks for a job, how many days an application waits, what the user pays the site for, how much of the site's estimated limits the app uses, and how it backs off after a signal",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::Excluded("only the user turns the asks for referrals on or off"),
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
-        input_schema: schema::<people::PeopleSettings>,
+        input_schema: schema::<people::PeoplePatch>,
         #[cfg(feature = "schema")]
         output_schema: output_schema::<people::PeopleAccount>,
         call: |ctx, input| json_call(ctx, input, people::set),

@@ -583,7 +583,7 @@ async fn r12_22_with_no_note_left_the_invite_goes_bare_and_the_ask_follows_the_a
 async fn r12_10_an_invite_that_may_have_gone_out_is_looked_for_3_times_and_never_sent_again()
 -> Outcome {
     let app = App::connected().await?;
-    app.call("people.set", settings(json!({ "people_per_job": 1 })))
+    app.call("people.set", json!({ "people_per_job": 1 }))
         .await?;
     app.site.on("people", two_people());
     let lost = Fault::Transient {
@@ -840,7 +840,7 @@ async fn r12_3_with_no_account_or_no_wish_to_ask_no_referral_starts() -> Outcome
         ErrorCode::PeopleOff
     );
     app.sign_in().await?;
-    app.call("people.set", settings(json!({ "asks_first": false })))
+    app.call("people.set", json!({ "asks_first": false }))
         .await?;
     assert_eq!(start().await?, ErrorCode::PeopleOff);
     let listed = app.call("applications.list", json!({})).await?;
@@ -1047,21 +1047,4 @@ async fn a_build_with_no_module_says_so_and_plans_nothing() -> Outcome {
     );
     people::watch(app.ctx.clone()).await;
     Ok(())
-}
-
-/// The choices of a new app, with some of them changed.
-fn settings(changed: Value) -> Value {
-    let mut all = json!({
-        "asks_first": true,
-        "note_asks": true,
-        "people_per_job": 2,
-        "wait_days": 2,
-        "membership": "free",
-        "risk_pct": 100,
-        "back_off": "safest",
-    });
-    if let (Some(all), Value::Object(changed)) = (all.as_object_mut(), changed) {
-        all.extend(changed);
-    }
-    all
 }

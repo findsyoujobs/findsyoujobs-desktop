@@ -30,9 +30,10 @@ use crate::app::NoInput;
 use crate::apply;
 use crate::browser::Jar;
 use crate::clock::Deadline;
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
+use crate::settings::named;
 
 pub(crate) use pitch::{label, pitch};
 pub use plan::WaitEnd;
@@ -171,9 +172,8 @@ pub enum PeopleMembership {
 }
 
 /// The choices of Settings, Referrals.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(deny_unknown_fields)]
 pub struct PeopleSettings {
     /// Whether the app asks people for a referral at all.
     pub asks_first: bool,
@@ -188,6 +188,63 @@ pub struct PeopleSettings {
     #[cfg_attr(feature = "schema", schemars(range(min = 10, max = 100)))]
     pub risk_pct: u8,
     pub back_off: BackOff,
+}
+
+/// The input of `people.set`. A field it leaves out stays as it is.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct PeoplePatch {
+    /// Only the user changes it.
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub asks_first: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub note_asks: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "u8", range(min = 1, max = 4)))]
+    pub people_per_job: Option<u8>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "u8", range(max = 3)))]
+    pub wait_days: Option<u8>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "PeopleMembership"))]
+    pub membership: Option<PeopleMembership>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "u8", range(min = 10, max = 100)))]
+    pub risk_pct: Option<u8>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "BackOff"))]
+    pub back_off: Option<BackOff>,
 }
 
 impl PeopleMeter {
@@ -451,29 +508,39 @@ pub async fn resume(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError
     get(ctx, input).await
 }
 
-/// Replaces the choices of Settings, Referrals.
-pub async fn set(ctx: Ctx, input: PeopleSettings) -> Result<PeopleAccount, CoreError> {
-    let is_offered = (1..=4).contains(&input.people_per_job)
-        && input.wait_days <= 3
-        && (10..=100).contains(&input.risk_pct);
+/// Changes the choices of Settings, Referrals, that `patch` names.
+pub async fn set(ctx: Ctx, patch: PeoplePatch) -> Result<PeopleAccount, CoreError> {
+    if patch.asks_first.is_some() && matches!(ctx.caller, Caller::Agent(_)) {
+        let detail = "only the user turns the asks for referrals on or off";
+        return Err(CoreError::new(ErrorCode::OnlyTheUser, detail));
+    }
+    let is_offered = patch
+        .people_per_job
+        .is_none_or(|people| (1..=4).contains(&people))
+        && patch.wait_days.is_none_or(|days| days <= 3)
+        && patch.risk_pct.is_none_or(|pct| (10..=100).contains(&pct));
     if !is_offered {
         let detail = "a choice is outside what Settings offers";
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
-    let membership = Membership::from(input.membership);
-    let membership = json!(membership).as_str().unwrap_or_default().to_owned();
+    let membership = patch.membership.map(|membership| {
+        let membership = json!(Membership::from(membership));
+        membership.as_str().unwrap_or_default().to_owned()
+    });
     let keep = move |db: &Connection| {
         let mut account = store::account(db)?;
-        if account.membership != membership {
+        if let Some(membership) = membership
+            && account.membership != membership
+        {
             account.overrides = json!([]);
+            account.membership = membership;
         }
-        account.membership = membership;
-        account.asks_first = input.asks_first;
-        account.note_asks = input.note_asks;
-        account.people_per_job = input.people_per_job;
-        account.wait_days = input.wait_days;
-        account.risk_pct = input.risk_pct;
-        account.back_off = input.back_off;
+        account.asks_first = patch.asks_first.unwrap_or(account.asks_first);
+        account.note_asks = patch.note_asks.unwrap_or(account.note_asks);
+        account.people_per_job = patch.people_per_job.unwrap_or(account.people_per_job);
+        account.wait_days = patch.wait_days.unwrap_or(account.wait_days);
+        account.risk_pct = patch.risk_pct.unwrap_or(account.risk_pct);
+        account.back_off = patch.back_off.unwrap_or(account.back_off);
         store::set_account(db, &account)
     };
     ctx.store.write(keep).await?;

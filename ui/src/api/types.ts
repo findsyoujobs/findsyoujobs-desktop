@@ -1527,7 +1527,7 @@ export interface Contract {
       output: PeopleAccount;
     };
     "people.set": {
-      input: PeopleSettings;
+      input: PeoplePatch;
       output: PeopleAccount;
     };
     "places.suggest": {
@@ -3649,6 +3649,21 @@ export interface Operations {
    * How many operations match, on every page together.
    */
   total: number;
+}
+/**
+ * The input of `people.set`. A field it leaves out stays as it is.
+ */
+export interface PeoplePatch {
+  /**
+   * Only the user changes it.
+   */
+  asks_first?: boolean;
+  back_off?: BackOff;
+  membership?: PeopleMembership;
+  note_asks?: boolean;
+  people_per_job?: number;
+  risk_pct?: number;
+  wait_days?: number;
 }
 /**
  * The input of `places.suggest` and `titles.suggest`: what the user typed so far.
@@ -5979,6 +5994,19 @@ export function readPeopleMembership(value: unknown, at: string, fail: Fail): Pe
 
 export function readPeopleMeter(value: unknown, at: string, fail: Fail): PeopleMeter {
   return readOneOf(value, at, fail, ["notes", "invites", "messages"]);
+}
+
+export function readPeoplePatch(value: unknown, at: string, fail: Fail): PeoplePatch {
+  const fields = readFields(value, at, fail, ["asks_first", "back_off", "membership", "note_asks", "people_per_job", "risk_pct", "wait_days"]);
+  return {
+    ...(fields["asks_first"] === undefined ? {} : { "asks_first": readBoolean(fields["asks_first"], child(at, "asks_first"), fail) }),
+    ...(fields["back_off"] === undefined ? {} : { "back_off": readBackOff(fields["back_off"], child(at, "back_off"), fail) }),
+    ...(fields["membership"] === undefined ? {} : { "membership": readPeopleMembership(fields["membership"], child(at, "membership"), fail) }),
+    ...(fields["note_asks"] === undefined ? {} : { "note_asks": readBoolean(fields["note_asks"], child(at, "note_asks"), fail) }),
+    ...(fields["people_per_job"] === undefined ? {} : { "people_per_job": readInteger(fields["people_per_job"], child(at, "people_per_job"), fail, 1, 4) }),
+    ...(fields["risk_pct"] === undefined ? {} : { "risk_pct": readInteger(fields["risk_pct"], child(at, "risk_pct"), fail, 10, 100) }),
+    ...(fields["wait_days"] === undefined ? {} : { "wait_days": readInteger(fields["wait_days"], child(at, "wait_days"), fail, 0, 3) }),
+  };
 }
 
 export function readPeopleSettings(value: unknown, at: string, fail: Fail): PeopleSettings {

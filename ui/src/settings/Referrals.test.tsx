@@ -3,9 +3,8 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { PeopleSettings } from "../api/types";
+import type { PeoplePatch } from "../api/types";
 import { violations } from "../tests/axe";
-import { choices } from "../tests/fake-referrals";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 
 async function launch(core: FakeCore) {
@@ -67,7 +66,7 @@ test("a signed-out account shows Paused and offers the sign-in in place of the c
   await waitFor(() => expect(sent(core, "people.connect")).toEqual([{}]));
 });
 
-const picks: readonly [string, string, Partial<PeopleSettings>][] = [
+const picks: readonly [string, string, PeoplePatch][] = [
   ["What the invite says", "A bare invite, then the ask after they accept", { note_asks: false }],
   ["People per job", "4", { people_per_job: 4 }],
   ["Wait before applying", "Don't wait", { wait_days: 0 }],
@@ -76,16 +75,16 @@ const picks: readonly [string, string, Partial<PeopleSettings>][] = [
   ["How much of the limits to use", "50%", { risk_pct: 50 }],
 ];
 
-test.each(picks)("%s is saved as the user picks %s, and every other choice stays", async (name, option, change) => {
+test.each(picks)("%s is saved by itself as the user picks %s", async (name, option, change) => {
   const { core, user } = await launch(connected());
   await user.selectOptions(screen.getByRole("combobox", { name }), option);
-  await waitFor(() => expect(sent(core, "people.set")).toEqual([{ ...choices, ...change }]));
+  await waitFor(() => expect(sent(core, "people.set")).toEqual([change]));
 });
 
 test("the switch turns the asks off, and a choice that did not save says so", async () => {
   const { core, user } = await launch(connected());
   await user.click(screen.getByRole("switch", { name: "Ask referrals before applying" }));
-  await waitFor(() => expect(sent(core, "people.set")).toEqual([{ ...choices, asks_first: false }]));
+  await waitFor(() => expect(sent(core, "people.set")).toEqual([{ asks_first: false }]));
   core.refusals.set("people.set", { code: "store_failed", detail: "the disk is full" });
   await user.click(screen.getByRole("switch", { name: "Ask referrals before applying" }));
   expect(await screen.findByText("Your choice was not saved")).toBeTruthy();
