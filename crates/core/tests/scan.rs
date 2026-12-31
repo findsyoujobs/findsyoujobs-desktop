@@ -5,6 +5,7 @@
 mod crash;
 #[path = "scan/first.rs"]
 mod first;
+#[cfg(unix)]
 #[path = "scan/in_chrome.rs"]
 mod in_chrome;
 #[path = "scan/left_out.rs"]
