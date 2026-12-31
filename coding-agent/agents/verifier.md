@@ -22,22 +22,38 @@ The hooks in `.claude/hooks/` run only in Claude Code. [The rows on paid calls a
 
 ## Start the app
 
-Run this from the repo root, with the commit from your brief. The app gets a home folder and a keychain of its own, so it never touches the data of the app in `~/Applications`:
+Run this from the repo root, with the commit from your brief. The app gets a home folder and a keychain of its own:
 
 ```sh
 repo=findsyoujobs/findsyoujobs-desktop
 run=$(gh run list -R $repo -w app.yml -c <commit> -s success -L 1 --json databaseId -q '.[0].databaseId')
-own=$(mktemp -d)
+mkdir -p target
+own=$(mktemp -d "$PWD/target/verify.XXXXXX")
 gh run download "$run" -R $repo -n app -D "$own"
 tar -xzf "$own/app.tar.gz" -C "$own"
 python3 -c 'import pathlib, sys; sys.path.insert(0, ".claude/skills/verify-findsyoujobs"); import qa; qa._own_keychain(pathlib.Path(sys.argv[1]))' "$own/home"
-HOME="$own/home" "$own/Finds you jobs.app/Contents/MacOS/findsyoujobs" > "$own/app.log" 2>&1 &
-echo "process $!, folder $own"
+python3 ~/dev/findsyoujobs-lab/coding-agent/tools/compile_slot.py --app env HOME="$own/home" "$own/Finds you jobs.app/Contents/MacOS/findsyoujobs" > "$own/app.log" 2>&1 &
+echo "slot tool $!, folder $own"
 ```
 
-The app starts at step 1 of the setup, with no resume, no mailbox and no AI model. [The feature map][map] says how to play an AI model. When you finish, stop the app by its process id.
+The Mac has 1 mouse and 1 front window, so 1 agent at a time drives an app. The slot tool with `--app` holds that place until your app ends. If `app.log` says "another agent drives an app", yours starts after that one ends. The app is the child of the slot tool, and `pgrep -P <slot tool>` prints its process id. When you finish, `kill <slot tool>` ends the app and frees the place. Then delete your folder. It lies in `target`, because a hook stops an agent in Claude Code from deleting a folder outside its worktree in a later command.
 
-- **The mouse is shared.** The Mac has 1 mouse and 1 front window, so only 1 agent at a time drives an app. Your brief says when it is your turn.
+- **Never start a copy with the real `HOME`.** It opens the director's data. If it raises the version of the store, the installed app no longer opens (`SRI-178`).
+- **Data.** The app starts empty, at step 1 of the setup. For a screen that needs data, copy the store of the installed app into your folder, never the reverse. Do it after the line with the keychain and before the line that starts the app:
+
+  ```sh
+  data="$own/home/Library/Application Support/findsyoujobs/dev"
+  mkdir -p "$data"
+  sqlite3 "file:$HOME/Library/Application Support/findsyoujobs/dev/findsyoujobs.sqlite?mode=ro" "VACUUM INTO '$data/findsyoujobs.sqlite'"
+  sqlite3 "$data/findsyoujobs.sqlite" "UPDATE apply_runs SET sends = 0; CREATE TRIGGER this_copy_sends_nothing AFTER INSERT ON apply_runs BEGIN UPDATE apply_runs SET sends = 0 WHERE id = NEW.id; END"
+  ```
+
+  Never leave out the last line. At its start the app goes on with each form that was cut off, so a copy could send a real application a second time. With that line the app can't press Submit. The copy holds the director's personal data, so put no picture of it in a public place.
+- **AI models.** Claude Code is signed out under a new `HOME`, so a copy can't call a real model. [Play one with `fake_cli`][map]: put `SHELL="$plans/shell"` after `HOME="$own/home"`. Write in the verdict that no real model ran.
+
+## Click, type and film
+
+- **A person may sit at the Mac.** A copy with data looks the same as the installed app. On 2026-12-31 a person scrolled in one, and what they change in a copy is lost. If the pointer moves and you did not move it, or the app does not come to the front, send no click and end the copy.
 - **Before each click, read the window's place again.** On 2026-12-31 the director moved the window during the manager's run.
 - **Before you type, check in the same step that the app is in front.** In that run the first 5 letters went into another program. Find the app by its process id, because the installed app has the same name.
 - **Film the window by its id**, with `screencapture -v -V <seconds> -l<window id> <file>`. A film of a fixed part of the screen showed another program once the window had moved. Look at the film before you link it.
