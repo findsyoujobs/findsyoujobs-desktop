@@ -52,7 +52,9 @@ fn a_second_title_has_the_employer_of_the_heading_over_it() -> Outcome {
     Ok(())
 }
 
-const WORK: [(&str, &[(&str, &[&str])]); 6] = [
+type Job = (&'static str, &'static [&'static str]);
+
+const WORK: [(&str, &[Job]); 6] = [
     (
         "desmond-achterberg",
         &[
