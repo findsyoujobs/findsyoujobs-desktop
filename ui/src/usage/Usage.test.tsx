@@ -96,6 +96,7 @@ test("ui.md section 4.1: the sidebar names a spend under 1 cent in whole words, 
   await open(core);
   const row = screen.getByRole("button", { name: "Usage: <$0.01 in 7 days" });
   expect([...within(row).getByText("<$0.01 in 7 days").classList]).not.toContain("truncate");
+  expect([...within(row).getByText("Usage").classList]).toContain("shrink-0");
 });
 
 test("each kind of work has its runs, calls, tokens and dollars, and a cost nobody knows is never $0.00", async () => {

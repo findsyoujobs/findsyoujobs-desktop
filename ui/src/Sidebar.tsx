@@ -45,7 +45,7 @@ export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Pr
       >
         <Icon name={icon} size={size} />
         {wide && (
-          <span className="flex flex-col">
+          <span className={`flex flex-col ${place === "foot" ? "shrink-0" : ""}`}>
             {words}
             {place === "top" && line !== undefined && <span className="text-11.5 font-bold text-warnInk">{line}</span>}
           </span>
