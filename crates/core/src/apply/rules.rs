@@ -1736,22 +1736,31 @@ mod tests {
         let mixed = ["15 days", "1 month", "2-3 months", "More than 3 months"];
         let below = ["Immediate", "Less than 30", "30 days", "60 days"];
         let within = ["90 days or less", "60 days or less", "30 days or less"];
+        let less = [
+            "Less than 90 days",
+            "Less than 60 days",
+            "Less than 30 days",
+        ];
+        let more = ["Under 30", "Over 30"];
         for (days, options, answer) in [
-            (30, weeks, "asks a model"),
-            (28, weeks, "picks Up to 4 weeks"),
-            (90, weeks, "picks 12+ weeks"),
-            (15, mixed, "picks 15 days"),
-            (30, mixed, "picks 1 month"),
-            (90, mixed, "picks 2-3 months"),
-            (30, below, "picks 30 days"),
+            (30, &weeks[..], "asks a model"),
+            (28, &weeks, "picks Up to 4 weeks"),
+            (90, &weeks, "picks 12+ weeks"),
+            (15, &mixed, "picks 15 days"),
+            (30, &mixed, "picks 1 month"),
+            (90, &mixed, "picks 2-3 months"),
+            (30, &below, "picks 30 days"),
+            (30, &within, "picks 30 days or less"),
+            (30, &less, "picks Less than 60 days"),
+            (30, &more, "asks a model"),
+            (15, &more, "picks Under 30"),
+            (60, &more, "picks Over 30"),
         ] {
             let mut me = known_well();
             me.facts.notice = Some(Notice::Working { days: Some(days) });
             let asked = field("What is your current notice period?", Control::Radio, true);
-            assert_eq!(says(&me, &asked, &options), answer, "{days} {options:?}");
+            assert_eq!(says(&me, &asked, options), answer, "{days} {options:?}");
         }
-        let asked = field("Notice Period", Control::Radio, true);
-        assert_eq!(says(&me, &asked, &within), "picks 30 days or less");
     }
 
     #[test]

@@ -373,13 +373,17 @@ fn named(said: &[Said], name: &str) -> Option<usize> {
 }
 
 /// The narrowest range that holds a number, where 1 in an option is `unit` of it. "5+" and "more than 5"
-/// have no end, and "less than 1" no start.
+/// have no end, and "less than 1" no start. "Less than 5" and "more than 5" do not hold 5.
 fn holding(options: &[String], number: f64, unit: impl Fn(&Said) -> f64) -> Option<usize> {
     let ranges = options.iter().enumerate().filter_map(|(at, option)| {
         let said = Said::new(&option.replace(',', ""));
         let is_open = option.contains('+')
             || said.has_any(&["more", "over", "above", "or more", "at least", "greater"]);
         let is_below = said.has_any(&["less", "under", "below", "up to", "fewer"]);
+        let is_strict = said.has_any(&["less than", "fewer than", "more than", "greater than"])
+            || ["under", "below", "over", "above"]
+                .iter()
+                .any(|word| said.starts(word));
         let (least, most) = match said.numbers()[..] {
             [least, most] => (least, most),
             [least] if is_open => (least, f64::INFINITY),
@@ -389,7 +393,8 @@ fn holding(options: &[String], number: f64, unit: impl Fn(&Said) -> f64) -> Opti
         };
         let unit = unit(&said);
         let (least, most) = (least * unit, most * unit);
-        (least <= number && number <= most).then_some((at, most - least))
+        let is_out = is_strict && number > 0.0 && (number == least || number == most);
+        (least <= number && number <= most && !is_out).then_some((at, most - least))
     });
     let narrowest = ranges.min_by(|(_, one), (_, other)| one.total_cmp(other))?;
     Some(narrowest.0)
