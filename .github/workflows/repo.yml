@@ -104,10 +104,13 @@ jobs:
           fetch-depth: 0
       - name: Every commit is signed off
         if: github.event_name != 'merge_group'
+        env:
+          TIP: ${{ github.event_name == 'pull_request' && 'HEAD^2' || 'HEAD' }}
+          SIGNED_SINCE: f063ace41e9e4714091fa88ef3fce031600af497
         run: |
-          commits=$(git rev-list --no-merges "$BASE..HEAD")
+          commits=$(git rev-list "$BASE..$TIP" "^$SIGNED_SINCE")
           if [ -z "$commits" ]; then
-            echo "$BASE..HEAD holds no commit but merges, so there is no sign-off to read"
+            echo "$BASE..$TIP holds no commit after $SIGNED_SINCE, so there is no sign-off to read"
             [ "$GITHUB_EVENT_NAME" = push ]
           fi
           for commit in $commits; do

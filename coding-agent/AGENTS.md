@@ -171,7 +171,7 @@ Specs cite these by name.
 | A pull request adds at most 800 lines of hand-written product code. The pull request from `build` to `main` has no limit, by the director's order of 2026-12-31: "One feature branch: go and build everything in that feature branch, and then merge it directly to main." Test files don't count, product code loads no test file, a Rust file that is not a test adds no `#[path]` and no `include!`, and no pull request adds a symlink | `.github/scripts/size_check.py` |
 | A CI job skips its work only when the change can't affect it. A path that `scope.py` does not list runs every job | `.github/scripts/scope.py`, `.github/workflows/ci.yml` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
-| Every commit carries a DCO sign-off | `.github/workflows/repo.yml` |
+| Every commit carries a DCO sign-off, and so does a merge commit. Exception: the check reads no commit up to `f063ace4`, the tip of `build` on 2026-12-31. 17 merge commits up to there have no sign-off, and adding it would rewrite the history that every builder's branch starts from. None of the 17 is on `main`, where each pull request lands as 1 squashed commit | `.github/workflows/repo.yml` |
 
 ## Stop when
 

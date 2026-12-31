@@ -282,36 +282,55 @@ class Workflows(unittest.TestCase):
         for name in ("No comments outside the keep list", "Code changes carry tests"):
             self.assertRegex(job(name), r'_check\.py "\$BASE\.\.\.HEAD"\n', name)
 
-    def test_the_sign_off_check_fails_when_it_cannot_read_the_commits_and_when_a_pull_request_has_none(self):
+    def test_every_commit_needs_a_sign_off_and_a_merge_commit_is_one(self):
         text = dict(steps(job("Developer Certificate of Origin")))["Every commit is signed off"]
         script = textwrap.dedent(text.split("        run: |\n", 1)[1])
+        tip = re.search(r"^          TIP: (.+)$", text, re.M).group(1)
+        self.assertRegex(text, r"(?m)^          SIGNED_SINCE: [0-9a-f]{40}$")
         with tempfile.TemporaryDirectory() as repo:
             def git(*args: str) -> str:
                 done = subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@example.com", *args], cwd=repo, check=True, capture_output=True, text=True)
                 return done.stdout.strip()
 
-            def commit(message: str) -> str:
-                git("commit", "--allow-empty", "-m", message)
+            def commit(message: str, *parents: str) -> str:
+                given = [word for parent in parents or (git("rev-parse", "HEAD"),) for word in ("-p", parent)]
+                git("reset", "-q", "--hard", git("commit-tree", "HEAD^{tree}", *given, "-m", message))
                 return git("rev-parse", "HEAD")
 
             def checked(base: str, event: str = "push") -> tuple[int, str]:
-                env = {"PATH": os.environ["PATH"], "BASE": base, "GITHUB_EVENT_NAME": event}
+                env = {"PATH": os.environ["PATH"], "BASE": base, "TIP": evaluate(tip, event), "SIGNED_SINCE": old, "GITHUB_EVENT_NAME": event}
                 done = subprocess.run(["bash", "-e", "-c", script], cwd=repo, env=env, capture_output=True, text=True, check=False)
                 return done.returncode, done.stdout + done.stderr
 
+            sign = "\n\nSigned-off-by: A <a@example.com>"
             git("init", "-q")
-            first = commit("first")
-            signed = commit("second\n\nSigned-off-by: A <a@example.com>")
-            self.assertEqual(checked(first)[0], 0)
+            git("commit", "--allow-empty", "-m", "first")
+            first = git("rev-parse", "HEAD")
+            side = commit("side" + sign, first)
+            old = commit("an old merge with no sign-off", first, side)
+            main = commit("main" + sign)
+            work = commit("work" + sign, old)
+            self.assertEqual(checked(first), (0, ""))
             code, said = checked(NO_COMMIT)
             self.assertNotEqual(code, 0, said)
             self.assertIn("Invalid revision range", said)
-            self.assertEqual(checked(signed, "push")[0], 0)
-            code, said = checked(signed, "pull_request")
+            self.assertEqual(checked(work)[0], 0)
+
+            commit("GitHub's own merge of the pull request", main, work)
+            self.assertEqual(checked("HEAD^1", "pull_request"), (0, ""))
+            commit("GitHub's own merge of a pull request with no new commit", main, old)
+            code, said = checked("HEAD^1", "pull_request")
             self.assertNotEqual(code, 0, said)
             self.assertIn("no commit", said)
-            unsigned = commit("third")
-            self.assertEqual(checked(signed), (1, f"Missing DCO sign-off: {unsigned}\n"))
+
+            commit("a merge with a sign-off" + sign, work, main)
+            self.assertEqual(checked(work), (0, ""))
+            merge = commit("a merge with no sign-off", work, main)
+            self.assertEqual(checked(work), (1, f"Missing DCO sign-off: {merge}\n"))
+            commit("GitHub's own merge of the pull request", main, merge)
+            self.assertEqual(checked("HEAD^1", "pull_request"), (1, f"Missing DCO sign-off: {merge}\n"))
+            unsigned = commit("a commit with no sign-off", main)
+            self.assertEqual(checked(main), (1, f"Missing DCO sign-off: {unsigned}\n"))
 
     def test_a_check_compares_with_the_main_that_the_change_was_merged_into(self):
         for name in ("ci.yml", "repo.yml"):
