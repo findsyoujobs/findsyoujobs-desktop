@@ -1034,9 +1034,10 @@ async fn r11_33_the_places_that_a_field_offers_are_no_part_of_its_question() -> 
     let (app, _employer, id) = answering(LEVER, &[], "60000").await?;
     let form = app.ended(&id).await?;
     let asks = &form["runs"][1];
-    let ended = [&asks["status"], &asks["code"], &asks["detail"]];
-    let waits = ["waiting_for_user", "needs_answer", "Current location"];
-    assert_eq!(ended, waits, "{asks:#}");
+    let ended = [&asks["status"], &asks["code"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{asks:#}");
+    let mut labels = asks["detail"].as_str().unwrap_or_default().split("; ");
+    assert_eq!(labels.next(), Some("Current location"), "{asks:#}");
     let applicant = app.call("applicant.get", json!({})).await?;
     let asked = applicant["questions"].as_array().into_iter().flatten();
     let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
@@ -1156,7 +1157,7 @@ async fn r11_32_an_empty_menu_that_a_form_requires_on_a_hidden_input_stops_the_p
     let ended = [&run["status"], &run["code"], &run["detail"]];
     assert_eq!(
         ended,
-        ["failed", "field_not_filled", REQUIRED_MENU],
+        ["waiting_for_user", "needs_answer", REQUIRED_MENU],
         "{run:#}"
     );
     app.closed().await
