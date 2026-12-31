@@ -1,10 +1,11 @@
-use std::mem;
 use std::pin::pin;
 use std::sync::{Mutex, PoisonError};
 use std::task::{Context, Waker};
+use std::{iter, mem};
 
 use findsyoujobs_core::dispatch::{ACTIONS, call};
 use findsyoujobs_core::error::ErrorCode;
+use findsyoujobs_core::event::Event;
 use findsyoujobs_store::Connection;
 use serde_json::{Value, json};
 
@@ -432,8 +433,12 @@ async fn r13_2_an_undo_that_the_store_did_not_take_in_changed_no_job_board() -> 
     assert!(stopped.is_err(), "the store took the undo in");
     app.ctx.store.before_commit(|_| ())?;
     assert_eq!(remotive(&app).await?, [true, true]);
+    let mut events = app.ctx.events.subscribe();
     undo(&app, &chat, &message).await?;
     assert_eq!(remotive(&app).await?, [false, false]);
+    let is_told = |event: Event| matches!(event, Event::ChatChanged { id } if id == chat);
+    let mut heard = iter::from_fn(|| events.try_recv().ok());
+    assert!(heard.any(is_told), "no window heard that the chat changed");
     Ok(())
 }
 
