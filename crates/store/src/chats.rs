@@ -68,6 +68,10 @@ const ADD: &str = "INSERT INTO chat_messages
 const TOUCH: &str = "UPDATE chats SET updated_at = ?2 WHERE id = ?1";
 const REWRITE: &str =
     "UPDATE chat_messages SET body = ?2, card = ?3, card_state = ?4 WHERE id = ?1";
+const SET_UNDO: &str =
+    "UPDATE chat_messages SET card = json_set(card, '$.undo[#-1].args.is_enabled', json(?2))
+    WHERE card ->> '$.undo[#-1].tool' = 'sources.set_enabled' AND card ->> '$.undo[#-1].args.source' = ?1
+        AND CASE role WHEN 'tool' THEN body ->> '$.call.tool' END IN ('sources.follow', 'sources.unfollow')";
 const ALL: &str = concat!(messages!(), " WHERE chat_id = ?1 ORDER BY rowid");
 const LAST: &str = concat!(
     messages!(),
@@ -81,7 +85,7 @@ const END_TURN: &str = "UPDATE chats SET turn_id = NULL WHERE id = ?1 AND NOT EX
 
 pub(crate) const STATEMENTS: &[&str] = &[
     LIST, GET, COUNTS, NEW, TO_OPEN, RENAME, NAME, SET_LEVEL, DELETE, READ, ADD, TOUCH, REWRITE,
-    ALL, LAST, CALLS, TAKE_TURN, END_TURN,
+    SET_UNDO, ALL, LAST, CALLS, TAKE_TURN, END_TURN,
 ];
 
 /// What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.
@@ -330,6 +334,13 @@ pub fn rewrite(
 ) -> Result<(), StoreError> {
     let (card, state) = card.map(|(card, state)| (card, state.to_string())).unzip();
     db.execute(REWRITE, (id, body, card, state))?;
+    Ok(())
+}
+
+/// Puts the switch that the user just turned into each change that followed or unfollowed that job board, so its
+/// undo leaves the switch there.
+pub fn keep_switch(db: &Connection, source: &str, is_enabled: bool) -> Result<(), StoreError> {
+    db.execute(SET_UNDO, (source, is_enabled.to_string()))?;
     Ok(())
 }
 

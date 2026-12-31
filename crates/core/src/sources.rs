@@ -3,12 +3,12 @@ use std::collections::HashSet;
 use findsyoujobs_sources::board::{Board, is_open_board, lists_newest};
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::sources::{self, Source};
-use findsyoujobs_store::{DueAt, jobs, ops};
+use findsyoujobs_store::{DueAt, chats, jobs, ops};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
 use crate::boards;
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::places;
 use crate::prefs::{self, Prefs, spelled_out};
@@ -200,8 +200,15 @@ pub async fn follow(ctx: Ctx, input: Follow) -> Result<FollowedBoard, CoreError>
         },
     };
     let (url, source) = (board.url.clone(), board.source.clone());
+    let is_by_hand = matches!(ctx.caller, Caller::User);
     ctx.store
-        .write(move |db| sources::follow(db, &url, &source, now))
+        .write(move |db| {
+            sources::follow(db, &url, &source, now)?;
+            if is_by_hand {
+                chats::keep_switch(db, &source, true)?;
+            }
+            Ok(())
+        })
         .await?;
     Ok(FollowedBoard {
         was_followed: followed.iter().any(|other| other.url == board.url),
@@ -270,8 +277,15 @@ pub async fn set_enabled(ctx: Ctx, input: Enabled) -> Result<NoOutput, CoreError
         let unknown = format!("the app reads no job board named {source}");
         return Err(CoreError::new(ErrorCode::BoardUnknown, unknown));
     }
+    let is_by_hand = matches!(ctx.caller, Caller::User);
     ctx.store
-        .write(move |db| sources::set_enabled(db, &source, is_enabled))
+        .write(move |db| {
+            sources::set_enabled(db, &source, is_enabled)?;
+            if is_by_hand {
+                chats::keep_switch(db, &source, is_enabled)?;
+            }
+            Ok(())
+        })
         .await?;
     Ok(NoOutput {})
 }
