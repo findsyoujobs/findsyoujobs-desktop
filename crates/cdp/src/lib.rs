@@ -20,4 +20,4 @@ mod transport;
 pub use client::{Client, Command, Event, EventKind, SessionId};
 pub use error::CdpError;
 pub use pace::pace;
-pub use transport::{Chrome, LaunchError, launch};
+pub use transport::{Chrome, LaunchError, Process, launch};

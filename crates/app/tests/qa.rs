@@ -28,11 +28,10 @@ use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Once, mpsc};
-use std::time::Duration;
 use std::{env, io, process, thread};
 
 use listed::has_listed;
-use real_window::{Helper, Screen};
+use real_window::{HANG, Helper, Screen};
 #[cfg(target_os = "macos")]
 use security_framework::os::macos::keychain::SecKeychain;
 use serde_json::{Value, json};
@@ -50,7 +49,6 @@ const DOOR: &str = "door ";
 const DRIVER: &str = include_str!("../../../.claude/skills/verify-findsyoujobs/driver.js");
 const PAST_EVERY_SCREEN: f64 = 100_000.0;
 const STRIP_ON_SCREEN: f64 = 2.0;
-const WAIT: Duration = Duration::from_secs(30);
 
 fn main() -> Outcome {
     match env::var_os(FOLDER) {
@@ -166,10 +164,10 @@ fn first_line(app: &mut Child) -> Result<String, Box<dyn Error>> {
     });
     #[expect(
         clippy::disallowed_methods,
-        reason = "the wait is on the app's first line, and an app that never writes it fails the test after 30 s instead of hanging it"
+        reason = "the wait is on the app's first line, and an app that never writes it fails the test after `HANG` instead of hanging it"
     )]
-    let line = heard.recv_timeout(WAIT);
-    let line = line.map_err(|error| format!("the app wrote no line in {WAIT:?}: {error}"))??;
+    let line = heard.recv_timeout(HANG);
+    let line = line.map_err(|error| format!("the app wrote no line in {HANG:?}: {error}"))??;
     Ok(line.trim().to_owned())
 }
 
@@ -200,7 +198,7 @@ fn send_the_empty_page(mut reader: TcpStream) -> io::Result<()> {
 
 fn ask(port: u16, script: &str) -> Result<Value, Box<dyn Error>> {
     let mut door = TcpStream::connect((Ipv4Addr::LOCALHOST, port))?;
-    door.set_read_timeout(Some(WAIT))?;
+    door.set_read_timeout(Some(HANG))?;
     door.write_all(script.as_bytes())?;
     door.shutdown(Shutdown::Write)?;
     let mut answer = String::new();

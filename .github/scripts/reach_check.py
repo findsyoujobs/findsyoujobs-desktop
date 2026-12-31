@@ -99,9 +99,14 @@ def _cargo_metadata(root: str) -> dict:
 
 
 def _cargo_test(root: str, paths: list[str], folder: str) -> list[str]:
+    """The run of each test program that holds a mark. The dep-info file of a program says so once it is built."""
     crates = {os.path.dirname(package["manifest_path"]): package["name"] for package in _cargo_metadata(root)["packages"]}
     names = {crates[crate] for crate in crates for path in paths if os.path.join(root, path).startswith(f"{crate}/")}
-    return ["cargo", "nextest", "run", *(argument for name in sorted(names) for argument in ("-p", name))]
+    packages = [argument for name in sorted(names) for argument in ("-p", name)]
+    listing = ["cargo", "nextest", "list", *packages, "--list-type", "binaries-only", "--message-format", "json"]
+    built = json.loads(subprocess.run(listing, cwd=root, check=True, stdout=subprocess.PIPE, text=True).stdout)["rust-binaries"]
+    marked = [name for name in sorted(built) if f"{folder}/built/" in _read(os.path.splitext(built[name]["binary-path"])[0] + ".d")]
+    return ["cargo", "nextest", "run", *packages, "-E", " + ".join(f"binary_id(={name})" for name in marked)]
 
 
 def _cargo_built(root: str, folder: str, count: int) -> set[int]:

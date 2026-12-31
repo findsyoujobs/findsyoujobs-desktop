@@ -30,7 +30,7 @@ use findsyoujobs_core::dispatch::Dispatcher;
 use findsyoujobs_core::llm::Tools;
 use findsyoujobs_store::{FILE_NAME, Store};
 use listed::has_listed;
-use real_window::{Helper, Screen, keep_out_of_the_dock, unseen_context};
+use real_window::{HANG, Helper, Screen, keep_out_of_the_dock, unseen_context};
 use serde_json::json;
 use tauri::async_runtime::block_on;
 use tauri::plugin::{self, TauriPlugin};
@@ -43,9 +43,6 @@ const FOLDER: &str = "FINDSYOUJOBS_QUIT_TEST_FOLDER";
 /// The child of this variable starts Chrome before it is ready.
 const CHROME: &str = "FINDSYOUJOBS_QUIT_TEST_CHROME";
 const READY: &str = "the window is ready";
-/// This limit ends a test that hangs. The app itself gives its tools 5 s and its Chrome 3 s to end, and a
-/// busy Mac took over 5 s to start the fake `claude`.
-const WAIT: Duration = Duration::from_secs(30);
 #[cfg(unix)]
 const SIGKILL: i32 = 9;
 
@@ -99,7 +96,7 @@ fn closer() -> TauriPlugin<Wry> {
 }
 
 fn close_when_told(app: &AppHandle, ended: &mpsc::Receiver<()>) -> Outcome {
-    arrived(ended, WAIT).map_err(|error| format!("the queued operation did not end: {error}"))?;
+    arrived(ended, HANG).map_err(|error| format!("the queued operation did not end: {error}"))?;
     if env::var_os(CHROME).is_some() {
         let core = app.state::<Dispatcher>();
         let status = block_on(core.dispatch("browser.status", json!({})));
@@ -289,7 +286,7 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     });
 
     let mut app = the_app_on(&folder, screen)?.env("SHELL", shell).spawn()?;
-    let started = arrived(&told, WAIT).map_err(|error| format!("no call started: {error}"));
+    let started = arrived(&told, HANG).map_err(|error| format!("no call started: {error}"));
     if started.is_err() {
         run(&mut kill("-KILL", app.id()))?;
     }
@@ -307,7 +304,7 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     if left_call.exists() {
         return Err("the app kept the folder that an app before it left".into());
     }
-    arrived(&told, WAIT).map_err(|_| format!("the tool or its child still ran after {WAIT:?}"))?;
+    arrived(&told, HANG).map_err(|_| format!("the tool or its child still ran after {HANG:?}"))?;
     let store = Store::open(&folder)?;
     let left: (String, String) = block_on(store.read(|db| {
         Ok(db.query_row(
@@ -466,11 +463,11 @@ fn ended(mut app: Child) -> Result<ExitStatus, Box<dyn Error>> {
     let id = app.id();
     let (done, waiting) = mpsc::channel();
     thread::spawn(move || done.send(app.wait()));
-    match arrived(&waiting, WAIT) {
+    match arrived(&waiting, HANG) {
         Ok(status) => Ok(status?),
         Err(_) => {
             run(&mut kill("-KILL", id))?;
-            Err(format!("the app still ran after {WAIT:?}").into())
+            Err(format!("the app still ran after {HANG:?}").into())
         }
     }
 }
@@ -537,9 +534,9 @@ impl Dock {
         });
         #[expect(
             clippy::disallowed_methods,
-            reason = "the wait is on lsappinfo's first line, and a silent lsappinfo fails the test after `WAIT` instead of hanging it"
+            reason = "the wait is on lsappinfo's first line, and a silent lsappinfo fails the test after `HANG` instead of hanging it"
         )]
-        while !records.recv_timeout(WAIT)??.contains("sessionID=") {}
+        while !records.recv_timeout(HANG)??.contains("sessionID=") {}
         Ok(Self(Some((listener, records))))
     }
 
@@ -548,12 +545,12 @@ impl Dock {
             return Ok(());
         };
         let pid = format!("\"pid\"={id} ");
-        let end = Instant::now() + WAIT;
+        let end = Instant::now() + HANG;
         let mut app = None;
         loop {
             #[expect(
                 clippy::disallowed_methods,
-                reason = "the wait is on macOS's next record, and a record that never comes fails the test after `WAIT` instead of hanging it"
+                reason = "the wait is on macOS's next record, and a record that never comes fails the test after `HANG` instead of hanging it"
             )]
             let waited = records.recv_timeout(end.saturating_duration_since(Instant::now()));
             let record = waited.map_err(|error| {
