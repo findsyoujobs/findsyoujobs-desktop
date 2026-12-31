@@ -493,7 +493,7 @@ const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
     ("Are you legally authorized", "No"),
     ("Have you worked at DoorDash?", "I am a previous employee"),
     ("Applicant Privacy Acknowledgement", "Yes"),
-    ("Would you like to receive communications", "No"),
+    ("May employers send you text messages", "No"),
     ("If you are local", "Yes"),
     ("Do you have an immediate family member", "No"),
     ("Will you now require", "No"),
@@ -550,23 +550,26 @@ async fn r11_32_a_group_of_boxes_with_1_ticked_does_not_stop_the_press() -> Outc
     Ok(())
 }
 
+/// The page draws a calendar for "Date" and takes no typing there.
 #[tokio::test]
-async fn r11_32_each_required_consent_gets_its_own_tick() -> Outcome {
+async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_the_press()
+-> Outcome {
     let form = include_str!("../../../fixtures/apply/wpforms-1-consent-ticked.html");
     let (app, employer, id) = answering(form, &[], "0").await?;
     let form = app.ended(&id).await?;
-    let consents = [
+    let ticked = [
         "I authorize direct deposit of my payments",
         "I agree to the terms and conditions",
-    ];
-    let ticked = consents.map(|label| answered(&form, label));
+    ]
+    .map(|label| answered(&form, label));
     let by_rule = ["rule", "Yes", "filled"];
     assert_eq!(ticked, [by_rule; 2], "{:#}", form["answers"]);
     let mut sent = employer.requests().into_iter();
     let sent = sent.find(|one| one.path.starts_with("/templates/"));
-    let sent = sent.ok_or("the app pressed nothing")?.body;
-    let sent = String::from_utf8_lossy(&sent).into_owned();
-    assert!(consents.iter().all(|one| sent.contains(one)), "{sent}");
+    let run = &form["runs"][0];
+    assert!(sent.is_none(), "the app pressed Submit: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["failed", "field_not_filled", "Date"]);
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }

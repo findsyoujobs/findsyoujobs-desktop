@@ -297,8 +297,9 @@
     const nodes = find(CONTROL).filter((node) => isControl(node) && !taken.has(node) && (isSeen(node) || isMenu(node)) && !node.closest(OUTSIDE) && !node.closest(COOKIES));
     const groups = [];
     for (const node of nodes) {
-      if (taken.has(node) || node.disabled || node.readOnly && node.getAttribute("role") !== "combobox") continue;
       const role = node.getAttribute("role");
+      const isSettled = node.readOnly && role !== "combobox" && !(isRequired(node) && node.value === "");
+      if (taken.has(node) || node.disabled || isSettled) continue;
       const isRadio = node.type === "radio" || role === "radio";
       const isBox = node.type === "checkbox" || role === "checkbox";
       if (!isRadio && !isBox) {
