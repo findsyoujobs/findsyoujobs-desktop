@@ -30,7 +30,7 @@ use std::sync::{Once, mpsc};
 use std::time::Duration;
 use std::{env, io, process, thread};
 
-use real_window::{Helper, Screen};
+use real_window::{Helper, Screen, has_listed};
 #[cfg(target_os = "macos")]
 use security_framework::os::macos::keychain::SecKeychain;
 use serde_json::{Value, json};
@@ -53,6 +53,7 @@ const WAIT: Duration = Duration::from_secs(30);
 fn main() -> Outcome {
     match env::var_os(FOLDER) {
         Some(folder) => app(folder),
+        None if has_listed("the_door_runs_the_driver_on_a_page") => Ok(()),
         None => the_door_runs_the_driver_on_a_page(),
     }
 }

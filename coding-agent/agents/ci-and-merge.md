@@ -10,6 +10,7 @@ CI runs on each push to a pull request, on each merge group and on each push to 
 - **Skipped.** A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)).
 - **The reach check.** The job `Each assertion in a changed Rust test runs` runs the tests of each changed crate a second time, with a mark at each assertion. It runs beside the `Rust` jobs, so none of them waits for it.
 - **Kept.** Both Rust jobs start from the dependencies that the last push to `main` built. The action `Swatinem/rust-cache` keeps them for each operating system. The jobs build our own crates each time.
+- **The time limit.** `cargo-nextest` runs each Rust test in its own process. It ends a test after 5 minutes, names it, and runs the rest ([`.config/nextest.toml`](../../.config/nextest.toml)). For the same limit on your machine, install `cargo-nextest` and run `cargo nextest run`.
 - **Slow.** Mutation testing runs only on a pull request labelled `slow-checks`. The Kani proofs also run on merge groups and on `main`.
 - **Reruns.** A newer push cancels the older run. Only the `Proof` workflow reruns when the body changes. After a pull request changes its base branch, `Proof` fails until a push, or closing and reopening it, runs every check on the new base.
 - **A chance failure.** Never rerun a test for a pass. It is [a defect](manager.md#the-loop).
