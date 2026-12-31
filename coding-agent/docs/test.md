@@ -861,16 +861,16 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 |---|---|---|---|
 | J12.1 | A full session with LinkedIn off, then turn it on | 0 requests to the people source fakes while off. The risk notice shows before the first request | [R12.3][sp12-3] |
 | J12.2 | Build with the LinkedIn feature off, then read the binary and every screen | The string "linkedin" appears nowhere, in any case | [R12.1][sp12-1], [design section 19.4][d19.4] |
-| J12.3 | Search jobs logged out, press Next page, move the clock 12 hours | 25 a page, Next works, the cursor expires, and the meter allows 7 pages an hour | [R12.4][sp12-4] |
+| J12.3 | Search jobs logged out, press Next page, move the clock 12 hours | 10 a page, Next works, the cursor expires, and the meter allows 7 pages an hour | [R12.4][sp12-4] |
 | J12.4 | Set each membership and a risk percent | The caps shown match, and sends stop at the cap | [R12.5][sp12-5] |
 | J12.5 | A send that hits the limit dialog | The send is charged, then refunded | [R12.6][sp12-6] |
 | J12.6 | 429, 999, the limit dialog and "unusual activity", in turn | Each pauses every LinkedIn operation and shows when the pause ends, by the pause rules | [R12.7][sp12-7] |
 | J12.7 | 503, 401, 403 and 404 | 3 retries, an expired session, then the person skipped | [R12.8][sp12-8] |
 | J12.8 | Kill the app after the Connect click and after the message send, then relaunch and click nothing | The fake shows 1 invite and 1 message. Both settle by reading, which the relaunched app starts by itself | [R12.10][sp12-10], [R2.41][sp2-41], [I5][t-inv] |
 | J12.9 | 20 sends | The gaps between them follow R12.11, and typing follows R12.12 | [R12.11][sp12-11], [R12.12][sp12-12] |
-| J12.10 | A company name that matches 3 companies | The app asks once and reuses the answer | [R12.13][sp12-13] |
+| J12.10 | 2 jobs at an employer whose name 3 companies on LinkedIn have. Answer on 1 of them. Then the same with "None of these" | The app asks once and reuses the answer for the other job. It searches people only at the company picked. With "None of these" it asks nobody, and the application goes out | [R12.13][sp12-13] |
 | J12.11 | Sync with replies from both sides, an unknown degree, and an invite 60 days old | Each contact moves by who wrote last. The old invite is archived | [R12.14][sp12-14], [R12.15][sp12-15] |
-| J12.12 | The outreach tick, with invites off for Casey | Discovers and drafts run. Casey's invite is refused, and the candidate's click sends | [R12.16][sp12-16], [R12.17][sp12-17] |
+| J12.12 | "Apply with referral" with asking on, then off, by the candidate and by Casey | With asking on, the app finds people and asks as many as the candidate chose. With it off, the press is refused whoever makes it, and nothing goes out | [R12.16][sp12-16], [R12.17][sp12-17] |
 | J12.13 | A LinkedIn-hosted posting, and an Easy Apply posting | The first goes to the employer's own form. The second submits and settles on "Applied" | [R12.18][sp12-18], [R12.19][sp12-19] |
 | J12.14 | A checkpoint, an auth wall and a page no rule knows | 1 notification and a banner for the wall. The unknown page gets a label from the fixed list | [R12.20][sp12-20], [R12.21][sp12-21] |
 | J12.15 | Real invites and a referral ask on the maintainer's account | Each confirmed by reading | Live |
