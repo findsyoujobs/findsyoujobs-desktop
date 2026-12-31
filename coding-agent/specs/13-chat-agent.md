@@ -181,7 +181,7 @@ The window floats at the bottom right, over every screen, the live view included
 | `browser.navigate` | Opens an http or https link |
 | `browser.observe` | Lists the fields, then the buttons and the links, those of the page's header and footer last. Each has an id, a kind, a label, what it holds and what it offers |
 | `browser.read_text` | The words that the page shows |
-| `browser.type` | Types in a text field. It refuses a password field, and a line break in a field where Enter can send |
+| `browser.type` | Types in a text field. It refuses a password field. It takes a line break only in a `textarea`, where Enter starts a new line on a form |
 | `browser.choose` | Takes 1 option of a list, a group or a box, by the option's exact words. A wrong option's error names those on offer |
 | `browser.upload` | Prints the user's own resume, or the resume of an application, to a PDF and gives it to a file field. It takes `resume` or a document's id, so a path is an unknown document |
 
@@ -189,7 +189,7 @@ An id holds for 1 look. An id from an older look, or of an element that the page
 
 **The page belongs to the turn.** The live view shows the pages of the Applier's runs, and not yet the page of a turn. So a turn has a page of its own, in the browser profile that the Applier uses. The first `browser.navigate` opens it, and it closes as the turn ends. Before that, and for the user's own call, the other 5 fail with `no_page`. The step that shows a turn's page in the live view hands Casey the page on the screen.
 
-**No browser tool sends.** `apply.start` is the 1 path of an application: it writes the run before the click and settles it by reading ([`AGENTS.md`][agents], 1 path per action). So a call to `browser.click` fails with `no_click`, and Casey goes to another page by its link alone. `browser.choose` still presses 1 of 2 buttons that read "Yes" and "No", because many forms ask that way. No recorded form sends on such a press.
+**An application goes out by `apply.start` alone.** It is the 1 path of an application: it writes the run before the click and settles it by reading ([`AGENTS.md`][agents], 1 path per action). So a call to `browser.click` fails with `no_click`, and Casey goes to another page by its link alone. 2 ways to send by chance are left, and no recording shows either. `browser.choose` presses 1 of 2 buttons that read "Yes" and "No", because many forms ask that way. `browser.type` presses Enter for a line break in a `textarea`, and the box of a chat can send on Enter.
 
 **The screenshot of [R13.8][R13.8] waits.** The app's request to a model carries text only.
 
