@@ -26,17 +26,17 @@ function NextStep({ shell: { t, settings }, card: { stage, stage_since, news }, 
   const stands = t(`applications.stage.${stage}`);
   if (stage === "interviewing" && news?.kind === "assessment") {
     return (
-      <span className="truncate font-bold text-warnInk">
+      <span className="font-bold text-warnInk">
         {news.due_on === null ? t("applications.next.test_open") : t("applications.next.test", { date: dueDay(language, news.due_on) })}
       </span>
     );
   }
   if (stage === "interviewing" && news?.kind === "interview") {
-    return <span className="truncate font-bold text-goodInk">{t("applications.next.replied", { date: shortDay(language, news.received_at) })}</span>;
+    return <span className="font-bold text-goodInk">{t("applications.next.replied", { date: shortDay(language, news.received_at) })}</span>;
   }
   const since = stage === "rejected" && news?.kind === "rejection" ? news.received_at : stage_since;
   return (
-    <span className={`truncate font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>
+    <span className={`font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>
       {stage === "applied" ? stands : `${stands} · ${shortDay(language, since)}`}
     </span>
   );
