@@ -32,3 +32,19 @@ Each board below was read once, on 2026-12-23 unless its row names another day, 
 | `jobicy.xml` | `https://jobicy.com/?feed=job_feed`, on 2026-12-31 | 2 of 200 jobs kept |
 | `landing-jobs.xml` | `https://landing.jobs/feed`, on 2026-12-31 | 2 of 64 jobs kept |
 | `fingerprints.json` | None. 8 job descriptions from the old app's scoring bench, `docs/internal/evidence/2026-09-25-scoring-bench/dataset.json`, read on 2026-12-23 | `python_fingerprint` is `to_signed64(simhash64(description))` from the old app's `sidecar/modules/scraper/fingerprint.py`, run after the redaction |
+
+The pages below are in `boards/`. Google Chrome on a Mac in India, signed in to nothing, showed each one on 2026-12-31, and its HTML was saved once the page had drawn. Every script, style, image and button was removed, and so was every attribute except `id`, `href`, `title`, `datetime`, `data-testid`, `data-qa`, `data-xds`, `target`, `hidden`, `lang`, `type` and the class `icon-lane`.
+
+| File | Address | What was cut |
+|---|---|---|
+| `arbeitsagentur.html` | `https://www.arbeitsagentur.de/jobsuche/suche?angebotsart=1&was=Software+Engineer&wo=M%C3%BCnchen&umkreis=25&sort=veroeffdatum&page=1` | The heading and 3 results kept |
+| `arbeitsagentur-detail.html` | `https://www.arbeitsagentur.de/jobsuche/jobdetail/10001-1004204209-S` | The title and the text kept |
+| `arbeitsagentur-elsewhere.html` | `https://www.arbeitsagentur.de/jobsuche/jobdetail/12336-a26f1128j0459515-S` | The title and the link to the other site kept |
+| `xing.html` | `https://www.xing.com/jobs/search?keywords=Software%20Engineer&location=Berlin&sort=date` | The heading and 3 of 12 results kept, 1 of them an advert of another site. Each result got a `style` that keeps the size the site's own styles gave it, so that a click can reach its link |
+| `xing-none.html` | `https://www.xing.com/jobs/search?keywords=Engineer&location=&sort=date` | The headings kept |
+| `xing-detail.html` | `https://www.xing.com/jobs/berlin-software-engineer-plattformen-anwendungen-158813256` | The title and the text kept |
+| `xing-senior-detail.html` | `https://www.xing.com/jobs/berlin-senior-software-engineer-ki-gestuetzte-entwicklung-159611552` | The title and the text kept |
+| `reed.html` | `https://www.reed.co.uk/jobs?keywords=Software+Engineer&location=London&dateCreatedOffSet=lastweek&pageno=1` | The heading and 3 results kept |
+| `reed-2.html` | `https://www.reed.co.uk/jobs?sortby=DisplayDate&keywords=software%20engineer&location=London&pageno=2` | The heading and 2 results kept |
+| `reed-none.html` | `https://www.reed.co.uk/jobs?sortby=DisplayDate&keywords=zzqqxxjj&location=London` | The heading kept |
+| `reed-detail.html` | `https://www.reed.co.uk/jobs/ai-software-engineer-investment-management-c-net-angular/57716391` | The title and the text kept |

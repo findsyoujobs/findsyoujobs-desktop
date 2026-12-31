@@ -27,6 +27,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::llm::holds::Hold;
 use crate::settings::known;
 
+pub(crate) use form::mouse;
 pub(crate) use run::run;
 
 /// The kind of operation that fills and sends 1 form.

@@ -2,6 +2,7 @@ pub mod app;
 pub mod applicant;
 pub mod applications;
 pub mod apply;
+mod boards;
 pub mod browser;
 pub mod clock;
 pub mod countries;
