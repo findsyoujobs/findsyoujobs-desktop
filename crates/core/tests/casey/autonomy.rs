@@ -160,6 +160,18 @@ async fn r13_2_casey_is_told_why_only_the_user_may_call_an_excluded_action() -> 
 }
 
 #[tokio::test]
+async fn r13_19_a_click_is_refused_at_every_level_with_a_code_of_its_own() -> Outcome {
+    let (ctx, _folder) = context()?;
+    for level in LEVELS {
+        let refused = casey(&ctx, level, "browser.click", json!({ "id": "a-1" })).await;
+        let (code, why) = refused.err().ok_or("it clicked")?;
+        assert_eq!(code, ErrorCode::NoClick, "{level:?}");
+        assert!(why.contains("may send"), "{why}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn r13_2_casey_changes_a_setting_but_never_its_own_limit() -> Outcome {
     let (ctx, _folder) = context()?;
     let off = json!({ "autopilot_apply": false });

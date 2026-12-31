@@ -20,10 +20,11 @@ async fn r13_1_the_model_gets_each_action_but_the_excluded_ones_and_nothing_else
         .collect();
     let expected: Vec<&str> = ACTIONS
         .iter()
-        .filter(|action| !matches!(action.agent, Agent::Excluded(_)))
+        .filter(|action| !matches!(action.agent, Agent::Excluded(_) | Agent::Withheld(..)))
         .map(|action| action.name)
         .collect();
     assert_eq!(told, expected);
+    assert!(!system.contains("browser.click"), "{system}");
     let paid = ACTIONS.iter().filter(|action| action.cost != Cost::Free);
     for action in paid.filter(|action| told.contains(&action.name)) {
         assert!(
@@ -54,17 +55,19 @@ async fn j13_3_a_tool_that_casey_may_not_call_fails_with_its_code_and_the_turn_g
                 calls("I look.", "jobs.eat", json!({})),
                 calls("I list.", "jobs.list", json!({ "colour": "red" })),
                 calls("I save.", "resume.save", resume),
+                calls("I press it.", "browser.click", json!({ "id": "a-1" })),
                 says("I can't change your resume."),
             ],
         )
         .await?;
     let step = |text: &str, code: &str| ("tool".to_owned(), text.to_owned(), code.to_owned());
     assert_eq!(
-        shown(&chat)[1..4],
+        shown(&chat)[1..5],
         [
             step("I look.", "unknown_action"),
             step("I list.", "invalid_input"),
             step("I save.", "only_the_user"),
+            step("I press it.", "no_click"),
         ]
     );
     assert!(

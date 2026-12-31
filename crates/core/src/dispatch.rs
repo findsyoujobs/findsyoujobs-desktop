@@ -106,6 +106,8 @@ pub enum Agent {
     StopsBeforeSending,
     /// Only the user may call it, for this reason.
     Excluded(&'static str),
+    /// Casey may not call it yet, with this code and for this reason.
+    Withheld(ErrorCode, &'static str),
 }
 
 /// Who calls an action.
@@ -416,11 +418,14 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "browser.click",
-        description: "Clicks 1 button or link on the page, and says whether the page changed. It refuses a button that sends an application, an invite or a message",
+        description: "Clicks 1 button or link on the page, and says whether the page changed",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::UnlessReadOnly,
+        agent: Agent::Withheld(
+            ErrorCode::NoClick,
+            "a click may send something in the user's name, and the app can't stop that yet",
+        ),
         #[cfg(feature = "schema")]
         input_schema: schema::<page::ElementInput>,
         #[cfg(feature = "schema")]
@@ -1632,6 +1637,7 @@ pub fn refusal(
     let sends = action.reversibility == Reversibility::Irreversible;
     match (action.agent, level) {
         (Agent::Excluded(reason), _) => Some((ErrorCode::OnlyTheUser, reason)),
+        (Agent::Withheld(code, reason), _) => Some((code, reason)),
         (Agent::UnlessReadOnly | Agent::StopsBeforeSending, Level::ReadOnly) => {
             Some((ErrorCode::ReadOnly, "the chat is at Read only"))
         }

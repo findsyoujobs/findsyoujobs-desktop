@@ -989,6 +989,7 @@
     "no_sending": "La conversation de Casey est sur Aucun envoi, donc rien n'a été envoyé.",
     "read_only": "Cette conversation est en Lecture seule, donc Casey ne modifie que des documents.",
     "no_page": "Casey n'a aucune page ouverte.",
+    "no_click": "Casey ne peut pas encore cliquer sur une page.",
     "element_expired": "La page a changé avant que Casey ait pu agir."
   },
   "tailored": {

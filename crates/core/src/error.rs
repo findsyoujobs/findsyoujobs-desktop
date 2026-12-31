@@ -142,6 +142,7 @@ pub enum ErrorCode {
     NoSending,
     ReadOnly,
     NoPage,
+    NoClick,
     ElementExpired,
 }
 

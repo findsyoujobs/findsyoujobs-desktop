@@ -993,6 +993,7 @@
     "no_sending": "Czat Casey ma poziom Bez wysyłania, więc nic nie zostało wysłane.",
     "read_only": "Ten czat ma poziom Tylko odczyt, więc Casey zmienia tylko dokumenty.",
     "no_page": "Casey nie ma otwartej żadnej strony.",
+    "no_click": "Casey nie może jeszcze klikać na stronie.",
     "element_expired": "Strona zmieniła się, zanim Casey zdążył coś zrobić."
   },
   "tailored": {

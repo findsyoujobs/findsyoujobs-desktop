@@ -27,10 +27,6 @@ impl Turned {
     /// The app's clock stands still, so none of its deadlines ends work that a busy computer does
     /// slowly.
     async fn start() -> Outcome<Self> {
-        Self::with_clock(Clock::seam(0, 0).0).await
-    }
-
-    async fn with_clock(clock: Clock) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let store = Arc::new(Store::open(folder.path())?);
         let turn = Turn {
@@ -38,7 +34,7 @@ impl Turned {
             level: Level::Autopilot,
             page: OpenPage::default(),
         };
-        let clock = Arc::new(clock);
+        let clock = Arc::new(Clock::seam(0, 0).0);
         let ctx = Ctx {
             caller: Caller::Agent(turn),
             browser: Arc::new(Host::new(installed_at(), folder.path(), Arc::clone(&clock))),
@@ -140,49 +136,19 @@ async fn an_element_that_the_page_took_away_has_expired() -> Outcome {
 }
 
 #[tokio::test]
-async fn r13_9_a_click_runs_at_once_and_follows_the_page_it_opens() -> Outcome {
+async fn r13_19_a_click_on_an_open_page_is_refused_and_leaves_the_page_as_it_is() -> Outcome {
     let page = Turned::at("opens.html").await?;
-    for (label, title) in [("Apply on our site", "next"), ("Next", "next")] {
-        let id = page.id("link", label).await?;
-        let now = page.call("browser.click", json!({ "id": id })).await?;
-        assert_eq!(now["title"], title);
-        assert_eq!(now["has_changed"], true);
-        let old = page.refused("browser.click", json!({ "id": id })).await?;
-        assert_eq!(old.0, ErrorCode::ElementExpired);
+    for (kind, label) in [
+        ("link", "Apply on our site"),
+        ("button", "Apply"),
+        ("button", "Stay"),
+    ] {
+        let id = page.id(kind, label).await?;
+        let (code, _) = page.refused("browser.click", json!({ "id": id })).await?;
+        assert_eq!(code, ErrorCode::NoClick, "{label}");
     }
-    page.call(
-        "browser.navigate",
-        json!({ "url": page.site.url("opens.html") }),
-    )
-    .await?;
-    let id = page.id("button", "Apply").await?;
-    let now = page.call("browser.click", json!({ "id": id })).await?;
-    assert_eq!(now["title"], "next", "a way to a form is no submit");
-    page.end().await
-}
-
-#[tokio::test]
-async fn a_click_that_changes_nothing_says_so() -> Outcome {
-    let page = Turned::with_clock(Clock::start(0)).await?;
-    let url = page.site.url("opens.html");
-    page.call("browser.navigate", json!({ "url": url })).await?;
-    let id = page.id("button", "Stay").await?;
-    let now = page.call("browser.click", json!({ "id": id })).await?;
-    assert_eq!(now["title"], "opens");
-    assert_eq!(now["has_changed"], false);
-    page.end().await
-}
-
-#[tokio::test]
-async fn casey_clicks_no_button_that_sends() -> Outcome {
-    let page = Turned::at("enable.html").await?;
-    let name = page.id("text", "Name").await?;
-    page.call("browser.type", json!({ "id": name, "text": "Asha" }))
-        .await?;
-    let send = page.id("button", "Submit application").await?;
-    let (code, why) = page.refused("browser.click", json!({ "id": send })).await?;
-    assert_eq!(code, ErrorCode::OnlyTheUser);
-    assert!(why.contains("`apply.start`"), "{why}");
+    let read = page.call("browser.read_text", json!({})).await?;
+    assert_eq!(read["title"], "opens");
     page.end().await
 }
 
@@ -221,7 +187,6 @@ async fn an_act_on_an_element_of_another_kind_is_refused() -> Outcome {
         (look[0][0].clone(), look[2][0].clone())
     };
     for (action, input) in [
-        ("browser.click", json!({ "id": name })),
         ("browser.type", json!({ "id": later, "text": "a" })),
         ("browser.choose", json!({ "id": name, "option": "a" })),
         (

@@ -2140,6 +2140,7 @@
         "no_sending",
         "read_only",
         "no_page",
+        "no_click",
         "element_expired"
       ],
       "title": "ErrorCode",

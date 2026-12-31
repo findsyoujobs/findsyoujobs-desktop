@@ -989,6 +989,7 @@
     "no_sending": "O chat do Casey está em Sem envios, então nada foi enviado.",
     "read_only": "Este chat está em Somente leitura, então o Casey só altera documentos.",
     "no_page": "O Casey não tem nenhuma página aberta.",
+    "no_click": "O Casey ainda não pode clicar em uma página.",
     "element_expired": "A página mudou antes que o Casey pudesse agir."
   },
   "tailored": {

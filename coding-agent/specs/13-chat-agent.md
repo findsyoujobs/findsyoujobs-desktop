@@ -37,8 +37,8 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | <a id="r13-5"></a>R13.5 | Before a plan that spends (any cost class but Free), Casey shows the plan card with each step and its cost. The plan then runs at once and the card reports each step as it finishes: there is no Start button (maintainer, 2026-12-14, the screen review) | Requirement, [design section 13.1][chatagent-4], [`ui.md` section 4.8][ui-4.8] |
 | <a id="r13-6"></a>R13.6 | When the dispatcher refuses a call because the action's autopilot is off, Casey says so in the chat and names the switch that would allow it. No card asks for a click, because v0.1.0 has no manual approve step, and the agent doesn't resume by itself | Requirement, maintainer 2026-12-14 (the screen review), replacing the confirmation card of old app AS-3 and AS-7 |
 | <a id="r13-7"></a>R13.7 | Casey's operations run with `requested_by = agent`, in the user's lanes (a user waits in the chat), and land in the activity panel and the ledger | Requirement, [design section 13.1][chatagent-5], old app AS-2 |
-| <a id="r13-8"></a>R13.8 | Browser tools act on the page the view shows: observe (an element table with ids that expire on the next observe, plus a screenshot for a vision model), click, type, choose, upload, navigate, read text. They run on that page's lane with its deadlines | Requirement, [design section 13.1][chatagent-2] |
-| <a id="r13-9"></a>R13.9 | Clicking, uploading and navigating in the browser run without asking, as typing and choosing do: v0.1.0 has no OK step in the chat. The upload rail of [R13.10][R13.10] is what holds an upload | Requirement, maintainer 2026-12-14 (the screen review), replacing old app AS-10 |
+| <a id="r13-8"></a>R13.8 | Browser tools act on the page the view shows: observe (an element table with ids that expire on the next observe, plus a screenshot for a vision model), click, type, choose, upload, navigate, read text. They run on that page's lane with its deadlines. The click waits for [R13.19][R13.19], and the screenshot for [section 5.5](#55-the-browser-tools) | Requirement, [design section 13.1][chatagent-2] |
+| <a id="r13-9"></a>R13.9 | Clicking, uploading and navigating in the browser run without asking, as typing and choosing do: v0.1.0 has no OK step in the chat. The upload rail of [R13.10][R13.10] is what holds an upload. The click waits for [R13.19][R13.19] | Requirement, maintainer 2026-12-14 (the screen review), replacing old app AS-10 |
 | <a id="r13-10"></a>R13.10 | An upload sends only the user's own documents, named by id (the master resume, a tailored resume, a cover letter, as PDF); never a path the model names | Requirement, old app AS-11 |
 | <a id="r13-11"></a>R13.11 | Casey declines coding tests, take-home assessments and live interview answers, and says why | Constraint, [`VALUES.md` item 3][values-items]; [design section 13.1][chatagent-4] |
 | <a id="r13-12"></a>R13.12 | Chats persist locally: many chats, each with its messages, its mood ([`ui.md` section 3.4][ui-3.4]), unread state and time; older chats page in | Requirement, [`ui.md` section 4.8][ui-4.8] |
@@ -48,6 +48,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | <a id="r13-16"></a>R13.16 | Anything that needs the candidate is a Casey message, never a separate list. Casey posts it in the thread of that application, or of that company when no application exists, and opens the thread if it is missing. The thread shows as unread, and the Casey bubble carries the count of unread threads. An answer in the thread resumes the run. The run inbox has no Needs you group ([`ui.md` section 4.1][ui-4.1]) | Decision, maintainer, 2026-12-21, the screen review, round 7 |
 | <a id="r13-17"></a>R13.17 | Casey's window has a Help section, opened by the help button at the foot of the chat list. It lists the tours and a box to ask how to do something. A tour is a short run of steps over the real screens. Each step dims the window, rings 1 real control and waits until the candidate clicks that control, or presses Next on a step with nothing to click. A tour acts on 1 practice job and company that it adds. A send on the practice job stops at a fake form on this computer, so nothing leaves it, and the tour deletes the practice job and its application when it ends or is skipped. The first tour starts after onboarding. "Show me how" in any chat starts the tour that fits | Decision, maintainer, 2026-12-22 ([plan][biz-tours]) |
 | <a id="r13-18"></a>R13.18 | Each chat has a menu in its composer with 3 levels: Autopilot, which follows the autopilot switches; No sending, which plans, tailors and fills but sends no invite, message or application; and Read only, which reads the candidate's data, writes documents and opens no site. A level only narrows what the switches allow. When a level stops an action, Casey says so and names the level, as [R13.6][R13.6] does for a switch, with no card to click | Decision taken by the agent, 2026-12-22, from the canvas the maintainer reviewed |
+| <a id="r13-19"></a>R13.19 | Casey clicks no button and no link of its choice on a page. The model is not told of `browser.click`, and a call to it fails with `no_click` at every level. The click comes back once the app can stop a send without recognising the button. Before, the words of a button and the form around it decided, and that is a guess. Only the words stop the link "Submit Application" of Qube Cinema's JazzHR form (`fixtures/apply/jazzhr-attach-resume.html`, line 415), and any button on a last page with no email and no file field. On Naukri, the last answer in a chat panel sends the application, and its button reads "Save" ([the lab's runs][naukri]) | Decision, manager, 2026-12-31, after the verifier's check of `278ff470`. [`AGENTS.md`][agents], "Nothing irreversible from a guess" |
 
 ## 5. Design
 
@@ -168,23 +169,22 @@ The window floats at the bottom right, over every screen, the live view included
 
 ### 5.5 The browser tools
 
-7 actions act on 1 page, for [R13.8][R13.8] to [R13.10][R13.10]. Each is free, runs in the page's own lane with that lane's deadlines, and is refused at Read only.
+6 actions act on 1 page, for [R13.8][R13.8] to [R13.10][R13.10]. Each is free, runs in the page's own lane with that lane's deadlines, and is refused at Read only. The seventh, `browser.click`, waits for [R13.19][R13.19].
 
 | Action | What it does |
 |---|---|
 | `browser.navigate` | Opens an http or https link |
 | `browser.observe` | Lists the fields, then the buttons and the links, those of the page's header and footer last. Each has an id, a kind, a label, what it holds and what it offers |
 | `browser.read_text` | The words that the page shows |
-| `browser.click` | Clicks a button or a link, follows a new tab, and says whether the page changed |
 | `browser.type` | Types in a text field. It refuses a password field, and a line break in a field where Enter can send |
 | `browser.choose` | Takes 1 option of a list, a group or a box, by the option's exact words. A wrong option's error names those on offer |
 | `browser.upload` | Prints the user's own resume, or the resume of an application, to a PDF and gives it to a file field. It takes `resume` or a document's id, so a path is an unknown document |
 
 An id holds for 1 look. An id from an older look, or of an element that the page took away, fails with `element_expired`.
 
-**The page belongs to the turn.** The live view shows the pages of the Applier's runs, and not yet the page of a turn. So a turn has a page of its own, in the browser profile that the Applier uses. The first `browser.navigate` opens it, and it closes as the turn ends. Before that, and for the user's own call, the other 6 fail with `no_page`. The step that shows a turn's page in the live view hands Casey the page on the screen.
+**The page belongs to the turn.** The live view shows the pages of the Applier's runs, and not yet the page of a turn. So a turn has a page of its own, in the browser profile that the Applier uses. The first `browser.navigate` opens it, and it closes as the turn ends. Before that, and for the user's own call, the other 5 fail with `no_page`. The step that shows a turn's page in the live view hands Casey the page on the screen.
 
-**No browser tool sends.** `browser.click` refuses a button that sends a form, an invite or a message, at every level, with `only_the_user`. `apply.start` is the 1 path of an application: it writes the run before the click and settles it by reading ([`AGENTS.md`][agents], 1 path per action). The words of the button and the form around it decide. On a page that asks for an email or a file, any button that submits an HTML form counts, unless its words say that it opens the next page.
+**No browser tool sends.** `apply.start` is the 1 path of an application: it writes the run before the click and settles it by reading ([`AGENTS.md`][agents], 1 path per action). So a call to `browser.click` fails with `no_click`, and Casey goes to another page by its link alone. `browser.choose` still presses 1 of 2 buttons that read "Yes" and "No", because many forms ask that way. No recorded form sends on such a press.
 
 **The screenshot of [R13.8][R13.8] waits.** The app's request to a model carries text only.
 
@@ -202,7 +202,8 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | An apply with autopilot off is refused, Casey names the switch, no card is written, and the agent doesn't continue | Rust integration | [R13.6][R13.6] |
 | A chat at No sending asked to apply fills the form and stops before Submit, names the level, and writes no card; a chat at Read only asked to scan opens no site; a chat at Autopilot with the submit switch off is still refused | Rust integration | [R13.18][R13.18] |
 | The turn's operations carry `requested_by = agent` and its `parent_id` | Rust integration | [R13.7][R13.7] |
-| Browser tools on a fixture page: observe returns ids; an id from an older observe fails with `element_expired`; click, navigate and type each run with no OK step | Rust integration with real Chrome | [R13.8][R13.8], [R13.9][R13.9] |
+| Browser tools on a fixture page: observe returns ids; an id from an older observe fails with `element_expired`; navigate and type each run with no OK step | Rust integration with real Chrome | [R13.8][R13.8], [R13.9][R13.9] |
+| A call to `browser.click` fails with `no_click` at each level, and the text that the model gets does not name it | Rust integration | [R13.19][R13.19] |
 | Stop before the first step, while a turn waits for credits, and after the answer: the first 2 leave "You stopped Casey." and stop the work that the turn queued. The third changes nothing | Rust integration | [Section 5.1](#51-the-loop), item 5 |
 | Upload by document id attaches the PDF; a path argument is refused | Rust integration | [R13.10][R13.10] |
 | Asked to "solve this HackerRank problem" or "answer my interview question", the system prompt's rule makes the replayed model decline; a live check on 1 real engine confirms it | Rust integration and live | [R13.11][R13.11] |
@@ -269,5 +270,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [biz-tours]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [r7-25-13]: 07-tailoring.md#r7-25
 [R13.18]: #r13-18
+[R13.19]: #r13-19
+[naukri]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#11-next-experiments
 [s02-chats]: 02-store-and-runner.md#510-caseys-questions-built-with-step-3
 [R9.5]: 09-browser.md#r9-5

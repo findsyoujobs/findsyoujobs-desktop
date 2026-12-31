@@ -985,6 +985,7 @@
     "no_sending": "Casey 的聊天设为“不发送”，所以没有发送任何内容。",
     "read_only": "此聊天设为“只读”，所以 Casey 只会改动文档。",
     "no_page": "Casey 没有打开任何页面。",
+    "no_click": "Casey 还不能在页面上点击。",
     "element_expired": "Casey 还没来得及操作，页面就变了。"
   },
   "tailored": {

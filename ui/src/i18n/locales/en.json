@@ -985,6 +985,7 @@
     "no_sending": "Casey's chat is at No sending, so nothing was sent.",
     "read_only": "This chat is at Read only, so Casey changes nothing but documents.",
     "no_page": "Casey has no page open.",
+    "no_click": "Casey can't click on a page yet.",
     "element_expired": "The page changed before Casey could act on it."
   },
   "tailored": {

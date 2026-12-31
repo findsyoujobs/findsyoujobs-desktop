@@ -985,6 +985,7 @@
     "no_sending": "De chat van Casey staat op Niets versturen, dus er is niets verstuurd.",
     "read_only": "Deze chat staat op Alleen lezen, dus Casey wijzigt alleen documenten.",
     "no_page": "Casey heeft geen pagina open.",
+    "no_click": "Casey kan nog niet op een pagina klikken.",
     "element_expired": "De pagina veranderde voordat Casey iets kon doen."
   },
   "tailored": {
