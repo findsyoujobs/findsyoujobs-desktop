@@ -16,6 +16,7 @@ REQUIRED = {
     "Code changes carry tests",
     "Every ban fires on its past mistake",
     "Doc lint",
+    "Each assertion in a changed Rust test runs",
     "Developer Certificate of Origin",
     "No comments outside the keep list",
     "License record",
@@ -40,7 +41,8 @@ EVENTS = ("pull_request", "merge_group", "push")
 SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
-SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
+REACH_JOB = "Each assertion in a changed Rust test runs"
+SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", REACH_JOB: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
 SLOW_STEPS = {
     MATRIX_JOBS[0]: {"No mutant in the changed Rust survives"},
     MATRIX_JOBS[1]: {"No mutant in the changed UI code survives"},
@@ -159,25 +161,39 @@ class Workflows(unittest.TestCase):
                 names.add(name)
         self.assertEqual(sorted(REQUIRED - names), [])
 
-    def test_only_the_rust_job_keeps_a_build_output_and_no_job_keeps_a_tool(self):
+    def test_only_the_2_rust_jobs_keep_a_build_output_and_no_job_keeps_a_tool(self):
         for workflow, block in jobs(include_runner_reset=True):
             self.assertNotIn("actions/cache", block, workflow)
             self.assertEqual(set(re.findall(r"^\s+cache: (.+)$", block, re.M)) - {"pnpm"}, set(), workflow)
-        self.assertEqual([field(block, "name") for _, block in jobs(include_runner_reset=True) if RUST_CACHE in block], [MATRIX_JOBS[0]])
-        self.assertIn("          cache-bin: false\n", dict(steps(job(MATRIX_JOBS[0])))[RUST_CACHE])
+        keep = [field(block, "name") for _, block in jobs(include_runner_reset=True) if RUST_CACHE in block]
+        self.assertEqual(keep, [MATRIX_JOBS[0], REACH_JOB])
+        for name in keep:
+            self.assertIn("          cache-bin: false\n", dict(steps(job(name)))[RUST_CACHE], name)
 
     def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
         save = re.search(r"^          save-if: (.+)$", dict(steps(job(MATRIX_JOBS[0])))[RUST_CACHE], re.M).group(1)
         self.assertEqual([evaluate(save, event) for event in EVENTS], [False, False, True])
 
+    def test_the_reach_check_runs_beside_the_rust_job_from_the_cache_that_the_rust_job_saves(self):
+        self.assertNotIn("reach_check.py", job(MATRIX_JOBS[0]))
+        self.assertNotIn("    needs:", job(REACH_JOB))
+        for event in EVENTS:
+            self.assertEqual(running(REACH_JOB, event), [step for step, _ in steps(job(REACH_JOB))], event)
+        self.assertIn('        run: python3 .github/scripts/reach_check.py rust "$BASE"\n', job(REACH_JOB))
+        saves, reads = (dict(steps(job(name)))[RUST_CACHE] for name in (MATRIX_JOBS[0], REACH_JOB))
+        self.assertIn("          shared-key: rust\n", saves)
+        self.assertIn("          shared-key: rust\n", reads)
+        self.assertIn("          save-if: false\n", reads)
+
     def test_python_is_installed_on_linux_only_since_the_macos_installer_needs_sudo_that_mac_local_lacks(self):
         steps = [
             step
             for _, block in jobs()
+            if matrix(block)
             for step in re.split(r"^      - ", block, flags=re.M)[1:]
             if "actions/setup-python" in step or "reach_check.py" in step
         ]
-        self.assertEqual(len(steps), 4)
+        self.assertEqual(len(steps), 3)
         for step in steps:
             self.assertRegex(step, r"(?m)^        if: runner\.os == 'Linux'")
 
