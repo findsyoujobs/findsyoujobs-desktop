@@ -102,7 +102,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The spend limits, a month and a day | v0.1.0 | 3 | A bill the candidate never agreed to | None yet | [J3.15][t-j3], [J3.16][t-j3] | None |
 | Resume import and the profile | v0.1.0 | 4 | A profile with wrong facts, which every form then repeats | [P21][vp21] | [J4.1 to J4.6][t-j4], [J4.18 to J4.21][t-j4], [J4.27][t-j4] | None |
 | Onboarding, country defaults and preferences | v0.1.0 | 4 | Jobs in the wrong place, pay or currency | None | [J4.7 to J4.17][t-j4], [J4.22 to J4.26][t-j4], [J4.28][t-j4] | None |
-| Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5], [J5.32][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
+| Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5], [J5.32][t-j5], [J5.33][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
 | Duplicates, filters, ageing, the list query and sort | v0.1.0 | 5 | The same job applied to twice, or a good job hidden | [P2][vp2], [P4][vp4], [P5][vp5], [P6][vp6] | [J5.6 to J5.12][t-j5], [J5.18][t-j5], [J5.19][t-j5], [J5.24][t-j5], [J5.27 to J5.30][t-j5] | None |
 | Company facts and the commute | v0.1.0 | 5 | An invented rating or salary, or a wrong commute | None | [J5.26][t-j5], [J5.31][t-j5], [J9.32][t-j9] | Google Maps reads ([section 7.2][t7.2]) |
 | Scoring: keyword, Jev and LLM, and the trust flags | v0.1.0 | 6 | Good jobs ranked low, or a scam ranked high | None | [J6.1 to J6.20][t-j6] | The bench, [J6.13][t-j6] |
@@ -655,6 +655,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J5.30 | A candidate whose only place is Texas, and 3 remote fixture jobs: "Remote in TX, CA, NY", "Remote in CA only" and "Remote, US" | The first and third pass. The first job's Location row reads "Remote in TX, CA, NY. You want TX" | [R5.37][sp5-37] |
 | J5.31 | Set a home address with fake directions pages, then filter Discover by a 45-minute commute | The address field says it stays on this computer, encrypted in the system keychain. Each hybrid and on-site job in the home metro shows a car icon and a public transport icon, each with its time. A click on the car time opens the modal browser view on that route, and Esc closes it. A job over 45 minutes leaves the list. A remote job, a job in another city and a job with no office address stay. A second scan reads no page. A failed read shows in Activity and the job stays. Settings, Privacy names Google Maps | [R5.38][sp5-38] |
 | J5.32 | A candidate in India with the places Pune and Berlin, and a scan of fake boards. Then the places change to Pune alone | After the scan Discover says "Job boards the app can't read yet (India): LinkedIn", and names Indeed, LinkedIn and StepStone for Germany. No board with a row for that country is on a line. After the change the line for Germany is gone | [R5.39][sp5-39] |
+| J5.33 | A candidate in India scans fake boards, turns Naukri and Hacker News off in Settings, Job search, "Sources", and scans again. Then the app restarts, and the candidate turns both on and scans | The second scan sends no request to the 2 boards, and their jobs stay in the list. After the restart both switches are off. The third scan reads both | [R5.40][sp5-40] |
 
 ### 11.6 Step 6: scoring
 
@@ -1482,6 +1483,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp4-33]: ../specs/04-onboarding.md#r4-33
 [sp5-38]: ../specs/05-discovery.md#r5-38
 [sp5-39]: ../specs/05-discovery.md#r5-39
+[sp5-40]: ../specs/05-discovery.md#r5-40
 [sp7-24]: ../specs/07-tailoring.md#r7-24
 [sp7-25]: ../specs/07-tailoring.md#r7-25
 [sp8-22]: ../specs/08-tracker.md#r8-22

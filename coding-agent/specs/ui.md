@@ -1100,6 +1100,14 @@ The group "Commute" ends with "Filters can then leave out an office job over 30,
 
 Under the "JOB BOARDS" group come the counts "11 company board systems", "2 web searches" and "1 RSS feed". The foot reads "Sign in opens the board's own page in a window over the app. The app keeps the sign-in in its Chrome and never sees your password."
 
+**The build of the Sources row and its window today** ([R5.40][R5.40]). No part of the app signs in to a job board yet, and no web search is built. So these parts differ from the board (Decisions taken by the agent):
+
+- The row's line reads "17 of 18 are on. Company board systems: 11 · Job boards: 5 · RSS feeds: 1", and its button "Change the 17". The counts stand after a colon, because 13 languages count in different ways. A count of 0 job boards that are on stays, and the line leaves out the feeds when the candidate follows none.
+- Under the title stands "Boards come from your countries. A change counts from the next scan."
+- Each row of "Job boards" has the board's name, its countries, or "Every country", then "80 jobs, read Dec 31, 2:09 PM" or "Not read yet", and the reason if the last scan could not read it. A board that is off and was not in the last scan shows neither. A switch stands at the end of the row, where the board draws its state and "Sign in". The state, the button and the foot come with the sign-in ([section 8.12](#812-sign-in-to-a-job-board)).
+- The boards that the app can't read yet for the candidate's countries ([R5.39][R5.39]) come last, as the board draws StepStone. Each has its name, those countries and "The app can't read it yet", and no switch.
+- The counts under the rows are "Company board systems: 11" and "RSS feeds: 1".
+
 **Applying.**
 
 | Group | Row | Control and line |
@@ -1535,6 +1543,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R5.29]: 05-discovery.md#r5-29
 [R5.37]: 05-discovery.md#r5-37
 [R5.39]: 05-discovery.md#r5-39
+[R5.40]: 05-discovery.md#r5-40
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24
