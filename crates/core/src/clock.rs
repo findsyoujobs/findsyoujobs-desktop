@@ -106,6 +106,10 @@ impl Deadline {
     /// How long Chrome stays open with no page of the app in it.
     pub const BROWSER_IDLE: Self = Self(Duration::from_mins(5));
 
+    /// How long a new Chrome waits for the other pages of the app to close. One can be the page of a whole
+    /// run, whose budget this is (`coding-agent/specs/11-applier.md`, section 5.3).
+    pub const TABS_CLOSED: Self = Self(Duration::from_mins(20));
+
     /// 1 answer of a mail server. A search through a full mailbox takes the longest.
     pub const MAIL_ANSWER: Self = Self(Duration::from_mins(1));
 

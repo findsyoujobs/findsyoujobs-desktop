@@ -10,7 +10,7 @@ use tokio::runtime::Handle;
 use tokio::select;
 use tokio::sync::{Mutex, watch};
 
-use super::chrome::{InUse, Profile};
+use super::chrome::InUse;
 use super::hang::end_hang;
 use super::held_back::HeldBack;
 use super::{BrowserError, Identity, Jar};
@@ -67,11 +67,10 @@ impl CleanJar {
 
 impl Tab {
     pub(super) async fn open(
-        profile: &Arc<Profile>,
+        chrome: InUse,
         jar: Jar,
         clock: &Arc<Clock>,
     ) -> Result<Self, BrowserError> {
-        let chrome = profile.use_chrome().await?;
         let client = &chrome.0.client;
         let open = async {
             let jar = match jar {
@@ -156,26 +155,26 @@ impl Tab {
         })
     }
 
-    /// Has this Chrome send nothing that holds `email`, from any tab, until the last [`HeldBack`] is gone
-    /// and [`Tab::hold_nothing_back`] comes, or until its end.
-    pub async fn hold_back(&self, email: &str) -> Result<HeldBack, BrowserError> {
-        let chrome = &self.chrome.0;
-        let hold = chrome.gate.hold_back(&chrome.client, email);
-        let held = self.clock.within(Deadline::PAGE_ACTION, hold).await;
-        Ok(held.map_err(|_| BrowserError::Deadline)??)
+    /// Names what the app does on the page from now on: the field that it fills, or the button that it
+    /// presses.
+    pub fn begins(&self, act: &str) {
+        if let Some(gate) = &self.chrome.0.gate {
+            gate.begins(act);
+        }
     }
 
-    /// The same for each line of `text` that is long enough, while this Chrome holds back an email.
-    pub fn hold_back_too(&self, text: &str) {
-        self.chrome.0.gate.hold_back_too(text);
+    /// Comes before the app writes `texts` in a form. In the Chrome of a test run, nothing that can carry a
+    /// form leaves the computer from here on.
+    pub fn writes(&self, texts: [&str; 2]) {
+        if let Some(gate) = &self.chrome.0.gate {
+            gate.writes(texts);
+        }
     }
 
-    /// Lets everything go again, but for a [`HeldBack`] that still lives.
-    pub async fn hold_nothing_back(&self) -> Result<(), BrowserError> {
-        let chrome = &self.chrome.0;
-        let end = chrome.gate.hold_nothing_back(&chrome.client);
-        let ended = self.clock.within(Deadline::PAGE_ACTION, end).await;
-        Ok(ended.map_err(|_| BrowserError::Deadline)??)
+    /// What the Chrome of a test run held back so far.
+    pub fn held_back(&self) -> Vec<HeldBack> {
+        let gate = self.chrome.0.gate.as_ref();
+        gate.map(|gate| gate.held_back()).unwrap_or_default()
     }
 
     /// Closes the page, and returns once it is gone.

@@ -1,5 +1,6 @@
-use std::fs::File;
+use std::fs::{File, Permissions};
 use std::io::{self, Read};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -72,9 +73,29 @@ impl Rig {
 
     pub async fn with_clock(clock: Clock) -> Result<Self, Failure> {
         let data = TempDir::with_prefix("findsyoujobs-host-test-")?;
+        Self::of(installed_at(), data, clock).await
+    }
+
+    /// Its Chrome takes the certificate of any server.
+    pub async fn trusting_any_server() -> Result<Self, Failure> {
+        let data = TempDir::with_prefix("findsyoujobs-host-test-")?;
+        let mut chromes = installed_at().into_iter();
+        let chrome = chromes.find(|chrome| chrome.exists());
+        let chrome = chrome.ok_or("this computer has no Chrome")?;
+        let trusting = data.path().join("trusting-chrome");
+        let script = format!(
+            "#!/bin/sh\nexec '{}' \"$@\" --ignore-certificate-errors\n",
+            chrome.display()
+        );
+        std::fs::write(&trusting, script)?;
+        std::fs::set_permissions(&trusting, Permissions::from_mode(0o755))?;
+        Self::of(vec![trusting], data, Clock::seam(0, 0).0).await
+    }
+
+    async fn of(chrome: Vec<PathBuf>, data: TempDir, clock: Clock) -> Result<Self, Failure> {
         let logs = ["chrome.log", "chrome-pdf.log"].map(|name| Log::new(&data.path().join(name)));
         Ok(Self {
-            host: Some(Host::new(installed_at(), data.path(), Arc::new(clock))),
+            host: Some(Host::new(chrome, data.path(), Arc::new(clock))),
             logs: logs.into_iter().collect::<Result<_, _>>()?,
             site: Site::start().await?,
             data,

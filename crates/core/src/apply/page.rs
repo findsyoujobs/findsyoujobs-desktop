@@ -13,11 +13,11 @@ use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard};
 
 use super::folder_of;
 use super::form::{Button, Control, Picked, Sheet, Spot};
-use super::unsent::may_send;
+use super::unsent::{self, may_send};
 use super::words::Said;
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::Facts;
-use crate::browser::{BrowserError, Jar, Node, PageError};
+use crate::browser::{BrowserError, Node, PageError};
 use crate::clock::Deadline;
 use crate::dispatch::{Caller, Ctx, Turn};
 use crate::documents as writing;
@@ -298,7 +298,7 @@ pub async fn navigate(ctx: Ctx, input: Navigate) -> Result<PageNow, CoreError> {
     let open = match page.take() {
         Some(open) => open,
         None => {
-            let tab = ctx.browser.open(Jar::Profile).await?;
+            let tab = unsent::tab_for_a_form(&ctx).await?;
             let own = Ctx {
                 caller: Caller::User,
                 ..ctx.clone()

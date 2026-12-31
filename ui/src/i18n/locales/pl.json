@@ -986,6 +986,7 @@
     "submit_refused": "Strona nie przyjęła zgłoszenia.",
     "submit_unconfirmed": "Aplikacja nacisnęła Wyślij i nie wie, czy zgłoszenie poszło.",
     "stopped_before_submit": "To próba, więc nic nie zostało wysłane.",
+    "request_held_back": "Pole wymaga żądania, którego próba nie wysyła.",
     "already_sent": "To zgłoszenie już poszło albo mogło pójść.",
     "form_on_its_way": "Aplikacja pracuje teraz nad tym formularzem. Najpierw ją zatrzymaj, a potem dokończ go samodzielnie.",
     "application_rejected": "To zgłoszenie stoi w Odrzucona, więc program go nie wysyła. Najpierw przenieś je do W kolejce.",

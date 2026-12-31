@@ -1382,6 +1382,7 @@ dependencies = [
  "keyring-core",
  "nix",
  "open",
+ "percent-encoding",
  "process-wrap",
  "rcgen",
  "reqwest",

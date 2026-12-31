@@ -48,7 +48,7 @@ A failed launch prints the cleanup command for its run. A first build took 48 s 
 
 To drive a failure screen on purpose, add `--expect-alert`. Launch then passes only when the first screen shows an alert.
 
-`launch` turns `stops_before_submit` on, then asks the running app whether it is on. So the answer comes from the app that runs, and not from the build it came from. `launch --submits` turns the setting off instead. Then the app presses Submit on every form that it fills, so use it for the 1 run that sends a real application. A launch with `--expect-alert` leaves the setting as it is.
+`launch` turns `stops_before_submit` on, then asks the running app whether it is on. So the answer comes from the app that runs, and not from the build it came from. `launch --submits` turns the setting off instead. Then the app presses Submit on every form that it fills, so use it for the 1 run that sends a real application. The app changes the setting only while no form is on its way. A launch that would change it at another time fails, and stops the app. A launch with `--expect-alert` leaves the setting as it is.
 
 To test what the app keeps across a restart, run `qa.py quit --run <run>` and then `qa.py launch --run <run>`. The app starts again on the same data folder. It is the same binary if the code has not changed. To macOS, a rebuilt debug binary is another app, and it gets no key that the old one saved.
 

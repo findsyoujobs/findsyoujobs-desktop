@@ -125,6 +125,18 @@ pub(super) struct FieldKey {
     pub nth: usize,
 }
 
+impl FieldKey {
+    pub fn name_on_its_page(&self) -> String {
+        let words = [&self.section, &self.within, &self.label].into_iter();
+        let words = words.filter(|words| !words.is_empty()).map(String::as_str);
+        let words = words.collect::<Vec<_>>().join(": ");
+        match self.nth {
+            0 => words,
+            before => format!("{words} ({})", before + 1),
+        }
+    }
+}
+
 /// A field and its nodes, which end when the form draws it again.
 #[derive(Clone, Debug)]
 pub(super) struct Spot {

@@ -378,7 +378,6 @@ pub async fn hand_back(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreError
 
 /// Sends what the candidate does over the picture of a page to the page itself.
 pub async fn input(ctx: Ctx, input: PageInput) -> Result<NoOutput, CoreError> {
-    may_send(&ctx).await?;
     let (page, _) = ctx.live.found(input.page)?;
     ctx.live.acted(page.forward(&input.events)).await?;
     Ok(NoOutput {})

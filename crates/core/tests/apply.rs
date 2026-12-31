@@ -10,13 +10,13 @@ mod model;
 mod processes;
 
 use std::error::Error;
+use std::path::Path;
 use std::pin::pin;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
 use findsyoujobs_core::apply::{self, page::OpenPage};
-use findsyoujobs_core::browser::{Jar, MousePath, Page, Tab};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
 use findsyoujobs_core::error::CoreError;
@@ -560,9 +560,6 @@ async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
 
 /// Where Submit sends NICE's form.
 const NICE_SENDS: &str = "/nice/jobs/5089523101";
-const WPFORMS: &str = include_str!("../../../fixtures/apply/wpforms-1-consent-ticked.html");
-/// Where Submit sends WPForms' form.
-const WPFORMS_SENDS: &str = "/templates/direct-deposit-authorization-form-template/";
 /// What NICE's form holds, but for the notice period, which the page did not get.
 const SAID_TO_NICE: [(&str, &str); 9] = [
     ("Country", "+91"),
@@ -591,10 +588,14 @@ async fn answering(
     said: &[(&str, &str)],
     other: &str,
 ) -> Outcome<(App, FakeLlm, Value)> {
+    answering_as(ready_to_leave(), form, said, other).await
+}
+
+fn ready_to_leave() -> Value {
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
     own["notice"] = json!({ "type": "working", "days": 30 });
-    answering_as(own, form, said, other).await
+    own
 }
 
 /// The same for a candidate with the facts `own`.
@@ -605,10 +606,22 @@ async fn answering_as(
     other: &str,
 ) -> Outcome<(App, FakeLlm, Value)> {
     let app = App::ready().await?;
+    let (employer, id) = answered_on(&app, own, form, said, other).await?;
+    Ok((app, employer, id))
+}
+
+/// The same on `app`, whose settings a test may have changed.
+async fn answered_on(
+    app: &App,
+    own: Value,
+    form: &'static str,
+    said: &[(&str, &str)],
+    other: &str,
+) -> Outcome<(FakeLlm, Value)> {
     let resume = RESUME.replace(" | Pune, India", "");
     let resume = json!({ "markdown": resume, "source_format": "typed", "source_filename": null });
     app.call("resume.save", resume).await?;
-    let (employer, id) = application_on(&app, form, "").await?;
+    let (employer, id) = application_on(app, form, "").await?;
     app.call("applicant.save", own).await?;
     app.start(&id).await?;
     app.ended(&id).await?;
@@ -622,7 +635,7 @@ async fn answering_as(
         let answer = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", answer).await?;
     }
-    Ok((app, employer, id))
+    Ok((employer, id))
 }
 
 async fn at_nice(skill: &str, has_relatives: &str) -> Outcome<(App, FakeLlm, Value)> {
@@ -633,13 +646,8 @@ async fn at_nice(skill: &str, has_relatives: &str) -> Outcome<(App, FakeLlm, Val
 /// Many times over, it leaves time to take the page while the app types it.
 const TAKES_LONG_TO_TYPE: &str = "Kafka, ";
 
-fn mouse() -> MousePath {
-    MousePath::straight(4, Duration::from_millis(5))
-}
-
 fn presses(employer: &FakeLlm) -> usize {
-    let asked = employer.requests().into_iter();
-    asked.filter(|one| one.path.starts_with(NICE_SENDS)).count()
+    asked_for(employer, NICE_SENDS)
 }
 
 #[tokio::test]
@@ -751,9 +759,31 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
     app.closed().await
 }
 
-/// Whether the app refused a call because `stops_before_submit` is on.
-fn is_stopped(told: Result<Value, CoreError>) -> bool {
-    told.is_err_and(|error| error.code().to_string() == "stopped_before_submit")
+/// NICE's form, and a script of ours that saves each text with a POST, as the form of a portal can, and counts
+/// what goes in a menu with a beacon. The recording has no script, and holds the resume and all answers but the
+/// notice period.
+const NICE_SAVES: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+    r#"<script>
+addEventListener("input", ({ target }) =>
+  target.role ? navigator.sendBeacon("/counts") : fetch("/saves", { method: "POST", body: target.value }));
+</script>"#
+);
+
+const NOTICE_PERIOD: &str = "Apply for this job: Notice Period (days)";
+
+fn asked_for(employer: &FakeLlm, path: &str) -> usize {
+    let asked = employer.requests().into_iter();
+    asked.filter(|one| one.path.starts_with(path)).count()
+}
+
+/// A test run fills NICE's form once the candidate answered all that it asks.
+async fn a_test_run_at_nice(form: &'static str, skill: &str) -> Outcome<(App, FakeLlm, Value)> {
+    let app = App::ready().await?;
+    app.stops_before_submit(true).await?;
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (employer, id) = answered_on(&app, ready_to_leave(), form, &said, skill).await?;
+    Ok((app, employer, id))
 }
 
 /// The last run filled the form of an application, stopped where the app presses Submit, and sent nothing.
@@ -761,9 +791,10 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     let form = app.ended(id).await?;
     let run = &form["runs"][0];
     assert_eq!(presses(employer), 0, "the form went out: {run:#}");
+    assert_eq!(asked_for(employer, "/saves"), 0, "an answer went out");
     let ended = [&run["status"], &run["code"], &run["submitted_at"]];
     let stopped = [json!("failed"), json!("stopped_before_submit"), Value::Null];
-    assert_eq!(ended, stopped.each_ref());
+    assert_eq!(ended, stopped.each_ref(), "{run:#}");
     assert_eq!(run["screenshots"], 1, "no picture shows the filled form");
     let application = app.call("applications.get", json!({ "id": id })).await?;
     let card = &application["card"];
@@ -774,41 +805,82 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     Ok(form)
 }
 
+/// What a test run held back, as the folder of its pictures says it.
+fn held_back(run: &Value) -> Outcome<Vec<Value>> {
+    let folder = run["folder"].as_str().ok_or("the run has no folder")?;
+    let list = std::fs::read(Path::new(folder).join("held back.json"))?;
+    Ok(serde_json::from_slice(&list)?)
+}
+
 #[tokio::test]
-async fn r11_46_the_stop_ends_a_run_that_fills_and_the_next_one_until_it_is_off() -> Outcome {
-    let (app, employer, id) = at_nice("Kafka", "No").await?;
-    app.stops_before_submit(true).await?;
-    stopped_before_submit(&app, &employer, &id).await?;
-    app.start(&id).await?;
-    app.stops_before_submit(false).await?;
+async fn r11_46_each_run_stops_until_the_setting_is_off_and_then_the_form_goes_out() -> Outcome {
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, "Kafka").await?;
     let form = stopped_before_submit(&app, &employer, &id).await?;
-    assert_eq!(form["runs"].as_array().map(Vec::len), Some(3));
+    let held_back = held_back(&form["runs"][0])?;
+    let save = json!({ "during": NOTICE_PERIOD, "method": "POST", "host": "127.0.0.1", "path": "/saves", "kind": "XHR" });
+    assert_eq!(held_back, [save]);
+    app.start(&id).await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+
+    app.stops_before_submit(false).await?;
     let form = app.applied(&id).await?;
     let run = &form["runs"][0];
     assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
+    assert!(asked_for(&employer, "/saves") > 0, "no answer went out");
+    assert!(
+        self::held_back(run).is_err(),
+        "a real run has the record of a test"
+    );
+    app.closed().await
+}
+
+/// The setting says of each run, from its start to its end, whether it is a test.
+#[tokio::test]
+async fn r11_46_the_setting_changes_only_while_no_form_is_on_its_way() -> Outcome {
+    let is_refused = |told: Result<Value, CoreError>| {
+        told.is_err_and(|error| error.code().to_string() == "form_on_its_way")
+    };
+    let turn = |stops: bool| json!({ "stops_before_submit": stops });
+    let long = TAKES_LONG_TO_TYPE.repeat(30);
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, &long).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
+    assert!(is_refused(app.call("settings.update", turn(false)).await));
+    app.call("settings.update", turn(true)).await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+
+    app.stops_before_submit(false).await?;
+    app.start(&id).await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    assert!(is_refused(app.call("settings.update", turn(true)).await));
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    assert_eq!(presses(&employer), 1);
+    app.stops_before_submit(true).await?;
     app.closed().await
 }
 
 #[tokio::test]
-async fn r11_46_a_run_that_a_restart_starts_again_stops_too() -> Outcome {
-    let (app, employer, id) = at_nice("Kafka", "No").await?;
-    app.stops_before_submit(true).await?;
-    let is_filling = |form: &Value| {
-        form["runs"].as_array().map(Vec::len) == Some(2) && form["runs"][0]["status"] == "filling"
-    };
-    app.recorded(&id, is_filling).await?;
+async fn r11_46_a_run_that_a_restart_starts_again_is_a_test_from_its_start() -> Outcome {
+    let long = TAKES_LONG_TO_TYPE.repeat(30);
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, &long).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
     let app = app.restarted().await?;
     let form = stopped_before_submit(&app, &employer, &id).await?;
     assert_eq!(form["runs"].as_array().map(Vec::len), Some(3));
     assert_eq!(form["runs"][1]["status"], "interrupted");
+    let first = &held_back(&form["runs"][0])?[0];
+    assert_eq!(
+        [&first["during"], &first["path"]],
+        [NOTICE_PERIOD, "/saves"]
+    );
     app.closed().await
 }
 
 /// "Submit on autopilot" lets Casey send a form with nobody at the computer.
 #[tokio::test]
 async fn r11_46_a_form_that_casey_starts_on_autopilot_stops_too() -> Outcome {
-    let (app, employer, id) = at_nice("Kafka", "No").await?;
-    app.stops_before_submit(true).await?;
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, "Kafka").await?;
     stopped_before_submit(&app, &employer, &id).await?;
     app.call("settings.update", json!({ "autopilot_apply": true }))
         .await?;
@@ -844,154 +916,170 @@ async fn r11_46_a_form_that_a_link_sends_stops_before_that_link() -> Outcome {
     app.closed().await
 }
 
-/// The ways of the candidate to send NICE's form from the picture of its page.
-#[derive(Clone, Copy, Debug)]
-enum Hand {
-    /// A box of 1 line in a form sends it on Enter, with no press on Submit.
-    Enter,
-    Mouse,
-}
-
-impl App {
-    async fn sends_by(&self, hand: Hand, page: &Value) -> Outcome<Result<Value, CoreError>> {
-        Ok(match hand {
-            Hand::Enter => self.press_in_the_first_name(page, "Enter", 13).await,
-            Hand::Mouse => {
-                let [x, y] = self.submit_of_nice().await?;
-                let mouse = |action: &str, held: bool, wheel: f64| json!({ "type": "mouse", "action": action, "x": x, "y": y, "held": held, "wheel": wheel });
-                let events = [
-                    mouse("mouseWheel", false, 100_000.0),
-                    mouse("mousePressed", true, 0.0),
-                    mouse("mouseReleased", false, 0.0),
-                ];
-                self.call("browser.input", json!({ "page": page, "events": events }))
-                    .await
-            }
-        })
-    }
-
-    /// Where Submit is once NICE's form is at its end, as parts of the page's width and height.
-    async fn submit_of_nice(&self) -> Outcome<[f64; 2]> {
-        const AT_THE_END: &str = "(() => { scrollTo(0, document.documentElement.scrollHeight); const at = document.querySelector('[type=submit]').getBoundingClientRect(); return [(at.x + at.width / 2) / innerWidth, (at.y + at.height / 2) / innerHeight]; })()";
-        let (employer, tab) = self.beside(NICE).await?;
-        let read = async |page: Page| page.read(AT_THE_END).await;
-        let place = tab.run(Deadline::PAGE_ACTION, read).await?;
-        tab.close().await?;
-        drop(employer);
-        Ok(serde_json::from_value(place)?)
-    }
-
-    /// A tab of the same Chrome that the app fills forms in, on the recording of a form, and the server that
-    /// plays it.
-    async fn beside(&self, form: &'static str) -> Outcome<(FakeLlm, Tab)> {
-        let employer = FakeLlm::start().await?;
-        employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
-        let tab = self.ctx.browser.open(Jar::Profile).await?;
-        let url = format!("{}{POSTING}", employer.url());
-        let load = async |page: Page| page.navigate(&url).await;
-        tab.run(Deadline::PAGE_LOAD, load).await?;
-        Ok((employer, tab))
-    }
-}
-
-#[tokio::test]
-async fn r11_46_a_page_that_the_candidate_already_has_takes_nothing_that_sends_it() -> Outcome {
-    for hand in [Hand::Enter, Hand::Mouse] {
-        let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
-        let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
-        app.stops_before_submit(true).await?;
-        let told = app.sends_by(hand, &page).await?;
-        assert!(is_stopped(told), "the page took {hand:?}");
-        assert_eq!(presses(&employer), 0, "{hand:?} sent the form");
-        app.stops_before_submit(false).await?;
-        app.sends_by(hand, &page).await??;
-        app.call("browser.hand_back", json!({ "page": page }))
-            .await?;
-        app.ended(&id).await?;
-        assert_eq!(presses(&employer), 1, "{hand:?} does not send this form");
-        app.closed().await?;
-    }
-    Ok(())
-}
-
 #[tokio::test]
 async fn r11_46_the_candidate_gets_no_page_while_the_stop_is_on() -> Outcome {
-    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
-    app.stops_before_submit(true).await?;
+    let long = TAKES_LONG_TO_TYPE.repeat(30);
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, &long).await?;
     let page = app.page_with(|answers| answers["left"] == 1).await?;
     let told = app
         .call("browser.take_control", json!({ "page": page }))
         .await;
-    assert!(is_stopped(told), "the app gave the page away");
+    let code = told.err().map(|error| error.code().to_string());
+    assert_eq!(code.as_deref(), Some("stopped_before_submit"));
     stopped_before_submit(&app, &employer, &id).await?;
     app.closed().await
 }
 
-/// No recording has a page that sends by itself, so another tab of the same Chrome sends a form that holds
-/// the same email. No press of the app's is part of that.
+/// No recording has a form of 2 pages. So a script of ours calls the Submit of NICE's form "Next" and takes the
+/// "Apply" above the form away. The app takes the first for "Next".
 #[tokio::test]
-async fn r11_46_a_form_that_goes_out_with_no_press_of_the_apps_never_leaves_chrome() -> Outcome {
-    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
-    app.stops_before_submit(true).await?;
-    stopped_before_submit(&app, &employer, &id).await?;
-    app.start(&id).await?;
-    app.page_with(|answers| answers["left"] == 1).await?;
-    let (other, tab) = app.beside(WPFORMS).await?;
-    let send = async |page: Page| {
-        let submit = page.find("[type=submit]").await?;
-        page.click(&submit, &mouse()).await
+async fn r11_46_a_button_that_the_app_takes_for_next_does_not_send_the_form() -> Outcome {
+    const NICE_GOES_ON: &str = concat!(
+        include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+        r#"<script>
+document.querySelector("[type=submit]").textContent = "Next";
+[...document.querySelectorAll("button")].find((button) => button.textContent === "Apply").remove();
+</script>"#
+    );
+    let (app, employer, id) = a_test_run_at_nice(NICE_GOES_ON, "Kafka").await?;
+    let run = &app.ended(&id).await?["runs"][0];
+    assert_eq!(presses(&employer), 0, "the form went out: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let why = "\"Next\" needs a request that a test run holds back";
+    assert_eq!(ended, ["failed", "request_held_back", why]);
+    let [press] = &held_back(run)?[..] else {
+        return Err("Chrome held back more than the press".into());
     };
-    tab.run(Deadline::PAGE_ACTION, send).await?;
-    let run = &app.ended(&id).await?["runs"][0];
-    let sent = other.requests().into_iter();
-    let sent = sent.filter(|one| one.path.starts_with(WPFORMS_SENDS));
-    assert_eq!(sent.count(), 0, "the form went out");
-    assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
-    let ended = [&run["status"], &run["code"], &run["detail"]];
-    let request = format!("POST {}{WPFORMS_SENDS}", other.url());
-    assert_eq!(ended, ["failed", "stopped_before_submit", &request]);
+    let own = [&press["during"], &press["path"], &press["kind"]];
+    assert_eq!(own, ["Next", NICE_SENDS, "Document"]);
     app.closed().await
 }
 
-/// Another tab of the same Chrome asks for an address with an answer that the app typed. No site was seen
-/// doing that.
+/// InMobi's form, which took no resume, and a script of ours in place of the page's own. It uploads the resume
+/// and asks what "Country" offers, each with a POST, and shows the file and the menu once the server answered.
+const ASKS_BY_POST: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html"),
+    r#"<script>
+const ask = (at, body) => fetch(at, { method: "POST", body });
+const resume = document.getElementById("resume");
+resume.addEventListener("change", async () => {
+  const [file] = resume.files;
+  await ask("/uploads", file);
+  resume.closest(".file-upload").append(file.name);
+});
+const country = document.getElementById("country");
+const control = country.closest(".select__control");
+const menu = Object.assign(document.createElement("div"), { id: "countries", role: "listbox" });
+const shown = Object.assign(document.createElement("div"), { className: "select__single-value" });
+country.setAttribute("aria-controls", "countries");
+country.addEventListener("keydown", ({ key }) => key === "Escape" && menu.remove());
+control.addEventListener("mousedown", async () => {
+  await ask("/countries", "all");
+  menu.innerHTML = '<div role="option">India +91</div><div role="option">Nepal +977</div>';
+  control.after(menu);
+});
+menu.addEventListener("click", ({ target }) => {
+  shown.textContent = target.textContent;
+  control.querySelector(".select__placeholder").replaceWith(shown);
+  menu.remove();
+});
+</script>"#
+);
+
 #[tokio::test]
-async fn r11_46_an_answer_that_the_app_typed_stays_in_ways_that_no_site_was_seen_sending_it()
--> Outcome {
-    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+async fn r11_46_a_test_run_names_each_field_that_needs_a_request_it_holds_back() -> Outcome {
+    let (app, employer, id) = posted(ASKS_BY_POST).await?;
     app.stops_before_submit(true).await?;
-    stopped_before_submit(&app, &employer, &id).await?;
-    app.start(&id).await?;
-    app.page_with(|answers| answers["left"] == 1).await?;
-    let (other, tab) = app.beside(WPFORMS).await?;
-    let ask = async |page: Page| page.read("void fetch('/asks?pay=INR+2,500,000')").await;
-    tab.run(Deadline::PAGE_ACTION, ask).await?;
-    let run = &app.ended(&id).await?["runs"][0];
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
     let ended = [&run["status"], &run["code"], &run["detail"]];
-    let request = format!("GET {}/asks", other.url());
-    assert_eq!(ended, ["failed", "stopped_before_submit", &request]);
-    let asks = other.requests().into_iter();
-    let asks = asks.filter(|one| one.path.starts_with("/asks"));
-    assert_eq!(asks.count(), 0, "the answer went out");
+    let why =
+        "filled 5 of 7. A test run held back a request of each other field: Resume/CV; Country";
+    assert_eq!(ended, ["failed", "request_held_back", why], "{form:#}");
+    assert_eq!(run["screenshots"], 1, "no picture shows the form");
+    for label in ["Country", "Resume/CV"] {
+        assert_eq!(answered(&form, label)[2], "failed");
+    }
+    let held_back = held_back(run)?;
+    let held_back: Vec<_> = held_back
+        .iter()
+        .map(|one| [&one["during"], &one["path"]])
+        .collect();
+    let resume = ["Apply for this job: Resume/CV", "/uploads"];
+    let country = ["Apply for this job: Phone: Country", "/countries"];
+    assert_eq!(held_back, [resume, country]);
+    assert_eq!(
+        [
+            asked_for(&employer, "/uploads"),
+            asked_for(&employer, "/countries")
+        ],
+        [0, 0]
+    );
+
+    app.stops_before_submit(false).await?;
+    let form = app.applied(&id).await?;
+    for label in ["Country", "Resume/CV"] {
+        assert_eq!(answered(&form, label)[2], "filled", "{form:#}");
+    }
+    assert_eq!(asked_for(&employer, "/uploads"), 1);
     app.closed().await
 }
 
-/// Lever's form asks for the full name. The name of the resume's file holds it, and each upload names its file.
+/// The same form as [`LEVER`]. Lever's own script asks for the places, and this one asks with a POST.
+const LEVER_ASKS_BY_POST: &str = concat!(
+    include_str!("../../../fixtures/apply/lever-open-list.html"),
+    r#"<script>
+const [box, list] = [document.getElementById("location-input"), document.querySelector(".dropdown-results")];
+const places = [...list.children];
+box.addEventListener("input", async () => {
+  list.replaceChildren();
+  await fetch("/places", { method: "POST", body: box.value });
+  list.replaceChildren(...places);
+});
+list.addEventListener("click", ({ target }) => {
+  box.value = target.textContent;
+  list.closest(".dropdown-container").style.display = "none";
+});
+</script>"#
+);
+
+/// The app asks the candidate for another place when a list does not offer theirs. This list never came.
 #[tokio::test]
-async fn r11_46_an_upload_that_names_the_resume_goes_out() -> Outcome {
-    const UPLOAD: &str = "(() => { const all = new FormData(); all.append('file', new File(['%PDF'], 'Asha Verma Resume.pdf')); return fetch('/uploads', { method: 'POST', body: all }).then((reply) => reply.status, () => 'held back'); })()";
-    const PHONE: &str =
-        "fetch('/asks?phone=%2B91+9876543210').then((reply) => reply.status, () => 'held back')";
-    let (app, _employer, id) = in_india(["Pune", "Maharashtra"], STILL_LEVER).await?;
-    app.ended(&id).await?;
+async fn r11_46_a_test_run_asks_nobody_about_a_list_that_it_held_back() -> Outcome {
+    let app = App::ready().await?;
+    let home = lives_in(["Puna", "Himachal Pradesh"]);
     app.stops_before_submit(true).await?;
-    app.start(&id).await?;
+    let (_employer, id) = answered_on(&app, home, LEVER_ASKS_BY_POST, &[], "60000").await?;
     let form = app.ended(&id).await?;
-    assert_eq!(answered(&form, "Full name")[1..], ["Asha Verma", "filled"]);
-    let (_other, tab) = app.beside(WPFORMS).await?;
-    let ask = async |page: Page| Ok([page.read(UPLOAD).await?, page.read(PHONE).await?]);
-    let told = tab.run(Deadline::PAGE_ACTION, ask).await?;
-    assert_eq!(told, [json!(200), json!("held back")]);
+    let run = &form["runs"][0];
+    assert_eq!(run["code"], "request_held_back", "{run:#}");
+    let detail = run["detail"].as_str().unwrap_or_default();
+    assert!(
+        detail.ends_with("each other field: Current location"),
+        "{detail}"
+    );
+    assert_eq!(open_questions(&app).await?, Vec::<Value>::new());
+
+    app.stops_before_submit(false).await?;
+    let form = app.applied(&id).await?;
+    let place = "Puna, Una, Himachal Pradesh, IND";
+    assert_eq!(
+        answered(&form, "Current location"),
+        ["applicant", place, "filled"]
+    );
+    app.closed().await
+}
+
+/// The menu shows another answer than the candidate gave, and no request has a part in that.
+#[tokio::test]
+async fn r11_46_a_test_run_blames_no_request_for_a_field_that_fails_by_itself() -> Outcome {
+    let app = App::ready().await?;
+    app.stops_before_submit(true).await?;
+    let said = [&[(RELATIVES, "Yes")][..], &SAID_TO_NICE].concat();
+    let (_employer, id) = answered_on(&app, ready_to_leave(), NICE_SAVES, &said, "Kafka").await?;
+    let run = &app.ended(&id).await?["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer", RELATIVES]);
     app.closed().await
 }
 
@@ -1168,7 +1256,8 @@ async fn r11_32_a_group_of_boxes_with_1_ticked_does_not_stop_the_press() -> Outc
 #[tokio::test]
 async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_the_press()
 -> Outcome {
-    let (app, employer, id) = answering(WPFORMS, &[], "0").await?;
+    let form = include_str!("../../../fixtures/apply/wpforms-1-consent-ticked.html");
+    let (app, employer, id) = answering(form, &[], "0").await?;
     let form = app.ended(&id).await?;
     let ticked = [
         "I authorize direct deposit of my payments",
@@ -1181,12 +1270,13 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     let dated = ["rule", day.as_str(), "failed"];
     assert_eq!(answered(&form, "Date"), dated, "{:#}", form["answers"]);
     let mut sent = employer.requests().into_iter();
-    let sent = sent.find(|one| one.path.starts_with(WPFORMS_SENDS));
+    let sent = sent.find(|one| one.path.starts_with("/templates/"));
     let run = &form["runs"][0];
     assert!(sent.is_none(), "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
     assert_eq!(ended, ["failed", "field_not_filled", "Date"]);
-    app.closed().await
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
 }
 
 /// Lever's question about pronouns has 10 boxes with 1 name, and "Custom" with none. The app fills a form
@@ -1418,13 +1508,17 @@ document.querySelector(".dropdown-results").addEventListener("mousedown", (press
 );
 
 /// Lever's form for a candidate who lives in a city of India.
-async fn in_india([city, region]: [&str; 2], form: &'static str) -> Outcome<(App, FakeLlm, Value)> {
+async fn in_india(home: [&str; 2], form: &'static str) -> Outcome<(App, FakeLlm, Value)> {
+    answering_as(lives_in(home), form, &[], "60000").await
+}
+
+fn lives_in([city, region]: [&str; 2]) -> Value {
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
     own["city"] = json!(city);
     own["region"] = json!(region);
     own["country"] = json!("IN");
-    answering_as(own, form, &[], "60000").await
+    own
 }
 
 /// Lever's form for a candidate who lives in the fourth place of its list.

@@ -17,12 +17,12 @@ use super::fill::{Filler, Stop};
 use super::form::{Button, Sheet};
 use super::rules::Me;
 use super::submit::{Clicked, Shown, Submit, keep_end, settle};
-use super::unsent::{Unsent, refused};
+use super::unsent::{self, refused};
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
-use crate::browser::{BrowserError, HeldBack, Jar, Node, PageError, Watched};
+use crate::browser::{BrowserError, Node, PageError, Watched};
 use crate::clock::Deadline;
 use crate::countries::{COUNTRIES, Country};
 use crate::documents as writing;
@@ -106,21 +106,13 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
     let sends = input.sends;
     let start =
         move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
-    let unsent = ctx.store.read(refused).await?;
+    let stops = ctx.store.read(refused).await?.is_some();
     let run_id = ctx.store.write(start).await?;
     let sent = async {
-        let (filler, held_back) = opened(run, &run_id, id, found, unsent.is_some()).await?;
-        let end = through(filler, sends, unsent, settling);
-        let Some(mut held_back) = held_back else {
-            return end.await;
-        };
-        select! {
-            biased;
-            request = held_back.next() => {
-                Err(Stop::new(Status::Failed, ErrorCode::StoppedBeforeSubmit, request?))
-            }
-            end = end => end,
-        }
+        let mut filler = opened(run, &run_id, id, found).await?;
+        let end = through(&mut filler, sends, stops, settling).await;
+        filler.keep_held_back().await?;
+        end
     };
     let end = match sent.await {
         Ok(end) => end,
@@ -246,13 +238,7 @@ fn place_of(
     }
 }
 
-async fn opened(
-    run: OpCtx,
-    run_id: &str,
-    id: String,
-    found: Found,
-    stops: bool,
-) -> Result<(Filler, Option<HeldBack>), Stop> {
+async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Filler, Stop> {
     let ctx = run.core.clone();
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
@@ -280,15 +266,7 @@ async fn opened(
         resume,
         has_code_apart: false,
     };
-    let tab = ctx.browser.open(Jar::Profile).await?;
-    let held_back = match stops {
-        true => Some(tab.hold_back(&me.facts.email).await?),
-        false => {
-            tab.hold_nothing_back().await?;
-            None
-        }
-    };
-    let sheet = Sheet::new(ctx.clone(), tab);
+    let sheet = Sheet::new(ctx.clone(), unsent::tab_for_a_form(&ctx).await?);
     match sheet.load(&found.link).await {
         Err(BrowserError::Page(PageError::HttpStatus {
             status: 404 | 410,
@@ -314,8 +292,7 @@ async fn opened(
         ),
     };
     let ids = (run_id.to_owned(), id);
-    let filler = Filler::new(run, ids, folder, sheet, me, material, live);
-    Ok((filler, held_back))
+    Ok(Filler::new(run, ids, folder, sheet, me, material, live))
 }
 
 /// What stops the app on a page, whatever fields it has.
@@ -426,6 +403,7 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
         if !button.sends() {
             filler.picture().await?;
             sheet.remember_errors().await?;
+            sheet.tab.begins(&button.text);
             sheet.click(&node).await?;
             let is_new = sheet.changed(&marks, Deadline::FORM_SHOWS).await?.is_some();
             let errors = Shown::read(&sheet).await?.errors;
@@ -433,6 +411,17 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
                 (tries.idle, tries.has_solved) = (0, false);
                 filler.turn();
                 continue;
+            }
+            if errors.is_empty() && filler.is_held_back(&button.text) {
+                let detail = format!(
+                    "\"{}\" needs a request that a test run holds back",
+                    button.text
+                );
+                return Err(Stop::new(
+                    Status::Failed,
+                    ErrorCode::RequestHeldBack,
+                    detail,
+                ));
             }
             tries.idle += 1;
             if tries.idle > MOST_IDLE || tries.idle == MOST_IDLE && errors.is_empty() {
@@ -456,6 +445,9 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
             continue;
         }
         filler.picture().await?;
+        if let Some(stop) = filler.stop_for_held_back_fields() {
+            return Err(stop);
+        }
         if !sends {
             let detail = "the form is filled up to the button that sends it";
             return Err(Stop::new(Status::Cancelled, ErrorCode::NoSending, detail));
@@ -468,9 +460,9 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
 
 /// Fills each page, sends the form once, and settles it. The candidate can take the page meanwhile.
 async fn through(
-    mut filler: Filler,
+    filler: &mut Filler,
     sends: bool,
-    unsent: Option<Unsent>,
+    stops: bool,
     settling: &Settling,
 ) -> Result<End, Stop> {
     let (mut tries, mut blocked) = (Tries::default(), 0);
@@ -479,10 +471,10 @@ async fn through(
         let found = select! {
             biased;
             taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
-            node = to_the_button(&mut filler, sends, &mut tries) => node.map(Some),
+            node = to_the_button(filler, sends, &mut tries) => node.map(Some),
         };
         let is_puzzle =
-            unsent.is_none() && matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
+            !stops && matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
         if is_puzzle {
             filler.run.progress(0.3, "captcha");
         }
@@ -497,7 +489,6 @@ async fn through(
             sheet: Arc::clone(&filler.sheet),
             before: tries.before.clone(),
             settling: Arc::clone(settling),
-            unsent: unsent.clone(),
         };
         let clicked = settle(form, button).await?;
         if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {
@@ -520,7 +511,7 @@ async fn through(
                         taken.map_err(BrowserError::from)?;
                         filler.run.progress(0.3, "filling");
                     }
-                    entered = code::enter(&filler, refused, tries.pressed_at) => entered?,
+                    entered = code::enter(filler, refused, tries.pressed_at) => entered?,
                 }
             }
             Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}

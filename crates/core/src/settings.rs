@@ -1,6 +1,7 @@
 use std::fmt;
 
 use findsyoujobs_store::holds::{self, Reason};
+use findsyoujobs_store::ops;
 use findsyoujobs_store::settings::{self, Settings as Row};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -10,6 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
 use crate::app::NoInput;
+use crate::apply;
 use crate::countries;
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
@@ -267,6 +269,12 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
     let now_ms = ctx.clock.now();
     let row = ctx.runner.moving(move |db| {
         let old = settings::get(db)?;
+        let is_turned = |stops| stops != old.stops_before_submit;
+        if patch.stops_before_submit.is_some_and(is_turned) && ops::is_open(db, apply::KIND)? {
+            let detail = "stops_before_submit changes only while no form is on its way";
+            let refused = CoreError::new(ErrorCode::FormOnItsWay, detail);
+            return Ok((Err(refused), Vec::new()));
+        }
         let new = Row {
             operations_retention_days: operations.unwrap_or(old.operations_retention_days),
             log_retention_days: logs.unwrap_or(old.log_retention_days),

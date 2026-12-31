@@ -1,122 +1,112 @@
-//! What Chrome sends to no site while a test run fills a form (R9.16).
+//! What the Chrome of a test run holds back once the app writes in a form (R9.16).
 
+use std::iter::once;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use base64::Engine;
-use base64::prelude::BASE64_STANDARD;
-use findsyoujobs_cdp::commands::fetch::{
-    ContinueRequest, Disable, Enable, FailRequest, Request, RequestPaused,
-};
+use findsyoujobs_cdp::commands::fetch::{ContinueRequest, Enable, FailRequest, RequestPaused};
 use findsyoujobs_cdp::{CdpError, Client, Event};
+use percent_encoding::percent_decode_str;
+use serde::Serialize;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
-use tokio::sync::watch;
-use url::form_urlencoded;
+use url::Url;
 
-use super::BrowserError;
+const SHORTEST_THAT_IS_NO_CHANCE: usize = 10;
+const WITH_NO_BODY: [&str; 3] = ["GET", "HEAD", "OPTIONS"];
+pub(super) const WEB_SOCKETS_GO_NOWHERE: [&str; 2] = [
+    "--proxy-server=http=direct://;https=direct://;socks=127.0.0.1:1",
+    "--proxy-bypass-list=<-loopback>",
+];
+pub(super) const REPORTS_UNSEEN_BY_FETCH: &str = "Reporting";
+pub(super) const UNSEEN_BY_FETCH: [&str; 3] = ["BackgroundFetch", "FedCm", "FetchUploadStreaming"];
+pub(super) const NO_CONNECTION_UNSEEN_BY_FETCH: &str = "for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport', 'PaymentRequest']) delete globalThis[name];";
 
-/// How many characters a text needs, so that no request of the page holds it by chance.
-const SHORTEST: usize = 10;
-
-/// The requests that 1 Chrome did not send. Chrome holds back what it was told to for as long as 1 of these
-/// lives.
-pub struct HeldBack(watch::Receiver<String>);
-
-impl HeldBack {
-    /// Waits for the next one. It gives the method, and the address without its query.
-    pub async fn next(&mut self) -> Result<String, BrowserError> {
-        let gone = |_| BrowserError::PageClosed;
-        self.0.changed().await.map_err(gone)?;
-        Ok(self.0.borrow_and_update().clone())
-    }
+/// A request that never left the computer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct HeldBack {
+    /// The field that the app filled then, or the button that it pressed.
+    pub during: String,
+    pub method: String,
+    pub host: String,
+    pub path: String,
+    /// What asked for it, by Chrome's own name, such as `Document` or `Ping`.
+    pub kind: String,
 }
 
-/// Judges the requests of 1 Chrome.
 #[derive(Default)]
-pub(super) struct Gate {
-    /// In lower case.
-    texts: Mutex<Vec<String>>,
-    refused: watch::Sender<String>,
-    is_judged: tokio::sync::Mutex<bool>,
+struct Seen {
+    has_written: bool,
+    texts: Vec<String>,
+    during: String,
+    held_back: Vec<HeldBack>,
 }
+
+#[derive(Default)]
+pub(super) struct Gate(Mutex<Seen>);
 
 impl Gate {
-    pub async fn hold_back(
-        self: &Arc<Self>,
-        client: &Client,
-        email: &str,
-    ) -> Result<HeldBack, CdpError> {
-        let mut is_judged = self.is_judged.lock().await;
-        if !self.is_held() {
-            self.texts().clear();
-        }
-        let refused = self.refused.subscribe();
-        self.texts().push(email.to_lowercase());
-        if !*is_judged {
-            let events = client.events()?;
-            tokio::spawn(Arc::clone(self).judge(client.clone(), events));
-            *is_judged = true;
-        }
+    pub async fn of(client: &Client) -> Result<Arc<Self>, CdpError> {
+        let gate = Arc::<Self>::default();
+        tokio::spawn(Arc::clone(&gate).answer_each_request(client.clone(), client.events()?));
         client.call(None, &Enable {}).await?;
-        Ok(HeldBack(refused))
+        Ok(gate)
     }
 
-    pub fn hold_back_too(&self, text: &str) {
-        if !self.is_held() {
-            return;
+    pub fn begins(&self, act: &str) {
+        act.clone_into(&mut self.seen().during);
+    }
+
+    pub fn writes(&self, texts: [&str; 2]) {
+        let mut seen = self.seen();
+        seen.has_written = true;
+        for line in texts.iter().flat_map(|text| text.lines()).map(folded) {
+            let line = line.trim().to_owned();
+            let is_long = line.chars().count() >= SHORTEST_THAT_IS_NO_CHANCE || line.contains('@');
+            if is_long && !seen.texts.contains(&line) {
+                seen.texts.push(line);
+            }
         }
-        let lines = text.lines().map(|line| line.trim().to_lowercase());
-        let long = lines.filter(|line| line.chars().count() >= SHORTEST);
-        self.texts().extend(long);
     }
 
-    pub async fn hold_nothing_back(&self, client: &Client) -> Result<(), CdpError> {
-        let is_judged = self.is_judged.lock().await;
-        if *is_judged && !self.is_held() {
-            client.call(None, &Disable {}).await?;
-        }
-        Ok(())
+    pub fn has_written(&self) -> bool {
+        self.seen().has_written
     }
 
-    fn is_held(&self) -> bool {
-        self.refused.receiver_count() > 0
+    pub fn held_back(&self) -> Vec<HeldBack> {
+        self.seen().held_back.clone()
     }
 
-    fn texts(&self) -> MutexGuard<'_, Vec<String>> {
-        self.texts.lock().unwrap_or_else(PoisonError::into_inner)
+    fn seen(&self) -> MutexGuard<'_, Seen> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Answers each request that Chrome pauses. One that the app can't read gets no answer, so it never
-    /// leaves.
-    async fn judge(self: Arc<Self>, client: Client, mut events: Receiver<Event>) {
+    async fn answer_each_request(self: Arc<Self>, client: Client, mut events: Receiver<Event>) {
         loop {
-            let event = match events.recv().await {
-                Ok(event) => event,
+            let paused = match events.recv().await {
+                Ok(event) => event
+                    .parse::<RequestPaused>()
+                    .map(|own| (event.session, own)),
                 Err(RecvError::Closed) => return,
-                Err(missed @ RecvError::Lagged(_)) => {
-                    self.tell(format!("a request that the app missed: {missed}"));
+                Err(missed) => {
+                    eprintln!("a test run may hold back requests with no record: {missed}");
                     continue;
                 }
             };
-            let paused = match event.parse::<RequestPaused>() {
-                Ok(Some(paused)) => paused,
-                Ok(None) => continue,
+            let (session, paused) = match paused {
+                Ok((session, Some(paused))) => (session, paused),
+                Ok((_, None)) => continue,
                 Err(unread) => {
-                    self.tell(unread.to_string());
+                    eprintln!("a test run holds back a request with no record: {unread}");
                     continue;
                 }
             };
-            let session = event.session.as_ref();
-            let request_id = paused.request_id.clone();
-            let answered = if self.holds(&paused.request) {
-                let request = &paused.request;
-                let address = request.url.split(['?', '#']).next().unwrap_or_default();
-                self.tell(format!("{} {address}", request.method));
-                client
-                    .call(session, &FailRequest::blocked(request_id))
-                    .await
-            } else {
-                client.call(session, &ContinueRequest { request_id }).await
+            let (session, request_id) = (session.as_ref(), paused.request_id.clone());
+            let answered = match self.refuses(&paused) {
+                true => {
+                    let refused = FailRequest::aborted(request_id);
+                    client.call(session, &refused).await
+                }
+                false => client.call(session, &ContinueRequest { request_id }).await,
             };
             if let Err(gone) = answered {
                 eprintln!("a paused request took no answer: {gone}");
@@ -124,33 +114,71 @@ impl Gate {
         }
     }
 
-    fn tell(&self, request: String) {
-        self.refused.send_replace(request);
-    }
-
-    fn holds(&self, request: &Request) -> bool {
-        let texts = self.texts();
-        body(request).is_none_or(|body| says(&body, &texts)) || says(request.url.as_bytes(), &texts)
+    fn refuses(&self, paused: &RequestPaused) -> bool {
+        let mut seen = self.seen();
+        let (request, kind) = (&paused.request, &paused.resource_type);
+        let mut words = once(&request.url).chain(request.headers.values());
+        let can_carry = request.has_post_data
+            || !WITH_NO_BODY.contains(&request.method.as_str())
+            || kind == "Document"
+            || words.any(|words| says(words, &seen.texts));
+        if !seen.has_written || !can_carry {
+            return false;
+        }
+        let (host, path) = match Url::parse(&request.url) {
+            Ok(url) => (
+                url.host_str().unwrap_or_default().to_owned(),
+                url.path().to_owned(),
+            ),
+            Err(unread) => (String::new(), unread.to_string()),
+        };
+        let one = HeldBack {
+            during: seen.during.clone(),
+            method: request.method.clone(),
+            host,
+            path,
+            kind: kind.clone(),
+        };
+        if !seen.held_back.contains(&one) {
+            seen.held_back.push(one);
+        }
+        true
     }
 }
 
-/// The text of a request, or `None` when Chrome does not tell it. A file is no text.
-fn body(request: &Request) -> Option<Vec<u8>> {
-    let parts = &request.post_data_entries;
-    if request.has_post_data && parts.is_empty() {
-        return None;
-    }
-    let texts = parts.iter().filter_map(|part| part.bytes.as_ref());
-    let texts: Result<Vec<_>, _> = texts.map(|text| BASE64_STANDARD.decode(text)).collect();
-    texts.ok().map(|texts| texts.concat())
+fn folded(text: &str) -> String {
+    text.to_lowercase().replace('+', " ")
 }
 
-/// Whether `sent` holds 1 of `texts`, which are in lower case, as it is or as a form writes it in an address.
-fn says(sent: &[u8], texts: &[String]) -> bool {
-    let holds = |words: &str| {
-        let words = words.to_lowercase();
-        texts.iter().any(|text| words.contains(text))
-    };
-    holds(&String::from_utf8_lossy(sent))
-        || form_urlencoded::parse(sent).any(|(name, value)| holds(&name) || holds(&value))
+fn says(sent: &str, texts: &[String]) -> bool {
+    let mut sent = folded(sent);
+    loop {
+        if texts.iter().any(|text| sent.contains(text)) {
+            return true;
+        }
+        let decoded = percent_decode_str(&sent).decode_utf8_lossy();
+        let plain = folded(&without_json_escapes(&decoded));
+        if plain == sent {
+            return false;
+        }
+        sent = plain;
+    }
+}
+
+fn without_json_escapes(text: &str) -> String {
+    let (mut plain, mut rest) = (String::new(), text);
+    while let Some((before, escape)) = rest.split_once('\\') {
+        plain.push_str(before);
+        let code = escape.strip_prefix('u');
+        let letter = code.and_then(|code| {
+            let (hex, after) = code.split_at_checked(4)?;
+            let letter = char::from_u32(u32::from_str_radix(hex, 16).ok()?)?;
+            Some((letter, after))
+        });
+        rest = letter.map_or(escape, |(letter, after)| {
+            plain.push(letter);
+            after
+        });
+    }
+    plain + rest
 }
