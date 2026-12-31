@@ -1,23 +1,10 @@
-use std::error::Error;
-use std::path::PathBuf;
-use std::sync::Arc;
-
-use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Agent, Caller, Ctx, Turn, call};
 use findsyoujobs_core::error::ErrorCode;
+use findsyoujobs_store::Connection;
 use findsyoujobs_store::chats::Level;
-use findsyoujobs_store::{Connection, Store};
 use serde_json::{Value, json};
-use tempfile::TempDir;
 
-type Outcome = Result<(), Box<dyn Error>>;
-
-fn context() -> Result<(Ctx, TempDir), Box<dyn Error>> {
-    let folder = TempDir::new()?;
-    let store = Arc::new(Store::open(folder.path())?);
-    let ctx = Ctx::new(PathBuf::new(), store, Arc::new(Clock::start(0)))?;
-    Ok((ctx, folder))
-}
+use super::{Outcome, context};
 
 const LEVELS: [Level; 3] = [Level::Autopilot, Level::NoSending, Level::ReadOnly];
 
@@ -128,8 +115,18 @@ async fn r13_2_casey_is_told_why_only_the_user_may_call_an_excluded_action() -> 
             "app.ready",
             "applicant.save",
             "apply.settle",
+            "browser.hand_back",
             "browser.hide",
+            "browser.input",
             "browser.show",
+            "browser.take_control",
+            "chats.delete",
+            "chats.get",
+            "chats.list",
+            "chats.new",
+            "chats.read",
+            "chats.rename",
+            "chats.set_level",
             "llm.providers.connect",
             "llm.providers.disconnect",
             "mail.cancel_sign_in",

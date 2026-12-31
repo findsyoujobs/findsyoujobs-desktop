@@ -194,6 +194,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_mail",
             "email_invalid",
             "phone_invalid",
+            "unknown_chat",
             "only_the_user",
             "autopilot_off",
             "no_sending",
@@ -204,7 +205,10 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
     let changed = &events["oneOf"][0];
     let browser = &events["oneOf"][1];
     let pages = &events["oneOf"][2];
-    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(3));
+    let chat = &events["oneOf"][3];
+    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(4));
+    assert_eq!(chat["properties"]["type"]["const"], json!("chat.changed"));
+    assert_eq!(keys(&chat["properties"]), BTreeSet::from(["type", "id"]));
     assert_eq!(
         browser["properties"]["type"]["const"],
         json!("browser.status_changed")

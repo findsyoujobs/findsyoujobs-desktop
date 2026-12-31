@@ -848,6 +848,7 @@
     "mail_unparseable": "The AI model's answer about this mail was not in the form the app can read.",
     "mail_moved": "This mail already moved an application, so it stays with that one.",
     "unknown_mail": "The app no longer has this mail.",
+    "unknown_chat": "The app no longer has this chat.",
     "only_the_user": "Only you can do this. Casey can't.",
     "autopilot_off": "Submit on autopilot is off in Settings, Applying, so Casey does not send this.",
     "no_sending": "This chat is at No sending, so Casey does not send anything.",

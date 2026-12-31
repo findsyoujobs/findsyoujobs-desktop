@@ -206,7 +206,7 @@ The same list gives the most that a call can cost before it leaves (`at_most`): 
 
 ### 5.3 The migrations
 
-`0006_chats.sql` creates `chats` and `chat_messages` as [spec 13 section 5.2][s13-5.2] writes them, with `operation_id` on `chat_messages`, as [step 2's section 5.10][s2-5.10] says. The rest is in 2 parts. [`0008_llm.sql`](../../crates/store/migrations/0008_llm.sql) shipped first, with `llm_providers`, `llm_routes`, `llm_calls` and the lanes of `llm_test`. The migration that adds the chats, the holds, the limits and the retry and lookup columns follows, under the next free number. The SQL below is the state after both.
+Step 13 creates `chats` and `chat_messages` ([spec 13 section 5.2][s13-5.2]). The rest is in 2 parts. [`0008_llm.sql`](../../crates/store/migrations/0008_llm.sql) shipped first, with `llm_providers`, `llm_routes`, `llm_calls` and the lanes of `llm_test`. The migration that adds the holds, the limits and the retry and lookup columns follows, under the next free number. The SQL below is the state after both.
 
 ```sql
 CREATE TABLE llm_providers (
@@ -573,8 +573,7 @@ Step 2's T2.13, Casey's questions, lands in step 3 before T3.3, and its migratio
 [r2-33]: 02-store-and-runner.md#r2-33
 [r7-25]: 07-tailoring.md#r7-25
 [r13-3]: 13-chat-agent.md#r13-3
-[s13-5.2]: 13-chat-agent.md#52-migration-0011
-[s2-5.10]: 02-store-and-runner.md#510-caseys-questions-built-with-step-3
+[s13-5.2]: 13-chat-agent.md#52-the-tables
 [s2-5.9]: 02-store-and-runner.md#59-the-ui
 [s5.1]: #51-the-module
 [s5.2]: #52-providers-models-and-prices

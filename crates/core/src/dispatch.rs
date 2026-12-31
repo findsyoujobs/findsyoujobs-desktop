@@ -22,6 +22,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::{broadcast, watch};
 
+use crate::agent::chats;
 use crate::app;
 use crate::applicant;
 use crate::applications;
@@ -131,6 +132,9 @@ pub struct ActionSpec {
     pub output_schema: fn() -> Schema,
     pub call: fn(Ctx, Value) -> BoxFuture<Result<Value, CoreError>>,
 }
+
+const CHAT_ITSELF: Agent = Agent::Excluded("a chat that writes in chats would never end");
+const USERS_HANDS: Agent = Agent::Excluded("only the user takes the page and acts on it by hand");
 
 /// Every action the app has, sorted by name.
 pub static ACTIONS: &[ActionSpec] = &[
@@ -322,6 +326,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Application,
         reversibility: Reversibility::Irreversible,
         autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        agent: Agent::UnlessReadOnly,
         #[cfg(feature = "schema")]
         input_schema: schema::<apply::TypedCode>,
         #[cfg(feature = "schema")]
@@ -373,6 +378,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: USERS_HANDS,
         #[cfg(feature = "schema")]
         input_schema: schema::<live::DrivePage>,
         #[cfg(feature = "schema")]
@@ -398,6 +404,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: USERS_HANDS,
         #[cfg(feature = "schema")]
         input_schema: schema::<live::PageInput>,
         #[cfg(feature = "schema")]
@@ -449,11 +456,103 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
+        agent: USERS_HANDS,
         #[cfg(feature = "schema")]
         input_schema: schema::<live::DrivePage>,
         #[cfg(feature = "schema")]
         output_schema: output_schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, live::take_control),
+    },
+    ActionSpec {
+        name: "chats.delete",
+        description: "Stops the turn of 1 chat, and deletes the chat with its messages. The work that its turns queued before stays",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, chats::delete),
+    },
+    ActionSpec {
+        name: "chats.get",
+        description: "1 chat with its messages, the oldest first",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::Chat>,
+        call: |ctx, input| json_call(ctx, input, chats::get),
+    },
+    ActionSpec {
+        name: "chats.list",
+        description: "The chats by page, the one that changed last first, and how many are unread",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatsPage>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::Chats>,
+        call: |ctx, input| json_call(ctx, input, chats::list),
+    },
+    ActionSpec {
+        name: "chats.new",
+        description: "Opens a chat with Casey, about 1 job or about nothing yet. A job keeps the 1 chat it has, and an empty chat is as good as a new one",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::NewChat>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::open),
+    },
+    ActionSpec {
+        name: "chats.read",
+        description: "Keeps that the user read 1 chat up to now",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::read),
+    },
+    ActionSpec {
+        name: "chats.rename",
+        description: "Names 1 chat",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::RenameChat>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::rename),
+    },
+    ActionSpec {
+        name: "chats.set_level",
+        description: "Sets what Casey may do on its own in 1 chat",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatLevel>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::set_level),
     },
     ActionSpec {
         name: "countries.list",

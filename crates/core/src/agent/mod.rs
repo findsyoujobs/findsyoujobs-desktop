@@ -1,6 +1,7 @@
 //! Casey, the chat agent, who works with the app's own actions
 //! (`coding-agent/specs/13-chat-agent.md`).
 
+pub mod chats;
 pub mod reply;
 
 /// What Casey is told before every turn. The first 2 forms of a reply, the 8 calls, and the rules on

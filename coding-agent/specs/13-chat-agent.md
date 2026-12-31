@@ -31,7 +31,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | # | Requirement | Label, source |
 |---|---|---|
 | <a id="r13-1"></a>R13.1 | Casey's tools are the dispatcher's actions, each with the description, schemas, cost class and reversibility it already declares (step 1 [R1.3][R1.3]); nothing else | Requirement, [design section 13.1][chatagent-1] |
-| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions. Also excluded, from the build: the mailbox's connect, sign-in, on and off, what a screen reports about itself (`app.ready`, `mail.seen`, `onboarding.complete`, `browser.show`, `browser.hide`), and `chats.*` ([section 5.3](#53-actions)). Casey can't turn "Submit on autopilot" on or off with `settings.update`, because Casey would then lift its own limit | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
+| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions. Also excluded, from the build: the mailbox's connect, sign-in, on and off, what a screen reports about itself (`app.ready`, `mail.seen`, `onboarding.complete`, `browser.show`, `browser.hide`), the user's own hands on a live page (`browser.take_control`, `browser.input`, `browser.hand_back`), and `chats.*` ([section 5.3](#53-actions)). Casey can't turn "Submit on autopilot" on or off with `settings.update`, because Casey would then lift its own limit | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
 | <a id="r13-3"></a>R13.3 | The model replies with 1 JSON object per turn step: a message, or a message and 1 tool call. Every engine (HTTP and CLI) runs it through `llm::complete` | Requirement, old app D89 |
 | <a id="r13-4"></a>R13.4 | A turn makes at most 8 tool calls; the prompt carries the last 40 messages and at most 6,000 characters of each tool result | Requirement, old app `agent.py` |
 | <a id="r13-5"></a>R13.5 | Before a plan that spends (any cost class but Free), Casey shows the plan card with each step and its cost. The plan then runs at once and the card reports each step as it finishes: there is no Start button (maintainer, 2026-12-14, the screen review) | Requirement, [design section 13.1][chatagent-4], [`ui.md` section 4.8][ui-4.8] |
@@ -62,54 +62,59 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 
 The whole turn is 1 operation of kind `chat` (lane `ai_requests`); each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn.
 
-### 5.2 Migration 0011
+### 5.2 The tables
 
-Migration 0034 adds the switch "Submit on autopilot" to `settings`, on by default, because this step is the first to read it ([R13.6][R13.6]):
+Migration 0036 adds the switch, and migration 0037 creates `chats` and `chat_messages`. [T13.5](#7-tasks) creates `nudges` with the action that writes it, because a table lands with its first writer ([R2.3][R2.3]).
 
 ```sql
+-- 0036
 ALTER TABLE settings ADD COLUMN autopilot_apply INTEGER NOT NULL DEFAULT 1 CHECK (autopilot_apply IN (0, 1));
-```
 
-Step 3's migration creates `chats` and `chat_messages` as written below, plus `operation_id` on `chat_messages` ([spec 02 section 5.10][s02-chats]), so migration 0011 creates only `nudges`.
-
-```sql
+-- 0037
 CREATE TABLE chats (
   id         TEXT PRIMARY KEY,
-  title      TEXT NOT NULL,
-  mood       TEXT NOT NULL DEFAULT 'happy' CHECK (mood IN ('happy','joy','listen','think','wink','calm')),
+  title      TEXT NOT NULL,                 -- '' until the user writes or names it
+  job_id     TEXT REFERENCES jobs (id) ON DELETE SET NULL,
+  face       INTEGER NOT NULL CHECK (face BETWEEN 0 AND 11),   -- which of the 12 faces, for life
+  level      TEXT NOT NULL DEFAULT 'autopilot' CHECK (level IN ('autopilot', 'no_sending', 'read_only')),
+  turn_id    TEXT,                          -- the operation that answers now
   read_at    INTEGER,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
-CREATE INDEX ix_chats_updated ON chats (updated_at);
 
 CREATE TABLE chat_messages (
-  id         TEXT PRIMARY KEY,
-  chat_id    TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-  role       TEXT NOT NULL CHECK (role IN ('user','casey','tool')),
-  body       TEXT NOT NULL,                 -- the text, or the tool result as JSON
-  card       TEXT,                          -- JSON for a plan card or an action card, read whole
-  card_state TEXT CHECK (card_state IN ('open','done')),
-  created_at INTEGER NOT NULL
+  id           TEXT PRIMARY KEY,
+  chat_id      TEXT NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
+  operation_id TEXT,                        -- the turn that wrote it, or null for the user's own
+  role         TEXT NOT NULL CHECK (role IN ('user', 'casey', 'tool')),
+  body         TEXT NOT NULL,               -- the text, or a step of Casey's as JSON
+  sees         TEXT,                        -- what the user looked at when they wrote it, as JSON
+  card         TEXT,                        -- JSON for a plan card or an action card, read whole
+  card_state   TEXT CHECK (card_state IN ('open', 'done')),
+  error_code   TEXT,                        -- why Casey stopped
+  created_at   INTEGER NOT NULL
 );
-CREATE INDEX ix_chat_messages ON chat_messages (chat_id, created_at);
 
-CREATE TABLE nudges (
-  key        TEXT PRIMARY KEY,              -- what the nudge was about, for "never twice"
-  shown_at   INTEGER NOT NULL
-);
+CREATE INDEX ix_operations_parent ON operations (parent_id);   -- what a turn queued
 ```
+
+The chat's mood is computed from its turn, its last message and its plan, so no column holds it ([`AGENTS.md`][agents], 1 source of truth). Unread is computed too ([spec 02 section 5.10][s02-chats]).
 
 ### 5.3 Actions
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
-| `chats.get` | Free, Read | 1 chat's messages. Step 3 builds `chats.list`, the chat list, paged ([spec 02 section 5.10][s02-chats]) |
-| `chats.new`, `chats.rename`, `chats.delete` | Free, ReversibleWrite | |
-| `chats.send` | LlmSpend, ReversibleWrite | 1 user message; queues the turn |
+| `chats.list` | Free, Read | The chats by page, the one that changed last first, and how many are unread |
+| `chats.get` | Free, Read | 1 chat: its messages, each step of Casey's, and what its turn waits for |
+| `chats.new` | Free, ReversibleWrite | A chat about 1 job, or about nothing yet. A job keeps the 1 chat it has, and an empty chat is as good as a new one |
+| `chats.rename`, `chats.delete` | Free, ReversibleWrite | A delete stops the turn first |
+| `chats.read` | Free, ReversibleWrite | Keeps that the user read the chat up to now |
+| `chats.set_level` | Free, ReversibleWrite | The chat's level ([R13.18][R13.18]) |
+| `chats.send` | LlmSpend, ReversibleWrite | 1 user message, with what the user sees. Queues the turn |
 | `nudges.next` | Free, Read | Today's nudge, if any |
 
-`chats.*` are excluded from the agent's own tools (an agent that writes its own chats loops).
+`chats.*` are excluded from the agent's own tools (an agent that writes its own chats loops). Each change to a chat sends the event `chat.changed { id }`.
 
 ### 5.4 The UI
 
@@ -142,7 +147,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
 | T13.1 | The chat prompt carried per [Q-PROMPTS][q-prompts]. The questions this step needed are answered: Q-VOICE and Q-RESEARCH ([design section 18.1][s18.1], [R7.25][r7-25-13]) | Step 12 | Provenance lines committed |
-| T13.2 | Migration 0011; the agent flags on every action; the loop with the fake engine | T13.1 | The loop and tool-list tests pass |
+| T13.2 | Migrations 0036 and 0037; the agent flags on every action; the loop with the fake engine | T13.1 | The loop and tool-list tests pass |
 | T13.3 | Plan cards, action cards, the autonomy path | T13.2 | Their tests pass |
 | T13.4 | The browser tools and their OK rules | T13.2 | Their tests pass |
 | T13.5 | The Casey bubble, window, chat list, cards, nudges; 13 languages | T13.3, T13.4 | Screenshots, axe clean |
@@ -156,6 +161,8 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 4. [`talk.md`][talk] names step 14, task T14.1, as next.
 
 <!-- link targets -->
+[R2.3]: 02-store-and-runner.md#r2-3
+[agents]: ../AGENTS.md#engineering-defaults
 [R1.3]: 01-skeleton.md#r1-3
 [R13.1]: 13-chat-agent.md#r13-1
 [R13.10]: 13-chat-agent.md#r13-10

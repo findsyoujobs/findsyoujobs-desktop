@@ -848,6 +848,7 @@
     "mail_unparseable": "AI 模型对这封邮件的回答不是应用能读取的格式。",
     "mail_moved": "这封邮件已经移动过一个申请，所以会留在那个申请中。",
     "unknown_mail": "应用中已没有这封邮件。",
+    "unknown_chat": "应用中已没有此聊天。",
     "only_the_user": "只有你能做这件事，Casey 不能。",
     "autopilot_off": "设置的“申请”中已关闭自动提交，所以 Casey 不会发送。",
     "no_sending": "此聊天设为“不发送”，所以 Casey 不会发送任何内容。",
