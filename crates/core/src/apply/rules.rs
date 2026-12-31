@@ -1768,6 +1768,83 @@ mod tests {
         }
     }
 
+    const CASSIA: &str = "I verify the information provided on this application is true and correct to the best of my knowledge. (enter your full name and today's date to confirm this)";
+    const RUBRIK: &str =
+        "Please Review the NDA and indicate your agreement by typing your full name below";
+    const BLOCK: &str = "I certify that all of the information I have provided is correct and complete and realize that falsification or misrepresentation, including omission, on this or any other personnel record, or in the hiring process, may be grounds for refusal of employment, or if hired, may lead to disciplinary action, up to and including termination. By signing this Electronic Signature Acknowledgment Online Form, I agree that my electronic signature is the legally binding equivalent to my handwritten signature. Whenever I execute an electronic signature, it has the same validity and meaning as my handwritten signature. I will not, at any time in the future, repudiate the meaning of my electronic signature or claim that my electronic signature is not legally binding. Please sign by typing your Full Legal First, Middle Initial, and Last Name.";
+    const LYFT: &str = "I certify that the facts set forth in this Application for Employment are true and complete to the best of my knowledge. I understand that if I am employed, false statements, omissions or misrepresentations may result in my dismissal. I authorize the Employer to make an investigation of any of the facts set forth in this application and release the Employer from any liability. The employer may contact any provided references.";
+    const SERVICENOW: &str = "Name (Signature Field)";
+    const EUROFINS: &str = "Please enter your full name.";
+
+    fn ada() -> Me {
+        Me {
+            facts: Facts {
+                first_name: "Ada".to_owned(),
+                last_name: "Lovelace".to_owned(),
+                preferred_name: "Addie".to_owned(),
+                ..Facts::default()
+            },
+            ..me(None, "US")
+        }
+    }
+
+    #[test]
+    fn a_line_to_sign_gets_the_candidates_full_name() {
+        for label in [RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
+            for control in [Control::Text, Control::LongText] {
+                for required in [true, false] {
+                    let line = field(label, control, required);
+                    assert_eq!(says(&ada(), &line, &[]), "writes Ada Lovelace", "{label}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_line_to_sign_gets_the_date_only_when_it_asks_for_one() {
+        let line = field(CASSIA, Control::Text, true);
+        let signed = "writes Ada Lovelace, 25 December 2026";
+        assert_eq!(says(&ada(), &line, &[]), signed);
+        let start = "I accept the start date of this job. Type your full name to confirm.";
+        let line = field(start, Control::Text, true);
+        assert_eq!(says(&ada(), &line, &[]), "writes Ada Lovelace");
+        let apart = field("Today's date", Control::Text, true);
+        assert_eq!(says(&ada(), &apart, &[]), "writes 25 December 2026");
+    }
+
+    #[test]
+    fn nobody_signs_for_a_candidate_whose_name_the_app_does_not_know() {
+        for label in [CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
+            let line = field(label, Control::Text, true);
+            assert_eq!(says(&me(None, "US"), &line, &[]), "asks the candidate");
+            let line = field(label, Control::Text, false);
+            assert_eq!(says(&me(None, "US"), &line, &[]), "leaves it");
+        }
+    }
+
+    #[test]
+    fn a_line_to_sign_that_states_a_record_goes_to_the_candidate() {
+        let felony = "I certify that I have never been convicted of a felony. Type your full name to confirm this.";
+        let line = field(felony, Control::Text, true);
+        assert_eq!(says(&ada(), &line, &[]), "asks the candidate");
+    }
+
+    #[test]
+    fn a_question_that_only_names_a_name_is_no_line_to_sign() {
+        for label in [
+            "Please provide the name of your current (or most recent) company",
+            "Have you ever applied, interviewed, received an offer, or been employed with PwC or its predecessor firms? If yes, please provide firm name, estimated date, location, position, and name at time of application.",
+            "If you were referred by a TELUS Digital employee, please enter their name below.",
+            "If your application is a referral from an employee of Mercari Group, please enter the employee's name. If your application is not a referral, please enter NA",
+            "Did you sign any non-competition or non-solicitation agreement with your current employer (or other company) that might impact or prevent you to work in any way for Intel?",
+        ] {
+            for control in [Control::Text, Control::LongText] {
+                let said = says(&ada(), &field(label, control, true), &[]);
+                assert!(!said.contains("Lovelace"), "{label}: {said}");
+            }
+        }
+    }
+
     #[test]
     fn the_kind_of_work_comes_from_the_search() {
         const HOURS: &str = "Are you looking for a part-time or full-time position?";

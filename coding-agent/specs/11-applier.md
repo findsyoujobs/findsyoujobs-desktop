@@ -243,6 +243,8 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | Digital Green's real JazzHR form, with the parts of its second pair of "Yes" and "No" moved under its first: the reader still finds 2 questions, each required and with 1 answer | Rust unit, real headless Chrome | [R11.15][R11.15] |
 | Executive Aviation's real JazzHR form: its required question with a "PT" box and an "FT" box is 1 question. The app ticks "FT" when the search takes full-time jobs alone, and Casey asks the candidate when it takes all 8 job types. Casey also asks "would you pass this background check?", and no model sees either question | Rust integration, real headless Chrome | [R11.5][R11.5], [R11.15][R11.15] |
 | Questions on a record, a check, a clearance and the right to drive go to the candidate, in each of 27 wordings. Questions on what the job needs do not. Consent to a check gets "Yes". The model's word on a licence or a certificate needs a passage of the resume that names one | Rust unit | [R11.4][R11.4], [R11.5][R11.5] |
+| 6 real wordings that ask for a signature or the full name, from Cassia, Rubrik, Block, Lyft, ServiceNow and Eurofins: a rule writes the candidate's full name, and today's date when the line asks for one. Casey asks a candidate whose name the app does not know. A line that also states a conviction goes to the candidate. A question on another person's name, or on a company's, does not get the candidate's name | Rust unit | [R11.30][R11.30] |
+| Cassia's real JazzHR form: its line of 28 words holds the full name and the date, and Casey does not ask for it | Rust integration, real headless Chrome | [R11.30][R11.30] |
 | IPinfo's real JazzHR form: the earliest start date goes in as digits and dashes alone | Rust integration, real headless Chrome | [R11.9][R11.9] |
 | The search answers "Are you interested in Part-Time or Full-Time work?". The candidate answers "Employment status?" and Veeva's "Work Type", which stands between "Current Organization" and "Current Work Mode" | Rust unit | [R11.5][R11.5] |
 | Clarisights' real Teamtailor form has 2 consent boxes next to each other: the app ticks the required one and leaves the optional one. The same form writes "Required" for screen readers beside "First name", and Casey asks the candidate the employer's own 3 questions and not their name | Rust integration, real headless Chrome | [R11.1][R11.1], [R11.32][R11.32], [R11.44][R11.44] |
@@ -352,6 +354,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [R11.27]: 11-applier.md#r11-27
 [R11.28]: 11-applier.md#r11-28
 [R11.4]: 11-applier.md#r11-4
+[R11.30]: 11-applier.md#r11-30
 [R11.31]: 11-applier.md#r11-31
 [R11.33]: 11-applier.md#r11-33
 [R11.34]: 11-applier.md#r11-34

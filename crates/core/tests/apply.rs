@@ -489,3 +489,40 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
+
+/// Cassia's form ends with a line of 28 words that asks for the full name and the date of the day.
+#[tokio::test]
+async fn r11_30_a_form_that_asks_for_a_signature_is_signed_with_the_name_and_the_date() -> Outcome {
+    const LINE: &str = "(enter your full name and today's date to confirm this)";
+    let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    let is_asked = that_asks(&asked, LINE).is_ok();
+    assert!(!is_asked, "Casey asks the candidate to sign");
+    for question in &asked {
+        let answer = question["options"].as_array().and_then(|all| all.last());
+        let answer = answer.cloned().unwrap_or(json!("30"));
+        let input = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", input).await?;
+    }
+
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    let line = that_asks(&filled, LINE)?;
+    let signed = line["answer"].as_str().unwrap_or_default();
+    let day = signed.strip_prefix("Asha Verma, ").unwrap_or_default();
+    let parts: Vec<&str> = day.split(' ').collect();
+    assert!(
+        matches!(parts[..], [_, _, year] if year.len() == 4),
+        "{line:#}"
+    );
+    let held = [&line["source"], &line["state"]];
+    assert_eq!(held, ["applicant", "filled"], "{line:#}");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
