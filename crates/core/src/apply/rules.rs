@@ -1989,6 +1989,10 @@ pub(super) fn asks_city(label: &Said) -> bool {
     ])
 }
 
+pub(super) fn is_second_line_of_address(label: &Said) -> bool {
+    label.is_any(&["street address line 2", "address line 2"])
+}
+
 /// Whether a field asks for the place of the job, or where the candidate is.
 fn asks_place(label: &Said) -> bool {
     asks_city(label)

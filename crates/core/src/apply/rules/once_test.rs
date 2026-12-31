@@ -713,3 +713,33 @@ fn r11_46_current_pay_is_in_the_currency_of_the_candidates_own_country() {
     });
     assert_eq!(says(&me, &of(label, &[]), &[]), "writes INR 2,500,000");
 }
+
+/// A field with its own words for the second line, on forms that mark the whole address as required.
+#[test]
+fn r11_5_a_second_line_of_an_address_that_a_form_marks_as_required_stays_empty()
+-> Result<(), serde_json::Error> {
+    #[derive(serde::Deserialize)]
+    struct Reading {
+        fields: Vec<Field>,
+    }
+    let readings = include_str!("../../../../../fixtures/apply/jotform-readings.json");
+    let readings: Vec<Reading> = serde_json::from_str(readings)?;
+    let mut me = me(None, "US");
+    me.facts.street = "7 Palm Road".to_owned();
+    let mut required = 0;
+    for Reading { fields } in readings {
+        let marked = fields.clone();
+        for (mut one, (key, field)) in marked.into_iter().zip(read_in_order(fields)) {
+            let is_second = one.label == "Street Address Line 2";
+            assert_eq!(field.required, one.required && !is_second, "{}", one.label);
+            if one.required && is_second {
+                required += 1;
+                assert_eq!(says_at(&me, &key, &field, &[]), "leaves it", "{key:?}");
+                one.required = true;
+                assert_eq!(says_at(&me, &key, &one, &[]), "asks the candidate");
+            }
+        }
+    }
+    assert_eq!(required, 3);
+    Ok(())
+}
