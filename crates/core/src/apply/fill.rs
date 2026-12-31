@@ -804,8 +804,3 @@ impl Filler {
 
 #[cfg(test)]
 mod hand_test;
-
-fn refused(key: &FieldKey, error: &str) -> Stop {
-    let detail = format!("{}: {error}", key.label);
-    Stop::new(Status::NotSubmitted, ErrorCode::SubmitRefused, detail)
-}

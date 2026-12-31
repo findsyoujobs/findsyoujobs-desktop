@@ -2080,7 +2080,7 @@ mod tests {
         }
     }
 
-    const PERMITS: [&str; 17] = [
+    const PERMITS: [&str; 18] = [
         "Are you legally authorized to work in Germany?",
         "Are you able to legally work in Germany?",
         "Are you legally entitled to work in Germany?",
