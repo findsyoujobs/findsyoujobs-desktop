@@ -110,7 +110,7 @@ Each need below is a Requirement from [`VALUES.md`][values] or from the maintain
 
 1. **About 80% read straight from a stored fact,** such as a name, a degree or a work authorization.
 2. **About 10% need a step of reasoning on a stored fact.** A form asks for monthly pay, and the candidate stored a yearly figure, so the app divides by 12. That is a fact, not a guess.
-3. **About 10% have no answer in the store.** The form does not wait. The app gives the nearest true answer the facts support, such as "Not known" for an ID the candidate never had on file, and sends the form ([section 5.4][s5.4], maintainer, 2026-11-24). The question also goes once to 1 list, "Questions to answer". The candidate's answer is kept for the whole workspace, and every later form gets it.
+3. **About 10% have no answer in the store.** If the field is required, only that application waits, and Casey asks the candidate once ([section 5.4][s5.4], [spec 11 R11.5][R11.5], maintainer, 2026-12-21). If the candidate told Casey to take the nearest guess, the form gets the nearest true answer the facts support, such as "Not known" for an ID the candidate never had on file. The candidate's answer is kept for the whole workspace, and every later form gets it.
 
 A soft bar, such as "5+ years of Kafka?", gets the answer that keeps the candidate eligible. Free text, such as "Why this company?", is written from the posting and the resume. Every other answer comes from the store. A form that the app still can't read correctly is logged at the ERROR level for study ([section 19.1][s19.1]).
 
@@ -188,7 +188,7 @@ The only work the app declines is set in [`VALUES.md`][values]: help after the s
 | v0.1.0 has no phone app and no sync. v0.1.1 adds the phone app, its sync and an optional sync server, like T3 Connect. Pairing on the same Wi-Fi works without the server. The server relays only data that is end to end encrypted, so it can't read the candidate's data (Q-MOBILE-SYNC, [section 13.2][s13.2]). In v0.1.1 the relay stores nothing: it passes a record only while both devices are connected, and a swipe made while the desktop is off waits on the phone. A plan for holding records comes by v0.1.2, once the app can settle conflicting data (maintainer, 2026-12-22) | Maintainer, 2026-12-14 and 2026-12-22 |
 | Test first at all times: a hook blocks code edits before a test, CI blocks a pull request with code and no test, and mutation testing runs on changed code ([section 19.2][s19.2]) | Maintainer |
 | Under auto-apply every action a form needs is allowed. An exception needs the maintainer's approval ([section 2][s2]) | Maintainer, 2026-11-09 |
-| A form question is answered from the store, or by a step of reasoning on it. A question the store can't answer gets the nearest true answer the facts support, so no form waits for the candidate, and it goes once to the "Questions to answer" list for later forms. Skipping or deferring a form is a failure the app counts and logs, never a setting ([section 2][s2]) | Maintainer, 2026-11-09 and 2026-11-24 |
+| A form question is answered from the store, or by a step of reasoning on it. A required question that the store can't answer pauses only that application, and Casey asks the candidate once ([spec 11 R11.5][R11.5]). Skipping or deferring a form is a failure the app counts and logs, never a setting ([section 2][s2]) | Maintainer, 2026-11-09, 2026-11-24 and 2026-12-21 |
 | Each stored answer has a setting, Direct by default or Deduce, for how far the model may reason from the store ([section 5.4][s5.4]) | Maintainer, 2026-11-09 |
 | ATS accounts: create first, then sign in if the account exists. 1 default password per install, and a stored exception per site that refuses it. The app verifies email itself and hands phone setup to the candidate. It never signs out, signs in only when a page asks, and resets a failed password through the mailbox ([section 5.2][s5.2]) | Maintainer, 2026-11-09 |
 | The resume's email matches the job-search email address, and the app tells the candidate when it doesn't ([section 4.9][s4.9]) | Maintainer, 2026-11-09 |
@@ -400,6 +400,7 @@ Each word has 1 meaning in this project.
 [s19.4]: product-and-build.md#194-the-linkedin-module
 [s7.9]: browser-and-safety.md#79-limits-learned-respected-and-shared
 [x33]: product-and-build.md#134-casey-on-any-job-board-with-a-general-browser-loop
+[R11.5]: ../../specs/11-applier.md#r11-5
 [R11.7]: ../../specs/11-applier.md#r11-7
 [R3.7]: ../../specs/03-llm.md#r3-7
 [s5.5]: applying.md#55-ways-to-fill-the-form

@@ -5,8 +5,9 @@
 //! `sleep 3600 | cargo run -p findsyoujobs-fake-llm --example serve -- models answer refused`
 //!
 //! `held` starts a reply that never ends. `scores` stands for every request after the replies in
-//! front of it: a posting gets a score whose reasons quote it, a resume gets job titles, and any
-//! other request gets `models` or `answer`. A resume with numbered lines gets a choice of those
+//! front of it: a posting gets a score whose reasons quote it, a resume gets job titles, the
+//! questions of a form get no answer, so the app asks the user each one, and any other request gets
+//! `models` or `answer`. A resume with numbered lines gets a choice of those
 //! lines, to tailor it. That choice puts the lines with a word of the guidance first and leaves out
 //! the last line. Guidance that starts with `Add` stands for a model that lies: its answer holds
 //! the guidance as a line of its own. `costly` is `scores` with each answer at $0.002, to reach a spend
@@ -125,10 +126,14 @@ fn scores(request: &Received, cost: f64) -> Reply {
     {
         return answer(TITLES);
     }
-    let question = asked["messages"]
+    let last = asked["messages"]
         .as_array()
         .and_then(|messages| messages.last()?["content"].as_str())
-        .and_then(|text| text.split_once("=== POSTING ===\nTitle: "));
+        .unwrap_or_default();
+    if last.contains("=== QUESTIONS ===") {
+        return answer_for(cost, r#"{"answers": []}"#);
+    }
+    let question = last.split_once("=== POSTING ===\nTitle: ");
     let Some((about, posting)) = question else {
         return answer("ready");
     };

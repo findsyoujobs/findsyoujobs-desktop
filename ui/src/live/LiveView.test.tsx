@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Input } from "../api/client";
 import { eventChannel, type FormRun, type Hand, type LivePage } from "../api/types";
 import { violations } from "../tests/axe";
-import { formOf, runOf } from "../tests/fake-applying";
+import { codeOf, formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { application } from "../tests/tracker";
@@ -289,6 +289,52 @@ test("a picture that the window can't draw says so", async () => {
   core.live.send(7, "broken");
   expect(await within(theFrame()).findByRole("alert")).toBeTruthy();
   expect(core.reported).toHaveLength(1);
+});
+
+test("while the form waits for a mailed code, the view says so and takes the code under the page", async () => {
+  const { core, user } = await launch(page);
+  expect(screen.queryByText("Waiting for a code")).toBeNull();
+  core.answers.set("apply.get", formOf(id, { going, code: codeOf() }));
+  await runGoes("code");
+  expect(await screen.findByText("Waiting for a code")).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  await user.type(screen.getByRole("textbox", { name: "Type the code from Tideline" }), "hQ7rTz2M");
+  core.answers.set("apply.get", formOf(id, { going }));
+  await user.click(screen.getByRole("button", { name: "Send the code" }));
+  expect(sent(core, "apply.code")).toEqual([{ id, code: "hQ7rTz2M" }]);
+  await waitFor(() => expect(screen.queryByText("Waiting for a code")).toBeNull());
+  expect(core.live.shown()?.page).toBe(7);
+});
+
+test("a candidate with no mailbox gets from the code to the Mailbox section of Settings", async () => {
+  const { core, user } = await launch(page);
+  core.answers.set("apply.get", formOf(id, { going, code: codeOf() }));
+  await runGoes("code");
+  await user.click(await screen.findByRole("button", { name: "Connect your mailbox" }));
+  expect(await screen.findByRole("heading", { name: "Mailbox", level: 2 })).toBeTruthy();
+});
+
+test("the candidate can take the page while the form waits for a code, and gets the question back with the page", async () => {
+  const app = await launch(page);
+  const { core, user } = app;
+  const waits = formOf(id, { going, code: codeOf() });
+  core.answers.set("apply.get", waits);
+  await runGoes("code");
+  const asks = { name: "Type the code from Tideline" };
+  expect(await screen.findByRole("textbox", asks)).toBeTruthy();
+  await takesControl(app);
+  expect(screen.getByText("You have control")).toBeTruthy();
+  expect(screen.queryByText("Waiting for a code")).toBeNull();
+  expect(screen.queryByRole("textbox", asks)).toBeNull();
+  core.answers.set("apply.get", formOf(id, { going }));
+  await runGoes("filling");
+  await user.click(within(screen.getByRole("banner")).getByRole("button", { name: "Hand back" }));
+  expect(await screen.findByText("Autopilot is typing.")).toBeTruthy();
+  core.answers.set("apply.get", waits);
+  await runGoes("code");
+  expect(await screen.findByRole("textbox", asks)).toBeTruthy();
+  await runEnds(core, { ...run, status: "blocked", code: "email_code_needed" });
+  await waitFor(() => expect(screen.queryByRole("textbox", asks)).toBeNull());
 });
 
 test("the candidate takes the page, their mouse and keys go to it, and they hand it back", async () => {

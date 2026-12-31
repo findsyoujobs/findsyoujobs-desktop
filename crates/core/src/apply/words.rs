@@ -4,6 +4,7 @@
 use findsyoujobs_sources::words::{fold, words};
 
 use crate::countries::Country;
+use crate::places::Names;
 
 const DECLINE: [&str; 15] = [
     "decline",
@@ -21,6 +22,71 @@ const DECLINE: [&str; 15] = [
     "not to self identify",
     "not to identify",
     "do not disclose",
+];
+/// Words that ask for nothing more in a question for 1 fact, such as "Please share your email address".
+const AROUND: [&str; 62] = [
+    "a",
+    "add",
+    "additional",
+    "address",
+    "an",
+    "and",
+    "any",
+    "applicable",
+    "available",
+    "blog",
+    "candidate",
+    "code",
+    "confirm",
+    "contact",
+    "country",
+    "e",
+    "enter",
+    "erforderlich",
+    "etc",
+    "for",
+    "g",
+    "github",
+    "handle",
+    "here",
+    "home",
+    "if",
+    "is",
+    "link",
+    "linkedin",
+    "links",
+    "my",
+    "number",
+    "optional",
+    "or",
+    "other",
+    "overflow",
+    "page",
+    "paste",
+    "personal",
+    "please",
+    "portfolio",
+    "preferred",
+    "primary",
+    "professional",
+    "profile",
+    "profiles",
+    "provide",
+    "public",
+    "required",
+    "s",
+    "share",
+    "site",
+    "stack",
+    "strongly",
+    "technical",
+    "the",
+    "to",
+    "url",
+    "website",
+    "what",
+    "with",
+    "your",
 ];
 const MONTHS: [&str; 12] = [
     "january",
@@ -68,6 +134,42 @@ impl Said {
 
     pub fn is_any(&self, phrases: &[&str]) -> bool {
         phrases.iter().any(|phrase| self.is(phrase))
+    }
+
+    pub fn is_only(&self, words: &[&str]) -> bool {
+        self.each().all(|word| words.contains(&word))
+    }
+
+    /// Whether the text asks for the fact that `names` name, and for nothing else.
+    pub fn asks_for(&self, names: &[&str]) -> bool {
+        let rest = names
+            .iter()
+            .fold(self.clone(), |rest, name| rest.saying(&Self::new(name), ""));
+        self.has_any(names) && rest.is_only(&AROUND)
+    }
+
+    /// Whether a yes or a no is the whole answer.
+    pub fn is_yes_or_no(&self) -> bool {
+        self.has_any(&[
+            "are you",
+            "do you",
+            "did you",
+            "have you",
+            "will you",
+            "would you",
+            "were you",
+        ]) && !self.has_any(&["what", "which", "where", "when", "how", "who", "why"])
+    }
+
+    /// The days in 1 of what the text counts time in.
+    pub fn unit(&self) -> Option<u32> {
+        let units = [
+            (&["days"][..], 1),
+            (&["week", "weeks"], 7),
+            (&["month", "months"], 30),
+        ];
+        let named = units.iter().find(|(names, _)| self.has_any(names));
+        named.map(|(_, days)| *days)
     }
 
     pub fn starts(&self, phrase: &str) -> bool {
@@ -174,6 +276,8 @@ pub(super) enum Want {
     /// Not to answer a question about the candidate's person.
     Decline,
     Number(f64),
+    /// So many days, and how many days 1 is in an option that names no unit.
+    Days(u32, u32),
     Country(&'static Country),
     /// The country code of a phone number, such as `+91`.
     PhoneCode(String, Option<&'static Country>),
@@ -182,8 +286,7 @@ pub(super) enum Want {
     Named(String),
     /// The first of these that an option has.
     FirstOf(&'static [&'static str]),
-    /// A place: the city, then the words that tell it from others of its name.
-    Place(String, Vec<String>),
+    Place(Names),
 }
 
 impl Want {
@@ -194,7 +297,10 @@ impl Want {
             Self::Yes => answered(&said, &["yes", "true"]),
             Self::No => answered(&said, &["no", "never", "none", "false"]),
             Self::Decline => first(&said, |option| option.has_any(&DECLINE)),
-            Self::Number(number) => holding(options, *number),
+            Self::Number(number) => holding(options, *number, |_| 1.0),
+            Self::Days(days, unit) => holding(options, f64::from(*days), |said| {
+                f64::from(said.unit().unwrap_or(*unit))
+            }),
             Self::Country(country) => named(&said, country.name)
                 .or_else(|| only(&said, |option| option.is(&country.code.to_lowercase())))
                 .or_else(|| only(&said, |option| option.is(&country.iso3.to_lowercase()))),
@@ -220,17 +326,7 @@ impl Want {
             Self::FirstOf(names) => names
                 .iter()
                 .find_map(|name| first(&said, |option| option.has(name))),
-            Self::Place(city, around) => {
-                let city = Said::new(city);
-                let around: Vec<Said> = around.iter().map(|text| Said::new(text)).collect();
-                let score = |option: &Said| {
-                    let near = around.iter().filter(|part| option.has(part.key())).count();
-                    option.starts(city.key()).then_some(near)
-                };
-                let best = said.iter().filter_map(score).max()?;
-                (best > 0 || around.is_empty() || said.len() == 1)
-                    .then(|| said.iter().position(|option| score(option) == Some(best)))?
-            }
+            Self::Place(names) => names.among(options),
         }
     }
 }
@@ -266,27 +362,32 @@ fn named(said: &[Said], name: &str) -> Option<usize> {
     is_near.then_some(shortest.0)
 }
 
-/// The range that holds a number. "5+" and "more than 5" have no end, and "less than 1" no start.
-fn holding(options: &[String], number: f64) -> Option<usize> {
-    let ranges = options.iter().map(|option| {
+/// The narrowest range that holds a number, where 1 in an option is `unit` of it. "5+" and "more than 5"
+/// have no end, and "less than 1" no start. "Less than 5" and "more than 5" do not hold 5.
+fn holding(options: &[String], number: f64, unit: impl Fn(&Said) -> f64) -> Option<usize> {
+    let ranges = options.iter().enumerate().filter_map(|(at, option)| {
         let said = Said::new(&option.replace(',', ""));
-        let numbers = said.numbers();
         let is_open = option.contains('+')
             || said.has_any(&["more", "over", "above", "or more", "at least", "greater"]);
         let is_below = said.has_any(&["less", "under", "below", "up to", "fewer"]);
-        match numbers[..] {
-            [least, most] => Some((least, most)),
-            [least] if is_open => Some((least, f64::INFINITY)),
-            [most] if is_below => Some((0.0, most)),
-            [exact] => Some((exact, exact)),
-            _ => None,
-        }
+        let is_strict = said.has_any(&["less than", "fewer than", "more than", "greater than"])
+            || ["under", "below", "over", "above"]
+                .iter()
+                .any(|word| said.starts(word));
+        let (least, most) = match said.numbers()[..] {
+            [least, most] => (least, most),
+            [least] if is_open => (least, f64::INFINITY),
+            [most] if is_below => (0.0, most),
+            [exact] => (exact, exact),
+            _ => return None,
+        };
+        let unit = unit(&said);
+        let (least, most) = (least * unit, most * unit);
+        let is_out = is_strict && number > 0.0 && (number == least || number == most);
+        (least <= number && number <= most && !is_out).then_some((at, most - least))
     });
-    let ranges: Vec<Option<(f64, f64)>> = ranges.collect();
-    let holds = |range: &Option<(f64, f64)>| {
-        range.is_some_and(|(least, most)| least <= number && number <= most)
-    };
-    ranges.iter().position(holds)
+    let narrowest = ranges.min_by(|(_, one), (_, other)| one.total_cmp(other))?;
+    Some(narrowest.0)
 }
 
 /// A month and a year of a resume. A year alone has no month.
@@ -435,19 +536,6 @@ mod tests {
                 Want::Level(Level::Bachelor),
                 &["Master of Arts", "Bachelor's Degree"],
                 Some("Bachelor's Degree"),
-            ),
-            (
-                Want::Place("Pune".to_owned(), vec!["India".to_owned()]),
-                &[
-                    "Pune, Wayne County, Indiana, United States",
-                    "Pune, Maharashtra, India",
-                ],
-                Some("Pune, Maharashtra, India"),
-            ),
-            (
-                Want::Place("Pune".to_owned(), vec!["India".to_owned()]),
-                &["Pune, Indiana, US", "Puneky"],
-                None,
             ),
         ] {
             assert_eq!(picked(&want, options).as_deref(), wanted, "{options:?}");

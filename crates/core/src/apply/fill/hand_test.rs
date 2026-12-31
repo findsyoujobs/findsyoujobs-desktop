@@ -1,5 +1,7 @@
+use findsyoujobs_store::apply::Kind;
 use serde_json::{Value, json};
 
+use super::super::words::Want;
 use super::*;
 
 type Outcome = Result<(), serde_json::Error>;
@@ -17,10 +19,18 @@ fn planned(fill: Option<Fill>, state: AnswerState) -> Planned {
         position: 0,
         section: String::new(),
         label: "Notice period".to_owned(),
+        asking: Asking {
+            words: "notice period".to_owned(),
+            label: "Notice period".to_owned(),
+            kind: Kind::Text,
+            options: Vec::new(),
+            nth: 0,
+        },
         required: true,
         source: Source::Applicant,
         fill,
         state,
+        is_not_offered: false,
     }
 }
 
@@ -125,6 +135,74 @@ fn r11_32_a_file_that_the_page_lost_in_their_hands_is_still_the_apps() -> Outcom
         let field = field("file", value, &json!([]))?;
         let theirs = is_by_hand(Some(&filled), Some(&String::new()), &field);
         assert_eq!(theirs, is_theirs, "{value}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r11_32_a_required_field_with_nothing_in_it_is_missing() -> Outcome {
+    let none = json!([{ "label": "Yes", "on": false }, { "label": "No", "on": false }]);
+    let no = json!([{ "label": "Yes", "on": false }, { "label": "No", "on": true }]);
+    for (control, value, choices, is_blank) in [
+        ("text", "", &none, true),
+        ("text", "0", &none, false),
+        ("select", "", &none, true),
+        ("file", "", &none, true),
+        ("radio", "", &none, true),
+        ("radio", "", &no, false),
+        ("checkbox", "", &none, false),
+    ] {
+        let mut field = field(control, value, choices)?;
+        assert_eq!(is_missing(&field), is_blank, "{control} {value}");
+        field.required = false;
+        assert!(!is_missing(&field), "an optional {control}");
+        (field.required, field.trap) = (true, true);
+        assert!(!is_missing(&field), "a trap in a {control}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r11_32_a_menu_holds_an_answer_only_when_it_shows_that_and_nothing_more() -> Outcome {
+    let picked = |labels: &[&str]| Fill::Pick(labels.iter().map(|&one| one.to_owned()).collect());
+    let searched = |text: &str| Fill::Search(text.to_owned(), Want::Named(text.to_owned()));
+    for (shown, fill, is_held) in [
+        ("Go", picked(&["Go"]), true),
+        ("+91", picked(&["India +91"]), true),
+        ("Rust\nGo", picked(&["Go", "Rust"]), true),
+        ("Go\nRust", picked(&["Go"]), false),
+        ("Go", picked(&["Go", "Rust"]), false),
+        ("", picked(&["Go"]), false),
+        ("No", searched("No"), true),
+        ("No", searched("Yes"), false),
+        ("Go\nRust", searched("Go"), false),
+        ("", searched("Yes"), false),
+    ] {
+        let menu = field("combobox", shown, &json!([]))?;
+        assert_eq!(holds(&menu, &fill), is_held, "{shown:?} {fill:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r11_3_the_words_typed_in_a_list_are_no_answer_once_the_list_did_not_offer_them() -> Outcome {
+    let menu = field("combobox", "Brooklyn", &json!([]))?;
+    let town = || "Brooklyn".to_owned();
+    for (fill, state, is_shown) in [
+        (
+            Fill::Search(town(), Want::Named(town())),
+            AnswerState::Planned,
+            true,
+        ),
+        (
+            Fill::Search(town(), Want::Named(town())),
+            AnswerState::Failed,
+            false,
+        ),
+        (Fill::Pick(vec![town()]), AnswerState::Failed, true),
+    ] {
+        let planned = planned(Some(fill), state);
+        assert_eq!(planned.is_shown(&menu), is_shown, "{state:?}");
     }
     Ok(())
 }

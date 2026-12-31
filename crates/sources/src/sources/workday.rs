@@ -21,6 +21,7 @@ pub(crate) const SOURCE: Source = Source {
     }),
     unknown_board: None,
     after_company: None,
+    lists_newest: false,
 };
 const PAGE: usize = 20;
 
@@ -98,6 +99,7 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
     Ok(Page {
         jobs: jobs(listed.job_postings, ["title", "externalPath"], posting),
         total: Some(listed.total),
+        next: None,
     })
 }
 
