@@ -580,7 +580,14 @@ impl Me {
         if label.has_any(&["referred", "referral", "referrer", "who referred you"])
             && !label.has_any(&["how did you hear", "hear about"])
         {
-            return yes_or_no(false, Source::Rule);
+            let is_text = matches!(field.control, Control::Text | Control::LongText);
+            if !is_text || label.has_any(&["were you", "are you", "have you", "did you"]) {
+                return yes_or_no(false, Source::Rule);
+            }
+            return match field.required {
+                true => give(Answer::Say("N/A".to_owned(), Want::No), Source::Rule),
+                false => Some(Decision::Leave),
+            };
         }
         if label.has_any(&[
             "how did you hear",
@@ -1870,6 +1877,27 @@ mod tests {
         }
         let by_choice = field(NDA, Control::Text, false);
         assert_eq!(says(&ada, &by_choice, &[]), "asks a model");
+    }
+
+    #[test]
+    fn a_field_for_the_referrers_name_does_not_get_no() {
+        const WHO: &str =
+            "Who referred you to this position? Enter their first and last name here.";
+        const IF_REFERRED: &str = "If you were referred by a Kobie employee, please list their name. If not referred, put N/A";
+        const WHETHER: &str = "Were you referred by an employee? If so, please give their name.";
+        let me = me(None, "US");
+        for (label, required, answer) in [
+            (WHO, false, "leaves it"),
+            (WHO, true, "writes N/A"),
+            (IF_REFERRED, true, "writes N/A"),
+            ("Referred by", false, "leaves it"),
+            (WHETHER, true, "writes No"),
+        ] {
+            let field = field(label, Control::Text, required);
+            assert_eq!(says(&me, &field, &[]), answer, "{label}");
+        }
+        let choice = field("Were you referred to Certa?", Control::Buttons, true);
+        assert_eq!(says(&me, &choice, &YES_NO), "picks No");
     }
 
     #[test]
