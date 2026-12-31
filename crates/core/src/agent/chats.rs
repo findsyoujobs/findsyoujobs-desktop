@@ -410,6 +410,19 @@ async fn change(
     card(&ctx, id).await
 }
 
+/// The first line of a message, up to the last whole word that fits in a name.
+fn name_of(text: &str) -> &str {
+    let line = text.lines().next().unwrap_or_default();
+    let Some((end, next)) = line.char_indices().nth(LONGEST_TITLE) else {
+        return line;
+    };
+    let kept = &line[..end];
+    match kept.rsplit_once(' ') {
+        Some((words, _)) if next != ' ' => words,
+        _ => kept,
+    }
+}
+
 pub async fn rename(ctx: Ctx, input: RenameChat) -> Result<ChatCard, CoreError> {
     let title = input.title.trim().to_owned();
     if title.is_empty() || title.chars().count() > LONGEST_TITLE {
@@ -485,8 +498,7 @@ pub async fn send(ctx: Ctx, input: ChatSend) -> Result<ChatCard, CoreError> {
         input.sees.map(|sees| json!(sees)),
     );
     let keep = move |db: &Connection, turn: &str| {
-        let first: String = text.chars().take(LONGEST_TITLE).collect();
-        rows::name(db, &chat, first.lines().next().unwrap_or_default())?;
+        rows::name(db, &chat, name_of(&text))?;
         let message = New {
             body: &text,
             sees: sees.as_ref(),
