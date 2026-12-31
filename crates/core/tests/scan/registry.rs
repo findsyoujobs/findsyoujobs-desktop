@@ -193,6 +193,12 @@ async fn r5_19_a_company_is_followed_by_its_name_or_by_any_link_that_names_it() 
         assert_eq!(app.followed().await?.len(), 1, "{typed}");
     }
     let app = App::with_registry(Boards::default(), &shipped).await?;
+    for typed in ["gitlab.com", "scale"] {
+        let input = json!({ "company": typed });
+        let followed = app.call("sources.follow", input).await?;
+        assert_eq!(followed["was_followed"], false, "{typed}");
+    }
+    let app = App::with_registry(Boards::default(), &shipped).await?;
     for typed in [
         "",
         " ",

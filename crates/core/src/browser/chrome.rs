@@ -5,8 +5,7 @@ use std::process::Stdio;
 use std::sync::{Arc, OnceLock, Weak};
 
 use findsyoujobs_cdp::commands::browser::{Close, GetVersion, SetDownloadBehavior, Version};
-use findsyoujobs_cdp::{Chrome, Client, LaunchError, launch};
-use tokio::process::Child;
+use findsyoujobs_cdp::{Chrome, Client, LaunchError, Process, launch};
 use tokio::sync::{Mutex, MutexGuard, watch};
 
 use super::held_back::{
@@ -78,7 +77,7 @@ pub(super) struct Running {
     pub gate: Option<Arc<Gate>>,
     pub identity: Identity,
     user_agent: String,
-    child: Mutex<Child>,
+    child: Mutex<Process>,
     tabs: watch::Sender<usize>,
 }
 
@@ -117,7 +116,7 @@ impl Running {
         is_fit && self.client.is_open()
     }
 
-    /// Kills Chrome, and returns once its process is gone.
+    /// Kills Chrome and its helpers, and returns once Chrome's own process is gone.
     pub async fn kill(&self) {
         if let Err(error) = self.child.lock().await.kill().await {
             eprintln!("Chrome ended before the app killed it: {error}");

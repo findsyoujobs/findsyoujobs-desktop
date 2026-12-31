@@ -134,7 +134,7 @@ class CommentCheck(unittest.TestCase):
         ]:
             problems = check_diff(diff(path, line))
             self.assertEqual(len(problems), 1, line)
-            self.assertIn("turns off a ban, and no reason allows that. Fix the code the ban names (coding-agent/AGENTS.md", problems[0])
+            self.assertIn("turns off a ban, and no reason allows that. Fix the code the ban names (coding-agent/agents/ci-and-merge.md", problems[0])
 
     def test_turning_off_every_rule_fails_since_that_turns_off_the_bans(self):
         for line in [

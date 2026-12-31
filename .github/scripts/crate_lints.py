@@ -3,10 +3,10 @@
 
 The root Cargo.toml's `[workspace.lints]` holds the bans and the `unsafe` rule.
 REQUIRED_LINTS lists them: coding-agent/docs/verify.md section 5 rule 6, and
-bans B1, B2 and B5 of the rule table in coding-agent/AGENTS.md. A lint missing from
-the root, or set at a weaker level, fails the check. A crate gets the lints only
-through `[lints] workspace = true`, and a crate without that line skips every
-ban with no warning. The check reads every crate under crates/ and every crate
+bans B1, B2 and B5 of the rules table in coding-agent/agents/ci-and-merge.md. A
+lint missing from the root, or set at a weaker level, fails the check. A crate
+gets the lints only through `[lints] workspace = true`, and a crate without that
+line skips every ban with no warning. The check reads every crate under crates/ and every crate
 the root's `members` names, such as `verify`, the crate of the Kani proofs.
 
 Run: python3 .github/scripts/crate_lints.py

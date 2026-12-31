@@ -64,6 +64,16 @@ impl Log {
     }
 }
 
+/// On Linux, the program that `/usr/bin/google-chrome` starts. That script sends Chrome's log through `cat`,
+/// which a kill of the group ends too, so its log can end while a Chrome process still runs.
+fn chrome_itself() -> Vec<PathBuf> {
+    if cfg!(target_os = "linux") {
+        vec!["/opt/google/chrome/chrome".into()]
+    } else {
+        installed_at()
+    }
+}
+
 impl Rig {
     /// The app's clock stands still, so none of its deadlines ends work that a busy computer does
     /// slowly.
@@ -73,13 +83,13 @@ impl Rig {
 
     pub async fn with_clock(clock: Clock) -> Result<Self, Failure> {
         let data = TempDir::with_prefix("findsyoujobs-host-test-")?;
-        Self::of(installed_at(), data, clock).await
+        Self::of(chrome_itself(), data, clock).await
     }
 
     /// Its Chrome takes the certificate of any server.
     pub async fn trusting_any_server() -> Result<Self, Failure> {
         let data = TempDir::with_prefix("findsyoujobs-host-test-")?;
-        let mut chromes = installed_at().into_iter();
+        let mut chromes = chrome_itself().into_iter();
         let chrome = chromes.find(|chrome| chrome.exists());
         let chrome = chrome.ok_or("this computer has no Chrome")?;
         let trusting = data.path().join("trusting-chrome");
@@ -128,17 +138,34 @@ impl Rig {
 
     /// The process ids of the Chromes this test program started on the rig's profile named `name`.
     pub fn chromes(&self, name: &str) -> Result<Vec<String>, Failure> {
+        let me = std::process::id().to_string();
+        self.processes(name, |parent, _| parent == me)
+    }
+
+    /// The process ids of the helpers that hold the cookies and the connections of the profile named `name`.
+    pub fn network_services(&self, name: &str) -> Result<Vec<String>, Failure> {
+        self.processes(name, |_, command| {
+            command.contains("=network.mojom.NetworkService ")
+        })
+    }
+
+    fn processes(
+        &self,
+        name: &str,
+        is_one: impl Fn(&str, &str) -> bool,
+    ) -> Result<Vec<String>, Failure> {
         let listed = Command::new("ps")
             .args(["-axww", "-o", "pid=,ppid=,command="])
             .output()?;
-        let me = std::process::id().to_string();
         let folder = format!("--user-data-dir={} ", self.data.path().join(name).display());
         let listed = String::from_utf8(listed.stdout)?;
-        let mine = listed.lines().filter(|line| {
-            line.split_whitespace().nth(1) == Some(me.as_str()) && line.contains(&folder)
+        let ours = listed.lines().filter(|line| line.contains(&folder));
+        let ids = ours.filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            let (id, parent) = (fields.next()?, fields.next()?);
+            is_one(parent, line).then(|| id.to_owned())
         });
-        let pids = mine.filter_map(|line| line.split_whitespace().next());
-        Ok(pids.map(str::to_owned).collect())
+        Ok(ids.collect())
     }
 }
 

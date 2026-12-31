@@ -19,7 +19,7 @@ class LintCases(unittest.TestCase):
             self.assertRegex(ban, r"^B\d+$", rule)
 
     def test_every_ban_in_the_rule_table_has_a_case(self):
-        with open(os.path.join(REPO, "coding-agent/AGENTS.md"), encoding="utf-8") as handle:
+        with open(os.path.join(REPO, "coding-agent/agents/ci-and-merge.md"), encoding="utf-8") as handle:
             table = re.findall(r"^\| Ban (B\d+):", handle.read(), re.M)
         self.assertTrue(table)
         self.assertEqual(sorted(set(table) - {ban for _, _, ban in CASES}), [])
