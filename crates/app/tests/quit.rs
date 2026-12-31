@@ -30,7 +30,7 @@ use real_window::{Helper, Screen, has_listed, keep_out_of_the_dock, unseen_conte
 use serde_json::json;
 use tauri::async_runtime::block_on;
 use tauri::plugin::{self, TauriPlugin};
-use tauri::{AppHandle, Builder, Listener, Manager, RunEvent, Wry};
+use tauri::{App, AppHandle, Builder, Listener, Manager, RunEvent, Wry};
 use tempfile::TempDir;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -61,6 +61,7 @@ fn app(folder: OsString) -> Outcome {
         builder,
         unseen_context(),
         Path::new(&folder),
+        App::primary_monitor,
         keep_out_of_the_dock,
     )
 }

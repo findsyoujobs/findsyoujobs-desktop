@@ -1,10 +1,11 @@
 //! The job boards that the app reads in Chrome, and what 1 result of a search says
 //! (`coding-agent/specs/05-discovery.md`, R5.26).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 use std::sync::LazyLock;
 
+use icu_normalizer::{ComposingNormalizerBorrowed, DecomposingNormalizerBorrowed};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use time::{Date, Month, OffsetDateTime};
@@ -30,30 +31,59 @@ pub struct JobBoard {
     pub needs_sign_in: bool,
     /// Where its apply button leads.
     pub apply: ApplyAt,
-    /// The address of 1 page of results, those of the newest jobs, with `{title}`, `{place}` and `{page}` in it.
+    /// The address of 1 page of results, those of the newest jobs, with `{title}`, `{place}` and `{page}` in it, and
+    /// `{length}` for how many letters the title has. The results of an address with no `{page}` are 1 page.
     search: String,
     /// The heading that says how many jobs the search found.
     pub total: String,
     /// 1 result of a search.
     pub card: String,
+    /// What a click opens the job with.
     pub link: String,
+    /// How a card names its job when its link leads nowhere a person could return to.
+    pub by_id: Option<ById>,
     pub title: String,
     pub company: String,
+    /// What stands between the company and the title of a board that writes both in 1 heading.
+    between: Option<String>,
     pub place: String,
     /// The short notes on a card, such as the pay and the hours.
     pub facts: String,
-    pub posted: String,
-    /// The text of the job, once a click on its link opened it.
+    pub posted: Option<String>,
+    /// The text of the job, once a click on its link opened it, with `{id}` in it where the card has one.
     pub text: String,
     /// What stands in place of the text when the board has only a link to the job.
     pub elsewhere: Option<String>,
-    /// The button that closes a job that opened over the results. A job of a row with none opens in a tab of its own.
-    pub close: Option<String>,
+    pub opens: Opens,
+    /// The pace of a board that refuses a faster reader.
+    pub seconds_a_job: Option<u64>,
     /// The button that takes away the box over the results: it refuses the cookies, or declines alerts by mail.
     pub dismiss: Option<String>,
     /// What the board calls a place that it does not find by the app's name for it. A place that it can't find has an
-    /// empty text, so the search covers the whole country, and the app leaves out the jobs that are elsewhere.
+    /// empty text, so the search covers the whole country, and the app leaves out the jobs that are elsewhere. The name
+    /// `*` stands for every place that the row does not name.
+    #[serde(default)]
     places: HashMap<String, String>,
+}
+
+/// The attribute of a card or of its link that holds the job's id, and the job's own address with `{id}` in it.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ById {
+    pub attribute: String,
+    pub address: String,
+}
+
+/// Where the job of a clicked result opens.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Opens {
+    /// In a tab of its own.
+    Tab,
+    /// Beside the results, until the next job takes its place.
+    Beside,
+    /// Over the results, with the button that closes it.
+    Over(String),
 }
 
 /// Where the apply button of a job board leads.
@@ -69,6 +99,8 @@ pub enum ApplyAt {
 /// What 1 result of a search says.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct Card {
+    /// Empty on a board whose cards need none.
+    pub id: String,
     pub link: String,
     pub title: String,
     pub company: String,
@@ -79,14 +111,21 @@ pub struct Card {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Table {
-    board: Vec<JobBoard>,
+pub struct JobBoards {
+    /// The countries of each board that the app can't read in all of them yet, by its name.
+    pub planned: BTreeMap<String, Vec<String>>,
+    #[serde(rename = "board")]
+    pub rows: Vec<JobBoard>,
 }
 
 /// The job boards that the app ships with.
-pub fn shipped() -> Result<Vec<JobBoard>, toml::de::Error> {
-    let table: Table = toml::from_str(include_str!("../data/boards.toml"))?;
-    Ok(table.board)
+pub fn shipped() -> Result<JobBoards, toml::de::Error> {
+    toml::from_str(include_str!("../data/boards.toml"))
+}
+
+/// Whether a board of these countries has jobs in this one. A board with no country serves every country.
+pub fn serves(countries: &[String], country: &str) -> bool {
+    countries.is_empty() || countries.iter().any(|served| served == country)
 }
 
 /// What a card writes after its city: how far it is, or how many more places the job has.
@@ -95,25 +134,42 @@ static AFTER_CITY: LazyLock<Regex> =
 
 impl JobBoard {
     pub fn serves(&self, country: &str) -> bool {
-        self.countries.is_empty() || self.countries.iter().any(|served| served == country)
+        serves(&self.countries, country)
     }
 
-    /// The board's name for a place that the app calls `name`.
-    pub fn place<'a>(&'a self, name: &'a str) -> &'a str {
-        self.places.get(name).map_or(name, String::as_str)
+    /// The board's name for a place that the app calls `name`. The app writes the long vowels of an Indian name, as in
+    /// "Thāne", and no board does.
+    pub fn place(&self, name: &str) -> String {
+        let letters = DecomposingNormalizerBorrowed::new_nfd().normalize(name);
+        let plain = letters.replace('\u{304}', "");
+        let plain = ComposingNormalizerBorrowed::new_nfc().normalize(&plain);
+        let known = self.places.get(&*plain).or_else(|| self.places.get("*"));
+        known.cloned().unwrap_or_else(|| plain.into_owned())
     }
 
-    /// The address of a page of results, from 1 on. An empty place is every place that the board serves.
+    pub fn is_paged(&self) -> bool {
+        self.search.contains("{page}")
+    }
+
+    /// The address of a page of results, from 1 on. An empty place is every place that the board serves. A `+` is a space
+    /// only behind the `?`.
     pub fn results(&self, title: &str, place: &str, page: usize) -> String {
-        let in_address = |text: &str| byte_serialize(text.as_bytes()).collect::<String>();
-        self.search
-            .replace("{title}", &in_address(title))
-            .replace("{place}", &in_address(place))
-            .replace("{page}", &page.to_string())
+        let filled = |part: &str, space: &str| {
+            let encoded = |text: &str| {
+                let encoded: String = byte_serialize(text.as_bytes()).collect();
+                encoded.replace('+', space)
+            };
+            part.replace("{length}", &title.chars().count().to_string())
+                .replace("{title}", &encoded(title))
+                .replace("{place}", &encoded(place))
+                .replace("{page}", &page.to_string())
+        };
+        let (path, query) = self.search.split_once('?').unwrap_or((&self.search, ""));
+        format!("{}?{}", filled(path, "%20"), filled(query, "+"))
     }
 
     /// Adds the jobs of a page of results that the listing does not have. `country` is the name of the only country that
-    /// the board serves, because its cards name none. `now` is the moment, in milliseconds since 1970, that the ages on
+    /// the board serves, for a card that names none. `now` is the moment, in milliseconds since 1970, that the ages on
     /// the cards count to.
     pub fn add(
         &'static self,
@@ -133,7 +189,12 @@ impl JobBoard {
         now: i64,
     ) -> Result<Posting, Rejected> {
         let city = AFTER_CITY.replace(&card.place, "").into_owned();
-        let country = country.map(str::to_owned).filter(|_| !city.is_empty());
+        let named = city.rsplit(", ").next().unwrap_or_default();
+        let country = country.filter(|country| !named.is_empty() && named != *country);
+        let (company, title) = (self.between.as_ref())
+            .and_then(|between| card.title.split_once(between))
+            .map(|(company, title)| (company.to_owned(), title.to_owned()))
+            .unwrap_or((card.company, card.title));
         let notes = card.facts.join(", ");
         let pay = card.facts.iter().find_map(|fact| {
             let salary = Salary::from_text(fact).filter(|salary| salary.currency.is_some())?;
@@ -142,9 +203,9 @@ impl JobBoard {
         let (salary_text, salary) = pay.unzip();
         let posting = Posting {
             url: Some(card.link),
-            title: card.title,
-            company: card.company,
-            location_text: place(Some(city), None, country),
+            title,
+            company,
+            location_text: place(Some(city), None, country.map(str::to_owned)),
             workplace: Workplace::from_text(&notes, ""),
             job_types: JobType::from_text(&notes),
             posted_at: posted_at(&card.posted, now),
@@ -157,8 +218,8 @@ impl JobBoard {
     }
 }
 
-/// When a card says its job went up: an ISO moment, "30.12.2026", "21 December", "Yesterday" or "6 days ago". A day
-/// with no year is the last such day.
+/// When a card says its job went up: an ISO moment, "30.12.2026", "21 December", "Yesterday", "6 days ago", "a month
+/// ago" or "24h". A day with no year is the last such day.
 fn posted_at(text: &str, now: i64) -> Option<i64> {
     if let Some(moment) = moment(text) {
         return Some(moment);
@@ -186,6 +247,13 @@ fn moment_of(words: &[&str], now: i64) -> Option<i64> {
                 "month" => 30 * DAY,
                 _ => return None,
             };
+            return Some(now - count.parse().unwrap_or(1) * unit);
+        }
+        [age, ..]
+            if age.ends_with(['h', 'd']) && age.starts_with(|sign: char| sign.is_ascii_digit()) =>
+        {
+            let (count, unit) = age.split_at(age.len() - 1);
+            let unit = if unit == "h" { 60 * MINUTE } else { DAY };
             return Some(now - count.parse::<i64>().ok()? * unit);
         }
         [word, ..] if ["today", "now"].contains(&&*word.to_lowercase()) => today,

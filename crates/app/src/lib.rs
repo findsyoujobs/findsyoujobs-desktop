@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use findsyoujobs_core::apply;
-use findsyoujobs_core::browser::Frame;
+use findsyoujobs_core::browser::{Frame, Screen};
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -21,7 +21,10 @@ use findsyoujobs_store::{Store, ops};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
-use tauri::{App, AppHandle, Builder, Context, Emitter, RunEvent, Runtime, State, WindowEvent};
+use tauri::{
+    App, AppHandle, Builder, Context, Emitter, Monitor, PhysicalSize, RunEvent, Runtime, State,
+    WindowEvent,
+};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, watch};
 
@@ -130,18 +133,27 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         eprintln!("the app already runs, so this launch ends");
         return Ok(());
     };
-    start(builder, tauri::generate_context!(), &data_folder, |_| {})
+    start(
+        builder,
+        tauri::generate_context!(),
+        &data_folder,
+        App::primary_monitor,
+        |_| {},
+    )
 }
 
 /// Opens the store, starts the core, opens the window, then ends the tools and marks the operations that
 /// the last app left running, and runs the queue. Every way the app quits ends in [`RunEvent::Exit`], which closes the store,
 /// then ends the tools and the Chrome that run.
+/// `main_display` is [`App::primary_monitor`], except on Tauri's mock runtime, which panics there. The answer comes
+/// before the queue runs, because a scan may need it.
 /// `before_launch` gets the built app before the event loop starts, the last point where a macOS
 /// activation policy holds through the launch.
 pub fn start<R: Runtime>(
     builder: Builder<R>,
     context: Context<R>,
     data_folder: &Path,
+    main_display: impl FnOnce(&App<R>) -> tauri::Result<Option<Monitor>>,
     before_launch: impl FnOnce(&mut App<R>),
 ) -> Result<(), Box<dyn Error>> {
     #[cfg(unix)]
@@ -187,6 +199,15 @@ pub fn start<R: Runtime>(
     };
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
+    if let Some(display) = main_display(&app)? {
+        let PhysicalSize { width, height } = *display.size();
+        let scale = display.scale_factor();
+        ctx.browser.is_on(Screen {
+            width,
+            height,
+            scale,
+        });
+    }
     before_launch(&mut app);
     tauri::async_runtime::block_on(async {
         ctx.tools.end_left().await;
