@@ -86,6 +86,8 @@ The last line prints the commit that the app was built from.
 env -u T3CODE_CLAUDE_CLI open -g "$HOME/Applications/Finds you jobs.app"
 ```
 
+If the app starts fully behind another window, its page stays empty until the app comes to the front once. macOS reports the window as covered, and WebKit stops the page. So look at the app in front before you call it broken.
+
 ## Pull requests
 
 `build` goes to `main` in 1 pull request for each verified branch, after CI passes. The manager makes a real run in the installed app while CI runs, and a High in it stops the merge. The queue squashes it. After a merge GitHub deletes the pull request's branch, so the ruleset ["build stays"][stays] refuses to delete `build`. It refuses a force push to `build` too.
