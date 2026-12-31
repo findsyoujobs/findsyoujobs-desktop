@@ -131,7 +131,7 @@ Each pull request runs these layers on its head commit. A layer that fails block
 | # | Layer | What fails the pull request | Tool | Runs on |
 |---|---|---|---|---|
 | 1 | Type rules and lints | A compile error, a Clippy lint of [`verify.md` section 5][v5], or `unsafe` in the core | `rustc`, Clippy | Hosted Linux runner |
-| 2 | Module tests | A failing module test, or a code change with no test change (`tdd_check.py`) | `cargo test` | Hosted runners on 3 OSes |
+| 2 | Module tests | A failing module test, or a code change with no test change (`tdd_check.py`) | `cargo nextest run`, which ends a test after 5 minutes and names it | Hosted runners on 3 OSes |
 | 3 | Mutation | A surviving mutant in changed code, or in any file a P property covers ([section 3][t3], rule 12) | `cargo-mutants`, StrykerJS | Hosted Linux runner |
 | 4 | Proofs of the shipped code | A Kani proof of a P property fails on the Rust function ([section 1.3][t1.3]) | Kani | Hosted Linux runner |
 | 5 | Model checks and property tests | A Stateright model, its replay against the real code, or a property test of [`verify.md`][verifyplan] fails | Stateright, `proptest` | Hosted Linux runner |
@@ -973,7 +973,7 @@ Each journey runs every step it crosses, with [I1 to I9][t-inv] on.
 
 ## 12. Left to module tests
 
-These requirements describe how the app is built, so no end-to-end test can see them. Module tests cover them. The module tests run with `cargo test`, and rule 12's mutation scores come from `cargo-mutants`.
+These requirements describe how the app is built, so no end-to-end test can see them. Module tests cover them. The module tests run with `cargo nextest run`, and rule 12's mutation scores come from `cargo-mutants`.
 
 - Step 1: [R1.1][sp1-1], [R1.2][sp1-2], [R1.3][sp1-3], [R1.4][sp1-4], [R1.6][sp1-6], [R1.13][sp1-13].
 - Step 2: [R2.1][sp2-1], [R2.3][sp2-3], [R2.4][sp2-4], [R2.14][sp2-14], [R2.22][sp2-22], [R2.23][sp2-23], [R2.40][sp2-40].
