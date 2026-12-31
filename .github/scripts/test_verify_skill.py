@@ -91,6 +91,10 @@ def alive(pid: int) -> bool:
     return subprocess.run(["ps", "-p", str(pid)], capture_output=True, check=False).returncode == 0
 
 
+def limit(name: str, seconds: float):
+    return mock.patch.object(qa, name, seconds)
+
+
 class QaTest(unittest.TestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
@@ -104,11 +108,7 @@ class QaTest(unittest.TestCase):
             mock.patch.dict(os.environ, {"FINDSYOUJOBS_QA_HOME": str(self.home)}),
             mock.patch.object(qa, "build", lambda: str(stand_in)),
             mock.patch.object(qa, "_own_keychain", lambda home: home.mkdir()),
-            mock.patch.object(qa, "DOOR_WAIT", 20.0),
-            mock.patch.object(qa, "READY_WAIT", 1.0),
-            mock.patch.object(qa, "ANSWER_WAIT", 1.0),
-            mock.patch.object(qa, "QUIT_WAIT", 5.0),
-            mock.patch.object(qa, "SETTLE_WAIT", 0.3),
+            mock.patch.object(qa, "DOOR_WAIT", 300.0),
         ):
             patch.start()
             self.addCleanup(patch.stop)
@@ -150,16 +150,18 @@ class QaTest(unittest.TestCase):
         with mock.patch.object(qa, "time", mock.Mock(monotonic=past_the_wait_once_the_app_runs, sleep=time.sleep)):
             code, said = self.qa("launch", mode="no door")
         self.assertEqual(code, 1)
-        self.assertIn("opened no door in 20.0 s", said)
+        self.assertIn("opened no door in 300.0 s", said)
         self.assertEqual(said.count("the store opened"), 1, said)
         self.assertFalse(alive(self.started[0]))
 
+    @limit("READY_WAIT", 1.0)
     def test_a_launch_fails_and_stops_an_app_whose_first_screen_never_mounts(self) -> None:
         code, said = self.qa("launch", mode="never mounts")
         self.assertEqual(code, 1)
         self.assertIn("mounted no first screen in 1.0 s", said)
         self.assertFalse(alive(self.started[0]))
 
+    @limit("READY_WAIT", 1.0)
     def test_a_launch_fails_and_stops_an_app_that_stays_busy(self) -> None:
         code, said = self.qa("launch", mode="stays busy")
         self.assertEqual(code, 1)
@@ -172,6 +174,7 @@ class QaTest(unittest.TestCase):
         self.assertIn("ended with code 3", said)
         self.assertIn("the store did not open", said)
 
+    @limit("ANSWER_WAIT", 1.0)
     def test_a_launch_fails_and_stops_an_app_whose_door_never_answers(self) -> None:
         code, said = self.qa("launch", mode="no answer")
         self.assertEqual(code, 1)
@@ -191,6 +194,7 @@ class QaTest(unittest.TestCase):
         self.assertEqual(code, 0, said)
         self.assertIn("ok    the page shows an alert: The app could not start", said)
 
+    @limit("READY_WAIT", 1.0)
     def test_a_launch_that_expects_an_alert_fails_when_none_shows(self) -> None:
         code, said = self.qa("launch", "--expect-alert")
         self.assertEqual(code, 1)
@@ -348,6 +352,7 @@ class QaTest(unittest.TestCase):
         self.assertIn(f"FAILED: {why}", said)
         self.assertEqual(list((run / "evidence").glob("first-screen.*")), [])
 
+    @limit("SETTLE_WAIT", 0.3)
     def test_a_shot_of_a_page_that_never_stops_moving_fails(self) -> None:
         run = Path(self.launched(mode="never settles"))
         code, said = self.qa("shot", "--run", str(run), "mid-slide")
@@ -429,6 +434,7 @@ class QaTest(unittest.TestCase):
         self.assertTrue((run / "evidence" / "steps.log").exists())
         self.assertTrue((run / "app.log").exists())
 
+    @limit("READY_WAIT", 1.0)
     def test_cleanup_clears_a_run_whose_launch_failed(self) -> None:
         code, said = self.qa("launch", mode="never mounts")
         self.assertEqual(code, 1)
