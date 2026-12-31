@@ -19,6 +19,8 @@
   const NOT_CHOSEN = /^(select|choose|please select|pick|start typing|--|-)( one| an? \w+)?\W*$/i;
   const CHOSEN = /(^|[\s_-])(active|selected|checked|chosen)([\s_-]|$)/i;
   const BUSY = /^(analyzing|uploading|parsing|processing|loading|saving|submitting|please wait)\b.{0,40}$/i;
+  const CONSENT = /\b(agree|accept|consent|acknowledge|certify|confirm|authori[sz]e|attest|declare|have read|understand that|terms|privacy)\b/i;
+  const REFUSAL = /^no\b|\b(not|don.t|decline to) (agree|accept|consent|acknowledge|confirm|authori[sz]e)\b/i;
   const NOTHING_FOUND = /\bno (options|results|matches|locations?|items)\b|nothing found|(type|start typing) to search/i;
 
   const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
@@ -85,8 +87,10 @@
     return question;
   };
 
+  const isRequired = (node) => node.required || node.getAttribute("aria-required") === "true";
+
   const isMarked = (group, label, from) =>
-    group.some((node) => node.required || node.getAttribute("aria-required") === "true") ||
+    group.some(isRequired) ||
     /[*✱＊]|\(\s*required\s*\)/i.test(label) ||
     [...from, ...from.flatMap((node) => [...node.querySelectorAll("*")])].some(
       (node) => typeof node.className === "string" && /(^|[\s_-])required/i.test(node.className),
@@ -231,6 +235,11 @@
 
   const said = (node) => clean(labelsOf(node).map((label) => words(label)).join(" ")) || clean(node.getAttribute("aria-label")) || clean(node.innerText) || clean(node.value);
 
+  const areConsents = (boxes) => {
+    const must = boxes.filter(isRequired).map(said);
+    return must.length > 0 && must.every((label) => CONSENT.test(label) && !REFUSAL.test(label));
+  };
+
   const describe = (group, control, choices) => {
     const [node] = group;
     const isGroup = GROUPS.has(control);
@@ -303,7 +312,8 @@
         return box !== null && box.contains(other);
       });
       for (const other of same) taken.add(other);
-      groups.push([node, isRadio ? "radio" : same.length > 1 ? "checkboxes" : "one", same]);
+      if (isBox && (same.length === 1 || areConsents(same))) groups.push(...same.map((box) => [box, "one"]));
+      else groups.push([node, isRadio ? "radio" : "checkboxes", same]);
     }
     for (const pair of pairs) if (!pair[0].closest(OUTSIDE)) groups.push([pair[0], "buttons", pair]);
     for (const [node, control, same] of groups.sort(inOrder)) {

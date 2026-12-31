@@ -1,6 +1,6 @@
 # Where these forms come from
 
-Each HTML file is a real employer's form as Chrome held it, recorded on the employer's own site in a state where a run went wrong. No agent wrote a form here, and nobody pressed Submit to record one.
+Each HTML file is a real form as Chrome held it, recorded on the site that serves it in a state where a run went wrong. All but 1 are an employer's own form. No agent wrote a form here, and nobody pressed Submit to record one.
 
 The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.io/inmobi/jobs/8410783) on Greenhouse, "Group Product Manager – Ads Intelligence Platform (ML)", recorded on 2026-12-30. The page's script puts a file in the form only after it got the keys for the upload, which it asks for after the page's load event. Chrome gave the file input a made-up resume 150 ms after that event, before the keys came. The recording is the page 6 s later.
 
@@ -33,6 +33,12 @@ The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.
 |---|---|---|---|
 | `greenhouse-empty-menu.html` | 06:52:57 | It showed its last menu, "Would you say you have a disability?", empty, and the 3 menus before it with "I don't wish to answer". A click opened the empty menu, so the recording holds its choices | `87261774216de02eaf98bf8d141c23fb18dbf7e3cf56f380e2381781bc790ffc` |
 | `greenhouse-1-box-ticked.html` | 06:56:06 | Chrome called the 3 empty boxes of "Select all days you are available to work" invalid, though the fourth was ticked. Every other field held its answer | `e2c050bb78f62626536c11084a3fec646eb73f2eeee296eaf19b4a0e9f090bc7` |
+
+`wpforms-1-consent-ticked.html` is [the live form on WPForms' page for its direct deposit template](https://wpforms.com/templates/direct-deposit-authorization-form-template/), recorded on 2026-12-31. WPForms makes a form plugin that employers put on their own sites. None of the employers' forms that the lab recorded has 2 required consents under 1 name, so this form of a vendor stands in for them. The app filled it with a made-up person's answers and stopped where Submit comes.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `wpforms-1-consent-ticked.html` | 09:25:10 | It has 2 required boxes with the name `wpforms[fields][40][]`: "I authorize direct deposit of my payments" and "I agree to the terms and conditions". The app read them as 1 question, ticked the first, left the second empty and went on to Submit | `2d4de1700c93e24996395d2fc931012af629f80fab8a8fb5675a254555e611f4` |
 
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 
