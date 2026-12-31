@@ -156,6 +156,24 @@ impl Page {
 
     /// Loads `url`, and ends when the document and everything it asked for have arrived.
     pub async fn navigate(&self, url: &str) -> Result<Arrival, PageError> {
+        self.load(url, |state| state.loaded).await
+    }
+
+    /// Loads `url`, and ends when the document has arrived. What it asked for can still be on its way.
+    pub async fn go_to(&self, url: &str) -> Result<Arrival, PageError> {
+        self.load(url, |_| true).await
+    }
+
+    /// Ends when the page's own document and everything it asked for have arrived.
+    pub async fn loaded(&self) -> Result<(), PageError> {
+        self.until(|state| state.loaded.then_some(())).await
+    }
+
+    async fn load(
+        &self,
+        url: &str,
+        has_arrived: fn(&PageState) -> bool,
+    ) -> Result<Arrival, PageError> {
         let _leaving = self.leaving();
         let url = url.to_owned();
         let reply = self.call(&Navigate { url: url.clone() }).await?;
@@ -169,7 +187,7 @@ impl Page {
             let arrived = |state: &PageState| state.arrived.contains(&loader).then_some(());
             self.until(arrived).await?;
         }
-        self.arrival().await
+        self.arrival(has_arrived).await
     }
 
     /// The moment before an act that may load a new document.
@@ -181,7 +199,7 @@ impl Page {
     pub async fn loaded_after(&self, mark: LoadMark) -> Result<Arrival, PageError> {
         self.until(|state| (state.arrived.len() > mark.0).then_some(()))
             .await?;
-        self.arrival().await
+        self.arrival(|state| state.loaded).await
     }
 
     /// Ends once the document of `node` has asked the network for nothing for 500 ms, or has left the
@@ -210,10 +228,10 @@ impl Page {
         })
     }
 
-    async fn arrival(&self) -> Result<Arrival, PageError> {
+    async fn arrival(&self, has_arrived: fn(&PageState) -> bool) -> Result<Arrival, PageError> {
         loop {
             let loader = self
-                .until(|state| state.loaded.then(|| state.arrived.last().cloned()))
+                .until(|state| has_arrived(state).then(|| state.arrived.last().cloned()))
                 .await?;
             let read = self.read(ARRIVAL).await;
             if self.0.state.borrow().arrived.last() != loader.as_ref() {

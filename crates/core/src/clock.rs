@@ -61,6 +61,9 @@ impl Deadline {
     /// A page and everything it asks for.
     pub const PAGE_LOAD: Self = Self(Duration::from_secs(45));
 
+    /// The end of the load of a job board's page, once the page arrived. 6 pages of Indeed took 1.3 to 4.0 s.
+    pub const LOAD_END: Self = Self(Duration::from_secs(10));
+
     /// A PDF of a page the app wrote itself.
     pub const PDF_PRINT: Self = Self(Duration::from_secs(30));
 
