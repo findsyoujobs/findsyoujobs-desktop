@@ -9,7 +9,7 @@ use tokio::sync::oneshot;
 
 use super::form::{FieldKey, SENDS, Sheet, Sight, Spot, parted};
 use super::refusal;
-use super::run::Started;
+use super::run::Settling;
 use super::words::Said;
 use crate::browser::{BrowserError, Driver, Node, PageError};
 use crate::clock::Deadline;
@@ -131,7 +131,7 @@ pub(super) struct Submit {
     pub sheet: Arc<Sheet>,
     pub before: Shown,
     /// Locked until the database says how the form settled.
-    pub started: Started,
+    pub settling: Settling,
 }
 
 /// How a click ended, or what the candidate did in its place.
@@ -435,7 +435,7 @@ async fn settled(form: &Submit, is_clicked: bool) -> (Verdict, String) {
 ///
 /// The work goes on in a task of its own, so a cancel or a dropped run never loses its end.
 pub(super) async fn settle(form: Submit, button: Option<Node>) -> Result<Clicked, CoreError> {
-    let settling = Arc::clone(&form.started).lock_owned().await;
+    let settling = Arc::clone(&form.settling).lock_owned().await;
     let (sender, receiver) = oneshot::channel();
     tokio::spawn(async move {
         let _settling = settling;

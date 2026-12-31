@@ -6,7 +6,8 @@
     "resume": "Mi currículum",
     "settings": "Ajustes",
     "usage": "Uso",
-    "spent": "{{spend}} en 7 días"
+    "spent": "{{spend}} en 7 días",
+    "working": "En marcha"
   },
   "onboarding": {
     "title": "Prepara tu búsqueda de empleo.",
@@ -17,12 +18,14 @@
     "continue_with": "Continuar con {{name}}",
     "number": "Paso {{number}} de {{all}}",
     "here": "Estás aquí",
+    "optional": "Opcional",
     "step": {
       "language": "Idioma y país",
       "model": "Modelo de IA",
       "resume": "Tu currículum",
       "wanted": "Lo que buscas",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Buzón para buscar empleo"
     },
     "failed": "Este paso no terminó",
     "needs_country": "Elige tu país para seguir.",
@@ -66,6 +69,16 @@
       "without": "Continuar sin Chrome por ahora",
       "failed": "Google Chrome no arrancó",
       "reinstall": "Abre Chrome tú una vez. Si tampoco se abre, instálalo de nuevo."
+    },
+    "mailbox": {
+      "before": "Códigos de acceso, acuses de recibo y respuestas",
+      "line": "La app escribe por ti los códigos de acceso, confirma cada candidatura con su acuse de recibo y la mueve cuando la empresa responde. Si omites este paso, cada candidatura se queda como «Sin confirmar» hasta que tú la marques.",
+      "best": "Lo mejor: una dirección nueva solo para buscar empleo.",
+      "best_line": "La app lee todo el correo del buzón, así que deja fuera tu correo personal.",
+      "make": "Crear una dirección de Gmail",
+      "resume": "Tu currículum muestra {{address}}. Inicia sesión en ese buzón, para usar 1 sola dirección en todas partes.",
+      "skip": "Omitir este paso",
+      "skip_line": "Si lo omites, escribes tú los códigos de acceso y mueves cada candidatura a mano."
     }
   },
   "discover": {
@@ -232,8 +245,10 @@
       "cost": "Cada empleo es 1 llamada a tu modelo de IA.",
       "going": "Puntuando, {{done}} de {{total}} empleos",
       "stop": "Detener",
-      "stopped": "La puntuación se detuvo",
-      "kept": "Las puntuaciones que tienes se conservan.",
+      "tally": "Puntuados: {{scored}}. Quedan: {{left}}.",
+      "resumed": "La app se cerró durante esta puntuación. Sigue solo con los empleos que pediste.",
+      "gave_up": "Empleos sin puntuación tras 3 intentos: {{number}}. Abre un empleo para intentarlo de nuevo, con otro modelo de IA si quieres.",
+      "sort_again": "Ordenar la lista de nuevo",
       "no_resume": "Para puntuar empleos, la app necesita tu currículum.",
       "add_resume": "Abrir Mi currículum",
       "no_model": "Para puntuar empleos, la app necesita un modelo de IA.",
@@ -411,6 +426,26 @@
       "remove": "La candidatura no se quitó",
       "archive": "La candidatura no se archivó",
       "restore": "La candidatura no volvió"
+    },
+    "needs": {
+      "count": "Te necesitan: {{number}}",
+      "is": {
+        "questions": "Te pregunta algo",
+        "answered": "Todo respondido, aún sin enviar",
+        "captcha": "Parada en un CAPTCHA",
+        "email_code": "Pide un código del correo",
+        "account": "Pide una cuenta",
+        "file": "Pide otro archivo",
+        "closed": "La oferta se cerró",
+        "unconfirmed": "¿Se envió?",
+        "not_sent": "Sin enviar",
+        "stopped": "Parada",
+        "filling": "Postulando…"
+      },
+      "answer": "Preguntas por responder: {{number}}",
+      "send": "Enviar ahora",
+      "finish": "Termínala tú",
+      "tell": "Decírselo a la app"
     }
   },
   "resume": {
@@ -628,6 +663,10 @@
       "free": "Cada llamada es gratis.",
       "unknown": "Con un plan, una llamada solo cuesta más si el plan está agotado. Si pagas por cada llamada, probablemente cuesta menos de {{cost}}."
     },
+    "all_cost": {
+      "per_call": "La app puede repetir una llamada fallida. A partir de {{total}} en total no inicia más. Una llamada en curso puede acabar por encima.",
+      "over": "Esto puede superar tu límite de gasto de {{limit}}. Llamadas que el límite deja pasar a este precio: {{number}} de {{total}}."
+    },
     "open_keys": "Abrir las claves de {{name}}",
     "refused": "{{name}} rechazó esta clave.",
     "works": "La clave funciona.",
@@ -747,6 +786,8 @@
     "unknown_reply": "El proveedor de IA envió una respuesta que la app no conoce.",
     "cancelled": "Esto se canceló.",
     "no_model": "No hay ningún modelo de IA conectado.",
+    "provider_changed": "El trabajo pasó a otro proveedor o modelo de IA, que puede costar más o menos, así que la app lo detuvo.",
+    "price_reached": "La siguiente llamada podría costar más que el precio que aceptaste, así que la app se detuvo.",
     "no_resume": "La app no tiene tu currículum todavía.",
     "address_invalid": "La app no puede usar esta dirección. Debe empezar por http:// o https:// y no llevar contraseña.",
     "key_invalid": "Esta clave tiene un espacio o un carácter que ninguna clave tiene. Cópiala otra vez.",
@@ -795,24 +836,27 @@
     "gate_failed": "Las respuestas del modelo de IA no pasaron la comprobación con tu currículum, así que la app no guardó ninguna.",
     "unknown_document": "La app ya no tiene este currículum.",
     "document_superseded": "Una versión más nueva ocupó el lugar de esta.",
-    "browser_missing": "Google Chrome no está en este ordenador. La app lo necesita para hacer un PDF.",
-    "browser_failed": "Google Chrome no pudo hacer el PDF.",
-    "browser_timed_out": "Google Chrome tardó demasiado en hacer el PDF.",
+    "browser_missing": "Google Chrome no está en este ordenador. La app lo necesita.",
+    "browser_failed": "Google Chrome se cerró, o no pudo abrir o imprimir la página.",
+    "browser_timed_out": "Google Chrome tardó demasiado en abrir o imprimir la página.",
     "page_closed": "La app terminó con esta página y la cerró.",
     "file_not_written": "La app no pudo escribir el archivo en tu carpeta Descargas.",
     "paused": "El proveedor de IA falló varias veces, así que la app pausó sus llamadas.",
     "unknown_question": "La app ya no tiene esta pregunta.",
     "needs_answer": "El formulario pregunta algo que solo tú puedes responder.",
+    "answer_not_offered": "La lista del formulario no ofrece esta respuesta. Da otra.",
     "file_needed": "El formulario pide un archivo que la app no tiene.",
     "account_needed": "El formulario exige una cuenta, y la app aún no inicia sesión allí.",
     "captcha_shown": "La página muestra una prueba para personas. La app aún no la resuelve.",
     "email_code_needed": "La página pide un código de tu correo y no lo recibió.",
     "form_not_found": "La app no encontró un formulario de solicitud en la página.",
     "form_stuck": "El formulario no pasó a la página siguiente.",
+    "banner_stays": "Un aviso de cookies siguió en la página después de que la app pulsara su botón.",
     "field_not_filled": "Un campo del formulario no guardó la respuesta.",
     "submit_refused": "La página no aceptó la candidatura.",
     "submit_unconfirmed": "La app pulsó enviar y no sabe si la candidatura salió.",
     "already_sent": "Esta candidatura ya salió, o puede que sí.",
+    "form_on_its_way": "La app está con este formulario ahora. Detenla primero y luego termínalo tú.",
     "application_rejected": "Esta candidatura está en Rechazada, así que la app no la envía. Muévela primero a En cola.",
     "no_link": "La app no tiene un enlace a esta oferta.",
     "resume_not_written": "Esta candidatura aún no tiene currículum. Escríbelo primero.",
@@ -820,12 +864,24 @@
     "mail_off": "La lectura de correo está desactivada. Actívala en Ajustes, en Buzón.",
     "no_mailbox": "No hay ningún buzón listo. Conecta uno y elige qué puede leer la app.",
     "mail_refused": "El servidor de correo rechazó la dirección o la contraseña de aplicación.",
-    "mail_unreachable": "La app no pudo conectar con el servidor de correo. Revisa su nombre, el puerto y tu red.",
+    "mail_denied": "No permitiste que la app leyera tu correo, así que no hay ningún buzón conectado.",
+    "mail_app_refused": "El proveedor de correo rechazó esta copia de la app, no tu cuenta. Conecta un buzón de otra forma o inténtalo de nuevo después de actualizar la app.",
+    "mail_unregistered": "Esta versión de la app aún no puede iniciar sesión con este proveedor. Elige otra forma de conectar un buzón.",
+    "mail_unreachable": "La app no pudo conectar con el servidor de correo. Revisa tu red y, si los escribiste, el nombre y el puerto del servidor.",
     "mail_unreadable": "La app no pudo leer lo que envió el servidor de correo.",
     "mail_timeout": "No llegó a tiempo ningún correo con un código o un enlace.",
     "mail_unparseable": "La respuesta del modelo de IA sobre este correo no tenía la forma que la app puede leer.",
     "mail_moved": "Este correo ya movió una candidatura, así que se queda con ella.",
-    "unknown_mail": "La app ya no tiene este correo."
+    "unknown_mail": "La app ya no tiene este correo.",
+    "unknown_chat": "La app ya no tiene este chat.",
+    "agent_unparseable": "La respuesta de Casey no tenía una forma que la app pueda leer.",
+    "too_many_calls": "Casey paró tras 8 acciones en 1 turno. Dile que siga.",
+    "only_the_user": "Solo tú puedes hacer esto. Casey no puede.",
+    "autopilot_off": "Enviar en piloto automático está desactivado en Ajustes, Candidaturas, así que Casey no envía esto.",
+    "no_sending": "El chat de Casey está en Sin envíos, así que no se envió nada.",
+    "read_only": "Este chat está en Solo lectura, así que Casey solo cambia documentos.",
+    "no_page": "Casey no tiene ninguna página abierta.",
+    "element_expired": "La página cambió antes de que Casey pudiera actuar."
   },
   "tailored": {
     "title": "Currículum adaptado",
@@ -1028,7 +1084,8 @@
     "unopened": "Tus datos no se abrieron",
     "unsaved": "Tus datos no se guardaron",
     "refused": "No se guardó.",
-    "unanswered": "Tu respuesta no se guardó"
+    "unanswered": "Tu respuesta no se guardó",
+    "sends": "Al guardar una respuesta también se envía tu solicitud a {{companies}}."
   },
   "sending": {
     "title": "El formulario de la empresa",
@@ -1089,7 +1146,10 @@
       "waits": "El currículum aún no está terminado. La app lo espera primero.",
       "send": "Enviar a {{company}}"
     },
-    "calls": "La app puede llamar a tu modelo de IA para algunas respuestas."
+    "calls": "La app puede llamar a tu modelo de IA para algunas respuestas.",
+    "sent_myself": "La envié yo",
+    "goes_on": "Después de la última, la app rellena y envía el formulario por sí sola.",
+    "yours": "Terminas este formulario tú, así que ninguna respuesta lo envía."
   },
   "code": {
     "waiting": "Esperando un código",
@@ -1149,23 +1209,35 @@
       "leaves": "Qué sale de este ordenador",
       "leaves_text": "Solo la conexión con tu proveedor de correo. Si además dejas que la IA clasifique el correo dudoso, el remitente, el asunto y los primeros 2000 caracteres de ese correo van a tu proveedor de IA.",
       "stops": "Cómo pararlo",
-      "stops_text": "Desactívalo y la app deja de leer al momento. Desconectar borra la contraseña y todos los correos que guardó la app.",
+      "stops_text": "Desactívalo y la app deja de leer al momento. Cerrar sesión borra la contraseña o el inicio de sesión y todos los correos que guardó la app.",
       "which": "Qué buzón",
       "which_text": "Lo mejor es una dirección nueva solo para buscar empleo. Si conectas otro buzón, elige 1 carpeta o etiqueta para que la app la lea."
     },
     "turn_on": "Dejar que la app lea mi correo",
     "form": {
-      "title": "Tu buzón, con una contraseña de aplicación",
+      "title": "Otro buzón, con una contraseña de aplicación",
       "address": "Dirección de correo",
       "host": "Servidor IMAP",
       "port": "Puerto",
       "password": "Contraseña de aplicación",
-      "password_note": "No es tu contraseña normal. Te la crea tu proveedor de correo.",
-      "how": "Cómo crear una para Gmail",
+      "password_note": "No es tu contraseña normal.",
+      "how": "Cómo crear una",
       "connect": "Conectar y comprobar",
       "connecting": "Conectando…",
       "unconnected": "El buzón no se conectó"
     },
+    "sign_in": "Iniciar sesión con {{provider}}",
+    "other": "Otro buzón",
+    "instead": "Usar Google o Microsoft",
+    "at": "Esta dirección es de {{provider}}. Inicia sesión allí y no necesitarás una contraseña de aplicación.",
+    "by_password": "Usar una contraseña de aplicación",
+    "differs": "Tu currículum dice {{address}}. Pon esta dirección en tu currículum o inicia sesión en ese otro buzón.",
+    "differs_gmail": "Tu currículum dice {{address}}. Pon esta dirección en tu currículum o inicia sesión en ese Gmail.",
+    "waiting": "Esperando a Google",
+    "waiting_line": "La página de inicio de sesión de Google se abrió en tu navegador. Elige allí el buzón de tu búsqueda de empleo y permite leer el correo. La app nunca envía correos.",
+    "connected": "Tu buzón está conectado",
+    "goodbye": "Puedes cerrar esta pestaña y volver a Finds you jobs.",
+    "signed_out": "Google cerró la sesión de la app. Inicia sesión de nuevo y la app leerá los correos que se perdió.",
     "yours": "Tu buzón",
     "last_read": "Última lectura: {{time}}.",
     "never_read": "Aún no se ha leído.",
@@ -1177,8 +1249,8 @@
     },
     "check_now": "Comprobar ahora",
     "reconnect": "Volver a conectar",
-    "disconnect": "Desconectar",
-    "disconnect_line": "Borra la contraseña y todos los correos que guardó la app. Tus candidaturas se quedan donde están.",
+    "sign_out": "Cerrar sesión",
+    "sign_out_line": "Borra la contraseña o el inicio de sesión y todos los correos que guardó la app. Tus candidaturas se quedan donde están.",
     "not_read": "La app no pudo leer tu buzón",
     "reads": "Qué lee",
     "reads_line": "Con todo el correo, la app encuentra cada acuse de recibo, venga de la dirección que venga.",

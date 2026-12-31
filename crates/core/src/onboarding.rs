@@ -31,6 +31,8 @@ pub enum Step {
     Wanted,
     /// The Google Chrome that the app fills forms with.
     Chrome,
+    /// The mailbox of the job search, which the user may skip.
+    Mailbox,
     /// The user finished, and sees onboarding no more.
     Done,
 }
@@ -48,7 +50,8 @@ impl Step {
             Self::Model => Self::Resume,
             Self::Resume => Self::Wanted,
             Self::Wanted => Self::Chrome,
-            Self::Chrome | Self::Done => Self::Done,
+            Self::Chrome => Self::Mailbox,
+            Self::Mailbox | Self::Done => Self::Done,
         }
     }
 }

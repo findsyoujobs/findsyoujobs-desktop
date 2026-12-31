@@ -5,16 +5,22 @@
 mod crash;
 #[path = "scan/first.rs"]
 mod first;
+#[path = "scan/in_chrome.rs"]
+mod in_chrome;
 #[path = "scan/left_out.rs"]
 mod left_out;
 #[path = "scan/list.rs"]
 mod list;
 #[path = "common/model.rs"]
 mod model;
+#[path = "scan/newest.rs"]
+mod newest;
 #[path = "scan/pages.rs"]
 mod pages;
 #[path = "scan/preferences.rs"]
 mod preferences;
+#[path = "common/price.rs"]
+mod price;
 #[path = "scan/refresh.rs"]
 mod refresh;
 #[path = "scan/registry.rs"]
@@ -23,6 +29,8 @@ mod registry;
 mod retries;
 #[path = "scan/schedule.rs"]
 mod schedule;
+#[path = "scan/score.rs"]
+mod score;
 #[path = "../../sources/tests/sources/server.rs"]
 #[expect(
     dead_code,
@@ -75,6 +83,7 @@ const HOSTS: &[&str] = &[
     "aimpoint-digital.breezy.hr",
     "api.smartrecruiters.com",
     "nvidia.wd5.myworkdayjobs.com",
+    "remotive.com",
 ];
 
 #[derive(Clone)]
@@ -192,6 +201,7 @@ fn core(folder: &Path, mut network: Network, now: i64) -> Result<(Ctx, Seam), Bo
     let mut ctx = Ctx::new(folder.to_owned(), store, clock)?;
     ctx.http = Arc::new(Http::with(network)?);
     ctx.secrets = Secrets::in_memory()?;
+    ctx.job_boards = &[];
     Ok((ctx, seam))
 }
 
@@ -235,7 +245,16 @@ impl App {
         network: Network,
         now: i64,
     ) -> Result<Self, Box<dyn Error>> {
-        let (ctx, seam) = core(folder.path(), network, now)?;
+        let core = core(folder.path(), network, now)?;
+        Self::start(folder, boards, server, core).await
+    }
+
+    async fn start(
+        folder: TempDir,
+        boards: Boards,
+        server: Server,
+        (ctx, seam): (Ctx, Seam),
+    ) -> Result<Self, Box<dyn Error>> {
         ctx.runner.recover().await?;
         scan::recover(&ctx).await?;
         tokio::spawn(dispatch_loop(ctx.clone()));

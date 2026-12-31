@@ -71,7 +71,7 @@ Each drive command acts on 1 control, prints the page afterwards, and exits 1 wi
 | Command | What it does |
 |---|---|
 | `qa.py snapshot --run <run>` | Prints the page as lines of role, name and state |
-| `qa.py click --run <run> --role button --name "Settings"` | Clicks the control |
+| `qa.py click --run <run> --role button --name "Settings"` | Clicks the control. `--first` clicks the first of several controls with the same role and name, in the order of the snapshot |
 | `qa.py fill --run <run> --role textbox --name "Name" --value "Asha"` | Clicks the field, selects its text and types the value |
 | `qa.py select --run <run> --role combobox --name "The app's language" --option "Deutsch"` | Picks an option of a `select` element |
 | `qa.py upload --run <run> --role button --name "Choose a file" --file <path>` | Hands the file to a file picker. The system's own file dialog does not open, so report it as not driven |
@@ -95,7 +95,8 @@ A snapshot looks like this:
 Rules for a drive:
 
 - Name a control by the role and the name the snapshot shows. The name is the control's accessible name, in the app's current language.
-- A step fails when a user could not do it: no control or more than 1 control matches, the control or its group is disabled, another element covers its centre, or it lies in a box that no user can scroll. Report that failure. Never work around it.
+- A step fails when a user could not do it: no control matches, more than 1 matches and the step has no `--first`, the control or its group is disabled, another element covers its centre, or it lies in a box that no user can scroll. Report that failure. Never work around it.
+- Use `--first` only when a recipe says so, because the controls that share the name do the same thing.
 - After a step whose result arrives later, use `wait`. Never sleep.
 - `press` sends `keydown` and `keyup` only. The browser's own reaction to a key, such as Tab moving the focus, does not happen.
 - The driver has no verb that calls the core or sets the app's state. Reach every state through the window.

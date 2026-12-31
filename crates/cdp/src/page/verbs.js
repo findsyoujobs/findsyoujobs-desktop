@@ -23,7 +23,17 @@
 
   const disabled = (node) => node.matches(":disabled") || node.getAttribute("aria-disabled") === "true";
 
-  const nextFrame = () => new Promise((drawn) => requestAnimationFrame(drawn));
+  const observed = (node, enough) =>
+    new Promise((seen) => {
+      const watch = new IntersectionObserver((entries) => {
+        if (!enough(entries)) return;
+        watch.disconnect();
+        seen();
+      });
+      watch.observe(node);
+    });
+
+  const nextFrame = () => observed(document.documentElement, () => true);
 
   const labelsOf = (node) => [...(node.labels ?? [])];
 
@@ -47,16 +57,10 @@
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   };
 
-  const inView = (node) =>
-    new Promise((seen) => {
-      const inOtherSite = window !== window.top && window.frameElement === null;
-      const watch = new IntersectionObserver((entries) => {
-        if (inOtherSite && !entries.some((entry) => entry.isIntersecting)) return;
-        watch.disconnect();
-        seen();
-      });
-      watch.observe(node);
-    });
+  const inView = (node) => {
+    const inOtherSite = window !== window.top && window.frameElement === null;
+    return observed(node, (entries) => !inOtherSite || entries.some((entry) => entry.isIntersecting));
+  };
 
   const valueOf = (node) => (node.isContentEditable ? node.innerText : node.value);
 
@@ -115,6 +119,7 @@
     if (!target) return { hidden: true };
     target.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     await inView(target);
+    if (!drawn(target)) return { hidden: true };
     const { x, y } = middle(target);
     const hit = topmost(target, x, y);
     return activates(hit, node) ? { x, y } : { blocked: describe(hit) };

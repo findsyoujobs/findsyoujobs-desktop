@@ -1,5 +1,4 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
@@ -10,6 +9,7 @@ use findsyoujobs_core::clock::{Clock, Deadline};
 use serde_json::json;
 use tempfile::TempDir;
 
+use crate::program::write_program;
 use crate::rig::{Outcome, Rig, act, read, refused};
 use crate::waits::{Failure, MINUTE, within};
 
@@ -38,9 +38,8 @@ async fn a_chrome_that_does_not_start_is_named_with_its_last_words() -> Outcome 
     let data = TempDir::new()?;
     let broken = data.path().join("broken");
     let not_a_program = data.path().join("not a program");
-    fs::write(&broken, "#!/bin/sh\necho 'no display' >&2\nexit 3\n")?;
+    write_program(&broken, "#!/bin/sh\necho 'no display' >&2\nexit 3\n")?;
     fs::write(&not_a_program, "")?;
-    fs::set_permissions(&broken, fs::Permissions::from_mode(0o755))?;
     let refusal = refused(host(vec![broken], &data).open(Jar::Profile)).await?;
     assert_eq!(refusal.code(), "launch_failed");
     let said = refusal.to_string();
@@ -54,8 +53,7 @@ async fn a_chrome_that_does_not_start_is_named_with_its_last_words() -> Outcome 
 async fn a_close_waits_for_no_chrome_that_hangs_at_its_start() -> Outcome {
     let data = TempDir::new()?;
     let hangs = data.path().join("hangs");
-    fs::write(&hangs, "#!/bin/sh\nexec sleep 60\n")?;
-    fs::set_permissions(&hangs, fs::Permissions::from_mode(0o755))?;
+    write_program(&hangs, "#!/bin/sh\nexec sleep 60\n")?;
     let (clock, hands) = Clock::seam(0, 0);
     let host = Host::new(vec![hangs], data.path(), Arc::new(clock));
     let seconds = async {

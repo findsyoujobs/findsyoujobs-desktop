@@ -8,7 +8,7 @@ use findsyoujobs_sources::place::names_a_place;
 use findsyoujobs_sources::posting::{Posting, Workplace};
 use findsyoujobs_sources::words::{fold, words};
 
-use super::{Index, PlaceKind, Spot, WantedPlace, exactly};
+use super::{Index, Located, PlaceKind, Spot, WantedPlace, exactly};
 
 /// Of the places with 1 name, a posting means the largest, and each other with a tenth of its people or more.
 /// So "Melbourne" is not the one in Florida, and "Cambridge" may be either.
@@ -75,6 +75,8 @@ struct Name {
     spots: Vec<Spot>,
     /// Those that the app's own list gives for the name, so a posting can mean them whatever their people.
     posted: Vec<Spot>,
+    /// The cities that have this very name.
+    own: Vec<Spot>,
     is_code: bool,
     /// Whether a word that the app can't read stands right beside it, as in "Denmark Dr". So it may be a part of a
     /// longer name.
@@ -280,6 +282,182 @@ impl Index {
             false => PlaceMatch::Sure,
         };
         fits.fold(PlaceMatch::Miss, PlaceMatch::max).min(most)
+    }
+
+    /// The place that a posting's words name first, as exact as they name it, so "India (Pune)" is the city, and
+    /// "Bay Area" the region around it.
+    pub(crate) fn locate(&self, text: &str) -> Option<Located> {
+        self.located(self.first_in(text)?)
+    }
+
+    /// Whether the posting's words name a place that the app can't tell: 1 that it does not know, or 1 that may be another
+    /// one, such as "Cambridge". An area of several countries is no place.
+    pub(crate) fn is_unclear(&self, text: &str) -> bool {
+        let is_a_place = |name: &Name| name.spots.iter().all(|spot| self.around(*spot).is_some());
+        let is_named = |named: Named| {
+            let mut names = named.options.iter().flat_map(|option| &option.names);
+            !named.is_whole || names.any(is_a_place)
+        };
+        names_a_place(text)
+            && self.first_in(text).is_none()
+            && text
+                .split(BETWEEN_PLACES)
+                .any(|text| is_named(self.options(text)))
+    }
+
+    /// Whether the posting's words name no city, and the place that they name first is around `home`.
+    pub(crate) fn names_only_around(&self, text: &str, home: &Located) -> bool {
+        let place = self.first_in(text);
+        let place = place.filter(|place| !matches!(place, Spot::City(_)));
+        let home = self.spots_of(home).into_iter().flatten().next();
+        place.is_some_and(|place| home.is_some_and(|home| self.holds(place, home)))
+    }
+
+    /// The first place of a text that is in 1 country. A later place inside it makes it exact, so "US - Remote; New York
+    /// City" is the city.
+    fn first_in(&self, text: &str) -> Option<Spot> {
+        let text = OR
+            .iter()
+            .fold(text.to_owned(), |text, or| text.replace(or, OR[0]));
+        let options = text
+            .split(BETWEEN_PLACES)
+            .flat_map(|place| self.options(place).options);
+        let spots: Vec<Spot> = options
+            .flat_map(|option| self.innermost(&option.names))
+            .collect();
+        (0..spots.len()).find_map(|first| {
+            let inner = spots[first..].iter().copied();
+            let place = inner.reduce(|outer, spot| match self.holds(outer, spot) {
+                true => spot,
+                false => outer,
+            })?;
+            self.around(place).map(|_| place)
+        })
+    }
+
+    /// The city that a contact line of a resume says the person lives in. The app reads each of its words, or the line
+    /// names the region or the country around the city too. So a "Mobile developer" does not live in Alabama.
+    pub(crate) fn home(&self, line: &str) -> Option<Located> {
+        line.split([':', '(', ')']).find_map(|text| {
+            let named = self.options(text);
+            named.options.iter().find_map(|option| {
+                let city = *self.innermost(&option.names).first()?;
+                let is_around = |spot: &Spot| *spot != city && self.holds(*spot, city);
+                let mut around = option.names.iter().flat_map(|name| &name.spots);
+                let is_sure = named.is_whole || around.any(is_around);
+                let is_home = is_sure && matches!(city, Spot::City(_));
+                is_home.then(|| self.located(city))?
+            })
+        })
+    }
+
+    /// The places that the names of 1 option mean: the innermost of an address, or each of a list. Of 2 places with 1
+    /// name it is the one that the app's own list gives, or else the one where more people live, but a code with 2
+    /// meanings is none. If a city elsewhere has about as many people, it is only the country of both. A region or a
+    /// country with a large city of its own name is that city, and one with an area in it is that area. An area that
+    /// stands before an address elsewhere is a place of its own, so "Bay Area, New York" names the area first.
+    fn innermost(&self, names: &[Name]) -> Vec<Spot> {
+        let Some(address) = self.meanings(names, &[]).pop() else {
+            return Vec::new();
+        };
+        let named = names.iter().flat_map(|name| &name.spots).copied();
+        let is_in_it = |area: &Spot| {
+            let mut spots = address.spots.iter();
+            matches!(area, Spot::Area(_))
+                && spots.any(|spot| spot != area && self.holds(*spot, *area))
+        };
+        if let Some(area) = named.into_iter().find(is_in_it) {
+            return vec![area];
+        }
+        let places = address.spots.iter().copied();
+        let is_listed = |spot: Spot| names.iter().any(|name| name.posted.contains(&spot));
+        let places = match places.max_by_key(|spot| (is_listed(*spot), self.weight(*spot))) {
+            Some(largest) => {
+                let is_sure = address.spots.iter().all(|spot| self.holds(largest, *spot));
+                let own = names.iter().flat_map(|name| &name.own);
+                let mut rivals = own
+                    .filter(|city| address.spots.contains(city) && self.is_rival(**city, largest));
+                let place = match rivals.next() {
+                    Some(rival) if !is_listed(largest) => {
+                        let country = self.country_of(largest).map(Spot::Country);
+                        country.filter(|country| self.holds(*country, *rival))
+                    }
+                    _ => (is_sure || !address.is_code).then_some(largest),
+                };
+                let area = self.first_area(names, place);
+                area.into_iter().chain(place).collect()
+            }
+            None => self.listed(names),
+        };
+        let cities = names.iter().flat_map(|name| &name.own).copied();
+        let exact = |place: Spot| {
+            let cities = cities.clone().filter(|city| {
+                self.holds(place, *city) && self.weight(*city) >= self.weight(place) / FEWER_PEOPLE
+            });
+            cities
+                .max_by_key(|city| self.weight(*city))
+                .unwrap_or(place)
+        };
+        places.into_iter().map(exact).collect()
+    }
+
+    /// The area that 1 option names before `place`, which lies elsewhere. A name before the area is around it.
+    fn first_area(&self, names: &[Name], place: Option<Spot>) -> Option<Spot> {
+        let is_area = |spot: &Spot| matches!(spot, Spot::Area(_));
+        names.iter().enumerate().find_map(|(at, name)| {
+            let area = *name.spots.first()?;
+            let is_around = |outer: &Name| outer.spots.iter().any(|spot| self.holds(*spot, area));
+            let is_first = name.spots.iter().all(is_area)
+                && !name.is_part
+                && names[..at].iter().all(is_around)
+                && !place.is_some_and(|place| self.holds(area, place));
+            is_first.then_some(area)
+        })
+    }
+
+    /// Whether a name may as well mean `city` as the larger `other`, which is in another region.
+    pub(super) fn is_rival(&self, city: Spot, other: Spot) -> bool {
+        match (city, other) {
+            (Spot::City(one), Spot::City(two)) => {
+                self.cities[one as usize].division != self.cities[two as usize].division
+                    && self.weight(city) * MORE_PEOPLE > self.weight(other)
+            }
+            _ => false,
+        }
+    }
+
+    /// The places of a list. The region after a name is around it, so "Plymouth, MI" names no city in England. After the
+    /// first place a code with 2 meanings is none, so "US, MX, CA" does not name California.
+    fn listed(&self, names: &[Name]) -> Vec<Spot> {
+        let is_area = |spot: &Spot| matches!(spot, Spot::Area(_));
+        let holds = |outer: &Name, spot: &Spot| {
+            let mut outer = outer.spots.iter().filter(|outer| !is_area(outer));
+            outer.any(|outer| self.holds(*outer, *spot))
+        };
+        let mut places = Vec::new();
+        for (at, name) in names.iter().enumerate() {
+            let next = names.get(at + 1);
+            let next = next.filter(|next| next.is_joined || !next.ends_no_address);
+            let has_2_meanings = !places.is_empty() && name.spots.len() > 1;
+            let is_doubtful =
+                name.is_part || name.is_code && (has_2_meanings || name.spots.iter().any(is_area));
+            let is_meant = |spot: &&Spot| match spot {
+                _ if is_doubtful => false,
+                Spot::Area(_) | Spot::Country(_) => true,
+                _ => {
+                    (!name.ends_no_address || name.own.contains(spot))
+                        && next.is_none_or(|next| holds(next, spot))
+                }
+            };
+            let is_held = |spot: &Spot| {
+                let mut others = names.iter().filter(|other| !ptr::eq(*other, name));
+                others.any(|other| holds(other, spot))
+            };
+            let spots = self.likely(name).filter(is_meant);
+            let place = spots.max_by_key(|spot| (is_held(spot), self.weight(**spot)));
+            places.extend(place);
+        }
+        places
     }
 
     /// Whether a region only says where another place of the text is, as "EMEA" in "Remote, Germany, EMEA".
@@ -621,11 +799,16 @@ impl Index {
             Spot::City(at) => fold(&self.cities[*at as usize].name) != fold(text),
             _ => false,
         };
+        let is_own = |spot: &&Spot| match spot {
+            Spot::City(at) => !is_named_else(spot) || fold(self.on_forms(*at)) == fold(text),
+            _ => false,
+        };
         let mut name = Name {
             posted: exactly(&self.posted, &fold(text))
                 .iter()
                 .map(|(_, spot)| *spot)
                 .collect(),
+            own: spots.iter().filter(is_own).copied().collect(),
             is_part: false,
             is_joined: false,
             is_hyphened: false,
@@ -692,4 +875,276 @@ fn is_open(option: &str) -> bool {
             .iter()
             .any(|word| OTHER_PLACES.contains(&word.as_str()))
         || option.contains(|sign| FLAG_LETTERS.contains(&sign))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::countries::COUNTRIES;
+
+    use super::*;
+
+    fn told(place: Option<Located>) -> String {
+        let place = place.map(|place| {
+            let parts = [
+                place.city,
+                place.region,
+                Some(place.country.name.to_owned()),
+            ];
+            parts.map(Option::unwrap_or_default).join(" | ")
+        });
+        place.unwrap_or_default()
+    }
+
+    #[test]
+    fn a_posting_gives_its_first_place_as_exact_as_it_names_it() -> Result<(), String> {
+        let index = Index::load()?;
+        let wrong: Vec<String> = [
+            ("Remote - India", " |  | India"),
+            ("India, Remote", " |  | India"),
+            ("Remote, USA", " |  | United States"),
+            ("Remote - California", " | California | United States"),
+            ("Pune, India", "Pune | Maharashtra | India"),
+            ("India - Pune", "Pune | Maharashtra | India"),
+            ("India | Pune", "Pune | Maharashtra | India"),
+            ("India (Bengaluru)", "Bengaluru | Karnataka | India"),
+            (
+                "India, Bengaluru, Karnataka",
+                "Bengaluru | Karnataka | India",
+            ),
+            (
+                "India - Bangalore; India - Hyderabad",
+                "Bengaluru | Karnataka | India",
+            ),
+            (
+                "US-CA-Menlo Park; US-WA-Bellevue",
+                "Menlo Park | California | United States",
+            ),
+            ("USA (Phoenix)", "Phoenix | Arizona | United States"),
+            (
+                "US - Remote; New York City; San Francisco",
+                "New York | New York | United States",
+            ),
+            ("New York, NY", "New York | New York | United States"),
+            ("New York City", "New York | New York | United States"),
+            ("Berlin, Germany", "Berlin | State of Berlin | Germany"),
+            ("Frankfurt, Germany", "Frankfurt | Hesse | Germany"),
+            ("Singapore", "Singapore |  | Singapore"),
+            ("Mexico", " |  | Mexico"),
+            ("Oklahoma", " | Oklahoma | United States"),
+            ("Quebec, Canada", " | Quebec | Canada"),
+            (
+                "Shanghai, Hong Kong or Singapore",
+                "Shanghai | Shanghai | China",
+            ),
+            (
+                "Chicago OR New York OR Austin",
+                "Chicago | Illinois | United States",
+            ),
+            (
+                "Santa Clara or Mountain View, CA",
+                "Santa Clara | California | United States",
+            ),
+            ("Plymouth, MI, United States", " | Michigan | United States"),
+            (
+                "North Sydney, Australia",
+                "Sydney | New South Wales | Australia",
+            ),
+            ("Central Singapore, Singapore", "Singapore |  | Singapore"),
+            (
+                "Remote-Friendly, United States; San Francisco, CA | New York City, NY | Washington, DC",
+                "San Francisco | California | United States",
+            ),
+            (
+                "United States, San Francisco, New York City",
+                "San Francisco | California | United States",
+            ),
+            (
+                "Canada (Remote); San Francisco, United States; Toronto, Canada",
+                "Toronto | Ontario | Canada",
+            ),
+            (
+                "Crystal City, Virginia, USA; Santa Clara, California, USA",
+                " | Virginia | United States",
+            ),
+            ("US, MX, CA", " |  | United States"),
+            (
+                "San Francisco Bay Area; New York Metropolitan Area",
+                " | California | United States",
+            ),
+            (
+                "San Francisco Bay Area; Montreal",
+                " | California | United States",
+            ),
+            (
+                "Bay Area, CA; Seattle, WA",
+                " | California | United States",
+            ),
+            ("Bay Area, Seattle, Boston", " | California | United States"),
+            ("Bay Area, New York", " | California | United States"),
+            ("Bay Area, then New York", " | California | United States"),
+            ("Bay Area, New York, NY", " | California | United States"),
+            ("USA, Bay Area, New York", " | California | United States"),
+            (
+                "Americas, Bay Area, New York",
+                " | California | United States",
+            ),
+            (
+                "Texas, Bay Area, Austin",
+                "Austin | Texas | United States",
+            ),
+            (
+                "San Francisco Bay Area, California",
+                " | California | United States",
+            ),
+            (
+                "Bay Area, Oakland, CA",
+                "Oakland | California | United States",
+            ),
+            (
+                "New York, Bay Area",
+                "New York | New York | United States",
+            ),
+            ("DMV, New York", " |  | United States"),
+            (
+                "Bay Area Blvd, Houston, TX",
+                "Houston | Texas | United States",
+            ),
+            ("EMEA, Berlin", "Berlin | State of Berlin | Germany"),
+            (
+                "NCR, Philippines",
+                " | National Capital Region | Philippines",
+            ),
+            (
+                "San Francisco Bay Area, United States",
+                " | California | United States",
+            ),
+            (
+                "Bay Area; Seattle; Oakland, CA",
+                "Oakland | California | United States",
+            ),
+            ("Delhi NCR", " |  | India"),
+            ("Europe; Berlin", "Berlin | State of Berlin | Germany"),
+            ("EMEA; New York City", "New York | New York | United States"),
+            ("Remote - Americas, Europe", ""),
+            ("Hub - Toronto", "Toronto | Ontario | Canada"),
+            (
+                "Buenos Aires, Argentina",
+                "Buenos Aires | Buenos Aires F.D. | Argentina",
+            ),
+            (
+                "Buenos Aires, Buenos Aires, Argentina",
+                "Buenos Aires | Buenos Aires F.D. | Argentina",
+            ),
+            (
+                "La Plata, Buenos Aires, Argentina",
+                "La Plata | Buenos Aires | Argentina",
+            ),
+            (
+                "Santa Clara; Sydney",
+                "Santa Clara | California | United States",
+            ),
+            (
+                "Santa Clara, Cuba",
+                "Santa Clara | Villa Clara Province | Cuba",
+            ),
+            ("Bellevue", "Bellevue | Washington | United States"),
+            ("Washington", " | Washington | United States"),
+            ("Home Based - APAC", ""),
+            ("Remote", ""),
+            ("", ""),
+        ]
+        .into_iter()
+        .map(|(text, place)| (text, place, told(index.locate(text))))
+        .filter(|(_, place, read)| place != read)
+        .map(|(text, place, read)| format!("{text}: {read}, not {place}"))
+        .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_home_counts_only_when_the_posting_names_no_city_and_a_place_around_it()
+    -> Result<(), String> {
+        let index = Index::load()?;
+        let austin = ["Austin", "Texas", "US"];
+        let oakland = ["Oakland", "CA", "US"];
+        let los_angeles = ["Los Angeles", "California", "US"];
+        let pune = ["Pune", "", "IN"];
+        let village = ["Ralegan Siddhi", "Maharashtra", "IN"];
+        let new_york = ["New York", "New York", "US"];
+        let bonaire = ["", "", "BQ"];
+        let sites = "Remote-Friendly, United States; San Francisco, CA | New York City, NY";
+        for (home, text, is_around) in [
+            (austin, "Remote, USA", true),
+            (austin, "Remote - Texas", true),
+            (austin, "Remote - California", false),
+            (austin, sites, false),
+            (
+                austin,
+                "US - Remote; Miami - Remote; Austin - Remote",
+                false,
+            ),
+            (oakland, "San Francisco Bay Area", true),
+            (oakland, "Remote - California", true),
+            (los_angeles, "San Francisco Bay Area", false),
+            (los_angeles, "Bay Area, CA; Seattle, WA", false),
+            (oakland, "Bay Area, New York", true),
+            (new_york, "Bay Area, New York", false),
+            (los_angeles, "Remote - California", true),
+            (pune, "Maharashtra, India", true),
+            (pune, "Delhi NCR", false),
+            (pune, "Pune, India", false),
+            (village, "Maharashtra, India", true),
+            (village, "Karnataka, India", false),
+            (new_york, "Greater New York", true),
+            (bonaire, "Caribbean Netherlands", true),
+            (pune, "Remote", false),
+        ] {
+            let [city, region, code] = home;
+            let own = |text: &str| (!text.is_empty()).then(|| text.to_owned());
+            let country = COUNTRIES.iter().find(|country| country.code == code);
+            let home = Located {
+                city: own(city),
+                region: own(region),
+                country: country.ok_or("no such country")?,
+            };
+            let read = index.names_only_around(text, &home);
+            assert_eq!(read, is_around, "{city} in {text}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_resume_gives_a_home_only_when_a_line_says_a_city() -> Result<(), String> {
+        let index = Index::load()?;
+        for (line, home) in [
+            ("Pune, India", "Pune | Maharashtra | India"),
+            (
+                "Location: Mumbai (open to relocate)",
+                "Mumbai | Maharashtra | India",
+            ),
+            ("Bengaluru", "Bengaluru | Karnataka | India"),
+            (
+                "Andheri West, Mumbai, Maharashtra",
+                "Mumbai | Maharashtra | India",
+            ),
+            (
+                "1 Main Street, Mountain View, CA 94043",
+                "Mountain View | California | United States",
+            ),
+            ("Springfield, IL", "Springfield | Illinois | United States"),
+            ("Springfield", ""),
+            ("Springfield, USA", ""),
+            ("India", ""),
+            ("Mobile developer", ""),
+            ("Full-stack, mobile, web", ""),
+            ("Reading, travelling and chess", ""),
+            ("Backend engineer at Harbour Bank", ""),
+            ("Open to work in Germany", ""),
+            ("IT Manager", ""),
+        ] {
+            assert_eq!(told(index.home(line)), home, "{line}");
+        }
+        Ok(())
+    }
 }

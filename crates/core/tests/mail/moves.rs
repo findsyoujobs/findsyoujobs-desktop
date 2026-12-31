@@ -142,7 +142,7 @@ async fn a_crash_between_the_mail_and_the_move_keeps_neither_and_the_next_check_
     assert_eq!(app.stage(&tideline).await?, "applied");
     assert_eq!(app.stage(&northwind).await?, "queued");
     assert_eq!(app.count("SELECT count(*) FROM mails").await?, 1);
-    assert_eq!(app.count("SELECT last_uid FROM mail_folders").await?, 1);
+    assert_eq!(app.count("SELECT count(*) FROM mail_folders").await?, 0);
     run("DROP TRIGGER breaks").await?;
     app.check().await?;
     assert_eq!(app.stage(&northwind).await?, "applied");

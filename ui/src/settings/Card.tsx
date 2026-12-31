@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "../icons";
+import { rowLine, rowName } from "./controls";
 
 type RowProps = { title: string; titleId?: string; line?: string; icon?: IconName; accent?: boolean; children?: ReactNode };
 
@@ -16,10 +17,10 @@ export function Row({ title, titleId, line, icon, accent, children }: RowProps) 
         </span>
       )}
       <div className="min-w-0 flex-[1_1_180px]">
-        <p id={titleId} className="text-[14.5px] font-semibold">
+        <p id={titleId} className={rowName}>
           {title}
         </p>
-        {line && <p className="mt-0.5 text-[12.5px] leading-[1.45] text-ink3">{line}</p>}
+        {line && <p className={`mt-0.5 ${rowLine}`}>{line}</p>}
       </div>
       {children}
     </div>
@@ -29,7 +30,7 @@ export function Row({ title, titleId, line, icon, accent, children }: RowProps) 
 export function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex shrink-0 flex-col gap-2">
-      <h3 id={id} className="text-[11px] font-bold tracking-[.09em] text-mute uppercase">
+      <h3 id={id} className="text-11 font-bold tracking-group text-mute uppercase">
         {title}
       </h3>
       {children}

@@ -3,6 +3,7 @@ pub mod canonical;
 pub mod filters;
 pub mod http;
 pub mod identity;
+pub mod job_boards;
 pub mod place;
 pub mod posting;
 pub mod salary;

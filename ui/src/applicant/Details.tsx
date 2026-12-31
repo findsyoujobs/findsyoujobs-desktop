@@ -4,10 +4,12 @@ import { byName, countryName } from "../countries";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { Select } from "../Select";
+import { field, rowLine, rowNote } from "../settings/controls";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
+import { inSettings } from "../wanted/look";
 import { Pay } from "../wanted/Pay";
-import { Questions } from "./Questions";
+import { factName, Questions } from "./Questions";
 import type { ApplicantStore, Known } from "./store";
 
 type Text = Exclude<{ [Name in keyof Facts]: Facts[Name] extends string ? Name : never }[keyof Facts], "country">;
@@ -17,14 +19,13 @@ const types: Partial<Record<Text, HTMLInputTypeAttribute>> = { email: "email", p
 const rights = ["unrestricted", "sponsorship_later", "sponsorship_now"] as const satisfies readonly RightToWork[];
 const notices = ["available", "working", "serving"] as const satisfies readonly Notice["type"][];
 const mostNoticeDays = 730;
-const field = "h-[34px] w-full rounded-[9px] bg-fill px-3 text-[13px] placeholder:text-ink3";
-const unsaid = "text-[12px] leading-[1.45] font-semibold text-warnInk";
-const small = "text-[12px] leading-[1.45] text-mute";
+const heading = "text-15 font-extrabold";
+const unsaid = `${rowNote} font-semibold text-warnInk`;
 
 function Group({ name, children }: { name: string; children: ReactNode }) {
   return (
     <fieldset className="shrink-0 rounded-2xl bg-panel p-5 shadow-cardSh">
-      <legend className="float-start pb-3 text-[14.5px] font-bold">{name}</legend>
+      <legend className={`float-start pb-3 ${heading}`}>{name}</legend>
       <div className="clear-both grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-3.5 gap-y-3">{children}</div>
     </fieldset>
   );
@@ -36,8 +37,8 @@ function Typed({ shell: { t }, store, known: { applicant, refused }, name }: Pro
   const wrong = refused.get(name);
   const shown = wrong?.typed ?? facts[name];
   return (
-    <div className="flex flex-col gap-1.5 text-[13px]">
-      <label htmlFor={`${id}-field`} className="font-semibold">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={`${id}-field`} className={factName}>
         {t(`applicant.${name}`)}
       </label>
       <input
@@ -58,10 +59,10 @@ function Typed({ shell: { t }, store, known: { applicant, refused }, name }: Pro
         onKeyDown={({ key, currentTarget }) => {
           if (key === "Enter") currentTarget.blur();
         }}
-        className={`${field} font-medium`}
+        className={field}
       />
       {wrong && (
-        <p id={id} role="alert" className="text-[12px] leading-[1.45] text-bad">
+        <p id={id} role="alert" className={`text-bad ${rowNote}`}>
           {joined(t("applicant.refused"), t(`error.${wrong.code}`))}
         </p>
       )}
@@ -75,7 +76,7 @@ function Right({ shell: { t, settings }, store, known, work: { country, right: g
   const name = countryName(settings.language, country);
   return (
     <li className="flex flex-wrap items-center gap-2">
-      <span className="min-w-0 flex-[1_1_140px] text-[13px] font-semibold">{name}</span>
+      <span className={`min-w-0 flex-[1_1_140px] ${factName}`}>{name}</span>
       <div className="min-w-0 flex-[2_1_240px]">
         <Select
           name={name}
@@ -118,8 +119,8 @@ function Rights({ shell, store, known }: Props) {
   const others = byName(settings.language, countries).filter(({ code }) => work_rights.every(({ country }) => country !== code));
   return (
     <fieldset className="shrink-0 rounded-2xl bg-panel p-5 shadow-cardSh">
-      <legend className="float-start pb-1.5 text-[14.5px] font-bold">{t("applicant.rights")}</legend>
-      <p className={`clear-both pb-3 ${small}`}>{t("applicant.rights_line")}</p>
+      <legend className={`float-start pb-1.5 ${heading}`}>{t("applicant.rights")}</legend>
+      <p className={`clear-both pb-3 ${rowLine}`}>{t("applicant.rights_line")}</p>
       <ul className="flex flex-col gap-2">
         {work_rights.map((work) => (
           <Right key={work.country} shell={shell} store={store} known={known} work={work} />
@@ -170,7 +171,7 @@ function NoticeFields({ shell: { t }, store, known }: Props) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <p id={id} className="text-[13px] font-semibold">
+      <p id={id} className={factName}>
         {t("applicant.notice")}
       </p>
       <Select labelledBy={id} value={notice?.type ?? ""} pick={pick}>
@@ -182,7 +183,7 @@ function NoticeFields({ shell: { t }, store, known }: Props) {
         ))}
       </Select>
       {notice?.type === "working" && (
-        <label className="flex items-center gap-2 text-[13px]">
+        <label className={`flex items-center gap-2 ${rowLine}`}>
           <input
             key={shown}
             type="number"
@@ -199,7 +200,7 @@ function NoticeFields({ shell: { t }, store, known }: Props) {
         </label>
       )}
       {notice?.type === "serving" && (
-        <label className="flex flex-wrap items-center gap-2 text-[13px]">
+        <label className={`flex flex-wrap items-center gap-2 ${rowLine}`}>
           {t("applicant.last_day")}
           <input
             key={shown}
@@ -215,7 +216,7 @@ function NoticeFields({ shell: { t }, store, known }: Props) {
         </label>
       )}
       {describedBy && (
-        <p id={describedBy} role={isWrong ? "alert" : undefined} className={isWrong ? "text-[12px] leading-[1.45] text-bad" : unsaid}>
+        <p id={describedBy} role={isWrong ? "alert" : undefined} className={isWrong ? `${rowNote} text-bad` : unsaid}>
           {isWrong ? joined(t("applicant.refused"), wrong) : missing}
         </p>
       )}
@@ -227,7 +228,7 @@ function Country({ shell: { t, settings, countries }, store, known }: Props) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <p id={id} className="text-[13px] font-semibold">
+      <p id={id} className={factName}>
         {t("applicant.country")}
       </p>
       <Select labelledBy={id} value={known.applicant.facts.country} pick={(country) => store.save({ country })}>
@@ -244,21 +245,22 @@ function Country({ shell: { t, settings, countries }, store, known }: Props) {
 
 function Shown({ shell, store, known }: Props) {
   const { t, settings, countries } = shell;
-  const { unsaved, applicant } = known;
+  const { unsaved, unanswered, sent, applicant } = known;
   const { facts, questions } = applicant;
   const home = countries.find(({ code }) => code === (facts.country || settings.country));
   const typed = (names: readonly Text[]): ReactNode => names.map((name) => <Typed key={name} shell={shell} store={store} known={known} name={name} />);
   return (
     <>
-      <p className="text-[13px] leading-[1.5] text-ink2">{t("applicant.line")}</p>
+      <p className="text-13 leading-1.45 text-ink3">{t("applicant.line")}</p>
       {unsaved && <Failure t={t} title={t("applicant.unsaved")} error={unsaved.error} again={t("unsaved.retry")} retry={unsaved.retry} />}
       {questions.length > 0 && (
         <section aria-labelledby="questions" className="flex shrink-0 flex-col gap-3 rounded-2xl bg-panel p-5 shadow-cardSh">
-          <h3 id="questions" className="text-[14.5px] font-bold">
+          <h3 id="questions" className={heading}>
             {t("applicant.questions")}
           </h3>
-          <p className={small}>{t("applicant.questions_line")}</p>
-          <Questions t={t} store={store} />
+          <p className={rowLine}>{t("applicant.questions_line")}</p>
+          {unanswered && <Failure t={t} title={t("applicant.unanswered")} error={unanswered.error} again={t("unsaved.retry")} retry={unanswered.retry} />}
+          <Questions shell={shell} keep={store.answer} questions={questions} sent={sent} />
         </section>
       )}
       <Group name={t("applicant.you")}>{typed(["first_name", "last_name", "preferred_name", "email", "phone"])}</Group>
@@ -272,6 +274,7 @@ function Shown({ shell, store, known }: Props) {
         <NoticeFields shell={shell} store={store} known={known} />
         <Pay
           shell={shell}
+          look={{ ...inSettings, name: factName }}
           name={t("applicant.current_pay")}
           amountName={t("applicant.current_pay")}
           line={t("applicant.current_pay_line")}

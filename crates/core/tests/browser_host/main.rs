@@ -9,6 +9,8 @@ mod crash_handler;
 mod fields;
 mod hangs;
 mod pictures;
+#[path = "../../../cdp/tests/program/mod.rs"]
+mod program;
 mod rig;
 #[path = "../../../cdp/tests/site/mod.rs"]
 mod site;

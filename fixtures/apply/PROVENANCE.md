@@ -2,12 +2,29 @@
 
 Each HTML file is a real form as Chrome held it, recorded on the site that serves it in a state where a run went wrong. All but 1 are an employer's own form. No agent wrote a form here, and nobody pressed Submit to record one.
 
+## Qube Cinema on JazzHR
+
+`jazzhr-attach-resume.html` is [Qube Cinema's posting N7n5aXXsLc](https://qubecinema.applytojob.com/apply/N7n5aXXsLc/AI-Engineer-Digital-Transformation), for an AI engineer in Chennai, recorded on 2026-12-31 at 02:44:27 IST. JazzHR runs applytojob.com. Its form hides the file input until a press on "Attach resume", so a file that goes in before that press shows nowhere on the page. SHA-256: `1bad31e55f9d0480a89a67a851aee88ab6e494da5200791863d4528a003dc219`.
+
+Chrome first pressed "Reject All" on the cookie banner, as the app does, and the recording is the page after that. Then Chrome pressed "Attach resume" and noted each change to the page. There were 2: `#resumator-resume-upload-wrapper` lost its class `none`, and `#resumator-resume-options` got `display: none`. The 1 script in the file plays back these 2 changes at the same press, in place of the page's own script.
+
+The recording leaves out these parts of the page:
+
+- the page's scripts, the comments, the frames with the CAPTCHA, the images, and the `meta` and `link` tags
+- the job's own text and the employer's welcome text
+- the employer's host in the form's address, so that a test can send nothing to the employer
+- every style rule that matches nothing in what is left, and the fonts
+
+## The lost resume
+
 The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.io/inmobi/jobs/8410783) on Greenhouse, "Group Product Manager – Ads Intelligence Platform (ML)", recorded on 2026-12-30. The page's script puts a file in the form only after it got the keys for the upload, which it asks for after the page's load event. Chrome gave the file input a made-up resume 150 ms after that event, before the keys came. The recording is the page 6 s later.
 
 | File | Recorded at, IST | What the page did with the resume | SHA-256 |
 |---|---|---|---|
 | `greenhouse-resume-refused.html` | 23:19:42 | It drew "Cannot read properties of undefined (reading 'uploadFile')" under the field, and did not take the file | `41e0794907c1b84a09e6a783710112f195d20a8c09b6eab9fde5f3a96aff3b17` |
 | `greenhouse-resume-ignored.html` | 23:18:24 | It drew nothing, and did not take the file | `5545e50682f358189deed30dc84b8d4f5064031bd9bf2a47fd958f4015cefccd` |
+
+## Other runs that went wrong
 
 `greenhouse-last-menu.html` is [6sense's posting 8258411](https://job-boards.greenhouse.io/6sense/jobs/8258411) on Greenhouse, "Sr. Software Engineer", recorded on 2026-12-31. Its last menu, "Veteran Status", is answered and still has the focus, as when the app takes the picture of a filled form. Beside a scroll bar its text takes 2 lines more than without one.
 
@@ -54,9 +71,31 @@ The test adds 1 script to this recording, and that script is ours. It does what 
 |---|---|---|---|
 | `lever-pronouns.html` | 11:02:13 | It drew 11 boxes for pronouns. The first 10 have the name `pronouns`, and "Custom" has no name. The app's reader crashed on "Custom" | `d4f26fc254cfa172b51cfb6c8bc5fb7b8287c9f50781092a895a7db475dceedb` |
 
+## The lost city
+
+The file is [Together AI's posting 5309323007](https://job-boards.greenhouse.io/togetherai/jobs/5309323007) on Greenhouse, "Senior Software Engineer - AI Compute, Together Cloud", recorded on 2026-12-31. The posting's location is "India". The app gave "India" to "Location (City)", a list that offers cities only, and the run ended there. The recording is the page right before that field is filled. Chrome gave the file input a made-up resume, and a receiver on the same computer answered its upload, so Greenhouse did not get it. The page shows the resume's name.
+
+| File | Recorded at, IST | What the page asks | SHA-256 |
+|---|---|---|---|
+| `greenhouse-asks-a-city.html` | 01:24:51 | A required "Location (City)", empty | `9b517a28fe1a394120d350012a570ee67ca07d0b8ab50220d53dc6b99b4f97da` |
+
+The page's scripts draw the list of cities, so a list never opens in this recording. The test reads which city the app gives. A live form proves the pick.
+
+## The wrong cities
+
+The app took options that name another city, and it answered for the candidate's home country. These recordings are from 2026-12-31, made as in the section above. For the first one, the recorder typed "Autsin" in the list "Location (City)" with real key presses, and waited until the list answered.
+
+| File | Posting | Recorded at, IST | What the page shows | SHA-256 |
+|---|---|---|---|---|
+| `greenhouse-lists-nothing.html` | [Backblaze 5378831008](https://job-boards.greenhouse.io/backblaze/jobs/5378831008) | 03:28:45 | The list "Location (City)" is open and has no option | `dc0898c541da529c016ba8ad985954e19a3d6ae2c6f2a5b7c5682a7d83244dfa` |
+| `greenhouse-asks-a-permit.html` | [Alpaca 6237975004](https://job-boards.greenhouse.io/alpaca/jobs/6237975004) | 03:28:58 | A required question on the right to work "in the country where you would perform this role". The posting's location is "Remote - Europe, Americas" | `fec7651d4e1f50d8cce07458f36a09e99a6288d91c79ce0208d33628980fefff` |
+| `greenhouse-cities.tsv` | [Together AI 5309323007](https://job-boards.greenhouse.io/togetherai/jobs/5309323007) | 03:30:39 to 03:34:26 | What the list "Location (City)" offered for each of 40 cities. A line has the typed text, a tab, and the options with "\|" between them | `0580fad4ecfbf1e23ddb1898273223f037bd24e69887de31590351313f5a314b` |
+
+## What each recording leaves out
+
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 
-The recording leaves out these parts of the page:
+Each recording leaves out these parts of the page:
 
 - the scripts, the frames, the images, the `meta` and `link` tags, and the reCAPTCHA badge
 - the job's own text
@@ -64,3 +103,59 @@ The recording leaves out these parts of the page:
 - every style rule that matches nothing in what is left, and the fonts
 
 `code-step.json` is what the app's own reader, `crates/core/src/apply/form.js`, gave for the fields of [Senior AI Engineer at Emergence AI](https://job-boards.greenhouse.io/emergenceai/jobs/4514510009) on 2026-12-30, once the page wanted a mailed code. Nobody clicked Submit for it. The app was on the real page in its own Chrome, and a script gave Greenhouse's own form component the state that the server's answer gives it. The page then drew its code step by itself. `code` holds all its fields, and `refused` the 8 boxes after an error. The address and the words "This code is not right." are ours, because the server sends those.
+
+## The cookie banner of Qube Cinema's form
+
+A further file, `jazzhr-cookie-banner.html`, is [Qube Cinema's posting N7n5aXXsLc](https://qubecinema.applytojob.com/apply/N7n5aXXsLc/AI-Engineer-Digital-Transformation) on JazzHR, the system behind applytojob.com, recorded on 2026-12-31 at 03:13:56 IST with its cookie banner up. After a press on "Reject All" the banner fades out for 202 ms. The app pressed it a second time in those 202 ms, and the run ended there. SHA-256: `bb6c98c9c66797c603bcdee2ae57492b7f9e349126343218279f1fa366e8c123`.
+
+Chrome pressed "Reject All" and noted each change of the banner's style with its time. The 1 script in the file plays back those changes at the same times after the same press, in place of the page's own script.
+
+This recording leaves out these parts of the page:
+
+- the page's scripts and handlers, the comments, the frames with the CAPTCHA, the images, and the `meta` and `link` tags
+- the job's own text and the employer's welcome text
+- the employer's host in the form's address, so that a test can send nothing to the employer
+- every style rule that matches nothing in what is left, and the fonts
+
+## The Yes and No boxes of Digital Green's form
+
+A further file, `jazzhr-yes-no-boxes.html`, is [Digital Green's posting Wtd9i7fv2k](https://digitalgreen.applytojob.com/apply/Wtd9i7fv2k/Associate-AI-Engineer) on JazzHR, for an AI engineer in Bangalore, recorded on 2026-12-31 at 05:13:55 IST. 2 of its required questions have a "Yes" box and a "No" box. The app read each box as an optional field of its own and left all 4 empty. SHA-256: `7672089cfa73c5eb47efd3046da8900c17999a79d4eaa403466b15c1cd35ecca`.
+
+Chrome first pressed "Reject All" on the cookie banner and then "Attach resume", so the form's file input shows. The recording is the page after both.
+
+This recording leaves out the same parts of the page as the one with the cookie banner.
+
+## The sets of boxes of Executive Aviation's form
+
+A further file, `jazzhr-box-sets.html`, is [Executive Aviation's posting EfPCi50qNC](https://executiveaviation.applytojob.com/apply/EfPCi50qNC/Ground-Handler) on JazzHR, for a ground handler in Masset, Canada, recorded on 2026-12-31 at 06:26:46 IST. 1 of its required questions has a "PT" box and an "FT" box. The app read each box as an optional field of its own and left both empty. Another required question ends in "would you pass this background check?", and the app let the model answer it. SHA-256: `dbd9b82894db66abfde1b30c0f014873c61d5623b59ec1a74b160b4330013090`.
+
+Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page.
+
+## The date field of IPinfo's form
+
+A further file, `jazzhr-date-field.html`, is [IPinfo's posting rfX3FIWx5Y](https://ipinfo.applytojob.com/apply/rfX3FIWx5Y/Data-Engineer) on JazzHR, for a data engineer, recorded on 2026-12-31 at 07:20:00 IST. The page's own script drops each letter that a person types in the field "Earliest start date?". The app typed "30 January 2027", so the field held "302027". The field's own calendar writes a date as `2026-12-01`. SHA-256: `ed4d232e622e3c77f8017f45b28c08a186619bbccb490bad8b4ac680acd49300`.
+
+Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page. So a test on it sees what the app types, and it does not see a letter dropped.
+
+## The consent boxes of Clarisights' form
+
+A further file, `teamtailor-consent-boxes.html`, is [Clarisights' posting 8354887](https://clarisights.teamtailor.com/jobs/8354887-technical-account-manager/applications/new) on Teamtailor, for a technical account manager in Bengaluru, recorded on 2026-12-31 at 05:27:02 IST. 1 element of the page holds its 2 consent boxes and no other field. They are 2 questions, so a rule that joins any 2 boxes would be wrong. The form also writes "Required" beside the name of each required field, for screen readers alone. The app took that word into the label, and asked the candidate for "First name Required". SHA-256: `1445f9c81b7d7a3f6b138c8f129a84dbac16494b37583a982382bdcc33b02568`.
+
+Chrome first pressed "Decline all non-necessary cookies". The recording is the form after that.
+
+This recording leaves out these parts of the page:
+
+- everything outside the form, such as the job's title and the site's menu
+- the scripts, the comments, the frames, the images, the dialogs, and the `meta` and `link` tags
+- the 2 tokens that the site makes for 1 visit
+- the employer's host in the form's address, so that a test can send nothing to the employer
+- every style rule that matches nothing in what is left
+
+## The questions of real forms
+
+`captured.json` holds questions of real application forms, word for word, with the address of each posting. The tests in `crates/core/src/apply/rules/captured_test.rs` read it. Nothing was sent to any of these employers for this file.
+
+- **Read by the app.** A form with `"by": "form.js"` was open in the app's own headless Chrome on the day in `read`. The app's own reader, `crates/core/src/apply/form.js`, gave each field, and the app opened each list for its answers. The app keeps the first 600 characters around a field in `about`.
+- **Read by the lab.** A form with `"by": "lab"` comes from the lab's run on that posting. The lab kept the label, the kind of field, the list and whether the form requires it. The other parts of the field are empty here. It kept no answers of the lists of HPE, Motorola Solutions and OneTrust, so `options` is empty there. The form may be closed now.
+
+A form here has only the questions that a test names. The others were cut. `crates/core/tests/form_state/answers.rs` writes 3 of the questions to the store as the app does, in their own words.

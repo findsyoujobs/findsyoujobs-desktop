@@ -78,6 +78,9 @@ impl Deadline {
     /// From the open of a list, or the last letter typed in one, to its options.
     pub const LIST_OPENS: Self = Self(Duration::from_secs(5));
 
+    /// From the press on a cookie banner's button to the end of the banner.
+    pub const BANNER_GOES: Self = Self(Duration::from_secs(2));
+
     /// From a page's load to the moment its scripts have all they asked for. On 15 live forms it took
     /// 4.2 s at most.
     pub const FORM_QUIET: Self = Self(Duration::from_secs(20));
@@ -87,6 +90,9 @@ impl Deadline {
 
     /// From a page's load, or a press of its Next, to the fields that its script draws.
     pub const FORM_SHOWS: Self = Self(Duration::from_secs(20));
+
+    /// From a click that Casey makes to what the page shows of it.
+    pub const PAGE_CHANGES: Self = Self(Duration::from_secs(5));
 
     /// From the submit click to the words that say what became of it.
     pub const SUBMIT_ANSWER: Self = Self(Duration::from_mins(1));
@@ -102,6 +108,10 @@ impl Deadline {
 
     /// 1 answer of a mail server. A search through a full mailbox takes the longest.
     pub const MAIL_ANSWER: Self = Self(Duration::from_mins(1));
+
+    /// How long a sign-in at a mail provider waits for the candidate, who may have to find a password
+    /// or a phone first.
+    pub const MAIL_SIGN_IN: Self = Self(Duration::from_mins(10));
 
     /// From the moment an employer sends a code or a link by mail to its arrival.
     pub const MAIL_CODE: Self = Self(Duration::from_mins(3));

@@ -57,7 +57,7 @@ function Picture({ t, store, page: { id, is_taken } }: { t: Translate; store: Li
   return (
     <>
       <canvas ref={watch} {...(is_taken && hands)} className="size-full bg-white object-contain object-top" />
-      {is_taken && <span className="pointer-events-none absolute start-3 bottom-3 flex h-7 items-center rounded-full bg-ink px-[11px] text-[11.5px] font-bold text-bg">{t("live.hands")}</span>}
+      {is_taken && <span className="pointer-events-none absolute start-3 bottom-3 flex h-7 items-center rounded-full bg-ink px-[11px] text-11.5 font-bold text-bg">{t("live.hands")}</span>}
     </>
   );
 }
@@ -89,8 +89,8 @@ function Address({ url, says }: { url: string; says: string }) {
           <Icon name="lock" size={13} />
         </span>
       )}
-      <bdi dir="ltr" className="min-w-0 flex-1 truncate text-[12.5px] text-ink2">{url}</bdi>
-      <span className="shrink-0 text-[11.5px] font-semibold text-mute">{says}</span>
+      <bdi dir="ltr" className="min-w-0 flex-1 truncate text-12.5 text-ink2">{url}</bdi>
+      <span className="shrink-0 text-11.5 font-semibold text-mute">{says}</span>
     </div>
   );
 }
@@ -102,10 +102,10 @@ function Strip({ tone, icon, title, line, act }: Told) {
       <span className={`shrink-0 ${ink}`}>
         <Icon name={icon} size={17} />
       </span>
-      <p role="status" className="min-w-0 flex-1 text-[12.5px] leading-[1.45] text-ink2">
+      <p role="status" className="min-w-0 flex-1 text-12.5 leading-1.45 text-ink2">
         <b className={ink}>{title}</b> {line}
       </p>
-      {act && <button type="button" onClick={act.go} className="h-8 shrink-0 rounded-[9px] bg-panel px-[13px] text-[12.5px] font-bold whitespace-nowrap shadow-flat">{act.name}</button>}
+      {act && <button type="button" onClick={act.go} className="h-8 shrink-0 rounded-[9px] bg-panel px-[13px] text-12.5 font-bold whitespace-nowrap shadow-flat">{act.name}</button>}
     </div>
   );
 }
@@ -164,18 +164,18 @@ export function LiveView({ shell, store, applications, go }: Props) {
       <header className="flex min-h-16 shrink-0 items-center gap-2.5 border-b border-line px-4 py-3">
         {card && <Avatar company={card.company} size="live" />}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[18px] font-extrabold tracking-[-0.01em]">{isIdle ? t("live.title") : card && `${card.title}, ${card.company}`}</h1>
-          {isIdle && <p className="mt-px truncate text-[12px] text-ink3">{t("live.idle")}</p>}
+          <h1 className="truncate text-18 font-extrabold tracking-panel">{isIdle ? t("live.title") : card && `${card.title}, ${card.company}`}</h1>
+          {isIdle && <p className="mt-px truncate text-12 text-ink3">{t("live.idle")}</p>}
         </div>
         {!isOver && (
-          <span role="status" className={`inline-flex h-[30px] shrink-0 items-center gap-[7px] rounded-full px-3 text-[12.5px] font-bold ${tones[pill.tone].box} ${tones[pill.tone].ink}`}>
+          <span role="status" className={`inline-flex h-[30px] shrink-0 items-center gap-[7px] rounded-full px-3 text-12.5 font-bold ${tones[pill.tone].box} ${tones[pill.tone].ink}`}>
             <span className={`size-2 rounded-full ${tones[pill.tone].dot}`} />
             {pill.words}
           </span>
         )}
-        {hand && !isOver && <button type="button" title={hand.tip} onClick={hand.go} className={`h-[34px] shrink-0 rounded-[9px] px-[13px] text-[13px] ${isTaken ? "bg-acc font-bold text-white" : "bg-panel font-semibold shadow-flat"}`}>{hand.name}</button>}
+        {hand && !isOver && <button type="button" title={hand.tip} onClick={hand.go} className={`h-[34px] shrink-0 rounded-[9px] px-[13px] text-13 ${isTaken ? "bg-acc font-bold text-white" : "bg-panel font-semibold shadow-flat"}`}>{hand.name}</button>}
         {going && !isOver && step !== "sending" && (
-          <button type="button" title={t("live.stop_tip")} onClick={() => applications.sending.stop(going.operation_id)} className="h-[34px] shrink-0 rounded-[9px] bg-fill px-[13px] text-[13px] font-semibold">
+          <button type="button" title={t("live.stop_tip")} onClick={() => applications.sending.stop(going.operation_id)} className="h-[34px] shrink-0 rounded-[9px] bg-fill px-[13px] text-13 font-semibold">
             {t("live.stop")}
           </button>
         )}
@@ -187,9 +187,9 @@ export function LiveView({ shell, store, applications, go }: Props) {
           {!isShown && !isResting && <Skeleton />}
           {isResting && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
-              <Casey width={96} isCalm />
-              {isIdle && <p className="text-[15px] font-bold">{t("live.none")}</p>}
-              <button type="button" onClick={queue} className="h-9 rounded-[9px] bg-acc px-[15px] text-[13px] font-bold text-white">{t("live.queue")}</button>
+              <Casey width={96} pose="calm" />
+              {isIdle && <p className="text-15 font-bold">{t("live.none")}</p>}
+              <button type="button" onClick={queue} className="h-9 rounded-[9px] bg-acc px-[15px] text-13 font-bold text-white">{t("live.queue")}</button>
             </div>
           )}
           {failed && (

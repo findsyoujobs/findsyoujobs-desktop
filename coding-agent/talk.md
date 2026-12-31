@@ -6,30 +6,25 @@
 
 ## Where things stand
 
-**2026-12-27, `main` at `1c1cfcc`.** The launched app is this build. Real clicks opened every screen: [the click record][clicks]. The app holds 1,056 jobs and shows 872.
+Written 2026-12-31, 11:55 IST. The process is in [the manager's loop](agents/manager.md#the-loop).
 
-**Built and merged.** Onboarding, Discover with 4 boards, the place rule with its 4 states, "Left out" with its reason and "Bring it back", My resume, Applications as an empty list, Usage, and Settings with 6 sections. AI models has 1 box per company. Claude Code on a plan works under Anthropic, and every company has an API key row. Pull requests 40 to 45 landed these.
+**On `main`.** The shell, onboarding, discovery of the boards with a public feed, scoring, the tailored resume, the Applications board, the live view's first slice, the mailbox sign-in at Google, and the Greenhouse applying path. 1 real application sent from the installed app and confirmed by its receipt mail: NICE, on 2026-12-31 at 07:56 IST.
 
-**Built, not merged.**
+**The branch `build`.** An integrator is merging every finished branch into `build` in 9 groups: the Rust test fixes, live view slices 2 and 3, 5 Greenhouse branches, choice boxes, 3 location branches, boards 1 to 4, the mailbox branches, Casey 1 to 5, and the 4 answer branches. Group 1 is pushed. Pull requests 62, 63 and 64 close once `build` holds them.
 
-- Scoring of the jobs in sight: branch `feat/score-what-is-in-sight`. Its verifier is running.
-- Applications that go on after the user answers: branch `feat/apply-goes-on-after-answers-on-main`. Its verifier found 3 defects, and the fix is in work as `feat/apply-answers-per-form`.
-- Places a link names (SRI-102): branch `fix/sri-102-places`. Its verifier found 8 real London jobs left out, and the fix is in work.
-- The answer gate (SRI-83): branches `fix/sri-83-gate-a` to `-d`. It invents 0 legal facts in 251 forms and pauses 46% of 928 forms. It stays out until onboarding asks place, relocation and right to work 1 time.
+**Running.** 1 builder each on LinkedIn (spec 12), Casey (spec 13), the boards (the 5 Indian boards with Chrome's identity are next), Lever forms, and choice boxes. The CI owner has 6 tasks, the Rust build cache first.
 
-**Migrations.** `main` holds 1 to 28. Applications take 29 and 30. SRI-102 takes the next free number when it merges.
+**Not built.** Autopilot, Activity, Sends, Risk and Privacy, Build my profile, the cover letter, the scoring methods and flags, add a job by paste, Sources, the commute, the updater.
 
-**Not built.** [The gap report][gaps] ranks 28 gaps in 53 planned screens. The order after the 3 branches above: a scan on a schedule, the email code from the mailbox, the live page view, taking control of a stopped form, then autopilot.
+**Known defects.**
 
-**Waits for the maintainer.** None blocks the build.
+- The installed app has no mailbox connected, so a Greenhouse code is not read by the app yet.
+- JazzHR forms stop at a CAPTCHA.
+- `apply-wrong-fact-answers` failed Grok's round 2 on 3 cases.
+- 3 tests fail by chance on a loaded machine. The CI owner has them.
+- CI compiles all Rust from nothing, 17 to 23 minutes a run.
 
-- The first Connect press in AI models. It sends 1 real prompt on the maintainer's plan (SRI-74).
-- The first real form submit (SRI-73) and the first read of a real mailbox (SRI-72).
-- The registration of the app with Google and Microsoft, for mail sign-in.
-
-**Follow-ups filed.** SRI-98, SRI-99 and SRI-103.
-
-**Next task.** Merge scoring when its verifier passes. Verify the 2 fixes in work, then merge applications first and SRI-102 second.
+**The exact next task.** When `build` holds all 9 groups: install the app from it on the real data, connect the applications mailbox in the app by Google sign-in, and send 1 Greenhouse application where the app reads the mailed code itself. Then open the pull request from `build` to `main`.
 
 ## Open, I need your call
 
@@ -37,5 +32,3 @@ Every open question lives in [design section 21](docs/design/README.md#21-open-q
 
 <!-- link targets -->
 [design]: docs/design/README.md
-[clicks]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-27-visible-app-clicks/README.md
-[gaps]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-27-ux-gaps/gaps.md

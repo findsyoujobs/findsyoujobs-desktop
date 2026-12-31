@@ -42,6 +42,7 @@ const broke = { code: "store_failed", detail: "disk full" };
 const resumeKinds = "PDF, DOCX, ODT, Markdown, or TXT";
 const wantedLine = "Titles, places, pay and job types";
 const chromeRow = "Google Chrome | Found on this Mac · version 143 | Change";
+const mailboxRow = "6 | Job-search mailbox | Optional | Sign-in codes, receipts and replies";
 
 function chips(name: string): string[] {
   return within(screen.getByRole("list", { name }))
@@ -69,23 +70,23 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   await user.selectOptions(screen.getByRole("combobox", { name: "Sprache der App" }), "English");
   await heading("Language and country");
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "India");
-  await heading("Set up your job search. 1 of 5 ready.", 1);
-  expect(screen.getByText("Step 1 of 5")).toBeTruthy();
-  expect(card()).toEqual(["[Language and country]", "2 | AI model", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`, chromeRow]);
+  await heading("Set up your job search. 1 of 6 ready.", 1);
+  expect(screen.getByText("Step 1 of 6")).toBeTruthy();
+  expect(card()).toEqual(["[Language and country]", "2 | AI model", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow]);
   await press(user, "Continue");
 
   await heading("AI model");
   expect(core.settings()).toMatchObject({ language: "en", country: "IN" });
-  await heading("Set up your job search. 2 of 5 ready.", 1);
-  expect(card()).toEqual(["Language and country | English · India | Change", "[AI model]", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`, chromeRow]);
+  await heading("Set up your job search. 2 of 6 ready.", 1);
+  expect(card()).toEqual(["Language and country | English · India | Change", "[AI model]", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow]);
   await press(user, "Add a key, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
   await press(user, "Check key");
   await press(user, "Continue with OpenRouter");
 
   await heading("Your resume");
-  await heading("Set up your job search. 3 of 5 ready.", 1);
-  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "[Your resume]", `4 | What you want | ${wantedLine}`, chromeRow]);
+  await heading("Set up your job search. 3 of 6 ready.", 1);
+  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "[Your resume]", `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow]);
   expect(button("Continue").disabled).toBe(true);
   await pick(user, "Choose a file", resume.markdown, "asha.md");
   await screen.findByRole("article", { name: "asha.md" });
@@ -97,21 +98,22 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   await heading("What you want");
   expect(core.resume()).toMatchObject({ markdown: resume.markdown, source_format: "md", source_filename: "asha.md", version: 1 });
   expect(core.wanted.calls()).toBe(1);
-  await heading("Set up your job search. 4 of 5 ready.", 1);
-  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "Your resume | asha.md | Change", "[What you want]", chromeRow]);
+  await heading("Set up your job search. 4 of 6 ready.", 1);
+  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "Your resume | asha.md | Change", "[What you want]", chromeRow, mailboxRow]);
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Backend Engineer", "Site Reliability Engineer"]));
   expect(screen.getByText("open/small read your resume. The call cost $0.0042, as the provider reports it.")).toBeTruthy();
   expect(chips("Places")).toEqual(["India"]);
   expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value).toBe("INR");
   await press(user, "Continue");
 
+  await press(user, "Skip this step");
   await heading("Discover", 1);
   expect(core.wanted.step()).toBe("done");
   expect(screen.getByRole("navigation", { name: "Screens" })).toBeTruthy();
 
   await openPage();
   await heading("Discover", 1);
-  expect(asked(core, "onboarding.complete")).toEqual(["language", "model", "resume", "wanted", "chrome"].map((step) => ({ step })));
+  expect(asked(core, "onboarding.complete")).toEqual(["language", "model", "resume", "wanted", "chrome", "mailbox"].map((step) => ({ step })));
   expect(core.reported).toEqual([]);
 });
 
@@ -123,6 +125,7 @@ test("a user with a resume at hand reaches Discover from launch with 1 click on 
     await vi.waitFor(() => expect(screen.queryByRole<HTMLButtonElement>("button", { name: /^(Continue|Start without AI)$/ })?.disabled).toBe(false));
     await press(user, /^(Continue|Start without AI)$/);
   }
+  await press(user, "Skip this step");
   await heading("Discover", 1);
 });
 
@@ -131,6 +134,8 @@ test.each<[Step, string]>([
   ["model", "AI model"],
   ["resume", "Your resume"],
   ["wanted", "What you want"],
+  ["chrome", "Google Chrome"],
+  ["mailbox", "Job-search mailbox"],
 ])("a user who quit at the step %s comes back to it", async (step, title) => {
   await launch(fakeCore({ step }));
   expect(await heading(title)).toBeTruthy();
@@ -144,7 +149,7 @@ test("a step that opens takes the focus to its title, which does not scroll", as
   await press(user, "Start without AI");
   const title = await heading("Your resume");
   expect(document.activeElement).toBe(title);
-  expect(title.closest(".overflow-y-auto")).toBeNull();
+  expect(title.closest(".scroll-pane")).toBeNull();
 });
 
 test("Change on the first row at step 3 opens step 1, and Save there comes back to step 3", async () => {
@@ -154,8 +159,8 @@ test("Change on the first row at step 3 opens step 1, and Save there comes back 
   await heading("Your resume");
   await press(user, "Change, Language and country");
   await heading("Language and country");
-  await heading("Set up your job search. 3 of 5 ready.", 1);
-  expect(card()).toEqual(["[Language and country]", "AI model | OpenRouter | Change", "3 | Your resume | You are here", `4 | What you want | ${wantedLine}`, chromeRow]);
+  await heading("Set up your job search. 3 of 6 ready.", 1);
+  expect(card()).toEqual(["[Language and country]", "AI model | OpenRouter | Change", "3 | Your resume | You are here", `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow]);
   expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
   await press(user, "Save");
@@ -223,7 +228,7 @@ test.each(["Cancel", "Start without AI", "Change, Your resume"])("%s on the AI m
 test("an AI model the user went without is a skipped row, and Set up opens it again", async () => {
   const core = fakeCore({ settings: { country: "IN" }, step: "resume" });
   const user = await launch(core);
-  await heading("Set up your job search. 2 of 5 ready, 1 skipped.", 1);
+  await heading("Set up your job search. 2 of 6 ready, 1 skipped.", 1);
   expect(card()[1]).toBe("AI model | Skipped · jobs get no score | Set up");
   await press(user, "Set up, AI model");
   await heading("AI model");
@@ -232,7 +237,7 @@ test("an AI model the user went without is a skipped row, and Set up opens it ag
   await press(user, "Check key");
   await press(user, "Continue with OpenRouter");
   await heading("Your resume");
-  await heading("Set up your job search. 3 of 5 ready.", 1);
+  await heading("Set up your job search. 3 of 6 ready.", 1);
   expect(card()[1]).toBe("AI model | OpenRouter | Change");
 });
 
@@ -353,6 +358,7 @@ test("without a model there is no call: the user types a title, and the app says
   await user.type(screen.getByRole("combobox", { name: "Add a title" }), "Platform Engineer{Enter}");
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Platform Engineer"]));
   await press(user, "Continue");
+  await press(user, "Skip this step");
   await heading("Discover", 1);
   expect(core.wanted.prefs().titles).toEqual(["Platform Engineer"]);
 });
@@ -527,6 +533,8 @@ test("a file that takes the place of the first is the only one saved", async () 
   await screen.findByLabelText("Choose a file");
   await pick(user, "Choose a file", "# First", "first.md");
   await screen.findByRole("article", { name: "first.md" });
+  const { classList } = screen.getByText("Replace file");
+  expect(["bg-fill", "text-13", "font-semibold", "text-ink2"].filter((style) => !classList.contains(style)), "the type of the OnbResume board").toEqual([]);
   await pick(user, "Replace file", "# Second", "second.md");
   await screen.findByRole("article", { name: "second.md" });
   await press(user, "Continue");
@@ -690,6 +698,7 @@ test("a new file the user leaves for another row is saved, and a restart still h
   await press(user, "Save");
   await heading("What you want");
   await press(user, "Continue");
+  await press(user, "Skip this step");
   await heading("Discover", 1);
   expect(core.resume()).toMatchObject({ source_filename: "new.md", version: 2 });
 
@@ -866,8 +875,19 @@ test("when the kept resume does not open, the step offers no upload over it, and
 test("the button of the last step stays in sight below the titles and the filters", async () => {
   await launch(fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } }));
   await screen.findByText("Job types");
-  expect(foot("Continue").previousElementSibling?.className).toContain("overflow-y-auto");
+  expect(foot("Continue").previousElementSibling?.className).toContain("scroll-pane");
   expect(foot("Continue").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
+});
+
+test.each([
+  ["wanted", "What you want", false],
+  ["mailbox", "Job-search mailbox", true],
+] as const)("at the step %s, the page scrolls and stays at its end: %s, %s", async (step, title, scrolls) => {
+  await launch(fakeCore({ step, prefs: { titles: ["Cook"] } }));
+  await heading(title);
+  const page = screen.getByRole("main").className.split(" ");
+  expect([page.includes("scroll-pane"), page.includes("flex-col-reverse")]).toEqual([scrolls, scrolls]);
+  expect(screen.getByRole("main").firstElementChild?.classList.contains("min-h-0")).toBe(!scrolls);
 });
 
 test("a preference that did not save keeps the user on the step", async () => {
@@ -887,6 +907,7 @@ test("a preference that did not save keeps the user on the step", async () => {
   await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(core.wanted.prefs().workplaces).toEqual(["remote", "onsite"]);
   await press(user, "Continue");
+  await press(user, "Skip this step");
   await heading("Discover", 1);
 });
 
@@ -898,6 +919,7 @@ test("the last step opens Discover on the scan it started, and no empty screen c
   core.answers.set("operations.list", { operations: [scan], total: 1 });
   const answer = hold(core, "jobs.list");
   await press(user, "Continue");
+  await press(user, "Skip this step");
   await heading("Discover", 1);
   expect(screen.queryByText("No jobs yet")).toBeNull();
   expect(document.querySelectorAll("[data-skeleton]")).toHaveLength(1);
@@ -921,7 +943,7 @@ test("when the core can't say which step the user is at, the app says so and ask
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any step of onboarding in %s", async (language) => {
   const core = fakeCore({ settings: { language }, step: "language", resume, prefs: { suggested: { titles: ["Cook", "Baker"], is_old: true }, titles: ["Cook"] } });
   const user = await launch(core);
-  for (let at = 0; at < 4; at += 1) {
+  for (let at = 0; at < 5; at += 1) {
     await vi.waitFor(() => expect(document.querySelectorAll("li[aria-current=step] h2[tabindex]")).toHaveLength(1));
     await vi.waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeNull());
     expect(await violations()).toEqual([]);

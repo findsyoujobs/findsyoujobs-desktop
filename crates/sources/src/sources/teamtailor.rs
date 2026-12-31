@@ -15,6 +15,7 @@ pub(crate) const SOURCE: Source = Source {
     detail: None,
     unknown_board: None,
     after_company: None,
+    lists_newest: false,
 };
 
 #[derive(Deserialize)]
@@ -73,7 +74,7 @@ fn read(_address: &Address, reply: &Reply) -> Result<Page, SourceError> {
             .into_iter()
             .map(|job| posting(&company, job))
             .collect(),
-        total: None,
+        ..Page::default()
     })
 }
 

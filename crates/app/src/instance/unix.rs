@@ -1,5 +1,4 @@
 use std::ffi::OsString;
-use std::fmt;
 use std::fs::{self, File, TryLockError};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, ErrorKind, Read, Write};
@@ -8,28 +7,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use findsyoujobs_store::make_folder;
-
-/// Why a launch could not tell if it is the first: what it tried, on which path, and the error.
-#[derive(Debug)]
-pub struct ClaimError {
-    tried: &'static str,
-    path: PathBuf,
-    error: io::Error,
-}
-
-impl fmt::Display for ClaimError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} {}: {}", self.tried, self.path.display(), self.error)
-    }
-}
-
-impl std::error::Error for ClaimError {}
-
-fn failed(tried: &'static str, path: &Path) -> impl FnOnce(io::Error) -> ClaimError {
-    let path = path.to_path_buf();
-    move |error| ClaimError { tried, path, error }
-}
+use super::{ClaimError, failed, open, starting};
 
 /// Whether this launch is the first on its data folder.
 pub enum Launch {
@@ -68,14 +46,7 @@ impl FirstInstance {
 /// launch waits until the first listens. A held lock with a dead socket means the first is
 /// ending, so the launch waits for that end and takes its place.
 pub fn claim(data_folder: &Path) -> Result<Launch, ClaimError> {
-    make_folder(data_folder).map_err(failed(
-        "the app could not make its data folder",
-        data_folder,
-    ))?;
-    let starting_path = data_folder.join("starting.lock");
-    let _starting = open(&starting_path)
-        .and_then(|file| file.lock().map(|()| file))
-        .map_err(failed("the app could not lock", &starting_path))?;
+    let _starting = starting(data_folder)?;
 
     let running_path = data_folder.join("instance.lock");
     let not_locked = failed("the app could not lock", &running_path);
@@ -119,14 +90,6 @@ pub fn claim(data_folder: &Path) -> Result<Launch, ClaimError> {
         .and_then(|()| running.write_all(address.as_os_str().as_bytes()))
         .map_err(failed("the app could not write", &running_path))?;
     Ok(Launch::First(FirstInstance { running, launches }))
-}
-
-fn open(path: &Path) -> io::Result<File> {
-    File::options()
-        .read(true)
-        .append(true)
-        .create(true)
-        .open(path)
 }
 
 /// A socket's path holds at most 104 bytes on macOS, too few for some data folders.

@@ -16,7 +16,7 @@ function Reading({ shell: { t, settings }, wanted: { sent_to: email, pressed_at,
   return (
     <div role="status" className="flex shrink-0 items-center gap-2.5 rounded-[11px] bg-accSoft px-3.5 py-2.5 text-accText">
       <Icon name="mail" size={17} />
-      <p className="min-w-0 text-[13px] leading-[1.45] wrap-anywhere">
+      <p className="min-w-0 text-13 leading-1.45 wrap-anywhere">
         <strong>{t("code.reading")}</strong> {t("code.sent", { email, time: time.format(pressed_at), until: time.format(gives_up_at) })}
       </p>
     </div>
@@ -30,11 +30,11 @@ function Card({ shell: { t, settings }, store, company, go, wanted }: Props & { 
   const time = new Intl.DateTimeFormat(settings.language, { timeStyle: "short" });
   return (
     <section aria-labelledby="code-title" className="flex shrink-0 flex-col gap-2.5 rounded-[14px] border border-warnInk bg-warnSoft px-3.5 py-3">
-      <h2 id="code-title" className="flex items-center gap-2 text-[14px] font-extrabold text-warnInk">
+      <h2 id="code-title" className="flex items-center gap-2 text-14 font-extrabold text-warnInk">
         <Icon name="mail" size={17} />
         {t("code.title", { company })}
       </h2>
-      <div role="status" className="text-[13px] leading-[1.45]">
+      <div role="status" className="text-13 leading-1.45">
         {wanted.refused === null ? (
           <p>{t("code.line", { company, email: wanted.sent_to, time: time.format(wanted.pressed_at) })}</p>
         ) : (
@@ -59,15 +59,15 @@ function Card({ shell: { t, settings }, store, company, go, wanted }: Props & { 
           spellCheck={false}
           value={typed}
           onChange={({ target }) => setTyped(target.value)}
-          className="h-8 min-w-0 flex-1 bg-transparent text-[14px] outline-none"
+          className="h-8 min-w-0 flex-1 bg-transparent text-14 outline-none"
         />
         <button type="submit" aria-label={t("code.send")} disabled={code.length !== wanted.length} className="grid size-8 shrink-0 place-items-center rounded-full bg-acc text-white disabled:opacity-40">
           <Icon name="up" size={17} />
         </button>
       </form>
       <div className="flex flex-wrap items-center gap-3">
-        <p className="min-w-0 flex-[1_1_200px] text-[12px] leading-[1.45] text-ink2">{t("code.meanwhile", { company, time: time.format(wanted.gives_up_at) })}</p>
-        {wanted.mailbox === "off" && <button type="button" onClick={() => go("mailbox")} className="min-h-[30px] shrink-0 rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat">{t("code.connect")}</button>}
+        <p className="min-w-0 flex-[1_1_200px] text-12 leading-1.45 text-ink2">{t("code.meanwhile", { company, time: time.format(wanted.gives_up_at) })}</p>
+        {wanted.mailbox === "off" && <button type="button" onClick={() => go("mailbox")} className="min-h-[30px] shrink-0 rounded-[9px] bg-panel px-3 text-12.5 font-semibold shadow-flat">{t("code.connect")}</button>}
       </div>
       {failed?.act === "code" && <Failure t={t} title={t("sending.failed.code")} error={failed.error} again={t("failed.retry")} retry={failed.retry} />}
     </section>

@@ -397,7 +397,7 @@ async fn r2_45_a_clock_that_steps_back_a_second_after_a_scan_starts_no_second_on
 async fn r5_20_nothing_starts_by_itself_before_the_user_finished_onboarding() -> Outcome {
     for every in ["day", "app_open"] {
         let app = App::scans_every(one_job(), every).await?;
-        let back = |db: &_| onboarding::set_step(db, "chrome");
+        let back = |db: &_| onboarding::set_step(db, "mailbox");
         app.ctx.store.write(back).await?;
         let app = app.shown().await?;
         app.runs(3 * DAY).await?;
@@ -406,7 +406,7 @@ async fn r5_20_nothing_starts_by_itself_before_the_user_finished_onboarding() ->
 
         app.call("prefs.save", json!({ "titles": ["Engineer"] }))
             .await?;
-        app.call("onboarding.complete", json!({ "step": "chrome" }))
+        app.call("onboarding.complete", json!({ "step": "mailbox" }))
             .await?;
         app.quiet().await?;
         assert_eq!(app.starts().await?, [by("user", 3 * DAY)], "{every}");

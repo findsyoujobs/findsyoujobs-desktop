@@ -112,7 +112,7 @@ The question list from an API is a plan. Every failed first try in X36 sat in a 
 
 170 of 300 is more than half, so [X29][x29] overturns [AS7][as7]. An ATS board asks such a question on nearly all of its jobs or on none. So the cost falls on whole employers, not on random jobs.
 
-So a short list of facts decides whether autopilot finishes most forms (Hypothesis for [spec 11][spec11]). The app never guesses an employer-checked fact, one an employer can check, such as a degree or a work authorization ([`VALUES.md` item 6][values-items]). If a required fact is unknown, the form does not wait: it gets the nearest true answer the facts support, such as "Not known", and the question joins the "Questions to answer" list for later forms (rule 1 below, [section 2][s2], [spec 11 R11.5][R11.5]). [Section 18][s18] decides the list ([Q-FACTS][q-facts]).
+So a short list of facts decides whether autopilot finishes most forms (Hypothesis for [spec 11][spec11]). The app never guesses an employer-checked fact, one an employer can check, such as a degree or a work authorization ([`VALUES.md` item 6][values-items]). If a required fact is unknown, only that application waits, and Casey asks the candidate for it once (rule 1 below, [section 2][s2], [spec 11 R11.5][R11.5]). The answer fills every later form that asks for it. If the candidate told Casey to take the nearest guess, the field gets the nearest true answer the facts support, such as "Not known", and the form goes on ([spec 11 R11.43][R11.43]). [Section 18][s18] decides the list ([Q-FACTS][q-facts]).
 
 **Incremental collection (Decision, maintainer, 2026-11-09).** The store fills as forms ask, not up front. v0.1's onboarding stays lean: it reads the resume, and every new question then goes to the 1 list, once, for the whole workspace. A questionnaire per country at onboarding comes in v0.2. The other ways to collect facts were a full profile up front, a chat, and an imported profile. Each asks the candidate for facts that no form may ever need.
 
@@ -154,7 +154,7 @@ In [X29][x29], 12 of 300 Greenhouse jobs require an NDA signed by typed name. Th
 
 **Rules for the fill, set by the maintainer on 2026-11-24 (Decision, maintainer).** Each rule comes from a cause of unsent forms in [the submit methods doc, section 10][sm-10]:
 
-1. **No form stops on a missing fact.** A pay question gets the stored pay: last or current CTC is 20 LPA, expected CTC is 40 LPA, and RSUs are none. A question with no stored fact gets the nearest true answer the facts support. Freshworks stopped on "last CTC" and "last RSU" although the lab's facts file has held both pay figures since 2026-11-03. The file now names RSUs and says which label means which fact.
+1. **No form stops on a fact that the candidate has given.** A pay question gets the stored pay: last or current CTC is 20 LPA, expected CTC is 40 LPA, and RSUs are none. A required question with no stored fact waits for the candidate, as the maintainer decided on 2026-12-21 ([spec 11 R11.5][R11.5]). Freshworks stopped on "last CTC" and "last RSU" although the lab's facts file has held both pay figures since 2026-11-03. The file now names RSUs and says which label means which fact.
 2. **A question with no right answer gets the easiest option.** "How did you hear about us" is the example: the fill picks the first option that needs no detail and moves on. It cost Workday runs 5 or more rounds each.
 3. **A closed job is not a failure.** The queue replaces it with the same role at the same employer, or a similar role at a similar employer on the same ATS, and applies there.
 4. **Nothing of the app's own stands between a filled form and its Submit.** The lab runner's check that blocked every click on a button labelled like Submit or Apply blocked Greenhouse's "Apply" button, which only opens the form, on Rubrik and Deliveroo. The check goes. The test of a fill is the employer's receipt mail.
@@ -269,6 +269,7 @@ The other 6 views, the ways to name a target and to decide each step, and every 
 [ev15-x26ownpathsubmitsmdx29]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md#x29-required-questions-on-300-greenhouse-forms
 [values-items]: ../../VALUES.md#what-we-stand-for
 [R11.5]: ../../specs/11-applier.md#r11-5
+[R11.43]: ../../specs/11-applier.md#r11-43
 [q-facts]: README.md#18-decisions-made
 [q-pan-trust]: README.md#181-decisions-the-maintainer-made
 [q-answer-memory]: README.md#18-decisions-made

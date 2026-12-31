@@ -1,3 +1,4 @@
+use findsyoujobs_store::apply::Kind;
 use serde_json::{Value, json};
 
 use super::super::words::Want;
@@ -18,10 +19,18 @@ fn planned(fill: Option<Fill>, state: AnswerState) -> Planned {
         position: 0,
         section: String::new(),
         label: "Notice period".to_owned(),
+        asking: Asking {
+            words: "notice period".to_owned(),
+            label: "Notice period".to_owned(),
+            kind: Kind::Text,
+            options: Vec::new(),
+            nth: 0,
+        },
         required: true,
         source: Source::Applicant,
         fill,
         state,
+        is_not_offered: false,
     }
 }
 
@@ -171,6 +180,29 @@ fn r11_32_a_menu_holds_an_answer_only_when_it_shows_that_and_nothing_more() -> O
     ] {
         let menu = field("combobox", shown, &json!([]))?;
         assert_eq!(holds(&menu, &fill), is_held, "{shown:?} {fill:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r11_3_the_words_typed_in_a_list_are_no_answer_once_the_list_did_not_offer_them() -> Outcome {
+    let menu = field("combobox", "Brooklyn", &json!([]))?;
+    let town = || "Brooklyn".to_owned();
+    for (fill, state, is_shown) in [
+        (
+            Fill::Search(town(), Want::Named(town())),
+            AnswerState::Planned,
+            true,
+        ),
+        (
+            Fill::Search(town(), Want::Named(town())),
+            AnswerState::Failed,
+            false,
+        ),
+        (Fill::Pick(vec![town()]), AnswerState::Failed, true),
+    ] {
+        let planned = planned(Some(fill), state);
+        assert_eq!(planned.is_shown(&menu), is_shown, "{state:?}");
     }
     Ok(())
 }
