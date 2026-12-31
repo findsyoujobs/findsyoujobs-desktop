@@ -242,7 +242,8 @@ async fn a_scan_goes_on_at_the_page_of_results_that_failed_and_ends_at_the_last_
         if request.path.ends_with("&pageno=1") {
             return with_words(recorded(request, REED), ">211 ", ">005 ");
         }
-        if !failed.swap(true, atomic::Ordering::Relaxed) {
+        let is_second = request.path.ends_with("&pageno=2");
+        if is_second && !failed.swap(true, atomic::Ordering::Relaxed) {
             return reply(503, &[], b"later");
         }
         let second = recorded(request, &[("/jobs", "reed-2.html")]);
