@@ -1,6 +1,3 @@
-//! The words of an ask, and what a person's headline says of their work
-//! (`coding-agent/docs/design/linkedin.md`, section 6.6).
-
 use findsyoujobs_store::people::{Pitch, Role};
 
 /// The most characters that a note of an invite holds.
@@ -123,6 +120,11 @@ pub(super) fn more(about: About<'_>, draw: usize) -> String {
 const JOINS: [&str; 14] = [
     "and", "or", "of", "for", "with", "in", "on", "over", "at", "to", "from", "the", "a", "an",
 ];
+
+/// A text with every line break and row of spaces as 1 space. A site can send a message at a line break.
+pub(super) fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
 
 fn fits(note: &str) -> bool {
     note.encode_utf16().count() <= MOST_NOTE
