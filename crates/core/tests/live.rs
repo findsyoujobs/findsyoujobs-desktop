@@ -22,7 +22,7 @@ use findsyoujobs_core::people::Module;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
-use findsyoujobs_people::{Act, Ask, Found, FromModule, ModuleEnd, Request, ToModule, Who};
+use findsyoujobs_people::{Act, Ask, Fault, Found, FromModule, ModuleEnd, Request, ToModule, Who};
 use findsyoujobs_store::Store;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use model::{connect_to, streamed};
@@ -501,6 +501,65 @@ fn a_site_with_a_second_window() -> Module {
         sent: "/sent/",
         serve: Arc::new(|request, end| Box::pin(serve(request, end))),
     }
+}
+
+/// A site that shows a page the module does not know. Its text sits in an open shadow root.
+fn a_site_that_changed() -> Module {
+    const PAGE: &str = "() => {
+        const inside = document.body.appendChild(document.createElement('main')).attachShadow({ mode: 'open' });
+        inside.innerHTML = '<p>a new kind of page</p>';
+        return [];
+    }";
+
+    async fn serve(request: Request, mut end: ModuleEnd) {
+        let said = if let Ask::Budgets { .. } = request.ask {
+            FromModule::Result(Found::Budgets { budgets: vec![] })
+        } else {
+            let script = PAGE.to_owned();
+            let act = FromModule::Browser(Act::Read { script });
+            assert!(end.to_app.send(act).await.is_ok());
+            assert!(end.from_app.recv().await.is_some());
+            FromModule::Error(Fault::PageChanged {
+                wanted: "the candidate's own picture".to_owned(),
+            })
+        };
+        assert!(end.to_app.send(said).await.is_ok());
+    }
+
+    Module {
+        serve: Arc::new(|request, end| Box::pin(serve(request, end))),
+        ..a_site_with_a_second_window()
+    }
+}
+
+#[tokio::test]
+async fn a_page_the_app_does_not_know_stays_on_the_disk_for_whoever_fixes_the_reader() -> Outcome {
+    let app = App::on_a_site(Some(a_site_that_changed())).await?;
+    let mut events = app.ctx.events.subscribe();
+    app.call("people.connect", json!({})).await?;
+    let ended = async {
+        loop {
+            if let Event::OperationChanged {
+                error_code: Some(code),
+                ..
+            } = events.recv().await?
+            {
+                return Ok(code);
+            }
+        }
+    };
+    let code = soon(&app.seam, ended).await??;
+    assert_eq!(code, ErrorCode::SiteChanged);
+    let kept = app.folder.path().join("people-pages");
+    let page = std::fs::read_to_string(kept.join("people_sign_in.html"))?;
+    assert!(page.contains("the candidate's own picture"), "{page}");
+    assert!(page.contains("<p>a new kind of page</p>"), "{page}");
+    let picture = std::fs::read(kept.join("people_sign_in.png"))?;
+    assert!(picture.starts_with(b"\x89PNG"));
+    app.call("people.disconnect", json!({})).await?;
+    assert!(!kept.exists(), "a page of the site outlived the account");
+    app.call("people.disconnect", json!({})).await?;
+    app.close_chrome().await
 }
 
 fn is_theirs_at(url: &str) -> impl Fn(&[Value]) -> bool {
