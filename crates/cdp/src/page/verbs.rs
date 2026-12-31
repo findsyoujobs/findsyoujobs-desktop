@@ -14,6 +14,7 @@ use crate::commands::input::{
     DispatchDragEvent, DispatchKeyEvent, DispatchMouseEvent, DragAction, DragData, InsertText,
     MouseAction,
 };
+use crate::commands::network;
 use crate::commands::page::WindowOpen;
 use crate::error::CdpError;
 use crate::pace::pace;
@@ -349,6 +350,7 @@ impl Page {
         };
         let send = async {
             let _input = self.input().await?;
+            self.send_to(node, &network::Enable {}).await?;
             self.send_to(node, &set).await
         };
         let (receipt, sent) = self.receipt_of(node, send).await;

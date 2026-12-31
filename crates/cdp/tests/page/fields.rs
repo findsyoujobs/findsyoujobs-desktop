@@ -2,6 +2,7 @@ use findsyoujobs_cdp::page::PageError;
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, done, path, reads, refused, typed};
+use crate::waits::{Failure, MINUTE, within};
 
 const EVENTS: &str = "document.getElementById('events').textContent";
 
@@ -131,6 +132,49 @@ async fn a_file_goes_in_a_file_input_and_a_missing_one_goes_nowhere() -> Outcome
     assert_eq!(reads(&page, EVENTS).await?, json!("resume.pdf"));
     let two = refused(page.upload(&one, &[file.clone(), file])).await?;
     assert_eq!(two.code(), "wrong_field", "{two}");
+    Ok(())
+}
+
+/// Ashby's form sends a file in 3 requests, each after the answer to the one before. This page starts each
+/// next one in a task of its own, and works for 200 ms before it. Each request stays open until the page has
+/// answered 2 whole surveys, so a wait that ends between 2 requests ends before the last one.
+#[tokio::test]
+async fn a_page_has_sent_a_file_once_the_last_request_of_the_upload_has_ended() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    done(page.sent()).await?;
+    let sends = "const { port1, port2 } = new MessageChannel();
+    document.getElementById('one-file').addEventListener('change', async () => {
+        for (let step = 0; step < 3; step += 1) {
+            globalThis.request = new AbortController();
+            await fetch('/never', { signal: request.signal }).catch(String);
+            await new Promise((next) => { port1.onmessage = next; port2.postMessage(0); });
+            for (const end = performance.now() + 200; performance.now() < end;);
+        }
+    })";
+    reads(&page, sends).await?;
+    let file = rig.profile.folder.join("resume.pdf");
+    std::fs::write(&file, "a resume")?;
+    let one = done(page.find("#one-file")).await?;
+    done(page.upload(&one, &[file])).await?;
+    let ends = async {
+        for step in 1..=3 {
+            let mut held = rig.site.held.subscribe();
+            within(MINUTE, held.wait_for(|held| *held == step)).await??;
+            for _ in 0..2 {
+                done(page.survey::<()>("() => []")).await?;
+            }
+            reads(&page, "request.abort()").await?;
+        }
+        Outcome::Ok(())
+    };
+    let sent = async {
+        done(page.sent()).await?;
+        Ok::<_, Failure>(*rig.site.held.borrow())
+    };
+    let (sent, ended) = tokio::join!(sent, ends);
+    ended?;
+    assert_eq!(sent?, 3, "the wait ended before the last request");
     Ok(())
 }
 

@@ -14,6 +14,7 @@ use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
 use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
+use crate::dispatch::Ctx;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -135,7 +136,7 @@ pub(super) struct Filler {
     places: HashMap<FieldKey, u32>,
     /// What each field held when it came up. The form or the candidate may write in it later.
     first: HashMap<FieldKey, String>,
-    pictures: u32,
+    pub pictures: u32,
 }
 
 fn said(fill: &Fill) -> String {
@@ -682,11 +683,11 @@ impl Filler {
     async fn verify(&mut self) -> Result<(), Stop> {
         for tries in 1..=MOST_TRIES {
             let mut strays = Vec::new();
-            let spots = self.sheet.fields().await?;
             let lost = self.lost_files().await?;
             if !lost.is_empty() {
                 return Err(self.not_filled(&lost).await?);
             }
+            let spots = self.sheet.fields().await?;
             for spot in spots {
                 if is_missing(&spot.field) {
                     strays.push(spot);
@@ -733,13 +734,14 @@ impl Filler {
         Ok(())
     }
 
-    /// The fields whose file the page does not show. A form may take the field away once it has the
-    /// file, so this reads the whole page.
+    /// The fields whose file the page still sends when the time is up, or does not show. A form may take
+    /// the field away once it has the file, so this reads the whole page.
     async fn lost_files(&self) -> Result<Vec<FieldKey>, Stop> {
+        let is_sent = self.sheet.has_sent_files().await?;
         let mut lost = Vec::new();
         for (key, planned) in &self.plan {
             if let Some(Fill::File(path)) = &planned.fill
-                && !self.sheet.shows_file(&name_of(path)).await?
+                && !(is_sent && self.sheet.shows_file(&name_of(path)).await?)
             {
                 lost.push(key.clone());
             }
@@ -812,14 +814,25 @@ impl Filler {
 
     /// Keeps a picture of the page as it is.
     pub async fn picture(&mut self) -> Result<(), Stop> {
-        let picture = self.sheet.picture().await?;
         self.pictures += 1;
-        let stem = self.pictures.to_string();
-        documents::keep(self.folder.clone(), &stem, "png", picture).await?;
-        let (id, count) = (self.run_id.clone(), self.pictures);
-        let keep = move |db: &_| apply::pictured(db, &id, count);
-        Ok(self.run.core.store.write(keep).await?)
+        let (core, folder) = (&self.run.core, self.folder.clone());
+        Ok(keep_picture(core, &self.sheet, folder, &self.run_id, self.pictures).await?)
     }
+}
+
+/// Keeps the page as it is as picture `number` of a run.
+pub(super) async fn keep_picture(
+    core: &Ctx,
+    sheet: &Sheet,
+    folder: PathBuf,
+    run_id: &str,
+    number: u32,
+) -> Result<(), CoreError> {
+    let picture = sheet.picture().await?;
+    documents::keep(folder, &number.to_string(), "png", picture).await?;
+    let id = run_id.to_owned();
+    let keep = move |db: &_| apply::pictured(db, &id, number);
+    Ok(core.store.write(keep).await?)
 }
 
 #[cfg(test)]

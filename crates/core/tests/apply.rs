@@ -10,6 +10,8 @@ mod model;
 mod processes;
 
 use std::error::Error;
+use std::fs;
+use std::path::Path;
 use std::pin::pin;
 use std::process::Command;
 use std::sync::Arc;
@@ -35,6 +37,8 @@ type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 const NOW: i64 = 1_798_102_800_000;
 const POSTING: &str = "/inmobi/jobs/8410783";
+/// Where the server of a recording gives no answer.
+const NEVER: &str = "/never";
 const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
 const RESUME: &str = "\
 # Asha Verma
@@ -953,7 +957,14 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
     let employer = FakeLlm::start().await?;
-    employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
+    employer.otherwise(move |request| {
+        if request.path == NEVER {
+            let (reply, reached, _) = Reply::nothing().hold();
+            drop(tokio::spawn(reached));
+            return reply;
+        }
+        Reply::new(200, &PAGE).chunk(form)
+    });
     let posting = format!("{}{POSTING}", employer.url());
     let id = app.application(posting, place).await?;
     Ok((employer, id))
@@ -1149,8 +1160,9 @@ document.querySelector(".dropdown-results").addEventListener("mousedown", (press
 </script>"#
 );
 
-/// The same form, whose list draws its options again under the first press and takes the second.
-const SLOW_LEVER: &str = concat!(
+/// The same form with a fault that we put in, and that no site was seen to have: its list draws the options
+/// again under the first press and takes the second.
+const FAULTY_LEVER: &str = concat!(
     include_str!("../../../fixtures/apply/lever-open-list.html"),
     r#"<script>
 let isDrawn = false;
@@ -1179,6 +1191,73 @@ async fn in_india([city, region]: [&str; 2], form: &'static str) -> Outcome<(App
 /// Lever's form for a candidate who lives in the fourth place of its list.
 async fn in_puna() -> Outcome<(App, FakeLlm, Value)> {
     in_india(["Puna", "Himachal Pradesh"], LEVER).await
+}
+
+/// The same form with `script` on its page.
+async fn in_puna_with(script: &str) -> Outcome<(App, FakeLlm, Value)> {
+    let form = format!("{LEVER}<script>{script}</script>").leak();
+    in_india(["Puna", "Himachal Pradesh"], form).await
+}
+
+/// How the last run ended on Lever's form, and what its page asked the server for. The recording shows the
+/// resume that went in before it. This page starts without it, draws its name, and then sends it as Ashby's
+/// did in the lab on 2026-11-04: in 3 requests, each after the answer to the one before.
+async fn sending_in_3(last: &str) -> Outcome<([Value; 3], Vec<String>)> {
+    let script = format!(
+        r#"const drawn = document.querySelector(".resume .filename");
+drawn.textContent = "";
+document.getElementById("resume-upload-input").addEventListener("change", async ({{ target }}) => {{
+  drawn.textContent = target.files[0].name;
+  for (const step of ["/handle", "/storage", "{last}"]) await fetch(step, {{ method: "POST" }});
+}});
+document.getElementById("btn-submit").addEventListener("click", () => fetch("/pressed"));"#
+    );
+    let (app, employer, id) = in_puna_with(&script).await?;
+    let form = app.ended(&id).await?;
+    let ended = ["status", "code", "detail"].map(|part| form["runs"][0][part].clone());
+    let asked = employer.requests().into_iter();
+    let mut asked: Vec<_> = asked.map(|one| one.path).collect();
+    asked.retain(|path| ["/handle", "/storage", "/pressed", last].contains(&path.as_str()));
+    app.closed().await?;
+    Ok((ended, asked))
+}
+
+#[tokio::test]
+async fn r11_32_an_upload_that_ends_lets_the_app_press_submit() -> Outcome {
+    let ([status, ..], asked) = sending_in_3("/value").await?;
+    assert_eq!(status, "unconfirmed");
+    let order = ["/handle", "/storage", "/value", "/pressed"];
+    assert!(asked.ends_with(&order.map(str::to_owned)), "{asked:#?}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_32_an_upload_that_does_not_end_stops_the_press() -> Outcome {
+    let ([status, code, detail], asked) = sending_in_3(NEVER).await?;
+    assert_eq!(asked.last().map(String::as_str), Some(NEVER), "{status}");
+    assert_eq!([status, code], ["failed", "field_not_filled"]);
+    let field = detail.as_str().unwrap_or_default();
+    assert!(field.starts_with("Resume/CV"), "{field}");
+    Ok(())
+}
+
+/// After the press, Lever's page shows a line of its own that the recording hides.
+#[tokio::test]
+async fn r11_16_an_unconfirmed_run_keeps_what_the_page_showed_after_the_press() -> Outcome {
+    let script = r#"document.getElementById("btn-submit").addEventListener("click", () => {
+  document.querySelector(".resume-upload-working").style.display = "block";
+});"#;
+    let (app, _employer, id) = in_puna_with(script).await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let shows = "the page did not say whether it sent the form: Analyzing resume...";
+    assert_eq!(ended, ["unconfirmed", "submit_unconfirmed", shows]);
+    assert_eq!(run["screenshots"], 2);
+    let folder = Path::new(run["folder"].as_str().ok_or("the run has no folder")?);
+    let [before, after] = ["1.png", "2.png"].map(|name| fs::read(folder.join(name)));
+    assert_ne!(before?, after?);
+    app.closed().await
 }
 
 #[tokio::test]
@@ -1227,7 +1306,7 @@ async fn r11_9_the_word_that_the_app_typed_is_no_pick_of_its_list() -> Outcome {
 
 #[tokio::test]
 async fn r11_9_a_place_that_the_list_did_not_take_is_picked_again() -> Outcome {
-    let (app, _employer, id) = in_india(["Pune", "Maharashtra"], SLOW_LEVER).await?;
+    let (app, _employer, id) = in_india(["Pune", "Maharashtra"], FAULTY_LEVER).await?;
     let form = app.ended(&id).await?;
     let run = &form["runs"][0];
     let ended = [&run["status"], &run["code"]];

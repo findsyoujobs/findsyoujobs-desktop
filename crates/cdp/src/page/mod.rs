@@ -217,6 +217,19 @@ impl Page {
         .await
     }
 
+    /// Ends once the page has the answer to each request that its scripts sent since the app put the
+    /// first file in, and to each one that such an answer set off.
+    pub async fn sent(&self) -> Result<(), PageError> {
+        let is_done = |state: &PageState| (!state.is_sending()).then_some(());
+        loop {
+            self.until(is_done).await?;
+            self.survey::<()>("() => []").await?;
+            if is_done(&self.0.state.borrow()).is_some() {
+                return Ok(());
+            }
+        }
+    }
+
     async fn why_no_load(&self, url: String, reason: String) -> Result<PageError, PageError> {
         Ok(match reason.trim_start_matches("net::ERR_") {
             "HTTP_RESPONSE_CODE_FAILURE" => {

@@ -700,6 +700,17 @@ impl Sheet {
         self.holds_file(&name).await
     }
 
+    /// Whether the page has the answer to each request that its scripts sent since the app put a file in.
+    /// Ashby's page draws the file's name first, and then sends the file in 3 requests.
+    pub async fn has_sent_files(&self) -> Result<bool, BrowserError> {
+        let (clock, limit) = (&self.ctx.clock, Deadline::UPLOAD);
+        let wait = async |page: Page| match clock.within(limit, page.sent()).await {
+            Ok(sent) => sent.map(|()| true),
+            Err(_) => Ok(false),
+        };
+        self.tab.run(limit.plus(LONGEST_TYPING), wait).await
+    }
+
     pub async fn holds_file(&self, name: &str) -> Result<bool, BrowserError> {
         let shown = call(&format!("filed({})", json!(name)));
         let shown: Option<bool> = self.patiently(Deadline::UPLOAD, shown).await?;
