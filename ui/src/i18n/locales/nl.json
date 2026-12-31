@@ -470,6 +470,7 @@
         "unconfirmed": "Is hij verstuurd?",
         "not_sent": "Niet verstuurd",
         "stopped": "Gestopt",
+        "tested": "Test afgerond",
         "filling": "Solliciteren…"
       },
       "answer": "Vragen te beantwoorden: {{number}}",
@@ -1024,7 +1025,7 @@
     "field_not_filled": "Een veld van het formulier hield het antwoord niet vast.",
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
-    "stopped_before_submit": "Dit is een test, dus er is niets verstuurd.",
+    "stopped_before_submit": "Dit is een test, dus de app heeft de sollicitatie niet verstuurd.",
     "request_held_back": "Een veld heeft een verzoek nodig dat een test niet verstuurt.",
     "already_sent": "Deze sollicitatie is al verstuurd, of misschien wel.",
     "form_on_its_way": "De app is nu met dit formulier bezig. Stop de app eerst en maak het dan zelf af.",
@@ -1299,6 +1300,7 @@
       "cancelled": "Niet verstuurd. Je hebt het gestopt.",
       "interrupted": "Niet verstuurd. De app sloot voordat ze op verzenden drukte."
     },
+    "tested": "De test eindigde voordat de app op verzenden drukte.",
     "was_it_sent": "De app verstuurt dit formulier nooit zelf opnieuw. Zoek in je mail naar een bevestiging. Heeft de werkgever het ontvangen?",
     "it_was": "Ja, die heeft het",
     "it_was_not": "Nee, het kwam niet aan",

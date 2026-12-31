@@ -666,6 +666,7 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
 | "No resume" | "Write it" | The writing of the resume failed |
 | "Stopped", in grey, not counted | "Try again" | The candidate stopped it |
+| "Test run ended", in grey, not counted | "Review and send" | A test run ended before Submit ([R11.46][R11.46]) |
 
 These parts differ from the boards (Decisions taken by the agent):
 
@@ -1636,6 +1637,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
 [R11.36]: 11-applier.md#r11-36
+[R11.46]: 11-applier.md#r11-46
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1
 [s12-differs]: 12-linkedin-plugin.md#56-the-ui

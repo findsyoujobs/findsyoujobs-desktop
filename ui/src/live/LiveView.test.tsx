@@ -248,6 +248,12 @@ test("while another form is open, the view of an ended run does not say that non
   expect(screen.queryByText("Nothing is being filled right now.")).toBeNull();
 });
 
+test("the view of a test run that filled the form does not say that the app could not fill it", async () => {
+  const { core } = await launch(page);
+  await runEnds(core, { ...run, status: "failed", code: "stopped_before_submit" });
+  expect(await screen.findByText("The test run ended before Submit.")).toBeTruthy();
+});
+
 test("a window that changes its size asks for pictures of the new size, and a hidden one asks for none", async () => {
   const { core, window } = await launch(page);
   await waitFor(() => expect(core.live.shown()?.width).toBe(1352));

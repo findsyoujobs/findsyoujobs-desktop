@@ -470,6 +470,7 @@
         "unconfirmed": "Wurde sie gesendet?",
         "not_sent": "Nicht gesendet",
         "stopped": "Gestoppt",
+        "tested": "Testlauf beendet",
         "filling": "Bewirbt sich…"
       },
       "answer": "Offene Fragen: {{number}}",
@@ -1024,7 +1025,7 @@
     "field_not_filled": "Ein Feld des Formulars hat die Antwort nicht behalten.",
     "submit_refused": "Die Seite hat die Bewerbung nicht angenommen.",
     "submit_unconfirmed": "Die App hat auf Absenden gedrückt und weiß nicht, ob die Bewerbung angekommen ist.",
-    "stopped_before_submit": "Das ist ein Testlauf, darum wurde nichts gesendet.",
+    "stopped_before_submit": "Das ist ein Testlauf, darum hat die App die Bewerbung nicht gesendet.",
     "request_held_back": "Ein Feld braucht eine Anfrage, die ein Testlauf nicht sendet.",
     "already_sent": "Diese Bewerbung ist schon raus, oder vielleicht.",
     "form_on_its_way": "Die App arbeitet gerade an diesem Formular. Halte sie erst an, dann füll es selbst zu Ende aus.",
@@ -1299,6 +1300,7 @@
       "cancelled": "Nicht gesendet. Du hast es gestoppt.",
       "interrupted": "Nicht gesendet. Die App wurde vor dem Absenden geschlossen."
     },
+    "tested": "Der Testlauf endete vor dem Absenden.",
     "was_it_sent": "Die App sendet dieses Formular nie von selbst noch einmal. Such in deinen E-Mails nach einer Bestätigung. Hat der Arbeitgeber es bekommen?",
     "it_was": "Ja, er hat es",
     "it_was_not": "Nein, es kam nicht an",

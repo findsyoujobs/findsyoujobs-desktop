@@ -472,6 +472,7 @@
         "unconfirmed": "Foi enviada?",
         "not_sent": "Não enviada",
         "stopped": "Parada",
+        "tested": "Teste encerrado",
         "filling": "Candidatando…"
       },
       "answer": "Perguntas a responder: {{number}}",
@@ -1030,7 +1031,7 @@
     "field_not_filled": "Um campo do formulário não manteve a resposta.",
     "submit_refused": "A página não aceitou a candidatura.",
     "submit_unconfirmed": "O app apertou enviar e não sabe se a candidatura foi enviada.",
-    "stopped_before_submit": "Este é um teste, então nada foi enviado.",
+    "stopped_before_submit": "Este é um teste, então o app não enviou a candidatura.",
     "request_held_back": "Um campo precisa de uma solicitação que um teste não envia.",
     "already_sent": "Esta candidatura já foi enviada, ou pode ter sido.",
     "form_on_its_way": "O app está neste formulário agora. Pare-o primeiro e depois termine você mesmo.",
@@ -1305,6 +1306,7 @@
       "cancelled": "Não enviado. Você parou.",
       "interrupted": "Não enviado. O app fechou antes de apertar enviar."
     },
+    "tested": "O teste terminou antes de apertar enviar.",
     "was_it_sent": "O app nunca envia este formulário de novo sozinho. Procure uma confirmação no seu e-mail. A empresa recebeu?",
     "it_was": "Sim, recebeu",
     "it_was_not": "Não, não chegou",
