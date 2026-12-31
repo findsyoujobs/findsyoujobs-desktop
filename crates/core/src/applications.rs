@@ -4,10 +4,11 @@ use findsyoujobs_sources::words::words;
 use findsyoujobs_store::applications::{
     self, Application as Row, Event, EventKind, Logged, Origin, Stage,
 };
+use findsyoujobs_store::apply::{self, Run, Status};
 use findsyoujobs_store::jobs::ManualJob;
 use findsyoujobs_store::mail::Kind;
 use findsyoujobs_store::ops::{RequestedBy, State};
-use findsyoujobs_store::{Connection, StoreError};
+use findsyoujobs_store::{Connection, StoreError, holds};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -15,7 +16,9 @@ use serde::{Deserialize, Serialize};
 use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::llm::holds::Hold;
 use crate::mail::{self, MailSignal};
+use crate::settings::known as known_name;
 
 /// The output of `applications.list`: every application, the one that changed its stage last first.
 #[derive(Serialize)]
@@ -56,6 +59,12 @@ pub struct ApplicationCard {
     pub is_archived: bool,
     /// Where its tailored resume stands, or null when nobody asked for one.
     pub resume: Option<ResumeState>,
+    /// Where its form stands and what that needs, or null when the form needs nothing.
+    pub form: Option<FormState>,
+    /// What stops the model calls for its form now, or null when nothing does.
+    pub waits_for: Option<Hold>,
+    /// How many questions its form waits for.
+    pub open_questions: u32,
     /// What the newest mail says that is about this application and no other.
     pub news: Option<ApplicationNews>,
     /// Whether a mail came that the candidate did not see yet.
@@ -90,7 +99,7 @@ pub enum ResumeState {
 }
 
 impl ResumeState {
-    fn of(row: &Row) -> Option<Self> {
+    pub(crate) fn of(row: &Row) -> Option<Self> {
         match row.tailoring {
             Some(State::Queued | State::Running | State::Waiting) => Some(Self::Writing),
             _ if row.is_resume_old && !row.is_sent => Some(Self::OutOfDate),
@@ -98,6 +107,73 @@ impl ResumeState {
             Some(_) => Some(Self::NotWritten),
             None => None,
         }
+    }
+}
+
+/// Where the form of an application stands that is not sent yet. Each name but `filling` and
+/// `stopped` waits for the candidate.
+#[derive(Clone, Copy, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum FormState {
+    /// The app fills it, or is about to.
+    Filling,
+    /// It asked what only the candidate can answer.
+    Questions,
+    /// The candidate answered every question of it, and it is not sent yet.
+    Answered,
+    Captcha,
+    /// The page wants a code that it sent by mail.
+    EmailCode,
+    /// The page wants an account.
+    Account,
+    /// The page wants a file that the app does not have.
+    File,
+    /// The posting closed before the form went out.
+    Closed,
+    /// The app sent it and cannot tell whether it arrived.
+    Unconfirmed,
+    NotSent,
+    /// The candidate stopped it.
+    Stopped,
+}
+
+impl FormState {
+    fn of(row: &Row) -> Result<Option<Self>, CoreError> {
+        if !matches!(row.stage, Stage::Queued | Stage::SeekingReferral) {
+            return Ok(None);
+        }
+        if row.applying.is_some() {
+            return Ok(Some(Self::Filling));
+        }
+        if row.is_closed && !row.is_sent {
+            return Ok(Some(Self::Closed));
+        }
+        let Some(last) = &row.last_run else {
+            return Ok(None);
+        };
+        let code = last.code.as_deref();
+        let code = code.map(|code| known_name("code", code)).transpose()?;
+        Ok(match last.status {
+            Status::Filling | Status::Submitting => Some(Self::Filling),
+            Status::Unconfirmed => Some(Self::Unconfirmed),
+            _ if row.is_sent => None,
+            Status::Submitted | Status::AlreadyApplied => None,
+            Status::WaitingForUser if last.open_questions > 0 => Some(Self::Questions),
+            Status::WaitingForUser if last.has_asked => Some(Self::Answered),
+            Status::WaitingForUser => Some(Self::NotSent),
+            Status::Cancelled => Some(Self::Stopped),
+            Status::Blocked | Status::Failed | Status::NotSubmitted | Status::Interrupted => {
+                Some(match code {
+                    Some(ErrorCode::CaptchaShown) => Self::Captcha,
+                    Some(ErrorCode::EmailCodeNeeded) => Self::EmailCode,
+                    Some(ErrorCode::AccountNeeded) => Self::Account,
+                    Some(ErrorCode::FileNeeded) => Self::File,
+                    Some(ErrorCode::PostingClosed) => Self::Closed,
+                    _ => Self::NotSent,
+                })
+            }
+        })
     }
 }
 
@@ -130,6 +206,18 @@ pub struct ApplicationEvent {
     pub at: i64,
     /// The mail that made the app write it, or null.
     pub mail: Option<CausingMail>,
+    /// How the try ended, of a `form_tried`.
+    pub form: Option<TriedForm>,
+}
+
+/// How 1 try to send a form ended.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct TriedForm {
+    pub status: Status,
+    pub code: Option<ErrorCode>,
+    /// The page's own words for it.
+    pub evidence: String,
 }
 
 /// The mail behind a change.
@@ -194,10 +282,21 @@ pub struct ApplicationNotes {
     pub notes: String,
 }
 
-impl From<Row> for ApplicationCard {
-    fn from(row: Row) -> Self {
-        Self {
+/// What the form of an application waits for, when its filling waits.
+fn hold_of(db: &Connection, row: &Row) -> Result<Option<holds::Hold>, StoreError> {
+    let applying = row.applying.as_ref();
+    applying.map_or(Ok(None), |operation| holds::of(db, operation))
+}
+
+impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
+    type Error = CoreError;
+
+    fn try_from((row, hold): (Row, Option<holds::Hold>)) -> Result<Self, CoreError> {
+        Ok(Self {
             resume: ResumeState::of(&row),
+            form: FormState::of(&row)?,
+            waits_for: hold.map(Hold::of).transpose()?,
+            open_questions: row.last_run.as_ref().map_or(0, |last| last.open_questions),
             score: row.score,
             id: row.id,
             job_id: row.job_id,
@@ -215,52 +314,121 @@ impl From<Row> for ApplicationCard {
                 due_on: news.due_on,
             }),
             has_new_mail: row.has_new_mail,
+        })
+    }
+}
+
+/// The rows of an application, its history, its tries to send its form and its mails.
+pub(crate) struct Found {
+    row: Row,
+    hold: Option<holds::Hold>,
+    events: Vec<Event>,
+    runs: Vec<Run>,
+    mails: Vec<MailSignal>,
+}
+
+pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreError> {
+    let Some((row, events)) = applications::get(db, id)? else {
+        return Ok(None);
+    };
+    Ok(Some(Found {
+        hold: hold_of(db, &row)?,
+        row,
+        events,
+        runs: apply::of_application(db, id)?,
+        mails: mail::of(db, id)?,
+    }))
+}
+
+impl From<Event> for ApplicationEvent {
+    fn from(event: Event) -> Self {
+        Self {
+            kind: event.kind,
+            from_stage: event.from_stage,
+            to_stage: event.to_stage,
+            made_by: event.made_by,
+            at: event.created_at,
+            mail: event.mail.map(|mail| CausingMail {
+                sender: mail.sender,
+                sender_name: mail.sender_name,
+                subject: mail.subject,
+                received_at: mail.received_at,
+            }),
+            form: None,
         }
     }
 }
 
-/// The rows of an application, its history and its mails.
-pub(crate) type Found = (Row, Vec<Event>, Vec<MailSignal>);
-
-pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreError> {
-    let Some((row, history)) = applications::get(db, id)? else {
+fn tried(run: Run) -> Result<Option<ApplicationEvent>, CoreError> {
+    let Some(at) = run.ended_at else {
         return Ok(None);
     };
-    Ok(Some((row, history, mail::of(db, id)?)))
+    let code = run.code.as_deref();
+    Ok(Some(ApplicationEvent {
+        kind: EventKind::FormTried,
+        from_stage: None,
+        to_stage: None,
+        made_by: RequestedBy::App,
+        at,
+        mail: None,
+        form: Some(TriedForm {
+            status: run.status,
+            code: code.map(|code| known_name("code", code)).transpose()?,
+            evidence: run.evidence,
+        }),
+    }))
 }
 
-impl From<Found> for Application {
-    fn from((mut row, history, mails): Found) -> Self {
-        Self {
-            mails,
+/// The events and the tries together, the newest first. Each keeps its own order, whatever the clock
+/// did. A stage that a try changed stands above the try.
+fn history(events: Vec<Event>, runs: Vec<Run>) -> Result<Vec<ApplicationEvent>, CoreError> {
+    let tries: Vec<_> = runs
+        .into_iter()
+        .filter_map(|run| tried(run).transpose())
+        .collect::<Result<_, _>>()?;
+    let mut tries = tries.into_iter().peekable();
+    let mut history = Vec::new();
+    for event in events {
+        let is_change = event.kind == EventKind::StageChange;
+        let is_above = |one: &ApplicationEvent| {
+            one.at > event.created_at || (one.at == event.created_at && !is_change)
+        };
+        while let Some(one) = tries.next_if(is_above) {
+            history.push(one);
+        }
+        history.push(event.into());
+    }
+    history.extend(tries);
+    Ok(history)
+}
+
+impl TryFrom<Found> for Application {
+    type Error = CoreError;
+
+    fn try_from(found: Found) -> Result<Self, CoreError> {
+        let mut row = found.row;
+        Ok(Self {
+            mails: found.mails,
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
-            card: row.into(),
-            history: history
-                .into_iter()
-                .map(|event| ApplicationEvent {
-                    kind: event.kind,
-                    from_stage: event.from_stage,
-                    to_stage: event.to_stage,
-                    made_by: event.made_by,
-                    at: event.created_at,
-                    mail: event.mail.map(|mail| CausingMail {
-                        sender: mail.sender,
-                        sender_name: mail.sender_name,
-                        subject: mail.subject,
-                        received_at: mail.received_at,
-                    }),
-                })
-                .collect(),
-        }
+            card: (row, found.hold).try_into()?,
+            history: history(found.events, found.runs)?,
+        })
     }
 }
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> {
-    let rows = ctx.store.read(applications::list).await?;
+    let read = |db: &_| {
+        let rows = applications::list(db)?.into_iter();
+        rows.map(|row| Ok((hold_of(db, &row)?, row))).collect()
+    };
+    let rows: Vec<_> = ctx.store.read(read).await?;
     Ok(Applications {
-        applications: rows.into_iter().map(ApplicationCard::from).collect(),
+        applications: rows
+            .into_iter()
+            .map(|(hold, row)| ApplicationCard::try_from((row, hold)))
+            .collect::<Result<_, _>>()?,
     })
 }
 
@@ -279,23 +447,23 @@ pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, 
         .write(move |db| applications::log(db, &logged, now)?.map_or(Ok(None), |id| find(db, &id)));
     added
         .await?
-        .map(Application::from)
-        .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, title))
+        .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, title))?
+        .try_into()
 }
 
 pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Application, CoreError> {
-    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
     let moved = ctx.store.write(move |db| {
-        applications::change_stage(db, &id, input.stage, RequestedBy::User, now)?;
+        applications::change_stage(db, &id, input.stage, by, now)?;
         find(db, &id)
     });
     known(moved.await?, input.id)
 }
 
 pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, CoreError> {
-    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
     let written = ctx.store.write(move |db| {
-        applications::write_notes(db, &id, &input.notes, RequestedBy::User, now)?;
+        applications::write_notes(db, &id, &input.notes, by, now)?;
         find(db, &id)
     });
     known(written.await?, input.id)
@@ -333,8 +501,8 @@ pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
 
 pub(crate) fn known(found: Option<Found>, id: String) -> Result<Application, CoreError> {
     found
-        .map(Application::from)
-        .ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))
+        .ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))?
+        .try_into()
 }
 
 fn logged(input: LogApplication, now: i64) -> Result<Logged, CoreError> {

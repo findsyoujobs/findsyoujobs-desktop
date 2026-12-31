@@ -83,6 +83,7 @@ const NOT_A_PLACE: &[&str] = &[
     "within",
     "województwo",
     "work",
+    "world",
     "zone",
     "zones",
 ];

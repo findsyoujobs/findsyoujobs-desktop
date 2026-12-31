@@ -6,7 +6,8 @@
     "resume": "Mein Lebenslauf",
     "settings": "Einstellungen",
     "usage": "Verbrauch",
-    "spent": "{{spend}} in 7 Tagen"
+    "spent": "{{spend}} in 7 Tagen",
+    "working": "In Arbeit"
   },
   "onboarding": {
     "title": "Richte deine Jobsuche ein.",
@@ -17,12 +18,14 @@
     "continue_with": "Weiter mit {{name}}",
     "number": "Schritt {{number}} von {{all}}",
     "here": "Du bist hier",
+    "optional": "Optional",
     "step": {
       "language": "Sprache und Land",
       "model": "KI-Modell",
       "resume": "Dein Lebenslauf",
       "wanted": "Was du suchst",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Postfach für die Jobsuche"
     },
     "failed": "Dieser Schritt wurde nicht abgeschlossen",
     "needs_country": "Wähle dein Land, um weiterzumachen.",
@@ -64,6 +67,16 @@
       "without": "Vorerst ohne Chrome weiter",
       "failed": "Google Chrome ist nicht gestartet",
       "reinstall": "Öffne Chrome einmal selbst. Wenn es sich auch dann nicht öffnet, installiere es neu."
+    },
+    "mailbox": {
+      "before": "Anmeldecodes, Eingangsbestätigungen und Antworten",
+      "line": "Die App tippt Anmeldecodes für dich ein, bestätigt jede Bewerbung anhand der Eingangsbestätigung und verschiebt sie, wenn der Arbeitgeber antwortet. Wenn du diesen Schritt überspringst, bleibt jede Bewerbung „Nicht bestätigt“, bis du sie markierst.",
+      "best": "Am besten: eine neue Adresse nur für deine Jobsuche.",
+      "best_line": "Die App liest alle Mails im Postfach, also halte deine private Post heraus.",
+      "make": "Gmail-Adresse anlegen",
+      "resume": "In deinem Lebenslauf steht {{address}}. Melde dich bei diesem Postfach an, damit überall 1 Adresse gilt.",
+      "skip": "Schritt überspringen",
+      "skip_line": "Dann tippst du Anmeldecodes selbst ein und verschiebst jede Bewerbung von Hand."
     }
   },
   "discover": {
@@ -84,6 +97,7 @@
     "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
     "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
     "unread_title": "Nicht ganz gelesene Quellen",
+    "missing": "Jobbörsen, die die App noch nicht lesen kann ({{country}}): {{boards}}",
     "search_old": "Deine Jobsuche hat sich nach dieser Suche geändert. Die nächste Suche findet die Jobs, die dazu passen.",
     "no_title": "Keine Anzeige hat den Titel „{{title}}“.",
     "title_elsewhere": "Kein Job für „{{title}}“ passt zum Rest deiner Jobsuche. Anzeigen mit diesem Titel: {{number}}.",
@@ -411,6 +425,26 @@
       "remove": "Die Bewerbung wurde nicht entfernt",
       "archive": "Die Bewerbung wurde nicht archiviert",
       "restore": "Die Bewerbung kam nicht zurück"
+    },
+    "needs": {
+      "count": "Braucht dich: {{number}}",
+      "is": {
+        "questions": "Es fragt dich etwas",
+        "answered": "Alles beantwortet, noch nicht gesendet",
+        "captcha": "Gestoppt bei einem CAPTCHA",
+        "email_code": "Es will einen Code aus einer E-Mail",
+        "account": "Es will ein Konto",
+        "file": "Es will eine weitere Datei",
+        "closed": "Die Anzeige ist geschlossen",
+        "unconfirmed": "Wurde sie gesendet?",
+        "not_sent": "Nicht gesendet",
+        "stopped": "Gestoppt",
+        "filling": "Bewirbt sich…"
+      },
+      "answer": "Offene Fragen: {{number}}",
+      "send": "Jetzt senden",
+      "finish": "Selbst fertig machen",
+      "tell": "Der App sagen"
     }
   },
   "resume": {
@@ -801,24 +835,27 @@
     "gate_failed": "Die Antworten des KI-Modells bestanden die Prüfung gegen deinen Lebenslauf nicht, darum behielt die App keine davon.",
     "unknown_document": "Die App hat diesen Lebenslauf nicht mehr.",
     "document_superseded": "Eine neuere Version hat diese ersetzt.",
-    "browser_missing": "Google Chrome ist nicht auf diesem Computer. Die App braucht es für ein PDF.",
-    "browser_failed": "Google Chrome konnte das PDF nicht erstellen.",
-    "browser_timed_out": "Google Chrome brauchte zu lange für das PDF.",
+    "browser_missing": "Google Chrome ist nicht auf diesem Computer. Die App braucht es.",
+    "browser_failed": "Google Chrome wurde beendet oder konnte die Seite nicht öffnen oder drucken.",
+    "browser_timed_out": "Google Chrome hat zu lange gebraucht, um die Seite zu öffnen oder zu drucken.",
     "page_closed": "Die App ist mit dieser Seite fertig und hat sie geschlossen.",
     "file_not_written": "Die App konnte die Datei nicht in deinen Ordner Downloads schreiben.",
     "paused": "Der KI-Anbieter hat wiederholt versagt, daher pausiert die App ihre Aufrufe.",
     "unknown_question": "Die App hat diese Frage nicht mehr.",
     "needs_answer": "Das Formular fragt etwas, das nur du beantworten kannst.",
+    "answer_not_offered": "Die Liste des Formulars bietet diese Antwort nicht an. Gib eine andere.",
     "file_needed": "Das Formular verlangt eine Datei, die die App nicht hat.",
     "account_needed": "Das Formular verlangt ein Konto, und die App meldet sich dort noch nicht an.",
     "captcha_shown": "Die Seite zeigt ein Rätsel, das einen Menschen prüft. Die App löst es noch nicht.",
-    "email_code_needed": "Die Seite will einen Code aus deinen E-Mails. Die App liest ihn noch nicht.",
+    "email_code_needed": "Die Seite will einen Code aus deinen E-Mails und hat keinen bekommen.",
     "form_not_found": "Die App hat auf der Seite kein Bewerbungsformular gefunden.",
     "form_stuck": "Das Formular ging nicht zur nächsten Seite weiter.",
+    "banner_stays": "Ein Cookie-Banner blieb auf der Seite, obwohl die App seinen Knopf gedrückt hatte.",
     "field_not_filled": "Ein Feld des Formulars hat die Antwort nicht behalten.",
     "submit_refused": "Die Seite hat die Bewerbung nicht angenommen.",
     "submit_unconfirmed": "Die App hat auf Absenden gedrückt und weiß nicht, ob die Bewerbung angekommen ist.",
     "already_sent": "Diese Bewerbung ist schon raus, oder vielleicht.",
+    "form_on_its_way": "Die App arbeitet gerade an diesem Formular. Halte sie erst an, dann füll es selbst zu Ende aus.",
     "application_rejected": "Diese Bewerbung steht unter Abgelehnt, darum sendet die App sie nicht. Verschiebe sie zuerst nach Wartet.",
     "no_link": "Die App hat keinen Link zu dieser Anzeige.",
     "resume_not_written": "Diese Bewerbung hat noch keinen Lebenslauf. Schreib ihn zuerst.",
@@ -827,13 +864,23 @@
     "no_mailbox": "Kein Postfach ist bereit. Verbinde eines und wähle, was die App lesen darf.",
     "mail_refused": "Der Mailserver hat die Adresse oder das App-Passwort abgelehnt.",
     "mail_denied": "Du hast der App nicht erlaubt, deine Mails zu lesen. Deshalb ist kein Postfach verbunden.",
+    "mail_app_refused": "Der Mailanbieter hat diese Kopie der App abgelehnt, nicht dein Konto. Verbinde ein Postfach auf einem anderen Weg, oder versuche es nach einem Update der App noch einmal.",
     "mail_unregistered": "Diese Version der App kann sich bei diesem Anbieter noch nicht anmelden. Wähle einen anderen Weg, ein Postfach zu verbinden.",
-    "mail_unreachable": "Die App konnte den Mailserver nicht erreichen. Prüfe seinen Namen, den Port und dein Netzwerk.",
+    "mail_unreachable": "Die App konnte den Mailserver nicht erreichen. Prüfe dein Netzwerk und, falls du sie eingegeben hast, Name und Port des Servers.",
     "mail_unreadable": "Die App konnte nicht lesen, was der Mailserver geschickt hat.",
     "mail_timeout": "Es kam nicht rechtzeitig eine Mail mit einem Code oder Link.",
     "mail_unparseable": "Die Antwort des KI-Modells zu dieser Mail hatte nicht die Form, die die App lesen kann.",
     "mail_moved": "Diese Mail hat schon eine Bewerbung verschoben und bleibt deshalb bei ihr.",
-    "unknown_mail": "Die App hat diese Mail nicht mehr."
+    "unknown_mail": "Die App hat diese Mail nicht mehr.",
+    "unknown_chat": "Die App hat diesen Chat nicht mehr.",
+    "agent_unparseable": "Caseys Antwort hatte nicht die Form, die die App lesen kann.",
+    "too_many_calls": "Casey hat nach 8 Aktionen in 1 Runde angehalten. Sag Casey, dass es weitergehen soll.",
+    "only_the_user": "Das kannst nur du tun. Casey kann es nicht.",
+    "autopilot_off": "Absenden per Autopilot ist in den Einstellungen unter Bewerben aus, darum sendet Casey das nicht.",
+    "no_sending": "Caseys Chat steht auf Nichts senden, darum wurde nichts gesendet.",
+    "read_only": "Dieser Chat steht auf Nur lesen, darum ändert Casey nur Dokumente.",
+    "no_page": "Casey hat keine Seite offen.",
+    "element_expired": "Die Seite hat sich geändert, bevor Casey etwas tun konnte."
   },
   "tailored": {
     "title": "Angepasster Lebenslauf",
@@ -1036,7 +1083,8 @@
     "unopened": "Deine Angaben wurden nicht geöffnet",
     "unsaved": "Deine Angaben wurden nicht gespeichert",
     "refused": "Nicht gespeichert.",
-    "unanswered": "Deine Antwort wurde nicht gespeichert"
+    "unanswered": "Deine Antwort wurde nicht gespeichert",
+    "sends": "Wenn du eine Antwort speicherst, geht auch deine Bewerbung an {{companies}} ab."
   },
   "sending": {
     "title": "Das Formular des Arbeitgebers",
@@ -1049,7 +1097,9 @@
       "resume": "Die App bereitet deinen Lebenslauf vor.",
       "opening": "Die App öffnet das Formular.",
       "filling": "Die App füllt das Formular aus.",
-      "sending": "Die App hat auf Absenden gedrückt und liest, was die Seite sagt."
+      "captcha": "Ein Bild-CAPTCHA hält das Formular auf. Löse es in der Live-Ansicht, und die App macht den Rest.",
+      "sending": "Die App hat auf Absenden gedrückt und liest, was die Seite sagt.",
+      "code": "Das Formular wartet auf einen Code aus deinen E-Mails."
     },
     "status": {
       "filling": "Die App füllt das Formular aus.",
@@ -1083,7 +1133,8 @@
     "failed": {
       "start": "Die App hat mit dem Formular nicht begonnen",
       "stop": "Die App hat nicht angehalten",
-      "settle": "Deine Antwort wurde nicht gespeichert"
+      "settle": "Deine Antwort wurde nicht gespeichert",
+      "code": "Der Code kam nicht beim Formular an"
     },
     "review": {
       "title": "Diese Bewerbung senden?",
@@ -1094,12 +1145,56 @@
       "waits": "Der Lebenslauf ist noch nicht fertig. Die App wartet zuerst darauf.",
       "send": "An {{company}} senden"
     },
-    "calls": "Für manche Antworten kann die App dein KI-Modell fragen."
+    "calls": "Für manche Antworten kann die App dein KI-Modell fragen.",
+    "sent_myself": "Ich habe sie selbst gesendet",
+    "goes_on": "Nach der letzten füllt die App das Formular aus und sendet es von selbst.",
+    "yours": "Du füllst dieses Formular selbst aus, darum schickt keine Antwort es ab."
+  },
+  "code": {
+    "waiting": "Wartet auf einen Code",
+    "reading": "Wartet auf einen Code.",
+    "sent": "Um {{time}} an {{email}} gesendet. Die App gibt um {{until}} auf.",
+    "none": "Die App hat keinen Code aus deinem Postfach bekommen.",
+    "connect": "Dein Postfach verbinden",
+    "title": "Du bist dran: der Code von {{company}}",
+    "line": "{{company}} hat um {{time}} einen Code an {{email}} gesendet. Gib ihn unten ein, dann schließt die App das Formular ab.",
+    "refused": "Die Seite hat den letzten Code nicht angenommen:",
+    "type": "Gib den Code von {{company}} ein",
+    "send": "Code senden",
+    "meanwhile": "An {{company}} ging noch nichts. Die App hält die Seite bis {{time}} offen."
   },
   "live": {
     "open": "Live-Ansicht öffnen",
     "page": "Die Seite, an der die App arbeitet",
-    "failed": "Die Seite wurde nicht angezeigt"
+    "failed": "Die Seite wurde nicht angezeigt",
+    "watching": "Du siehst zu",
+    "opening": "Die Seite wird geöffnet",
+    "stop": "Diese Bewerbung anhalten",
+    "stop_tip": "Schließt das Formular, ohne es zu senden",
+    "frame": "Live, {{number}} Bild pro Sekunde",
+    "frames": "Live, {{number}} Bilder pro Sekunde",
+    "typing": "Der Autopilot tippt.",
+    "answer": "{{number}} Antwort ist drin, auf dieser Seite fehlen noch {{left}}.",
+    "answers": "{{number}} Antworten sind drin, auf dieser Seite fehlen noch {{left}}.",
+    "form": "Das Formular wird geöffnet.",
+    "queued": "Wartet auf den Autopiloten.",
+    "turn": "Der Autopilot füllt 1 Formular nach dem anderen aus.",
+    "take": "Übernehmen",
+    "take_tip": "Du tippst selbst auf der Seite. Der Autopilot wartet.",
+    "hand_back": "Zurückgeben",
+    "hand_back_tip": "Gibt die Seite an den Autopiloten zurück",
+    "taken": "Du hast die Kontrolle",
+    "taken_strip": "Du hast die Kontrolle.\nDer Autopilot hat nach dem aktuellen Feld angehalten und behält, was du tippst.",
+    "by_hand": "Du tippst",
+    "hands": "Deine Tasten und Klicks gehen an diese Seite",
+    "asked": "Casey fragt dich",
+    "captcha_strip": "Die App kam hier nicht weiter.\nLöse es hier und gib die Seite zurück. Es wurde nichts gesendet.",
+    "title": "Live-Bewerbung",
+    "idle": "Gerade wird nichts ausgefüllt.",
+    "none": "Kein Formular ist offen.",
+    "queue": "Warteschlange öffnen",
+    "nothing": "Nichts zu sehen.",
+    "application": "Die Bewerbung öffnen"
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",
@@ -1113,23 +1208,35 @@
       "leaves": "Was diesen Computer verlässt",
       "leaves_text": "Nur die Verbindung zu deinem Mailanbieter. Wenn du zusätzlich die KI unklare Mails einordnen lässt, gehen Absender, Betreff und die ersten 2.000 Zeichen einer solchen Mail an deinen KI-Anbieter.",
       "stops": "Wie du es beendest",
-      "stops_text": "Schalte es aus, und die App hört sofort auf zu lesen. Trennen löscht das Passwort und jede Mail, die die App behalten hat.",
+      "stops_text": "Schalte es aus, und die App hört sofort auf zu lesen. Abmelden löscht das Passwort oder die Anmeldung und jede Mail, die die App behalten hat.",
       "which": "Welches Postfach",
       "which_text": "Am besten ist eine neue Adresse nur für deine Jobsuche. Wenn du ein anderes Postfach verbindest, wähle 1 Ordner oder Label, das die App lesen darf."
     },
     "turn_on": "Die App darf meine Mails lesen",
     "form": {
-      "title": "Dein Postfach, mit einem App-Passwort",
+      "title": "Anderes Postfach, mit einem App-Passwort",
       "address": "E-Mail-Adresse",
       "host": "IMAP-Server",
       "port": "Port",
       "password": "App-Passwort",
-      "password_note": "Das ist nicht dein normales Passwort. Dein Mailanbieter erstellt es für dich.",
-      "how": "So erstellst du eines für Gmail",
+      "password_note": "Nicht dein normales Passwort.",
+      "how": "So erstellst du eines",
       "connect": "Verbinden und prüfen",
       "connecting": "Wird verbunden…",
       "unconnected": "Das Postfach ließ sich nicht verbinden"
     },
+    "sign_in": "Mit {{provider}} anmelden",
+    "other": "Anderes Postfach",
+    "instead": "Stattdessen Google oder Microsoft",
+    "at": "Diese Adresse ist bei {{provider}}. Melde dich dort an, dann brauchst du kein App-Passwort.",
+    "by_password": "Stattdessen ein App-Passwort nutzen",
+    "differs": "In deinem Lebenslauf steht {{address}}. Trage diese Adresse in den Lebenslauf ein oder melde dich bei jenem Postfach an.",
+    "differs_gmail": "In deinem Lebenslauf steht {{address}}. Trage diese Adresse in den Lebenslauf ein oder melde dich bei jenem Gmail-Postfach an.",
+    "waiting": "Warten auf Google",
+    "waiting_line": "Die Anmeldeseite von Google ist in deinem Browser offen. Wähle dort das Postfach deiner Jobsuche und erlaube das Lesen von Mails. Die App verschickt nie Mails.",
+    "connected": "Dein Postfach ist verbunden",
+    "goodbye": "Du kannst diesen Tab schließen und zu Finds you jobs zurückkehren.",
+    "signed_out": "Google hat die App abgemeldet. Melde dich wieder an, dann liest die App die verpassten Mails.",
     "yours": "Dein Postfach",
     "last_read": "Zuletzt gelesen: {{time}}.",
     "never_read": "Noch nicht gelesen.",
@@ -1141,8 +1248,8 @@
     },
     "check_now": "Jetzt prüfen",
     "reconnect": "Neu verbinden",
-    "disconnect": "Trennen",
-    "disconnect_line": "Löscht das Passwort und jede Mail, die die App behalten hat. Deine Bewerbungen bleiben, wo sie sind.",
+    "sign_out": "Abmelden",
+    "sign_out_line": "Löscht das Passwort oder die Anmeldung und jede Mail, die die App behalten hat. Deine Bewerbungen bleiben, wo sie sind.",
     "not_read": "Die App konnte dein Postfach nicht lesen",
     "reads": "Was sie liest",
     "reads_line": "Mit allen Mails findet die App jede Eingangsbestätigung, egal von welcher Adresse sie kommt.",

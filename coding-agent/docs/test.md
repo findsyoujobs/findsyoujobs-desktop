@@ -102,7 +102,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The spend limits, a month and a day | v0.1.0 | 3 | A bill the candidate never agreed to | None yet | [J3.15][t-j3], [J3.16][t-j3] | None |
 | Resume import and the profile | v0.1.0 | 4 | A profile with wrong facts, which every form then repeats | [P21][vp21] | [J4.1 to J4.6][t-j4], [J4.18 to J4.21][t-j4], [J4.27][t-j4] | None |
 | Onboarding, country defaults and preferences | v0.1.0 | 4 | Jobs in the wrong place, pay or currency | None | [J4.7 to J4.17][t-j4], [J4.22 to J4.26][t-j4], [J4.28][t-j4] | None |
-| Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
+| Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5], [J5.32][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
 | Duplicates, filters, ageing, the list query and sort | v0.1.0 | 5 | The same job applied to twice, or a good job hidden | [P2][vp2], [P4][vp4], [P5][vp5], [P6][vp6] | [J5.6 to J5.12][t-j5], [J5.18][t-j5], [J5.19][t-j5], [J5.24][t-j5], [J5.27 to J5.30][t-j5] | None |
 | Company facts and the commute | v0.1.0 | 5 | An invented rating or salary, or a wrong commute | None | [J5.26][t-j5], [J5.31][t-j5], [J9.32][t-j9] | Google Maps reads ([section 7.2][t7.2]) |
 | Scoring: keyword, Jev and LLM, and the trust flags | v0.1.0 | 6 | Good jobs ranked low, or a scam ranked high | None | [J6.1 to J6.20][t-j6] | The bench, [J6.13][t-j6] |
@@ -112,7 +112,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.36][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.68][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13] | None |
@@ -308,7 +308,7 @@ A test never reads the database, never calls the app's code and never parses its
 | Seam | What the rig does with it |
 |---|---|
 | Data folder | Points the app at an empty folder per test, with `FINDSYOUJOBS_DATA_DIR` |
-| Outside services | Names the base address of each recording server or fake in 1 file, `test-world.json`. A service the file leaves out is the real one. `FINDSYOUJOBS_MAIL_AUTHORITY` names the certificate of a fake mail server, and the user types its address in Settings |
+| Outside services | Names the base address of each recording server or fake in 1 file, `test-world.json`. A service the file leaves out is the real one. `FINDSYOUJOBS_MAIL_AUTHORITY` names the certificate of a fake mail server, and the user types its address in Settings. `FINDSYOUJOBS_GOOGLE` names the address of a stand-in for Google that uses the same certificate, and `FINDSYOUJOBS_LINKS` the address that hears each link in place of the user's browser |
 | Clock | Sets the app's time, moves it forward, and acts out a sleep and a wake, for schedules, ageing and retention ([spec 02 section 5.4][sp2-clock]) |
 | Accessible controls | Finds every control by role and name. A control with no name fails [I8][t-inv] |
 | Chrome path and profile | Points the app at a chosen Chrome, at a hanging fake one, or at none, and at a profile fixture ([section 6.3][t6.3]). `FINDSYOUJOBS_CHROME` names the program, and it is the only place the app then looks |
@@ -654,6 +654,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J5.29 | Import a resume whose latest job is marked "Currently working here" at Brightwave, then scan a fixture with a Brightwave job | Brightwave is in Companies to skip with the reason You work here. The Brightwave job does not show. Removing Brightwave from the list shows the job after the next scan | [R5.36][sp5-36] |
 | J5.30 | A candidate whose only place is Texas, and 3 remote fixture jobs: "Remote in TX, CA, NY", "Remote in CA only" and "Remote, US" | The first and third pass. The first job's Location row reads "Remote in TX, CA, NY. You want TX" | [R5.37][sp5-37] |
 | J5.31 | Set a home address with fake directions pages, then filter Discover by a 45-minute commute | The address field says it stays on this computer, encrypted in the system keychain. Each hybrid and on-site job in the home metro shows a car icon and a public transport icon, each with its time. A click on the car time opens the modal browser view on that route, and Esc closes it. A job over 45 minutes leaves the list. A remote job, a job in another city and a job with no office address stay. A second scan reads no page. A failed read shows in Activity and the job stays. Settings, Privacy names Google Maps | [R5.38][sp5-38] |
+| J5.32 | A candidate in India with the places Pune and Berlin, and a scan of fake boards. Then the places change to Pune alone | After the scan Discover says "Job boards the app can't read yet (India): LinkedIn", and names Indeed, LinkedIn and StepStone for Germany. No board with a row for that country is on a line. After the change the line for Germany is gone | [R5.39][sp5-39] |
 
 ### 11.6 Step 6: scoring
 
@@ -769,9 +770,9 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | <a id="j10"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
 | J10.1 | A full session with mail off | The mail fakes receive 0 connections | [R10.3][sp10-3] |
-| J10.2 | Turn mail on and stop at the consent screen | 0 connections until Agree | [R10.2][sp10-2] |
+| J10.2 | Open the Mailbox screen and step 6 of onboarding, and press nothing | 0 connections until a press connects a mailbox | [R10.2][sp10-2] |
 | J10.3 | A week of mail on the fake clock | The mailbox's messages, flags and folders are byte for byte the same after | [R10.1][sp10-1] |
-| J10.4 | Sign in by Google OAuth, Microsoft OAuth and IMAP with an app password | Each reads the fixture mail | [R10.4][sp10-4] |
+| J10.4 | Sign in by Google OAuth, Microsoft OAuth and IMAP with an app password | Each reads the fixture mail. The browser says how the sign-in ended, and a Google that refuses the app is quoted in its own words | [R10.4][sp10-4] |
 | J10.5 | New mail arrives. Then the IMAP folder's id resets | Only new mail is read. After the reset, the folder is read again once | [R10.5][sp10-5] |
 | J10.6 | 100 messages, 5 from ATS senders | Only 5 bodies fetched. No body in any file ([I6][t-inv]) | [R10.6][sp10-6] |
 | J10.7 | Mail matched by posting link, by sender domain, and by neither | Each ties to the right card or to none | [R10.7][sp10-7], [R10.9][sp10-9] |
@@ -780,7 +781,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J10.10 | A receipt arrives for a submit that ended unconfirmed | The submit shows as sent, with mail as its proof | [R10.11][sp10-11] |
 | J10.11 | A rejection, an invite, an assessment and an offer, in each language that has patterns | Each card moves to its stage | [R10.12][sp10-12], [R10.13][sp10-13] |
 | J10.12 | Mail with addresses and app passwords | The logs hold neither | [R10.14][sp10-14] |
-| J10.13 | The password dies | Polling stops, Settings shows Reconnect, and the fake sees at most 1 login per check | [R10.15][sp10-15] |
+| J10.13 | The password dies | Polling stops, Settings shows "Reconnect" or "Sign in with Google", and the fake sees at most 1 login per check | [R10.15][sp10-15] |
 | J10.14 | Move the clock 1 hour | 6 checks | [R10.16][sp10-16] |
 | J10.15 | 1 day on the maintainer's application mailbox | Its messages and flags are unchanged after | Live |
 | J10.16 | A rejection arrives from a sender no application knows. Attach it to the Lumen Health application | Before: an Unmatched mail row in Activity, no card moves. After: Lumen Health moves to Rejected, and the next mail from that sender matches it | [R10.17][sp10-17] |
@@ -839,6 +840,25 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.47 | Live: a family misses its floor | The rig runs `main` on 5 more fresh jobs in that family, and the status says whether the change or the site failed | [R11.25][sp11-25] |
 | J11.48 | Live: a change to the Naukri or Seek apply path | 3 real applies on that board settle on the board's applied state | [R11.45][sp11-45] |
 | J11.49 | InMobi's real Greenhouse form, recorded after it lost the resume, once with its error and once with no word of it | The run stops before Submit and names "Resume/CV". The server that plays the recording gets 1 request, for the page | [R11.32][sp11-32] |
+| J11.50 | NICE's real Greenhouse form, recorded with "Notice Period (days)" empty and its other answers in. The candidate's answer to the empty field is 0. In a second run they also empty "First Name" in the live view and hand the page back | The app types the 0 and presses Submit once. The second run stops before Submit, names "First Name", and asks the candidate for it | [R11.9][sp11-9], [R11.32][sp11-32], [R11.36][sp11-36] |
+| J11.51 | NICE's real Greenhouse form, "Current Employer Name". The model answers "Brightwater (Mar 2021 - Present)" and then "Brightwater" | The app refuses the first answer, tells the model that the name of an employer has no dates, and asks once more | [R11.4][sp11-4] |
+| J11.52 | Together AI's real Greenhouse form, with "Start date year" and "End date year" of a school. The candidate has 30 days of notice, and their resume has a degree from 2013 to 2017 | The 2 fields get 2013 and 2017, and the record names the resume as their source | [R11.4][sp11-4] |
+| J11.53 | DoorDash's real Greenhouse form, recorded with "Would you say you have a disability?" empty and open. The 3 menus beside it hold "I don't wish to answer", the answer that the app has for the empty one | The run stops before Submit and names the empty menu | [R11.32][sp11-32] |
+| J11.54 | DoorDash's real Greenhouse form, "Select all days you are available to work" and "Select all shifts you are available to work", with 1 box ticked in each | The app asks the candidate for both. With their answers in, the 3 or 4 empty boxes of each group do not stop the press | [R11.32][sp11-32] |
+| J11.55 | WPForms' own live form, recorded with 1 of its 2 required consents ticked. Both boxes have the name `wpforms[fields][40][]`. The required "Date" is empty and takes no typing | The record holds 2 questions, each with "Yes" by rule. The run stops before Submit and names "Date" | [R11.32][sp11-32] |
+| J11.56 | NICE's real Greenhouse form. It shows "No" to "Do you have any first degree/blood relatives working at NICE?", and the candidate's answer is "Yes" | The run stops before Submit, names the menu, and asks the candidate again | [R11.32][sp11-32], [R11.36][sp11-36] |
+| J11.57 | Labels of real forms that ask for pay in USD, EUR, GBP or INR, for the notice in weeks, or for a high school, some with 2 facts in 1 question. The candidate's pay on file is in INR, their notice is 30 days, and their resume names 1 college | No field gets an amount in a currency it does not ask for. The app asks once for each currency, and never because of a choice of yes or no. A field for weeks gets "4 weeks and 2 days", or goes to the candidate. The high school goes to the candidate. A question with several parts gets each part, or goes to the candidate | [R11.4][sp11-4] |
+| J11.58 | Labels of real forms for the 4 kinds of offer, as an optional box and as a menu with yes and no | The app asks once for each kind, in its own words, and the answer fills each later box and menu of that kind. No rule and no model answers one | [R11.44][sp11-44] |
+| J11.59 | Qube Cinema's real JazzHR form, recorded before a press on "Attach resume" | The app presses it, the page then shows the resume, and the record says that the field is filled | [R11.32][sp11-32] |
+| J11.60 | Together AI's real Greenhouse form, recorded right before "Location (City)" is filled. 1 posting names only India, where the candidate lives, and 1 names only the United States. 1 names the United States and then San Francisco, for a candidate in Austin. 1 names the San Francisco Bay Area and then New York | The field gets the candidate's own city for India, and San Francisco for the third posting. The run for the United States waits with 1 question, "Location (City) (United States)", and the run for the Bay Area with "Location (City) (California, United States)" | [R11.3][sp11-3], [R11.36][sp11-36] |
+| J11.61 | Backblaze's real Greenhouse form, recorded with the list "Location (City)" open and empty. The posting is in Brooklyn, NY | The run waits with `answer_not_offered` and 1 question, "Location (City) (Brooklyn, New York, United States)". The app takes no option | [R11.3][sp11-3] |
+| J11.62 | The same form, for a posting that says "Remote - US". The candidate answered "Autsin" for the United States | The run waits with `answer_not_offered`. The question is open again, and the form shows "Autsin" as the answer that it did not take | [R11.36][sp11-36] |
+| J11.63 | Alpaca's real Greenhouse form. The posting says "Remote - Europe, Americas", and the form asks whether the candidate may work in the country of the job. They may work at home | The run waits with that question for Alpaca. The home country does not answer it | [R11.1][sp11-1] |
+| J11.64 | Together AI's real Greenhouse form, for a posting that says only "Cambridge". The candidate's resume names Pune, and then no city. The model would answer every question with "Cambridge" | Both runs wait with the question "Location (City) (Cambridge)". The field gets neither Pune nor the model's word | [R11.3][sp11-3] |
+| J11.65 | Coupa's real Lever form. Its question about pronouns has a box "Custom" with no name, in no group | The app reads the page and begins to fill it | [R11.32][sp11-32] |
+| J11.66 | Extreme Networks' real Lever form, recorded with "Pune" typed in "Current location" and its list of 4 places open. The candidate lives in the fourth, Puna. A script takes the options out of the page when the mouse goes down, as Lever's own does | The field holds "Puna, Una, Himachal Pradesh, IND", and the run goes on to press Submit | [R11.9][sp11-9] |
+| J11.67 | The same recording, for a candidate with no city on file | The app asks for "Current location". None of the 4 places is in the question | [R11.33][sp11-33] |
+| J11.68 | Extreme Networks' real Lever form. A `label` holds "Race" and a `label` for each of its 8 choices | The record names the question "Race", with "Decline to self-identify" by rule | [R11.5][sp11-5] |
 
 ### 11.12 Step 12: LinkedIn
 
@@ -1464,6 +1484,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp4-32]: ../specs/04-onboarding.md#r4-32
 [sp4-33]: ../specs/04-onboarding.md#r4-33
 [sp5-38]: ../specs/05-discovery.md#r5-38
+[sp5-39]: ../specs/05-discovery.md#r5-39
 [sp7-24]: ../specs/07-tailoring.md#r7-24
 [sp7-25]: ../specs/07-tailoring.md#r7-25
 [sp8-22]: ../specs/08-tracker.md#r8-22

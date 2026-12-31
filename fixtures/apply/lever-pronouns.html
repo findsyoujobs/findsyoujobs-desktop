@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html>
+<head prefix="og: http://ogp.me/ns#">
+<title>Coupa Software, Inc. - AI Engineer - 11968</title>
+<style>
+.caps-label, .classic-table th, h4, h6, th, .btn, .submit, .btn-large, .submit-large, .btn-large-secondary, .dark-button, .toggle-label, .gated-feature::before, .gated-feature-inline::before, .gated-feature-inline-enterprise::before, .gated-feature-inline-professional::before, .gated-feature-inline-starter::before, .gated-feature-block::before, .gated-feature-block-pro::before, .cc-btn { font: 14px / 1.4em Meta-Caps, sans-serif; text-transform: lowercase; letter-spacing: 1px; }
+.label, body, input, select, textarea, .btn-no-style, .application-question input, .application-additional input, .application-question textarea, .application-additional textarea, .application-question select, .application-additional select, .eeo-light-text, h5.eeo-paragraph-heading, .list .filter-popup { font: 400 14px / 1.4em Meta, sans-serif; text-transform: none; letter-spacing: 0px; }
+h1, h2, h3, h5 { font: 600 16px / 1.4em Meta, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h5 { color: rgb(34, 35, 38); }
+.hidden { display: none !important; }
+.full-width { width: 100%; }
+* { box-sizing: border-box; }
+body { background: rgb(249, 249, 249); color: rgb(85, 86, 89); }
+body, dd, dl, dt, fieldset, form, h1, h2, h3, h4, h5, h6, li, menu, ol, p, td, th, ul, .toggle-label, .main-footer, .application .application-label, .eeo-survey .application-label, .application .application-field label, .eeo-survey .application-field label, .application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select, .application .application-question .application-answer-alternative, .eeo-survey .application-question .application-answer-alternative, .application .application-additional .application-answer-alternative, .eeo-survey .application-additional .application-answer-alternative { margin: 0px; padding: 0px; }
+ul { margin: 0px auto; }
+h2, h5 { font-size: 24px; }
+a, a:visited { color: rgb(87, 158, 238); text-decoration: none; }
+a:hover { color: rgb(85, 86, 89); cursor: pointer; }
+a:active { color: rgb(12, 146, 243); }
+p > a { text-decoration: underline; color: inherit; }
+b { font-weight: 600; -webkit-font-smoothing: antialiased; }
+input, select, textarea { color: rgb(85, 86, 89); margin: 0px; }
+input, select { height: 30px; }
+button { appearance: button; cursor: pointer; }
+input[type="radio"], input[type="checkbox"] { appearance: none; width: 17px; height: 17px; position: relative; border: 1px solid rgb(220, 220, 220); margin: 0px; background: rgb(255, 255, 255); cursor: pointer; }
+input[type="radio"].disabled, input[type="checkbox"].disabled, input[type="radio"]:disabled, input[type="checkbox"]:disabled { background: rgb(227, 228, 230); }
+input[type="radio"] { border-radius: 8.5px; }
+input[type="radio"]:active { background: rgb(220, 220, 220); }
+input[type="checkbox"] { border-radius: 3px; }
+input[type="checkbox"]:active { background: rgb(220, 220, 220); }
+input::placeholder, textarea::placeholder { color: rgb(150, 151, 153); }
+.loading-indicator { display: inline-block; border-radius: 30px; animation: 1.2s linear 0s infinite normal none running loading; width: 30px; height: 30px; border-width: 4px; border-style: solid; border-color: rgb(227, 228, 230) rgb(12, 146, 243) rgb(12, 146, 243) rgb(227, 228, 230); border-image: none; vertical-align: middle; }
+.loading-indicator.completed { border: 4px solid rgb(85, 86, 89); text-align: center; animation: auto ease 0s 1 normal none running none; }
+.momentum-body, .badge, .theme-inverse .button.button-link, .button.button-link, .font-base { font-family: Meta, sans-serif; letter-spacing: 0px; text-transform: none; }
+.momentum-body { color: rgb(34, 35, 38); font-size: 16px; font-weight: normal; line-height: 24px; margin: 0px; }
+.theme-inverse, .theme-inverse .text-base, .theme-inverse .text-small, .theme-inverse .text-caption { -webkit-font-smoothing: auto; }
+.theme-inverse { background-color: rgb(59, 61, 63); color: rgb(215, 215, 217); }
+.font-size-small { font-size: 14px; }
+.text-muted { color: rgb(85, 86, 89); }
+.rounded { border-radius: 3px; }
+.text-gray-200 { color: rgb(227, 228, 230); }
+.bg-gray-800 { background-color: rgb(59, 61, 63); }
+.cursor-pointer { cursor: pointer; }
+.flex { display: flex; }
+.flex-column { flex-direction: column; }
+.items-start { align-items: flex-start; }
+.items-center { align-items: center; }
+.mt1 { margin-top: 8px; }
+.ml2 { margin-left: 16px; }
+.py1 { padding-bottom: 8px; padding-top: 8px; }
+.px2 { padding-left: 16px; padding-right: 16px; }
+.pointer-events-none { pointer-events: none; }
+.height-full { height: 100%; }
+.width-full { width: 100%; }
+.text-decoration-none { text-decoration: none; }
+.bold { font-weight: bold; }
+.underline { text-decoration: underline; }
+.break-word { overflow-wrap: break-word; }
+html { position: relative; min-height: 100%; }
+body { background: rgb(249, 249, 249); color: rgb(81, 83, 87); padding-top: 70px; padding-bottom: 250px; }
+a, a:visited { color: rgb(115, 117, 120); }
+body, .application-question input, .application-additional input, .application-question textarea, .application-additional textarea, .application-question select, .application-additional select, .eeo-light-text, h5.eeo-paragraph-heading, .list .filter-popup { color: rgb(81, 83, 87); font: 400 16px / 1.8 Lato; }
+h1, h2, h3, h4, p, h5, .main-footer, .application .application-label, .eeo-survey .application-label, .application .application-field label, .eeo-survey .application-field label, .application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select, .application .application-question .application-answer-alternative, .eeo-survey .application-question .application-answer-alternative, .application .application-additional .application-answer-alternative, .eeo-survey .application-additional .application-answer-alternative { margin: 0px; padding: 0px; display: block; }
+h2, h5 { font: 400 36px / 1.4 Lato; color: rgb(81, 83, 87); text-transform: none; letter-spacing: 0px; }
+h4 { font: 700 16px / 1.4 Lato; text-transform: uppercase; letter-spacing: 1px; color: rgb(81, 83, 87); }
+h2, h3, h4 { margin: 17.5px 0px; }
+p, .main-footer, .application .application-label, .eeo-survey .application-label, .application .application-field label, .eeo-survey .application-field label, .application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select, .application .application-question .application-answer-alternative, .eeo-survey .application-question .application-answer-alternative, .application .application-additional .application-answer-alternative, .eeo-survey .application-additional .application-answer-alternative { margin: 17.5px 0px; }
+p > a, .postings-link { text-decoration: underline; color: rgb(115, 117, 120); }
+p > a:hover, .postings-link:hover { color: rgb(87, 158, 238); }
+p > a:active, .postings-link:active, p > a:focus, .postings-link:focus { color: rgb(60, 110, 166); }
+.page-full-width { width: 100%; }
+.page-centered, .g-recaptcha div, .h-captcha-spacing { display: block; margin: 0px auto; max-width: 1080px; }
+.content-wrapper { min-height: 100%; }
+.content { box-sizing: border-box; min-height: 100%; position: relative; width: 100%; }
+.column-wrapper { display: table; height: 100%; width: 100%; }
+.table-row { display: table-row; }
+.column { display: table-cell; position: relative; vertical-align: middle; }
+.section-wrapper { padding: 0px 30px; }
+.section { padding: 20px 0px; position: relative; }
+.narrow-section, .application .section, .eeo-survey .section, .list .section, .show .section { max-width: 760px; padding-left: 0px; padding-right: 0px; }
+.accent-section { background: rgb(255, 255, 255); }
+.accent-section.small-accent { padding: 0px 30px; }
+.accent-section .posting-categories { margin: 20px 0px; }
+.accent-section .posting-category { display: inline-block; font-size: 14px; margin-right: 10px; }
+.template-btn, .template-btn-submit, .template-btn-utility, .sort-category, .application .application-field .upload-file-overlay, .eeo-survey .application-field .upload-file-overlay, .list .filter-button-wrapper .filter-button { font: 14px / 1.33 Lato; text-transform: uppercase; letter-spacing: 2px; color: rgb(255, 255, 255); background: rgb(0, 161, 220); height: auto; position: relative; display: inline-block; margin: 0px; padding: 10px 15px; text-align: center; white-space: nowrap; vertical-align: middle; cursor: pointer; border: 1px solid rgb(220, 220, 220); border-radius: 3px; user-select: none; appearance: none; }
+.template-btn .filename, .template-btn-submit .filename, .template-btn-utility .filename, .sort-category .filename, .application .application-field .upload-file-overlay .filename, .eeo-survey .application-field .upload-file-overlay .filename, .list .filter-button-wrapper .filter-button .filename, .template-btn .default-label, .template-btn-submit .default-label, .template-btn-utility .default-label, .sort-category .default-label, .application .application-field .upload-file-overlay .default-label, .eeo-survey .application-field .upload-file-overlay .default-label, .list .filter-button-wrapper .filter-button .default-label { line-height: 1.33; display: block; overflow: hidden; }
+.template-btn:visited, .template-btn-submit:visited, .template-btn-utility:visited, .sort-category:visited, .application .application-field .upload-file-overlay:visited, .eeo-survey .application-field .upload-file-overlay:visited, .list .filter-button-wrapper .filter-button:visited, .template-btn:focus, .template-btn-submit:focus, .template-btn-utility:focus, .sort-category:focus, .application .application-field .upload-file-overlay:focus, .eeo-survey .application-field .upload-file-overlay:focus, .list .filter-button-wrapper .filter-button:focus { color: rgb(255, 255, 255); }
+.template-btn:hover, .template-btn-submit:hover, .template-btn-utility:hover, .sort-category:hover, .application .application-field .upload-file-overlay:hover, .eeo-survey .application-field .upload-file-overlay:hover, .list .filter-button-wrapper .filter-button:hover { color: rgb(255, 255, 255); }
+.template-btn:active, .template-btn-submit:active, .template-btn-utility:active, .sort-category:active, .application .application-field .upload-file-overlay:active, .eeo-survey .application-field .upload-file-overlay:active, .list .filter-button-wrapper .filter-button:active, .template-btn:focus, .template-btn-submit:focus, .template-btn-utility:focus, .sort-category:focus, .application .application-field .upload-file-overlay:focus, .eeo-survey .application-field .upload-file-overlay:focus, .list .filter-button-wrapper .filter-button:focus { background: rgb(0, 112, 154); }
+.template-btn-submit { color: rgb(255, 255, 255); background: rgb(0, 161, 220); border-color: rgb(0, 152, 209); }
+.template-btn-submit:hover { background: rgb(0, 144, 198); }
+.template-btn-submit:active, .template-btn-submit:focus { background: rgb(0, 112, 154); }
+.template-btn-utility, .sort-category, .application .application-field .upload-file-overlay, .eeo-survey .application-field .upload-file-overlay, .list .filter-button-wrapper .filter-button { background: rgb(235, 236, 240); color: rgb(150, 150, 162); border: 1px solid rgb(223, 224, 228); }
+.template-btn-utility:hover, .sort-category:hover, .application .application-field .upload-file-overlay:hover, .eeo-survey .application-field .upload-file-overlay:hover, .list .filter-button-wrapper .filter-button:hover { background: rgb(223, 224, 228); color: rgb(90, 90, 97); }
+.template-btn-utility:active, .sort-category:active, .application .application-field .upload-file-overlay:active, .eeo-survey .application-field .upload-file-overlay:active, .list .filter-button-wrapper .filter-button:active, .template-btn-utility:focus, .sort-category:focus, .application .application-field .upload-file-overlay:focus, .eeo-survey .application-field .upload-file-overlay:focus, .list .filter-button-wrapper .filter-button:focus { background: rgb(211, 212, 216); color: rgb(90, 90, 97); }
+.main-header { background: rgb(255, 255, 255); color: rgb(81, 83, 87); }
+.main-header.section-wrapper, .main-header .section { padding-top: 0px; padding-bottom: 0px; }
+.main-header .main-header-logo { margin: 17.5px 0px; display: inline-block; }
+.main-header .main-header-content { display: block; height: 100%; margin: 0px auto; color: rgb(81, 83, 87); }
+.main-header { top: 0px; height: 70px; }
+@media screen {
+.main-header { position: fixed; z-index: 100; top: 0px; overflow: hidden; }
+}
+.main-footer { margin: 0px; color: rgb(127, 131, 138); background: rgb(237, 238, 241); }
+.main-footer .image-link { display: inline-block; color: rgb(127, 131, 138); margin: 40px 0px; }
+.main-footer .image-link span, .main-footer .image-link img { display: inline-block; position: relative; height: 24px; }
+.main-footer .image-link span { margin-right: 10px; }
+.main-footer .image-link:hover, .main-footer .image-link:visited { color: rgb(127, 131, 138); }
+.main-footer p { color: rgb(127, 131, 138); }
+.main-footer a { color: rgb(87, 158, 238); border-bottom: 1px solid rgb(120, 177, 241); text-decoration: none; }
+.main-footer a:hover { color: rgb(78, 142, 214); }
+.main-footer a.image-link { border-bottom-width: medium; border-bottom-style: none; border-bottom-color: currentcolor; }
+.main-footer { position: absolute; bottom: 0px; width: 100%; height: 250px; box-sizing: border-box; }
+.main-footer-text { background: rgb(237, 238, 241); text-align: center; padding: 40px 30px; }
+.main-footer-text p { display: block; max-width: 500px; margin: 0px auto; }
+.posting-header h2 { margin-top: 0px; }
+.large-category-label, .medium-category-label, .small-category-label, .button-utility-label { color: rgb(128, 128, 128); font: 700 24px / 1.4 Lato; letter-spacing: 1px; text-transform: uppercase; }
+.medium-category-label, .button-utility-label { font-size: 14px; }
+.medium-category-label.capitalize-labels { text-transform: capitalize; }
+.application-question input, .application-additional input, .application-question textarea, .application-additional textarea { border-color: rgb(226, 226, 226); }
+.application-question input:active, .application-additional input:active, .application-question textarea:active, .application-additional textarea:active, .application-question input:focus, .application-additional input:focus, .application-question textarea:focus, .application-additional textarea:focus { border-color: rgb(127, 131, 138); }
+.application-question select, .application-additional select { background: rgb(226, 226, 226); border-color: transparent; }
+.application-question select:hover, .application-additional select:hover { background: rgb(192, 192, 192); }
+.application-question.custom-question, .application-additional.custom-question { display: grid; }
+.application-question.custom-question .application-label.multiple-choice, .application-additional.custom-question .application-label.multiple-choice, .application-question.custom-question .application-label.multiple-select, .application-additional.custom-question .application-label.multiple-select, .application-question.custom-question .application-label.textarea, .application-additional.custom-question .application-label.textarea, .application-question.custom-question .application-label.dropdown, .application-additional.custom-question .application-label.dropdown { margin-bottom: 0px; }
+.application-question.custom-question .application-field, .application-additional.custom-question .application-field { display: inline-block; }
+.application-question.custom-question .application-field input[type="text"], .application-additional.custom-question .application-field input[type="text"], .application-question.custom-question .application-field input[type="email"], .application-additional.custom-question .application-field input[type="email"], .application-question.custom-question .application-field input[type="tel"], .application-additional.custom-question .application-field input[type="tel"] { margin-top: 0px; }
+.application-question.custom-question .application-field input[type="radio"], .application-additional.custom-question .application-field input[type="radio"], .application-question.custom-question .application-field input[type="checkbox"], .application-additional.custom-question .application-field input[type="checkbox"] { left: 0px; }
+.application-question.custom-question .application-field ul label, .application-additional.custom-question .application-field ul label { padding-left: 30px; }
+.application .application-question, .eeo-survey .application-question { list-style-type: none; padding: 0px; }
+.application .application-label, .eeo-survey .application-label { font-size: 16px; line-height: 1.4; vertical-align: middle; width: 100%; }
+.application .application-label.multiple-choice, .eeo-survey .application-label.multiple-choice, .application .application-label.multiple-select, .eeo-survey .application-label.multiple-select, .application .application-label.textarea, .eeo-survey .application-label.textarea { vertical-align: top; }
+.application .application-label.text, .eeo-survey .application-label.text { vertical-align: bottom; }
+.application .application-field, .eeo-survey .application-field { position: relative; box-sizing: border-box; }
+.application .application-field input[type="text"], .eeo-survey .application-field input[type="text"], .application .application-field select, .eeo-survey .application-field select, .application .application-field input[type="email"], .eeo-survey .application-field input[type="email"], .application .application-field input[type="tel"], .eeo-survey .application-field input[type="tel"] { display: inline-block; width: 100%; }
+.application .application-field input[type="radio"], .eeo-survey .application-field input[type="radio"], .application .application-field input[type="checkbox"], .eeo-survey .application-field input[type="checkbox"] { cursor: pointer; outline: none; }
+.application .application-field ul, .eeo-survey .application-field ul { list-style-type: none; }
+.application .application-field label, .eeo-survey .application-field label { padding-left: 40px; position: relative; cursor: pointer; }
+.application .application-field label .application-answer-alternative, .eeo-survey .application-field label .application-answer-alternative { color: rgb(131, 134, 140); }
+.application .application-field input[type="radio"], .eeo-survey .application-field input[type="radio"] { appearance: none; width: 20px; height: 20px; border-radius: 10px; position: relative; border: 1px solid rgb(226, 226, 226); }
+.application .application-field input[type="radio"]:active, .eeo-survey .application-field input[type="radio"]:active { background: rgb(235, 236, 240); }
+.application .application-field input[type="checkbox"], .eeo-survey .application-field input[type="checkbox"] { width: 20px; height: 20px; border: 1px solid rgb(226, 226, 226); appearance: none; }
+.application .application-field input[type="checkbox"]:active, .eeo-survey .application-field input[type="checkbox"]:active { background: rgb(235, 236, 240); }
+.application .application-field input[type="radio"], .eeo-survey .application-field input[type="radio"], .application .application-field input[type="checkbox"], .eeo-survey .application-field input[type="checkbox"] { position: absolute; left: 10px; top: 2px; }
+.application .application-field .application-dropdown, .eeo-survey .application-field .application-dropdown { position: relative; }
+.application .application-field .application-dropdown select, .eeo-survey .application-field .application-dropdown select { text-indent: 0.01px; text-overflow: ""; padding-right: 40px; }
+.application .application-field .application-dropdown::after, .eeo-survey .application-field .application-dropdown::after { position: absolute; content: ""; right: 15px; top: 26px; height: 15px; width: 15px; border-bottom: 1px solid rgb(114, 118, 125); border-left: 1px solid rgb(114, 118, 125); border-top-color: rgb(114, 118, 125); border-right-color: rgb(114, 118, 125); transform: rotate(-45deg); pointer-events: none; }
+.application .application-field input[type="file"], .eeo-survey .application-field input[type="file"] { position: absolute; opacity: 0; top: 0px; left: 0px; }
+.application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select, .application .application-question .application-answer-alternative, .eeo-survey .application-question .application-answer-alternative, .application .application-additional .application-answer-alternative, .eeo-survey .application-additional .application-answer-alternative { font-size: 16px; line-height: 1.4; }
+.application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select { border-radius: 3px; border-width: 1px; border-style: solid; height: 40px; padding: 4px 4px 4px 15px; }
+.application .application-question input[type="text"]:active, .eeo-survey .application-question input[type="text"]:active, .application .application-additional input[type="text"]:active, .eeo-survey .application-additional input[type="text"]:active, .application .application-question input[type="email"]:active, .eeo-survey .application-question input[type="email"]:active, .application .application-additional input[type="email"]:active, .eeo-survey .application-additional input[type="email"]:active, .application .application-question input[type="tel"]:active, .eeo-survey .application-question input[type="tel"]:active, .application .application-additional input[type="tel"]:active, .eeo-survey .application-additional input[type="tel"]:active, .application .application-question textarea:active, .eeo-survey .application-question textarea:active, .application .application-additional textarea:active, .eeo-survey .application-additional textarea:active, .application .application-question select:active, .eeo-survey .application-question select:active, .application .application-additional select:active, .eeo-survey .application-additional select:active, .application .application-question input[type="text"]:focus, .eeo-survey .application-question input[type="text"]:focus, .application .application-additional input[type="text"]:focus, .eeo-survey .application-additional input[type="text"]:focus, .application .application-question input[type="email"]:focus, .eeo-survey .application-question input[type="email"]:focus, .application .application-additional input[type="email"]:focus, .eeo-survey .application-additional input[type="email"]:focus, .application .application-question input[type="tel"]:focus, .eeo-survey .application-question input[type="tel"]:focus, .application .application-additional input[type="tel"]:focus, .eeo-survey .application-additional input[type="tel"]:focus, .application .application-question textarea:focus, .eeo-survey .application-question textarea:focus, .application .application-additional textarea:focus, .eeo-survey .application-additional textarea:focus, .application .application-question select:focus, .eeo-survey .application-question select:focus, .application .application-additional select:focus, .eeo-survey .application-additional select:focus { outline: none; }
+.application .application-question input.location-input, .eeo-survey .application-question input.location-input, .application .application-additional input.location-input, .eeo-survey .application-additional input.location-input { margin-bottom: 0px; }
+.application .application-question input.invisible-resume-upload, .eeo-survey .application-question input.invisible-resume-upload, .application .application-additional input.invisible-resume-upload, .eeo-survey .application-additional input.invisible-resume-upload, .application .application-question .visible-resume-upload, .eeo-survey .application-question .visible-resume-upload, .application .application-additional .visible-resume-upload, .eeo-survey .application-additional .visible-resume-upload { width: 230px; height: 40px; }
+.application .application-question .visible-resume-upload, .eeo-survey .application-question .visible-resume-upload, .application .application-additional .visible-resume-upload, .eeo-survey .application-additional .visible-resume-upload { position: relative; margin-right: 15px; padding-left: 41px; }
+.application .application-question input.invisible-resume-upload, .eeo-survey .application-question input.invisible-resume-upload, .application .application-additional input.invisible-resume-upload, .eeo-survey .application-additional input.invisible-resume-upload { position: absolute; top: 0px; left: 0px; opacity: 0; cursor: pointer; }
+.application .application-question input.invisible-resume-upload:hover, .eeo-survey .application-question input.invisible-resume-upload:hover, .application .application-additional input.invisible-resume-upload:hover, .eeo-survey .application-additional input.invisible-resume-upload:hover { border-color: rgb(255, 0, 0); }
+.application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea { padding-top: 10px; resize: vertical; width: 100%; height: 130px; }
+.application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select { appearance: none; }
+.application .application-question .dropdown-container, .eeo-survey .application-question .dropdown-container, .application .application-additional .dropdown-container, .eeo-survey .application-additional .dropdown-container { display: none; z-index: 1; overflow-y: auto; position: absolute; max-height: 200px; font-size: 14px; font-family: Meta; letter-spacing: 1px; }
+.application .application-question .dropdown-loading-results, .eeo-survey .application-question .dropdown-loading-results, .application .application-additional .dropdown-loading-results, .eeo-survey .application-additional .dropdown-loading-results { display: none; }
+.application .application-question .dropdown-no-results, .eeo-survey .application-question .dropdown-no-results, .application .application-additional .dropdown-no-results, .eeo-survey .application-additional .dropdown-no-results { display: none; }
+.application .required, .eeo-survey .required { display: inline-block; color: rgb(255, 121, 79); margin-left: 4px; font-size: 9px; padding-bottom: 0px; position: absolute; }
+.application .error-message, .eeo-survey .error-message { background: rgb(255, 121, 79); color: rgb(255, 255, 255); border-radius: 3px; padding: 5px 15px; width: 700px; max-width: 100%; }
+.resume-upload-failure, .resume-upload-working, .resume-upload-success, .linkedin-login-success { display: none; cursor: default; position: absolute; top: 0px; left: 260px; }
+.resume-upload-working { cursor: wait; }
+.resume-upload-success, .linkedin-login-success { animation-timing-function: ease-in; animation-duration: 1s; animation-name: fadein; }
+.resume-upload-failure { animation-timing-function: ease-in; animation-duration: 4s; animation-name: fadeout; opacity: 0; display: none; }
+.resume-upload-failure .resume-upload-label { color: rgb(255, 144, 0); font-size: 13px; font-weight: bold; line-height: 1.8; opacity: 0.5; width: 250px; }
+.resume-upload-oversize { position: relative; display: none; }
+.resume-upload-label, .linkedin-login-label { position: absolute; line-height: 40px; display: inline-block; height: 40px; margin-left: 15px; width: 230px; }
+.loading-indicator { display: inline-block; opacity: 0.8; border-radius: 40px; animation: 1.5s linear 0s infinite normal none running loading; border-width: 6px; border-style: solid; border-color: rgba(0, 0, 0, 0) rgb(0, 161, 220) rgb(0, 161, 220) rgba(0, 0, 0, 0); border-image: none; width: 40px; height: 40px; }
+.loading-indicator.completed { border-width: 6px; border-style: solid; border-color: rgb(81, 83, 87); animation: auto ease 0s 1 normal none running none; text-align: center; }
+.application-form h4 { margin: 40px 0px; }
+.awli-button-container { align-items: center; display: inline-flex; overflow: hidden; position: relative; vertical-align: middle; flex-wrap: wrap; }
+.awli-button-container .iframe-mask { position: absolute; left: 0px; background-color: rgb(249, 249, 249); z-index: 1; }
+.awli-button-container .iframe-mask.button-mask { pointer-events: none; width: 243px; height: 100%; }
+.awli-button, .awli-button:active, .awli-button:focus { background: rgb(0, 115, 177); border-color: rgb(0, 115, 177); color: rgb(255, 255, 255); flex-shrink: 0; height: 40px; margin-right: 16px; min-width: 243px; outline: none; position: relative; z-index: 10; }
+.awli-button.awli-v3, .awli-button:active.awli-v3, .awli-button:focus.awli-v3 { background: rgb(45, 100, 188); border-color: rgb(45, 100, 188); border-radius: 25px; flex-shrink: 0; font-size: 16px; letter-spacing: 1px; line-height: 16px; text-transform: none; min-width: 230px; }
+.awli-button.awli-v3:hover, .awli-button:active.awli-v3:hover, .awli-button:focus.awli-v3:hover { background: rgb(37, 80, 150); border-color: rgb(37, 80, 150); }
+.awli-button.awli-v3:hover.state-loading, .awli-button:active.awli-v3:hover.state-loading, .awli-button:focus.awli-v3:hover.state-loading, .awli-button.awli-v3:hover.state-completed, .awli-button:active.awli-v3:hover.state-completed, .awli-button:focus.awli-v3:hover.state-completed { background: rgb(37, 80, 150); border-color: rgb(37, 80, 150); }
+.awli-button.awli-v3.state-loading, .awli-button:active.awli-v3.state-loading, .awli-button:focus.awli-v3.state-loading, .awli-button.awli-v3.state-completed, .awli-button:active.awli-v3.state-completed, .awli-button:focus.awli-v3.state-completed { background: rgb(45, 100, 188); border-color: rgb(45, 100, 188); }
+.awli-button.state-loading > .loading, .awli-button:active.state-loading > .loading, .awli-button:focus.state-loading > .loading { display: flex; }
+.awli-button.state-loading > .ready, .awli-button:active.state-loading > .ready, .awli-button:focus.state-loading > .ready { display: none; }
+.awli-button.state-loading > .completed, .awli-button:active.state-loading > .completed, .awli-button:focus.state-loading > .completed { display: none; }
+.awli-button > div, .awli-button:active > div, .awli-button:focus > div { align-items: center; padding: 0px 5px; }
+.awli-button:hover, .awli-button:active:hover, .awli-button:focus:hover { background: rgb(0, 98, 153); border-color: rgb(0, 98, 153); color: rgb(255, 255, 255); outline: none; }
+.awli-button:hover.state-loading, .awli-button:active:hover.state-loading, .awli-button:focus:hover.state-loading, .awli-button:hover.state-completed, .awli-button:active:hover.state-completed, .awli-button:focus:hover.state-completed { background: rgb(0, 98, 153); border-color: rgb(0, 98, 153); color: rgb(255, 255, 255); }
+.awli-button.state-loading, .awli-button:active.state-loading, .awli-button:focus.state-loading, .awli-button.state-completed, .awli-button:active.state-completed, .awli-button:focus.state-completed { background: rgb(0, 115, 177); border-color: rgb(0, 115, 177); color: rgb(255, 255, 255); }
+.awli-disclaimer { color: rgb(150, 151, 153); line-height: 18px; min-width: 200px; vertical-align: middle; z-index: 2; }
+.awli-disclaimer a, .awli-disclaimer a:active, .awli-disclaimer a:focus { color: rgb(112, 113, 115); }
+.awli-disclaimer a:hover { color: rgb(150, 151, 153); }
+hr { border: 1px solid rgb(227, 228, 230); }
+@media screen and (min-width: 800px) {
+.application .application-label, .eeo-survey .application-label, .application .application-field, .eeo-survey .application-field { display: inline-block; }
+.application .application-label, .eeo-survey .application-label { width: 210px; }
+.application .application-label.full-width, .eeo-survey .application-label.full-width { width: 100%; }
+.application .application-field, .eeo-survey .application-field { margin-left: 15px; width: 489px; }
+.application .application-field.full-width, .eeo-survey .application-field.full-width { padding-left: 0px; width: 100%; }
+}
+@media print {
+.postings-btn { display: none !important; }
+}
+.page-centered.section.last-section-apply { margin-bottom: 80px; text-align: center; }
+.page-centered.section.last-section-apply .template-btn-submit { margin: 17.5px 0px; }
+.caps-label, .classic-table th, h4, h6, th, .btn, .submit, .btn-large, .submit-large, .btn-large-secondary, .dark-button, .toggle-label, .gated-feature::before, .gated-feature-inline::before, .gated-feature-inline-enterprise::before, .gated-feature-inline-professional::before, .gated-feature-inline-starter::before, .gated-feature-block::before, .gated-feature-block-pro::before, .cc-btn { font: 14px / 1.4em Meta-Caps, sans-serif; text-transform: lowercase; letter-spacing: 1px; }
+.label, body, input, select, textarea, .btn-no-style, .application-question input, .application-additional input, .application-question textarea, .application-additional textarea, .application-question select, .application-additional select, .eeo-light-text, h5.eeo-paragraph-heading, .list .filter-popup { font: 400 14px / 1.4em Meta, sans-serif; text-transform: none; letter-spacing: 0px; }
+h1, h2, h3, h5 { font: 600 16px / 1.4em Meta, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h5 { color: rgb(0, 0, 0); }
+.hidden { display: none !important; }
+.full-width { width: 100%; }
+* { box-sizing: border-box; }
+body { background: rgb(246, 246, 246); color: rgb(0, 0, 0); }
+body, dd, dl, dt, fieldset, form, h1, h2, h3, h4, h5, h6, li, menu, ol, p, td, th, ul, .toggle-label, .main-footer, .application .application-label, .eeo-survey .application-label, .application .application-field label, .eeo-survey .application-field label, .application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select, .application .application-question .application-answer-alternative, .eeo-survey .application-question .application-answer-alternative, .application .application-additional .application-answer-alternative, .eeo-survey .application-additional .application-answer-alternative { margin: 0px; padding: 0px; }
+ul { margin: 0px auto; }
+h2, h5 { font-size: 24px; }
+a, a:visited { color: rgb(87, 158, 238); text-decoration: none; }
+a:hover { color: rgb(79, 79, 79); cursor: pointer; }
+a:active { color: rgb(36, 107, 165); }
+p > a { text-decoration: underline; color: inherit; }
+b { font-weight: 600; -webkit-font-smoothing: antialiased; }
+input, select, textarea { color: rgb(0, 0, 0); margin: 0px; }
+input, select { height: 30px; }
+button { appearance: button; cursor: pointer; }
+input[type="radio"], input[type="checkbox"] { appearance: none; width: 17px; height: 17px; position: relative; border: 1px solid rgb(220, 220, 220); margin: 0px; background: rgb(255, 255, 255); cursor: pointer; }
+input[type="radio"].disabled, input[type="checkbox"].disabled, input[type="radio"]:disabled, input[type="checkbox"]:disabled { background: rgb(209, 209, 209); }
+input[type="radio"] { border-radius: 8.5px; }
+input[type="radio"]:active { background: rgb(220, 220, 220); }
+input[type="checkbox"] { border-radius: 3px; }
+input[type="checkbox"]:active { background: rgb(220, 220, 220); }
+input::placeholder, textarea::placeholder { color: rgb(176, 176, 176); }
+.loading-indicator { display: inline-block; border-radius: 30px; animation: 1.2s linear 0s infinite normal none running loading; width: 30px; height: 30px; border-width: 4px; border-style: solid; border-color: rgb(209, 209, 209) rgb(36, 107, 165) rgb(36, 107, 165) rgb(209, 209, 209); border-image: none; vertical-align: middle; }
+.loading-indicator.completed { border: 4px solid rgb(79, 79, 79); text-align: center; animation: auto ease 0s 1 normal none running none; }
+.momentum-body, .badge, .theme-inverse .button.button-link, .theme-forest .button.button-link, .button.button-link, .font-base { font-family: Meta, sans-serif; letter-spacing: 0px; text-transform: none; }
+.momentum-body { color: rgb(0, 0, 0); font-size: 16px; font-weight: normal; line-height: 24px; margin: 0px; }
+.theme-inverse, .theme-inverse .text-base, .theme-inverse .text-small, .theme-inverse .text-caption, .theme-forest { -webkit-font-smoothing: auto; }
+.theme-inverse { background-color: rgb(69, 69, 69); color: rgb(255, 255, 255); }
+.font-size-small { font-size: 14px; }
+.text-muted { color: rgb(79, 79, 79); }
+.rounded { border-radius: 3px; }
+.text-gray-200 { color: rgb(209, 209, 209); }
+.bg-gray-800 { background-color: rgb(69, 69, 69); }
+.cursor-pointer { cursor: pointer; }
+.flex { display: flex; }
+.flex-column { flex-direction: column; }
+.items-start { align-items: flex-start; }
+.items-center { align-items: center; }
+.mt1 { margin-top: 8px; }
+.ml2 { margin-left: 16px; }
+.py1 { padding-bottom: 8px; padding-top: 8px; }
+.px2 { padding-left: 16px; padding-right: 16px; }
+.pointer-events-none { pointer-events: none; }
+.height-full { height: 100%; }
+.width-full { width: 100%; }
+.text-decoration-none { text-decoration: none; }
+.bold { font-weight: bold; }
+.underline { text-decoration: underline; }
+.break-word { overflow-wrap: break-word; }
+html { position: relative; min-height: 100%; }
+body { background: rgb(246, 246, 246); color: rgb(81, 83, 87); padding-top: 70px; padding-bottom: 250px; }
+a, a:visited { color: rgb(115, 117, 120); }
+body, .application-question input, .application-additional input, .application-question textarea, .application-additional textarea, .application-question select, .application-additional select, .eeo-light-text, h5.eeo-paragraph-heading, .list .filter-popup { color: rgb(81, 83, 87); font: 400 16px / 1.8 Lato; }
+h1, h2, h3, h4, p, h5, .main-footer, .application .application-label, .eeo-survey .application-label, .application .application-field label, .eeo-survey .application-field label, .application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select, .application .application-question .application-answer-alternative, .eeo-survey .application-question .application-answer-alternative, .application .application-additional .application-answer-alternative, .eeo-survey .application-additional .application-answer-alternative { margin: 0px; padding: 0px; display: block; }
+h2, h5 { font: 400 36px / 1.4 Lato; color: rgb(81, 83, 87); text-transform: none; letter-spacing: 0px; }
+h4 { font: 700 16px / 1.4 Lato; text-transform: uppercase; letter-spacing: 1px; color: rgb(81, 83, 87); }
+h2, h3, h4 { margin: 17.5px 0px; }
+p, .main-footer, .application .application-label, .eeo-survey .application-label, .application .application-field label, .eeo-survey .application-field label, .application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select, .application .application-question .application-answer-alternative, .eeo-survey .application-question .application-answer-alternative, .application .application-additional .application-answer-alternative, .eeo-survey .application-additional .application-answer-alternative { margin: 17.5px 0px; }
+p > a, .postings-link { text-decoration: underline; color: rgb(115, 117, 120); }
+p > a:hover, .postings-link:hover { color: rgb(87, 158, 238); }
+p > a:active, .postings-link:active, p > a:focus, .postings-link:focus { color: rgb(60, 110, 166); }
+.page-full-width { width: 100%; }
+.page-centered, .g-recaptcha div, .h-captcha-spacing { display: block; margin: 0px auto; max-width: 1080px; }
+.content-wrapper { min-height: 100%; }
+.content { box-sizing: border-box; min-height: 100%; position: relative; width: 100%; }
+.column-wrapper { display: table; height: 100%; width: 100%; }
+.table-row { display: table-row; }
+.column { display: table-cell; position: relative; vertical-align: middle; }
+.section-wrapper { padding: 0px 30px; }
+.section { padding: 20px 0px; position: relative; }
+.narrow-section, .application .section, .eeo-survey .section, .list .section, .show .section { max-width: 760px; padding-left: 0px; padding-right: 0px; }
+.accent-section { background: rgb(255, 255, 255); }
+.accent-section.small-accent { padding: 0px 30px; }
+.accent-section .posting-categories { margin: 20px 0px; }
+.accent-section .posting-category { display: inline-block; font-size: 14px; margin-right: 10px; }
+.template-btn, .template-btn-submit, .template-btn-utility, .sort-category, .application .application-field .upload-file-overlay, .eeo-survey .application-field .upload-file-overlay, .list .filter-button-wrapper .filter-button { font: 14px / 1.33 Lato; text-transform: uppercase; letter-spacing: 2px; color: rgb(255, 255, 255); background: rgb(0, 161, 220); height: auto; position: relative; display: inline-block; margin: 0px; padding: 10px 15px; text-align: center; white-space: nowrap; vertical-align: middle; cursor: pointer; border: 1px solid rgb(220, 220, 220); border-radius: 3px; user-select: none; appearance: none; }
+.template-btn .filename, .template-btn-submit .filename, .template-btn-utility .filename, .sort-category .filename, .application .application-field .upload-file-overlay .filename, .eeo-survey .application-field .upload-file-overlay .filename, .list .filter-button-wrapper .filter-button .filename, .template-btn .default-label, .template-btn-submit .default-label, .template-btn-utility .default-label, .sort-category .default-label, .application .application-field .upload-file-overlay .default-label, .eeo-survey .application-field .upload-file-overlay .default-label, .list .filter-button-wrapper .filter-button .default-label { line-height: 1.33; display: block; overflow: hidden; }
+.template-btn:visited, .template-btn-submit:visited, .template-btn-utility:visited, .sort-category:visited, .application .application-field .upload-file-overlay:visited, .eeo-survey .application-field .upload-file-overlay:visited, .list .filter-button-wrapper .filter-button:visited, .template-btn:focus, .template-btn-submit:focus, .template-btn-utility:focus, .sort-category:focus, .application .application-field .upload-file-overlay:focus, .eeo-survey .application-field .upload-file-overlay:focus, .list .filter-button-wrapper .filter-button:focus { color: rgb(255, 255, 255); }
+.template-btn:hover, .template-btn-submit:hover, .template-btn-utility:hover, .sort-category:hover, .application .application-field .upload-file-overlay:hover, .eeo-survey .application-field .upload-file-overlay:hover, .list .filter-button-wrapper .filter-button:hover { color: rgb(255, 255, 255); }
+.template-btn:active, .template-btn-submit:active, .template-btn-utility:active, .sort-category:active, .application .application-field .upload-file-overlay:active, .eeo-survey .application-field .upload-file-overlay:active, .list .filter-button-wrapper .filter-button:active, .template-btn:focus, .template-btn-submit:focus, .template-btn-utility:focus, .sort-category:focus, .application .application-field .upload-file-overlay:focus, .eeo-survey .application-field .upload-file-overlay:focus, .list .filter-button-wrapper .filter-button:focus { background: rgb(0, 112, 154); }
+.template-btn-submit { color: rgb(255, 255, 255); background: rgb(0, 161, 220); border-color: rgb(0, 152, 209); }
+.template-btn-submit:hover { background: rgb(0, 144, 198); }
+.template-btn-submit:active, .template-btn-submit:focus { background: rgb(0, 112, 154); }
+.template-btn-utility, .sort-category, .application .application-field .upload-file-overlay, .eeo-survey .application-field .upload-file-overlay, .list .filter-button-wrapper .filter-button { background: rgb(235, 236, 240); color: rgb(150, 150, 162); border: 1px solid rgb(223, 224, 228); }
+.template-btn-utility:hover, .sort-category:hover, .application .application-field .upload-file-overlay:hover, .eeo-survey .application-field .upload-file-overlay:hover, .list .filter-button-wrapper .filter-button:hover { background: rgb(223, 224, 228); color: rgb(90, 90, 97); }
+.template-btn-utility:active, .sort-category:active, .application .application-field .upload-file-overlay:active, .eeo-survey .application-field .upload-file-overlay:active, .list .filter-button-wrapper .filter-button:active, .template-btn-utility:focus, .sort-category:focus, .application .application-field .upload-file-overlay:focus, .eeo-survey .application-field .upload-file-overlay:focus, .list .filter-button-wrapper .filter-button:focus { background: rgb(211, 212, 216); color: rgb(90, 90, 97); }
+.main-header { background: rgb(255, 255, 255); color: rgb(81, 83, 87); }
+.main-header.section-wrapper, .main-header .section { padding-top: 0px; padding-bottom: 0px; }
+.main-header .main-header-logo { margin: 17.5px 0px; display: inline-block; }
+.main-header .main-header-content { display: block; height: 100%; margin: 0px auto; color: rgb(81, 83, 87); }
+.main-header { top: 0px; height: 70px; }
+@media screen {
+.main-header { position: fixed; z-index: 100; top: 0px; overflow: hidden; }
+}
+.main-footer { margin: 0px; color: rgb(127, 131, 138); background: rgb(237, 238, 241); }
+.main-footer .image-link { display: inline-block; color: rgb(127, 131, 138); margin: 40px 0px; }
+.main-footer .image-link span, .main-footer .image-link img { display: inline-block; position: relative; height: 24px; }
+.main-footer .image-link span { margin-right: 10px; }
+.main-footer .image-link:hover, .main-footer .image-link:visited { color: rgb(127, 131, 138); }
+.main-footer p { color: rgb(127, 131, 138); }
+.main-footer a { color: rgb(87, 158, 238); border-bottom: 1px solid rgb(120, 177, 241); text-decoration: none; }
+.main-footer a:hover { color: rgb(78, 142, 214); }
+.main-footer a.image-link { border-bottom-width: medium; border-bottom-style: none; border-bottom-color: currentcolor; }
+.main-footer { position: absolute; bottom: 0px; width: 100%; height: 250px; box-sizing: border-box; }
+.main-footer-text { background: rgb(237, 238, 241); text-align: center; padding: 40px 30px; }
+.main-footer-text p { display: block; max-width: 500px; margin: 0px auto; }
+.posting-header h2 { margin-top: 0px; }
+.large-category-label, .medium-category-label, .small-category-label, .button-utility-label { color: rgb(128, 128, 128); font: 700 24px / 1.4 Lato; letter-spacing: 1px; text-transform: uppercase; }
+.medium-category-label, .button-utility-label { font-size: 14px; }
+.medium-category-label.capitalize-labels { text-transform: capitalize; }
+.application-question input, .application-additional input, .application-question textarea, .application-additional textarea { border-color: rgb(226, 226, 226); }
+.application-question input:active, .application-additional input:active, .application-question textarea:active, .application-additional textarea:active, .application-question input:focus, .application-additional input:focus, .application-question textarea:focus, .application-additional textarea:focus { border-color: rgb(127, 131, 138); }
+.application-question select, .application-additional select { background: rgb(226, 226, 226); border-color: transparent; }
+.application-question select:hover, .application-additional select:hover { background: rgb(192, 192, 192); }
+.application-question.custom-question, .application-additional.custom-question { display: grid; }
+.application-question.custom-question .application-label.multiple-choice, .application-additional.custom-question .application-label.multiple-choice, .application-question.custom-question .application-label.multiple-select, .application-additional.custom-question .application-label.multiple-select, .application-question.custom-question .application-label.textarea, .application-additional.custom-question .application-label.textarea, .application-question.custom-question .application-label.dropdown, .application-additional.custom-question .application-label.dropdown { margin-bottom: 0px; }
+.application-question.custom-question .application-field, .application-additional.custom-question .application-field { display: inline-block; }
+.application-question.custom-question .application-field input[type="text"], .application-additional.custom-question .application-field input[type="text"], .application-question.custom-question .application-field input[type="email"], .application-additional.custom-question .application-field input[type="email"], .application-question.custom-question .application-field input[type="tel"], .application-additional.custom-question .application-field input[type="tel"] { margin-top: 0px; }
+.application-question.custom-question .application-field input[type="radio"], .application-additional.custom-question .application-field input[type="radio"], .application-question.custom-question .application-field input[type="checkbox"], .application-additional.custom-question .application-field input[type="checkbox"] { left: 0px; }
+.application-question.custom-question .application-field ul label, .application-additional.custom-question .application-field ul label { padding-left: 30px; }
+.application .application-question, .eeo-survey .application-question { list-style-type: none; padding: 0px; }
+.application .application-label, .eeo-survey .application-label { font-size: 16px; line-height: 1.4; vertical-align: middle; width: 100%; }
+.application .application-label.multiple-choice, .eeo-survey .application-label.multiple-choice, .application .application-label.multiple-select, .eeo-survey .application-label.multiple-select, .application .application-label.textarea, .eeo-survey .application-label.textarea { vertical-align: top; }
+.application .application-label.text, .eeo-survey .application-label.text { vertical-align: bottom; }
+.application .application-field, .eeo-survey .application-field { position: relative; box-sizing: border-box; }
+.application .application-field input[type="text"], .eeo-survey .application-field input[type="text"], .application .application-field select, .eeo-survey .application-field select, .application .application-field input[type="email"], .eeo-survey .application-field input[type="email"], .application .application-field input[type="tel"], .eeo-survey .application-field input[type="tel"] { display: inline-block; width: 100%; }
+.application .application-field input[type="radio"], .eeo-survey .application-field input[type="radio"], .application .application-field input[type="checkbox"], .eeo-survey .application-field input[type="checkbox"] { cursor: pointer; outline: none; }
+.application .application-field ul, .eeo-survey .application-field ul { list-style-type: none; }
+.application .application-field label, .eeo-survey .application-field label { padding-left: 40px; position: relative; cursor: pointer; }
+.application .application-field label .application-answer-alternative, .eeo-survey .application-field label .application-answer-alternative { color: rgb(131, 134, 140); }
+.application .application-field input[type="radio"], .eeo-survey .application-field input[type="radio"] { appearance: none; width: 20px; height: 20px; border-radius: 10px; position: relative; border: 1px solid rgb(226, 226, 226); }
+.application .application-field input[type="radio"]:active, .eeo-survey .application-field input[type="radio"]:active { background: rgb(235, 236, 240); }
+.application .application-field input[type="checkbox"], .eeo-survey .application-field input[type="checkbox"] { width: 20px; height: 20px; border: 1px solid rgb(226, 226, 226); appearance: none; }
+.application .application-field input[type="checkbox"]:active, .eeo-survey .application-field input[type="checkbox"]:active { background: rgb(235, 236, 240); }
+.application .application-field input[type="radio"], .eeo-survey .application-field input[type="radio"], .application .application-field input[type="checkbox"], .eeo-survey .application-field input[type="checkbox"] { position: absolute; left: 10px; top: 2px; }
+.application .application-field .application-dropdown, .eeo-survey .application-field .application-dropdown { position: relative; }
+.application .application-field .application-dropdown select, .eeo-survey .application-field .application-dropdown select { text-indent: 0.01px; text-overflow: ""; padding-right: 40px; }
+.application .application-field .application-dropdown::after, .eeo-survey .application-field .application-dropdown::after { position: absolute; content: ""; right: 15px; top: 26px; height: 15px; width: 15px; border-bottom: 1px solid rgb(114, 118, 125); border-left: 1px solid rgb(114, 118, 125); border-top-color: rgb(114, 118, 125); border-right-color: rgb(114, 118, 125); transform: rotate(-45deg); pointer-events: none; }
+.application .application-field input[type="file"], .eeo-survey .application-field input[type="file"] { position: absolute; opacity: 0; top: 0px; left: 0px; }
+.application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select, .application .application-question .application-answer-alternative, .eeo-survey .application-question .application-answer-alternative, .application .application-additional .application-answer-alternative, .eeo-survey .application-additional .application-answer-alternative { font-size: 16px; line-height: 1.4; }
+.application .application-question input[type="text"], .eeo-survey .application-question input[type="text"], .application .application-additional input[type="text"], .eeo-survey .application-additional input[type="text"], .application .application-question input[type="email"], .eeo-survey .application-question input[type="email"], .application .application-additional input[type="email"], .eeo-survey .application-additional input[type="email"], .application .application-question input[type="tel"], .eeo-survey .application-question input[type="tel"], .application .application-additional input[type="tel"], .eeo-survey .application-additional input[type="tel"], .application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea, .application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select { border-radius: 3px; border-width: 1px; border-style: solid; height: 40px; padding: 4px 4px 4px 15px; }
+.application .application-question input[type="text"]:active, .eeo-survey .application-question input[type="text"]:active, .application .application-additional input[type="text"]:active, .eeo-survey .application-additional input[type="text"]:active, .application .application-question input[type="email"]:active, .eeo-survey .application-question input[type="email"]:active, .application .application-additional input[type="email"]:active, .eeo-survey .application-additional input[type="email"]:active, .application .application-question input[type="tel"]:active, .eeo-survey .application-question input[type="tel"]:active, .application .application-additional input[type="tel"]:active, .eeo-survey .application-additional input[type="tel"]:active, .application .application-question textarea:active, .eeo-survey .application-question textarea:active, .application .application-additional textarea:active, .eeo-survey .application-additional textarea:active, .application .application-question select:active, .eeo-survey .application-question select:active, .application .application-additional select:active, .eeo-survey .application-additional select:active, .application .application-question input[type="text"]:focus, .eeo-survey .application-question input[type="text"]:focus, .application .application-additional input[type="text"]:focus, .eeo-survey .application-additional input[type="text"]:focus, .application .application-question input[type="email"]:focus, .eeo-survey .application-question input[type="email"]:focus, .application .application-additional input[type="email"]:focus, .eeo-survey .application-additional input[type="email"]:focus, .application .application-question input[type="tel"]:focus, .eeo-survey .application-question input[type="tel"]:focus, .application .application-additional input[type="tel"]:focus, .eeo-survey .application-additional input[type="tel"]:focus, .application .application-question textarea:focus, .eeo-survey .application-question textarea:focus, .application .application-additional textarea:focus, .eeo-survey .application-additional textarea:focus, .application .application-question select:focus, .eeo-survey .application-question select:focus, .application .application-additional select:focus, .eeo-survey .application-additional select:focus { outline: none; }
+.application .application-question input.location-input, .eeo-survey .application-question input.location-input, .application .application-additional input.location-input, .eeo-survey .application-additional input.location-input { margin-bottom: 0px; }
+.application .application-question input.invisible-resume-upload, .eeo-survey .application-question input.invisible-resume-upload, .application .application-additional input.invisible-resume-upload, .eeo-survey .application-additional input.invisible-resume-upload, .application .application-question .visible-resume-upload, .eeo-survey .application-question .visible-resume-upload, .application .application-additional .visible-resume-upload, .eeo-survey .application-additional .visible-resume-upload { width: 230px; height: 40px; }
+.application .application-question .visible-resume-upload, .eeo-survey .application-question .visible-resume-upload, .application .application-additional .visible-resume-upload, .eeo-survey .application-additional .visible-resume-upload { position: relative; margin-right: 15px; padding-left: 41px; }
+.application .application-question input.invisible-resume-upload, .eeo-survey .application-question input.invisible-resume-upload, .application .application-additional input.invisible-resume-upload, .eeo-survey .application-additional input.invisible-resume-upload { position: absolute; top: 0px; left: 0px; opacity: 0; cursor: pointer; }
+.application .application-question input.invisible-resume-upload:hover, .eeo-survey .application-question input.invisible-resume-upload:hover, .application .application-additional input.invisible-resume-upload:hover, .eeo-survey .application-additional input.invisible-resume-upload:hover { border-color: rgb(255, 0, 0); }
+.application .application-question textarea, .eeo-survey .application-question textarea, .application .application-additional textarea, .eeo-survey .application-additional textarea { padding-top: 10px; resize: vertical; width: 100%; height: 130px; }
+.application .application-question select, .eeo-survey .application-question select, .application .application-additional select, .eeo-survey .application-additional select { appearance: none; }
+.application .application-question .dropdown-container, .eeo-survey .application-question .dropdown-container, .application .application-additional .dropdown-container, .eeo-survey .application-additional .dropdown-container { display: none; z-index: 1; overflow-y: auto; position: absolute; max-height: 200px; font-size: 14px; font-family: Meta; letter-spacing: 1px; }
+.application .application-question .dropdown-loading-results, .eeo-survey .application-question .dropdown-loading-results, .application .application-additional .dropdown-loading-results, .eeo-survey .application-additional .dropdown-loading-results { display: none; }
+.application .application-question .dropdown-no-results, .eeo-survey .application-question .dropdown-no-results, .application .application-additional .dropdown-no-results, .eeo-survey .application-additional .dropdown-no-results { display: none; }
+.application .required, .eeo-survey .required { display: inline-block; color: rgb(255, 121, 79); margin-left: 4px; font-size: 9px; padding-bottom: 0px; position: absolute; }
+.application .error-message, .eeo-survey .error-message { background: rgb(255, 121, 79); color: rgb(255, 255, 255); border-radius: 3px; padding: 5px 15px; width: 700px; max-width: 100%; }
+.resume-upload-failure, .resume-upload-working, .resume-upload-success, .linkedin-login-success { display: none; cursor: default; position: absolute; top: 0px; left: 260px; }
+.resume-upload-working { cursor: wait; }
+.resume-upload-success, .linkedin-login-success { animation-timing-function: ease-in; animation-duration: 1s; animation-name: fadein; }
+.resume-upload-failure { animation-timing-function: ease-in; animation-duration: 4s; animation-name: fadeout; opacity: 0; display: none; }
+.resume-upload-failure .resume-upload-label { color: rgb(221, 98, 2); font-size: 13px; font-weight: bold; line-height: 1.8; opacity: 0.5; width: 250px; }
+.resume-upload-oversize { position: relative; display: none; }
+.resume-upload-label, .linkedin-login-label { position: absolute; line-height: 40px; display: inline-block; height: 40px; margin-left: 15px; width: 230px; }
+.loading-indicator { display: inline-block; opacity: 0.8; border-radius: 40px; animation: 1.5s linear 0s infinite normal none running loading; border-width: 6px; border-style: solid; border-color: rgba(0, 0, 0, 0) rgb(0, 161, 220) rgb(0, 161, 220) rgba(0, 0, 0, 0); border-image: none; width: 40px; height: 40px; }
+.loading-indicator.completed { border-width: 6px; border-style: solid; border-color: rgb(81, 83, 87); animation: auto ease 0s 1 normal none running none; text-align: center; }
+.application-form h4 { margin: 40px 0px; }
+.awli-button-container { align-items: center; display: inline-flex; overflow: hidden; position: relative; vertical-align: middle; flex-wrap: wrap; }
+.awli-button-container .iframe-mask { position: absolute; left: 0px; background-color: rgb(246, 246, 246); z-index: 1; }
+.awli-button-container .iframe-mask.button-mask { pointer-events: none; width: 243px; height: 100%; }
+.awli-button, .awli-button:active, .awli-button:focus { background: rgb(0, 115, 177); border-color: rgb(0, 115, 177); color: rgb(255, 255, 255); flex-shrink: 0; height: 40px; margin-right: 16px; min-width: 243px; outline: none; position: relative; z-index: 10; }
+.awli-button.awli-v3, .awli-button:active.awli-v3, .awli-button:focus.awli-v3 { background: rgb(45, 100, 188); border-color: rgb(45, 100, 188); border-radius: 25px; flex-shrink: 0; font-size: 16px; letter-spacing: 1px; line-height: 16px; text-transform: none; min-width: 230px; }
+.awli-button.awli-v3:hover, .awli-button:active.awli-v3:hover, .awli-button:focus.awli-v3:hover { background: rgb(37, 80, 150); border-color: rgb(37, 80, 150); }
+.awli-button.awli-v3:hover.state-loading, .awli-button:active.awli-v3:hover.state-loading, .awli-button:focus.awli-v3:hover.state-loading, .awli-button.awli-v3:hover.state-completed, .awli-button:active.awli-v3:hover.state-completed, .awli-button:focus.awli-v3:hover.state-completed { background: rgb(37, 80, 150); border-color: rgb(37, 80, 150); }
+.awli-button.awli-v3.state-loading, .awli-button:active.awli-v3.state-loading, .awli-button:focus.awli-v3.state-loading, .awli-button.awli-v3.state-completed, .awli-button:active.awli-v3.state-completed, .awli-button:focus.awli-v3.state-completed { background: rgb(45, 100, 188); border-color: rgb(45, 100, 188); }
+.awli-button.state-loading > .loading, .awli-button:active.state-loading > .loading, .awli-button:focus.state-loading > .loading { display: flex; }
+.awli-button.state-loading > .ready, .awli-button:active.state-loading > .ready, .awli-button:focus.state-loading > .ready { display: none; }
+.awli-button.state-loading > .completed, .awli-button:active.state-loading > .completed, .awli-button:focus.state-loading > .completed { display: none; }
+.awli-button > div, .awli-button:active > div, .awli-button:focus > div { align-items: center; padding: 0px 5px; }
+.awli-button:hover, .awli-button:active:hover, .awli-button:focus:hover { background: rgb(0, 98, 153); border-color: rgb(0, 98, 153); color: rgb(255, 255, 255); outline: none; }
+.awli-button:hover.state-loading, .awli-button:active:hover.state-loading, .awli-button:focus:hover.state-loading, .awli-button:hover.state-completed, .awli-button:active:hover.state-completed, .awli-button:focus:hover.state-completed { background: rgb(0, 98, 153); border-color: rgb(0, 98, 153); color: rgb(255, 255, 255); }
+.awli-button.state-loading, .awli-button:active.state-loading, .awli-button:focus.state-loading, .awli-button.state-completed, .awli-button:active.state-completed, .awli-button:focus.state-completed { background: rgb(0, 115, 177); border-color: rgb(0, 115, 177); color: rgb(255, 255, 255); }
+.awli-disclaimer { color: rgb(109, 109, 109); line-height: 18px; min-width: 200px; vertical-align: middle; z-index: 2; }
+.awli-disclaimer a, .awli-disclaimer a:active, .awli-disclaimer a:focus { color: rgb(93, 93, 93); }
+.awli-disclaimer a:hover { color: rgb(109, 109, 109); }
+hr { border: 1px solid rgb(209, 209, 209); }
+@media screen and (min-width: 800px) {
+.application .application-label, .eeo-survey .application-label, .application .application-field, .eeo-survey .application-field { display: inline-block; }
+.application .application-label, .eeo-survey .application-label { width: 210px; }
+.application .application-label.full-width, .eeo-survey .application-label.full-width { width: 100%; }
+.application .application-field, .eeo-survey .application-field { margin-left: 15px; width: 489px; }
+.application .application-field.full-width, .eeo-survey .application-field.full-width { padding-left: 0px; width: 100%; }
+}
+@media print {
+.postings-btn { display: none !important; }
+}
+.page-centered.section.last-section-apply { margin-bottom: 80px; text-align: center; }
+.page-centered.section.last-section-apply .template-btn-submit { margin: 17.5px 0px; }
+.template-btn-submit.hex-color { background: rgb(66, 142, 202); border-color: rgb(63, 135, 192); color: white; }
+.template-btn-submit.hex-color:hover { background: rgb(63, 135, 192); color: white; }
+.template-btn-submit.hex-color:active, .template-btn-submit.hex-color:focus { background: rgb(46, 99, 141); color: white; }
+</style>
+</head>
+<body class="application header-compact">
+<div class="page application">
+<div class="main-header page-full-width section-wrapper">
+<div class="main-header-content page-centered narrow-section page-full-width">
+<a href="https://www.coupa.com/careers" class="main-header-logo">
+</a>
+</div>
+</div>
+</div>
+<div class="content-wrapper application-page">
+<div class="content">
+<div class="section-wrapper accent-section small-accent page-full-width">
+<div class="section page-centered posting-header">
+<h2>AI Engineer - 11968</h2>
+<div class="posting-categories">
+<div href="#" class="sort-by-time posting-category medium-category-label width-full capitalize-labels location">Pune, India</div>
+<div href="#" class="sort-by-team posting-category medium-category-label capitalize-labels department">G&amp;A – Information Technology /</div>
+<div href="#" class="sort-by-commitment posting-category medium-category-label capitalize-labels commitment">Mid Level /</div>
+<div href="#" class="sort-by-time posting-category medium-category-label capitalize-labels workplaceTypes">Hybrid</div>
+</div>
+</div>
+</div>
+<div class="section-wrapper page-full-width">
+<form id="application-form" enctype="multipart/form-data" method="POST">
+<div class="section page-centered application-form">
+<h4>Submit your application</h4>
+<ul>
+<li class="application-question awli-application-row">
+<div class="application-label">LinkedIn profile</div>
+<div class="application-field">
+<div class="awli-button-container">
+<button type="button" class="template-btn-utility awli-button awli-v3 state-loading">
+<div class="loading">
+<span class="ml2">Loading...</span>
+</div>
+<div class="ready">
+<span class="ml2">Apply with LinkedIn</span>
+</div>
+<div class="completed">
+<span class="ml2">Profile added</span>
+</div>
+</button>
+<p class="awli-disclaimer font-size-small">Authorize sharing of selected<br>LinkedIn profile details to<br>auto-complete this form. <a href="https://www.linkedin.com/help/linkedin/answer/a507542/" class="learn-more-link bold text-decoration-none" target="_blank">Learn more</a>
+</p>
+<div class="iframe-mask button-mask">
+</div>
+</div>
+</div>
+</li>
+<li class="application-question resume">
+<label>
+<div class="application-label">Resume/CV <span class="required">✱</span>
+</div>
+<div class="application-field">
+<a href="#" class="postings-btn template-btn-utility visible-resume-upload">
+<span class="filename">
+</span>
+<span class="default-label">ATTACH RESUME/CV</span>
+<input class="application-file-input invisible-resume-upload" data-qa="input-resume" id="resume-upload-input" name="resume" tabindex="-1" type="file">
+</a>
+<span class="resume-upload-failure">
+<div class="resume-upload-label">Couldn't auto-read resume.</div>
+</span>
+<span class="resume-upload-working">
+<div class="loading-indicator">
+</div>
+<div class="resume-upload-label">Analyzing resume...</div>
+</span>
+<span class="resume-upload-success">
+<div class="loading-indicator completed">
+</div>
+<div class="resume-upload-label">Success!</div>
+</span>
+</div>
+</label>
+<span class="resume-upload-oversize">
+<p class="error-message">File exceeds the maximum upload size of <b>100MB</b>. Please try a smaller size.</p>
+</span>
+</li>
+<li class="application-question">
+<label>
+<div class="application-label">Full name<span class="required">✱</span>
+</div>
+<div class="application-field">
+<input type="text" data-qa="name-input" name="name" required="" value="">
+</div>
+</label>
+</li>
+<li class="application-question">
+<div class="application-label multiple-select">Pronouns</div>
+<div class="application-field">
+<ul data-qa="candidatePronounsCheckboxes" id="candidatePronounsCheckboxes">
+<div class="column-wrapper">
+<div class="table-row">
+<li class="column">
+<label>
+<input type="checkbox" name="pronouns" value="He/him" class="standardPronounsOption">
+<span class="application-answer-alternative">He/him</span>
+</label>
+</li>
+<li class="column">
+<label>
+<input type="checkbox" name="pronouns" value="She/her" class="standardPronounsOption">
+<span class="application-answer-alternative">She/her</span>
+</label>
+</li>
+<li class="column">
+<label>
+<input type="checkbox" name="pronouns" value="They/them" class="standardPronounsOption">
+<span class="application-answer-alternative">They/them</span>
+</label>
+</li>
+</div>
+<div class="table-row">
+<li class="column">
+<label>
+<input type="checkbox" name="pronouns" value="Xe/xem" class="standardPronounsOption">
+<span class="application-answer-alternative">Xe/xem</span>
+</label>
+</li>
+<li class="column">
+<label>
+<input type="checkbox" name="pronouns" value="Ze/hir" class="standardPronounsOption">
+<span class="application-answer-alternative">Ze/hir</span>
+</label>
+</li>
+<li class="column">
+<label>
+<input type="checkbox" name="pronouns" value="Ey/em" class="standardPronounsOption">
+<span class="application-answer-alternative">Ey/em</span>
+</label>
+</li>
+</div>
+<div class="table-row">
+<li class="column">
+<label>
+<input type="checkbox" name="pronouns" value="Hir/hir" class="standardPronounsOption">
+<span class="application-answer-alternative">Hir/hir</span>
+</label>
+</li>
+<li class="column">
+<label>
+<input type="checkbox" name="pronouns" value="Fae/faer" class="standardPronounsOption">
+<span class="application-answer-alternative">Fae/faer</span>
+</label>
+</li>
+<li class="column">
+<label>
+<input type="checkbox" name="pronouns" value="Hu/hu" class="standardPronounsOption">
+<span class="application-answer-alternative">Hu/hu</span>
+</label>
+</li>
+</div>
+</div>
+<hr>
+<li>
+<label>
+<input type="checkbox" name="pronouns" value="Use name only" id="useNameOnlyPronounsOption">
+<span class="application-answer-alternative">Use name only</span>
+</label>
+</li>
+<hr>
+<li>
+<label>
+<input type="checkbox" value="Custom" id="customPronounsOption">
+<span class="application-answer-alternative">Custom</span>
+</label>
+<input class="card-field-input" style="display:none;" id="customPronounsTextField" type="text" maxlength="40" placeholder="Write here..." name="pronouns" value="">
+</li>
+<p class="description">Let the employer know what pronouns you use so that they can address you correctly.</p>
+</ul>
+</div>
+</li>
+<li class="application-question">
+<label>
+<div class="application-label">Email<span class="required">✱</span>
+</div>
+<div class="application-field">
+<input name="email" data-qa="email-input" type="email" pattern="[a-zA-Z0-9.#$%&amp;'*+\/=?^_`{|}~][a-zA-Z0-9.!#$%&amp;'*+\/=?^_`{|}~-]*@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*" required="" value="">
+</div>
+</label>
+</li>
+<li class="application-question">
+<label>
+<div class="application-label">Phone <span class="required">✱</span>
+</div>
+<div class="application-field">
+<input type="text" data-qa="phone-input" name="phone" required="" value="">
+</div>
+</label>
+</li>
+<li class="application-question" data-qa="structured-contact-location-question">
+<label>
+<div class="application-label">Current location </div>
+<div class="application-field">
+<input class="location-input" data-qa="location-input" id="location-input" type="text" maxlength="100" name="location" value="">
+<input id="selected-location" type="hidden" name="selectedLocation" value="">
+<div class="momentum-body flex flex-column items-start width-full height-auto bg-gray-800 text-gray-200 rounded dropdown-container">
+<div class="dropdown-results width-full cursor-pointer">
+</div>
+<div class="dropdown-no-results width-full break-word py1 px2 pointer-events-none">No location found. Try entering a different location</div>
+<div class="dropdown-loading-results width-full break-word height-full py1 px2 pointer-events-none">
+<div class="theme-inverse items-center">
+<span>Loading</span>
+</div>
+</div>
+</div>
+</div>
+</label>
+</li>
+<li class="application-question">
+<label>
+<div class="application-label">Current company </div>
+<div class="application-field">
+<input type="text" data-qa="org-input" name="org" value="">
+</div>
+</label>
+</li>
+</ul>
+</div>
+<div class="section page-centered application-form">
+<h4>Links</h4>
+<ul>
+<li class="application-question">
+<label>
+<div class="application-label">LinkedIn URL</div>
+<div class="application-field">
+<input type="text" name="urls[LinkedIn]" value="">
+</div>
+</label>
+</li>
+<li class="application-question">
+<label>
+<div class="application-label">GitHub URL</div>
+<div class="application-field">
+<input type="text" name="urls[GitHub]" value="">
+</div>
+</label>
+</li>
+<li class="application-question">
+<label>
+<div class="application-label">Portfolio URL</div>
+<div class="application-field">
+<input type="text" name="urls[Portfolio]" value="">
+</div>
+</label>
+</li>
+<li class="application-question">
+<label>
+<div class="application-label">Other website</div>
+<div class="application-field">
+<input type="text" name="urls[Other]" value="">
+</div>
+</label>
+</li>
+</ul>
+</div>
+<div class="section page-centered application-form" data-qa="additional-cards">
+<h4 data-qa="card-name">1. India/LATAM</h4>
+<input type="hidden" value="{&quot;createdAt&quot;:1693953308849,&quot;updatedAt&quot;:1787858330798,&quot;text&quot;:&quot;1. India/LATAM&quot;,&quot;instructions&quot;:&quot;&quot;,&quot;type&quot;:&quot;posting&quot;,&quot;accountId&quot;:&quot;965b74f1-3802-484a-9511-459bbdaccb55&quot;,&quot;fields&quot;:[{&quot;type&quot;:&quot;dropdown&quot;,&quot;text&quot;:&quot;How did you learn about this role?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:true,&quot;id&quot;:&quot;fa5090f2-c841-4077-b272-18ba2d156ab8&quot;,&quot;prompt&quot;:&quot;&quot;,&quot;options&quot;:[{&quot;text&quot;:&quot;ALPHA&quot;,&quot;optionId&quot;:&quot;8e741526-eabc-42a5-98b7-03287339f9c4&quot;},{&quot;text&quot;:&quot;AnitaB&quot;,&quot;optionId&quot;:&quot;5401f8de-1742-444f-9f5c-4fc0022f7dd9&quot;},{&quot;text&quot;:&quot;Black Tech Pipeline (BTP)&quot;,&quot;optionId&quot;:&quot;5cf0bade-4285-4750-b3e1-a4158b2d428f&quot;},{&quot;text&quot;:&quot;Blacks in Technology (BIT) / Blacks United in Leading&quot;,&quot;optionId&quot;:&quot;95741031-fd94-4b0c-b762-f8cbc96690b6&quot;},{&quot;text&quot;:&quot;BuiltIn&quot;,&quot;optionId&quot;:&quot;5723b52d-a9cb-4424-8a9a-c97459069934&quot;},{&quot;text&quot;:&quot;Technology (BUILT)&quot;,&quot;optionId&quot;:&quot;6f0a6e4f-7b4e-4cfd-9a10-ad4ebfc460b0&quot;},{&quot;text&quot;:&quot;Comparably&quot;,&quot;optionId&quot;:&quot;a0a77544-0e52-4052-9e55-4c13a882757d&quot;},{&quot;text&quot;:&quot;Coupa Career Site&quot;,&quot;optionId&quot;:&quot;ff23b612-8fad-4001-9166-a0a3422a4f26&quot;},{&quot;text&quot;:&quot;Coupa Cares&quot;,&quot;optionId&quot;:&quot;9838cfb0-087e-4a15-b0ba-5699932ff225&quot;},{&quot;text&quot;:&quot;Current Customer&quot;,&quot;optionId&quot;:&quot;5da7081f-0ca6-47cf-8d8a-8830e9264b85&quot;},{&quot;text&quot;:&quot;Empower&quot;,&quot;optionId&quot;:&quot;3fd43212-6ac7-44fe-ab7c-42f3a85260dc&quot;},{&quot;text&quot;:&quot;Glassdoor&quot;,&quot;optionId&quot;:&quot;6f0e4229-d1fb-4663-97a1-921eab2dbca8&quot;},{&quot;text&quot;:&quot;HBCU Connect&quot;,&quot;optionId&quot;:&quot;f8770efd-b01c-46c5-8bf4-75e6ec80e87a&quot;},{&quot;text&quot;:&quot;Illuminate&quot;,&quot;optionId&quot;:&quot;9316bb7f-83fd-4585-a8a8-12132de1afc3&quot;},{&quot;text&quot;:&quot;LinkedIn&quot;,&quot;optionId&quot;:&quot;152514a0-6ffe-41a8-ab4b-0542b9a80a04&quot;},{&quot;text&quot;:&quot;National Hispanic MBA Association&quot;,&quot;optionId&quot;:&quot;077adfad-e9d9-4b73-8db2-78c627466969&quot;},{&quot;text&quot;:&quot;National Society of Black Engineers&quot;,&quot;optionId&quot;:&quot;2a7f37fd-dfd5-4c20-aa7c-0185391ee19e&quot;},{&quot;text&quot;:&quot;North Carolina A&amp;T&quot;,&quot;optionId&quot;:&quot;a235e582-a696-4e4e-aa6f-99e9647fc981&quot;},{&quot;text&quot;:&quot;Other&quot;,&quot;optionId&quot;:&quot;9843498b-8bd5-4fd5-8580-78c43d958386&quot;},{&quot;text&quot;:&quot;Professional Diversity Network&quot;,&quot;optionId&quot;:&quot;1031ad2a-4117-4fdf-8071-43633ef9aaf0&quot;},{&quot;text&quot;:&quot;Returning Intern/Employee&quot;,&quot;optionId&quot;:&quot;e599155c-3d2b-4b76-8a1a-6cf6320f7eb6&quot;},{&quot;text&quot;:&quot;Social Media&quot;,&quot;optionId&quot;:&quot;74740192-7628-4ca0-ac48-ab497997b071&quot;},{&quot;text&quot;:&quot;Webinar&quot;,&quot;optionId&quot;:&quot;758574d1-4abb-4c44-9f9b-dbd7a9704b69&quot;},{&quot;text&quot;:&quot;Women Who Code&quot;,&quot;optionId&quot;:&quot;779a97dc-f76a-4088-b503-51fdebf93eb5&quot;},{&quot;text&quot;:&quot;WomenHack&quot;,&quot;optionId&quot;:&quot;2f15ef7f-6e4b-4c13-9a95-00ece7c04d41&quot;}]},{&quot;type&quot;:&quot;dropdown&quot;,&quot;text&quot;:&quot;Have you previously been employed by Coupa?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:true,&quot;id&quot;:&quot;ba6faac3-d12e-42ad-8597-0368de4a8a83&quot;,&quot;prompt&quot;:&quot;&quot;,&quot;options&quot;:[{&quot;text&quot;:&quot;Yes&quot;,&quot;optionId&quot;:&quot;2de83b87-41cb-4d5c-8d92-cc80f9603158&quot;},{&quot;text&quot;:&quot;No&quot;,&quot;optionId&quot;:&quot;c2bb0280-141f-4975-9adf-4b6a167b9056&quot;}]},{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;What are your salary expectations (in local currency)?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:true,&quot;id&quot;:&quot;d1df2764-a3d7-4f29-87c6-a85eef7253dc&quot;},{&quot;type&quot;:&quot;dropdown&quot;,&quot;text&quot;:&quot;If your role requires it, would you be prepared to work in the office?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:true,&quot;id&quot;:&quot;d4608afa-2e49-4504-90bd-3fb4288f9efe&quot;,&quot;prompt&quot;:&quot;&quot;,&quot;options&quot;:[{&quot;text&quot;:&quot;Yes&quot;,&quot;optionId&quot;:&quot;406298ca-6646-4125-8147-c7198b401910&quot;},{&quot;text&quot;:&quot;No&quot;,&quot;optionId&quot;:&quot;58f93164-e89f-4de6-b4d8-6121a1199a8b&quot;}]},{&quot;type&quot;:&quot;multiple-select&quot;,&quot;text&quot;:&quot;If yes, how many days a week are you available to come into the office?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:false,&quot;id&quot;:&quot;2f595504-0f25-4c02-8e51-45acbb810955&quot;,&quot;options&quot;:[{&quot;text&quot;:&quot;3&quot;,&quot;optionId&quot;:&quot;cce470c9-4232-4a91-b19a-a48896598c24&quot;},{&quot;text&quot;:&quot;5&quot;,&quot;optionId&quot;:&quot;1517da86-c396-42e3-9af2-e65379d0983e&quot;}]},{&quot;type&quot;:&quot;textarea&quot;,&quot;text&quot;:&quot;For India-based roles: What is your notice period (in days)?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:false,&quot;id&quot;:&quot;1cd17255-ff0c-4a9a-88c3-5f75fac88176&quot;},{&quot;type&quot;:&quot;dropdown&quot;,&quot;text&quot;:&quot;Do you have any relatives, household members, or anyone with whom you have a close personal relationship currently employed at Coupa Software?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:true,&quot;id&quot;:&quot;97521063-dc0d-4da0-996a-2973c8752e4d&quot;,&quot;options&quot;:[{&quot;text&quot;:&quot;Yes&quot;,&quot;optionId&quot;:&quot;cd954d59-51ca-4098-a9dd-b3f5103501cf&quot;},{&quot;text&quot;:&quot;No&quot;,&quot;optionId&quot;:&quot;39b5565a-b197-45c6-8437-f5cad8df5985&quot;}],&quot;prompt&quot;:&quot;&quot;},{&quot;type&quot;:&quot;textarea&quot;,&quot;text&quot;:&quot;If yes, please provide their name(s) and department(s) so we can ensure there are no potential conflicts of interest or reporting-line conflicts during the interview process.&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:false,&quot;id&quot;:&quot;9c241f7f-0901-4730-8e2c-4407fd361702&quot;},{&quot;type&quot;:&quot;dropdown&quot;,&quot;text&quot;:&quot;Are you currently employed by a Coupa partner?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:true,&quot;id&quot;:&quot;7c7f7c91-06af-4028-b739-9be8861c1ff3&quot;,&quot;prompt&quot;:&quot;&quot;,&quot;options&quot;:[{&quot;text&quot;:&quot;Yes&quot;,&quot;optionId&quot;:&quot;704c1ca4-4d0b-4745-95dc-bab22993b714&quot;},{&quot;text&quot;:&quot;No&quot;,&quot;optionId&quot;:&quot;ceb99730-cf62-4bc3-a2a5-bea6797ec81d&quot;}]},{&quot;type&quot;:&quot;textarea&quot;,&quot;text&quot;:&quot;If yes, please specify the company.&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:false,&quot;id&quot;:&quot;0cbb0d0d-2420-446c-9d2c-e467f2b9cb95&quot;}],&quot;updatedByUserId&quot;:&quot;707eec53-9301-4491-8933-789f4df3e8d2&quot;,&quot;id&quot;:&quot;191c63fe-1a0a-4551-b067-21703be2ccb9&quot;}" name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][baseTemplate]">
+<ul>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width dropdown">
+<div class="text">How did you learn about this role?<span class="required">✱</span>
+</div>
+</div>
+<div class="application-field full-width required-field">
+<div class="application-dropdown">
+<select name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field0]" required="">
+<option value="">Select...</option>
+<option value="ALPHA">ALPHA</option>
+<option value="AnitaB">AnitaB</option>
+<option value="Black Tech Pipeline (BTP)">Black Tech Pipeline (BTP)</option>
+<option value="Blacks in Technology (BIT) / Blacks United in Leading">Blacks in Technology (BIT) / Blacks United in Leading</option>
+<option value="BuiltIn">BuiltIn</option>
+<option value="Technology (BUILT)">Technology (BUILT)</option>
+<option value="Comparably">Comparably</option>
+<option value="Coupa Career Site">Coupa Career Site</option>
+<option value="Coupa Cares">Coupa Cares</option>
+<option value="Current Customer">Current Customer</option>
+<option value="Empower">Empower</option>
+<option value="Glassdoor">Glassdoor</option>
+<option value="HBCU Connect">HBCU Connect</option>
+<option value="Illuminate">Illuminate</option>
+<option value="LinkedIn">LinkedIn</option>
+<option value="National Hispanic MBA Association">National Hispanic MBA Association</option>
+<option value="National Society of Black Engineers">National Society of Black Engineers</option>
+<option value="North Carolina A&amp;T">North Carolina A&amp;T</option>
+<option value="Other">Other</option>
+<option value="Professional Diversity Network">Professional Diversity Network</option>
+<option value="Returning Intern/Employee">Returning Intern/Employee</option>
+<option value="Social Media">Social Media</option>
+<option value="Webinar">Webinar</option>
+<option value="Women Who Code">Women Who Code</option>
+<option value="WomenHack">WomenHack</option>
+</select>
+</div>
+</div>
+</div>
+</li>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width dropdown">
+<div class="text">Have you previously been employed by Coupa?<span class="required">✱</span>
+</div>
+</div>
+<div class="application-field full-width required-field">
+<div class="application-dropdown">
+<select name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field1]" required="">
+<option value="">Select...</option>
+<option value="Yes">Yes</option>
+<option value="No">No</option>
+</select>
+</div>
+</div>
+</div>
+</li>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width text">
+<div class="text">What are your salary expectations (in local currency)?<span class="required">✱</span>
+</div>
+</div>
+<div class="application-field full-width required-field">
+<input required="required" class="card-field-input" type="text" placeholder="Type your response" value="" name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field2]">
+</div>
+</div>
+</li>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width dropdown">
+<div class="text">If your role requires it, would you be prepared to work in the office?<span class="required">✱</span>
+</div>
+</div>
+<div class="application-field full-width required-field">
+<div class="application-dropdown">
+<select name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field3]" required="">
+<option value="">Select...</option>
+<option value="Yes">Yes</option>
+<option value="No">No</option>
+</select>
+</div>
+</div>
+</div>
+</li>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width multiple-select">
+<div class="text">If yes, how many days a week are you available to come into the office?</div>
+</div>
+<div class="application-field full-width">
+<ul data-qa="checkboxes">
+<li>
+<label>
+<input type="checkbox" name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field4]" value="3">
+<span class="application-answer-alternative">3</span>
+</label>
+</li>
+<li>
+<label>
+<input type="checkbox" name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field4]" value="5">
+<span class="application-answer-alternative">5</span>
+</label>
+</li>
+</ul>
+</div>
+</div>
+</li>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width textarea">
+<div class="text">For India-based roles: What is your notice period (in days)?</div>
+</div>
+<div class="application-field full-width">
+<textarea class="card-field-input" name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field5]">
+</textarea>
+</div>
+</div>
+</li>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width dropdown">
+<div class="text">Do you have any relatives, household members, or anyone with whom you have a close personal relationship currently employed at Coupa Software?<span class="required">✱</span>
+</div>
+</div>
+<div class="application-field full-width required-field">
+<div class="application-dropdown">
+<select name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field6]" required="">
+<option value="">Select...</option>
+<option value="Yes">Yes</option>
+<option value="No">No</option>
+</select>
+</div>
+</div>
+</div>
+</li>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width textarea">
+<div class="text">If yes, please provide their name(s) and department(s) so we can ensure there are no potential conflicts of interest or reporting-line conflicts during the interview process.</div>
+</div>
+<div class="application-field full-width">
+<textarea class="card-field-input" name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field7]">
+</textarea>
+</div>
+</div>
+</li>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width dropdown">
+<div class="text">Are you currently employed by a Coupa partner?<span class="required">✱</span>
+</div>
+</div>
+<div class="application-field full-width required-field">
+<div class="application-dropdown">
+<select name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field8]" required="">
+<option value="">Select...</option>
+<option value="Yes">Yes</option>
+<option value="No">No</option>
+</select>
+</div>
+</div>
+</div>
+</li>
+<li class="application-question custom-question">
+<div>
+<div class="application-label full-width textarea">
+<div class="text">If yes, please specify the company.</div>
+</div>
+<div class="application-field full-width">
+<textarea class="card-field-input" name="cards[191c63fe-1a0a-4551-b067-21703be2ccb9][field9]">
+</textarea>
+</div>
+</div>
+</li>
+</ul>
+</div>
+<input type="hidden" id="multi-targeted-surveys-enabled" value="true">
+<div class="section page-centered application-form" id="countrySurvey_17dcfcac-1cb3-48b5-97f3-c9be0630cb92_64014102-d4fc-4844-a9c2-810990e4af72_508d350b-3173-4bb0-abe3-2453766e4a45_77092f52-276c-4b8a-acea-1d5a6adabbf0_79ce039e-1585-47e6-b110-1a1a8936465d_ca075bc2-4593-4cb2-a4a1-316375370323_2ec84f28-fd05-4039-a88c-4d99977d7279_ed2c2050-1df5-4c37-8f57-61f3c4ff3933_422c6403-03a3-4576-a1e0-e53a4d0fb33b_7cebf5b8-befd-4e15-b6a8-6fa24f37e8c5_712c0b3b-a3ec-4170-ad77-cbf26b243481_80b24153-8995-43f2-a434-cb6c87ddf79b_6a5a30fb-e45e-4fb1-bc20-0b3f755e9941_2408958b-f7eb-4361-bdbf-666c45ac9295_5c0bfef0-0223-40a6-8d9a-5b9dd0a9e6be_5fc1acd2-c129-486a-b20d-d495e627af1d_f5a9b1d9-f35a-4486-bc89-07394b2d3144_61d17b27-e787-4df1-8e67-4341c9ca1681_d3e73864-5e9f-4a4d-bc41-91612c8b9b81_b7e759ff-8a91-4d7d-93c6-27571bf14b3d_4e1d5e80-8a4e-458c-be01-c6457c39958c_434fda19-d84e-470a-8ece-72e5596b6630_c747fff8-cf81-47b5-902b-10f220696041_86332145-275b-4a86-8d72-48dc0a585046_ade3ddca-9750-4e9a-ae3a-8ffb26d0cb7b_1ba6fd5c-63a8-41fe-acae-5063795a1b05_0d57943b-5ab1-4c0a-be6f-6244663941ba_65094cd7-e85d-438b-bd8b-0a56f4f37f41_c1d87b7d-a904-45f3-87aa-58d1971f7d4e_b05ae09b-fede-4ff3-89cd-e08689df112c_9036d6c5-dff5-45ee-83b5-dbfd4976644f_5b2524cb-7a90-4f4b-ac14-2c6d23688bd8_27abe961-10b8-47e6-b13a-a6eb3b122065_6c447cb8-aedc-4b36-a499-93c7b905f078_62f0e4a3-1de9-486d-9da1-1adfafb2b839_7f6b018b-d231-4d5c-b0ab-987d89951071_d59acee5-8fda-4e99-846d-3036e96df19f_0b66de9e-6807-43bf-81ad-2bb8ef9e860c_65ad2729-82e5-49d0-81f3-ce076280c225_1885d095-b31f-493b-9ac6-273ec8d356ef_e772ba85-a05d-407d-8fad-0ab1f16309ef_1dbb6b63-d23d-4dc6-a187-52dff6c5e9f8_f3916ad3-e7a4-4b54-91dd-2287f8bfc1c0_0f3d1e88-f74b-4e73-87af-7634b1cb61a0_3ee220af-5984-4505-b7b2-7feb7c21f893_f8fc2f8c-0899-4f51-af8e-804f0150fb6d_207f9f7f-3508-44db-aa93-90ff554b259c_2ea56f1a-f7fe-414c-8a4a-e144033c5c58_0cf3f866-a1f2-4613-b5c2-bcc7465b7881_8f5a02f2-04c9-42c3-9cbc-0d8ed2616199_77965b6c-4661-49f1-9311-fe4d0e31cef5_2e75ff07-5b9f-4559-9896-79935c90ab89_5158cabe-2f7b-4a50-9cf4-3a886752562a_d01d938e-a185-4d24-87b6-40b0332eb297_dc51f5f2-a60f-4fc8-990a-3164c094bb5b_d8666adb-9dbf-4e46-be7a-c31a85e7febe_60aa5ada-c737-46e2-9f82-da045cd5e52c_c70b49fc-2123-4aef-9dfa-64f3b0b75d01_ec7a6dfa-cc94-4665-9647-8e0fa579d9a6_4c477953-7d0d-4b85-bb90-52e90e55c19c_28e478aa-e92a-430c-b75a-bb1f54d87b16_0ec2446a-31f5-4866-b61c-57615102a061_318839f2-9dac-4a94-9b42-5bce50a1877b_d2d70dee-fb76-464c-9379-735c60b83492_a57954e6-6a62-4988-9c1a-6cdf2822c029_51f2f4a2-2feb-4ad0-bd50-a828162fcd4a_8e9fda00-7c84-444e-a768-ccd8d02d7896_f8df11ad-be55-4fa5-abee-b2099b84dad9_fa25eb19-a5c3-44f7-a755-4f1831525cc2_8d94a630-f7da-4cac-982f-dd06541e9ddd_74d5542b-6903-4dfc-a2c7-85b0a7a4b0ff_bbf53f4a-fed9-4d90-a811-3997b01150b9_d5990b91-0b3d-4c7d-a09d-15841e3abf84_f8269bf6-a852-4d41-8819-01b6c9c58ab4_c05c0f98-4bf3-454c-b9be-13ae25ccb0b8_d7aa7da9-eb1b-4d21-820a-0c6e140d397f_b8e694bf-052c-4239-8246-99b023c381b9_f4916f27-8129-40e2-ae49-ee252b5e8768_002cf1dc-5f47-4921-b234-a3d7e15f5405_20f3ae85-b0a2-4591-b084-965e2800a64d_70c71d2c-6b4c-4c9c-8746-48e54948532a_64c70a43-fd62-451e-9ab1-056250037e65_faf1cbc8-6adf-45c6-be55-04bd01c0ffc7_3a8d961f-ea02-4ff7-9e0f-7a4c5102d68f_41dfbfa1-03c0-40f6-87ea-4c415a40446b_2873da26-4bed-46b5-8c2a-d32561d40b84_53758dec-8313-4f9f-9bb3-2d5af563292f_5bd0590d-e866-4b94-9cc1-9e2aba211041_1beb041e-eabf-4a00-99c0-b18e3d98df23_2f0dbca2-dc69-4fc5-9319-ecd7dfc3428e_127dee4c-64f6-435f-a7ff-9c6b58de22a8_627b472b-7e81-4011-b2a5-e57294b4034c_862cb33b-f02a-478e-a958-35965badc56f_0aa89a3f-a22d-4cbd-bfc1-6e394a8930ca_f617edb2-8b45-45a3-9ecd-a209a931efe4_5a0ba904-66e0-4b29-bd6c-68216cb91f83_1b38756d-54a1-4219-b180-98141f920241_086b5583-dc75-4831-a83d-1d814a132f30_d9f6bb81-7180-4e88-bccb-5399b1ec807b_9bf2dc96-98cb-4ab1-a56e-4a07be6fca64_d8b5fed4-c7ce-45a6-b3a3-8fd36be6860b_318796fd-5a52-4b5a-b5ea-9104ec529118_f1945cae-1f66-4c40-ad5e-00691dc5c174_6b42c78e-5dd5-4645-aa28-d516ea66229c_22e2d17b-a509-4094-9e71-ebd5b87af357_41c719ec-7671-4675-ada9-efbd67b9530d_e5f90b91-e104-4baa-b3e8-d787c354c666_8300a5eb-9937-414d-9a16-618f912b44e2_888943b8-394f-4b18-be8d-3e106340619f_153d835a-3a85-4bab-9c76-71ea6c4c22d8_ade00980-b5e3-4cdf-85e2-79efca7a93af_e3a6bb28-ef72-49d0-91b2-f45baffeaabb_b2ee9887-6069-47bf-a77a-0b6c3f512d82_91ba18ff-6878-4930-afd0-41b3ed16b921_f77b16f7-bf51-4cfd-b7ba-742fd77558c1_9a6e31af-dbf6-467b-bc25-48cdbf0313d9_3284f433-4d27-46d9-a020-f3fcb8565f7e
+
+">
+<hr>
+<h4 data-qa="card-name">Equal Employment Opportunity Survey for Coupa (Global)</h4>
+<p>We invite you to complete this optional survey to help us evaluate our diversity and inclusion efforts. Participation is voluntary, and choosing not to answer will not affect your job application. 
+
+Your responses are confidential but not anonymous: they are stored separately from your name and application, but because we collect the date, time, and job posting, we cannot guarantee they could never be linked back to you. Access is limited to authorized personnel, responses are never shared with recruiters or hiring managers, and results are used only in aggregate to evaluate our diversity and inclusion efforts.</p>
+<input type="hidden" value="{&quot;createdAt&quot;:1615410204074,&quot;updatedAt&quot;:1615410204074,&quot;text&quot;:&quot;Equal Employment Opportunity Survey for Coupa (Global)&quot;,&quot;instructions&quot;:&quot;We invite you to complete this optional survey to help us evaluate our diversity and inclusion efforts. Participation is voluntary, and choosing not to answer will not affect your job application. \n\nYour responses are confidential but not anonymous: they are stored separately from your name and application, but because we collect the date, time, and job posting, we cannot guarantee they could never be linked back to you. Access is limited to authorized personnel, responses are never shared with recruiters or hiring managers, and results are used only in aggregate to evaluate our diversity and inclusion efforts.&quot;,&quot;type&quot;:&quot;survey&quot;,&quot;fields&quot;:[{&quot;type&quot;:&quot;multiple-choice&quot;,&quot;text&quot;:&quot;What is your age range?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:false,&quot;id&quot;:&quot;e3a9e542-806c-451c-b9a6-179f100850ca&quot;,&quot;options&quot;:[{&quot;text&quot;:&quot;18-24&quot;},{&quot;text&quot;:&quot;25-34&quot;},{&quot;text&quot;:&quot;35-44&quot;},{&quot;text&quot;:&quot;45-54&quot;},{&quot;text&quot;:&quot;55-64&quot;},{&quot;text&quot;:&quot;65+&quot;},{&quot;text&quot;:&quot;Decline to self-identify&quot;}]},{&quot;type&quot;:&quot;multiple-choice&quot;,&quot;text&quot;:&quot;What gender do you identify as?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:false,&quot;id&quot;:&quot;3be83176-78b1-4f8c-ba95-f7280e22d057&quot;,&quot;options&quot;:[{&quot;text&quot;:&quot;Female&quot;},{&quot;text&quot;:&quot;Male&quot;},{&quot;text&quot;:&quot;Non-binary&quot;},{&quot;text&quot;:&quot;Decline to self-identify&quot;}]},{&quot;type&quot;:&quot;multiple-choice&quot;,&quot;text&quot;:&quot;What is your highest level of education completed?&quot;,&quot;description&quot;:&quot;&quot;,&quot;required&quot;:false,&quot;id&quot;:&quot;1f417069-25b9-4dfc-879a-a2e29d1de60e&quot;,&quot;options&quot;:[{&quot;text&quot;:&quot;Secondary school or equivalent&quot;,&quot;optionId&quot;:&quot;8702ecf3-a6b5-475a-9f94-16b11cc4fa14&quot;},{&quot;text&quot;:&quot;BSc or BA&quot;},{&quot;text&quot;:&quot;Advanced degree (MS, MA, JD, MD, PhD, etc.)&quot;},{&quot;text&quot;:&quot;Decline to self-identify&quot;}]}],&quot;accountId&quot;:&quot;965b74f1-3802-484a-9511-459bbdaccb55&quot;,&quot;id&quot;:&quot;adf33812-c3bf-4b41-8376-55d4cd7a72c5&quot;}" data-name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][baseTemplate]" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][baseTemplate]">
+<input type="hidden" value="2df8c884-2007-47de-8e87-00f7c557101d" data-name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][surveyId]" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][surveyId]">
+<input type="hidden" value="" data-name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][candidateSelectedLocation]" name="">
+<ul>
+<li class="application-question">
+<div class="application-label full-width multiple-choice">
+<div class="text">What is your age range?</div>
+</div>
+<div class="application-field full-width">
+<ul data-qa="multiple-choice">
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field0]" value="18-24">
+<span class="application-answer-alternative">18-24</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field0]" value="25-34">
+<span class="application-answer-alternative">25-34</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field0]" value="35-44">
+<span class="application-answer-alternative">35-44</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field0]" value="45-54">
+<span class="application-answer-alternative">45-54</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field0]" value="55-64">
+<span class="application-answer-alternative">55-64</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field0]" value="65+">
+<span class="application-answer-alternative">65+</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field0]" value="Decline to self-identify">
+<span class="application-answer-alternative">Decline to self-identify</span>
+</label>
+</li>
+</ul>
+</div>
+</li>
+<li class="application-question">
+<div class="application-label full-width multiple-choice">
+<div class="text">What gender do you identify as?</div>
+</div>
+<div class="application-field full-width">
+<ul data-qa="multiple-choice">
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field1]" value="Female">
+<span class="application-answer-alternative">Female</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field1]" value="Male">
+<span class="application-answer-alternative">Male</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field1]" value="Non-binary">
+<span class="application-answer-alternative">Non-binary</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field1]" value="Decline to self-identify">
+<span class="application-answer-alternative">Decline to self-identify</span>
+</label>
+</li>
+</ul>
+</div>
+</li>
+<li class="application-question">
+<div class="application-label full-width multiple-choice">
+<div class="text">What is your highest level of education completed?</div>
+</div>
+<div class="application-field full-width">
+<ul data-qa="multiple-choice">
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field2]" value="Secondary school or equivalent">
+<span class="application-answer-alternative">Secondary school or equivalent</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field2]" value="BSc or BA">
+<span class="application-answer-alternative">BSc or BA</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field2]" value="Advanced degree (MS, MA, JD, MD, PhD, etc.)">
+<span class="application-answer-alternative">Advanced degree (MS, MA, JD, MD, PhD, etc.)</span>
+</label>
+</li>
+<li>
+<label>
+<input type="radio" name="surveysResponses[adf33812-c3bf-4b41-8376-55d4cd7a72c5][responses][field2]" value="Decline to self-identify">
+<span class="application-answer-alternative">Decline to self-identify</span>
+</label>
+</li>
+</ul>
+</div>
+</li>
+</ul>
+</div>
+<input type="hidden" name="accountId" value="965b74f1-3802-484a-9511-459bbdaccb55">
+<input type="hidden" name="linkedInData" value="">
+<input type="hidden" name="origin" value="">
+<input type="hidden" name="referer" value="">
+<input type="hidden" name="timezone" id="applicant-timezone" value="Asia/Calcutta">
+<input type="hidden" name="socialReferralKey" value="">
+<input type="hidden" name="socialSource" value="">
+<input type="hidden" name="resumeStorageId" value="">
+<input id="hcaptchaResponseInput" type="hidden" name="h-captcha-response" value="">
+<button id="hcaptchaSubmitBtn" type="submit" class="hidden">
+</button>
+<input type="hidden" name="source" value="">
+<div class="section page-centered application-form" data-qa="consent-section">
+<hr>
+<ul>
+<li class="application-question">
+<div class="application-field full-width">
+<p data-qa="legitimate-interest-copy">By applying for this position, your data will be processed as per Coupa Software, Inc.&nbsp;<span class="text-muted mt1 underline">
+<a href="https://www.coupa.com/privacy-policy/" target="_blank" data-qa="privacy-link">Privacy Policy</a>
+</span>.</p>
+</div>
+</li>
+</ul>
+</div>
+<div id="h-captcha" class="h-captcha" data-sitekey="e33f87f8-88ec-4e1a-9a13-df9bbb1d8120">
+</div>
+<div class="section page-centered application-form last-section-apply">
+<button id="btn-submit" type="button" class="postings-btn template-btn-submit hex-color" data-qa="btn-submit" href="#">Submit application</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+<div class="main-footer page-full-width">
+<div class="main-footer-text">
+<p>
+<a href="https://www.coupa.com/careers">Coupa Software, Inc. Home Page</a>
+</p>
+<div class="mt1">
+<p>We may use artificial intelligence (AI) tools to support parts of the hiring process, such as reviewing applications, analyzing resumes, or assessing responses and identifying potential inconsistencies or verification signals in application materials based on available information. These tools assist our recruitment team but do not replace human judgment. Final hiring decisions are ultimately made by humans. If you would like more information about how your data is processed, please contact us.</p>
+</div>
+<a href="https://www.lever.co/job-seeker-support/" class="image-link">
+<span>Jobs powered by </span>
+</a>
+</div>
+</div>
+</body>
+</html>

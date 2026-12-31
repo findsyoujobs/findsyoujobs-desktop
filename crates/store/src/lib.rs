@@ -4,6 +4,7 @@ pub mod applicant;
 pub mod applications;
 pub mod apply;
 mod backup;
+pub mod chats;
 pub mod documents;
 mod due;
 pub mod holds;
@@ -45,6 +46,7 @@ pub const STATEMENTS: &[&[&str]] = &[
     applicant::STATEMENTS,
     applications::STATEMENTS,
     apply::STATEMENTS,
+    chats::STATEMENTS,
     documents::STATEMENTS,
     holds::STATEMENTS,
     jobs::STATEMENTS,

@@ -3,6 +3,7 @@
 
 mod cast;
 mod error;
+mod hands;
 mod keys;
 mod read;
 mod state;
@@ -34,6 +35,7 @@ use state::{Document, Listener, PageState};
 
 pub use cast::Cast;
 pub use error::PageError;
+pub use hands::{Driver, Hand};
 pub use keys::{Key, Keystroke, Leave, TypingPlan};
 pub use read::{AxEntry, Paper, PdfOptions};
 pub use state::{Dialog, DialogAnswer};
@@ -55,9 +57,10 @@ struct Tab {
     session: SessionId,
     state: Arc<watch::Sender<PageState>>,
     mouse: Mutex<Point>,
+    input: tokio::sync::Mutex<()>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 struct Point {
     x: f64,
     y: f64,
@@ -143,6 +146,7 @@ impl Page {
             session,
             state,
             mouse: Mutex::default(),
+            input: tokio::sync::Mutex::default(),
         }));
         listener.prepare(&page.0.session).await?;
         page.call(&SetFocusEmulationEnabled { enabled: true })
@@ -228,6 +232,17 @@ impl Page {
                 }),
             };
         }
+    }
+
+    /// Where the page stands now.
+    pub fn url(&self) -> String {
+        self.0.state.borrow().url.clone()
+    }
+
+    /// Where the page stands, as soon as that is not `url`.
+    pub async fn moved_from(&self, url: &str) -> Result<String, PageError> {
+        self.until(|state| (state.url != url).then(|| state.url.clone()))
+            .await
     }
 
     /// The value of `expression` in the page's own document, in a world its scripts cannot see.
@@ -633,7 +648,10 @@ impl Page {
         let object = object.ok_or_else(|| gone("its document has left the page".into()))?;
         let function = format!(
             "async function (...given) {{
-                if (!this.isConnected || this.ownerDocument !== document) return {{ gone: true }};
+                if (!this.isConnected || this.ownerDocument !== document) {{
+                    globalThis.giveUp?.();
+                    return {{ gone: true }};
+                }}
                 return {{ done: await {function}(this, ...given) }};
             }}"
         );

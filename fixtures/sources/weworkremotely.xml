@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss">
+  <channel>
+    <title>We Work Remotely: Remote jobs in design, programming, marketing and more</title>
+    <link>https://weworkremotely.com/remote-jobs.rss</link>
+    <description>We Work Remotely: Remote jobs in design, programming, marketing and more</description>
+    <language>en-US</language>
+    <ttl>60</ttl>
+    <item>
+      <media:content url="https://wwr-pro.s3.amazonaws.com/logos/0084/0935/logo.gif" type="image/png"/>
+      <title>Proxify AB: Senior Cybersecurity Engineer</title>
+      <region>Anywhere in the World</region>
+      <country></country>
+      <state>Stockholm</state>
+      <skills>Security and Cyber Security</skills>
+      <category>All Other Remote</category>
+      <type>Full-Time</type>
+      <description>&lt;img src="https://we-work-remotely.imgix.net/logos/0084/0935/logo.gif?ixlib=rails-4.0.0&amp;w=50&amp;h=50&amp;dpr=2&amp;fit=fill&amp;auto=compress" /&gt;
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; Sweden
+    &lt;br /&gt;&lt;strong&gt;URL:&lt;/strong&gt; &lt;a href="http://career.proxify.io"&gt;http://career.proxify.io&lt;/a&gt;
+&lt;/p&gt;
+
+&lt;div&gt;
+&lt;h4&gt;&lt;strong&gt;The Role:&lt;/strong&gt;&lt;/h4&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;p&gt;On behalf of our client, we are seeking a &lt;strong&gt;Senior Cybersecurity Engineer&lt;/strong&gt; to design, implement, and strengthen security controls across cloud infrastructure, networks, identities, and enterprise applications.&lt;/p&gt;
+&lt;p&gt;In this hands-on technical role, you will serve as a key security anchor—proactively identifying architectural vulnerabilities, hardening production environments, automating threat detection and response, and guiding engineering teams on secure-by-design practices. You will bridge defensive operations and security architecture to measurably reduce organizational cyber risk while enabling fast, reliable business delivery.&lt;/p&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;h4&gt;&lt;strong&gt;What we’re looking for:&lt;/strong&gt;&lt;/h4&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;5+ years of hands-on experience in cybersecurity engineering, infrastructure security, cloud security, or senior security operations.&lt;/li&gt;
+&lt;li&gt;Strong practical expertise securing major cloud platforms (AWS, Azure, or GCP) and enterprise identity providers (e.g., Microsoft Entra ID, Okta), including IAM hardening, MFA, and conditional access.&lt;/li&gt;
+&lt;li&gt;Solid hands-on experience working with SIEM, EDR/XDR, and vulnerability management platforms (e.g., Splunk, Microsoft Sentinel, CrowdStrike, Defender XDR, Qualys, or Tenable).&lt;/li&gt;
+&lt;li&gt;Deep understanding of TCP/IP networking, firewalls, VPNs/ZTNA, TLS/PKI, and Linux/Windows operating system hardening.&lt;/li&gt;
+&lt;li&gt;Proficiency in at least one scripting language (Python, PowerShell, or Bash) to automate security tasks, parse logs, and integrate security APIs.&lt;/li&gt;
+&lt;li&gt;Clear, pragmatic communicator capable of translating technical security risks into actionable priorities for both engineering teams and non-technical stakeholders.&lt;/li&gt;
+&lt;li&gt;Located in CET timezone (+/- 3 hours), we are unable to consider applications from candidates in other time zones.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;h4&gt;&lt;strong&gt;Nice-to-Have Skills:&lt;/strong&gt;&lt;/h4&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Experience securing containerized workloads and Kubernetes clusters.&lt;/li&gt;
+&lt;li&gt;Familiarity with Infrastructure-as-Code (Terraform, CloudFormation) and CI/CD security tooling (SAST/DAST/SCA).&lt;/li&gt;
+&lt;li&gt;Hands-on experience with penetration testing, purple-team exercises, or offensive security assessments.&lt;/li&gt;
+&lt;li&gt;Relevant industry certifications such as CISSP, CISM, AWS Certified Security – Specialty, AZ-500, or OSCP.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;h4&gt;&lt;strong&gt;Responsibilities:&lt;/strong&gt;&lt;/h4&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Design and enforce baseline security controls, zero-trust principles, network segmentation, and least-privilege identity/access policies (IAM) across cloud and hybrid environments.&lt;/li&gt;
+&lt;li&gt;Build and tune detection rules across SIEM and EDR/XDR platforms; lead technical triage, containment, forensic investigation, and root-cause remediation during high-severity security incidents.&lt;/li&gt;
+&lt;li&gt;Own vulnerability discovery, risk-based prioritization, and end-to-end remediation tracking across servers, endpoints, containers, and cloud workloads.&lt;/li&gt;
+&lt;li&gt;Partner with software and platform engineers to embed security reviews, threat modeling, secrets management, and automated security checks into CI/CD workflows.&lt;/li&gt;
+&lt;li&gt;Develop scripts and automated workflows to eliminate manual operational toil, streamline alert enrichment, and enforce continuous compliance.&lt;/li&gt;
+&lt;li&gt;Maintain security standards, architectural documentation, and audit evidence aligned with frameworks such as ISO 27001, SOC 2, NIST, or GDPR.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/div&gt;
+&lt;div&gt;&amp;nbsp;&lt;/div&gt;
+&lt;h4&gt;&lt;strong&gt;What we offer:&lt;br&gt;&lt;/strong&gt;&lt;/h4&gt;
+&lt;div&gt;&amp;nbsp;&lt;/div&gt;
+&lt;div&gt;&lt;strong&gt;Get paid, not played&lt;br&gt;&lt;/strong&gt;&lt;/div&gt;
+&lt;div&gt;No more unreliable clients. Enjoy on-time monthly payments with flexible withdrawal options.&lt;br&gt;&lt;br&gt;&lt;/div&gt;
+&lt;div&gt;&lt;strong&gt;&lt;br&gt;Predictable project hours&lt;br&gt;&lt;/strong&gt;&lt;/div&gt;
+&lt;div&gt;Enjoy a harmonious work-life balance with consistent 8-hour working days with clients.&lt;br&gt;&lt;br&gt;&lt;/div&gt;
+&lt;div&gt;&lt;br&gt;&lt;strong&gt;Flex days, so you can recharge&lt;br&gt;&lt;/strong&gt;&lt;/div&gt;
+&lt;div&gt;Enjoy up to 24 flex days off per year without losing pay, for full-time positions found through Proxify.&lt;br&gt;&lt;br&gt;&lt;/div&gt;
+&lt;div&gt;&lt;br&gt;&lt;strong&gt;Career-accelerating positions at cutting-edge companies&lt;br&gt;&lt;/strong&gt;&lt;/div&gt;
+&lt;div&gt;Discover exclusive long-term remote positions at the world's most exciting companies.&lt;br&gt;&lt;br&gt;&lt;/div&gt;
+&lt;div&gt;&lt;br&gt;&lt;strong&gt;Hand-picked opportunities just for you&lt;br&gt;&lt;/strong&gt;&lt;/div&gt;
+&lt;div&gt;Skip the typical recruitment roadblocks and biases with personally matched positions.&lt;br&gt;&lt;br&gt;&lt;/div&gt;
+&lt;div&gt;&lt;br&gt;&lt;strong&gt;One seamless process, multiple opportunities&lt;/strong&gt;&lt;/div&gt;
+&lt;div&gt;&lt;br&gt;A one-time contracting process for endless opportunities, with no extra assessments.&lt;br&gt;&lt;br&gt;&lt;/div&gt;
+&lt;div&gt;&lt;br&gt;&lt;strong&gt;Compensation&lt;br&gt;&lt;/strong&gt;&lt;/div&gt;
+&lt;div&gt;Enjoy the same pay, every month with positions landed through Proxify.&lt;/div&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/proxify-ab-senior-cybersecurity-engineer?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=all-other-remote-jobs"&gt;https://weworkremotely.com/remote-jobs/proxify-ab-senior-cybersecurity-engineer?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=all-other-remote-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate>Wed, 30 Dec 2026 12:05:00 +0000</pubDate>
+      <expires_at>Fri, 29 Jan 2027 12:05:00 +0000</expires_at>
+      <guid>https://weworkremotely.com/remote-jobs/proxify-ab-senior-cybersecurity-engineer</guid>
+      <link>https://weworkremotely.com/remote-jobs/proxify-ab-senior-cybersecurity-engineer?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=all-other-remote-jobs</link>
+    </item>
+    <item>
+      <media:content url="https://wwr-pro.s3.amazonaws.com/logos/0171/6830/logo.gif" type="image/png"/>
+      <title>Expensify: Customer Success Manager</title>
+      <region>Anywhere in the World</region>
+      <country>🇺🇸 United States of America</country>
+      <state>Oregon</state>
+      <skills>Customer Relationship Management</skills>
+      <category>Customer Support</category>
+      <type>Full-Time</type>
+      <description>&lt;img src="https://we-work-remotely.imgix.net/logos/0171/6830/logo.gif?ixlib=rails-4.0.0&amp;w=50&amp;h=50&amp;dpr=2&amp;fit=fill&amp;auto=compress" /&gt;
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; San Francisco, CA
+    &lt;br /&gt;&lt;strong&gt;URL:&lt;/strong&gt; &lt;a href="https://we.are.expensify.com/"&gt;https://we.are.expensify.com/&lt;/a&gt;
+&lt;/p&gt;
+
+&lt;h2&gt;Your Mission, Should You Choose To Accept&lt;/h2&gt;
+&lt;p&gt;Join our passionate team of customer experts to solve real-world problems and help people spend less time managing expenses and more time pursuing their real goals. As we revolutionize the way people manage their expenses, being part of the Expensify team means building the easiest, fastest, and most efficient platform to automate everything expense-related.&lt;/p&gt;
+&lt;div&gt;&amp;nbsp;&lt;/div&gt;
+&lt;h2&gt;Customer Success Management at Expensify&lt;/h2&gt;
+&lt;p&gt;Own a portfolio of our mid-market and enterprise customers, from onboarding through renewal and growth. You'll be the person enterprise customers trust to keep things running, and to spot the next opportunity before they've even asked. If you like turning usage data into revenue outcomes and holding your own in a C-suite conversation, this one's for you.&lt;/p&gt;
+&lt;div&gt;&amp;nbsp;&lt;/div&gt;
+&lt;p&gt;As a Customer Success Manager, your responsibilities include:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;Building trusted relationships with senior stakeholders across finance, IT and operations, right up to the C-suite&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Owning the full account lifecycle, from onboarding through adoption, renewal and growth&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Spotting risk and configuration issues early, and proactively solving them&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Guiding customers through migrations and product rollouts, instilling confidence in the product and your ability to support them in any software transition within their tech stack&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Turning usage data into a clear account plan that ties activity back to revenue&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Driving adoption of Expensify's core products, including expense management, global reimbursement, Expensify Card and Travel&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Troubleshooting technical issues hands-on, from accounting integrations and card feeds to SSO and API workflows, and tracing each one to its root cause&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Acting as the bridge between customers and our product and engineering teams, translating customer feedback into something they can act on&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Managing renewals, upsell and cross-sell conversations, and holding your own in contract talks&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;You'll be expected to:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;Improve net dollar retention across your portfolio&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Engage with your accounts every quarter&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Forecast and increase contract renewals&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Increase product adoption across your accounts&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;About You&lt;/h2&gt;
+&lt;p&gt;We're looking for a Customer Success Manager who thinks like a product manager and acts like a trusted advisor. You've owned renewals, run QBRs and grown accounts through cross-sell and upsell. You understand how software works, and financial systems knowledge is a bonus. You're comfortable with data, not vibes, and you build account plans that tie activity back to revenue. You use AI to work smarter, but you never let it replace your own judgment. You see a problem and want to fix it, even when it isn't technically yours to fix.&lt;/p&gt;
+&lt;h3&gt;&lt;br&gt;Experience and Background&lt;/h3&gt;
+&lt;p&gt;Required&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;3+ years of B2B SaaS account management or customer success experience, with direct ownership of a customer portfolio&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Experience owning renewals, retention, and growth, including commercial conversations around pricing, expansion, or contract terms&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Strong product and technical fluency, with experience working through APIs, integrations, or other connected software systems&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Strong data literacy, including using spreadsheets, dashboards, usage data, and reporting tools to make decisions and build a business case&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Strong written and verbal communication, with the ability to work effectively with both technical teams and senior customer stakeholders&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Comfort operating autonomously, setting priorities and managing competing demands without heavy day-to-day direction&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Desirable&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;Experience managing enterprise accounts, or a mix of mid-market and enterprise&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Experience with FinTech, payments, spend management, accounting, ERP, or other financial software&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Familiarity with tools and integrations such as NetSuite, Okta, Workday, HubSpot, GitHub, Gong, or similar platforms&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Experience using AI to automate workflows, improve processes, or solve business problems&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Experience managing global customers and working effectively across time zones and asynchronously&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Compensation &amp;amp; Benefits:&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;401(k) with up to 4.5% employer match&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;100% employer-paid medical, dental, and vision coverage&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;$20,000 annual fertility and family-building benefit through Carrot&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Up to $5,000 in relocation reimbursement if you move to one of our offices&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Three months of paid parental leave; six months for birthing parents&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Commuter, healthcare FSA, and dependent care FSA benefits&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Flexible vacation policy&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/expensify-customer-success-manager?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-customer-support-jobs"&gt;https://weworkremotely.com/remote-jobs/expensify-customer-success-manager?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-customer-support-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate>Wed, 18 Nov 2026 21:56:22 +0000</pubDate>
+      <expires_at>Sun, 17 Jan 2027 21:56:22 +0000</expires_at>
+      <guid>https://weworkremotely.com/remote-jobs/expensify-customer-success-manager</guid>
+      <link>https://weworkremotely.com/remote-jobs/expensify-customer-success-manager?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=remote-customer-support-jobs</link>
+    </item>
+    <item>
+      <title>System One: Software QA / Test Automation Engineer - 2 positions - 100% remote</title>
+      <region>USA Only</region>
+      <country></country>
+      <state></state>
+      <skills></skills>
+      <category>Full-Stack Programming</category>
+      <type>Full-Time</type>
+      <description>
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; Ashburn, Virginia
+&lt;/p&gt;
+
+&lt;h3&gt;Job Description&lt;/h3&gt;&lt;div&gt;Job Description&lt;div&gt;&lt;p&gt;&lt;strong&gt;Job Title: Software QA / Test Automation Engineer &lt;br&gt; Number of positions: 2, Mid and Senior Level&lt;br&gt; Location: 100 % remote BUT local to MD, VA, DC &lt;br&gt; Type: Contract, 1 year expected&lt;br&gt; Compensation: W-2 only, negotiable&lt;br&gt; Hours: 40 hours/week&lt;br&gt; Security Clearance: FAA end client, requires citizenship with Public Trust&lt;/strong&gt;&lt;/p&gt; &lt;p&gt;&lt;strong&gt;Responsibilities&lt;/strong&gt;&lt;/p&gt; &lt;ul&gt; &lt;li&gt;Design, develop, and maintain automated testing frameworks and QA standards. &lt;/li&gt; &lt;li&gt;Implement automated unit, integration, API, and end-to-end testing within CI/CD pipelines. &lt;/li&gt; &lt;li&gt;Develop and maintain AI-driven test-script generation capabilities to improve testing efficiency and coverage. &lt;/li&gt; &lt;li&gt;Perform feature and functional testing of Java-based cloud applications deployed across AWS ECS, EKS, and OpenShift. &lt;/li&gt; &lt;li&gt;Validate application functionality across Development, Test, and Operations environments. &lt;/li&gt; &lt;li&gt;Conduct security and compliance testing, including SAST/DAST integration and FISMA High control validation. &lt;/li&gt; &lt;li&gt;Support continuous monitoring, ATO documentation, and testing evidence requirements. &lt;/li&gt; &lt;li&gt;Collaborate with software developers, cloud engineers, and DevSecOps teams to identify and resolve defects. &lt;/li&gt; &lt;/ul&gt; &lt;p&gt;&lt;strong&gt;Requirements&lt;/strong&gt;&lt;/p&gt; &lt;ul&gt; &lt;li&gt;Strong experience in software quality assurance and automated testing. &lt;/li&gt; &lt;li&gt;Hands-on experience developing automated test scripts and frameworks. &lt;/li&gt; &lt;li&gt;Experience with AI-driven test generation or AI-assisted testing tools. &lt;/li&gt; &lt;li&gt;Experience with testing tools such as Playwright, JUnit, TestNG, or similar frameworks. &lt;/li&gt; &lt;li&gt;Experience with API testing, REST services, integration testing, and performance testing. &lt;/li&gt; &lt;li&gt;Experience integrating automated tests into CI/CD pipelines. &lt;/li&gt; &lt;li&gt;Familiarity with Java-based applications, microservices, and containerized environments. &lt;/li&gt; &lt;li&gt;Experience testing cloud-native applications deployed on AWS ECS, EKS, or OpenShift. &lt;/li&gt; &lt;li&gt;Understanding of DevSecOps, secure software development, and federal security requirements. &lt;/li&gt; &lt;li&gt;Previous experience supporting FAA, DOT, or other federal government programs. &lt;/li&gt; &lt;li&gt;Experience with AWS GovCloud and cloud migration testing. &lt;/li&gt; &lt;li&gt;Knowledge of FISMA High/FedRAMP High, NIST 800-53, and ATO processes. &lt;/li&gt; &lt;li&gt;Experience with GitLab, Tekton, Argo CD, and container-based test automation. &lt;/li&gt; &lt;li&gt;Familiarity with MongoDB, PostgreSQL, and database validation. &lt;/li&gt; &lt;li&gt;Experience working in Scaled Agile (SAFe) environments &lt;/li&gt; &lt;/ul&gt; &lt;strong&gt;Of importance - cross cutting experience desired - &lt;/strong&gt;&lt;br&gt; &lt;ul&gt; &lt;li&gt;&lt;strong&gt;On-prem?AWS migration of containerized workloads&lt;/strong&gt; — lift-and-reshape / re-platforming; cutover, parallel-run, data-tier (Mongo/Postgres) connectivity; rollback planning. &lt;/li&gt; &lt;li&gt;&lt;strong&gt;Hands-on across all three container platforms:&lt;/strong&gt; &lt;strong&gt;Amazon ECS&lt;/strong&gt; (task definitions, EC2, Service Connect, ALB/WAF), &lt;strong&gt;Amazon EKS&lt;/strong&gt; (Kubernetes, Helm, operators, NetworkPolicies, Ingress), and &lt;strong&gt;Red Hat OpenShift&lt;/strong&gt; (self-managed on EC2; SCCs, Routes, &lt;span class="long-word"&gt;BuildConfigs/Tekton,&lt;/span&gt; internal registry/Quay). &lt;/li&gt; &lt;li&gt;&lt;strong&gt;AWS GovCloud + commercial&lt;/strong&gt; (Leidos CloudBank), multi-account/VPC, DMZ vs. private segmentation for internet-facing vs. internal tiers. &lt;/li&gt; &lt;li&gt;&lt;strong&gt;FISMA High / FedRAMP High&lt;/strong&gt; build and sustainment — STIG hardening, NIST 800-53 control implementation, SSP/ATO support, continuous monitoring (ConMon), POA&amp;amp;M. &lt;/li&gt; &lt;li&gt;&lt;strong&gt;DevSecOps toolchain / secure SDLC&lt;/strong&gt; — CI/CD &lt;span class="long-word"&gt;(GitLab/Tekton/Argo&lt;/span&gt; CD), SAST/DAST/SCA/IaC scanning, SBOM, image signing/scanning (Quay/Clair/ACS), secrets management (Vault/External Secrets), policy-as-code. &lt;/li&gt; &lt;li&gt;&lt;strong&gt;Scaled Agile (SAFe)&lt;/strong&gt; delivery integrated into mixed Leidos/customer teams; &lt;strong&gt;Java&lt;/strong&gt; ecosystem familiarity (it’s a Java-AI–heavy program). &lt;/li&gt; &lt;/ul&gt; &lt;p&gt;System One, and its subsidiaries including Mountain Ltd., are leaders in delivering outsourced services and workforce solutions across North America. We help clients get work done more efficiently and economically, without compromising quality. System One not only serves as a valued partner for our clients, but we offer eligible employees health and welfare benefits coverage options including medical, dental, vision, spending accounts, life insurance, voluntary plans, as well as participation in a 401(k) plan.&lt;/p&gt; &lt;p&gt;System One is an Equal Opportunity Employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex (including pregnancy, childbirth, or related medical conditions), sexual orientation, gender identity, age, national origin, disability, family care or medical leave status, genetic information, veteran status, marital status, or any other characteristic protected by applicable federal, state, or local law.&lt;/p&gt; &lt;p&gt;#M1&lt;br&gt; #LI-CB3&lt;br&gt; &lt;br&gt; Ref: #851-Rockville-S1&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/system-one-software-qa-test-automation-engineer-2-positions-100-remote?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-full-stack-programming-jobs"&gt;https://weworkremotely.com/remote-jobs/system-one-software-qa-test-automation-engineer-2-positions-100-remote?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-full-stack-programming-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate>Mon, 28 Dec 2026 16:08:03 +0000</pubDate>
+      <expires_at>Wed, 27 Jan 2027 16:08:03 +0000</expires_at>
+      <guid>https://weworkremotely.com/remote-jobs/system-one-software-qa-test-automation-engineer-2-positions-100-remote</guid>
+      <link>https://weworkremotely.com/remote-jobs/system-one-software-qa-test-automation-engineer-2-positions-100-remote?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=remote-full-stack-programming-jobs</link>
+    </item>
+  </channel>
+</rss>

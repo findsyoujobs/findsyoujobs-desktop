@@ -152,6 +152,18 @@
   }
 }
 
+@keyframes halo {
+  0%,
+  100% {
+    opacity: .22;
+  }
+
+  50% {
+    opacity: .9;
+    transform: scale(1.08);
+  }
+}
+
 @layer components {
   .avatar {
     background: oklch(.93 .05 var(--hue));
@@ -161,6 +173,47 @@
   :root[data-theme="dark"] .avatar {
     background: oklch(.32 .06 var(--hue));
     color: oklch(.85 .09 var(--hue));
+  }
+
+  .face {
+    --skin: oklch(.88 .09 var(--hue));
+    --rim: oklch(.56 .15 var(--hue));
+    position: relative;
+    display: grid;
+    flex: none;
+    border-radius: 50%;
+  }
+
+  .face-open {
+    padding: 4px;
+    outline: 2px solid var(--rim);
+    outline-offset: 2px;
+  }
+
+  .face-unread::after {
+    position: absolute;
+    top: -2px;
+    inset-inline-end: -2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--rim);
+    content: "";
+  }
+
+  .face-working::before {
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--rim);
+    border-radius: 50%;
+    animation: halo 1.6s ease-in-out infinite;
+    content: "";
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .face-working::before {
+      animation: none;
+    }
   }
 }
 

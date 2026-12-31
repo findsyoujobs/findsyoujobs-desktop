@@ -14,6 +14,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -77,6 +78,8 @@ while True:
         mode = "alert"
     if verb == "click" and json.loads(args)["name"] == "About":
         screen = "About"
+    if verb == "click" and json.loads(args).get("first"):
+        screen = "The first of them"
     visitor.sendall(json.dumps(json.dumps(answer)).encode())
     visitor.close()
 '''
@@ -140,10 +143,14 @@ class QaTest(unittest.TestCase):
         self.assertTrue((run / "data" / "findsyoujobs.sqlite").exists())
 
     def test_a_launch_fails_and_stops_an_app_that_opens_no_door(self) -> None:
-        with mock.patch.object(qa, "DOOR_WAIT", 2.0):
+        def past_the_wait_once_the_app_runs() -> float:
+            logs = (self.home / "runs").glob("*/app.log")
+            return qa.DOOR_WAIT if any("the store opened" in log.read_text(encoding="utf-8") for log in logs) else 0.0
+
+        with mock.patch.object(qa, "time", mock.Mock(monotonic=past_the_wait_once_the_app_runs, sleep=time.sleep)):
             code, said = self.qa("launch", mode="no door")
         self.assertEqual(code, 1)
-        self.assertIn("opened no door in 2.0 s", said)
+        self.assertIn("opened no door in 20.0 s", said)
         self.assertEqual(said.count("the store opened"), 1, said)
         self.assertFalse(alive(self.started[0]))
 
@@ -282,6 +289,13 @@ class QaTest(unittest.TestCase):
         run = self.launched()
         code, said = self.qa("click", "--run", run, "--role", "button", "--name", "About")
         self.assertEqual((code, said), (0, '- button "About" [current=page]\n'))
+
+    def test_a_click_on_the_first_of_several_tells_the_driver_and_the_log(self) -> None:
+        run = self.launched()
+        code, said = self.qa("click", "--run", run, "--role", "button", "--name", "Try again", "--first")
+        self.assertEqual((code, said), (0, '- button "The first of them" [current=page]\n'))
+        steps = (Path(run) / "evidence" / "steps.log").read_text(encoding="utf-8")
+        self.assertRegex(steps, r'click \{"role": "button", "name": "Try again", "first": true\} ok\n$')
 
     def test_a_refused_step_fails_and_logs_why(self) -> None:
         run = self.launched()

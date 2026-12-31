@@ -1,6 +1,5 @@
 import { call, type Input, on } from "../api/client";
 import type { Application, ApplicationCard, ApplicationStage } from "../api/types";
-import type { ApplicantStore } from "../applicant/store";
 import { startTailored, type TailoredStore } from "./resumes";
 import { type SendingStore, startSending } from "./forms";
 
@@ -12,7 +11,7 @@ type Unopened = { phase: "unopened"; error: unknown };
 type Listed = { phase: "listed"; cards: readonly ApplicationCard[] };
 type Found = { phase: "found"; application: Application };
 /** An action on the open application that failed, and what runs it again. */
-export type Unsaved = { what: "stage" | "posting" | "link"; error: unknown; retry: () => void };
+export type Unsaved = { what: "stage" | "posting" | "form" | "link"; error: unknown; retry: () => void };
 /** The application the user opened. `moving` is the stage it goes to while the core has not answered. */
 export type Opened = { id: string; detail: Loading | Unopened | Found; moving?: ApplicationStage; unsaved?: Unsaved };
 type Away = "remove" | "archive" | "restore";
@@ -46,8 +45,8 @@ export type ApplicationsStore = {
   close: () => void;
   move: (id: string, stage: ApplicationStage) => void;
   write: (id: string, notes: string) => void;
-  /** Opens the posting of an application, or a link an employer sent for it, in the user's browser. */
-  openLink: (id: string, url: string, what: "posting" | "link") => void;
+  /** Opens the posting of an application, its form, or a link an employer sent for it, in the user's browser. A form is the user's from then on. */
+  openLink: (id: string, url: string, what: "posting" | "form" | "link") => void;
   /** Asks the core again, after a change made elsewhere. */
   refresh: () => void;
   startLogging: () => void;
@@ -65,12 +64,12 @@ export function inProgress(cards: readonly ApplicationCard[]): number {
 }
 
 /** Asks the core for the applications, again each time a resume moves or the app read new mail, and sends it 1 change at a time, so that the last answer holds every change before it. `putAway` hears that a job came back to Discover or left it. */
-export function startApplications(applicant: ApplicantStore, putAway: () => void): ApplicationsStore {
+export function startApplications(putAway: () => void): ApplicationsStore {
   const watchers = new Set<() => void>();
   let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: false, showArchived: false, drafts: new Map() };
   let turn = Promise.resolve();
   const tailored = startTailored(reload);
-  const sending = startSending(applicant);
+  const sending = startSending(reload);
 
   function show(next: Partial<ApplicationsState>): void {
     state = { ...state, ...next };
@@ -177,8 +176,12 @@ export function startApplications(applicant: ApplicantStore, putAway: () => void
     }
   }
 
-  async function openLink(id: string, url: string, what: "posting" | "link"): Promise<void> {
+  async function openLink(id: string, url: string, what: "posting" | "form" | "link"): Promise<void> {
     try {
+      if (what === "form") {
+        await call("apply.take_over", { id });
+        sending.open(id);
+      }
       await call("app.open_external", { url });
       showOpened(id, { unsaved: undefined });
     } catch (error: unknown) {
