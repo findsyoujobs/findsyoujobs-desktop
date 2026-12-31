@@ -65,6 +65,23 @@ async fn r13_2_a_changed_setting_names_its_old_value_and_the_user_puts_it_back()
 }
 
 #[tokio::test]
+async fn r13_2_casey_changes_how_long_an_application_waits_and_the_user_puts_it_back() -> Outcome {
+    let app = App::new().await?;
+    let to = json!({ "wait_days": 3, "people_per_job": 2 });
+    let (chat, call) = changed(&app, "people.set", to).await?;
+    let fields = json!([{ "name": "wait_days", "from": ["2"], "to": ["3"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    let settings = async || {
+        let account = app.call("people.get", json!({})).await?;
+        Ok::<_, Box<dyn std::error::Error>>(account["settings"].clone())
+    };
+    assert_eq!(settings().await?["wait_days"], 3);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(settings().await?["wait_days"], 2);
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_undone_change_is_undone_once_and_casey_knows() -> Outcome {
     let app = App::new().await?;
     let job = app.job("Data-engineer").await?;

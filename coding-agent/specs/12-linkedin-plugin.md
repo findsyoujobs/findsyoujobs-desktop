@@ -156,7 +156,7 @@ The effective limits are computed by the crate from the candidate's choices on e
 | `people.connect`, `people.disconnect` | Free, ReversibleWrite | Opens the sign-in page, or forgets the session with its cookies | Only the user |
 | `people.check` | SiteMeter, Read | Queues `people_check` | Yes |
 | `people.resume` | Free, ReversibleWrite | The candidate's Continue after a check of the site ([R12.7][R12.7]) | Only the user |
-| `people.set` | Free, ReversibleWrite | Every choice for the asks ([R12.3][R12.3], [R12.5][R12.5], [R12.22][R12.22]) | Only the user |
+| `people.set` | Free, ReversibleWrite | Changes the choices for the asks that it names ([R12.3][R12.3], [R12.5][R12.5], [R12.22][R12.22]) | Yes, unless the chat is read-only. Only the user turns the asks on or off |
 | `referrals.start` | Application, Irreversible | "Apply with referral" on 1 job. It refuses while no account is connected or asking is off ([R12.17][R12.17]) | On autopilot |
 | `referrals.list` | Free, Read | Each application with its people, their asks and replies, and when it goes out | Yes |
 | `referrals.discover` | SiteMeter, Read | Queues `people_find` for the next page. It asks again which company an employer is when the answer was "None of these" | Yes |

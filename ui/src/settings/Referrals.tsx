@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { BackOff, PeopleAccount, PeopleMembership, PeopleSettings } from "../api/types";
+import type { BackOff, PeopleAccount, PeopleMembership } from "../api/types";
 import { count, daysWords, moment } from "../discover/words";
 import { Failure } from "../Failure";
 import type { ReferralsStore } from "../referrals/store";
@@ -57,7 +57,7 @@ function Choices({ shell, store, account }: Props) {
   const { t, settings } = shell;
   const { language } = settings;
   const chosen = account.settings;
-  const set = (change: Partial<PeopleSettings>): void => store.set({ ...chosen, ...change });
+  const { set } = store;
   const notes = account.meters.find(({ meter }) => meter === "notes")?.windows.find(({ span }) => span === "month");
   const { site } = account;
   return (

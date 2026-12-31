@@ -45,6 +45,7 @@ pub(super) fn reads(tool: &str) -> Option<&'static str> {
     Some(match tool {
         "settings.update" => "settings.get",
         "prefs.save" => "prefs.get",
+        "people.set" => "people.get",
         "llm.routes.set" | "llm.routes.set_all" => "llm.routes.get",
         "applications.move"
         | "applications.update"
@@ -111,8 +112,8 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
 /// The arguments that got another value, and the call that writes the old values back.
 fn values(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec<Call>) {
     let of = |from: &Value, name: &str| {
-        let card = from.get("card").and_then(|card| card.get(name));
-        from.get(name).or(card).cloned()
+        let mut parts = [Some(from), from.get("card"), from.get("settings")].into_iter();
+        parts.find_map(|part| part?.get(name)).cloned()
     };
     let changed = asked.args.keys().filter_map(|name| {
         let (old, new) = (of(before, name)?, of(after, name)?);

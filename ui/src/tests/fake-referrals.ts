@@ -1,5 +1,5 @@
 import type { Input } from "../api/client";
-import type { JobReferral, PeopleAccount, PeopleSettings, ReferralPerson, Referrals, SentAsk } from "../api/types";
+import type { JobReferral, PeopleAccount, PeoplePatch, PeopleSettings, ReferralPerson, Referrals, SentAsk } from "../api/types";
 import { application } from "./tracker";
 
 const hour = 3_600_000;
@@ -119,7 +119,7 @@ export function fakeReferrals() {
         case "people.resume":
           return change({ state: "connected" });
         case "people.set":
-          return change({ settings: input as PeopleSettings });
+          return change({ settings: { ...list.account.settings, ...(input as PeoplePatch) } });
         case "contacts.sync":
           return change({ is_reading: true });
         case "referrals.discover":

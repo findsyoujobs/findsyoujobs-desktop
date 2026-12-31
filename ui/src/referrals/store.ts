@@ -1,5 +1,5 @@
 import { call, type Input, on } from "../api/client";
-import type { ErrorCode, OperationState, PeopleSettings, Referrals } from "../api/types";
+import type { ErrorCode, OperationState, PeoplePatch, Referrals } from "../api/types";
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
@@ -27,7 +27,7 @@ export type ReferralsStore = {
   disconnect: () => void;
   /** Goes on after the candidate did the site's check. */
   resume: () => void;
-  set: (settings: PeopleSettings) => void;
+  set: (change: PeoplePatch) => void;
   find: (application: string) => void;
   /** Says which company on the site the employer of an application is, or that it is none of them. Tells if the core kept it. */
   resolve: (application: string, handle: string | null) => Promise<boolean>;
@@ -139,7 +139,7 @@ export function startReferrals(moved: () => void, signing: () => void): Referral
     },
     disconnect: () => run("disconnect", "people.disconnect", {}),
     resume: () => run("resume", "people.resume", {}),
-    set: (settings) => run("set", "people.set", settings),
+    set: (change) => run("set", "people.set", change),
     find: (id) => run("find", "referrals.discover", { id }),
     resolve: (id, handle) => act("set", () => call("referrals.resolve_company", { id, handle })),
     stop: (id) => run("stop", "asks.stop", { id }),

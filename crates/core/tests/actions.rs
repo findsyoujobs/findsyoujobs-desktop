@@ -758,15 +758,6 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             }
             "onboarding.complete" => json!({ "step": "language" }),
             "asks.stop" | "contacts.never_ask" => json!({ "id": "nobody" }),
-            "people.set" => json!({
-                "asks_first": true,
-                "note_asks": true,
-                "people_per_job": 2,
-                "wait_days": 2,
-                "membership": "free",
-                "risk_pct": 100,
-                "back_off": "safest",
-            }),
             "referrals.discover" => json!({ "id": "application-1" }),
             "referrals.resolve_company" => json!({ "id": "application-1" }),
             "referrals.start" => json!({ "id": "new-job" }),
