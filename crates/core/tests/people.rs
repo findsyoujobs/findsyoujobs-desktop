@@ -560,7 +560,10 @@ async fn r12_22_with_no_note_left_the_invite_goes_bare_and_the_ask_follows_the_a
     app.seam.run(MINUTE);
     let job = app.stand(&[("Rhea Nair", "invite_sent")]).await?;
     assert_eq!(app.ask_of(&job, "Rhea Nair")?["text"], "");
-    assert_eq!(app.site.asked()[3], "invite rhea-n with no note");
+    assert_eq!(
+        app.site.asked()[3..],
+        ["invite omar-s with a note", "invite rhea-n with no note"]
+    );
     let accepted = vec!["rhea-n".to_owned()];
     let talks = Vec::new();
     app.site
@@ -685,9 +688,11 @@ async fn r12_7_after_a_pause_the_app_reads_the_session_before_it_goes_on() -> Ou
     app.site.on("people", two_people());
     app.seam.run(HOUR);
     app.stand(&[("Omar S.", "queued")]).await?;
-    let asked = app.site.asked();
-    assert_eq!(asked[2], "session");
-    assert!(asked[3].starts_with("people"), "{asked:?}");
+    let search = "people lumen [\"Backend Engineer\", \"\"] page 1";
+    assert_eq!(
+        app.site.asked()[1..],
+        ["companies Lumen Health", search, "session", search]
+    );
     Ok(())
 }
 
