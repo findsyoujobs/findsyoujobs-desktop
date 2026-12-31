@@ -384,6 +384,9 @@ async fn r9_16_a_test_run_and_a_real_run_never_share_a_chrome() -> Outcome {
     let real = within(MINUTE, host.open(Jar::Profile)).await??;
     let of_the_real_run = rig.chromes("chrome")?;
     let ends = async {
+        for _ in 0..5 {
+            at_the_form(&real, &employer).await?;
+        }
         assert_eq!(rig.chromes("chrome")?, of_the_real_run);
         Ok::<_, Failure>(within(MINUTE, real.close()).await??)
     };
