@@ -73,7 +73,7 @@ _IMPORT = re.compile(r"^\s*((pub(\([^)]*\))?\s+)?(use|mod)\b|extern crate\b|impo
 _TEST = {
     ".rs": re.compile(r"#\[(\w+::)*test\b"),
     ".py": re.compile(r"^\s*(async\s+)?def test\w*\s*\("),
-    **dict.fromkeys(SCRIPT_EXT, re.compile(r"(?<![.\w])(test|it)(\.each)?\s*\(")),
+    **dict.fromkeys(SCRIPT_EXT, re.compile(r"(?<![.\w])(test|it)(\.each\b|\s*\()")),
 }
 _ASSERTION = {
     ".rs": re.compile(r"\b\w*assert\w*!"),
@@ -83,7 +83,7 @@ _ASSERTION = {
 _TITLE = {
     ".rs": re.compile(r"\bfn\s+\w+"),
     ".py": re.compile(r"\bdef\s+\w+"),
-    **dict.fromkeys(SCRIPT_EXT, re.compile(r"(?<![.\w])(test|it)(\.each)?\s*\(\s*(\"[^\"]*\"|'[^']*'|`[^`]*`)")),
+    **dict.fromkeys(SCRIPT_EXT, re.compile(r"((?<![.\w])(test|it)\s*\(\s*|(?<=\)\())(\"[^\"]*\"|'[^']*'|`[^`]*`)")),
 }
 _TEXT = {
     ".rs": re.compile(r"""//[^\n]*|/\*.*?\*/|\br(#*)".*?"\1|"(?:\\.|[^"\\])*"|'(?:\\.[^']*|[^'\\])'""", re.S),
