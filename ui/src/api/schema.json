@@ -6820,19 +6820,11 @@
             "$ref": "#/$defs/FollowedSource"
           },
           "type": "array"
-        },
-        "turned_off": {
-          "description": "Each `source` of a board of many companies that the user turned off, whatever countries it serves.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
         }
       },
       "required": [
         "sources",
         "job_boards",
-        "turned_off",
         "company_systems",
         "missing",
         "last_scan",
