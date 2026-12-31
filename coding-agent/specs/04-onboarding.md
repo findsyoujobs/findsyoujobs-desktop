@@ -158,7 +158,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 | `places.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.from_resume` | Model spend, ReversibleWrite | It queues an operation of the kind `titles`, which makes 1 LLM call on the `extract` route: the titles the resume fits ([R4.21][R4.21]). `resume.save`, `llm.providers.connect`, `llm.routes.set` and `llm.routes.set_all` queue the same operation by themselves, 1 time for each resume. It keeps them as suggestions, and it fills the titles when the user has none. A reply of another shape is `titles_unparseable` |
-| `onboarding.state`, `onboarding.complete` | Free, Read / ReversibleWrite | The step the user is at: `language`, `model`, `resume`, `wanted`, `chrome`, `mailbox` or `done`. `complete` takes the step the user finished and gives the next one. It refuses a step the user has not reached, a resume step with no resume (`no_resume`), and `wanted` with no title (`no_title`). The step before `done` ends onboarding |
+| `onboarding.state`, `onboarding.complete` | Free, Read / ReversibleWrite | The step the user is at: `language`, `model`, `resume`, `wanted`, `chrome`, `mailbox`, `people` or `done`, and the name of the site where the app asks for referrals. `people` is the step of that site. An app built without the module for it has no such step, and the name is null. `complete` takes the step the user finished and gives the next one. It refuses a step the user has not reached, a resume step with no resume (`no_resume`), and `wanted` with no title (`no_title`). The step before `done` ends onboarding |
 
 ### 5.5 The UI
 

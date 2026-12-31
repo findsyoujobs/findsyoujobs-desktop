@@ -339,6 +339,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "boards_off",
             "chat_messages",
             "chats",
+            "contacts",
             "documents",
             "form_answers",
             "held_back",
@@ -365,7 +366,16 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "nudges",
             "onboarding",
             "operations",
+            "people_account",
+            "people_employers",
+            "people_pauses",
+            "people_spends",
             "questions",
+            "referral_asks",
+            "referral_people",
+            "referrals",
+            "referrers",
+            "replies",
             "resume",
             "run_questions",
             "search_prefs",
@@ -2057,7 +2067,7 @@ async fn r4_18_an_update_keeps_the_step_the_user_is_at_and_takes_the_steps_it_ad
         old.close()?;
         let store = Store::open(folder.path())?;
         assert_eq!(store.read(onboarding::step).await?, at);
-        for step in ["chrome", "mailbox", "linked_in", "autopilot", "done"] {
+        for step in ["chrome", "mailbox", "people", "autopilot", "done"] {
             store
                 .write(move |db| onboarding::set_step(db, step))
                 .await?;

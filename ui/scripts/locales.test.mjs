@@ -22,6 +22,7 @@ const sameInEnglish = {
   "casey.level.autopilot": ["de", "pl"],
   "discover.filters": ["nl"],
   "discover.missing_country": codes.filter((code) => code !== "fr"),
+  "discover.referrer.name": ["de"],
   "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],
   "mailbox.form.port": ["de", "fr", "pl"],
@@ -36,6 +37,10 @@ const sameInEnglish = {
   "models.name.zai-coding": codes,
   "models.work.chat": codes,
   "onboarding.step.chrome": codes,
+  "onboarding.step.people": codes,
+  "referrals.head.person": ["de"],
+  "referrals.meter.messages": ["fr"],
+  "referrals.settings.limit_in.week": ["nl"],
   "settings.general": ["es"],
   "settings.mailbox": ["nl"],
   "wanted.boards.sources": ["fr"],
@@ -106,4 +111,10 @@ test.each(codes.slice(1))("R1.5: %s.json leaves nothing in English but the words
   const left = [...texts(code)].filter(([key, text]) => text === english.get(key)).map(([key]) => key);
   const shared = Object.keys(sameInEnglish).filter((key) => sameInEnglish[key].includes(code));
   expect(left.sort()).toEqual(shared.sort());
+});
+
+test("in Arabic a sentence sets a person's name apart, so the full stop of \"Arun M.\" stays at the end of the name", () => {
+  const named = ["discover.referrer.title", "applications.history.replied.yes", "applications.history.replied.no", "applications.history.replied.other", "referrals.account.named", "referrals.ended.reply", "referrals.card.follows", "referrals.foot.pending_line", "referrals.settings.connected"];
+  const arabic = texts("ar");
+  expect(named.filter((key) => !arabic.get(key)?.includes("\u2068{{name}}\u2069"))).toEqual([]);
 });

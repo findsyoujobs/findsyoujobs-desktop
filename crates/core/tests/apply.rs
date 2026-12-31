@@ -400,6 +400,38 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
     chrome_is_gone(app.folder.path()).await
 }
 
+#[tokio::test]
+async fn r12_26_a_form_names_the_referrer_only_once_they_allowed_it() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-box-sets.html");
+    for (may_name, answer) in [(false, "No"), (true, "Mira K.")] {
+        let (app, _employer, id) = posted(form).await?;
+        let application = app.call("applications.get", json!({ "id": id })).await?;
+        let mira = json!({ "name": "Mira K.", "contact": "", "may_name": may_name });
+        let input = json!({ "id": application["card"]["job_id"], "referrer": mira });
+        app.call("jobs.set_referrer", input).await?;
+        app.call("prefs.save", json!({ "job_types": ["full_time"] }))
+            .await?;
+        app.applied(&id).await?;
+        let applicant = app.call("applicant.get", json!({})).await?;
+        for question in applicant["questions"].as_array().into_iter().flatten() {
+            let label = question["label"].as_str().unwrap_or_default();
+            assert!(!label.contains("referred"), "the app asks: {label}");
+            let last = question["options"].as_array().and_then(|all| all.last());
+            let last = last.cloned().unwrap_or(json!("30"));
+            let input = json!({ "key": question["key"], "answer": last });
+            app.call("applicant.answer", input).await?;
+        }
+        let form = app.applied(&id).await?;
+        let answers = form["answers"].as_array().cloned().unwrap_or_default();
+        let field = that_asks(&answers, "who referred you?")?;
+        let held = [&field["source"], &field["answer"], &field["state"]];
+        assert_eq!(held, ["referral", answer, "filled"], "{form:#}");
+        app.ctx.browser.close().await;
+        chrome_is_gone(app.folder.path()).await?;
+    }
+    Ok(())
+}
+
 /// Cassia's form asks for shifts with 3 boxes, and a nurse may take several. The list of citizenships
 /// on the same form starts with "No answer".
 #[tokio::test]

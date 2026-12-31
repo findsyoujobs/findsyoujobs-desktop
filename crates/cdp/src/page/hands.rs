@@ -2,7 +2,8 @@ use serde::Deserialize;
 use tokio::sync::MutexGuard;
 
 use super::{Page, PageError, Point, parsed};
-use crate::commands::input::{DispatchKeyEvent, DispatchMouseEvent, MouseAction};
+use crate::CdpError;
+use crate::commands::input::{DispatchKeyEvent, DispatchMouseEvent, InsertText, MouseAction};
 
 /// Whose input the page takes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -35,6 +36,8 @@ pub enum Hand {
         code: String,
         key_code: u8,
     },
+    /// Writes a text at once, as a paste does.
+    Text { text: String },
 }
 
 impl Page {
@@ -74,46 +77,58 @@ impl Page {
         Ok(())
     }
 
-    /// Sends the candidate's own input to the page as trusted input, the oldest first.
+    /// Sends the candidate's own input to the page as trusted input, the oldest first. An input that closes
+    /// the window has arrived, and the ones after it have nowhere to go.
     pub async fn forward(&self, hands: &[Hand]) -> Result<(), PageError> {
         let _input = self.0.input.lock().await;
         if self.driver() != Driver::Candidate {
             return Err(PageError::NotInControl);
         }
         let size: Point = parsed(self.read("({ x: innerWidth, y: innerHeight })").await?)?;
-        for hand in hands.iter().cloned() {
-            match hand {
-                Hand::Mouse {
-                    action,
-                    x,
-                    y,
-                    held,
-                    wheel,
-                } => {
-                    let (x, y) = (x * size.x, y * size.y);
-                    let mut event = DispatchMouseEvent::new(action, x, y);
-                    event.buttons |= u8::from(held);
-                    event.delta_y = wheel;
-                    self.call(&event).await?;
-                    self.mouse_is_at(Point { x, y });
-                }
-                Hand::Key {
-                    down,
+        for hand in hands {
+            match self.pass_on(hand.clone(), size).await {
+                Err(PageError::Cdp(CdpError::TargetDetached | CdpError::TargetDestroyed)) => break,
+                sent => sent?,
+            }
+        }
+        Ok(())
+    }
+
+    async fn pass_on(&self, hand: Hand, size: Point) -> Result<(), PageError> {
+        match hand {
+            Hand::Mouse {
+                action,
+                x,
+                y,
+                held,
+                wheel,
+            } => {
+                let (x, y) = (x * size.x, y * size.y);
+                let mut event = DispatchMouseEvent::new(action, x, y);
+                event.buttons |= u8::from(held);
+                event.delta_y = wheel;
+                self.call(&event).await?;
+                self.mouse_is_at(Point { x, y });
+            }
+            Hand::Key {
+                down,
+                key,
+                code,
+                key_code,
+            } => {
+                let text = if key == "Enter" { "\r" } else { &key };
+                let is_text = down && text.chars().count() == 1;
+                let event = DispatchKeyEvent {
+                    action: if down { "keyDown" } else { "keyUp" },
+                    text: is_text.then(|| text.to_owned()),
                     key,
                     code,
-                    key_code,
-                } => {
-                    let text = if key == "Enter" { "\r" } else { &key };
-                    let is_text = down && text.chars().count() == 1;
-                    let event = DispatchKeyEvent {
-                        action: if down { "keyDown" } else { "keyUp" },
-                        text: is_text.then(|| text.to_owned()),
-                        key,
-                        code,
-                        windows_virtual_key_code: key_code,
-                    };
-                    self.call(&event).await?;
-                }
+                    windows_virtual_key_code: key_code,
+                };
+                self.call(&event).await?;
+            }
+            Hand::Text { text } => {
+                self.call(&InsertText { text }).await?;
             }
         }
         Ok(())

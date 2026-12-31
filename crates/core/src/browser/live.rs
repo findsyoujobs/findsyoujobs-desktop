@@ -33,8 +33,8 @@ pub struct LivePages {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct LivePage {
     pub id: u32,
-    /// The application whose form it holds.
-    pub application_id: String,
+    /// The application whose form it holds, or null for a page that the candidate signs in on.
+    pub application_id: Option<String>,
     /// Its address.
     pub url: String,
     /// How many pictures of it the window got in the last second. A page that stands still sends none.
@@ -92,7 +92,7 @@ pub struct Frame {
 
 struct Open {
     id: u32,
-    application_id: String,
+    application_id: Option<String>,
     page: Page,
     ended: CancellationToken,
     frames_a_second: u32,
@@ -178,8 +178,8 @@ impl Live {
         }
     }
 
-    /// Makes `page` live for as long as the run of this application keeps what this returns.
-    pub fn watch(self: &Arc<Self>, application_id: String, page: &Page) -> Watched {
+    /// Makes `page` live for as long as the run on it keeps what this returns.
+    pub fn watch(self: &Arc<Self>, application_id: Option<String>, page: &Page) -> Watched {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         self.open().push(Open {
             id,
