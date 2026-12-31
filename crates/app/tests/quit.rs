@@ -26,7 +26,7 @@ use findsyoujobs_core::dispatch::Dispatcher;
 #[cfg(unix)]
 use findsyoujobs_core::llm::Tools;
 use findsyoujobs_store::{FILE_NAME, Store};
-use real_window::{Helper, Screen, keep_out_of_the_dock, unseen_context};
+use real_window::{Helper, Screen, has_listed, keep_out_of_the_dock, unseen_context};
 use serde_json::json;
 use tauri::async_runtime::block_on;
 use tauri::plugin::{self, TauriPlugin};
@@ -50,6 +50,7 @@ const SIGKILL: i32 = 9;
 fn main() -> Outcome {
     match env::var_os(FOLDER) {
         Some(folder) => app(folder),
+        None if has_listed("every_quit_path") => Ok(()),
         None => every_quit_path_leaves_only_the_main_file_and_no_app_starts_before_it_recovers(),
     }
 }
