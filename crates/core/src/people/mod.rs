@@ -388,6 +388,7 @@ pub async fn disconnect(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreE
     let forgot = tab.run(Deadline::PAGE_ACTION, forget).await;
     tab.close().await?;
     forgot?;
+    site::forget_pages(&ctx).await?;
     let now = ctx.clock.now();
     let keep = move |db: &Connection| {
         let mut account = store::account(db)?;

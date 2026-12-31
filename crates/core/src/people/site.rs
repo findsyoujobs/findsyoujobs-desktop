@@ -1,6 +1,7 @@
 //! Runs 1 request of the module that knows the site. The module says what to do on the page, and the
 //! app does it in a tab of the candidate's own profile.
 
+use std::io::ErrorKind;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,6 +26,23 @@ use crate::runner::kinds::OpCtx;
 
 /// A wait of the module ends by itself this long before the tab would end it as stuck.
 const SPARE: Duration = Duration::from_secs(5);
+
+/// The folder of the pages that the module did not know.
+const PAGES: &str = "people-pages";
+
+/// Everything in a frame, with what stands in its open shadow roots.
+const WHOLE_PAGE: &str = "() => {
+    const roots = [];
+    const walk = (root) => {
+        for (const { shadowRoot } of root.querySelectorAll('*')) {
+            if (shadowRoot === null) continue;
+            roots.push(shadowRoot);
+            walk(shadowRoot);
+        }
+    };
+    walk(document);
+    return [[document.documentElement, document.documentElement.getHTML({ shadowRoots: roots })]];
+}";
 
 /// The module that knows 1 site of people.
 #[derive(Clone)]
@@ -117,6 +135,11 @@ pub(super) async fn ask(
     let served = serving.await;
     if let Some((tab, live)) = browser.tab {
         drop(live);
+        if let Some(Err(fault)) = &ended
+            && let Err(error) = keep_page(run, &tab, fault).await
+        {
+            eprintln!("the app kept no copy of the page that stopped the run: {error}");
+        }
         tab.close().await?;
     }
     match (ended, served) {
@@ -127,6 +150,55 @@ pub(super) async fn ask(
             Err(CoreError::new(ErrorCode::RunPanicked, detail))
         }
     }
+}
+
+/// Keeps the page on which the module stopped, because the site told it something new: the text it read or
+/// missed, what the page holds, and how it looks. The newest page of each kind of run stays, on this
+/// computer only.
+async fn keep_page(run: &OpCtx, tab: &Tab, fault: &Fault) -> Result<(), CoreError> {
+    if !matches!(
+        fault,
+        Fault::PageChanged { .. } | Fault::LimitReached { .. } | Fault::Restricted { .. }
+    ) {
+        return Ok(());
+    }
+    let look = |page: Page| async move {
+        let frames: Vec<(_, String)> = page.survey(WHOLE_PAGE).await?;
+        Ok((frames, page.screenshot().await?, page.url()))
+    };
+    let (frames, picture, url) = tab.run(Deadline::PAGE_ACTION, look).await?;
+    let mut text = format!("<!-- {url}\n{fault:?} -->\n");
+    for (_, frame) in frames {
+        text.push_str(&frame);
+        text.push_str("\n<!-- the next frame -->\n");
+    }
+    let (folder, kind) = (run.core.data_dir.join(PAGES), run.kind);
+    on_disk(move || {
+        std::fs::create_dir_all(&folder)?;
+        std::fs::write(folder.join(format!("{kind}.html")), text)?;
+        std::fs::write(folder.join(format!("{kind}.png")), picture)
+    })
+    .await
+}
+
+/// Deletes the pages that `keep_page` kept.
+pub(super) async fn forget_pages(ctx: &Ctx) -> Result<(), CoreError> {
+    let folder = ctx.data_dir.join(PAGES);
+    on_disk(move || match std::fs::remove_dir_all(folder) {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        ended => ended,
+    })
+    .await
+}
+
+async fn on_disk(
+    work: impl FnOnce() -> std::io::Result<()> + Send + 'static,
+) -> Result<(), CoreError> {
+    let refused = |detail: String| CoreError::new(ErrorCode::FileNotWritten, detail);
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| refused(error.to_string()))?
+        .map_err(|error| refused(error.to_string()))
 }
 
 pub(super) fn module(ctx: &Ctx) -> Result<&Module, CoreError> {
