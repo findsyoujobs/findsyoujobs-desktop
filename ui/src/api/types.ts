@@ -3673,6 +3673,10 @@ export interface SearchedBoard {
    */
   countries: string[];
   /**
+   * How many of its jobs are in the user's list, whatever the filters.
+   */
+  in_list: number;
+  /**
    * False once the user turned it off.
    */
   is_enabled: boolean;
@@ -5656,9 +5660,10 @@ export function readSearchPart(value: unknown, at: string, fail: Fail): SearchPa
 }
 
 export function readSearchedBoard(value: unknown, at: string, fail: Fail): SearchedBoard {
-  const fields = readFields(value, at, fail, ["countries", "is_enabled", "last_read", "source"]);
+  const fields = readFields(value, at, fail, ["countries", "in_list", "is_enabled", "last_read", "source"]);
   return {
     "countries": readList(fields["countries"], child(at, "countries"), fail, (item, at) => readString(item, at, fail)),
+    "in_list": readInteger(fields["in_list"], child(at, "in_list"), fail, 0, 4294967295),
     "is_enabled": readBoolean(fields["is_enabled"], child(at, "is_enabled"), fail),
     "last_read": (fields["last_read"] === null ? null : readLastRead(fields["last_read"], child(at, "last_read"), fail)),
     "source": readString(fields["source"], child(at, "source"), fail),

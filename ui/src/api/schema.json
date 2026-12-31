@@ -6379,6 +6379,12 @@
           },
           "type": "array"
         },
+        "in_list": {
+          "description": "How many of its jobs are in the user's list, whatever the filters.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "is_enabled": {
           "description": "False once the user turned it off.",
           "type": "boolean"
@@ -6403,6 +6409,7 @@
         "source",
         "countries",
         "is_enabled",
+        "in_list",
         "last_read"
       ],
       "title": "SearchedBoard",
