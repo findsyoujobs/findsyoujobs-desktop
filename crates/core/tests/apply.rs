@@ -925,6 +925,48 @@ async fn r11_46_a_form_that_goes_out_with_no_press_of_the_apps_never_leaves_chro
     app.closed().await
 }
 
+/// Another tab of the same Chrome asks for an address with an answer that the app typed. No site was seen
+/// doing that.
+#[tokio::test]
+async fn r11_46_an_answer_that_the_app_typed_stays_in_ways_that_no_site_was_seen_sending_it()
+-> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    app.stops_before_submit(true).await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.start(&id).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
+    let (other, tab) = app.beside(WPFORMS).await?;
+    let ask = async |page: Page| page.read("void fetch('/asks?pay=INR+2,500,000')").await;
+    tab.run(Deadline::PAGE_ACTION, ask).await?;
+    let run = &app.ended(&id).await?["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let request = format!("GET {}/asks", other.url());
+    assert_eq!(ended, ["failed", "stopped_before_submit", &request]);
+    let asks = other.requests().into_iter();
+    let asks = asks.filter(|one| one.path.starts_with("/asks"));
+    assert_eq!(asks.count(), 0, "the answer went out");
+    app.closed().await
+}
+
+/// Lever's form asks for the full name. The name of the resume's file holds it, and each upload names its file.
+#[tokio::test]
+async fn r11_46_an_upload_that_names_the_resume_goes_out() -> Outcome {
+    const UPLOAD: &str = "(() => { const all = new FormData(); all.append('file', new File(['%PDF'], 'Asha Verma Resume.pdf')); return fetch('/uploads', { method: 'POST', body: all }).then((reply) => reply.status, () => 'held back'); })()";
+    const PHONE: &str =
+        "fetch('/asks?phone=%2B91+9876543210').then((reply) => reply.status, () => 'held back')";
+    let (app, _employer, id) = in_india(["Pune", "Maharashtra"], STILL_LEVER).await?;
+    app.ended(&id).await?;
+    app.stops_before_submit(true).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(answered(&form, "Full name")[1..], ["Asha Verma", "filled"]);
+    let (_other, tab) = app.beside(WPFORMS).await?;
+    let ask = async |page: Page| Ok([page.read(UPLOAD).await?, page.read(PHONE).await?]);
+    let told = tab.run(Deadline::PAGE_ACTION, ask).await?;
+    assert_eq!(told, [json!(200), json!("held back")]);
+    app.closed().await
+}
+
 /// The day on this computer, such as "5 January 2027".
 fn today() -> Outcome<String> {
     let mut date = Command::new("date");

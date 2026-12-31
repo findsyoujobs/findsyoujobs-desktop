@@ -32,8 +32,6 @@ pub struct RequestId(pub String);
 pub struct RequestPaused {
     pub request_id: RequestId,
     pub request: Request,
-    /// `Document` for the page of a tab or a frame.
-    pub resource_type: String,
 }
 
 impl EventKind for RequestPaused {

@@ -558,6 +558,7 @@ impl Filler {
             let Some(fill) = planned.fill.clone() else {
                 return Ok(());
             };
+            self.hold_back(&fill);
             let spots = self.sheet.seen_fields().await?;
             let Some(spot) = spots.into_iter().find(|spot| spot.key == *key) else {
                 self.set(key, AnswerState::Failed, None);
@@ -600,6 +601,17 @@ impl Filler {
             self.set(key, AnswerState::Failed, None);
         }
         Ok(())
+    }
+
+    /// Keeps a text of the form in this computer during a test run. Each upload of the resume names its file,
+    /// so a text that this name holds may go out.
+    fn hold_back(&self, fill: &Fill) {
+        match fill {
+            Fill::Text(text) if !name_of(&self.me.resume).contains(text) => {
+                self.sheet.tab.hold_back_too(text)
+            }
+            _ => {}
+        }
     }
 
     fn set(&mut self, key: &FieldKey, state: AnswerState, held: Option<Fill>) {

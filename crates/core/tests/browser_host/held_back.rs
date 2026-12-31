@@ -1,5 +1,5 @@
-//! What Chrome lets go while it holds back an email, on forms that employers' own sites served
-//! (`fixtures/apply/PROVENANCE.md`).
+//! What Chrome lets go while it holds back an email and the texts of a form, on forms that employers' own
+//! sites served (`fixtures/apply/PROVENANCE.md`).
 
 use std::path::PathBuf;
 
@@ -7,7 +7,7 @@ use findsyoujobs_core::browser::{HeldBack, Jar, Page, Paper, PdfOptions, Tab};
 use findsyoujobs_core::clock::Deadline;
 use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
 
-use crate::rig::{Outcome, Rig, act, click, read};
+use crate::rig::{Outcome, Rig, act, click, read, typed};
 use crate::waits::{Failure, MINUTE, within};
 
 const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
@@ -19,6 +19,8 @@ const WPFORMS: &str = include_str!("../../../../fixtures/apply/wpforms-1-consent
 const WPFORMS_SENDS: &str = "/templates/direct-deposit-authorization-form-template/";
 /// None of its fields has a name, so Chrome puts none of them in the request.
 const NICE: &str = include_str!("../../../../fixtures/apply/greenhouse-zero-answer.html");
+/// It names no method, so Chrome puts its answers in the address of a GET.
+const WORKABLE: &str = include_str!("../../../../fixtures/apply/workable-drawn-radios.html");
 const ON_A4: PdfOptions = PdfOptions {
     paper: Paper::A4,
     margin_block_mm: 15.0,
@@ -115,6 +117,87 @@ async fn r9_16_nothing_of_nices_form_goes_out_with_its_own_submit() -> Outcome {
     let presses = sent(&employer, "/nice/");
     let presses: Vec<_> = presses.iter().map(|one| (&*one.path, &*one.body)).collect();
     assert_eq!(presses, [("/nice/jobs/5089523101?", &b""[..])]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r9_16_a_form_that_puts_an_answer_in_the_address_stays() -> Outcome {
+    const PAY: &str = "INR 2,500,000";
+    for (field, text) in [("email", EMAIL), ("QA_12920028", PAY)] {
+        let rig = Rig::start().await?;
+        let employer = playing(WORKABLE).await?;
+        let tab = rig.host()?.open(Jar::Profile).await?;
+        let mut held_back = tab.hold_back(EMAIL).await?;
+        if text != EMAIL {
+            tab.hold_back_too(text);
+        }
+        at_the_form(&tab, &employer).await?;
+        let types = |page: Page| async move {
+            let field = page.find(&format!("[name={field}]")).await?;
+            page.type_text(&field, &typed(text)).await
+        };
+        act(&tab, types).await?;
+        read(&tab, "void document.querySelector('form').submit()").await?;
+        let told = refused(&mut held_back).await?;
+        assert_eq!(told, format!("GET {}{FORM}", employer.url()));
+        let forms = sent(&employer, FORM);
+        assert_eq!(forms.len(), 1, "\"{text}\" went out in an address");
+    }
+    Ok(())
+}
+
+/// Greenhouse's own script sends the form as JSON. No site was seen sending an answer in 1 of the other ways,
+/// so a script on the recording of a real page asks for each of them.
+#[tokio::test]
+async fn r9_16_an_answer_stays_in_ways_that_no_site_was_seen_sending_it() -> Outcome {
+    const ASKS: [(&str, &str); 7] = [
+        (
+            "POST",
+            "fetch('/asks', { method: 'POST', body: JSON.stringify({ job_application: { pay } }) })",
+        ),
+        ("PUT", "fetch('/asks', { method: 'PUT', body: pay })"),
+        ("GET", "fetch('/asks?' + new URLSearchParams({ pay }))"),
+        (
+            "GET",
+            "new Image().src = '/asks?pay=' + encodeURIComponent(pay)",
+        ),
+        (
+            "GET",
+            "document.body.appendChild(document.createElement('iframe')).src = '/asks/' + pay",
+        ),
+        (
+            "POST",
+            "navigator.sendBeacon('/asks', new URLSearchParams({ pay }))",
+        ),
+        (
+            "POST",
+            "fetch('/asks', { method: 'POST', body: new URLSearchParams({ letter: 'Dear team,\\r\\nI run Kafka.' }) })",
+        ),
+    ];
+    const SHORT: &str = "fetch('/asks?city=Bengaluru').then((reply) => reply.status)";
+    let rig = Rig::start().await?;
+    let employer = playing(NICE).await?;
+    let host = rig.host()?;
+    let tab = host.open(Jar::Profile).await?;
+    let mut held_back = tab.hold_back(EMAIL).await?;
+    for text in ["INR 2,500,000", "Dear team,\nI run Kafka.", "Bengaluru"] {
+        tab.hold_back_too(text);
+    }
+    at_the_form(&tab, &employer).await?;
+    let pay = |ask: &str| format!("void ((pay) => {{ {ask}; }})('INR 2,500,000')");
+    for (method, ask) in ASKS {
+        read(&tab, &pay(ask)).await?;
+        let told = refused(&mut held_back).await?;
+        let kept = told.starts_with(&format!("{method} {}/asks", employer.url()));
+        assert!(kept, "{ask} went out, and Chrome held back {told}");
+    }
+    assert_eq!(sent(&employer, "/asks").len(), 0);
+    assert_eq!(read(&tab, SHORT).await?, 200);
+
+    drop(held_back);
+    let _next = tab.hold_back(EMAIL).await?;
+    let again = "fetch('/asks?pay=INR+2,500,000').then((reply) => reply.status)";
+    assert_eq!(read(&tab, again).await?, 200);
     Ok(())
 }
 

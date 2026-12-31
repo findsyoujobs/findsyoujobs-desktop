@@ -165,6 +165,11 @@ impl Tab {
         Ok(held.map_err(|_| BrowserError::Deadline)??)
     }
 
+    /// The same for each line of `text` that is long enough, while this Chrome holds back an email.
+    pub fn hold_back_too(&self, text: &str) {
+        self.chrome.0.gate.hold_back_too(text);
+    }
+
     /// Lets everything go again, but for a [`HeldBack`] that still lives.
     pub async fn hold_nothing_back(&self) -> Result<(), BrowserError> {
         let chrome = &self.chrome.0;

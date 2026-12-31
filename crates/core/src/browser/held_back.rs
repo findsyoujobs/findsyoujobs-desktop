@@ -1,6 +1,6 @@
 //! What Chrome sends to no site while a test run fills a form (R9.16).
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -14,6 +14,9 @@ use tokio::sync::watch;
 use url::form_urlencoded;
 
 use super::BrowserError;
+
+/// How many characters a text needs, so that no request of the page holds it by chance.
+const SHORTEST: usize = 10;
 
 /// The requests that 1 Chrome did not send. Chrome holds back what it was told to for as long as 1 of these
 /// lives.
@@ -31,7 +34,8 @@ impl HeldBack {
 /// Judges the requests of 1 Chrome.
 #[derive(Default)]
 pub(super) struct Gate {
-    text: Mutex<String>,
+    /// In lower case.
+    texts: Mutex<Vec<String>>,
     refused: watch::Sender<String>,
     is_judged: tokio::sync::Mutex<bool>,
 }
@@ -43,8 +47,11 @@ impl Gate {
         email: &str,
     ) -> Result<HeldBack, CdpError> {
         let mut is_judged = self.is_judged.lock().await;
+        if !self.is_held() {
+            self.texts().clear();
+        }
         let refused = self.refused.subscribe();
-        *self.text.lock().unwrap_or_else(PoisonError::into_inner) = email.to_lowercase();
+        self.texts().push(email.to_lowercase());
         if !*is_judged {
             let events = client.events()?;
             tokio::spawn(Arc::clone(self).judge(client.clone(), events));
@@ -52,6 +59,15 @@ impl Gate {
         }
         client.call(None, &Enable {}).await?;
         Ok(HeldBack(refused))
+    }
+
+    pub fn hold_back_too(&self, text: &str) {
+        if !self.is_held() {
+            return;
+        }
+        let lines = text.lines().map(|line| line.trim().to_lowercase());
+        let long = lines.filter(|line| line.chars().count() >= SHORTEST);
+        self.texts().extend(long);
     }
 
     pub async fn hold_nothing_back(&self, client: &Client) -> Result<(), CdpError> {
@@ -64,6 +80,10 @@ impl Gate {
 
     fn is_held(&self) -> bool {
         self.refused.receiver_count() > 0
+    }
+
+    fn texts(&self) -> MutexGuard<'_, Vec<String>> {
+        self.texts.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Answers each request that Chrome pauses. One that the app can't read gets no answer, so it never
@@ -88,7 +108,7 @@ impl Gate {
             };
             let session = event.session.as_ref();
             let request_id = paused.request_id.clone();
-            let answered = if self.holds(&paused) {
+            let answered = if self.holds(&paused.request) {
                 let request = &paused.request;
                 let address = request.url.split(['?', '#']).next().unwrap_or_default();
                 self.tell(format!("{} {address}", request.method));
@@ -108,13 +128,9 @@ impl Gate {
         self.refused.send_replace(request);
     }
 
-    fn holds(&self, paused: &RequestPaused) -> bool {
-        let text = self.text.lock().unwrap_or_else(PoisonError::into_inner);
-        let request = &paused.request;
-        let only_reads = matches!(request.method.as_str(), "GET" | "HEAD" | "OPTIONS");
-        let in_body = || body(request).is_none_or(|body| says(&body, &text));
-        let in_address = || says(request.url.as_bytes(), &text);
-        !only_reads && in_body() || paused.resource_type == "Document" && in_address()
+    fn holds(&self, request: &Request) -> bool {
+        let texts = self.texts();
+        body(request).is_none_or(|body| says(&body, &texts)) || says(request.url.as_bytes(), &texts)
     }
 }
 
@@ -129,9 +145,12 @@ fn body(request: &Request) -> Option<Vec<u8>> {
     texts.ok().map(|texts| texts.concat())
 }
 
-/// Whether `sent` holds `text`, which is in lower case, as it is or as a form writes it in an address.
-fn says(sent: &[u8], text: &str) -> bool {
-    let holds = |words: &str| words.to_lowercase().contains(text);
+/// Whether `sent` holds 1 of `texts`, which are in lower case, as it is or as a form writes it in an address.
+fn says(sent: &[u8], texts: &[String]) -> bool {
+    let holds = |words: &str| {
+        let words = words.to_lowercase();
+        texts.iter().any(|text| words.contains(text))
+    };
     holds(&String::from_utf8_lossy(sent))
         || form_urlencoded::parse(sent).any(|(name, value)| holds(&name) || holds(&value))
 }
