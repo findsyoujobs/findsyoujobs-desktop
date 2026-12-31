@@ -80,7 +80,7 @@ test("R5.40: the window says what the last scan got from each board, and what el
   expect(await violations()).toEqual([]);
 });
 
-test("R5.40: the boards that the app can't read yet come last, 1 row a board, with no switch", async () => {
+test("R5.39: the boards that the app can't read yet come last, 1 row a board, with no switch", async () => {
   const missing = [
     { country: "IN", boards: ["linkedin"] },
     { country: "DE", boards: ["indeed", "linkedin", "stepstone"] },
