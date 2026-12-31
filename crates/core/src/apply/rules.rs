@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use findsyoujobs_docs::About;
+use findsyoujobs_sources::posting::JobType;
 use findsyoujobs_store::apply::Source;
 
 use super::form::{Choice, Control, Field, FieldKey};
@@ -21,6 +22,8 @@ pub(super) struct Me {
     pub place: Option<Located>,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
+    /// The kinds of work the candidate looks for, or none while their search takes every kind.
+    pub job_types: Vec<JobType>,
     /// The candidate's own answers to earlier forms, by the question's words.
     pub learned: HashMap<String, String>,
     pub company: String,
@@ -165,6 +168,16 @@ const ACCEPT: [&str; 6] = [
     "understand",
     "authorize",
     "authorise",
+];
+/// Words of a question about work the candidate has or had, and not about work they look for.
+const PAST: [&str; 7] = [
+    "previous",
+    "previously",
+    "past",
+    "ever",
+    "current",
+    "currently",
+    "experience",
 ];
 /// Words that ask whether the candidate needs a visa from the employer.
 const SPONSOR: [&str; 10] = [
@@ -477,6 +490,9 @@ impl Me {
 
         if label.has_any(&SECRETS) || asks_record(label) {
             return Some(missing(field));
+        }
+        if let Some(kinds) = kinds(options).filter(|_| !label.has_any(&PAST)) {
+            return Some(self.kind_of_work(field, &kinds));
         }
         if label.has_any(&PAY) {
             return self.pay(field, label, options);
@@ -1018,6 +1034,20 @@ impl Me {
         Some(fill.map_or(Decision::AskModel, |fill| Decision::Fill(fill, source)))
     }
 
+    /// The kinds of work the candidate looks for. A field that takes 1 and offers 2 of them is theirs.
+    fn kind_of_work(&self, field: &Field, kinds: &[(&String, JobType)]) -> Decision {
+        let wanted = kinds
+            .iter()
+            .filter(|(_, kind)| self.job_types.contains(kind));
+        let wanted: Vec<String> = wanted.map(|(option, _)| (*option).clone()).collect();
+        match wanted.len() {
+            0 => missing(field),
+            1 => Decision::Fill(Fill::Pick(wanted), Source::Search),
+            _ if field.multiple => Decision::Fill(Fill::Pick(wanted), Source::Search),
+            _ => missing(field),
+        }
+    }
+
     fn phone_country(&self) -> Option<&'static Country> {
         let code = &self.facts.country;
         let home = COUNTRIES
@@ -1134,6 +1164,21 @@ fn asks_record(label: &Said) -> bool {
     let accepts = label.has_any(&ACCEPT) || label.has("willing") && !label.has("pass");
     drives && label.has_any(&["license", "licence"])
         || label.has_any(&CHECKS) && !accepts && !label.has("experience")
+}
+
+/// The options that name 1 kind of work and nothing else, when 2 or more do.
+fn kinds(options: &[String]) -> Option<Vec<(&String, JobType)>> {
+    let kind = |option: &String| match Said::new(option) {
+        said if said.is("ft") => Some(JobType::FullTime),
+        said if said.is("pt") => Some(JobType::PartTime),
+        said if said.count() > 2 => None,
+        _ => JobType::from_text(option).first().copied(),
+    };
+    let named = options
+        .iter()
+        .filter_map(|option| Some((option, kind(option)?)));
+    let named: Vec<(&String, JobType)> = named.collect();
+    (named.len() > 1).then_some(named)
 }
 
 fn missing(field: &Field) -> Decision {
@@ -1351,6 +1396,7 @@ mod tests {
                 country,
             }),
             floor: None,
+            job_types: Vec::new(),
             learned: HashMap::new(),
             company: "Kelpie Pay".to_owned(),
             applied_to: Vec::new(),
@@ -1624,5 +1670,74 @@ mod tests {
             let field = field(label, Control::Radio, true);
             assert_eq!(says(&me, &field, &YES_NO), answer, "{label}");
         }
+    }
+
+    #[test]
+    fn the_kind_of_work_comes_from_the_search() {
+        const HOURS: &str = "Are you looking for a part-time or full-time position?";
+        const DESIRED: &str = "Employment desired - check all that apply.";
+        let any = me(None, "US");
+        let looks_for = |job_types: &[JobType]| Me {
+            job_types: job_types.to_vec(),
+            ..me(None, "US")
+        };
+        let full = looks_for(&[JobType::FullTime]);
+        let two = looks_for(&[JobType::FullTime, JobType::PartTime]);
+        let intern = looks_for(&[JobType::Internship]);
+        let kinds = ["Full Time", "Part Time", "Temporary"];
+        for (me, label, control, options, answer) in [
+            (
+                &full,
+                HOURS,
+                Control::Checkboxes,
+                &["PT", "FT"][..],
+                "picks FT",
+            ),
+            (
+                &two,
+                DESIRED,
+                Control::Checkboxes,
+                &kinds,
+                "picks Full Time, Part Time",
+            ),
+            (
+                &full,
+                "Work Type",
+                Control::Select,
+                &["Full-Time", "Contractor", "Internship"],
+                "picks Full-Time",
+            ),
+            (
+                &two,
+                "Work Type",
+                Control::Select,
+                &["Full-Time", "Part-Time"],
+                "asks the candidate",
+            ),
+            (
+                &intern,
+                HOURS,
+                Control::Checkboxes,
+                &["PT", "FT"],
+                "asks the candidate",
+            ),
+            (
+                &any,
+                HOURS,
+                Control::Checkboxes,
+                &["PT", "FT"],
+                "asks the candidate",
+            ),
+        ] {
+            let field = field(label, control, true);
+            assert_eq!(says(me, &field, options), answer, "{label} {options:?}");
+        }
+        let past = field(
+            "Have you ever worked at Adobe in the following capacity",
+            Control::Checkboxes,
+            true,
+        );
+        let past_kinds = ["Employee", "Intern", "Other"];
+        assert_eq!(says(&full, &past, &past_kinds), "asks a model");
     }
 }

@@ -283,6 +283,55 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
     chrome_is_gone(app.folder.path()).await
 }
 
+/// The question or the field whose label ends in `words`.
+fn that_asks<'a>(all: &'a [Value], words: &str) -> Outcome<&'a Value> {
+    let found = all.iter().find(|one| {
+        let label = one["label"].as_str();
+        label.is_some_and(|label| label.ends_with(words))
+    });
+    Ok(found.ok_or_else(|| format!("nothing asks {words}"))?)
+}
+
+/// Executive Aviation's form asks "PT" or "FT" with 2 boxes, and whether the candidate would pass a
+/// background check. The search first takes all 8 job types, and then full-time jobs alone.
+#[tokio::test]
+async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Outcome {
+    const HOURS: &str = "Are you looking for a part-time or full-time position?";
+    const CHECK: &str = "would you pass this background check?";
+    let form = include_str!("../../../fixtures/apply/jazzhr-box-sets.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    for (words, options) in [(HOURS, ["PT", "FT"]), (CHECK, ["Yes", "No"])] {
+        let question = that_asks(&asked, words)?;
+        assert_eq!(question["options"], json!(options));
+        let label = question["label"].as_str().unwrap_or_default();
+        assert_eq!(app.told_the_model(label), None, "a model saw {label}");
+    }
+    app.call("prefs.save", json!({ "job_types": ["full_time"] }))
+        .await?;
+    for question in asked.iter().filter(|one| one["label"] != HOURS) {
+        let answer = question["options"].as_array().and_then(|all| all.last());
+        let answer = answer.cloned().unwrap_or(json!("30"));
+        let input = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", input).await?;
+    }
+
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    for (words, source, answer) in [(HOURS, "search", "FT"), (CHECK, "candidate", "No")] {
+        let field = that_asks(&filled, words)?;
+        let held = [&field["source"], &field["answer"], &field["state"]];
+        assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
+    }
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 /// Clarisights' form has 2 consent boxes next to each other, and only the first is required.
 #[tokio::test]
 async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome {

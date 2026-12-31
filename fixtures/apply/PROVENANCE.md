@@ -39,6 +39,12 @@ Chrome first pressed "Reject All" on the cookie banner and then "Attach resume",
 
 This recording leaves out the same parts of the page as the one with the cookie banner.
 
+## The sets of boxes of Executive Aviation's form
+
+A further file, `jazzhr-box-sets.html`, is [Executive Aviation's posting EfPCi50qNC](https://executiveaviation.applytojob.com/apply/EfPCi50qNC/Ground-Handler) on JazzHR, for a ground handler in Masset, Canada, recorded on 2026-12-31 at 06:26:46 IST. 1 of its required questions has a "PT" box and an "FT" box. The app read each box as an optional field of its own and left both empty. Another required question ends in "would you pass this background check?", and the app let the model answer it. SHA-256: `dbd9b82894db66abfde1b30c0f014873c61d5623b59ec1a74b160b4330013090`.
+
+Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page.
+
 ## The consent boxes of Clarisights' form
 
 A further file, `teamtailor-consent-boxes.html`, is [Clarisights' posting 8354887](https://clarisights.teamtailor.com/jobs/8354887-technical-account-manager/applications/new) on Teamtailor, for a technical account manager in Bengaluru, recorded on 2026-12-31 at 05:27:02 IST. 1 element of the page holds its 2 consent boxes and no other field. They are 2 questions, so a rule that joins any 2 boxes would be wrong. SHA-256: `1445f9c81b7d7a3f6b138c8f129a84dbac16494b37583a982382bdcc33b02568`.

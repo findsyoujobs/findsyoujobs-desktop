@@ -228,9 +228,16 @@
 
   const isYesNo = (group) => group.map((one) => said(one).toLowerCase()).sort().join() === "no,yes";
 
-  const yesNoBoxes = (box) => {
-    const both = controlsIn(parentOf(questionOf([box])));
-    return isYesNo(both) ? both : [];
+  const isBox = (node) => node.type === "checkbox" || node.getAttribute("role") === "checkbox";
+
+  const boxesOf = (box) => {
+    for (let up = parentOf(box); up && !up.matches(WHOLE); up = parentOf(up)) {
+      const all = controlsIn(up);
+      if (!all.every(isBox)) return [];
+      const { text } = questionText(all);
+      if (all.length > 1 && text) return isYesNo(all) || isMarked([], text, []) ? all : [];
+    }
+    return [];
   };
 
   const describe = (group, control, choices) => {
@@ -295,13 +302,12 @@
       if (taken.has(node) || node.disabled || node.readOnly && node.getAttribute("role") !== "combobox") continue;
       const role = node.getAttribute("role");
       const isRadio = node.type === "radio" || role === "radio";
-      const isBox = node.type === "checkbox" || role === "checkbox";
-      if (!isRadio && !isBox) {
+      if (!isRadio && !isBox(node)) {
         groups.push([node, "one"]);
         continue;
       }
-      const both = isBox ? yesNoBoxes(node) : [];
-      const same = both.length ? both : nodes.filter((other) => {
+      const asked = isBox(node) ? boxesOf(node) : [];
+      const same = asked.length ? asked : nodes.filter((other) => {
         if (taken.has(other) || other.type !== node.type || other.getAttribute("role") !== role || other.getRootNode() !== node.getRootNode()) return false;
         if (node.name && node.name === other.name && node.form === other.form) return true;
         const box = node.closest(isRadio ? "[role=radiogroup], fieldset" : "fieldset, [role=group]");
