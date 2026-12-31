@@ -88,6 +88,16 @@ async fn the_account_has_the_name_of_its_own_button_and_no_frame_can_give_anothe
     assert_eq!(answers(&app, "me()").await?, [json!({ "name": ACCOUNT })]);
     app.end().await?;
 
+    let titled = TOP_BAR.replace(
+        &format!(r#"alt="{ACCOUNT}""#),
+        &format!(r#"alt="Photo of {ACCOUNT}""#),
+    );
+    assert_ne!(titled, TOP_BAR);
+    let server = recorded(Some(titled)).await?;
+    let app = on(&server).await?;
+    assert_eq!(answers(&app, "me()").await?, [json!({ "name": ACCOUNT })]);
+    app.end().await?;
+
     let template = r#"alt="{:memberName}""#;
     let unfilled = TOP_BAR.replace(&format!(r#"alt="{ACCOUNT}""#), template);
     assert!(unfilled.contains(template));

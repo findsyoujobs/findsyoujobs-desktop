@@ -111,7 +111,7 @@
     warnings: () => drawn("[role=alert], [role=alertdialog], [role=dialog], dialog, .artdeco-modal").map((node) => [node, words(node.innerText).slice(0, 2000)]),
 
     me: () => {
-      const name = words(drawn(".global-nav__me img[alt]")[0]?.alt);
+      const name = words(drawn(".global-nav__me img[alt]")[0]?.alt).replace(/^Photo of /, "");
       return isFilled(name) ? { name } : null;
     },
 
