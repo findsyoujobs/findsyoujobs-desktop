@@ -78,7 +78,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
               {run !== null && (
                 <Head isGoing words={t(hold ? "discover.score.waits" : "discover.score.going", { done: number(run.scored), total: number(run.total) })} name={t("discover.score.stop")} press={store.stopScoring} />
               )}
-              {run?.is_resumed && <p className={`${small} text-ink3`}>{t("discover.score.resumed")}</p>}
+              {run?.is_resumed && <p className={`${small} text-ink2`}>{t("discover.score.resumed")}</p>}
               {(to_score.length > 0 || run === null) && <Head words={t("discover.score.to_score", { number: number(to_score.length) })} name={t("discover.score.now")} press={to_score.length > 0 ? store.score : undefined} />}
               {warnings.map((words) => (
                 <p key={words} className={`${small} font-semibold text-warnInk`}>
@@ -86,7 +86,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
                 </p>
               ))}
               {isPriced && (
-                <p id={priceId} className={`${small} text-ink3`}>
+                <p id={priceId} className={`${small} text-ink2`}>
                   {cost}
                   {limit !== "" && <span className="font-semibold text-warnInk">{` ${limit}`}</span>}
                 </p>

@@ -1341,6 +1341,15 @@ test.each([
   expect(await price()).toBe(`${eachIs} ${words}`);
 });
 
+test("ui.md section 3.2: on the grey box of the scoring, the 2 lines are in ink2", async () => {
+  const core = full();
+  scoring(core, { run: going(1, 3, { is_resumed: true }) });
+  core.answers.set("jobs.list", list(rows, { to_score: named(3) }));
+  await launch(core);
+  const lines = [await screen.findByText(/^The app closed during this run/), screen.getByText(new RegExp(`^${eachIs}`))];
+  expect(lines.map(({ classList }) => classList.contains("text-ink2"))).toEqual([true, true]);
+});
+
 test.each([
   ["under the limit", 3, null, 2.7, 2.7, 3, ""],
   ["exactly at the limit", 3, null, 2.2, 2.2, 10, ""],
