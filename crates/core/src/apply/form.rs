@@ -649,14 +649,11 @@ mod tests {
     use crate::clock::Clock;
     use crate::secrets::Secrets;
 
-    /// Qube Cinema's real form with its cookie banner, which takes 0.2 s to fade out after the press.
-    const FORM: &str = include_str!("../../../../fixtures/apply/jazzhr-cookie-banner.html");
-
-    #[tokio::test]
-    async fn a_cookie_banner_is_gone_once_the_app_has_ended_it() -> Result<(), Box<dyn Error>> {
+    /// A real form in the app's own browser, and the folder that browser keeps its data in.
+    async fn opened(form: &'static str) -> Result<(TempDir, Sheet), Box<dyn Error>> {
         let (folder, employer) = (TempDir::new()?, FakeLlm::start().await?);
         let page = [("Content-Type", "text/html; charset=utf-8")];
-        employer.otherwise(move |_| Reply::new(200, &page).chunk(FORM));
+        employer.otherwise(move |_| Reply::new(200, &page).chunk(form));
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
             secrets: Secrets::in_memory()?,
@@ -664,6 +661,14 @@ mod tests {
         };
         let sheet = Sheet::new(ctx.clone(), ctx.browser.open(Jar::Profile).await?);
         sheet.load(employer.url()).await?;
+        Ok((folder, sheet))
+    }
+
+    /// Qube Cinema's cookie banner takes 0.2 s to fade out after the press.
+    #[tokio::test]
+    async fn a_cookie_banner_is_gone_once_the_app_has_ended_it() -> Result<(), Box<dyn Error>> {
+        let form = include_str!("../../../../fixtures/apply/jazzhr-cookie-banner.html");
+        let (_folder, sheet) = opened(form).await?;
         let shown = async || -> Result<Vec<String>, BrowserError> {
             let buttons = sheet.buttons().await?.into_iter();
             let ends = buttons.filter(|(_, one)| one.ends_banner().is_some());
@@ -673,7 +678,32 @@ mod tests {
         assert_eq!(shown().await?, ["Dismiss", "REJECT ALL"]);
         sheet.end_banner().await?;
         assert_eq!(shown().await?, [""; 0]);
-        ctx.browser.close().await;
+        sheet.ctx.browser.close().await;
+        Ok(())
+    }
+
+    /// The page chooses the first option of both lists on load.
+    #[tokio::test]
+    async fn no_answer_is_no_option_and_decline_to_answer_is_1() -> Result<(), Box<dyn Error>> {
+        let form = include_str!("../../../../fixtures/apply/jazzhr-several-options.html");
+        let (_folder, sheet) = opened(form).await?;
+        let fields = sheet.fields().await?;
+        for (label, value, first) in [
+            (
+                "What's your citizenship / employment eligibility?",
+                "",
+                "I am a U.S. Citizen/Permanent Resident",
+            ),
+            ("Gender", "Decline to answer", "Decline to answer"),
+        ] {
+            let field = fields.iter().find(|spot| spot.field.label == label);
+            let field = &field.ok_or(label)?.field;
+            assert_eq!(
+                (field.value.as_str(), field.choices[0].label.as_str()),
+                (value, first)
+            );
+        }
+        sheet.ctx.browser.close().await;
         Ok(())
     }
 
