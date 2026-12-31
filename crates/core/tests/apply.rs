@@ -14,15 +14,17 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::apply;
+use findsyoujobs_core::apply::{self, page::OpenPage};
+use findsyoujobs_core::browser::{Jar, MousePath, Page, Tab};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
-use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
+use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
 use findsyoujobs_core::error::CoreError;
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
 use findsyoujobs_store::Store;
+use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use model::{connect_to, streamed};
 use processes::chrome_is_gone;
@@ -118,8 +120,7 @@ impl App {
     async fn restarted(self) -> Outcome<Self> {
         self.queue.abort();
         self.ctx.store.close()?;
-        self.ctx.browser.close().await;
-        chrome_is_gone(self.folder.path()).await?;
+        self.leaves_chrome().await?;
         let secrets = self.ctx.secrets.clone();
         Self::on(self.folder, self.llm, secrets).await
     }
@@ -528,6 +529,9 @@ async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
 
 /// Where Submit sends NICE's form.
 const NICE_SENDS: &str = "/nice/jobs/5089523101";
+const WPFORMS: &str = include_str!("../../../fixtures/apply/wpforms-1-consent-ticked.html");
+/// Where Submit sends WPForms' form.
+const WPFORMS_SENDS: &str = "/templates/direct-deposit-authorization-form-template/";
 /// What NICE's form holds, but for the notice period, which the page did not get.
 const SAID_TO_NICE: [(&str, &str); 9] = [
     ("Country", "+91"),
@@ -586,6 +590,10 @@ async fn at_nice(skill: &str, has_relatives: &str) -> Outcome<(App, FakeLlm, Val
 
 /// Many times over, it leaves time to take the page while the app types it.
 const TAKES_LONG_TO_TYPE: &str = "Kafka, ";
+
+fn mouse() -> MousePath {
+    MousePath::straight(4, Duration::from_millis(5))
+}
 
 fn presses(employer: &FakeLlm) -> usize {
     let asked = employer.requests().into_iter();
@@ -730,9 +738,9 @@ async fn r11_46_the_stop_ends_a_run_that_fills_and_the_next_one_until_it_is_off(
     app.stops_before_submit(true).await?;
     stopped_before_submit(&app, &employer, &id).await?;
     app.start(&id).await?;
+    app.stops_before_submit(false).await?;
     let form = stopped_before_submit(&app, &employer, &id).await?;
     assert_eq!(form["runs"].as_array().map(Vec::len), Some(3));
-    app.stops_before_submit(false).await?;
     let form = app.applied(&id).await?;
     let run = &form["runs"][0];
     assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
@@ -754,47 +762,152 @@ async fn r11_46_a_run_that_a_restart_starts_again_stops_too() -> Outcome {
     app.closed().await
 }
 
-/// A box of 1 line in a form sends it on Enter, with no press on Submit.
+/// "Submit on autopilot" lets Casey send a form with nobody at the computer.
 #[tokio::test]
-async fn r11_46_a_page_that_sends_itself_on_enter_stays_in_the_apps_hands() -> Outcome {
-    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
-    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+async fn r11_46_a_form_that_casey_starts_on_autopilot_stops_too() -> Outcome {
+    let (app, employer, id) = at_nice("Kafka", "No").await?;
     app.stops_before_submit(true).await?;
-    let told = app.press_in_the_first_name(&page, "Enter", 13).await;
-    assert!(is_stopped(told), "the page took the keys");
-    app.stops_before_submit(false).await?;
-    app.press_in_the_first_name(&page, "Enter", 13).await?;
-    app.call("browser.hand_back", json!({ "page": page }))
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.call("settings.update", json!({ "autopilot_apply": true }))
         .await?;
-    app.ended(&id).await?;
-    assert_eq!(presses(&employer), 1, "Enter does not send this form");
-    app.closed().await?;
+    let casey = Turn {
+        operation_id: "a-turn".to_owned(),
+        level: Level::Autopilot,
+        page: OpenPage::default(),
+    };
+    let casey = Ctx {
+        caller: Caller::Agent(casey),
+        ..app.ctx.clone()
+    };
+    call(ACTIONS, casey, "apply.start", json!({ "id": id })).await?;
+    let form = stopped_before_submit(&app, &employer, &id).await?;
+    assert_eq!(form["runs"].as_array().map(Vec::len), Some(3));
+    app.closed().await
+}
 
+/// JazzHR's last button is a link, and its form has no button of the type `submit`.
+#[tokio::test]
+async fn r11_46_a_form_that_a_link_sends_stops_before_that_link() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-attach-resume.html");
+    let (app, employer, id) = posted(form).await?;
+    app.stops_before_submit(true).await?;
+    app.start(&id).await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.stops_before_submit(false).await?;
+    let run = &app.applied(&id).await?["runs"][0];
+    assert!(
+        !run["submitted_at"].is_null(),
+        "the app never presses this link: {run:#}"
+    );
+    app.closed().await
+}
+
+/// The ways of the candidate to send NICE's form from the picture of its page.
+#[derive(Clone, Copy, Debug)]
+enum Hand {
+    /// A box of 1 line in a form sends it on Enter, with no press on Submit.
+    Enter,
+    Mouse,
+}
+
+impl App {
+    async fn sends_by(&self, hand: Hand, page: &Value) -> Outcome<Result<Value, CoreError>> {
+        Ok(match hand {
+            Hand::Enter => self.press_in_the_first_name(page, "Enter", 13).await,
+            Hand::Mouse => {
+                let [x, y] = self.submit_of_nice().await?;
+                let mouse = |action: &str, held: bool, wheel: f64| json!({ "type": "mouse", "action": action, "x": x, "y": y, "held": held, "wheel": wheel });
+                let events = [
+                    mouse("mouseWheel", false, 100_000.0),
+                    mouse("mousePressed", true, 0.0),
+                    mouse("mouseReleased", false, 0.0),
+                ];
+                self.call("browser.input", json!({ "page": page, "events": events }))
+                    .await
+            }
+        })
+    }
+
+    /// Where Submit is once NICE's form is at its end, as parts of the page's width and height.
+    async fn submit_of_nice(&self) -> Outcome<[f64; 2]> {
+        const AT_THE_END: &str = "(() => { scrollTo(0, document.documentElement.scrollHeight); const at = document.querySelector('[type=submit]').getBoundingClientRect(); return [(at.x + at.width / 2) / innerWidth, (at.y + at.height / 2) / innerHeight]; })()";
+        let (employer, tab) = self.beside(NICE).await?;
+        let read = async |page: Page| page.read(AT_THE_END).await;
+        let place = tab.run(Deadline::PAGE_ACTION, read).await?;
+        tab.close().await?;
+        drop(employer);
+        Ok(serde_json::from_value(place)?)
+    }
+
+    /// A tab of the same Chrome that the app fills forms in, on the recording of a form, and the server that
+    /// plays it.
+    async fn beside(&self, form: &'static str) -> Outcome<(FakeLlm, Tab)> {
+        let employer = FakeLlm::start().await?;
+        employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
+        let tab = self.ctx.browser.open(Jar::Profile).await?;
+        let url = format!("{}{POSTING}", employer.url());
+        let load = async |page: Page| page.navigate(&url).await;
+        tab.run(Deadline::PAGE_LOAD, load).await?;
+        Ok((employer, tab))
+    }
+}
+
+#[tokio::test]
+async fn r11_46_a_page_that_the_candidate_already_has_takes_nothing_that_sends_it() -> Outcome {
+    for hand in [Hand::Enter, Hand::Mouse] {
+        let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+        let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+        app.stops_before_submit(true).await?;
+        let told = app.sends_by(hand, &page).await?;
+        assert!(is_stopped(told), "the page took {hand:?}");
+        assert_eq!(presses(&employer), 0, "{hand:?} sent the form");
+        app.stops_before_submit(false).await?;
+        app.sends_by(hand, &page).await??;
+        app.call("browser.hand_back", json!({ "page": page }))
+            .await?;
+        app.ended(&id).await?;
+        assert_eq!(presses(&employer), 1, "{hand:?} does not send this form");
+        app.closed().await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_46_the_candidate_gets_no_page_while_the_stop_is_on() -> Outcome {
     let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     app.stops_before_submit(true).await?;
     let page = app.page_with(|answers| answers["left"] == 1).await?;
-    let drive = json!({ "page": page });
-    let told = app.call("browser.take_control", drive).await;
+    let told = app
+        .call("browser.take_control", json!({ "page": page }))
+        .await;
     assert!(is_stopped(told), "the app gave the page away");
     stopped_before_submit(&app, &employer, &id).await?;
     app.closed().await
 }
 
+/// No recording has a page that sends by itself, so another tab of the same Chrome sends a form that holds
+/// the same email. No press of the app's is part of that.
 #[tokio::test]
-async fn r11_46_an_answer_of_2_lines_types_no_enter_in_a_box_of_1_line() -> Outcome {
-    const EMPLOYER: &str = "Current Employer Name";
-    let said = [
-        &[(EMPLOYER, "Brightwater\nPune"), (RELATIVES, "No")],
-        &SAID_TO_NICE[..],
-    ]
-    .concat();
-    let (app, employer, id) = answering(NICE, &said, "Kafka").await?;
+async fn r11_46_a_form_that_goes_out_with_no_press_of_the_apps_never_leaves_chrome() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     app.stops_before_submit(true).await?;
-    let form = app.ended(&id).await?;
-    let run = &form["runs"][0];
-    assert_eq!(presses(&employer), 0, "Enter sent the form: {run:#}");
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.start(&id).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
+    let (other, tab) = app.beside(WPFORMS).await?;
+    let send = async |page: Page| {
+        let submit = page.find("[type=submit]").await?;
+        page.click(&submit, &mouse()).await
+    };
+    tab.run(Deadline::PAGE_ACTION, send).await?;
+    let run = &app.ended(&id).await?["runs"][0];
+    let sent = other.requests().into_iter();
+    let sent = sent.filter(|one| one.path.starts_with(WPFORMS_SENDS));
+    assert_eq!(sent.count(), 0, "the form went out");
+    assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
-    assert_eq!(ended, ["failed", "field_not_filled", EMPLOYER]);
+    let request = format!("POST {}{WPFORMS_SENDS}", other.url());
+    assert_eq!(ended, ["failed", "stopped_before_submit", &request]);
     app.closed().await
 }
 
@@ -892,8 +1005,7 @@ async fn r11_32_a_group_of_boxes_with_1_ticked_does_not_stop_the_press() -> Outc
 #[tokio::test]
 async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_the_press()
 -> Outcome {
-    let form = include_str!("../../../fixtures/apply/wpforms-1-consent-ticked.html");
-    let (app, employer, id) = answering(form, &[], "0").await?;
+    let (app, employer, id) = answering(WPFORMS, &[], "0").await?;
     let form = app.ended(&id).await?;
     let ticked = [
         "I authorize direct deposit of my payments",
@@ -903,7 +1015,7 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     let by_rule = ["rule", "Yes", "filled"];
     assert_eq!(ticked, [by_rule; 2], "{:#}", form["answers"]);
     let mut sent = employer.requests().into_iter();
-    let sent = sent.find(|one| one.path.starts_with("/templates/"));
+    let sent = sent.find(|one| one.path.starts_with(WPFORMS_SENDS));
     let run = &form["runs"][0];
     assert!(sent.is_none(), "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];

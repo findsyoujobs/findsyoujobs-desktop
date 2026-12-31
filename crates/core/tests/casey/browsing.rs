@@ -186,6 +186,28 @@ async fn casey_clicks_no_button_that_sends() -> Outcome {
     page.end().await
 }
 
+/// No list of the buttons that send something is ever complete.
+#[tokio::test]
+async fn r11_46_casey_clicks_nothing_while_the_stop_is_on() -> Outcome {
+    let page = Turned::at("opens.html").await?;
+    let stop = |on: bool| {
+        let set = json!({ "stops_before_submit": on });
+        let user = Ctx {
+            caller: Caller::User,
+            ..page.ctx.clone()
+        };
+        call(ACTIONS, user, "settings.update", set)
+    };
+    stop(true).await?;
+    let id = page.id("button", "Apply").await?;
+    let click = json!({ "id": id });
+    let (code, _) = page.refused("browser.click", click.clone()).await?;
+    assert_eq!(code.to_string(), "stopped_before_submit");
+    stop(false).await?;
+    assert_eq!(page.call("browser.click", click).await?["title"], "next");
+    page.end().await
+}
+
 #[tokio::test]
 async fn casey_chooses_by_the_words_of_the_option() -> Outcome {
     let page = Turned::at("fields.html").await?;
