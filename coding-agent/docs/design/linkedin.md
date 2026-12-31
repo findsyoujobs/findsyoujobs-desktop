@@ -103,7 +103,7 @@ The app doesn't store search attribution, because it exists only at the click. T
 
 **The message (Fact [[E9]][ev9-12.1]).** The maintainer's template is "Hi {x}, I would like to get a referral for the role of {y} at {z}. I have relevant experience in {a} at {b}." It has 93 fixed characters, and 180 to 222 characters once filled. A free account's note holds 200 characters ([section 6.1][s6.1]), so a filled note over 200 is shortened at {a} before it is sent, and a message after the accept has no such limit. No field needs another member's profile.
 
-If an LLM picks {a}, the app fills {x} after the LLM returns, so the LLM sees no other member's data. Each ask draws its opener from a pool of similar openers, so no 1 sentence repeats across thousands of senders (Decision, maintainer).
+If an LLM picks {a}, it also picks {b}, and both have to come from 1 job, project or school of the candidate's resume ([R12.22][R12.22]). The app fills {x} after the LLM returns, so the LLM sees no other member's data. Each ask draws its opener from a pool of similar openers, so no 1 sentence repeats across thousands of senders (Decision, maintainer).
 
 **Many installs asking the same people.** Recipients already notice the repeats. A reply with 63 votes reads: "now it happens so often I dont even open the messages" (Fact (user report) [[E9]][ev9-16]). 5 fixes exist, listed simplest first, and which of them ship is still open:
 
@@ -183,6 +183,7 @@ LinkedIn's User Agreement section 8.2 names "bots or other unauthorized automate
 [ev9-16]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#16-many-users-asking-the-same-people
 [way-s5]: #64-ways-to-send-the-ask
 [R12.16]: ../../specs/12-linkedin-plugin.md#r12-16
+[R12.22]: ../../specs/12-linkedin-plugin.md#r12-22
 [R12.17]: ../../specs/12-linkedin-plugin.md#r12-17
 [R12.14]: ../../specs/12-linkedin-plugin.md#r12-14
 [R12.3]: ../../specs/12-linkedin-plugin.md#r12-3

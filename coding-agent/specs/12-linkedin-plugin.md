@@ -70,7 +70,7 @@ On 2026-12-31 these rows have no Rust, or only the half named here. Every other 
 
 | Row | What is missing | What it waits for |
 |---|---|---|
-| [R12.4][R12.4] | Both job searches | The signed-out one is in work. The signed-in one needs a recording of a signed-in results page |
+| [R12.4][R12.4] | Both job searches | The signed-out one waits for recordings of 2 of its pages: 1 job, and a search with no result. The signed-in one needs a recording of a signed-in results page |
 | [R12.18][R12.18] | The read of the employer's own apply link | A recording of a signed-in job page |
 | [R12.19][R12.19] | Easy Apply | A recording of its steps, up to the review |
 | [R12.20][R12.20] | The model that names a page no rule knows. The rules are built | In work |
@@ -157,7 +157,7 @@ The effective limits are computed by the crate from the candidate's choices on e
 | `people_find` | Looks up the company, then finds up to 1 page of people there |
 | `people_send` | Sends 1 ask, or looks for one that may have gone out |
 | `people_read` | Reads who accepted and who replied |
-| `referral_pitch` | A model picks 1 phrase about the candidate from their own resume |
+| `referral_pitch` | A model picks what the asks say about the candidate: 1 line of their resume, the work and the employer. All 3 come from 1 entry of the resume, which is 1 job, project or school with its lines |
 | `referral_reply` | A model labels 1 reply ([R12.23][R12.23]) |
 
 `people::watch` decides what runs next. It reads everything from the store each time something changes, and at least once an hour, so a crash loses nothing. Its rules, in [`plan.rs`][people-plan]:
@@ -169,6 +169,16 @@ The effective limits are computed by the crate from the candidate's choices on e
 - The app reads the replies every 6 hours while an ask is out.
 - The wait of an application ends when somebody answers yes or asks something, when nobody is left to ask, or when the chosen days are over. The days count from the first ask that went out, and from the press while none did. The app then queues the form, unless the candidate finishes it by hand.
 - "Apply now" ends the wait at once. A run of Casey's that only fills the form leaves the wait on.
+
+**Where each word of an ask comes from.** A model picks only the 3 parts of `referral_pitch`, and [`pitch.rs`][people-pitch] checks them before the app keeps them:
+
+- The work stands side by side in 1 line of the entry, or is 2 or more such pieces joined with commas or "and".
+- The employer stands in the lines that head that entry, in the resume's own spelling.
+- A line with no such head is refused, such as a list of skills.
+
+The model can answer 3 times. After the third refused answer the run fails with `gate_failed`, and no ask of that application goes out. The rest of an ask has no model behind it. The sentences are the fixed ones of [`words.rs`][people-words], the role and the company are the job's own, and the first name is from the person's card in the search. The app types a line break as a space, because a site can send a message at a line break.
+
+**1 switch for both asks.** In v0.1.0 the choice `asks_first` is the autopilot of the invite and of the message ([R12.17][R12.17]). While it is off, no plan starts an ask. The last write before the click reads it again, so an ask whose run already has the page open stays unsent, and its run ends with `people_off`.
 
 **Who refers the candidate.** A form that asks about a referral gets its answer from the job's own record ([R11.38][R11.38]), in this order:
 
@@ -229,6 +239,10 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | A wait that runs out names itself and keeps the page | Rust integration, in a real Chrome | [R12.20][R12.20] |
 | Casey sets every choice of `people.set` but the switch, and starts a referral only while "Submit on autopilot" is on | Rust integration | [R13.2][R13.2], [R13.6][R13.6] |
 | Settle for invites and DMs: each outcome, a last line that is theirs, and a retry of an unconfirmed send that reads first | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
+| The work, the employer and the line of a pitch are of 1 entry of the resume. "payment ledgers" of Kelpie Pay with the name of Corvid Labs is refused, the model answers again, and after 3 refused answers no ask goes out. Words that stand apart in the entry are refused too | Rust unit, and Rust integration | [R12.22][R12.22] |
+| An ask has no line break, whatever the title or the name holds | Rust integration | [R12.22][R12.22] |
+| With asking off, a queued invite and a queued message both stay unsent for a day. "Apply with referral" is refused to the candidate and to Casey in each kind of chat, and Casey can't turn asking on. Asking turned off while a run has the page open stops the ask before its click, and it goes out after asking is on again | Rust integration | [R12.17][R12.17] |
+| A person who accepted no invite in 60 days is archived, and not on day 59 | Rust integration | [R12.15][R12.15] |
 | The note rule: with notes left, the invite carries the ask; with the month's 3 spent, the invite goes bare and the ask waits as a message for the accept; the candidate's own choice of a bare invite does the same. An invite that takes the last note or finds none keeps how many the month had, so a later change of the limit does not change what the screen says of it | Rust integration | [R12.22][R12.22] |
 | Gap draws: 10,000 samples have the floor, the cap and a shape under 1 | Rust unit | [R12.11][R12.11] |
 | Typing plans: a 262-character DM plans about 45 s and a 524-character one about 84 s; consecutive key gaps are never constant | Rust unit | [R12.12][R12.12], [R12.9][R12.9] |
@@ -240,8 +254,10 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | The router: each rule's fixture; an unknown page reaches the model fallback (fake engine) and shows its label | Rust integration | [R12.20][R12.20] |
 | A job keeps 1 referrer, and refuses a contact that is neither an email address nor a phone number. Without the tick a recorded form gets "No", and with it the name. A yes answers for its own job and for no other | Rust integration, on a recorded form | [R12.26][R12.26], [R11.38][R11.38] |
 | The setup's step for the site: what the app does there, the risk, a sign-in, a skip, and an account that did not load. An app built without the module ends its setup at the mailbox, and 2 presses of the last step start 1 scan | UI, vitest, and Rust integration | [R12.3][R12.3], [R4.29][R4.29] |
-| The Referrals section of Settings with each state; the Referrals screen with each outcome of an ask; the banner. English, Arabic, axe | UI, vitest | [`ui.md`][ui] |
+| The Referrals section of Settings with each state; the Referrals screen with each outcome of an ask; the banner for each stop, on every screen, with the act that only the candidate can do. English, Arabic, axe | UI, vitest | [`ui.md`][ui], [R12.21][R12.21] |
 | Live, on the maintainer's logged-in account, per old app D99: find people at 1 company; 1 DM over 500 characters and 1 invite to the maintainer's test profile; a forced kill mid-DM settles by reading; a logged-out job search page | live, the maintainer | [design section 19][brief] done bar |
+
+3 rows have no test, because they have no code yet: [R12.4][R12.4], [R12.24][R12.24] and [R12.25][R12.25]. [Section 4.1][s4.1] says what each one waits for. The notification of [R12.21][R12.21] has none for the same reason.
 
 `page.js` has no test on a signed-in page yet, because nobody recorded one. The lab kept lists of the controls and the texts it read ([X37][x37]), and the readers follow those lists. A recorded profile with its menu open and a side list of other members, the Sent list, the inbox and 1 thread close that gap.
 
@@ -277,6 +293,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [R12.12]: 12-linkedin-plugin.md#r12-12
 [R12.13]: 12-linkedin-plugin.md#r12-13
 [R12.14]: 12-linkedin-plugin.md#r12-14
+[R12.15]: 12-linkedin-plugin.md#r12-15
 [R12.16]: 12-linkedin-plugin.md#r12-16
 [R12.17]: 12-linkedin-plugin.md#r12-17
 [R12.18]: 12-linkedin-plugin.md#r12-18
@@ -322,7 +339,10 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [R12.21]: 12-linkedin-plugin.md#r12-21
 [people-messages]: ../../crates/people/src/message.rs
 [people-sql]: ../../crates/store/migrations/0044_people.sql
+[people-pitch]: ../../crates/core/src/people/pitch.rs
 [people-plan]: ../../crates/core/src/people/plan.rs
+[people-words]: ../../crates/core/src/people/words.rs
+[s4.1]: 12-linkedin-plugin.md#41-rows-with-no-code-yet
 [ui-47]: ui.md#47-referrals
 [ui-411]: ui.md#411-settings
 [R12.26]: 12-linkedin-plugin.md#r12-26
