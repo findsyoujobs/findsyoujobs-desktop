@@ -9,7 +9,7 @@ use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{DueAt, StoreError, llm};
+use crate::{DueAt, StoreError, apply, llm};
 
 macro_rules! columns {
     () => {
@@ -28,13 +28,17 @@ macro_rules! filtered {
 
 const ENQUEUE: &str = "INSERT INTO operations
     (id, kind, state, requested_by, job_id, application_id, contact_id, input, retry_of, created_at,
-        batch_id)
-    SELECT ?1, kind, 'queued', requested_by, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+        batch_id, parent_id)
+    SELECT ?1, kind, 'queued', requested_by, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
     FROM kind_lanes WHERE kind = ?2 AND requested_by = ?3";
 const NEXT: &str =
     "SELECT o.id FROM operations AS o JOIN kind_lanes AS l USING (kind, requested_by)
     LEFT JOIN json_each(?2) AS p ON p.key = o.kind
     WHERE o.state = 'queued' AND l.lane = ?1
+        AND ifnull(o.batch_id <> (SELECT batch_id FROM operations AS first WHERE state = 'running'
+            AND input ->> '$.price.each_usd' > 0 AND NOT EXISTS (SELECT 1 FROM operations AS b
+                JOIN llm_calls AS c ON c.operation_id = b.id
+                WHERE b.batch_id = first.batch_id AND c.state = 'ok')), 1)
     ORDER BY o.requested_by IN ('user', 'agent') DESC, p.value, o.rowid LIMIT 1";
 const CLAIM: &str = "UPDATE operations SET state = 'running', started_at = ?2
     WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input";
@@ -53,10 +57,12 @@ const PASS_A_LIMIT: &str = "UPDATE operations SET state = 'queued', hold_id = NU
         AND hold_id IN (SELECT id FROM llm_holds WHERE provider IS NULL)";
 const UNFINISHED: &str = "SELECT id FROM operations
     WHERE kind = ?1 AND job_id = ?2 AND finished_at IS NULL";
-const LAST_BATCH: &str = "SELECT batch_id, error_code, count(*), count(finished_at) FROM operations
+const LAST_BATCH: &str = "SELECT batch_id, iif(state = 'cancelled', state, error_code) AS code, count(*),
+        sum(count(*)) OVER (), sum(count(finished_at)) OVER (), sum(total(state = 'interrupted')) OVER () > 0,
+        min(min(created_at)) OVER () FROM operations
     WHERE batch_id = (SELECT batch_id FROM operations
         WHERE kind = ?1 AND batch_id IS NOT NULL ORDER BY rowid DESC LIMIT 1)
-    GROUP BY error_code";
+    GROUP BY code";
 const LAST_RESULT: &str = "SELECT finished_at, result FROM operations
     WHERE kind = ?1 AND state = 'succeeded' ORDER BY rowid DESC LIMIT 1";
 const IS_OPEN: &str = "SELECT EXISTS (SELECT 1 FROM operations
@@ -68,6 +74,12 @@ const CUT_SHORT: &str = "SELECT id FROM operations
     WHERE rowid = (SELECT max(rowid) FROM operations WHERE kind = ?1)
         AND state = 'interrupted' AND retry_of IS NULL";
 const RESULT: &str = "SELECT result FROM operations WHERE id = ?1";
+const NEWEST: &str = "SELECT ifnull(max(rowid), 0) FROM operations";
+const WORK_OF: &str = "SELECT kind, state, count(*), error_code, max(error_detail),
+        sum((SELECT sum(cost_usd) FROM llm_calls WHERE operation_id = operations.id))
+    FROM operations WHERE parent_id = ?1 AND rowid > ?2 GROUP BY kind, state, error_code ORDER BY min(rowid)";
+const UNFINISHED_OF: &str =
+    "SELECT id FROM operations WHERE parent_id = ?1 AND finished_at IS NULL";
 const SET_RUNNING_MS: &str = "UPDATE app_clock SET running_ms = ?1";
 const RUNNING_MS: &str = "SELECT running_ms FROM app_clock";
 const GET: &str = concat!("SELECT ", columns!(), " FROM operations WHERE id = ?1");
@@ -99,6 +111,9 @@ pub(crate) const STATEMENTS: &[&str] = &[
     LAST_END,
     CUT_SHORT,
     RESULT,
+    NEWEST,
+    WORK_OF,
+    UNFINISHED_OF,
     SET_RUNNING_MS,
     RUNNING_MS,
     GET,
@@ -185,6 +200,8 @@ pub struct New {
     pub retry_of: Option<String>,
     /// What the operations of 1 request share.
     pub batch_id: Option<String>,
+    /// The turn of a chat that asked for it.
+    pub parent_id: Option<String>,
     pub created_at: i64,
 }
 
@@ -195,7 +212,11 @@ pub struct Batch {
     pub total: u32,
     /// How many ended, whatever their end.
     pub done: u32,
-    /// Each error code of those that failed, with how many got it.
+    /// Whether the end of the app cut 1 of them short.
+    pub is_cut: bool,
+    /// When the first of them was asked for.
+    pub created_at: i64,
+    /// Each error code of those that failed, and `cancelled` for those that were, with how many got it.
     pub errors: Vec<(String, u32)>,
 }
 
@@ -219,6 +240,17 @@ pub struct Claimed {
     pub id: String,
     pub kind: String,
     pub input: Value,
+}
+
+/// The operations of 1 kind that a turn queued and that stand alike.
+pub struct Work {
+    pub kind: String,
+    pub state: State,
+    pub count: u32,
+    pub code: Option<String>,
+    pub detail: Option<String>,
+    /// What its model calls cost together, or none when the app knows of no cost.
+    pub usd: Option<f64>,
 }
 
 /// How an operation ends.
@@ -260,6 +292,7 @@ pub fn enqueue(db: &Connection, new: &New) -> Result<(), StoreError> {
         &new.retry_of,
         new.created_at,
         &new.batch_id,
+        &new.parent_id,
     ))?;
     if added == 0 {
         return Err(StoreError::NoLane {
@@ -273,7 +306,7 @@ pub fn enqueue(db: &Connection, new: &New) -> Result<(), StoreError> {
 /// The id of the queued operation that starts next in `lane`: the candidate's and Casey's first,
 /// then by `priorities`, a JSON object of each kind's number with the lowest first, then the oldest.
 /// The order of the rows says which is oldest, because a clock set back gives a newer row an older
-/// `created_at`.
+/// `created_at`. A run with a price starts 1 operation, and the others only once a call said what the provider takes.
 pub fn next(db: &Connection, lane: &str, priorities: &str) -> Result<Option<String>, StoreError> {
     let mut next = db.prepare_cached(NEXT)?;
     Ok(next
@@ -293,7 +326,8 @@ pub fn claim(db: &Connection, id: &str, now_ms: i64) -> Result<Claimed, StoreErr
 }
 
 /// Gives an operation in the state `from` its final state, and keeps the app's running time. A row
-/// in any other state is an error, so no end is written over another.
+/// in any other state is an error, so no end is written over another. A form whose operation is
+/// cancelled ends with it.
 pub fn end(
     db: &Connection,
     id: &str,
@@ -318,9 +352,40 @@ pub fn end(
         running_ms,
     );
     let ended = db.query_row(END, row, moved)?;
+    if state == State::Cancelled {
+        apply::cancelled(db, id, now_ms)?;
+    }
     db.execute(SET_RUNNING_MS, [running_ms])?;
     llm::forget_answers(db)?;
     Ok(ended)
+}
+
+/// The place of the newest operation. Every later one comes after it.
+pub fn newest(db: &Connection) -> Result<i64, StoreError> {
+    Ok(db.query_row(NEWEST, [], |row| row.get(0))?)
+}
+
+/// How the operations stand that a turn queued after the place `after`.
+pub fn work_of(db: &Connection, turn: &str, after: i64) -> Result<Vec<Work>, StoreError> {
+    let mut work = db.prepare_cached(WORK_OF)?;
+    let rows = work.query_map((turn, after), |row| {
+        Ok(Work {
+            kind: row.get(0)?,
+            state: row.get(1)?,
+            count: row.get(2)?,
+            code: row.get(3)?,
+            detail: row.get(4)?,
+            usd: row.get(5)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The ids of the operations that a turn queued and that have not ended.
+pub fn unfinished_of(db: &Connection, turn: &str) -> Result<Vec<String>, StoreError> {
+    let mut unfinished = db.prepare_cached(UNFINISHED_OF)?;
+    let ids = unfinished.query_map([turn], |row| row.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
 }
 
 /// Marks every `running` row `interrupted`. It runs before the app starts any operation, so each such
@@ -367,8 +432,10 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
     let groups = groups.query_map([kind], |row| {
         Ok(Batch {
             id: row.get(0)?,
-            total: row.get(2)?,
-            done: row.get(3)?,
+            total: row.get(3)?,
+            done: row.get(4)?,
+            is_cut: row.get(5)?,
+            created_at: row.get(6)?,
             errors: match row.get(1)? {
                 Some(code) => vec![(code, row.get(2)?)],
                 None => Vec::new(),
@@ -379,11 +446,7 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
     for group in groups {
         let group = group?;
         match &mut last {
-            Some(batch) => {
-                batch.total += group.total;
-                batch.done += group.done;
-                batch.errors.extend(group.errors);
-            }
+            Some(batch) => batch.errors.extend(group.errors),
             None => last = Some(group),
         }
     }

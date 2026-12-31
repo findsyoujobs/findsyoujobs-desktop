@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use super::fill::Asked;
 use super::form::Control;
-use super::rules::Fill;
-use super::words::{Said, Span, Want};
+use super::rules::{Fill, Part, is_threshold};
+use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
 use crate::runner::kinds::OpCtx;
@@ -23,6 +23,19 @@ const MOST_ANSWERS: u8 = 2;
 const LONGEST_LIST: usize = 60;
 /// A question of more words than this asks for more than a name.
 const LONGEST_NAME_QUESTION: usize = 8;
+
+const LICENCE: [&str; 10] = [
+    "license",
+    "licenses",
+    "licence",
+    "licences",
+    "licensed",
+    "certificate",
+    "certificates",
+    "certification",
+    "certifications",
+    "certified",
+];
 
 /// What a model may read, and what its answers are checked against.
 pub(super) struct Material {
@@ -139,6 +152,9 @@ fn table(material: &Material, asked: &[Asked]) -> String {
         if field.multiple {
             say("several", json!(true));
         }
+        if asks_threshold(asked) {
+            say("threshold", json!(true));
+        }
         if let Some(limit) = field.limit {
             say("limit", json!(limit));
         }
@@ -172,6 +188,14 @@ fn read(reply: &str) -> Result<Vec<Answer>, CoreError> {
     Ok(answers.answers)
 }
 
+/// Whether the answer that keeps the candidate in the running needs no proof. The entries of the resume,
+/// a list to choose several from and a long text say only what the resume says.
+fn asks_threshold(asked: &Asked) -> bool {
+    let field = &asked.spot.field;
+    let is_1_level = !field.multiple && !matches!(field.control, Control::LongText | Control::File);
+    is_1_level && Part::of(&asked.spot.key).is_none() && is_threshold(&Said::new(&field.label))
+}
+
 /// The fill that an answer makes, `None` when the model knows no answer, or why the app refuses it.
 fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Fill>, String> {
     let texts = match &answer.answer {
@@ -200,8 +224,9 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
             if let Some(stray) = texts.iter().find(|text| !own.has(text)) {
                 return Err(format!("the resume does not name \"{stray}\""));
             }
-        } else {
+        } else if !asks_threshold(asked) {
             proven(&answer.evidence, &field.label, &own)?;
+            in_year(&texts[0], &answer.evidence)?;
         }
         return Ok((!texts.is_empty()).then_some(Fill::Pick(texts)));
     }
@@ -216,7 +241,7 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         if !Text::new(&[head]).has(text) {
             return Err(format!("this entry of the resume does not say \"{text}\""));
         }
-    } else {
+    } else if !(asks_threshold(asked) && text.parse::<f64>().is_ok()) {
         let known = [
             &material.resume,
             &material.facts,
@@ -256,18 +281,20 @@ fn asks_employer(label: &str) -> bool {
         ])
 }
 
-/// Whether the resume says what an answer rests on. A question that names a number, such as
-/// "8+ years", needs a passage with a number as high.
+/// Whether the resume says what an answer rests on. A question that names a number needs a passage with
+/// a number as high, and one that names a licence needs a passage that names one too.
 fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
     if !own.has(evidence) {
         return Err("`evidence` is not a passage of the resume or the facts".to_owned());
     }
+    let is_licence = |text: &str| Said::new(text).has_any(&LICENCE);
+    if is_licence(question) && !is_licence(evidence) {
+        return Err("`evidence` names no licence and no certificate".to_owned());
+    }
     let counts = |text: &str| -> Vec<u32> {
         let counts = Said::new(text);
         let counts = counts.each().filter_map(|word| word.parse().ok());
-        counts
-            .filter(|count| !(1950..=2100).contains(count))
-            .collect()
+        counts.filter(|count| !YEARS.contains(count)).collect()
     };
     let Some(wanted) = counts(question).into_iter().max() else {
         return Ok(());
@@ -275,6 +302,14 @@ fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
     match counts(evidence).into_iter().any(|count| count >= wanted) {
         true => Ok(()),
         false => Err(format!("`evidence` states no number of {wanted} or more")),
+    }
+}
+
+/// Whether the passage behind an option that is a year states that year.
+fn in_year(picked: &str, evidence: &str) -> Result<(), String> {
+    match is_year(picked) && !Said::new(evidence).has(picked.trim()) {
+        true => Err(format!("`evidence` does not state the year {picked}")),
+        false => Ok(()),
     }
 }
 
@@ -354,5 +389,36 @@ mod tests {
         let more = "Do you have 8+ years of experience in payments?";
         assert!(proven("6 years in payments", more, &own).is_err());
         assert!(proven("", "Do you know Kafka?", &own).is_err());
+    }
+
+    #[test]
+    fn a_licence_needs_a_passage_that_names_one() {
+        let own = Text::new(&["6 years in payments. FAA ATP certificate, 2019."]);
+        for question in [
+            "Check Yes if you have an ATP license",
+            "Do you have a current Minnesota teaching license?",
+            "Are you AWS certified?",
+        ] {
+            assert!(proven("6 years in payments", question, &own).is_err());
+            assert_eq!(proven("FAA ATP certificate", question, &own), Ok(()));
+        }
+    }
+
+    /// Palantir's menu of years on Lever, for a candidate whose resume names a degree and no high school.
+    #[test]
+    fn r11_4_an_option_that_is_a_year_needs_a_passage_with_that_year() {
+        let degree = "B.Tech in Computer Science, Pune Institute, 2013 - 2017";
+        for (picked, evidence, is_shown) in [
+            ("2020", degree, false),
+            ("2017", degree, true),
+            ("2017", "B.Tech in Computer Science", false),
+            ("2027", "Notice: 30 days", false),
+            ("Bachelor's", degree, true),
+            ("Other", degree, true),
+            ("3 to 5 years", "6 years in payments", true),
+        ] {
+            let shown = in_year(picked, evidence).is_ok();
+            assert_eq!(shown, is_shown, "{picked} for {evidence}");
+        }
     }
 }

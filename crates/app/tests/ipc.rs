@@ -10,7 +10,7 @@ use findsyoujobs_core::app::NoInput;
 use findsyoujobs_core::browser::Frame;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{
-    ACTIONS, ActionSpec, Cost, Ctx, Dispatcher, Reversibility, json_call, schema,
+    ACTIONS, ActionSpec, Agent, Cost, Ctx, Dispatcher, Reversibility, json_call, schema,
 };
 use findsyoujobs_core::error::CoreError;
 use findsyoujobs_core::identity;
@@ -209,6 +209,7 @@ static WITH_A_PANICKING_ACTION: &[ActionSpec] = &[ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<NoInput>,
     output_schema: schema::<bool>,
     call: |ctx, input| json_call(ctx, input, breaks),

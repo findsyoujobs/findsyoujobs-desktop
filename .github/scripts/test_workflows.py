@@ -11,11 +11,14 @@ import os
 import re
 import unittest
 
+from reach_check import LANGUAGES
+
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REQUIRED = {
     "Code changes carry tests",
     "Every ban fires on its past mistake",
     "Doc lint",
+    "Each assertion in a changed Rust test runs",
     "Developer Certificate of Origin",
     "No comments outside the keep list",
     "License record",
@@ -39,7 +42,10 @@ RUNNER_RESET = "runner-reset.yml"
 EVENTS = ("pull_request", "merge_group", "push")
 SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
-SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
+RUST_CACHE = "Swatinem/rust-cache@v2"
+REACH_JOB = "Each assertion in a changed Rust test runs"
+APP_JOB = "The macOS app"
+SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", REACH_JOB: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
 SLOW_STEPS = {
     MATRIX_JOBS[0]: {"No mutant in the changed Rust survives"},
     MATRIX_JOBS[1]: {"No mutant in the changed UI code survives"},
@@ -94,9 +100,13 @@ def condition(text: str, indent: int) -> str:
 def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[str, ...] = (), scope: str = "true"):
     """The value of a GitHub expression that these workflows use, for 1 event."""
     fields = {
-        "pull_request": {"github.event.pull_request.base.sha": "pr-base", "github.event.pull_request.number": "7"},
-        "merge_group": {"github.event.merge_group.base_sha": "queue-base"},
-        "push": {"github.event.before": "main-before"},
+        "pull_request": {
+            "github.event.pull_request.base.sha": "pr-base",
+            "github.event.pull_request.number": "7",
+            "github.ref": "refs/pull/7/merge",
+        },
+        "merge_group": {"github.event.merge_group.base_sha": "queue-base", "github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
+        "push": {"github.event.before": "pushed-over", "github.ref": "refs/heads/main"},
     }[event]
     fields |= {"github.event_name": event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
     text = re.sub(r"^\$\{\{ | \}\}$", "", expression)
@@ -125,6 +135,17 @@ def matrix_os(block: str) -> list[str]:
     return [os_name for os_name, _ in matrix(block)]
 
 
+def check_names(block: str) -> set[str]:
+    name = field(block, "name")
+    if "${{ matrix.os }}" not in name:
+        return {name}
+    return {name.replace("${{ matrix.os }}", os_name) for os_name in matrix_os(block)}
+
+
+def triggers(workflow: str) -> str:
+    return workflows()[workflow].split("\non:\n", 1)[1].split("\n\n", 1)[0]
+
+
 class Workflows(unittest.TestCase):
     def test_the_jobs_are_found(self):
         self.assertGreaterEqual(len(jobs()), 10)
@@ -145,28 +166,42 @@ class Workflows(unittest.TestCase):
                     self.assertEqual(os_name, hosted, f"{workflow}: the job name must print the hosted label")
 
     def test_the_checks_that_branch_protection_requires_keep_their_names(self):
-        names = set()
-        for _, block in jobs():
-            name = field(block, "name")
-            if "${{ matrix.os }}" in name:
-                names |= {name.replace("${{ matrix.os }}", os_name) for os_name in matrix_os(block)}
-            else:
-                names.add(name)
+        names = set().union(*(check_names(block) for _, block in jobs()))
         self.assertEqual(sorted(REQUIRED - names), [])
 
-    def test_no_cache_keeps_a_build_output_or_a_tool(self):
+    def test_only_the_rust_jobs_and_the_app_job_keep_a_build_output_and_no_job_keeps_a_tool(self):
         for workflow, block in jobs(include_runner_reset=True):
             self.assertNotIn("actions/cache", block, workflow)
             self.assertEqual(set(re.findall(r"^\s+cache: (.+)$", block, re.M)) - {"pnpm"}, set(), workflow)
+        keep = [field(block, "name") for _, block in jobs(include_runner_reset=True) if RUST_CACHE in block]
+        self.assertEqual(sorted(keep), sorted([MATRIX_JOBS[0], REACH_JOB, APP_JOB]))
+        for name in keep:
+            self.assertIn("          cache-bin: false\n", dict(steps(job(name)))[RUST_CACHE], name)
+
+    def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
+        save = re.search(r"^          save-if: (.+)$", dict(steps(job(MATRIX_JOBS[0])))[RUST_CACHE], re.M).group(1)
+        self.assertEqual([evaluate(save, event) for event in EVENTS], [False, False, True])
+
+    def test_the_reach_check_runs_beside_the_rust_job_from_the_cache_that_the_rust_job_saves(self):
+        self.assertNotIn("reach_check.py", job(MATRIX_JOBS[0]))
+        self.assertNotIn("    needs:", job(REACH_JOB))
+        for event in EVENTS:
+            self.assertEqual(running(REACH_JOB, event), [step for step, _ in steps(job(REACH_JOB))], event)
+        self.assertIn('        run: python3 .github/scripts/reach_check.py rust "$BASE"\n', job(REACH_JOB))
+        saves, reads = (dict(steps(job(name)))[RUST_CACHE] for name in (MATRIX_JOBS[0], REACH_JOB))
+        self.assertIn("          shared-key: rust\n", saves)
+        self.assertIn("          shared-key: rust\n", reads)
+        self.assertIn("          save-if: false\n", reads)
 
     def test_python_is_installed_on_linux_only_since_the_macos_installer_needs_sudo_that_mac_local_lacks(self):
         steps = [
             step
             for _, block in jobs()
+            if matrix(block)
             for step in re.split(r"^      - ", block, flags=re.M)[1:]
             if "actions/setup-python" in step or "reach_check.py" in step
         ]
-        self.assertEqual(len(steps), 4)
+        self.assertEqual(len(steps), 3)
         for step in steps:
             self.assertRegex(step, r"(?m)^        if: runner\.os == 'Linux'")
 
@@ -189,10 +224,21 @@ class Workflows(unittest.TestCase):
         self.assertEqual(variable_for("ubuntu-latest"), "RUNNER_UBUNTU_LATEST")
 
     def test_every_workflow_with_a_required_check_runs_on_a_pull_request_and_in_the_merge_queue(self):
-        for name in {workflow for workflow, _ in jobs()}:
-            triggers = workflows()[name].split("\non:\n", 1)[1].split("\n\n", 1)[0]
-            self.assertRegex(triggers, r"(?m)^  pull_request:$", name)
-            self.assertRegex(triggers, r"(?m)^  merge_group:$", name)
+        required = {workflow for workflow, block in jobs() if check_names(block) & REQUIRED}
+        self.assertEqual(sorted(required), ["ci.yml", "proof.yml", "repo.yml"])
+        for name in required:
+            self.assertRegex(triggers(name), r"(?m)^  pull_request:$", name)
+            self.assertRegex(triggers(name), r"(?m)^  merge_group:$", name)
+
+    def test_a_push_to_build_runs_the_checks_and_keeps_the_app_it_builds(self):
+        for name in ("ci.yml", "repo.yml"):
+            self.assertIn("  push:\n    branches: [main, build]", triggers(name), name)
+        self.assertEqual(triggers("app.yml"), "  push:\n    branches: [build]")
+        self.assertNotIn("cancel-in-progress", workflows()["app.yml"])
+        app = dict(steps(job(APP_JOB)))
+        self.assertIn("        run: pnpm tauri build --debug --bundles app\n", app["The bundle"])
+        self.assertRegex(job(APP_JOB), r"(?m)^      FINDSYOUJOBS_GOOGLE_CLIENT_ID: \S+$")
+        self.assertIn("          if-no-files-found: error\n", app["actions/upload-artifact@v7"])
 
     def test_a_job_with_a_matrix_has_no_condition_since_a_skipped_matrix_reports_no_name_per_os(self):
         for name in MATRIX_JOBS:
@@ -201,7 +247,7 @@ class Workflows(unittest.TestCase):
     def test_the_base_of_a_change_is_right_for_each_event(self):
         for name in ("ci.yml", "repo.yml"):
             base = re.search(r"^  BASE: (.+)$", workflows()[name], re.M).group(1)
-            self.assertEqual([evaluate(base, event) for event in EVENTS], ["pr-base", "queue-base", "main-before"])
+            self.assertEqual([evaluate(base, event) for event in EVENTS], ["pr-base", "queue-base", "pushed-over"])
             self.assertEqual(workflows()[name].count("base.sha"), 1, f"{name}: a step reads a base of its own")
 
     def test_no_run_waits_for_or_cancels_the_run_of_another_event(self):
@@ -221,6 +267,14 @@ class Workflows(unittest.TestCase):
             self.assertLessEqual(SLOW_STEPS["Kani"], set(running("Kani", event)), event)
             for name in MATRIX_JOBS:
                 self.assertEqual(SLOW_STEPS[name] & set(running(name, event)), set(), f"{name} on {event}")
+
+    def test_the_runner_that_ends_a_test_at_its_limit_runs_every_rust_test_but_the_doc_tests(self):
+        with open(os.path.join(REPO, ".config", "nextest.toml"), encoding="utf-8") as handle:
+            limits = re.findall(r"^slow-timeout = (.+)$", handle.read(), re.M)
+        self.assertEqual(limits, ['{ period = "1m", terminate-after = 5 }'])
+        runs = re.findall(r"^        run: (cargo (?:test|nextest) .+)$", job(MATRIX_JOBS[0]), re.M)
+        self.assertEqual(runs, ["cargo nextest run --workspace", "cargo test --workspace --doc"])
+        self.assertEqual(LANGUAGES["rust"].command(REPO, ["crates/core/tests/mail/main.rs"], ""), ["cargo", "nextest", "run", "-p", "findsyoujobs-core"])
 
     def test_every_other_step_of_the_builds_runs_on_every_event(self):
         for name in MATRIX_JOBS:
@@ -244,10 +298,10 @@ class Workflows(unittest.TestCase):
             self.assertEqual(running(name, "merge_group"), passes)
             self.assertEqual(running(name, "pull_request"), [step for step, _ in steps(job(name)) if step not in passes])
 
-    def test_the_size_check_reads_only_the_diff_and_not_on_a_push_to_main(self):
+    def test_the_size_check_reads_the_diff_and_the_branches_and_not_on_a_push_to_main(self):
         self.assertEqual(running(SIZE_JOB, "push"), [])
         self.assertEqual(re.findall(r"github\.(?!event_name\b)[\w.]+", job(SIZE_JOB)), [])
-        self.assertIn('        run: python3 .github/scripts/size_check.py "$BASE..HEAD"\n', job(SIZE_JOB))
+        self.assertIn('        run: python3 .github/scripts/size_check.py "$BASE..HEAD" "$GITHUB_EVENT_PATH"\n', job(SIZE_JOB))
 
 if __name__ == "__main__":
     unittest.main()

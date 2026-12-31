@@ -2,11 +2,11 @@
 
 mod chrome;
 mod crash_handler;
+mod program;
 mod waits;
 
 use std::fs::{self, File};
 use std::io;
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{self, ExitStatus};
@@ -23,6 +23,7 @@ use findsyoujobs_cdp::commands::target::{
 use findsyoujobs_cdp::{
     CdpError, Chrome, Client, Command, Event, EventKind, LaunchError, SessionId, launch,
 };
+use program::write_program;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::Receiver;
@@ -536,8 +537,7 @@ async fn a_launch_of_a_missing_chrome_fails_with_the_shells_exit_code() -> Outco
 async fn a_program_that_never_answers_is_killed_when_its_caller_gives_up() -> Outcome {
     let (profile, stderr) = Profile::new()?;
     let silent = profile.folder.join("silent");
-    fs::write(&silent, "#!/bin/sh\nexec tail -f /dev/null\n")?;
-    fs::set_permissions(&silent, fs::Permissions::from_mode(0o700))?;
+    write_program(&silent, "#!/bin/sh\nexec tail -f /dev/null\n")?;
     let launched = within(AT_ONCE, launch(&silent, &profile.flags(), stderr)).await;
     assert!(launched.is_err());
     profile.wait_until_every_process_is_gone()?;
@@ -554,8 +554,7 @@ async fn a_chrome_that_ends_is_seen_at_once_while_a_helper_it_started_lives_on()
         "#!/bin/sh\ntail -f /dev/null 3<&- 4>&- &\necho $! > '{}'\nexit 3\n",
         helper.display()
     );
-    fs::write(&program, script)?;
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o700))?;
+    write_program(&program, &script)?;
     let launched = within(MINUTE, launch(&program, &profile.flags(), stderr)).await;
     let helper = fs::read_to_string(&helper)?;
     let killed = process::Command::new("kill").arg(helper.trim()).status()?;
@@ -573,8 +572,7 @@ async fn a_chrome_that_ends_is_seen_at_once_while_a_helper_it_started_lives_on()
 async fn no_chrome_inherits_the_pipe_of_a_chrome_that_starts_at_the_same_time() -> Outcome {
     let (profile, stderr) = Profile::new()?;
     let program = profile.folder.join("lists its open files");
-    fs::write(&program, "#!/bin/sh\nexec ls /dev/fd >&2\n")?;
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o700))?;
+    write_program(&program, "#!/bin/sh\nexec ls /dev/fd >&2\n")?;
     let first = profile.folder.join("alone");
     let log = File::create(&first)?.into();
     let launched = within(MINUTE, launch(&program, ["--test"], log)).await?;

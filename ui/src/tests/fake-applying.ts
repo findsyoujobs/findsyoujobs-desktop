@@ -21,7 +21,7 @@ const nothing: Facts = {
 };
 
 export function formOf(id: string, more: Partial<ApplicationForm> = {}): ApplicationForm {
-  return { application_id: id, going: null, code: null, runs: [], answers: [], refused: null, ...more };
+  return { application_id: id, going: null, code: null, runs: [], questions: [], answers: [], refused: null, is_taken_over: false, ...more };
 }
 
 /** A code of 8 characters that the site mailed at 9:08, and that the form waits for until 9:28, with no mailbox to read. */
@@ -42,13 +42,17 @@ export function runOf(id: string, progress_note: string | null = null): Operatio
 export function fakeApplying() {
   let facts = nothing;
   let questions: FormQuestion[] = [];
+  let from_resume: Facts = { ...nothing, first_name: "Asha", last_name: "Raman" };
 
   function applicant(): Applicant {
-    return { facts, from_resume: { ...nothing, first_name: "Asha", last_name: "Raman" }, questions };
+    return { facts, from_resume, questions };
   }
 
   return {
     facts: () => facts,
+    resumeSays(more: Partial<Facts>): void {
+      from_resume = { ...from_resume, ...more };
+    },
     ask(...asked: FormQuestion[]): void {
       questions = asked;
     },
@@ -62,9 +66,10 @@ export function fakeApplying() {
         case "applicant.answer": {
           const { key, answer } = input as Input<"applicant.answer">;
           questions = questions.map((question) => (question.key === key ? { ...question, answer } : question));
-          return applicant();
+          return { applicant: applicant(), sends: questions.find((question) => question.key === key)?.sends ?? [] };
         }
         case "apply.get":
+        case "apply.take_over":
           return formOf((input as Input<"apply.get">).id);
         case "apply.code":
           return formOf((input as Input<"apply.code">).id, { going: { operation_id: "op-1", state: "running", waits_for: null } });

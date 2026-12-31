@@ -28,6 +28,8 @@ use crate::titles::{FromResume, TitlesCall, last_call};
 const MOST: usize = 100;
 /// The most characters in 1 item.
 pub(crate) const LONGEST: usize = 100;
+/// How many job types there are.
+const TYPES: usize = 8;
 const MOST_PAY: u32 = 2_000_000_000;
 const FRESHNESS: [Option<u16>; 6] = [None, Some(1), Some(3), Some(7), Some(14), Some(30)];
 
@@ -386,6 +388,14 @@ impl From<WantedWorkplace> for PostedWorkplace {
             WantedWorkplace::Hybrid => Self::Hybrid,
             WantedWorkplace::Onsite => Self::Onsite,
         }
+    }
+}
+
+impl Prefs {
+    /// The job types the user picked, or none while every type will do.
+    pub(crate) fn narrowed_types(&self) -> Vec<PostedType> {
+        let types = self.job_types.iter().copied().map(Into::into);
+        types.filter(|_| self.job_types.len() < TYPES).collect()
     }
 }
 

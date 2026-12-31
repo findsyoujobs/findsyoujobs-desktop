@@ -89,6 +89,7 @@ pub struct ActionSpec {
     pub cost: Cost,                         // Free | LlmSpend | LinkedInMeter | Application
     pub reversibility: Reversibility,       // Read | ReversibleWrite | Irreversible
     pub autonomy: Option<AutonomyRule>,     // the autopilot switch an irreversible action needs
+    pub agent: Agent,                       // whether Casey may call it, and at which levels of a chat
     #[cfg(feature = "schema")]
     pub input_schema: fn() -> schemars::Schema,
     #[cfg(feature = "schema")]
@@ -106,7 +107,7 @@ impl Dispatcher {
 
 - `Dispatcher::start` fails when an irreversible action's `autonomy` is `None`, and the error names that action ([R1.4][R1.4]). The app shows no window then. `start` calls `ctx` only after the check passes, so a refused start builds no context. P11 proves the check through `start` itself ([`verify.md`][verify-p11]). Kani can't build a `Ctx`, because the event channel takes a std mutex. So the proof's `ctx` closure asserts that the table passed, then ends the path.
 - `dispatch` looks the name up, deserializes the input, runs the call and serializes the output. An unknown name is `UnknownAction`. An input that is not a JSON object, lacks a field or adds one is `InvalidInput`. The Tauri command reads the call's raw body, so a call with no `name` or no `input`, or a body that is not a JSON object, is `InvalidInput` too.
-- Step 11 adds `Caller { User, Agent, Schedule }` to `dispatch`, and the check of each call against its caller's autopilot switch. `AutonomyRule` gets its first variant then.
+- `Ctx` names who calls, as `Caller { User, Agent(Turn) }`. `Dispatcher::dispatch` is the user's way in. Casey calls the same function under it, `dispatch::call`, with a `Ctx` that names the turn. `call` checks a call of Casey's against the action's `agent` flag, the chat's level and the autopilot switch, in the pure function `refusal` ([R13.6][sp13-6], [R13.18][sp13-18]). `AutonomyRule` has 1 variant, `ApplyOnItsOwn`, from step 11.
 - `Ctx` carries the handles later steps add, such as the store and the runner. In step 1 it holds the event sender, the data folder and the call that hands a link to the OS. Step 2 adds the store.
 - Plain function pointers in a static table: 1 dispatcher, no trait ([`AGENTS.md`][agents] rule 6).
 - `CoreError { code: ErrorCode, detail: String }`. Its fields are private, so only `CoreError::new` builds one. `ErrorCode` is an enum serialized in snake_case. Step 1 has 6 codes: `unknown_action`, `invalid_input`, `invalid_output`, `action_panicked`, `link_refused` and `link_not_opened`. `dispatch` catches a panic in an action and returns `action_panicked` with the action's name and the panic message, so the window gets an answer. `CoreError::new` keeps the first 200 characters of a longer detail and adds how many it had, so a detail never echoes a long name whole. `detail` goes to the log, never to a screen. The UI shows `t("error." + code)`.
@@ -120,7 +121,7 @@ impl Dispatcher {
 1. `crates/schema` reads `ACTIONS` and writes 1 JSON Schema document, `ui/src/api/schema.json`. It holds each action's input and output, `ErrorCode`, `Event` and `CORE_EVENT`, the Tauri event that carries events. Each type sits once in `$defs`. 2 different types with 1 name stop it with an error.
    - The core's `schema` feature derives `JsonSchema` on each contract type and adds the 2 schema fields to `ActionSpec`. Only `crates/schema` and the tests turn it on, so the app as shipped links no schemars.
    - A Rust test fails when `cargo tree` lists schemars among the app's normal dependencies. CI and `pnpm lint` run Clippy on the app alone, so a type that derives `JsonSchema` without the feature fails there.
-   - Step 13 gives the chat agent each action's input schema at run time. That step either turns the feature on in the app or reads `schema.json`.
+   - The chat agent reads each action's input schema from `schema.json`, which the core compiles in ([spec 13 section 5.1][sp13-loop]). So the app still links no schemars.
 2. `ui/scripts/codegen.mjs` turns it into `ui/src/api/types.ts` with `json-schema-to-typescript`. An input with no fields becomes `Record<string, never>`, because `{}` in TypeScript takes any value. `Event` becomes a union tagged by `type`, or `never` while the core sends no event. The file also holds the error codes and the event channel as values. Each doc comment on a Rust type, field or variant reaches `types.ts` as a doc comment above what it describes.
 3. In the same pass, codegen writes a reader for each type into `types.ts`. A reader returns a value of its type, or names the first field that breaks the schema. `tsc` checks each reader against its type, so the readers cannot drift from the types. An object takes exactly its listed fields. An integer takes exactly the values its Rust type holds, within the schema's `minimum` and `maximum`. A JSON number holds every integer only up to 2^53, so an integer crosses as a number only when its Rust type has 32 bits or fewer. Codegen throws on an `i64`, `u64`, `i128`, `u128`, `isize` or `usize` field and names it, and the core sends such a value as a string. Codegen throws on a schema keyword or shape it does not read, so a new shape fails at codegen and never passes unchecked.
 4. `ui/src/api/client.ts` exposes `call<A extends ActionName>(name: A, input: Input<A>): Promise<Output<A>>` and `on(eventType, handler)`. It reads every answer and every event through the readers. A refusal with a known code arrives as a `CoreError`. Any other answer or event that breaks the contract throws a `MalformedAnswer` that names the action, or the event channel, and the field. Nothing gets a default value.
@@ -163,7 +164,7 @@ A new Ed25519 keypair signs updates; it's separate from the old app's (that one 
 
 | Job | Runs on | Steps | Added in |
 |---|---|---|---|
-| rust | ubuntu-22.04, macos-15, windows-latest | `cargo fmt --all --check` (Linux), `cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings` with the workspace bans (`lint-cases` holds the past mistakes each ban must fire on), `cargo test --workspace`. A check fails each product crate whose `Cargo.toml` lacks `[lints] workspace = true` | P1.1 |
+| rust | ubuntu-22.04, macos-15, windows-latest | `cargo fmt --all --check` (Linux), `cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings` with the workspace bans (`lint-cases` holds the past mistakes each ban must fire on), `cargo nextest run --workspace` and, for the doc tests, `cargo test --workspace --doc`. A check fails each product crate whose `Cargo.toml` lacks `[lints] workspace = true` | P1.1 |
 | ui | ubuntu-22.04, macos-15, windows-latest | ESLint with the bans of `lint/eslint.bans.mjs`, `tsc --noEmit`. P1.4 adds `pnpm codegen` then `git diff --exit-code`, and `vitest run` | P1.1 |
 | j | ubuntu-22.04, macos-15, windows-latest | Build the test build, run the J tests through the rig, and upload the J report and the window recordings. Branch protection requires this job | P1.2 |
 | kani | ubuntu-22.04 | The Kani proofs: P11 from P1.3, P20 from P1.5 | P1.3 |
@@ -311,3 +312,6 @@ Each task names the pull request of [the step 1 plan][plan] that builds it.
 [values-items]: ../VALUES.md#what-we-stand-for
 [verify-p11]: ../docs/verify.md#p11
 [agents-rules]: ../AGENTS.md#rules-and-what-enforces-them
+[sp13-6]: 13-chat-agent.md#r13-6
+[sp13-18]: 13-chat-agent.md#r13-18
+[sp13-loop]: 13-chat-agent.md#51-the-loop

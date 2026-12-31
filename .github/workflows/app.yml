@@ -1,0 +1,43 @@
+name: App
+
+on:
+  push:
+    branches: [build]
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: The macOS app
+    runs-on: ${{ fromJSON(vars.RUNNER_MACOS_26 || '"macos-26"') }}
+    env:
+      FINDSYOUJOBS_GOOGLE_CLIENT_ID: 43630898168-niiiv85pjae2c3cdh7trpfokp7r496mh.apps.googleusercontent.com
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: The Rust toolchain that rust-toolchain.toml pins
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: false
+          shared-key: app
+      - name: The bundle
+        run: pnpm tauri build --debug --bundles app
+      - name: 1 archive, since an artifact keeps no file modes
+        run: tar -czf app.tar.gz -C target/debug/bundle/macos "Finds you jobs.app"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: app.tar.gz
+          if-no-files-found: error
+          retention-days: 7

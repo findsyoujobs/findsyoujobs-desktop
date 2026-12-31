@@ -185,12 +185,12 @@ function snapshot() {
   return out.map((line) => `${line}\n`).join("");
 }
 
-function find(role, name) {
+function find(role, name, takesFirst = false) {
   const matches = [...document.body.querySelectorAll("*")].filter((el) => roleOf(el) === role && seen(el) && nameOf(el, role) === name);
   if (matches.length === 0) {
     refuse(`no element is a ${role} named ${JSON.stringify(name)}. The page has:\n${snapshot()}`);
   }
-  if (matches.length > 1) {
+  if (matches.length > 1 && !takesFirst) {
     refuse(`${matches.length} elements are a ${role} named ${JSON.stringify(name)}, so the name picks no single one`);
   }
   return matches[0];
@@ -228,7 +228,7 @@ function putBack({ box, left, top }) {
 
 /** Brings a control under the mouse the way a user can, or refuses. */
 function reach(args) {
-  const el = find(args.role, args.name);
+  const el = find(args.role, args.name, args.first);
   if (isOff(el)) {
     refuse(`${called(args)} is disabled`);
   }

@@ -3,9 +3,13 @@
 
 #[path = "../common/model.rs"]
 mod model;
+#[allow(dead_code, reason = "each test program uses its own part of it")]
+#[path = "../../../mail/tests/web/mod.rs"]
+mod web;
 
 mod codes;
 mod doubt;
+mod google;
 mod model_reads;
 mod moves;
 mod refusals;
@@ -25,7 +29,7 @@ use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::FakeLlm;
 use findsyoujobs_fake_mail::{FakeMail, HOST};
-use findsyoujobs_mail::imap::Trust;
+use findsyoujobs_mail::trust::Trust;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, Store, StoreError, applications};
@@ -88,16 +92,20 @@ struct App {
 impl App {
     /// With mail off.
     async fn new() -> Outcome<Self> {
+        Self::with(|ctx| ctx).await
+    }
+
+    async fn with(change: impl FnOnce(Ctx) -> Ctx) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let mail = FakeMail::start(ADDRESS, PASSWORD).await?;
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let trust = Trust::only(mail.authority())?;
-        let ctx = Ctx {
+        let ctx = change(Ctx {
             secrets: Secrets::in_memory()?,
             mail: Arc::new(Postbox::trusting(trust)),
             ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
-        };
+        });
         tokio::spawn(dispatch_loop(ctx.clone()));
         Ok(Self {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,

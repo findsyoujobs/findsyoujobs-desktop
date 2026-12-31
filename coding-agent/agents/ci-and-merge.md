@@ -1,0 +1,55 @@
+# CI and merges
+
+Read this file when you own CI, or when you merge. The code and its pull requests are in `findsyoujobs/findsyoujobs-desktop`, public, which this Mac's checkouts call the remote `public`. Report back in a few lines.
+
+## CI
+
+CI runs on each push to a pull request, on each merge group, and on each push to `main` and to `build`. A merge group is the commit that GitHub's merge queue builds: `main`, the pull requests ahead, and this one.
+
+- **Required.** `main` requires 15 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing. The pull request from `build` to `main` has no limit.
+- **Skipped.** A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)).
+- **The reach check.** The job `Each assertion in a changed Rust test runs` runs the tests of each changed crate a second time, with a mark at each assertion. It runs beside the `Rust` jobs, so none of them waits for it.
+- **Kept.** Both Rust jobs start from the dependencies that the last push to `main` built. The action `Swatinem/rust-cache` keeps them for each operating system. The jobs build our own crates each time.
+- **The time limit.** `cargo-nextest` runs each Rust test in its own process. It ends a test after 5 minutes, names it, and runs the rest ([`.config/nextest.toml`](../../.config/nextest.toml)). For the same limit on your machine, install `cargo-nextest` and run `cargo nextest run`.
+- **Slow.** Mutation testing runs only on a pull request labelled `slow-checks`. The Kani proofs also run on merge groups and on `main`.
+- **The app.** Each push to `build` also builds the macOS app, so nobody compiles it on the Mac ([how to install it](#the-installed-app)). While 1 build runs, only the newest push waits for the next.
+- **Reruns.** A newer push cancels the older run. Only the `Proof` workflow reruns when the body changes. After a pull request changes its base branch, `Proof` fails until a push, or closing and reopening it, runs every check on the new base.
+- **A chance failure.** Never rerun a test for a pass. It is [a defect](manager.md#the-loop).
+
+A mutant is a small change that cargo-mutants or StrykerJS makes to the code, such as `true` for `false`, and a test should then fail. `mutation_check.py` fails a surviving mutant, a timeout, an ignored mutant and a run that skipped a changed file. To run it on the Mac, copy the 2 "No mutant" steps of [`ci.yml`](../../.github/workflows/ci.yml) with `$BASE` from `git merge-base public/main HEAD` and `$RUNNER_TEMP` from `mktemp -d`, and leave out `--in-place`. On macOS, the mutants of `run` and `main` in `crates/app` survive, because `crates/app/tests/start.rs` kills them on Linux only.
+
+If no test can kill a mutant, rewrite the code so the mutant is gone. If that fails, name the mutant and its reason in `test_mutants_config.py` for Rust or `mutation_check.py` for the UI. Both need the verifier's countersign.
+
+## The installed app
+
+[`app.yml`](../../.github/workflows/app.yml) builds the app on GitHub with `pnpm tauri build --debug --bundles app` and the public Google client id. It runs on macOS 26, so the app links the SDK of macOS 26, as a build on the maintainer's Mac does. GitHub keeps each app for 7 days.
+
+1. Quit the app.
+2. Install the newest app of `build`:
+
+```sh
+repo=findsyoujobs/findsyoujobs-desktop
+run=$(gh run list -R $repo -w app.yml -b build -s success -L 1 --json databaseId -q '.[0].databaseId')
+new=$(mktemp -d)
+gh run download "$run" -R $repo -n app -D "$new"
+tar -xzf "$new/app.tar.gz" -C ~/Applications
+gh run view "$run" -R $repo --json headSha -q .headSha
+```
+
+The last line prints the commit that the app was built from.
+
+## Pull requests
+
+`build` goes to `main` in 1 pull request for each verified chunk, after CI passes and the manager made a real run in the installed app. The queue squashes it.
+
+1. Name each Linear issue it closes in the body, with `Closes`.
+2. After the squash lands, check that its tree equals the tree of the commit you merged.
+3. Record the squash in `build` with `git merge -s ours`, so that the next pull request holds only new work.
+
+The body has the headings of `.github/pull_request_template.md`:
+
+- `## Why` names each decision, linked to its ADR, with the options it beat.
+- `## Tradeoffs` gives 1 line per new dependency: why, and what we'd write without it.
+- `## Blast Radius` gives the risks and the rollback.
+- `## Verification` links the video, a screenshot of each changed screen, the test seen failing first, the gates and the live runs. `proof_check.py` fails a product change with no video, or with no screenshot of a changed screen.
+- A change to `.github/workflows/`, `.github/scripts/`, `.claude/hooks/` or `.claude/settings.json` needs a line that starts with `Countersigned by the verifier:` and a URL.

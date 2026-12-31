@@ -1,148 +1,104 @@
-import { type ReactNode, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type { ApplicationCard, MailboxStatus, MailSignal } from "../api/types";
 import type { ApplicationsStore } from "../applications/tracker";
 import { count, moment } from "../discover/words";
 import { Failure } from "../Failure";
+import type { Translate } from "../i18n/i18n";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { Switch } from "../Switch";
 import { joined } from "../usage/holds";
 import { Card, Group, Row } from "./Card";
-import { field, quiet, strong } from "./controls";
+import { ConnectMailbox, goodbye } from "./ConnectMailbox";
+import { foot, quiet, rowLine, rowName, rowNote, strong } from "./controls";
 import { eachCost } from "./cost";
-import { exampleHost, type Folders, type Kept, type MailboxStore } from "./mail";
+import type { Folders, Kept, MailboxStore } from "./mail";
 import type { ModelsStore } from "./models";
 
-const appPasswords = "https://support.google.com/accounts/answer/185833";
 const consent = ["reads", "keeps", "leaves", "stops", "which"] as const;
 
 type Props = { shell: Ready; store: MailboxStore };
 type KeptProps = Props & { kept: Kept };
 type Health = "working" | "checking" | "unpicked" | "failed";
-const looks: Readonly<Record<Health, string>> = {
+export const looks: Readonly<Record<Health, string>> = {
   working: "bg-goodSoft text-goodInk",
   checking: "bg-accSoft text-accText",
   unpicked: "bg-warnSoft text-warnInk",
   failed: "bg-badSoft text-bad",
 };
 
-function Consent({ shell: { t }, store }: Props) {
+/** What the app does with a mailbox. The press that connects one agrees to it, and so does the button that turns the reading on again. */
+function Consent({ shell: { t }, store, isOff }: Props & { isOff: boolean }) {
   return (
     <Group id="consent" title={t("mailbox.consent.title")}>
       <Card>
         <dl>
           {consent.map((part) => (
             <div key={part} className="border-t border-line px-[15px] py-3 first:border-t-0">
-              <dt className="text-[14.5px] font-semibold">{t(`mailbox.consent.${part}`)}</dt>
-              <dd className="mt-0.5 text-[13px] leading-normal text-ink2">{t(`mailbox.consent.${part}_text`)}</dd>
+              <dt className={rowName}>{t(`mailbox.consent.${part}`)}</dt>
+              <dd className={`mt-0.5 ${rowLine}`}>{t(`mailbox.consent.${part}_text`)}</dd>
             </div>
           ))}
         </dl>
       </Card>
-      <button type="button" onClick={store.enable} className={`${strong} self-start`}>
-        {t("mailbox.turn_on")}
-      </button>
+      {isOff && (
+        <button type="button" onClick={store.enable} className={`${strong} self-start`}>
+          {t("mailbox.turn_on")}
+        </button>
+      )}
     </Group>
   );
 }
 
-function Labelled({ words, children }: { words: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1 text-[12.5px] font-semibold text-ink2">
-      {words}
-      {children}
-    </label>
-  );
-}
-
-function ConnectForm({ shell: { t }, store, kept: { form, status } }: KeptProps) {
-  const { mailbox } = status;
-  const saving = form?.saving ?? false;
-  return (
-    <form
-      aria-labelledby="connect"
-      className="flex flex-col gap-3 px-[15px] py-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const typed = new FormData(event.currentTarget);
-        store.connect({
-          address: String(typed.get("address")),
-          host: String(typed.get("host")),
-          port: Number(typed.get("port")),
-          password: String(typed.get("password")),
-        });
-      }}
-    >
-      {form?.error !== undefined && <Failure t={t} title={t("mailbox.form.unconnected")} error={form.error} />}
-      <Labelled words={t("mailbox.form.address")}>
-        <input name="address" type="email" required autoComplete="off" readOnly={saving} defaultValue={mailbox?.address} dir="ltr" className={field} />
-      </Labelled>
-      <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
-        <Labelled words={t("mailbox.form.host")}>
-          <input name="host" required autoComplete="off" readOnly={saving} defaultValue={mailbox?.host} placeholder={exampleHost} dir="ltr" className={field} />
-        </Labelled>
-        <Labelled words={t("mailbox.form.port")}>
-          <input name="port" type="number" required min={1} max={65535} readOnly={saving} defaultValue={mailbox?.port ?? 993} dir="ltr" className={field} />
-        </Labelled>
-      </div>
-      <Labelled words={t("mailbox.form.password")}>
-        <input name="password" type="password" required autoComplete="off" readOnly={saving} aria-describedby="password_note" dir="ltr" className={field} />
-      </Labelled>
-      <p id="password_note" className="text-[12.5px] leading-[1.45] text-ink3">
-        {t("mailbox.form.password_note")}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={saving} className={strong}>
-          {t(saving ? "mailbox.form.connecting" : "mailbox.form.connect")}
-        </button>
-        {mailbox && (
-          <button type="button" disabled={saving} onClick={() => store.reconnect(false)} className={quiet}>
-            {t("resume.cancel")}
-          </button>
-        )}
-        <button type="button" onClick={() => store.openLink(appPasswords)} className="min-h-[34px] px-1 text-[13px] font-semibold text-accText underline">
-          {t("mailbox.form.how")}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function healthOf({ error_code, reads }: MailboxStatus, isChecking: boolean): Health {
+export function healthOf({ error_code, reads }: MailboxStatus, isChecking: boolean): Health {
   if (isChecking) return "checking";
   if (error_code !== null) return "failed";
   return reads === null ? "unpicked" : "working";
 }
 
+/** Why the last check of `mailbox` failed. */
+export function whyUnread(t: Translate, { provider, error_code }: MailboxStatus): string {
+  if (provider === "google" && error_code === "mail_refused") return t("mailbox.signed_out");
+  return t(`error.${error_code ?? "unexpected"}`);
+}
+
 function Account({ shell, store, kept: { status }, mailbox }: KeptProps & { mailbox: MailboxStatus }) {
   const { t, settings } = shell;
-  const { address, read_at, error_code, reads } = mailbox;
+  const { provider, address, read_at, error_code, reads } = mailbox;
+  const isRefused = error_code === "mail_refused";
   const health = healthOf(mailbox, status.is_checking);
   return (
     <>
       <Row title={address} icon="mail" accent line={read_at === null ? t("mailbox.never_read") : t("mailbox.last_read", { time: moment(settings.language, read_at) })}>
-        <p role="status" className={`rounded-full px-[9px] py-[3px] text-[11.5px] font-bold ${looks[health]}`}>
+        <p role="status" className={`rounded-full px-[9px] py-[3px] text-11.5 font-bold ${looks[health]}`}>
           {t(`mailbox.state.${health}`)}
         </p>
-        <button type="button" disabled={status.is_checking || reads === null || error_code === "mail_refused"} onClick={store.checkNow} className={quiet}>
+        <button type="button" disabled={status.is_checking || reads === null || isRefused} onClick={store.checkNow} className={quiet}>
           {t("mailbox.check_now")}
         </button>
-        <button type="button" onClick={() => store.reconnect(true)} className={error_code === "mail_refused" ? strong : quiet}>
-          {t("mailbox.reconnect")}
-        </button>
+        {provider === "imap" && (
+          <button type="button" onClick={() => store.reconnect(true)} className={isRefused ? strong : quiet}>
+            {t("mailbox.reconnect")}
+          </button>
+        )}
+        {provider === "google" && isRefused && (
+          <button type="button" onClick={() => store.signIn({ provider, address, goodbye: goodbye(t) })} className={strong}>
+            {t("mailbox.sign_in", { provider: "Google" })}
+          </button>
+        )}
       </Row>
       {error_code !== null && (
-        <div role="alert" className="border-t border-line px-[15px] py-3 text-[13px] leading-normal">
+        <div role="alert" className={`border-t border-line px-[15px] py-3 text-ink2 ${rowNote}`}>
           <p className="font-bold text-bad">{t("mailbox.not_read")}</p>
-          <p>{t(`error.${error_code}`)}</p>
-          <p className="mt-1 font-mono text-[11.5px] text-ink2">
+          <p>{whyUnread(t, mailbox)}</p>
+          <p className="mt-1 font-mono text-11.5 text-ink2">
             <span dir="ltr">{error_code}</span>
           </p>
         </div>
       )}
-      <Row title={t("mailbox.disconnect")} line={t("mailbox.disconnect_line")}>
-        <button type="button" onClick={store.disconnect} className={quiet}>
-          {t("mailbox.disconnect")}
+      <Row title={t("mailbox.sign_out")} line={t("mailbox.sign_out_line")}>
+        <button type="button" onClick={store.signOut} className={quiet}>
+          {t("mailbox.sign_out")}
         </button>
       </Row>
     </>
@@ -182,12 +138,12 @@ function Reads({ shell, store, kept: { folders }, reads }: KeptProps & { reads: 
   ];
   return (
     <fieldset aria-describedby="reads_line" className="flex flex-col gap-2 px-[15px] py-3">
-      <legend className="float-start text-[14.5px] font-semibold">{t("mailbox.reads")}</legend>
-      <p id="reads_line" className="clear-both text-[12.5px] leading-[1.45] text-ink3">
+      <legend className={`float-start ${rowName}`}>{t("mailbox.reads")}</legend>
+      <p id="reads_line" className={`clear-both ${rowLine}`}>
         {t("mailbox.reads_line")}
       </p>
       {choices.map(({ words, isOn, pick }) => (
-        <label key={words} className="flex min-h-[26px] items-center gap-2 text-[13px] font-semibold">
+        <label key={words} className="flex min-h-[26px] items-center gap-2 text-13 font-semibold">
           <input type="radio" name="reads" checked={isOn} onChange={pick} className="size-4 accent-acc" />
           {words}
         </label>
@@ -201,8 +157,8 @@ function KeptMail({ shell: { t, settings }, store, mail, cards }: Props & { mail
   const { id, kind, sender, sender_name, subject, received_at, beside, moved_to } = mail;
   const isLoose = beside.length !== 1 && moved_to === null;
   return (
-    <li className="flex flex-col gap-1 border-t border-line px-[15px] py-3 text-[12.5px] leading-[1.45] text-ink3 first:border-t-0">
-      <p className="text-[13.5px] font-semibold wrap-anywhere text-ink">
+    <li className={`flex flex-col gap-1 border-t border-line px-[15px] py-3 first:border-t-0 ${rowLine}`}>
+      <p className="text-13.5 font-semibold wrap-anywhere text-ink">
         <bdi>{subject}</bdi>
       </p>
       <p className="wrap-anywhere">{[t(`applications.mail.kind.${kind}`), moment(settings.language, received_at), sender_name || sender].join(" · ")}</p>
@@ -237,7 +193,7 @@ function KeptMails({ shell, store, kept: { kept }, applications }: KeptProps & {
   const { signals, total } = kept;
   return (
     <Group id="kept" title={t("mailbox.kept")}>
-      {signals.length === 0 && <p className="text-[12.5px] text-ink3">{t("mailbox.kept_none")}</p>}
+      {signals.length === 0 && <p className={foot}>{t("mailbox.kept_none")}</p>}
       {signals.length > 0 && (
         <Card>
           <ul aria-labelledby="kept">
@@ -248,7 +204,7 @@ function KeptMails({ shell, store, kept: { kept }, applications }: KeptProps & {
         </Card>
       )}
       {total > signals.length && (
-        <p className="text-[12.5px] text-ink3">{t("mailbox.kept_some", { shown: count(settings.language, signals.length), total: count(settings.language, total) })}</p>
+        <p className={foot}>{t("mailbox.kept_some", { shown: count(settings.language, signals.length), total: count(settings.language, total) })}</p>
       )}
     </Group>
   );
@@ -260,10 +216,8 @@ function Connected({ shell, store, models, kept }: KeptProps & { models: ModelsS
   const { mailbox, uses_model } = kept.status;
   if (mailbox === null || kept.form !== undefined) {
     return (
-      <Group id="connect" title={t("mailbox.form.title")}>
-        <Card>
-          <ConnectForm shell={shell} store={store} kept={kept} />
-        </Card>
+      <Group id="connect" title={t("mailbox.yours")}>
+        <ConnectMailbox shell={shell} store={store} kept={kept} />
       </Group>
     );
   }
@@ -283,7 +237,7 @@ function Connected({ shell, store, models, kept }: KeptProps & { models: ModelsS
             </Row>
           </label>
         </Card>
-        <p className="text-[12.5px] text-ink3">{t("mailbox.foot")}</p>
+        <p className={foot}>{t("mailbox.foot")}</p>
       </Group>
     </>
   );
@@ -312,10 +266,11 @@ export function Mailbox({ shell, store, models, applications }: Props & { models
   const { is_on, mailbox } = state.status;
   return (
     <>
-      <p className="text-[13px] text-ink3">{t("mailbox.line")}</p>
+      <p className="text-13 leading-1.45 text-ink3">{t("mailbox.line")}</p>
       {state.failed && <Failure t={t} title={t("models.failed")} error={state.failed.error} />}
-      {is_on ? <Connected shell={shell} store={store} models={models} kept={state} /> : <Consent shell={shell} store={store} />}
-      {is_on && <TurnOff shell={shell} store={store} />}
+      {!(is_on && mailbox) && <Consent shell={shell} store={store} isOff={mailbox !== null} />}
+      {(is_on || mailbox === null) && <Connected shell={shell} store={store} models={models} kept={state} />}
+      {is_on && mailbox && <TurnOff shell={shell} store={store} />}
       {(mailbox !== null || state.kept.total > 0) && <KeptMails shell={shell} store={store} kept={state} applications={applications} />}
     </>
   );

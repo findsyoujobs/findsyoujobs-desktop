@@ -69,12 +69,12 @@ impl App {
     }
 
     /// Scans, and returns what the scan did with its only board.
-    async fn report(&self) -> Result<Value, Box<dyn Error>> {
+    pub async fn report(&self) -> Result<Value, Box<dyn Error>> {
         self.report_of(&self.scan().await?).await
     }
 
     /// What the scan that ended with these events did with its only board.
-    async fn report_of(&self, events: &[Value]) -> Result<Value, Box<dyn Error>> {
+    pub async fn report_of(&self, events: &[Value]) -> Result<Value, Box<dyn Error>> {
         assert_eq!(last(events, "state"), "succeeded");
         let sql = "SELECT result FROM operations WHERE kind = 'scan' ORDER BY rowid DESC LIMIT 1";
         let read = |db: &findsyoujobs_store::Connection| {

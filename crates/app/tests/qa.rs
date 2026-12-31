@@ -30,7 +30,7 @@ use std::sync::{Once, mpsc};
 use std::time::Duration;
 use std::{env, io, process, thread};
 
-use real_window::{Helper, Screen};
+use real_window::{Helper, Screen, has_listed};
 #[cfg(target_os = "macos")]
 use security_framework::os::macos::keychain::SecKeychain;
 use serde_json::{Value, json};
@@ -53,6 +53,7 @@ const WAIT: Duration = Duration::from_secs(30);
 fn main() -> Outcome {
     match env::var_os(FOLDER) {
         Some(folder) => app(folder),
+        None if has_listed("the_door_runs_the_driver_on_a_page") => Ok(()),
         None => the_door_runs_the_driver_on_a_page(),
     }
 }
@@ -245,6 +246,12 @@ document.getElementById("count").addEventListener("click", (event) => {
   clicks += 1;
   event.target.textContent = `Clicked ${clicks}`;
 });
+const twins = [...document.querySelectorAll("button")].filter((button) => button.textContent === "Twin");
+twins.forEach((twin, at) => {
+  twin.addEventListener("click", () => {
+    echo.textContent = `pressed twin ${at + 1}`;
+  });
+});
 document.getElementById("name").addEventListener("input", (event) => {
   echo.textContent = `typed ${event.target.value}`;
 });
@@ -374,6 +381,12 @@ fn cases() -> Vec<Case> {
             "click",
             json!({"role": "button", "name": "Twin"}),
             |answer| fails_with(answer, "2 elements are a button named \"Twin\""),
+        ),
+        (
+            "a_click_on_the_first_of_2_buttons_with_1_name_presses_that_one",
+            "click",
+            json!({"role": "button", "name": "Twin", "first": true}),
+            |answer| snapshot_has(answer, "- text \"pressed twin 1\"\n"),
         ),
         (
             "a_fill_types_into_the_field_and_the_page_hears_it",

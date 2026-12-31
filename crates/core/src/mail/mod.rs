@@ -2,30 +2,39 @@
 //! the mailbox, keeps no text of a mail, and changes nothing in the mailbox.
 
 mod check;
+mod sign_in;
 mod sort;
 mod wait;
 mod watch;
 
-use findsyoujobs_mail::imap::{Failure, Holds, Mailbox, SignIn, Trust, label};
+use std::sync::{Mutex, PoisonError};
+
+use findsyoujobs_mail::imap::{self, SignIn};
+use findsyoujobs_mail::mailbox::{Failure, Holds, Mailbox};
+use findsyoujobs_mail::oauth::App;
+use findsyoujobs_mail::{gmail, trust::Trust};
 use findsyoujobs_store::applications::Stage;
-use findsyoujobs_store::mail::{self as rows, Attached, Kind, SortedBy};
-use findsyoujobs_store::ops::{self, RequestedBy};
+use findsyoujobs_store::mail::{self as rows, Attached, Kind, Provider, SortedBy};
+use findsyoujobs_store::ops;
 use findsyoujobs_store::{Connection, StoreError};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::Notify;
+use tokio_util::sync::CancellationToken;
 
 use crate::app::{NoInput, NoOutput};
 use crate::applications::ApplicationInput;
 use crate::clock::Deadline;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::runner::Asker;
 use crate::secrets::Secret;
 use crate::settings::known;
 
 pub(crate) use check::run as run_check;
+pub use sign_in::{SignInMailbox, cancel_sign_in, sign_in};
 pub(crate) use sort::run as run_sort;
 pub use wait::wait_for_verification;
 pub use watch::watch;
@@ -35,7 +44,6 @@ pub const CHECK: &str = "mail_check";
 /// The kind of operation that asks a model what 1 mail says.
 pub const SORT: &str = "mail";
 
-const PASSWORD: &str = "mail/imap";
 const MOST_SIGNALS: u16 = 200;
 
 /// The app's side of the mailbox.
@@ -43,8 +51,12 @@ const MOST_SIGNALS: u16 = 200;
 pub struct Postbox {
     /// The authority of a test's mail server. The app trusts those of the operating system.
     trust: Option<Trust>,
+    /// The app at a test's Google. A build knows its own.
+    google: Option<App>,
     /// Something changed that says when the next check comes.
     changed: Notify,
+    /// It ends the sign-in that waits for the candidate.
+    waits: Mutex<CancellationToken>,
 }
 
 impl Postbox {
@@ -54,6 +66,28 @@ impl Postbox {
             trust: Some(trust),
             ..Self::default()
         }
+    }
+
+    #[cfg(feature = "test-seams")]
+    #[must_use]
+    pub fn at_google(self, app: App) -> Self {
+        Self {
+            google: Some(app),
+            ..self
+        }
+    }
+
+    /// Ends the sign-in that waits, and returns what ends the next one.
+    fn wait(&self) -> CancellationToken {
+        let next = CancellationToken::new();
+        let mut waits = self.waits.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *waits, next.clone()).cancel();
+        next
+    }
+
+    fn end_wait(&self) {
+        let waits = self.waits.lock().unwrap_or_else(PoisonError::into_inner);
+        waits.cancel();
     }
 }
 
@@ -72,13 +106,15 @@ pub struct MailStatus {
     pub is_checking: bool,
 }
 
-/// The connected mailbox. Its password never leaves the core.
+/// The connected mailbox. Its password or token never leaves the core.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct MailboxStatus {
+    pub provider: Provider,
     pub address: String,
-    pub host: String,
-    pub port: u16,
+    /// The IMAP server and its port, or null at a provider with a sign-in of its own.
+    pub host: Option<String>,
+    pub port: Option<u16>,
     /// What the app may read, or null until the candidate picks it. It reads nothing before that.
     pub reads: Option<MailScope>,
     /// When the app last read the mailbox to its end.
@@ -107,16 +143,24 @@ pub struct PickedScope {
     pub folder: Option<String>,
 }
 
-impl From<rows::Reads> for MailScope {
-    fn from(reads: rows::Reads) -> Self {
+impl MailScope {
+    fn new(provider: Provider, reads: rows::Reads) -> Self {
         let folder = match reads {
             rows::Reads::All => None,
             rows::Reads::Folder(name) => Some(name),
         };
         Self {
-            label: folder.as_deref().map(label),
+            label: folder.as_deref().map(|name| label(provider, name)),
             folder,
         }
+    }
+}
+
+/// The name of a folder as the candidate knows it.
+fn label(provider: Provider, name: &str) -> String {
+    match provider {
+        Provider::Imap => imap::label(name),
+        Provider::Google => name.to_owned(),
     }
 }
 
@@ -253,14 +297,16 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<MailStatus, CoreError> 
     let (settings, account, is_checking) = ctx.store.read(read).await?;
     let mailbox = account.map(|account| {
         let error_code = account.error_code.as_deref();
+        let error_code = error_code.map(|code| known("error_code", code));
+        let (host, port) = account.server.unzip();
+        let reads = account.reads;
         Ok::<_, CoreError>(MailboxStatus {
-            error_code: error_code
-                .map(|code| known("error_code", code))
-                .transpose()?,
+            provider: account.provider,
+            error_code: error_code.transpose()?,
             address: account.address,
-            host: account.host,
-            port: account.port,
-            reads: account.reads.map(MailScope::from),
+            host,
+            port,
+            reads: reads.map(|reads| MailScope::new(account.provider, reads)),
             read_at: account.read_at,
         })
     });
@@ -287,7 +333,9 @@ pub async fn disable(ctx: Ctx, input: NoInput) -> Result<MailStatus, CoreError> 
     status(ctx, input).await
 }
 
+/// Ends every work on the mail, and a sign-in that waits.
 async fn stop(ctx: &Ctx) -> Result<(), CoreError> {
+    ctx.mail.end_wait();
     ctx.runner.cancel_all(CHECK).await?;
     ctx.runner.cancel_all(SORT).await?;
     ctx.mail.changed.notify_one();
@@ -315,22 +363,37 @@ pub async fn connect(ctx: Ctx, input: ConnectMailbox) -> Result<MailStatus, Core
         address: address.clone(),
         password: password.clone(),
     };
-    let mailbox = open(&ctx, &sign_in).await?;
+    let mailbox = over_imap(&ctx, &sign_in).await?;
     close(&ctx, mailbox).await;
-    stop(&ctx).await?;
-    ctx.secrets
-        .set(PASSWORD.to_owned(), Secret::new(password))
-        .await?;
+    let server = Some((host, input.port));
+    keep(&ctx, Provider::Imap, address, server, password, input.reads).await
+}
+
+/// Keeps a mailbox that took the app's sign-in. `secret` is its password or its token.
+async fn keep(
+    ctx: &Ctx,
+    provider: Provider,
+    address: String,
+    server: Option<(String, u16)>,
+    secret: String,
+    reads: Option<PickedScope>,
+) -> Result<MailStatus, CoreError> {
+    stop(ctx).await?;
+    let old = ctx.store.read(rows::account).await?;
+    if old.is_some_and(|old| (old.provider, &old.address) != (provider, &address)) {
+        forget(ctx).await?;
+    }
+    let secret = Secret::new(secret);
+    ctx.secrets.set(secret_of(provider), secret).await?;
     let now = ctx.clock.now();
-    let reads = input.reads.map(rows::Reads::from);
-    ctx.store
-        .write(move |db| {
-            rows::connect(db, &address, &host, input.port, now)?;
-            reads.map_or(Ok(()), |reads| rows::pick(db, &reads))
-        })
-        .await?;
+    let reads = reads.map(rows::Reads::from);
+    let write = move |db: &Connection| {
+        rows::connect(db, provider, &address, server.as_ref(), now)?;
+        reads.map_or(Ok(()), |reads| rows::pick(db, &reads))
+    };
+    ctx.store.write(write).await?;
     ctx.mail.changed.notify_one();
-    status(ctx, NoInput {}).await
+    status(ctx.clone(), NoInput {}).await
 }
 
 /// Gmail and others show an app password as 4 groups of 4 letters, and take it without the spaces.
@@ -344,12 +407,30 @@ fn app_password(typed: &str) -> String {
     }
 }
 
-/// The password goes first, so a failure never leaves one behind that no screen shows.
+/// Signs out of the mailbox.
 pub async fn disconnect(ctx: Ctx, input: NoInput) -> Result<MailStatus, CoreError> {
-    ctx.secrets.delete(PASSWORD.to_owned()).await?;
-    ctx.store.write(rows::disconnect).await?;
+    forget(&ctx).await?;
     stop(&ctx).await?;
     status(ctx, input).await
+}
+
+/// Forgets the mailbox and its mail. The password or the token goes first, so a failure never leaves
+/// one behind that no screen shows.
+async fn forget(ctx: &Ctx) -> Result<(), CoreError> {
+    let token = ctx.secrets.get(secret_of(Provider::Google)).await?;
+    for provider in [Provider::Google, Provider::Imap] {
+        ctx.secrets.delete(secret_of(provider)).await?;
+    }
+    ctx.store.write(rows::disconnect).await?;
+    if let Some(token) = token {
+        sign_in::revoke(ctx, token);
+    }
+    Ok(())
+}
+
+/// Where the keychain holds the password or the token of a mailbox.
+fn secret_of(provider: Provider) -> String {
+    format!("mail/{provider}")
 }
 
 pub async fn set(ctx: Ctx, input: MailSettings) -> Result<MailStatus, CoreError> {
@@ -371,12 +452,12 @@ pub async fn set(ctx: Ctx, input: MailSettings) -> Result<MailStatus, CoreError>
 }
 
 pub async fn check_now(ctx: Ctx, input: NoInput) -> Result<MailStatus, CoreError> {
-    ask(&ctx, RequestedBy::User).await?;
+    ask(&ctx, &ctx.caller).await?;
     status(ctx, input).await
 }
 
 /// Queues a check, unless 1 waits or runs.
-async fn ask(ctx: &Ctx, by: RequestedBy) -> Result<(), CoreError> {
+async fn ask(ctx: &Ctx, by: impl Into<Asker>) -> Result<(), CoreError> {
     let (settings, account) = ctx
         .store
         .read(|db| Ok((rows::settings(db)?, rows::account(db)?)))
@@ -407,7 +488,7 @@ pub async fn folders(ctx: Ctx, _input: NoInput) -> Result<MailFolders, CoreError
     }
     let account =
         account.ok_or_else(|| CoreError::new(ErrorCode::NoMailbox, "no mailbox is connected"))?;
-    let mut mailbox = open(&ctx, &sign_in(&ctx, &account).await?).await?;
+    let mut mailbox = open(&ctx, &account).await?;
     let found = answered(&ctx, mailbox.folders()).await?;
     close(&ctx, mailbox).await;
     let folders = found
@@ -416,7 +497,7 @@ pub async fn folders(ctx: Ctx, _input: NoInput) -> Result<MailFolders, CoreError
     Ok(MailFolders {
         folders: folders
             .map(|folder| MailFolder {
-                label: folder.label(),
+                label: label(account.provider, &folder.name),
                 name: folder.name,
             })
             .collect(),
@@ -466,29 +547,46 @@ fn off() -> CoreError {
     CoreError::new(ErrorCode::MailOff, "mail is off")
 }
 
-async fn sign_in(ctx: &Ctx, account: &rows::Account) -> Result<SignIn, CoreError> {
-    let password = ctx.secrets.get(PASSWORD.to_owned()).await?.ok_or_else(|| {
+async fn open(ctx: &Ctx, account: &rows::Account) -> Result<Mailbox, CoreError> {
+    let secret = ctx.secrets.get(secret_of(account.provider)).await?;
+    let secret = secret.ok_or_else(|| {
         let detail = "the keychain has no password for the mailbox";
         CoreError::new(ErrorCode::MailRefused, detail)
     })?;
-    Ok(SignIn {
-        host: account.host.clone(),
-        port: account.port,
-        address: account.address.clone(),
-        password: password.expose().to_owned(),
-    })
+    let secret = secret.expose();
+    match (account.provider, &account.server) {
+        (Provider::Google, _) => {
+            let (app, trust) = (sign_in::google(ctx)?, trust(ctx)?);
+            let tokens = answered(ctx, app.refresh(&trust, secret)).await?;
+            let mailbox = gmail::Mailbox::new(&trust, app.api, tokens.access)?;
+            Ok(Mailbox::Gmail(mailbox))
+        }
+        (Provider::Imap, Some((host, port))) => {
+            let sign_in = SignIn {
+                host: host.clone(),
+                port: *port,
+                address: account.address.clone(),
+                password: secret.to_owned(),
+            };
+            over_imap(ctx, &sign_in).await
+        }
+        (Provider::Imap, None) => Err(CoreError::new(
+            ErrorCode::NoMailbox,
+            "the mailbox has no server",
+        )),
+    }
 }
 
-async fn open(ctx: &Ctx, sign_in: &SignIn) -> Result<Mailbox, CoreError> {
-    let system;
-    let trust = match &ctx.mail.trust {
-        Some(trust) => trust,
-        None => {
-            system = Trust::system()?;
-            &system
-        }
-    };
-    answered(ctx, Mailbox::open(trust, sign_in)).await
+async fn over_imap(ctx: &Ctx, sign_in: &SignIn) -> Result<Mailbox, CoreError> {
+    let mailbox = answered(ctx, imap::Mailbox::open(&trust(ctx)?, sign_in)).await?;
+    Ok(Mailbox::Imap(Box::new(mailbox)))
+}
+
+fn trust(ctx: &Ctx) -> Result<Trust, CoreError> {
+    match &ctx.mail.trust {
+        Some(trust) => Ok(trust.clone()),
+        None => Ok(Trust::system()?),
+    }
 }
 
 /// Says goodbye. The app has what it came for, so a server that breaks off here takes nothing away.
@@ -512,6 +610,8 @@ impl From<Failure> for CoreError {
         let code = match failure {
             Failure::Unreachable(_) => ErrorCode::MailUnreachable,
             Failure::Refused => ErrorCode::MailRefused,
+            Failure::Denied => ErrorCode::MailDenied,
+            Failure::AppRefused(_) => ErrorCode::MailAppRefused,
             Failure::Unreadable(_) => ErrorCode::MailUnreadable,
         };
         Self::new(code, failure.to_string())

@@ -69,7 +69,7 @@ Each property holds for every input in its domain. The file column names the fil
 | <a id="p8"></a>P8 | A request from the candidate or Casey never waits behind the app's own backlog, and no lane runs more than its cap | [R2.13][sp2-13], [R2.14][sp2-14], [R3.14][sp3-14] | Model check | `verify/models/p08_lanes.rs` |
 | <a id="p9"></a>P9 | With a crash between the submit click and its verify read, network loss, a retry, 2 tabs, 2 requesters for 1 job, or maintenance, the submit lands at most once per application, and a second click follows only a read that proved the first did not land. An unconfirmed run verifies before any new click. The model holds no rule outside the tables, and with the act key's index taken out it finds a double submit | [R2.41][sp2-41], [R2.43][sp2-43], [R2.12][sp2-12], [R9.7][sp9-7], [R9.8][sp9-8], [R11.16][sp11-16], [R11.28][sp11-28], [R11.31][sp11-31] | Model check | `verify/models/p09_submit_once.rs` |
 | <a id="p10"></a>P10 | Each send is charged before the browser acts, the ledger never passes any cap per hour, day or week, and a refund needs proof the send did not land | [R2.29][sp2-29], [R2.30][sp2-30], [R12.5][sp12-5], [R12.6][sp12-6], [R12.10][sp12-10] | Model check | `verify/models/p10_send_caps.rs` |
-| <a id="p11"></a>P11 | For every action, setting and requester, an irreversible action whose autopilot is off is refused unless the candidate asked. The dispatcher refuses to start when an irreversible action has no setting | [R1.4][sp1-4], [R11.23][sp11-23], [R12.17][sp12-17], [R13.6][sp13-6] | Proof over every combination | `verify/src/p11_autonomy.rs` |
+| <a id="p11"></a>P11 | For every action, setting and requester, an irreversible action whose autopilot is off is refused unless the candidate asked. A chat's level only narrows that, and below Autopilot it refuses every irreversible action. The 1 exception is an action that stops by itself before it sends, which runs at No sending. The dispatcher refuses to start when an irreversible action has no setting | [R1.4][sp1-4], [R11.23][sp11-23], [R12.17][sp12-17], [R13.6][sp13-6], [R13.18][sp13-18] | Proof over every combination | `verify/src/p11_autonomy.rs` |
 | <a id="p12"></a>P12 | A secret can't be printed, serialized or written: its type has no `Debug`, `Display` or `Serialize` that shows the value. After a full J run, the data folder and the logs hold no secret's bytes | [R2.19][sp2-19], [R3.12][sp3-12], [R5.21][sp5-21] | Type rule, and a property test over the data folder | `verify/props/p12_secrets.rs` |
 | <a id="p13"></a>P13 | Every request sent to a provider and every command started writes exactly 1 ledger row, committed in state `sent` before the request leaves, whether the call succeeds, fails, or the app dies between send and reply. The next start settles each row still `sent`. A call refused before it is sent writes none | [R3.5][sp3-5], [R3.6][sp3-6] | Property test with injected failures and an injected crash at each step | `verify/props/p13_cost_rows.rs` |
 | <a id="p14"></a>P14 | A call makes at most 3 attempts, and 5 failed calls in a row open the provider's circuit | [R3.8][sp3-8], [R3.9][sp3-9] | Proof | `verify/src/p14_retry.rs` |
@@ -143,7 +143,7 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 [skips]: ../../.github/scripts/skips.toml
 [mutants-toml]: ../../.cargo/mutants.toml
 [stryker-config]: ../../.github/stryker.config.mjs
-[flow-pr]: ../agents/build-flow.md#pull-requests
+[flow-pr]: ../agents/ci-and-merge.md#pull-requests
 [plan-p19]: ../plans/2026-12-23-step-01-skeleton.md#pull-requests-in-landing-order
 [rattle]: https://github.com/anthropics/rattle
 [rattle-readme]: https://github.com/anthropics/rattle/blob/main/rattle/README.md
@@ -221,6 +221,7 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 [sp12-10]: ../specs/12-linkedin-plugin.md#r12-10
 [sp12-17]: ../specs/12-linkedin-plugin.md#r12-17
 [sp12-24]: ../specs/12-linkedin-plugin.md#r12-24
+[sp13-18]: ../specs/13-chat-agent.md#r13-18
 [sp13-6]: ../specs/13-chat-agent.md#r13-6
 [sp14-3]: ../specs/14-mobile.md#r14-3
 [sp14-4]: ../specs/14-mobile.md#r14-4

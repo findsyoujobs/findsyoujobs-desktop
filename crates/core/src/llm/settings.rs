@@ -2,7 +2,7 @@
 //! provider (`coding-agent/specs/03-llm.md` section 5.6).
 
 use findsyoujobs_store::llm::{self as rows, LastWord, Provider as ProviderRow, Route as RouteRow};
-use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
+use findsyoujobs_store::ops::{self, State, Subject};
 use findsyoujobs_store::{Connection, StoreError, holds, settings};
 use reqwest::Url;
 #[cfg(feature = "schema")]
@@ -449,7 +449,7 @@ pub async fn test(ctx: Ctx, input: ProviderInput) -> Result<Operation, CoreError
         .runner
         .submit(
             Kind::LlmTest.name(),
-            RequestedBy::User,
+            &ctx.caller,
             Subject::default(),
             json!(input),
         )
@@ -710,7 +710,7 @@ fn key_missing(provider: Provider) -> CoreError {
 }
 
 #[cfg(feature = "schema")]
-fn dollars(_: &mut SchemaGenerator) -> Schema {
+pub(crate) fn dollars(_: &mut SchemaGenerator) -> Schema {
     json_schema!({ "type": ["number", "null"] })
 }
 

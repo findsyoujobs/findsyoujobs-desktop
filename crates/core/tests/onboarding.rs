@@ -101,7 +101,8 @@ async fn r4_18_a_new_user_goes_through_every_step_and_never_comes_back() -> Outc
     app.dispatch("prefs.save", json!({ "titles": ["Pilot"] }))
         .await?;
     assert_eq!(complete(&app, "wanted").await?, "chrome");
-    assert_eq!(complete(&app, "chrome").await?, "done");
+    assert_eq!(complete(&app, "chrome").await?, "mailbox");
+    assert_eq!(complete(&app, "mailbox").await?, "done");
     assert_eq!(complete(&app, "language").await?, "done");
     Ok(())
 }
@@ -109,7 +110,9 @@ async fn r4_18_a_new_user_goes_through_every_step_and_never_comes_back() -> Outc
 #[tokio::test]
 async fn r4_18_a_step_out_of_order_is_refused_and_a_completed_one_changes_nothing() -> Outcome {
     let app = start(ACTIONS)?;
-    for step in ["model", "resume", "wanted", "chrome", "done", "payment"] {
+    for step in [
+        "model", "resume", "wanted", "chrome", "mailbox", "done", "payment",
+    ] {
         let refused = code(&app, "onboarding.complete", json!({ "step": step })).await;
         assert_eq!(refused, Ok(ErrorCode::InvalidInput), "{step}");
     }
@@ -139,7 +142,7 @@ async fn r4_18_the_resume_step_needs_a_resume_and_the_search_keeps_a_title_from_
     app.dispatch("prefs.save", json!({ "titles": [] })).await?;
     app.dispatch("prefs.save", json!({ "titles": ["Pilot"] }))
         .await?;
-    for step in ["wanted", "chrome"] {
+    for step in ["wanted", "chrome", "mailbox"] {
         complete(&app, step).await?;
         let emptied = code(&app, "prefs.save", json!({ "titles": [" "] })).await;
         assert_eq!(emptied, Ok(ErrorCode::NoTitle), "after {step}");
@@ -412,7 +415,7 @@ async fn r4_21_a_kept_resume_gets_its_titles_from_1_call_the_app_makes_by_itself
     );
     assert_eq!(
         (&call["cost_usd"], &call["cost_source"]),
-        (&json!(0.0042), &json!("provider"))
+        (&json!(0.0004), &json!("provider"))
     );
     assert_eq!(fake.requests().len(), 1);
     Ok(())
@@ -629,7 +632,7 @@ async fn r4_21_a_reply_that_is_no_list_of_titles_keeps_nothing_and_says_what_it_
     for (asked, reply) in (1..).zip(replies) {
         let call = &prefs["titles_call"];
         assert_eq!(call["error_code"], "titles_unparseable", "{reply}");
-        assert_eq!(call["cost_usd"], 0.0042, "{reply}");
+        assert_eq!(call["cost_usd"], 0.0004, "{reply}");
         assert_eq!(
             (&prefs["titles"], &prefs["suggested"]),
             (&json!([]), &Value::Null)

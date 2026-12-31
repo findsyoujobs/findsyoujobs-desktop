@@ -14,8 +14,8 @@ import { Ring } from "./Score";
 import type { DiscoverStore, Failed } from "./store";
 import { ago, boardName, moment, parts, payWords, place } from "./words";
 
-const quiet = "flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-fill px-3.5 text-[13.5px] font-semibold";
-const small = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat";
+const quiet = "flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-fill px-3.5 text-14 font-semibold";
+const small = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat";
 
 type Props = { shell: Ready; store: DiscoverStore; job: Job };
 
@@ -23,8 +23,8 @@ export function State({ icon, title, line, children }: { icon: IconName; title: 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl bg-fill px-4 py-3">
       <Icon name={icon} size={17} />
-      <p className="min-w-0 flex-[1_1_240px] text-[13px] leading-[1.5]">
-        <strong className="font-extrabold">{title}</strong> {line}
+      <p className="min-w-0 flex-[1_1_240px] text-13.5 leading-1.5">
+        <strong className="font-bold">{title}</strong> {line}
       </p>
       {children}
     </div>
@@ -103,14 +103,14 @@ function Posting({ shell: { t, settings }, store, job, failed }: Props & { faile
   const facts = { board: boardName(job.source), when: job.last_seen_at === null ? "" : moment(settings.language, job.last_seen_at) };
   return (
     <section aria-label={t("discover.posting")} className="flex max-w-[680px] flex-col gap-3">
-      <h3 className="text-[15px] font-extrabold">{t("discover.posting")}</h3>
+      <h3 className="text-14 font-bold">{t("discover.posting")}</h3>
       {failed?.act === "read" && <Failure t={t} title={t("discover.failed.read")} error={failed.error} again={t("failed.retry")} retry={() => store.readText(job.id)} />}
       {job.is_unread && failed?.act !== "read" && (
-        <p role="status" className="text-[13px] font-semibold text-accText">
+        <p role="status" className="text-13 font-semibold text-accText">
           {t("discover.reading", facts)}
         </p>
       )}
-      <div dir="auto" className="flex flex-col gap-3 text-[14.5px] leading-[1.6] font-normal wrap-anywhere">
+      <div dir="auto" className="flex flex-col gap-3 text-14.5 leading-1.6 text-ink2 wrap-anywhere">
         {blocksOf(job.description).map(({ list, lines }, at) =>
           list ? (
             <ul key={at} className="list-disc space-y-1 ps-5">
@@ -123,7 +123,7 @@ function Posting({ shell: { t, settings }, store, job, failed }: Props & { faile
           ),
         )}
       </div>
-      <p className="text-[12.5px] text-ink3">{t(job.last_seen_at === null || job.is_unread ? "discover.on" : "discover.read", facts)}</p>
+      <p className="text-12.5 text-ink3">{t(job.last_seen_at === null || job.is_unread ? "discover.on" : "discover.read", facts)}</p>
     </section>
   );
 }
@@ -164,7 +164,7 @@ function Started({ shell: { t }, job, applications, track }: { shell: Ready; job
             {t("applications.undo")}
           </button>
         )}
-        <button type="button" onClick={() => track(card.id)} className="min-h-[31px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[12.5px] font-bold text-white">
+        <button type="button" onClick={() => track(card.id)} className="min-h-[31px] shrink-0 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white">
           {t("discover.applied.open")}
         </button>
       </State>
@@ -187,16 +187,16 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; moved
       <div className="flex items-start gap-4">
         <Avatar company={job.company} size="header" />
         <div dir="auto" className="min-w-0 flex-1">
-          <h2 className="text-[24px] leading-[1.2] font-extrabold tracking-[-0.02em] wrap-anywhere">{job.title}</h2>
-          <p className="mt-1 text-[14px] text-ink2 wrap-anywhere">{place(t, job, true)}</p>
+          <h2 className="text-24 leading-1.2 font-extrabold tracking-title wrap-anywhere">{job.title}</h2>
+          <p className="mt-1 text-14 text-ink2 wrap-anywhere">{place(t, job, true)}</p>
         </div>
         {job.fit !== null && <Ring shell={shell} score={job.fit.score} />}
       </div>
-      <p className="text-[13px] text-ink3">
+      <p className="text-12.5 text-ink3">
         {job.posted_at === null ? t("discover.on", { board }) : t("discover.posted", { when: ago(language, job.posted_at, "long"), board })}
       </p>
       {job.pay !== null && (
-        <p title={job.pay.text} className="flex items-center gap-2 text-[14px] font-semibold wrap-anywhere">
+        <p title={job.pay.text} className="flex items-center gap-2 text-14 font-semibold wrap-anywhere">
           <Icon name="money" size={17} />
           {payWords(t, language, job.pay)}
         </p>
@@ -207,7 +207,7 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; moved
             type="button"
             disabled={!canApply}
             onClick={() => store.apply(job.id)}
-            className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-acc px-4 text-[13.5px] font-bold text-white disabled:opacity-50"
+            className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-acc px-4 text-14 font-bold text-white disabled:opacity-50"
           >
             {t("discover.apply")}
           </button>
@@ -226,7 +226,7 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; moved
         )}
       </div>
       {canApply && job.closed_at === null && job.trashed_at === null && (
-        <p className="text-[12.5px] leading-[1.45] text-ink3">{joined(t("discover.apply_line"), eachCost(shell, known, "tailor"))}</p>
+        <p className="text-12.5 leading-1.45 text-ink3">{joined(t("discover.apply_line"), eachCost(shell, known, "tailor"))}</p>
       )}
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}

@@ -109,3 +109,29 @@ async fn r10_16_the_app_checks_by_itself_every_10_minutes() -> Outcome {
     assert_eq!(app.count(by).await?, 2);
     Ok(())
 }
+
+#[tokio::test]
+async fn r10_5_a_check_that_breaks_off_keeps_the_200_mails_it_got_through() -> Outcome {
+    let app = App::connected().await?;
+    let id = app.queued(TIDELINE).await?;
+    app.arrives("greenhouse-receipt", 1)?;
+    for _ in 1..200 {
+        app.receives(
+            1,
+            &written("lunch", "Friend <f@home.example>", "Lunch?", "At 1?"),
+        )?;
+    }
+    app.arrives("rejection", 5)?;
+    app.mail.break_on(Some("UID FETCH 201 "));
+    let status = app.check().await?;
+    assert_eq!(status["mailbox"]["error_code"], "mail_unreachable");
+    assert_eq!(app.stage(&id).await?, "applied");
+    app.mail.break_on(None);
+    app.mail.forget_commands();
+    let status = app.check().await?;
+    assert_eq!(status["mailbox"]["error_code"], Value::Null);
+    assert_eq!(app.stage(&id).await?, "rejected");
+    let searches: Vec<_> = app.mail.commands();
+    assert!(searches.contains(&"UID SEARCH UID 201:*".to_owned()));
+    Ok(())
+}

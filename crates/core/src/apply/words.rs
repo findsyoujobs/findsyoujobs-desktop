@@ -1,9 +1,12 @@
 //! What a question asks and which option says a thing, by whole words. "Indian" is no part of
 //! "American Indian", and "No" is no part of "Nothing".
 
+use std::ops::RangeInclusive;
+
 use findsyoujobs_sources::words::{fold, words};
 
 use crate::countries::Country;
+use crate::places::Names;
 
 const DECLINE: [&str; 15] = [
     "decline",
@@ -87,6 +90,8 @@ const AROUND: [&str; 62] = [
     "with",
     "your",
 ];
+/// The numbers that are read as years.
+pub(super) const YEARS: RangeInclusive<u32> = 1950..=2100;
 const MONTHS: [&str; 12] = [
     "january",
     "february",
@@ -171,7 +176,7 @@ impl Said {
         named.map(|(_, days)| *days)
     }
 
-    fn starts(&self, phrase: &str) -> bool {
+    pub fn starts(&self, phrase: &str) -> bool {
         self.0.starts_with(&format!(" {phrase} "))
     }
 
@@ -285,8 +290,7 @@ pub(super) enum Want {
     Named(String),
     /// The first of these that an option has.
     FirstOf(&'static [&'static str]),
-    /// A place: the city, then the words that tell it from others of its name.
-    Place(String, Vec<String>),
+    Place(Names),
 }
 
 impl Want {
@@ -326,17 +330,7 @@ impl Want {
             Self::FirstOf(names) => names
                 .iter()
                 .find_map(|name| first(&said, |option| option.has(name))),
-            Self::Place(city, around) => {
-                let city = Said::new(city);
-                let around: Vec<Said> = around.iter().map(|text| Said::new(text)).collect();
-                let score = |option: &Said| {
-                    let near = around.iter().filter(|part| option.has(part.key())).count();
-                    option.starts(city.key()).then_some(near)
-                };
-                let best = said.iter().filter_map(score).max()?;
-                (best > 0 || around.is_empty() || said.len() == 1)
-                    .then(|| said.iter().position(|option| score(option) == Some(best)))?
-            }
+            Self::Place(names) => names.among(options),
         }
     }
 }
@@ -415,6 +409,12 @@ pub(super) struct Span {
     pub is_open: bool,
 }
 
+/// Whether a text is a year and nothing else.
+pub(super) fn is_year(text: &str) -> bool {
+    let year = text.trim().parse::<u32>();
+    year.is_ok_and(|year| YEARS.contains(&year))
+}
+
 pub(super) fn month_named(word: &str) -> Option<u32> {
     let is_it = |month: &str| {
         word.len() >= 3 && (month.starts_with(word) || word == "sept" && month == "september")
@@ -437,10 +437,7 @@ impl Span {
             .iter()
             .enumerate()
             .filter_map(|(at, word)| {
-                let year = word
-                    .parse()
-                    .ok()
-                    .filter(|year| (1950..=2100).contains(year))?;
+                let year = word.parse().ok().filter(|year| YEARS.contains(year))?;
                 let before = at.checked_sub(1).and_then(|at| words.get(at));
                 let month = before.and_then(|word| {
                     let number = word.parse().ok().filter(|month| (1..=12).contains(month));
@@ -546,19 +543,6 @@ mod tests {
                 Want::Level(Level::Bachelor),
                 &["Master of Arts", "Bachelor's Degree"],
                 Some("Bachelor's Degree"),
-            ),
-            (
-                Want::Place("Pune".to_owned(), vec!["India".to_owned()]),
-                &[
-                    "Pune, Wayne County, Indiana, United States",
-                    "Pune, Maharashtra, India",
-                ],
-                Some("Pune, Maharashtra, India"),
-            ),
-            (
-                Want::Place("Pune".to_owned(), vec!["India".to_owned()]),
-                &["Pune, Indiana, US", "Puneky"],
-                None,
             ),
         ] {
             assert_eq!(picked(&want, options).as_deref(), wanted, "{options:?}");

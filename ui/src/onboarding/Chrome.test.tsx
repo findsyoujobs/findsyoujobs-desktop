@@ -43,10 +43,10 @@ afterEach(() => {
 test("Change on a Chrome the app found shows its version and its place, and Continue goes back to the user's own step", async () => {
   const core = fakeCore({ ...kept, step: "model" });
   const user = await launch(core);
-  await heading("Set up your job search. 2 of 5 ready.", 1);
+  await heading("Set up your job search. 2 of 6 ready.", 1);
   await press(user, "Change, Google Chrome");
   await heading("Google Chrome");
-  expect(screen.getByText("Step 5 of 5")).toBeTruthy();
+  expect(screen.getByText("Step 5 of 6")).toBeTruthy();
   expect(card().slice(0, 2)).toEqual(["Language and country | English · India | Change", "2 | AI model | You are here"]);
   expect(screen.getByText("Google Chrome 143.0.7499.110")).toBeTruthy();
   expect(screen.getByText("/Applications/Google Chrome.app").parentElement?.textContent).toBe("/Applications/Google Chrome.app · found when the app started");
@@ -83,11 +83,11 @@ test("with no Chrome the user stops at step 5, which says so, opens the download
   expect(await screen.findByText("Google Chrome isn't on this Mac.")).toBeTruthy();
 
   await press(user, without);
-  await heading("Discover", 1);
+  await heading("Job-search mailbox");
   expect(asked(core, "onboarding.complete")).toEqual([{ step: "wanted" }, { step: "chrome" }]);
 });
 
-test("a Chrome installed while step 5 waits shows by itself, and Continue ends the setup", async () => {
+test("a Chrome installed while step 5 waits shows by itself, and Continue goes on", async () => {
   const core = bare({ step: "chrome" });
   const user = await launch(core);
   await screen.findByRole("alert");
@@ -96,17 +96,19 @@ test("a Chrome installed while step 5 waits shows by itself, and Continue ends t
   expect(screen.queryByRole("alert")).toBeNull();
   expect(asked(core, "onboarding.complete")).toEqual([]);
   await press(user, "Continue");
+  await press(user, "Skip this step");
   await heading("Discover", 1);
 });
 
 test("a Chrome installed during an earlier step marks its row, and the setup then passes step 5 over", async () => {
   const core = bare({ step: "wanted" });
   const user = await launch(core);
-  await heading("Set up your job search. 2 of 5 ready, 1 skipped.", 1);
+  await heading("Set up your job search. 2 of 6 ready, 1 skipped.", 1);
   await install(core);
-  await heading("Set up your job search. 3 of 5 ready, 1 skipped.", 1);
+  await heading("Set up your job search. 3 of 6 ready, 1 skipped.", 1);
   expect(card()[4]).toBe("Google Chrome | Found on this Mac · version 143 | Change");
   await press(user, "Continue");
+  await press(user, "Skip this step");
   await heading("Discover", 1);
 });
 
