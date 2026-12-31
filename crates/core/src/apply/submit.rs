@@ -7,6 +7,7 @@ use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
 use tokio::select;
 use tokio::sync::oneshot;
 
+use super::captcha::{HUMAN_IN_THE_LOOP, Next, at_captcha};
 use super::form::{FieldKey, SENDS, Sheet, Sight, Spot, parted};
 use super::refusal;
 use super::run::Settling;
@@ -409,7 +410,8 @@ async fn handed_back(form: &Submit) -> bool {
     }
 }
 
-/// A CAPTCHA is the candidate's to solve, and while they have the page only its own word ends the wait.
+/// While the candidate has the page, only its own word ends the wait. At a CAPTCHA, [`at_captcha`] says
+/// whether they get the page or the run ends as blocked.
 async fn settled(form: &Submit, is_clicked: bool) -> (Verdict, String) {
     let mut is_last = false;
     loop {
@@ -420,6 +422,9 @@ async fn settled(form: &Submit, is_clicked: bool) -> (Verdict, String) {
         }
         let is_taken = form.sheet.tab.page().driver() != Driver::App;
         if is_last || verdict.is_told() || !is_puzzle && !is_taken {
+            return (verdict, url);
+        }
+        if is_puzzle && !is_taken && at_captcha(HUMAN_IN_THE_LOOP) == Next::Run {
             return (verdict, url);
         }
         if is_puzzle {

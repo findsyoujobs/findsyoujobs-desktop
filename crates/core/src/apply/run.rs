@@ -13,6 +13,7 @@ use tokio::sync::Mutex;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::ask::Material;
+use super::captcha::{HUMAN_IN_THE_LOOP, Next, at_captcha};
 use super::code;
 use super::fill::{Filler, Stop};
 use super::form::{Button, Sheet};
@@ -457,7 +458,8 @@ async fn through(mut filler: Filler, sends: bool, settling: &Settling) -> Result
             taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
             node = to_the_button(&mut filler, sends, &mut tries) => node.map(Some),
         };
-        let is_puzzle = matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
+        let is_puzzle = matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown)
+            && at_captcha(HUMAN_IN_THE_LOOP) == Next::Candidate;
         if is_puzzle {
             filler.run.progress(0.3, "captcha");
         }
