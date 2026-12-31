@@ -3,6 +3,7 @@
 //! app before it left running, and 1 queued of a kind this app lacks. It is ready once the window
 //! heard how the queued one ended.
 
+mod listed;
 mod real_window;
 
 use std::collections::BTreeSet;
@@ -26,11 +27,12 @@ use findsyoujobs_core::dispatch::Dispatcher;
 #[cfg(unix)]
 use findsyoujobs_core::llm::Tools;
 use findsyoujobs_store::{FILE_NAME, Store};
+use listed::has_listed;
 use real_window::{Helper, Screen, keep_out_of_the_dock, unseen_context};
 use serde_json::json;
 use tauri::async_runtime::block_on;
 use tauri::plugin::{self, TauriPlugin};
-use tauri::{AppHandle, Builder, Listener, Manager, RunEvent, Wry};
+use tauri::{App, AppHandle, Builder, Listener, Manager, RunEvent, Wry};
 use tempfile::TempDir;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -53,6 +55,7 @@ const SIGKILL: i32 = 9;
 fn main() -> Outcome {
     match env::var_os(FOLDER) {
         Some(folder) => app(folder),
+        None if has_listed("every_quit_path") => Ok(()),
         None => every_quit_path_leaves_only_the_main_file_and_no_app_starts_before_it_recovers(),
     }
 }
@@ -63,6 +66,7 @@ fn app(folder: OsString) -> Outcome {
         builder,
         unseen_context(),
         Path::new(&folder),
+        App::primary_monitor,
         keep_out_of_the_dock,
     )
 }

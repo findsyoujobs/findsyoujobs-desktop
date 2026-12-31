@@ -466,6 +466,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - "Jobs: 2,770, and 2,205 with an unclear place" stands under it when the tab lists such jobs, and "Hide them" turns the filter on. The first number leaves the unclear ones out, so the 2 add up to the count of the tab. If every job of the tab is unclear, the line says "Jobs with an unclear place: 506" and no 0. If the app has not read the page of some of them, " · Of these, the app has not read yet: 1,178" follows. Each of them has the chip "Place unclear" and comes after the sure ones ([R5.37][R5.37]). A chip "No unclear places" then turns the filter off. The pane of such a job says "Place unclear." and "The app can't tell if this place is one you want."
 - A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
 - "Sources not fully read: 1" shows under the title when a board gave the last scan an error. A click on it opens the list of those boards, each with its company, its kind and its reason, such as "This job board took too long to answer." The dialog of the followed companies names the reason for each of them too.
+- "Job boards the app can't read yet (India): LinkedIn" stands under it after a scan, 1 line for each country of the wanted places, in 12.5 px `ink3` ([R5.39][R5.39]). No board draws the line.
 - After the candidate changes the titles or the places, a line says that the last scan looked for the old ones, and how many jobs left the list. Its "Scan now" takes the place of the one in the title row, until a scan ends.
 - A wanted title that no job in the list has gets a line: "No posting has the title “EM”." or "No job for “Cook” matches the rest of your job search. Postings with that title: 7.". Up to 3 buttons such as "Look for Engineering Manager instead" put another title in its place and scan.
 - A job that names no place says "No place stated", and a remote job that names no country says "No country stated". While the app has not read the posting's page, both say "Place not read yet".
@@ -1552,6 +1553,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R4.19]: 04-onboarding.md#r4-19
 [R5.29]: 05-discovery.md#r5-29
 [R5.37]: 05-discovery.md#r5-37
+[R5.39]: 05-discovery.md#r5-39
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24

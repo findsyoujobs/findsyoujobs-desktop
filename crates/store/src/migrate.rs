@@ -48,8 +48,16 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0042_nudges.sql"),
 ];
 
+/// Commits each migration on its own, and waits for the disk only at the last commit, which [syncs the
+/// whole log][log]. A power cut before it leaves the version of an earlier commit.
+///
+/// [log]: https://www.sqlite.org/pragma.html#pragma_synchronous
 pub(crate) fn migrate(db: &mut Connection, from: u32, pending: &[&str]) -> Result<(), StoreError> {
-    for (version, sql) in (from + 1..).zip(pending) {
+    let last = pending.len();
+    for (number, sql) in (1..).zip(pending) {
+        let waits = if number == last { "FULL" } else { "NORMAL" };
+        db.pragma_update(None, "synchronous", waits)?;
+        let version = from + number as u32;
         apply(db, version, sql).map_err(|error| StoreError::MigrationFailed {
             version,
             reason: error.to_string(),

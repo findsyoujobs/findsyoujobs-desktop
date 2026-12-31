@@ -593,7 +593,7 @@ fn kill(child: &mut Box<dyn ChildWrapper>) {
 
 /// `killpg` gives ESRCH for a group with no process, and on macOS EPERM for a group whose processes have
 /// all ended. The app started the group as its own user, so EPERM says nothing else here.
-fn is_nobody_left(error: &io::Error) -> bool {
+pub(super) fn is_nobody_left(error: &io::Error) -> bool {
     const ESRCH: i32 = 3;
     error.kind() == io::ErrorKind::PermissionDenied || error.raw_os_error() == Some(ESRCH)
 }

@@ -6,6 +6,8 @@ use crate::left_out::{berlin, pune};
 
 const REMOTIVE: &str = "https://remotive.com";
 const REMOTIVE_API: &str = "remotive.com/api/remote-jobs";
+const JOBICY: &str = "https://jobicy.com/?feed=job_feed";
+const JOBICY_FEED: &str = "jobicy.com/?feed=job_feed";
 
 fn job(number: u32, title: &str, company: &str, place: &str) -> Value {
     json!({
@@ -95,5 +97,49 @@ async fn a_followed_board_of_many_companies_has_the_name_of_none_of_them() -> Ou
     assert_eq!(followed.len(), 1);
     assert_eq!(followed[0]["company"], Value::Null);
     assert_eq!(followed[0]["last_read"]["jobs"], 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_feed_that_the_user_follows_by_its_address_brings_its_jobs_into_the_list() -> Outcome {
+    let boards = Boards::default();
+    boards.set(JOBICY_FEED, Page::Text(fixture("jobicy.xml")?));
+    let app = App::open(boards).await?;
+    let answer = app
+        .call("sources.follow", json!({ "company": JOBICY }))
+        .await?;
+    assert_eq!(
+        (&answer["url"], &answer["source"]),
+        (&json!(JOBICY), &json!("rss"))
+    );
+    app.scan().await?;
+    let mut jobs = app.jobs(json!({})).await?;
+    jobs.sort_by_key(|job| job["company"].to_string());
+    let named: Vec<_> = jobs
+        .iter()
+        .map(|job| [&job["company"], &job["title"], &job["source"]])
+        .collect();
+    assert_eq!(
+        json!(named),
+        json!([
+            [
+                "TripActions",
+                "Premier Corporate Travel Consultant, Fashion & Executive Travel",
+                "rss"
+            ],
+            [
+                "Welo Global",
+                "Sterrennacht Catalan \u{2013} Audio Transcription Adjudicator",
+                "rss"
+            ],
+        ])
+    );
+    let job = app.call("jobs.get", json!({ "id": jobs[1]["id"] })).await?;
+    let text = job["description"].as_str().unwrap_or_default();
+    assert!(text.contains("Produce accurate, human-generated"), "{text}");
+    let followed = app.followed().await?;
+    assert_eq!(followed.len(), 1);
+    let read = &followed[0]["last_read"];
+    assert_eq!((&read["jobs"], &read["failure"]), (&json!(2), &Value::Null));
     Ok(())
 }

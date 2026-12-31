@@ -3,6 +3,7 @@
 
 #[path = "../common/model.rs"]
 mod model;
+#[cfg(unix)]
 #[path = "../common/processes.rs"]
 mod processes;
 #[allow(dead_code, reason = "each test program uses its own part of it")]
@@ -95,6 +96,10 @@ fn job(title: &str) -> ScannedJob {
 struct App {
     fake: FakeLlm,
     ctx: Ctx,
+    #[cfg_attr(
+        windows,
+        expect(dead_code, reason = "only the tests in Chrome move it")
+    )]
     hands: Seam,
     dispatcher: Dispatcher,
     queue: JoinHandle<()>,

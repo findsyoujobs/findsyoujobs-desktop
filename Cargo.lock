@@ -1474,6 +1474,7 @@ name = "findsyoujobs-sources"
 version = "0.1.0"
 dependencies = [
  "blake2",
+ "dom_query",
  "fastrand",
  "flate2",
  "icu_normalizer",
