@@ -1046,7 +1046,7 @@
               "type": "null"
             }
           ],
-          "description": "What the turn waits for before it goes on, or null."
+          "description": "What the turn, or the work that a turn queued, waits for before it goes on, or null."
         }
       },
       "required": [

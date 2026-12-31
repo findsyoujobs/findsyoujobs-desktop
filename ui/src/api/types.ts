@@ -2141,7 +2141,7 @@ export interface Chat {
   card: ChatCard;
   messages: ChatMessage[];
   /**
-   * What the turn waits for before it goes on, or null.
+   * What the turn, or the work that a turn queued, waits for before it goes on, or null.
    */
   waits_for: Hold | null;
 }
