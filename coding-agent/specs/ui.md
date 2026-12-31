@@ -998,7 +998,7 @@ The title "Activity" heads the tabs named "What to look at", underlined in `accT
 
 <a id="44-settings"></a>
 
-Settings is a screen beside the window's sidebar, never a modal, because a modal can't hold Applicant details' 2 tables (Decision, maintainer, 2026-12-14, the screen review). "Settings" is the selected item in the sidebar's bottom row. Boards: `SetGeneral`, `SetGeneralDark`, `SetModels`, `SetModelsDark`, `SetModelsBad`, `SetSearch`, `SetSearchDark`, `SetSearchSave`, `SetSources`, `SetApplying`, `SetApplyingDark`, `SetRules`, `SetRef`, `SetRefDark`, `SetMail`, `SetMailDark`, `SetBrowser`, `SetBrowserDark`, `SetBrowserGone`, `SetAccounts`, `SetLimits`, `SetLimitsDark`, `SetPrivacy`, `SetPrivacyDark`, `SetPrivacyWindows`, `SetPrivacyLinux`, `SetDelete`, `SetAbout`, `SetAboutDark`, `SetFind`, `SetLoading`, `SetLoadingDark`, `SetNarrow`.
+Settings is a screen beside the window's sidebar, never a modal, because a modal can't hold Applicant details' 2 tables (Decision, maintainer, 2026-12-14, the screen review). "Settings" is the selected item in the sidebar's bottom row. Boards: `SetGeneral`, `SetGeneralDark`, `SetModels`, `SetModelsDark`, `SetModelsBad`, `SetSearch`, `SetSearchDark`, `SetSearchSave`, `SetSources`, `SetSourcesOff`, `SetSourcesOffDark`, `SetSourcesCountries`, `SetSourcesSignIn`, `SetApplying`, `SetApplyingDark`, `SetRules`, `SetRef`, `SetRefDark`, `SetMail`, `SetMailDark`, `SetBrowser`, `SetBrowserDark`, `SetBrowserGone`, `SetAccounts`, `SetLimits`, `SetLimitsDark`, `SetPrivacy`, `SetPrivacyDark`, `SetPrivacyWindows`, `SetPrivacyLinux`, `SetDelete`, `SetAbout`, `SetAboutDark`, `SetFind`, `SetLoading`, `SetLoadingDark`, `SetNarrow`.
 
 **The Settings nav** (236 px, 212 px narrow, `panel`) is named "Settings sections". It holds the title "Settings" (20 px, 800), a search button named "Find a setting", and the groups below, each with an uppercase label.
 
@@ -1088,7 +1088,19 @@ The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not se
 
 The group "Commute" ends with "Filters can then leave out an office job over 30, 45 or 60 minutes away. Remote jobs and jobs in other cities stay in." A save that failed (`SetSearchSave`) raises "Every hour did not save: Macintosh HD has 0 bytes free" and "The interval is still Every 4 hours. Free some space and press Save again.", with "Save again", "Reveal the disk in Finder" and the code `disk_full · Macintosh HD · 0 bytes free · 11:16`.
 
-**The Sources modal** (`SetSources`) opens from "Change the 19". It is named "Sources: job boards and their accounts", with a globe, the title "Where the app looks", "Boards come from your countries. Sign in where a board has its own Apply." and Close.
+**The Sources row and its window** ([R5.40][R5.40]). The row's line reads "17 of 18 are on. Company board systems: 11 · Job boards: 5 · RSS feeds: 1", and its button "Change the 17". The counts stand after a colon, because 13 languages count in different ways. A count of 0 job boards that are on stays, and the line leaves out the feeds when the candidate follows none (Decisions taken by the agent).
+
+The button opens the window that the boards of 2026-12-31 draw: [`SetSources`][sources-on], [`SetSourcesOff`][sources-off], [`SetSourcesOffDark`][sources-off-dark] and [`SetSourcesCountries`][sources-countries].
+
+- At the top stand a globe, the title "Where the app looks", "Boards come from your countries. A change counts from the next scan." and Close.
+- Above the rows stand "Job boards", then "7 of 10 are on", and at the end of that line "Last scan: Dec 14, 11:00 AM". Before the first scan the last part does not show.
+- The job boards stand in 2 columns, 32 px apart, in the order of the rows. Each row has a line above it, the board's name, its countries or "Every country", 1 line about its jobs, and its switch. A press anywhere on the row turns the switch.
+- The line of a board that is on is "37 jobs read, 2 in your list", or "Not read yet" when the last scan did not include it. If the last scan could not read it whole, the reason stands under that line in `bad`.
+- The line of a board that is off is "Off. Its 3 jobs stay in your list.", "Off. Its 1 job stays in your list." or "Off". It shows from the press on.
+- At the foot stands 1 box on `fill` with 2 rows. "Each scan also reads" has "Company board systems: 11 · RSS feeds: 1". "Job boards the app can't read yet" has 1 row for each country, such as "Germany: Indeed, LinkedIn, and StepStone" ([R5.39][R5.39]). If no such board is left, the second row does not show.
+- If the core refuses a change, the switch goes back and "Naukri did not change" stands over the job boards, with the reason. No board draws this (Decision taken by the agent).
+
+**The window with the sign-in, for later.** No part of the app signs in to a job board yet, and no web search is built. [`SetSourcesSignIn`][sources-sign-in] draws the window with both, and its state, its button and its foot come with the sign-in ([section 8.12](#812-sign-in-to-a-job-board)). There the line under the title is "Boards come from your countries. Sign in where a board has its own Apply."
 
 | Board | Countries | Line | State and button |
 |---|---|---|---|
@@ -1099,14 +1111,6 @@ The group "Commute" ends with "Filters can then leave out an office job over 30,
 | StepStone | Germany | "Refused the scan from this computer on Dec 21. Berlin jobs still come from Xing, Arbeitsagentur and career pages." | "Refused this computer", "Details" |
 
 Under the "JOB BOARDS" group come the counts "11 company board systems", "2 web searches" and "1 RSS feed". The foot reads "Sign in opens the board's own page in a window over the app. The app keeps the sign-in in its Chrome and never sees your password."
-
-**The build of the Sources row and its window today** ([R5.40][R5.40]). No part of the app signs in to a job board yet, and no web search is built. So these parts differ from the board (Decisions taken by the agent):
-
-- The row's line reads "17 of 18 are on. Company board systems: 11 · Job boards: 5 · RSS feeds: 1", and its button "Change the 17". The counts stand after a colon, because 13 languages count in different ways. A count of 0 job boards that are on stays, and the line leaves out the feeds when the candidate follows none.
-- Under the title stands "Boards come from your countries. A change counts from the next scan."
-- Each row of "Job boards" has the board's name, its countries, or "Every country", then "80 jobs, read Dec 31, 2:09 PM" or "Not read yet", and the reason if the last scan could not read it. A board that is off and was not in the last scan shows neither. A switch stands at the end of the row, where the board draws its state and "Sign in". The state, the button and the foot come with the sign-in ([section 8.12](#812-sign-in-to-a-job-board)).
-- The boards that the app can't read yet for the candidate's countries ([R5.39][R5.39]) come last, as the board draws StepStone. Each has its name, those countries and "The app can't read it yet", and no switch.
-- The counts under the rows are "Company board systems: 11" and "RSS feeds: 1".
 
 **Applying.**
 
@@ -1529,6 +1533,11 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [discover-countries]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/DiscoverCountries.dc.html
 [discover-line]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/Discover.dc.html
 [discover-unread]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/DiscoverUnread.dc.html
+[sources-countries]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSourcesCountries.dc.html
+[sources-off]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSourcesOff.dc.html
+[sources-off-dark]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSourcesOffDark.dc.html
+[sources-on]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSources.dc.html
+[sources-sign-in]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSourcesSignIn.dc.html
 [plan-rulings]: ../plans/2026-12-23-step-01-skeleton.md#rulings
 [adr-0001]: ../adr/0001-desktop-stack.md
 [chatagent]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
