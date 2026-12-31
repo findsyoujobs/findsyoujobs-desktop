@@ -218,6 +218,8 @@ test("the user follows a company by its name or its link, the app says which one
   const { core, user } = await launch(fakeCore());
   await user.click(press("Companies you follow"));
   const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
+  const { className } = dialog.getByRole("heading", { name: "Companies you follow" });
+  expect(className, "ui.md section 3.2: a dialog's title has no letter spacing").toBe("text-18 font-extrabold");
   const field = dialog.getByRole<HTMLInputElement>("textbox", { name: "A company's name, or a link to its job board" });
   expect(dialog.getByText(/^The app reads job boards on Ashby, BambooHR, .* and Workday\.$/)).toBeTruthy();
   core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse", company: "Halcyon Labs", was_followed: false });
