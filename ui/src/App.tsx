@@ -11,6 +11,10 @@ import type { ChromeStore } from "./onboarding/chrome";
 import { Onboarding } from "./onboarding/Onboarding";
 import type { OnboardingStore } from "./onboarding/store";
 import { sendReady } from "./ready";
+import { ReferralsBanner } from "./referrals/Banner";
+import { Referrals } from "./referrals/Referrals";
+import type { ReferralsStore } from "./referrals/store";
+import { waitingOnYou } from "./referrals/words";
 import { Blocks, MyResume } from "./resume/MyResume";
 import type { ResumeStore } from "./resume/resume";
 import type { MailboxStore } from "./settings/mail";
@@ -39,11 +43,11 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; live: LiveStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore };
+type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; live: LiveStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore; referrals: ReferralsStore };
 
 type Place = Exclude<Screen, "settings"> | Section | "live";
 
-function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
   function track(id: string): void {
     applications.open(id);
     open("applications");
@@ -51,11 +55,13 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
 
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} models={models} usage={usage} wide={wide} set={open} applications={applications} track={track} />;
+      return <Discover shell={shell} store={discover} models={models} usage={usage} referrals={referrals} wide={wide} set={open} applications={applications} track={track} />;
     case "applications":
       return <Applications shell={shell} store={applications} models={models} applicant={applicant} watch={() => open("live")} />;
     case "live":
       return <LiveView shell={shell} store={live} applications={applications} leave={() => open("applications")} />;
+    case "referrals":
+      return <Referrals shell={shell} store={referrals} discover={() => open("discover")} settings={() => open("asks")} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "usage":
@@ -65,21 +71,24 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
     case "wanted":
     case "applicant":
     case "mailbox":
+    case "asks":
     case "about":
-      return <Settings shell={shell} discover={discover} applicant={applicant} models={models} wanted={wanted} mailbox={mailbox} applications={applications} usage={usage} wide={wide} section={place} open={open} />;
+      return <Settings shell={shell} discover={discover} applicant={applicant} models={models} wanted={wanted} mailbox={mailbox} applications={applications} usage={usage} referrals={referrals} wide={wide} section={place} open={open} />;
   }
 }
 
-function Screens({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
+function Screens({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, wide }: Stores & { shell: Ready; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
   const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
+  const { people } = useSyncExternalStore(referrals.subscribe, referrals.read);
   const { usage: spend, holds, paidExtra } = useSyncExternalStore(usage.subscribe, usage.read);
   const summary = spend.phase === "shown" ? spend.summary : undefined;
 
   function go(screen: Screen): void {
     if (screen === "discover") discover.refresh();
     if (screen === "applications") applications.refresh();
+    if (screen === "referrals") referrals.refresh();
     if (screen === "discover" || screen === "applications") models.load();
     setPlace(screen === "settings" ? "general" : screen);
   }
@@ -101,15 +110,19 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
       <Sidebar
         shell={shell}
         wide={wide}
-        open={place === "discover" || place === "applications" || place === "resume" || place === "usage" || place === "live" ? place : "settings"}
+        open={place === "discover" || place === "applications" || place === "referrals" || place === "resume" || place === "usage" || place === "live" ? place : "settings"}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         applications={list.phase === "listed" ? inProgress(list.cards) : 0}
+        replies={people.phase === "listed" ? waitingOnYou(people.list) : 0}
         spent={summary?.last_7_days_usd}
         go={go}
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
-        <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
-        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
+        <div>
+          <ReferralsBanner shell={shell} store={referrals} open={place === "referrals" ? undefined : () => open("referrals")} />
+          <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
+        </div>
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} referrals={referrals} wide={wide} place={place} open={open} />
       </div>
     </div>
   );

@@ -57,7 +57,7 @@ test("the sidebar holds the wordmark, Discover, Applications, My resume, Usage a
   await launch();
   const sidebar = within(await screen.findByRole("navigation", { name: "Screens" }));
   expect(sidebar.getByText("finds you jobs")).toBeTruthy();
-  expect(sidebar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "My resume", "Usage$0.00 in 7 days", "Settings"]);
+  expect(sidebar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "Referrals", "My resume", "Usage$0.00 in 7 days", "Settings"]);
   expect(sidebar.getByRole("button", { name: "Discover", current: "page" }).title).toBe("Discover");
   expect(sidebar.getByRole("button", { name: "Settings" }).title).toBe("Settings");
 });
@@ -186,6 +186,8 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
   const { user } = await launch();
   await openSettings(user);
   screen.getByRole("button", { name: "Settings" }).blur();
+  const navigation = within(screen.getByRole("navigation", { name: "Screens" }));
+  const sections = within(screen.getByRole("navigation", { name: "Settings sections" }));
   const focused = [];
   for (;;) {
     await user.tab();
@@ -197,6 +199,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
   expect(focused).toEqual([
     screen.getByRole("button", { name: "Discover" }),
     screen.getByRole("button", { name: "Applications" }),
+    navigation.getByRole("button", { name: "Referrals" }),
     screen.getByRole("button", { name: "My resume" }),
     screen.getByRole("button", { name: "Usage: $0.00 in 7 days" }),
     screen.getByRole("button", { name: "Settings" }),
@@ -204,6 +207,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
     screen.getByRole("button", { name: "AI models" }),
     screen.getByRole("button", { name: "Job search" }),
     screen.getByRole("button", { name: "Applicant details" }),
+    sections.getByRole("button", { name: "Referrals" }),
     screen.getByRole("button", { name: "Mailbox" }),
     screen.getByRole("button", { name: "About" }),
     screen.getByRole("combobox", { name: "The app's language" }),
@@ -220,8 +224,10 @@ test("a keyboard alone opens About and comes back to General", async () => {
   await user.tab();
   await user.tab();
   await user.tab();
+  await user.tab();
   await user.keyboard("{Enter}");
   await screen.findByRole("heading", { name: "General" });
+  await user.tab();
   await user.tab();
   await user.tab();
   await user.tab();
@@ -231,6 +237,7 @@ test("a keyboard alone opens About and comes back to General", async () => {
   await user.keyboard("{Enter}");
   expect(await screen.findByRole("heading", { name: "About", level: 2 })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "About", current: "page" }));
+  await user.tab({ shift: true });
   await user.tab({ shift: true });
   await user.tab({ shift: true });
   await user.tab({ shift: true });
@@ -275,7 +282,7 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   expect(await violations()).toEqual([]);
 
   await openSettings(user);
-  const [, , , , , general, models, about] = screen.getAllByRole("button");
+  const [, , , , , , general, models, about] = screen.getAllByRole("button");
   expect(await violations()).toEqual([]);
 
   await user.click(models as HTMLElement);

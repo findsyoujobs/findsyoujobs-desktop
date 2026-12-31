@@ -8,6 +8,7 @@ import { startLive } from "./live/store";
 import { startChrome } from "./onboarding/chrome";
 import { startOnboarding } from "./onboarding/store";
 import { startResume } from "./resume/resume";
+import { startReferrals } from "./referrals/store";
 import { quietScrollBars } from "./scrollBars";
 import { startMailbox } from "./settings/mail";
 import { startModels } from "./settings/models";
@@ -48,6 +49,10 @@ createRoot(root).render(
       wanted={wanted}
       mailbox={startMailbox(applications.refresh)}
       usage={usage}
+      referrals={startReferrals(() => {
+        applications.refresh();
+        discover.refresh();
+      })}
     />
   </StrictMode>,
 );

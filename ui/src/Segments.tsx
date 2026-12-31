@@ -1,12 +1,12 @@
 import { Icon, type IconName } from "./icons";
 
 const pillUnder = ["translate-x-0", "translate-x-full rtl:-translate-x-full", "translate-x-[200%] rtl:translate-x-[-200%]", "translate-x-[300%] rtl:translate-x-[-300%]", "translate-x-[400%] rtl:translate-x-[-400%]"] as const;
-const widths = { 3: { grid: "grid-cols-3", pill: "w-[calc((100%-6px)/3)]" }, 5: { grid: "grid-cols-5", pill: "w-[calc((100%-6px)/5)]" } } as const;
+const widths = { 2: { grid: "grid-cols-2", pill: "w-[calc((100%-6px)/2)]" }, 3: { grid: "grid-cols-3", pill: "w-[calc((100%-6px)/3)]" }, 5: { grid: "grid-cols-5", pill: "w-[calc((100%-6px)/5)]" } } as const;
 
 type Segment<T> = { value: T; words: string; icon?: IconName };
-type Props<T> = { name: string; label?: string; labelledBy?: string; value: T; segments: readonly [Segment<T>, Segment<T>, Segment<T>] | readonly [Segment<T>, Segment<T>, Segment<T>, Segment<T>, Segment<T>]; pick: (value: T) => void };
+type Props<T> = { name: string; label?: string; labelledBy?: string; value: T; segments: readonly [Segment<T>, Segment<T>] | readonly [Segment<T>, Segment<T>, Segment<T>] | readonly [Segment<T>, Segment<T>, Segment<T>, Segment<T>, Segment<T>]; pick: (value: T) => void };
 
-/** 3 or 5 choices side by side, of which 1 is on. */
+/** 2, 3 or 5 choices side by side, of which 1 is on. */
 export function Segments<T extends string>({ name, label, labelledBy, value: chosen, segments, pick }: Props<T>) {
   const { grid, pill } = widths[segments.length];
   return (

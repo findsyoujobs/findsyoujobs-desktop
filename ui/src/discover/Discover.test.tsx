@@ -5,6 +5,7 @@ import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { type CallPrice, type ErrorCode, eventChannel, type Event, type Fit, type Hold, type Job, type JobList, type JobRow, type LastScan, type Operation, type OperationState, type ResumeState, type Scoring, type ScoringRun, type UsageSummary } from "../api/types";
+import { choices } from "../tests/fake-referrals";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { violations } from "../tests/axe";
 import { payers, pays } from "../tests/payers";
@@ -1660,6 +1661,38 @@ test("Start application says that it sends nothing, follows the resume until it 
   await user.click(press("Open it"));
   const dialog = within(await screen.findByRole("dialog", { name: "Application" }));
   expect(await dialog.findByRole("region", { name: "Tailored resume" })).toBeTruthy();
+});
+
+test("Apply with referral stands beside Start application once an account is connected, says what it does, and then says when the job applies", async () => {
+  const core = full();
+  core.referrals.hold({});
+  const { user } = await launch(core);
+  const button = press("Apply with referral");
+  expect(button.title).toBe("Asks 2 people for a referral, then sends the application within 2 days");
+  expect(screen.getByText(/^Asks 2 people for a referral, then sends the application within 2 days\. It writes the asks with 1 to 3 calls to the AI model\./)).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  tracks(core);
+  await user.click(button);
+  expect(sent(core, "referrals.start")).toEqual([{ id: "1" }]);
+  expect(sent(core, "jobs.apply")).toEqual([]);
+  expect(await screen.findByText(/^Applies .*2 days after you chose a referral\.$/)).toBeTruthy();
+});
+
+test("a job offers no referral while no account is connected or the user asks nobody, and says why when it did not start", async () => {
+  const core = full();
+  const { user } = await launch(core);
+  expect(screen.queryByRole("button", { name: "Apply with referral" })).toBeNull();
+  core.referrals.hold({ settings: { ...choices, asks_first: false } });
+  await emit(eventChannel, { type: "people.changed" } satisfies Event);
+  await vi.waitFor(() => expect(sent(core, "referrals.list")).toHaveLength(2));
+  expect(screen.queryByRole("button", { name: "Apply with referral" })).toBeNull();
+  core.referrals.hold({ settings: { ...choices, wait_days: 0, people_per_job: 1 } });
+  await emit(eventChannel, { type: "people.changed" } satisfies Event);
+  const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Apply with referral" });
+  expect(button.title).toBe("Asks 1 person for a referral and sends the application at once");
+  core.refusals.set("referrals.start", { code: "no_resume", detail: "no resume" });
+  await user.click(button);
+  expect(await screen.findByText("The application did not start")).toBeTruthy();
 });
 
 test("a job whose application just started does not say that its posting is too short to score", async () => {

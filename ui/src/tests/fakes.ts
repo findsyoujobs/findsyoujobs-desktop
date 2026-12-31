@@ -8,6 +8,7 @@ import { fakeApplying } from "./fake-applying";
 import { fakeLive } from "./fake-live";
 import { fakeMail } from "./fake-mail";
 import { fakeModels } from "./fake-models";
+import { fakeReferrals } from "./fake-referrals";
 import { fakeUsage } from "./fake-usage";
 import { fakeWanted } from "./fake-wanted";
 import { fakeTracker } from "./tracker";
@@ -30,6 +31,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const applying = fakeApplying();
   const live = fakeLive();
   const mail = fakeMail();
+  const referrals = fakeReferrals();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
   const models = fakeModels(() => resume !== null && wanted.prefs().titles_call === null);
   vi.stubGlobal("reportError", (error: unknown) => {
@@ -100,7 +102,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         askForTitles();
         return models.run(name === "llm.providers.connect" ? "llm.providers.list" : "llm.routes.get", {});
       default:
-        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? live.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
+        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? live.run(name, input) ?? mail.run(name, input) ?? referrals.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
   }
 
@@ -112,6 +114,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     holds,
     live,
     mail,
+    referrals,
     models,
     wanted,
     usage,
@@ -221,10 +224,10 @@ export async function openPage(): Promise<void> {
   await import("../main");
 }
 
-/** Presses My resume, the third button of the sidebar. */
+/** Presses My resume, the fourth button of the sidebar. */
 export async function openResume(user: UserEvent): Promise<void> {
   const [sidebar] = await screen.findAllByRole("navigation");
-  await user.click(within(sidebar as HTMLElement).getAllByRole("button")[2] as HTMLElement);
+  await user.click(within(sidebar as HTMLElement).getAllByRole("button")[3] as HTMLElement);
 }
 
 /** Presses Settings, the last button of the sidebar, and waits for General. */

@@ -7,7 +7,7 @@ import { joined } from "../usage/holds";
 import { type Kept, type ModelsState, type Payer, payerOf } from "./models";
 
 /** What 1 call likely costs at most, in dollars, by the dearest model of the app's price list (`coding-agent/specs/ui.md` section 4.2). */
-const likely = { tailor: 0.17, apply: 0.18, mail: 0.02 } as const;
+const likely = { tailor: 0.17, apply: 0.18, mail: 0.02, draft: 0.05 } as const;
 type Work = keyof typeof likely;
 
 type Payment = Billing | "plan_only" | "covered" | "unknown";

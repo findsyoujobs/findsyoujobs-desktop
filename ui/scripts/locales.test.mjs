@@ -30,6 +30,8 @@ const sameInEnglish = {
   "models.name.zai-coding": codes,
   "models.work.chat": codes,
   "onboarding.step.chrome": codes,
+  "referrals.head.person": ["de"],
+  "referrals.meter.messages": ["fr"],
   "settings.general": ["es"],
   "settings.mailbox": ["nl"],
 };
