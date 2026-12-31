@@ -112,15 +112,16 @@ test.each([
   expect(board(/^Indeed/)).toBe(screen.getByRole("switch", { name: `Indeed India ${line}` }));
 });
 
-test("R5.39: at its foot the window names the boards that the app can't read yet, 1 row a country", async () => {
-  const missing = [
-    { country: "IN", boards: ["linkedin"] },
-    { country: "DE", boards: ["indeed", "linkedin", "stepstone"] },
-  ];
+const india = { country: "IN", boards: ["linkedin"] };
+const germany = { country: "DE", boards: ["indeed", "linkedin", "stepstone"] };
+test.each([
+  [1, [india], ["India: LinkedIn"]],
+  [2, [india, germany], ["India: LinkedIn", "Germany: Indeed, LinkedIn, and StepStone"]],
+])("R5.39: at its foot the window names the boards that the app can't read yet, with %i of the countries 1 row each", async (_, missing, rows) => {
   const { user } = await launch(sources([naukri, indeed, xing], { missing }));
   const { dialog } = await openBoards(user, "Change the 13");
   const [, unread] = foot(dialog);
-  expect(unread).toEqual(["Job boards the app can't read yet", "India: LinkedIn", "Germany: Indeed, LinkedIn, and StepStone"]);
+  expect(unread).toEqual(["Job boards the app can't read yet", ...rows]);
   expect(within(dialog.getByRole("list", { name: "Job boards" })).getAllByRole("listitem")).toHaveLength(3);
   expect(dialog.getAllByRole("switch")).toHaveLength(3);
   expect(await violations()).toEqual([]);

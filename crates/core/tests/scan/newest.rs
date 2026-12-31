@@ -175,7 +175,8 @@ async fn r5_40_the_user_turns_an_open_board_off_and_its_jobs_stay_open() -> Outc
     Ok(())
 }
 
-/// Of the 6 jobs of Remotive 2 stay in the list. A job of Acme's own board is none of them.
+/// Remotive lists 6 jobs. 1 is left out, 1 goes to the trash, 1 closes, and 1 has an application for a while. A job
+/// of Acme's own board is none of them.
 #[tokio::test]
 async fn r5_40_a_job_board_counts_only_its_jobs_that_are_in_the_list() -> Outcome {
     let boards = Boards::default();
@@ -186,21 +187,23 @@ async fn r5_40_a_job_board_counts_only_its_jobs_that_are_in_the_list() -> Outcom
         of(3, "Pilot", "Trashed"),
         of(4, "Pilot", "Closed"),
         of(5, "Pilot", "Applied"),
-        of(6, "Cook", "Left out"),
+        of(6, "Pilot", "Left out"),
     ];
     boards.set(REMOTIVE_API, list(&jobs));
     let pilot = greenhouse_job(7, "Pilot", "Pune", "2026-12-20T00:00:00Z");
     boards.list(GREENHOUSE_API, &[pilot]);
     let app = App::with_registry(boards, &[REMOTIVE]).await?;
-    app.call("prefs.save", json!({ "titles": ["Pilot"] }))
-        .await?;
+    let search = json!({ "titles": ["Pilot"], "exclude_companies": ["Left out"] });
+    app.call("prefs.save", search).await?;
     app.follow(&[GREENHOUSE]).await?;
     app.scan().await?;
     let in_list = async || {
         let boards = app.job_boards().await?;
         Ok::<_, Box<dyn Error>>(boards[0]["in_list"].clone())
     };
-    assert_eq!(in_list().await?, 5, "all but the cook");
+    assert_eq!(in_list().await?, 5);
+    let left_out = app.jobs(json!({ "tab": "left_out" })).await?;
+    assert_eq!(left_out[0]["company"], "Left out");
     let jobs = app.jobs(json!({})).await?;
     assert_eq!(jobs.len(), 6);
     let id = |company: &str| {
@@ -221,9 +224,12 @@ async fn r5_40_a_job_board_counts_only_its_jobs_that_are_in_the_list() -> Outcom
     });
     app.call("applications.add_manual", sent).await?;
     assert_eq!(in_list().await?, 2);
+    let remove = |db: &Connection| Ok(db.execute("UPDATE applications SET removed_at = 1", [])?);
+    app.ctx.store.write(remove).await?;
+    assert_eq!(in_list().await?, 3);
     app.turn("remotive", false).await?;
     app.scan().await?;
-    assert_eq!(in_list().await?, 2, "they stay while the board is off");
+    assert_eq!(in_list().await?, 3, "they stay while the board is off");
     Ok(())
 }
 
