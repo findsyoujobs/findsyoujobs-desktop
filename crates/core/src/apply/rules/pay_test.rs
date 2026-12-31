@@ -277,8 +277,8 @@ fn r11_4_a_question_for_several_facts_gets_all_of_them() {
         (&free, with_start, "writes Available immediately"),
         (
             &working,
-            "If selected, how soon can you join us? (in weeks)",
-            "writes 30 days",
+            "What is your expected salary, and your notice period in weeks?",
+            "writes Expected: INR 5,000,000. Notice period: 4 weeks and 2 days",
         ),
     ] {
         assert_eq!(says(me, &text(label), &[]), answer, "{label}");
@@ -289,4 +289,52 @@ fn r11_4_a_question_for_several_facts_gets_all_of_them() {
     assert_eq!(says(&working, &number(of_all), &[]), "asks the candidate");
     let both = number("What is your current and expected CTC?");
     assert_eq!(says(&working, &both, &[]), "asks the candidate");
+}
+
+/// The first 2 labels are SupportYourApp's own on Workable. The third is what an old reader of the lab took
+/// for the label of a radio on Pearl Talent's form, and the app's own reader gives no such label.
+#[test]
+fn r11_4_a_choice_of_yes_or_no_gets_no_question_about_an_amount() {
+    let block = "Details Clear What is your current English proficiency level? What is your expected monthly salary in USD? What is your earliest possible start date? Have you been previously employed or contracted by Pearl Talent? YES NO";
+    for label in [
+        "Would you be comfortable with a compensation up to 1000 USD?",
+        "Would you be comfortable with a monthly gross compensation of up to 1100 to 1300 USD?",
+        block,
+        "The expected salary for this role is up to 40,000 USD a year. Does that work for you?",
+        "The expected salary for this role is up to INR 40 lakhs. Does that work for you?",
+    ] {
+        for control in [Control::Radio, Control::Buttons, Control::Menu] {
+            let asked = field(label, control, true);
+            let answer = says(&known_well(), &asked, &["YES", "NO"]);
+            assert!(!answer.starts_with("asks once"), "{answer} for {label}");
+        }
+    }
+    let ranges = field("What is your expected salary in USD?", Control::Radio, true);
+    let asked = format!("asks once: {EXPECTED_IN_USD}");
+    assert_eq!(says(&known_well(), &ranges, &RANGES), asked);
+}
+
+/// "Expected Salary (Monthly/Annually)" is YouTrip's own field on Workable.
+#[test]
+fn r11_4_an_amount_says_its_period_where_the_field_takes_a_month_or_a_year() {
+    for (label, answer) in [
+        (
+            "Expected Salary (Monthly/Annually)",
+            "writes INR 5,000,000 a year",
+        ),
+        (
+            "Last Drawn Base Salary (Monthly/Annually)",
+            "writes INR 2,500,000 a year",
+        ),
+        (
+            "Expected salary per month or per year",
+            "writes INR 5,000,000 a year",
+        ),
+        ("Expected monthly salary", "writes INR 416,666"),
+        ("Expected annual salary", "writes INR 5,000,000"),
+    ] {
+        assert_eq!(says(&known_well(), &text(label), &[]), answer, "{label}");
+    }
+    let bare = number("Expected Salary (Monthly/Annually)");
+    assert_eq!(says(&known_well(), &bare, &[]), "asks the candidate");
 }

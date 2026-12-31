@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::fill::Asked;
 use super::form::Control;
 use super::rules::Fill;
-use super::words::{Said, Span, Want};
+use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
 use crate::runner::kinds::OpCtx;
@@ -202,6 +202,7 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
             }
         } else {
             proven(&answer.evidence, &field.label, &own)?;
+            in_year(&texts[0], &answer.evidence)?;
         }
         return Ok((!texts.is_empty()).then_some(Fill::Pick(texts)));
     }
@@ -265,9 +266,7 @@ fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
     let counts = |text: &str| -> Vec<u32> {
         let counts = Said::new(text);
         let counts = counts.each().filter_map(|word| word.parse().ok());
-        counts
-            .filter(|count| !(1950..=2100).contains(count))
-            .collect()
+        counts.filter(|count| !YEARS.contains(count)).collect()
     };
     let Some(wanted) = counts(question).into_iter().max() else {
         return Ok(());
@@ -275,6 +274,14 @@ fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
     match counts(evidence).into_iter().any(|count| count >= wanted) {
         true => Ok(()),
         false => Err(format!("`evidence` states no number of {wanted} or more")),
+    }
+}
+
+/// Whether the passage behind an option that is a year states that year.
+fn in_year(picked: &str, evidence: &str) -> Result<(), String> {
+    match is_year(picked) && !Said::new(evidence).has(picked.trim()) {
+        true => Err(format!("`evidence` does not state the year {picked}")),
+        false => Ok(()),
     }
 }
 
@@ -354,5 +361,23 @@ mod tests {
         let more = "Do you have 8+ years of experience in payments?";
         assert!(proven("6 years in payments", more, &own).is_err());
         assert!(proven("", "Do you know Kafka?", &own).is_err());
+    }
+
+    /// Palantir's menu of years on Lever, for a candidate whose resume names a degree and no high school.
+    #[test]
+    fn r11_4_an_option_that_is_a_year_needs_a_passage_with_that_year() {
+        let degree = "B.Tech in Computer Science, Pune Institute, 2013 - 2017";
+        for (picked, evidence, is_shown) in [
+            ("2020", degree, false),
+            ("2017", degree, true),
+            ("2017", "B.Tech in Computer Science", false),
+            ("2027", "Notice: 30 days", false),
+            ("Bachelor's", degree, true),
+            ("Other", degree, true),
+            ("3 to 5 years", "6 years in payments", true),
+        ] {
+            let shown = in_year(picked, evidence).is_ok();
+            assert_eq!(shown, is_shown, "{picked} for {evidence}");
+        }
     }
 }

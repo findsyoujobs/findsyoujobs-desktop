@@ -1,6 +1,8 @@
 //! What a question asks and which option says a thing, by whole words. "Indian" is no part of
 //! "American Indian", and "No" is no part of "Nothing".
 
+use std::ops::RangeInclusive;
+
 use findsyoujobs_sources::words::{fold, words};
 
 use crate::countries::Country;
@@ -87,6 +89,8 @@ const AROUND: [&str; 62] = [
     "with",
     "your",
 ];
+/// The numbers that are read as years.
+pub(super) const YEARS: RangeInclusive<u32> = 1950..=2100;
 const MONTHS: [&str; 12] = [
     "january",
     "february",
@@ -415,6 +419,12 @@ pub(super) struct Span {
     pub is_open: bool,
 }
 
+/// Whether a text is a year and nothing else.
+pub(super) fn is_year(text: &str) -> bool {
+    let year = text.trim().parse::<u32>();
+    year.is_ok_and(|year| YEARS.contains(&year))
+}
+
 pub(super) fn month_named(word: &str) -> Option<u32> {
     let is_it = |month: &str| {
         word.len() >= 3 && (month.starts_with(word) || word == "sept" && month == "september")
@@ -437,10 +447,7 @@ impl Span {
             .iter()
             .enumerate()
             .filter_map(|(at, word)| {
-                let year = word
-                    .parse()
-                    .ok()
-                    .filter(|year| (1950..=2100).contains(year))?;
+                let year = word.parse().ok().filter(|year| YEARS.contains(year))?;
                 let before = at.checked_sub(1).and_then(|at| words.get(at));
                 let month = before.and_then(|word| {
                     let number = word.parse().ok().filter(|month| (1..=12).contains(month));
