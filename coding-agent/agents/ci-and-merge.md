@@ -48,7 +48,9 @@ The last line prints the commit that the app was built from.
 
 1. Name each Linear issue it closes in the body, with `Closes`.
 2. After the squash lands, check that its tree equals the tree of the commit you merged.
-3. Record the squash in `build` with `git merge -s ours`, so that the next pull request holds only new work.
+3. Record the squash in `build` with `git merge -s ours --signoff`, so that the next pull request holds only new work.
+
+Sign a merge with `git merge --signoff`, and never use GitHub's "Update branch" button. The check "Developer Certificate of Origin" reads each merge commit, and the button makes one with no sign-off.
 
 The body has the headings of `.github/pull_request_template.md`:
 
