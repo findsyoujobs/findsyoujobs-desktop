@@ -39,6 +39,7 @@ RUNNER_RESET = "runner-reset.yml"
 EVENTS = ("pull_request", "merge_group", "push")
 SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
+RUST_CACHE = "Swatinem/rust-cache@v2"
 SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
 SLOW_STEPS = {
     MATRIX_JOBS[0]: {"No mutant in the changed Rust survives"},
@@ -94,9 +95,13 @@ def condition(text: str, indent: int) -> str:
 def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[str, ...] = (), scope: str = "true"):
     """The value of a GitHub expression that these workflows use, for 1 event."""
     fields = {
-        "pull_request": {"github.event.pull_request.base.sha": "pr-base", "github.event.pull_request.number": "7"},
-        "merge_group": {"github.event.merge_group.base_sha": "queue-base"},
-        "push": {"github.event.before": "main-before"},
+        "pull_request": {
+            "github.event.pull_request.base.sha": "pr-base",
+            "github.event.pull_request.number": "7",
+            "github.ref": "refs/pull/7/merge",
+        },
+        "merge_group": {"github.event.merge_group.base_sha": "queue-base", "github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
+        "push": {"github.event.before": "main-before", "github.ref": "refs/heads/main"},
     }[event]
     fields |= {"github.event_name": event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
     text = re.sub(r"^\$\{\{ | \}\}$", "", expression)
@@ -154,10 +159,16 @@ class Workflows(unittest.TestCase):
                 names.add(name)
         self.assertEqual(sorted(REQUIRED - names), [])
 
-    def test_no_cache_keeps_a_build_output_or_a_tool(self):
+    def test_only_the_rust_job_keeps_a_build_output_and_no_job_keeps_a_tool(self):
         for workflow, block in jobs(include_runner_reset=True):
             self.assertNotIn("actions/cache", block, workflow)
             self.assertEqual(set(re.findall(r"^\s+cache: (.+)$", block, re.M)) - {"pnpm"}, set(), workflow)
+        self.assertEqual([field(block, "name") for _, block in jobs(include_runner_reset=True) if RUST_CACHE in block], [MATRIX_JOBS[0]])
+        self.assertIn("          cache-bin: false\n", dict(steps(job(MATRIX_JOBS[0])))[RUST_CACHE])
+
+    def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
+        save = re.search(r"^          save-if: (.+)$", dict(steps(job(MATRIX_JOBS[0])))[RUST_CACHE], re.M).group(1)
+        self.assertEqual([evaluate(save, event) for event in EVENTS], [False, False, True])
 
     def test_python_is_installed_on_linux_only_since_the_macos_installer_needs_sudo_that_mac_local_lacks(self):
         steps = [
