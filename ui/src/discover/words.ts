@@ -1,4 +1,4 @@
-import type { JobList, JobRow, LastRead, MissingBoards, Pay, SearchPart, Sources } from "../api/types";
+import type { JobList, JobRow, Language, LastRead, MissingBoards, Pay, SearchPart, Sources } from "../api/types";
 import { countryName } from "../countries";
 import type { Translate } from "../i18n/i18n";
 
@@ -65,7 +65,7 @@ export function boardName(source: string): string {
 }
 
 /** Each country beside the job boards that the app can't read there yet, such as "Indeed, LinkedIn, and StepStone". */
-export function unreadBoards(language: string, missing: readonly MissingBoards[]): { country: string; boards: string }[] {
+export function unreadBoards(language: Language, missing: readonly MissingBoards[]): { country: string; boards: string }[] {
   const names = new Intl.ListFormat(language);
   return missing.map(({ country, boards }) => ({ country: countryName(language, country), boards: names.format(boards.map(boardName)) }));
 }

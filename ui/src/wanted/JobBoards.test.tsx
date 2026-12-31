@@ -43,7 +43,7 @@ async function openBoards(user: Awaited<ReturnType<typeof launch>>["user"], butt
 }
 
 /** Each row at the foot of the window: its name, then its lines. */
-function foot(dialog: ReturnType<typeof within>): (string | null)[][] {
+function foot(dialog: Pick<typeof screen, "getAllByRole">): (string | null)[][] {
   const terms = dialog.getAllByRole("term");
   return dialog.getAllByRole("definition").map((definition, at) => {
     const rows = within(definition).queryAllByRole("listitem");
