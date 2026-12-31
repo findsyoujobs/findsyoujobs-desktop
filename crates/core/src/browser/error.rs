@@ -12,6 +12,8 @@ pub enum BrowserError {
     ProfileInUse,
     /// Chrome ended before its first answer, or did not start.
     LaunchFailed { reason: String },
+    /// Chrome runs and gave no answer since its start, `waited_ms` before.
+    NoAnswer { waited_ms: i64 },
     /// Chrome can't show sites the identity that the app asked for.
     IdentityNotApplied { reason: String },
     /// The work did not end in time.
@@ -30,7 +32,7 @@ impl BrowserError {
             Self::ProfileInUse => "profile_in_use",
             Self::LaunchFailed { .. } => "launch_failed",
             Self::IdentityNotApplied { .. } => "identity_not_applied",
-            Self::Deadline => "deadline",
+            Self::Deadline | Self::NoAnswer { .. } => "deadline",
             Self::PageClosed => "page_closed",
             Self::Page(error) => error.code(),
         }
@@ -44,6 +46,12 @@ impl fmt::Display for BrowserError {
             Self::LaunchFailed { reason } | Self::IdentityNotApplied { reason } => {
                 write!(formatter, "{}: {reason}", self.code())
             }
+            Self::NoAnswer { waited_ms } => write!(
+                formatter,
+                "{}: Chrome gave no answer in the {} s since its start",
+                self.code(),
+                waited_ms / 1000
+            ),
             Self::ProfileInUse | Self::Deadline | Self::PageClosed => {
                 formatter.write_str(self.code())
             }

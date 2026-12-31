@@ -1096,6 +1096,7 @@
     "unopened": "El estado del formulario no se abrió",
     "step": {
       "queued": "Empieza pronto.",
+      "chrome": "Google Chrome se está iniciando. El primer inicio puede tardar un minuto.",
       "resume": "La app prepara tu currículum.",
       "opening": "La app abre el formulario.",
       "filling": "La app rellena el formulario.",
