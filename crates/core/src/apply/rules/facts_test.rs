@@ -1,6 +1,7 @@
-use super::super::form::{Control, Field};
-use super::Me;
+use super::super::form::{Control, Field, FieldKey};
+use super::super::words::Said;
 use super::tests::{field, me, says, told};
+use super::{Me, Part};
 use crate::applicant::{Facts, Notice, RightToWork};
 use crate::prefs::PayFloor;
 
@@ -94,10 +95,6 @@ fn r11_4_an_amount_goes_in_with_the_unit_that_the_field_asks() {
         ..text(label)
     };
     for (asked, answer) in [
-        (
-            number("If selected, how soon can you join us? (in weeks)"),
-            "writes 5",
-        ),
         (number("Notice period (in months)"), "writes 1"),
         (number("Notice Period (In days)"), "writes 30"),
         (
@@ -149,6 +146,267 @@ fn r11_4_an_amount_goes_in_with_the_unit_that_the_field_asks() {
     }
 }
 
+/// "Notice Period (in weeks)" is YouTrip's own field on Workable.
+#[test]
+fn r11_4_a_notice_goes_in_whole_in_the_unit_that_the_field_asks() {
+    let weeks = "Notice Period (in weeks)";
+    let join = "If selected, how soon can you join us? (in weeks)";
+    let months = "Notice period (in months)";
+    let with_last_day = "Notice period in weeks (if serving please mention last working day)";
+    for (days, label, words, number) in [
+        (30, weeks, "writes 4 weeks and 2 days", "asks the candidate"),
+        (30, join, "writes 4 weeks and 2 days", "asks the candidate"),
+        (
+            30,
+            with_last_day,
+            "writes 4 weeks and 2 days",
+            "asks the candidate",
+        ),
+        (28, weeks, "writes 4 weeks", "writes 4"),
+        (8, weeks, "writes 1 week and 1 day", "asks the candidate"),
+        (7, join, "writes 1 week", "writes 1"),
+        (3, weeks, "writes 3 days", "asks the candidate"),
+        (0, weeks, "writes Available immediately", "writes 0"),
+        (30, months, "writes 1 month", "writes 1"),
+        (
+            45,
+            months,
+            "writes 1 month and 15 days",
+            "asks the candidate",
+        ),
+        (90, months, "writes 3 months", "writes 3"),
+        (30, "Notice Period (In days)", "writes 30", "writes 30"),
+        (30, "Notice period", "writes 30 days", "writes 30"),
+    ] {
+        let mut me = known_well();
+        me.facts.notice = Some(Notice::Working { days: Some(days) });
+        let of = |kind: &str, required| Field {
+            kind: kind.to_owned(),
+            ..field(label, Control::Text, required)
+        };
+        let said = [("text", true), ("number", true)];
+        let said = said.map(|(kind, required)| says(&me, &of(kind, required), &[]));
+        assert_eq!(said, [words, number], "{days} days, {label}");
+        let left = match number {
+            "asks the candidate" => "leaves it",
+            fits => fits,
+        };
+        let optional = says(&me, &of("number", false), &[]);
+        assert_eq!(optional, left, "{days} days, an optional {label}");
+    }
+    let of = |label: &str, kind: &str, format: &str| Field {
+        kind: kind.to_owned(),
+        format: format.to_owned(),
+        ..field(label, Control::Text, true)
+    };
+    for (asked, answer) in [
+        (
+            of("Notice period", "text", "in weeks"),
+            "writes 4 weeks and 2 days",
+        ),
+        (
+            of("Notice period", "number", "in weeks"),
+            "asks the candidate",
+        ),
+        (of("Notice period", "number", "in days"), "writes 30"),
+        (
+            of("Notice period", "text", "e.g. 60 days"),
+            "writes 30 days",
+        ),
+        (
+            of(
+                "What is your official notice period and earliest DOJ?",
+                "text",
+                "",
+            ),
+            "writes 30 days. Earliest start date: 24 January 2027",
+        ),
+        (
+            of(
+                "Expected salary per month, and your notice period?",
+                "text",
+                "",
+            ),
+            "writes Expected: INR 416,666. Notice period: 30 days",
+        ),
+    ] {
+        assert_eq!(says(&known_well(), &asked, &[]), answer, "{asked:?}");
+    }
+    let mut serving = known_well();
+    serving.facts.notice = Some(Notice::Serving {
+        last_day: Some("2027-01-15".to_owned()),
+    });
+    let in_days =
+        "What is your notice period in days? If serving, please mention your last working day.";
+    let asked = of(in_days, "text", "");
+    let answer = "writes 21 days. Last working day: 15 January 2027";
+    assert_eq!(says(&serving, &asked, &[]), answer);
+    let asked = field(with_last_day, Control::Text, true);
+    let answer = "writes 3 weeks. Last working day: 15 January 2027";
+    assert_eq!(says(&serving, &asked, &[]), answer);
+}
+
+/// "Year of High School Graduation" and "High School Name" are Palantir's own fields on Lever.
+#[test]
+fn r11_4_a_fact_of_a_high_school_comes_from_no_other_school() {
+    let palantir = "HIGH SCHOOL NAME & GRADUATION YEAR";
+    let years = ["2020", "2021", "2022", "2023", "2024", "Other"];
+    let earlier = ["2011", "2012", "2013", "2014", "2015", "2016", "2017"];
+    let of = |section: &str, label: &str, control| Field {
+        section: section.to_owned(),
+        ..field(label, control, true)
+    };
+    let year = "Year of High School Graduation";
+    let graduate = known_well();
+    let mut both = known_well();
+    let school = "Higher Secondary (12th), Delhi Public School, 2011 - 2013";
+    both.about.degrees.push(school.to_owned());
+    for (asked, options, answer, with_school) in [
+        (
+            of(palantir, year, Control::Menu),
+            &years[..],
+            "asks the candidate",
+            "asks the candidate",
+        ),
+        (
+            of(palantir, year, Control::Menu),
+            &earlier,
+            "asks the candidate",
+            "picks 2013",
+        ),
+        (
+            of("Education", year, Control::Menu),
+            &earlier,
+            "asks the candidate",
+            "picks 2013",
+        ),
+        (
+            of("", year, Control::Text),
+            &[],
+            "asks the candidate",
+            "writes 2013",
+        ),
+        (
+            Field {
+                kind: "number".to_owned(),
+                ..of("", year, Control::Text)
+            },
+            &[],
+            "asks the candidate",
+            "writes 2013",
+        ),
+        (
+            of(palantir, "High School Name", Control::LongText),
+            &[],
+            "asks the candidate",
+            "asks a model",
+        ),
+        (
+            of("High School", "Graduation year", Control::Menu),
+            &earlier,
+            "asks the candidate",
+            "picks 2013",
+        ),
+        (
+            of("High School", "School name", Control::Text),
+            &[],
+            "asks the candidate",
+            "asks a model",
+        ),
+        (
+            of("Education", "12th passing year", Control::Text),
+            &[],
+            "asks the candidate",
+            "asks a model",
+        ),
+        (
+            of("Education", "10th percentage", Control::Text),
+            &[],
+            "asks the candidate",
+            "asks the candidate",
+        ),
+    ] {
+        assert_eq!(says(&graduate, &asked, options), answer, "{asked:?}");
+        assert_eq!(says(&both, &asked, options), with_school, "{asked:?}");
+    }
+    let optional = Field {
+        required: false,
+        ..of(palantir, "High School Name", Control::LongText)
+    };
+    assert_eq!(says(&graduate, &optional, &[]), "leaves it");
+    let levels = [
+        "High school diploma or equivalent",
+        "Associate degree",
+        "Bachelor's degree",
+        "Graduate degree",
+    ];
+    let highest = of(
+        "",
+        "What is the highest level of education you received?",
+        Control::Radio,
+    );
+    assert_eq!(says(&graduate, &highest, &levels), "asks a model");
+    let holds = of(
+        "",
+        "Do you have a high school diploma or equivalent?",
+        Control::Radio,
+    );
+    assert_eq!(says(&graduate, &holds, &["Yes", "No"]), "asks a model");
+}
+
+/// The candidate is asked for the year of the high school, and not for the year of any graduation.
+#[test]
+fn r11_4_a_question_under_a_heading_for_a_high_school_names_it_to_the_candidate() {
+    let me = known_well();
+    let key = |section: &str, label: &str| FieldKey {
+        section: section.to_owned(),
+        within: String::new(),
+        label: label.to_owned(),
+        nth: 0,
+    };
+    for (section, label, asked) in [
+        (
+            "High School",
+            "Graduation year",
+            "High School: Graduation year",
+        ),
+        (
+            "Education",
+            "Year of High School Graduation",
+            "Year of High School Graduation",
+        ),
+        (
+            "Education",
+            "Graduation year",
+            "Graduation year (B.Tech, Pune Institute, 2013 - 2017)",
+        ),
+    ] {
+        let field = field(label, Control::Text, true);
+        assert_eq!(me.asked(&key(section, label), &field), asked);
+    }
+    let adds_to = |button: &str| Part::named(&Said::new(button));
+    assert_eq!(adds_to("Education Add"), Some(Part::Degrees));
+    assert_eq!(adds_to("High School Add"), None);
+}
+
+/// The build manager's decision, 2026-12-31: a notice alone picks no year.
+#[test]
+fn r11_4_a_menu_of_years_for_the_start_date_goes_to_the_candidate() {
+    let years = ["2026", "2027"];
+    let whole = field("Start date year", Control::Menu, true);
+    let part = Field {
+        within: "Start date".to_owned(),
+        ..field("Year", Control::Menu, true)
+    };
+    for asked in [whole, part] {
+        let answer = says(&known_well(), &asked, &years);
+        assert_eq!(answer, "asks the candidate", "{asked:?}");
+    }
+    let soon = field("How soon can you start?", Control::Menu, true);
+    let in_days = ["15 days", "30 days", "60 days"];
+    assert_eq!(says(&known_well(), &soon, &in_days), "picks 30 days");
+}
+
 #[test]
 fn r11_4_a_field_under_a_heading_gets_only_what_that_heading_is_about() {
     let me = known_well();
@@ -156,10 +414,6 @@ fn r11_4_a_field_under_a_heading_gets_only_what_that_heading_is_about() {
         section: section.to_owned(),
         ..field(label, control, true)
     };
-    let years = ["2016", "2017", "2018"];
-    let school = "HIGH SCHOOL NAME & GRADUATION YEAR";
-    let asked = of(school, "Year of High School Graduation", Control::Select);
-    assert_eq!(says(&me, &asked, &years), "asks a model");
     for (label, answer) in [
         ("Start date year", "writes 2013"),
         ("End date year", "writes 2017"),
