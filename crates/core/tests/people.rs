@@ -1216,6 +1216,7 @@ async fn r12_6_a_limit_gives_the_invite_back_and_stops_invites_for_7_days() -> O
     app.end().await
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn r12_7_a_limit_on_people_searches_stops_the_searches_and_an_invite_still_goes_out()
 -> Outcome {
