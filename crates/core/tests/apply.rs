@@ -142,11 +142,11 @@ impl App {
     }
 
     /// An application for the job at `posting` in `place`, with its resume written.
-    async fn application(&self, posting: String, place: &str) -> Outcome<Value> {
+    async fn application(&self, posting: String, title: &str, place: &str) -> Outcome<Value> {
         let job = ScannedJob {
             canonical_url: Some(posting),
             fingerprint: None,
-            title: "Group Product Manager".to_owned(),
+            title: title.to_owned(),
             company: "InMobi".to_owned(),
             location_text: place.to_owned(),
             workplace: "remote",
@@ -705,6 +705,39 @@ async fn r11_32_a_menu_that_shows_another_answer_than_the_plan_stops_the_press()
     chrome_is_gone(app.folder.path()).await
 }
 
+/// BambooHR draws the title of the job over the fields. Liberty's was "Videographer".
+#[tokio::test]
+async fn r11_4_the_title_of_the_job_over_a_form_does_not_make_the_contact_somebody_elses() -> Outcome
+{
+    let form = include_str!("../../../fixtures/apply/bamboohr-under-the-title.html");
+    let app = App::ready().await?;
+    let mut own = facts();
+    own["street"] = json!("7 Palm Road");
+    own["postal_code"] = json!("411001");
+    app.call("applicant.save", own).await?;
+    for title in ["Recruiter", "Referral Coordinator", "Education Coordinator"] {
+        let form = form.replace("Videographer", title).leak();
+        let (_employer, id) = application_as(title, &app, form, "Pune, India").await?;
+        let form = app.applied(&id).await?;
+        let answers = form["answers"].as_array().into_iter().flatten();
+        let answers: Vec<_> = answers
+            .filter(|one| one["answer"] != "")
+            .map(|one| [&one["label"], &one["answer"]])
+            .collect();
+        let expected = [
+            ["First Name", "Asha"],
+            ["Last Name", "Verma"],
+            ["Email", "asha@example.com"],
+            ["Phone", "+91 98765 43210"],
+            ["Address", "7 Palm Road"],
+            ["City", "Pune"],
+            ["ZIP", "411001"],
+        ];
+        assert_eq!(answers, expected, "{title}: {:#}", form["runs"][0]);
+    }
+    app.closed().await
+}
+
 #[tokio::test]
 async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() -> Outcome {
     let takes_long_to_type = "Kafka, ".repeat(30);
@@ -999,7 +1032,7 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
     let employer = FakeLlm::start().await?;
     employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
     let posting = format!("{}{POSTING}", employer.url());
-    let id = app.application(posting, place).await?;
+    let id = app.application(posting, title, place).await?;
     Ok((employer, id))
 }
 
@@ -1023,6 +1056,15 @@ async fn open_questions(app: &App) -> Outcome<Vec<Value>> {
 async fn asked_for_a_city(home: [&str; 3], place: &str) -> Outcome<(Value, Value, Vec<Value>)> {
     city_on(App::ready().await?, home, place).await
 }
+    application_as("Group Product Manager", app, form, place).await
+}
+
+async fn application_as(
+    title: &str,
+    app: &App,
+    form: &'static str,
+    place: &str,
+) -> Outcome<(FakeLlm, Value)> {
 
 async fn city_on(app: App, home: [&str; 3], place: &str) -> Outcome<(Value, Value, Vec<Value>)> {
     let form = include_str!("../../../fixtures/apply/greenhouse-asks-a-city.html");

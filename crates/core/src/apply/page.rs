@@ -303,7 +303,7 @@ pub async fn navigate(ctx: Ctx, input: Navigate) -> Result<PageNow, CoreError> {
                 ..ctx.clone()
             };
             Open {
-                sheet: Sheet::new(own, tab),
+                sheet: Sheet::new(own, tab, ""),
                 look: String::new(),
                 parts: Vec::new(),
             }

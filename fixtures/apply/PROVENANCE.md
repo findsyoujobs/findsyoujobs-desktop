@@ -214,3 +214,9 @@ The values in `value`, such as "12-31-2026", are the ones that the page itself h
 A further file, `jobvite-2-addresses.html`, is from [MedSpeed's posting onJyAfwY](https://jobs.jobvite.com/medspeed/job/onJyAfwY/apply) on Jobvite, "Box Truck Driver", recorded on 2026-08-11 at 17:31:36 IST by the old app's survey of forms. The form asks for the candidate's address, and later under the same heading for an "Address" once more. SHA-256: `09bf7d6e95edfdf38ea9dda845ff299af3acb75689afe11555f84e0cfa0a1ef1`.
 
 The recording holds the first 21 questions of the form, up to "Expiration Date", and its button to send. It leaves out the questions after them, the part for the resume, the scripts, the comments, the frames, the images, and the attributes that Angular, Jobvite's own scripts and the survey put on an element.
+
+## The title of the job over Liberty's form
+
+A further file, `bamboohr-under-the-title.html`, is from [Liberty's posting 5](https://liberty.bamboohr.com/careers/5) on BambooHR, "Videographer", recorded on 2026-08-11 at 18:13:21 IST by the old app's survey of forms. BambooHR draws the title of the job over the fields, and the app's reader took it as their heading. SHA-256: `6fc11e88cd4c03c91613885a9ddd474e8f623ba57ddc832b89f9052de87feed3`.
+
+The recording holds the title, the field that catches robots, and the 7 fields for the name, the email, the phone and the address. It leaves out the menus for the state and the country, the rest of the form, everything outside it, the scripts, and the attributes that the survey put on a field. The test writes other titles in place of "Videographer", because no recorded form is for a recruiter.

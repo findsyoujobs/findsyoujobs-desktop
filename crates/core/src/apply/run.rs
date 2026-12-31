@@ -263,7 +263,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         asked_on_earlier_pages: Vec::new(),
     };
     let tab = ctx.browser.open(Jar::Profile).await?;
-    let sheet = Sheet::new(ctx.clone(), tab);
+    let sheet = Sheet::new(ctx.clone(), tab, &found.job.title);
     match sheet.load(&found.link).await {
         Err(BrowserError::Page(PageError::HttpStatus {
             status: 404 | 410,

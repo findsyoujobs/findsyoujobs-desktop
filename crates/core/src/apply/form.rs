@@ -353,6 +353,8 @@ pub(super) enum Picked {
 pub(super) struct Sheet {
     pub tab: Tab,
     ctx: Ctx,
+    /// The title of the job. A form can draw it over its fields, and there it says nothing about them.
+    title: Said,
 }
 
 fn call(what: &str) -> String {
@@ -370,8 +372,9 @@ pub(crate) fn mouse() -> MousePath {
 }
 
 impl Sheet {
-    pub fn new(ctx: Ctx, tab: Tab) -> Self {
-        Self { tab, ctx }
+    pub fn new(ctx: Ctx, tab: Tab, title: &str) -> Self {
+        let title = Said::new(title);
+        Self { tab, ctx, title }
     }
 
     pub async fn load(&self, url: &str) -> Result<(), BrowserError> {
@@ -383,7 +386,8 @@ impl Sheet {
     pub async fn opened(&self) -> Result<Self, BrowserError> {
         let page = self.act(async |page: Page| page.opened().await).await?;
         let tab = self.tab.beside(page);
-        Ok(Self::new(self.ctx.clone(), tab))
+        let (ctx, title) = (self.ctx.clone(), self.title.clone());
+        Ok(Self { tab, ctx, title })
     }
 
     /// Presses the button of a cookie banner that gives away least, and waits until that button is gone.
@@ -462,6 +466,9 @@ impl Sheet {
         for (first, set, choices) in sets {
             let mut choices = choices.into_iter();
             for mut field in questions(set) {
+                if Said::new(&field.section) == self.title {
+                    field.section.clear();
+                }
                 let before = spots.iter().map(|spot| (&spot.key, &spot.field));
                 let key = keyed(&mut field, before);
                 let choices: Vec<Node> = choices.by_ref().take(field.choices.len()).collect();
@@ -860,7 +867,7 @@ mod banner_tests {
             secrets: Secrets::in_memory()?,
             ..Ctx::new(folder.path().to_owned(), store, Arc::new(Clock::start(0)))?
         };
-        let sheet = Sheet::new(ctx.clone(), ctx.browser.open(Jar::Profile).await?);
+        let sheet = Sheet::new(ctx.clone(), ctx.browser.open(Jar::Profile).await?, "");
         sheet.load(employer.url()).await?;
         Ok((folder, sheet))
     }
