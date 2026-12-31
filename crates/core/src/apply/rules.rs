@@ -525,6 +525,14 @@ impl Me {
                 None => missing(field),
             });
         }
+        let full = own(format!("{} {}", facts.first_name, facts.last_name).trim());
+        if field.required && !is_choice && asks_to_sign(label) {
+            let day = dated_text(field, self.today).filter(|_| label.has("date"));
+            return fact(full.map(|name| match day {
+                Some(day) => format!("{name}, {day}"),
+                None => name,
+            }));
+        }
         if label.has_any(&PAY) {
             return self.pay(field, label, options);
         }
@@ -715,10 +723,6 @@ impl Me {
         if label.count() > 7 {
             return None;
         }
-        let full = own(&format!("{} {}", facts.first_name, facts.last_name));
-        let full = full
-            .map(|name| name.trim().to_owned())
-            .filter(|name| !name.is_empty());
         if label.is_any(&[
             "first name",
             "given name",
@@ -1214,6 +1218,18 @@ fn asks_of_job(label: &Said) -> bool {
     ]);
     let is_theirs = label.has_any(&["you", "your", "i", "my", "applicant", "candidate"]);
     is_question && needs && is_job && !is_theirs
+}
+
+/// Whether a field asks the candidate to type their own name, as a signature line does.
+fn asks_to_sign(label: &Said) -> bool {
+    label.has_any(&["enter", "type", "typing", "sign", "signing"])
+        && label.has_any(&[
+            "your name",
+            "your full name",
+            "your legal name",
+            "your full legal name",
+        ])
+        && !label.has_any(&["pronounce", "preferred"])
 }
 
 /// The options that name 1 kind of work in at most `most` words, when 2 or more do.
@@ -1823,6 +1839,37 @@ mod tests {
             let field = field(label, Control::Radio, true);
             assert_eq!(says(&me, &field, &YES_NO), answer, "{label}");
         }
+    }
+
+    #[test]
+    fn a_signature_line_gets_the_name_and_the_date_it_asks_for() {
+        const CASSIA: &str = "I verify the information provided on this application is true and correct to the best of my knowledge. (enter your full name and today's date to confirm this)";
+        const NDA: &str =
+            "Please Review the NDA and indicate your agreement by typing your full name below";
+        const CLAIM: &str =
+            "I have never been convicted of a felony. Type your full name to confirm this.";
+        let nobody = me(None, "US");
+        let ada = Me {
+            facts: Facts {
+                first_name: "Ada".to_owned(),
+                last_name: "Lovelace".to_owned(),
+                ..Facts::default()
+            },
+            ..me(None, "US")
+        };
+        for (me, label, answer) in [
+            (&ada, CASSIA, "writes Ada Lovelace, 25 December 2026"),
+            (&ada, NDA, "writes Ada Lovelace"),
+            (&ada, "Please enter your full name.", "writes Ada Lovelace"),
+            (&nobody, CASSIA, "asks the candidate"),
+            (&ada, CLAIM, "asks the candidate"),
+            (&ada, "How do you pronounce your name?", "asks a model"),
+        ] {
+            let field = field(label, Control::Text, true);
+            assert_eq!(says(me, &field, &[]), answer, "{label}");
+        }
+        let by_choice = field(NDA, Control::Text, false);
+        assert_eq!(says(&ada, &by_choice, &[]), "asks a model");
     }
 
     #[test]
