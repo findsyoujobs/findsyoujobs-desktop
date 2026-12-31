@@ -195,7 +195,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "applicant.answer",
-        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it",
+        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it, and each form that waited for it alone goes out. `sends` names their employers",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -203,7 +203,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<applicant::AnswerQuestion>,
         #[cfg(feature = "schema")]
-        output_schema: output_schema::<applicant::Applicant>,
+        output_schema: output_schema::<applicant::Answered>,
         call: |ctx, input| json_call(ctx, input, applicant::answer),
     },
     ActionSpec {
@@ -387,6 +387,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<apply::ApplicationForm>,
         call: |ctx, input| json_call(ctx, input, apply::start),
+    },
+    ActionSpec {
+        name: "apply.take_over",
+        description: "Leaves the form of 1 application to the user, who finishes it by hand. No answer sends it any more, until apply.start does",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::take_over),
     },
     ActionSpec {
         name: "browser.choose",

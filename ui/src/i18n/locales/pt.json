@@ -6,7 +6,8 @@
     "resume": "Meu currículo",
     "settings": "Configurações",
     "usage": "Uso",
-    "spent": "{{spend}} em 7 dias"
+    "spent": "{{spend}} em 7 dias",
+    "working": "Em andamento"
   },
   "onboarding": {
     "title": "Prepare sua busca de emprego.",
@@ -425,6 +426,26 @@
       "remove": "A candidatura não foi removida",
       "archive": "A candidatura não foi arquivada",
       "restore": "A candidatura não voltou"
+    },
+    "needs": {
+      "count": "Precisam de você: {{number}}",
+      "is": {
+        "questions": "Pergunta algo a você",
+        "answered": "Tudo respondido, ainda não enviada",
+        "captcha": "Parou em um CAPTCHA",
+        "email_code": "Pede um código do e-mail",
+        "account": "Pede uma conta",
+        "file": "Pede outro arquivo",
+        "closed": "A vaga fechou",
+        "unconfirmed": "Foi enviada?",
+        "not_sent": "Não enviada",
+        "stopped": "Parada",
+        "filling": "Candidatando…"
+      },
+      "answer": "Perguntas a responder: {{number}}",
+      "send": "Enviar agora",
+      "finish": "Termine você",
+      "tell": "Avisar o app"
     }
   },
   "resume": {
@@ -816,8 +837,8 @@
     "unknown_document": "O app não tem mais este currículo.",
     "document_superseded": "Uma versão mais nova tomou o lugar desta.",
     "browser_missing": "O Google Chrome não está neste computador. O app precisa dele.",
-    "browser_failed": "O Google Chrome parou com um erro.",
-    "browser_timed_out": "O Google Chrome demorou demais para criar o PDF.",
+    "browser_failed": "O Google Chrome parou, ou não conseguiu abrir ou imprimir a página.",
+    "browser_timed_out": "O Google Chrome demorou demais para abrir ou imprimir a página.",
     "page_closed": "O app terminou com esta página e a fechou.",
     "file_not_written": "O app não conseguiu gravar o arquivo na sua pasta Downloads.",
     "paused": "O provedor de IA continuou falhando, então o app pausou as chamadas.",
@@ -834,6 +855,7 @@
     "submit_refused": "A página não aceitou a candidatura.",
     "submit_unconfirmed": "O app apertou enviar e não sabe se a candidatura foi enviada.",
     "already_sent": "Esta candidatura já foi enviada, ou pode ter sido.",
+    "form_on_its_way": "O app está neste formulário agora. Pare-o primeiro e depois termine você mesmo.",
     "application_rejected": "Esta candidatura está em Recusada, então o app não a envia. Mova-a primeiro para Na fila.",
     "no_link": "O app não tem um link para este anúncio.",
     "resume_not_written": "Esta candidatura ainda não tem currículo. Escreva-o primeiro.",
@@ -1061,7 +1083,8 @@
     "unopened": "Os seus dados não abriram",
     "unsaved": "Os seus dados não foram salvos",
     "refused": "Não foi salvo.",
-    "unanswered": "A sua resposta não foi salva"
+    "unanswered": "A sua resposta não foi salva",
+    "sends": "Salvar uma resposta também envia sua candidatura para {{companies}}."
   },
   "sending": {
     "title": "O formulário da empresa",
@@ -1122,7 +1145,10 @@
       "waits": "O currículo ainda não está pronto. O app espera por ele primeiro.",
       "send": "Enviar para {{company}}"
     },
-    "calls": "O app pode chamar o seu modelo de IA para algumas respostas."
+    "calls": "O app pode chamar o seu modelo de IA para algumas respostas.",
+    "sent_myself": "Eu mesmo enviei",
+    "goes_on": "Depois da última, o app preenche e envia o formulário sozinho.",
+    "yours": "Você termina este formulário, então nenhuma resposta o envia."
   },
   "code": {
     "waiting": "À espera de um código",

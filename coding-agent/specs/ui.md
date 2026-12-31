@@ -240,6 +240,8 @@ A plan that is used up raises 1 of 2 banners, by the setting "Paid extra usage" 
 
 The app shows no toast and has no command palette. A finished run shows in Done, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
+**Built today, the run inbox.** "Applications" has the line "Needs you: 5" under it while an application waits for the candidate ([section 4.5][s-apps]). The group "Working" lists each application that waits, then each that the app fills or writes a resume for. A row shows the company, the state and the action, and opens the application. At 1024 px the button is named "Working: 6. Needs you: 5" and opens Applications. The group "Done", the scans and the other kinds of run are not in it yet.
+
 From v0.1.1 the workspace's name joins the bottom row above Usage and opens Workspaces, which the `V11Workspaces` board draws ([design section 13.3][s13.3]). It is the only change v0.1.1 makes to the sidebar.
 
 ### 4.2 Onboarding
@@ -638,6 +640,26 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 - The left column is the resume, drawn as the PDF draws it. The right column lists what changed from My resume under "Not in My resume", "Moved up", "Shortened or in a new order" and "Left out", then the model's reasons, the model and the cost. The user's own resume is not beside it, because a list of the changes is shorter to check.
 - "Edit" opens the text in markdown with "Save" and "Cancel". The words stay when a save fails or the dialog closes.
 - A resume that was held back is not shown. The dialog lists what the check found, and "Try again" sends the same request.
+
+**Built today, what an application needs.** The core reads the newest try to send a form and answers with 1 state, which nothing stores ([step 11 section 5.5][s11-5.5]). The board, the sidebar and the history show the same words for it. A card that waits for the candidate stands first in its column, and the header counts them, such as "6 in progress · Needs you: 5".
+
+| The badge | What moves it on | When |
+|---|---|---|
+| "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows, or it refused an answer. The last answer sends the form ([section 8.5][s-flow-question]) |
+| "All answered, not sent yet" | "Send it now". It asks no second question, but it opens "Review and send" when the resume is old | Every question has an answer, and the app did not go on by itself: the resume was not ready or is old, or the candidate finishes the form themselves |
+| "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
+| "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
+| "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
+| What the form waits for, such as "The AI provider got too many requests at once." | No action. The header counts it only when the wait needs the candidate, such as after a refused key | A model call of the form waits |
+| "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
+| "No resume" | "Write it" | The writing of the resume failed |
+| "Stopped", in grey, not counted | "Try again" | The candidate stopped it |
+
+These parts differ from the boards (Decisions taken by the agent):
+
+- The badge does not say "Casey asked", and the footer does not say "Open live view", because neither is built. The footer names the action.
+- "Resume ready" shows only while the form needs nothing, because a card that is stopped must not look ready.
+- The top of the history holds the state and its action. "Questions to answer" and "Tell the app" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words.
 
 ### 4.6 The live view and the Queue
 
@@ -1404,6 +1426,16 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 
 ### 8.5 A question for the candidate
 
+**Built today.** The application asks its questions itself, because no chat of Casey's exists yet. The questions keep the order of the form through every answer, and a line says how many are left. The last answer queues the form in the same write that keeps the answer, so the app fills in and sends the form with no further press. 1 answer moves every application that waited for that answer alone, and the question names those employers above the press: "Saving an answer also sends your application to Kelpie Pay." Settings, Applicant details says the same. After the save, it names the employers whose form that save sends, as the core read them in the same write: "Saving an answer also sends your application to Kelpie Pay. It starts soon." If the last answer comes while a run ends, the write that ends the run queues the form again. The run starts from the top of the form and not on the same page, because no page stays open while it waits.
+
+A question is its words, its kind of answer, its list of answers and its place among the same words in 1 form. The kinds are text, number, date, month, week, time, date with time, 1 choice and several choices. If 1 of these differs, it is another question with an answer of its own. The field in the app takes the same kind of answer. The second field of a form with the same words carries " (2)". The app never clears or changes an answer that the candidate gave.
+
+If the form refuses an answer, the question opens again with "The form did not take it", the refused answer and the form's own words. The candidate can answer again, or press "Finish it yourself" and then "I sent it myself". From the press on "Finish it yourself", the form is the candidate's: no answer sends it, and the application says so. While the app fills the form, "Finish it yourself" fails with "The app is on this form now. Stop it first, then finish the form yourself." If My resume changed after the app wrote this one, no answer sends the form either. The application says so, with "Write it again". No answer sends an archived application.
+
+The app ticks a required box, such as "I agree to the privacy policy" or "I certify that my answers are true". A box about the right to work, a visa or citizenship gets the answer that the candidate gave, or it is a question for the candidate. The words that the app knows are English only. A required list that asks for consent works the same. It has 1 answer, or a yes and its refusal, such as "I acknowledge" and "I do not acknowledge".
+
+The app also asks when the form refused every answer of its own, so a refused field ends no application. A refused file still ends the run with "Not sent". The steps below are the boards'.
+
 1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row stays in Working with a badge, such as "CAPTCHA".
 2. The Casey bubble's badge counts 1 more unread chat, and that chat's face carries the rim dot ([section 4.8][s-casey]).
 3. The candidate opens Casey and that chat. Casey shows the question as a card, such as the notice card, or the "Your turn" alert with "Open the live view" and "Stop this application".
@@ -1544,6 +1576,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s3-built]: 03-llm.md#57-the-ui
 [s-disc]: #43-discover
 [s-job]: #44-job-detail
+[s11-5.5]: 11-applier.md#55-the-ui
 [s-apps]: #45-applications-and-application-detail
 [s-live]: #46-the-live-view-and-the-queue
 [s-ref]: #47-referrals
@@ -1556,6 +1589,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s-a11y]: #7-accessibility-and-language
 [s-flow-scan]: #82-a-scan-fills-discover
 [s-flow-now]: #83-apply-now
+[s-flow-question]: #85-a-question-for-the-candidate
 [s-flow-watch]: #86-watch-and-take-control
 [s-flow-ask]: #87-a-referral-ask
 [s2-r2-41]: 02-store-and-runner.md#r2-41

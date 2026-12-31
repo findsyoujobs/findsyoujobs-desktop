@@ -6,7 +6,8 @@
     "resume": "Mon CV",
     "settings": "Réglages",
     "usage": "Utilisation",
-    "spent": "{{spend}} en 7 jours"
+    "spent": "{{spend}} en 7 jours",
+    "working": "En cours"
   },
   "onboarding": {
     "title": "Préparez votre recherche d'emploi.",
@@ -425,6 +426,26 @@
       "remove": "La candidature n'a pas été retirée",
       "archive": "La candidature n'a pas été archivée",
       "restore": "La candidature n'est pas revenue"
+    },
+    "needs": {
+      "count": "À vous de jouer : {{number}}",
+      "is": {
+        "questions": "Le formulaire vous pose une question",
+        "answered": "Tout est répondu, pas encore envoyée",
+        "captcha": "Arrêtée sur un CAPTCHA",
+        "email_code": "Il faut un code reçu par e-mail",
+        "account": "Il faut un compte",
+        "file": "Il faut un autre fichier",
+        "closed": "L’offre est fermée",
+        "unconfirmed": "A-t-elle été envoyée ?",
+        "not_sent": "Pas envoyée",
+        "stopped": "Arrêtée",
+        "filling": "Candidature en cours…"
+      },
+      "answer": "Questions à répondre : {{number}}",
+      "send": "Envoyer maintenant",
+      "finish": "Terminer vous-même",
+      "tell": "Le dire à l’app"
     }
   },
   "resume": {
@@ -816,8 +837,8 @@
     "unknown_document": "L'app n'a plus ce CV.",
     "document_superseded": "Une version plus récente a remplacé celle-ci.",
     "browser_missing": "Google Chrome n'est pas sur cet ordinateur. L'app en a besoin.",
-    "browser_failed": "Google Chrome s'est arrêté sur une erreur.",
-    "browser_timed_out": "Google Chrome a mis trop de temps à créer le PDF.",
+    "browser_failed": "Google Chrome s'est arrêté, ou n'a pas pu ouvrir ou imprimer la page.",
+    "browser_timed_out": "Google Chrome a mis trop de temps à ouvrir ou à imprimer la page.",
     "page_closed": "L'app a fini avec cette page et l'a fermée.",
     "file_not_written": "L'app n'a pas pu écrire le fichier dans votre dossier Téléchargements.",
     "paused": "Le fournisseur d'IA a échoué plusieurs fois, l'app a donc suspendu ses appels.",
@@ -834,6 +855,7 @@
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",
+    "form_on_its_way": "L'appli remplit ce formulaire en ce moment. Arrêtez-la d'abord, puis finissez-le vous-même.",
     "application_rejected": "Cette candidature est dans Refusée, donc l'app ne l'envoie pas. Déplacez-la d'abord vers En attente.",
     "no_link": "L'app n'a pas de lien vers cette offre.",
     "resume_not_written": "Cette candidature n'a pas encore de CV. Écrivez-le d'abord.",
@@ -1061,7 +1083,8 @@
     "unopened": "Vos informations ne se sont pas ouvertes",
     "unsaved": "Vos informations n'ont pas été enregistrées",
     "refused": "Non enregistré.",
-    "unanswered": "Votre réponse n'a pas été enregistrée"
+    "unanswered": "Votre réponse n'a pas été enregistrée",
+    "sends": "Enregistrer une réponse envoie aussi votre candidature à {{companies}}."
   },
   "sending": {
     "title": "Le formulaire de l'employeur",
@@ -1122,7 +1145,10 @@
       "waits": "Le CV n'est pas encore fini. L'app l'attend d'abord.",
       "send": "Envoyer à {{company}}"
     },
-    "calls": "L'app peut appeler votre modèle d'IA pour certaines réponses."
+    "calls": "L'app peut appeler votre modèle d'IA pour certaines réponses.",
+    "sent_myself": "Je l’ai envoyée moi-même",
+    "goes_on": "Après la dernière, l'app remplit et envoie le formulaire toute seule.",
+    "yours": "Vous terminez ce formulaire vous-même, donc aucune réponse ne l'envoie."
   },
   "code": {
     "waiting": "En attente d'un code",

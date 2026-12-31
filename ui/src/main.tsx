@@ -28,7 +28,7 @@ const wanted = startWanted(() => discover.refresh());
 const chrome = startChrome();
 const applicant = startApplicant();
 const discover = startDiscover(() => applications.refresh());
-const applications = startApplications(applicant, discover.refresh);
+const applications = startApplications(discover.refresh);
 const shell = startShell(() => {
   wanted.open();
   discover.refresh();

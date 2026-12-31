@@ -138,6 +138,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 false
             ),
             (
+                "apply.take_over",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "browser.choose",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -579,8 +585,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at)
                 VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0),
                     ('event-2', 'application-2', 'started', 'queued', 'user', 0);
-                INSERT INTO questions (key, label, options, application_id, asked_at)
-                VALUES ('your tax id', 'Your tax ID', '[]', 'application-1', 0);
+                INSERT INTO questions (key, label, options, asked_at)
+                VALUES ('your tax id', 'Your tax ID', '[]', 0);
                 INSERT INTO apply_runs (id, application_id, operation_id, status, code, source_url,
                     started_at, ended_at)
                 VALUES ('run-1', 'application-1', 'operation-0', 'unconfirmed', 'submit_unconfirmed',
@@ -639,7 +645,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "notice": { "type": "working", "days": 30 },
                 "current_pay": null,
             }),
-            "apply.get" | "apply.start" => json!({ "id": "application-1" }),
+            "apply.get" | "apply.start" | "apply.take_over" => json!({ "id": "application-1" }),
             "apply.code" => json!({ "id": "application-1", "code": "hQ7rTz2M" }),
             "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
             "applications.archive" | "applications.get" => json!({ "id": "application-1" }),

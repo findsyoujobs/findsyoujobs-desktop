@@ -6,7 +6,8 @@
     "resume": "Mijn cv",
     "settings": "Instellingen",
     "usage": "Verbruik",
-    "spent": "{{spend}} in 7 dagen"
+    "spent": "{{spend}} in 7 dagen",
+    "working": "Bezig"
   },
   "onboarding": {
     "title": "Stel je zoektocht naar werk in.",
@@ -423,6 +424,26 @@
       "remove": "De sollicitatie is niet verwijderd",
       "archive": "De sollicitatie is niet gearchiveerd",
       "restore": "De sollicitatie kwam niet terug"
+    },
+    "needs": {
+      "count": "Heeft je nodig: {{number}}",
+      "is": {
+        "questions": "Het vraagt je iets",
+        "answered": "Alles beantwoord, nog niet verstuurd",
+        "captcha": "Gestopt bij een CAPTCHA",
+        "email_code": "Het wil een code uit je e-mail",
+        "account": "Het wil een account",
+        "file": "Het wil nog een bestand",
+        "closed": "De vacature is gesloten",
+        "unconfirmed": "Is hij verstuurd?",
+        "not_sent": "Niet verstuurd",
+        "stopped": "Gestopt",
+        "filling": "Solliciteren…"
+      },
+      "answer": "Vragen te beantwoorden: {{number}}",
+      "send": "Nu versturen",
+      "finish": "Maak het zelf af",
+      "tell": "Zeg het de app"
     }
   },
   "resume": {
@@ -814,8 +835,8 @@
     "unknown_document": "De app heeft dit cv niet meer.",
     "document_superseded": "Een nieuwere versie nam de plaats van deze in.",
     "browser_missing": "Google Chrome staat niet op deze computer. De app heeft het nodig.",
-    "browser_failed": "Google Chrome is gestopt met een fout.",
-    "browser_timed_out": "Google Chrome deed te lang over de pdf.",
+    "browser_failed": "Google Chrome is gestopt, of kon de pagina niet openen of afdrukken.",
+    "browser_timed_out": "Google Chrome deed er te lang over om de pagina te openen of af te drukken.",
     "page_closed": "De app is klaar met deze pagina en heeft die gesloten.",
     "file_not_written": "De app kon het bestand niet in je map Downloads schrijven.",
     "paused": "De AI-aanbieder bleef falen, dus de app heeft de aanroepen gepauzeerd.",
@@ -832,6 +853,7 @@
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
     "already_sent": "Deze sollicitatie is al verstuurd, of misschien wel.",
+    "form_on_its_way": "De app is nu met dit formulier bezig. Stop de app eerst en maak het dan zelf af.",
     "application_rejected": "Deze sollicitatie staat in Afgewezen, dus de app verstuurt haar niet. Zet haar eerst in In de wachtrij.",
     "no_link": "De app heeft geen link naar deze vacature.",
     "resume_not_written": "Deze sollicitatie heeft nog geen cv. Schrijf dat eerst.",
@@ -1059,7 +1081,8 @@
     "unopened": "Je gegevens gingen niet open",
     "unsaved": "Je gegevens zijn niet opgeslagen",
     "refused": "Niet opgeslagen.",
-    "unanswered": "Je antwoord is niet opgeslagen"
+    "unanswered": "Je antwoord is niet opgeslagen",
+    "sends": "Als je een antwoord opslaat, gaat ook je sollicitatie naar {{companies}} weg."
   },
   "sending": {
     "title": "Het formulier van de werkgever",
@@ -1120,7 +1143,10 @@
       "waits": "Het cv is nog niet klaar. De app wacht daar eerst op.",
       "send": "Versturen naar {{company}}"
     },
-    "calls": "Voor sommige antwoorden kan de app je AI-model vragen."
+    "calls": "Voor sommige antwoorden kan de app je AI-model vragen.",
+    "sent_myself": "Ik heb hem zelf verstuurd",
+    "goes_on": "Na de laatste vult de app het formulier in en verstuurt het zelf.",
+    "yours": "Je maakt dit formulier zelf af, dus geen enkel antwoord verstuurt het."
   },
   "code": {
     "waiting": "Wacht op een code",

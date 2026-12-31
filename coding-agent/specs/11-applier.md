@@ -199,6 +199,7 @@ Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 
 |---|---|---|
 | `applicant.get`, `applicant.save` | Free, Read / ReversibleWrite | [R11.1][R11.1] |
 | `apply.start` | Application, ReversibleWrite (the fill leaves nothing on the employer's side until submit) | Queues `apply`. This is Apply now, and the autonomy rule of [R11.23][R11.23] runs here |
+| `apply.take_over` | Free, ReversibleWrite | Marks a form as the candidate's, after "Finish it yourself". No answer and no restart sends it. `apply.start` takes the mark away. While a run is queued or goes on, the action fails with `form_on_its_way` and changes nothing |
 | `apply.submit` | Application, Irreversible | The run's own submit click, inside the `apply` operation ([R11.23][R11.23]) |
 | `apply.code` | Application, Irreversible | Gives the open form the code that its site mailed to the candidate. The run types it and submits again ([R11.18][R11.18]) |
 | `apply.mark_submitted` | Free, ReversibleWrite | "I submitted it" on a run the user finished by hand: evidence channel `user` |
@@ -215,6 +216,8 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 - **Settings, Applying**: 1 switch, "Apply on its own", with its consequence in 1 line ("Applications go out under your name, with no click, for every job at or above your minimum score"); minimum score; "Location on your documents" (shared with Documents, old app D70); the account ledger (tenant, email, status, created); and a link to Applicant details.
 - **Settings, Applicant details**: its own section, listed after Applying, because 26 answers in 2 tables don't fit a pane of switches (Decision, maintainer, 2026-12-14, the screen review). It holds the [R11.1][R11.1] facts, and the table of what each form asked, what the app answered and where that answer came from ([R11.5][R11.5], [R11.33][R11.33]).
 - **The card's apply segment and detail**: "Review and send", which names what goes out and to whom before the run starts ([`ui.md` section 8.3][ui-8.3]), the run's live state, "Watch" (opens the live view), the fields with their source and pass, the screenshots, the evidence, "I submitted it", Retry.
+- **Built today.** `applications.list` and `applications.get` answer with `form`, the state of the newest try, and `open_questions`. The core computes both on each read. Table `run_questions` (migration 0039) keeps which questions each run asked, in the form's order, so 1 question that 2 forms asked counts for both. [`ui.md` section 4.5][ui-4.5] has the words.
+- **Built today, answers.** `applicant.answer` keeps the answer and queues, in 1 write, each application whose newest run waited for that answer alone. It queues none that the candidate took over, stopped or archived, and none with a resume older than My resume. Its own `sends` names the employers whose form that save sends, read in the same write. If a run ends after the candidate answered all that it asked, the write that ends its operation queues the form again. The form goes on as its last run was, so a form that was only filled ([R13.18][R13.18]) is only filled again. An answer that Casey brings sends a form only when Casey may apply by itself ([R13.6][R13.6], [R13.18][R13.18]), and else the form is only filled. `apply.get` and `applicant.get` name in `sends` the employers that an answer sends to. `apply.get` answers with `questions`, what the newest run asked, in the form's order. Migration 0040 adds the refused answer and the form's words to `run_questions`. In migration 0041 a question is its words, its kind of answer, its list of answers and its place among the same words in 1 form, and only the candidate changes its answer. `run_questions` says what each form still waits for: a question with no answer, or with the answer that this form refused. A required box is ticked, whether it asks for consent or certifies something ([R11.4][R11.4], [R11.44][R11.44]). A box about the right to work, a visa or citizenship gets the candidate's own answer, or it is a question. [`ui.md` section 8.5][ui-8.5] has the words.
 - **The runs panel** from the Applications header: today's counts (sent, need you, failed) and the run list grouped by those 3, each with its reason in plain words.
 - **Notifications**: a bell in the sidebar footer with the unread count; a panel listing rows by kind with their action.
 - **Casey's chat footer** states the "Apply on its own" setting ([`ui.md` section 2][ui-2]).
@@ -437,6 +440,8 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [x36]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
 [ui]: ui.md
 [ui-2]: ui.md#2-where-the-design-disagrees-with-the-values
+[ui-4.5]: ui.md#45-applications-and-application-detail
+[ui-8.5]: ui.md#85-a-question-for-the-candidate
 [ui-8.3]: ui.md#83-apply-now
 [values]: ../VALUES.md
 [window]: ../../../finds-you-jobs/docs/internal/applier/window.md
@@ -458,6 +463,8 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [R11.45]: 11-applier.md#r11-45
 [R10.10]: 10-mail.md#r10-10
 [R13.16]: 13-chat-agent.md#r13-16
+[R13.18]: 13-chat-agent.md#r13-18
+[R13.6]: 13-chat-agent.md#r13-6
 [chatagentspec]: 13-chat-agent.md
 [R12.19]: 12-linkedin-plugin.md#r12-19
 [12linkedin]: 12-linkedin-plugin.md

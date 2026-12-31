@@ -1,3 +1,4 @@
+use findsyoujobs_store::apply::Kind;
 use serde_json::{Value, json};
 
 use super::super::words::Want;
@@ -18,10 +19,18 @@ fn planned(fill: Option<Fill>, state: AnswerState) -> Planned {
         position: 0,
         section: String::new(),
         label: "Notice period".to_owned(),
+        asking: Asking {
+            words: "notice period".to_owned(),
+            label: "Notice period".to_owned(),
+            kind: Kind::Text,
+            options: Vec::new(),
+            nth: 0,
+        },
         required: true,
         source: Source::Applicant,
         fill,
         state,
+        is_not_offered: false,
     }
 }
 

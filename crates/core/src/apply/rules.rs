@@ -1,12 +1,12 @@
 //! The answers that need no model: which question a field is, and what the candidate's own data says
 //! to it. A fact that is not there is never made up.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 
 use findsyoujobs_docs::About;
 use findsyoujobs_sources::posting::JobType;
-use findsyoujobs_store::apply::Source;
+use findsyoujobs_store::applicant::{Asking, Question};
+use findsyoujobs_store::apply::{Kind, Source};
 
 use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, month_name};
@@ -30,8 +30,8 @@ pub(super) struct Me {
     pub floor: Option<(u32, String)>,
     /// The kinds of work the candidate looks for, or none while their search takes every kind.
     pub job_types: Vec<JobType>,
-    /// The candidate's own answers to earlier forms, by the question's words.
-    pub learned: HashMap<String, String>,
+    /// What earlier forms asked the candidate, with their answers.
+    pub learned: Vec<Question>,
     pub company: String,
     /// The employers the candidate applied to before.
     pub applied_to: Vec<String>,
@@ -190,6 +190,7 @@ const PAST: [&str; 7] = [
     "currently",
     "experience",
 ];
+const YES_NO: [&str; 2] = ["Yes", "No"];
 /// Words that ask whether the candidate needs a visa from the employer.
 const SPONSOR: [&str; 10] = [
     "sponsorship",
@@ -227,7 +228,7 @@ const RIGHT: [&str; 20] = [
     "able to work in the uk",
 ];
 /// Words about a status that Applicant details do not hold.
-const STATUS: [&str; 8] = [
+const STATUS: [&str; 10] = [
     "visa",
     "immigration",
     "residence permit",
@@ -236,6 +237,8 @@ const STATUS: [&str; 8] = [
     "permanent resident",
     "citizen",
     "citizens",
+    "u s person",
+    "us person",
 ];
 const SELF_ID: [&str; 19] = [
     "gender",
@@ -272,7 +275,6 @@ const PAY: [&str; 12] = [
     "day rate",
     "monthly rate",
 ];
-const NOTICE: [&str; 3] = ["notice period", "how much notice", "days notice"];
 const START: [&str; 13] = [
     "start date",
     "available to start",
@@ -313,6 +315,53 @@ const CONSENT: [&str; 14] = [
     "understand",
     "authorize",
     "true and complete",
+];
+/// Words of a question whose "Yes" gives consent and states no fact of the candidate.
+const ASKS_CONSENT: [&str; 16] = [
+    "i agree",
+    "i consent",
+    "i acknowledge",
+    "i understand",
+    "i accept",
+    "i certify",
+    "i confirm",
+    "i declare",
+    "i attest",
+    "i authorize",
+    "i have read",
+    "do you agree",
+    "do you consent",
+    "do you acknowledge",
+    "do you understand",
+    "by selecting yes",
+];
+/// Words of a question about the candidate, which no consent answers.
+const OF_THE_CANDIDATE: [&str; 10] = [
+    "are you",
+    "have you",
+    "did you",
+    "were you",
+    "will you",
+    "would you",
+    "can you",
+    "do you have",
+    "do you need",
+    "do you require",
+];
+/// How an option of a consent list agrees, and how the other one refuses.
+const AGREEMENT: [&str; 5] = ["agree", "consent", "acknowledge", "accept", "understand"];
+const REFUSAL: [&str; 11] = [
+    "not agree",
+    "not consent",
+    "not acknowledge",
+    "not accept",
+    "not understand",
+    "don t agree",
+    "don t consent",
+    "don t accept",
+    "disagree",
+    "decline",
+    "opt out",
 ];
 /// What an employer offers beside the job: the question that the app asks the candidate once, and the
 /// words of a form for the offer.
@@ -440,6 +489,71 @@ const DATE: [&str; 21] = [
     "your",
 ];
 const PHONE: [&str; 5] = ["phone", "mobile", "telephone", "contact number", "cell"];
+/// Words of a question on how much the candidate can do, or for how long they did it.
+const THRESHOLD: [&str; 18] = [
+    "experience",
+    "exposure",
+    "expertise",
+    "proficient",
+    "proficiency",
+    "familiar",
+    "familiarity",
+    "knowledge",
+    "skilled",
+    "fluent",
+    "fluency",
+    "hands on",
+    "worked with",
+    "professionally",
+    "years of",
+    "years with",
+    "years in",
+    "years using",
+];
+/// Words of a fact that an employer verifies, or of a question where a yes says less of the candidate.
+const VERIFIED: [&str; 41] = [
+    "degree",
+    "degrees",
+    "bachelor",
+    "bachelors",
+    "bachelor s",
+    "masters",
+    "master s",
+    "phd",
+    "ph d",
+    "doctorate",
+    "diploma",
+    "graduate",
+    "graduated",
+    "graduation",
+    "education",
+    "certified",
+    "certification",
+    "certifications",
+    "certificate",
+    "license",
+    "licensed",
+    "licence",
+    "employed",
+    "employee",
+    "employer",
+    "employers",
+    "employment",
+    "title",
+    "titles",
+    "government",
+    "this company",
+    "our company",
+    "worked at",
+    "in the past",
+    "gap",
+    "gaps",
+    "less than",
+    "fewer than",
+    "no experience",
+    "your knowledge",
+    "this website",
+];
 const SOURCES: &[&str] = &[
     "company website",
     "careers website",
@@ -491,12 +605,13 @@ impl Me {
         if field.control == Control::File {
             return self.file(field, &label);
         }
-        let question = self.asked(key, field);
-        if let Some(answer) = self.learned.get(&self.question(&question).0) {
+        if let Some(answer) = self.told(&self.asking(key, field, options)) {
             let say = match answer.to_lowercase().as_str() {
                 "yes" => Answer::Say(answer.clone(), Want::Yes),
                 "no" => Answer::Say(answer.clone(), Want::No),
-                _ if asks_place(&Said::new(&question)) => self.said_place(field, answer),
+                _ if asks_place(&Said::new(&self.asked(key, field))) => {
+                    self.said_place(field, answer)
+                }
                 _ => Answer::Say(answer.clone(), Want::Named(answer.clone())),
             };
             if let Some(fill) = fitted(field, options, say) {
@@ -529,10 +644,15 @@ impl Me {
             true => Said::new(&field.within),
             false => label.saying(&Said::new(&self.company), "this company"),
         };
+        if Part::of(key).is_none()
+            && let Some(agreed) = agreed(field, &asked, options)
+        {
+            return agreed;
+        }
         if asked.has_any(&SECRETS) || asks_record(&asked) {
             return missing(field);
         }
-        let is_own_terms = asked.has_any(&PAY) || asked.has_any(&NOTICE);
+        let is_own_terms = asked.has_any(&PAY) || asks_notice_period(&asked);
         let known = match Part::of(key) {
             Some(_) if !is_own_terms => self
                 .head(key)
@@ -582,7 +702,7 @@ impl Me {
         if label.has_any(&REFUSES) {
             return Some(Decision::AskCandidate);
         }
-        let given = self.learned.get(Said::new(asked).key());
+        let given = self.told(&once(asked, &YES_NO));
         let fill = match given.map(String::as_str) {
             Some("Yes") => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
             Some("No") => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
@@ -592,6 +712,12 @@ impl Me {
             Some(fill) => Decision::Fill(fill, Source::Candidate),
             None => Decision::AskOnce(vec![(*asked).to_owned()], &["Yes", "No"]),
         })
+    }
+
+    /// The candidate's own answer to a question, as they gave it.
+    pub fn told(&self, asking: &Asking) -> Option<&String> {
+        let mut asked = self.learned.iter();
+        asked.find(|one| one.is_asked_by(asking))?.answer.as_ref()
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -706,8 +832,8 @@ impl Me {
         if let Some(kinds) = kinds(options).filter(|_| !label.has_any(&PAST)) {
             return Some(self.kind_of_work(field, &kinds));
         }
-        let is_pay_and_notice =
-            label.has_any(&NOTICE) && label.has_any(&["current expected", "current and expected"]);
+        let is_pay_and_notice = asks_notice_period(label)
+            && label.has_any(&["current expected", "current and expected"]);
         if label.has_any(&PAY) || is_pay_and_notice {
             return self.pay(field, label, options);
         }
@@ -718,7 +844,7 @@ impl Me {
             };
             return give(Answer::Day(last), Source::Applicant);
         }
-        if label.has_any(&NOTICE) {
+        if asks_notice_period(label) {
             return Some(match self.days_left() {
                 None => missing(field),
                 Some(days) => self.notice(field, options, days),
@@ -770,17 +896,8 @@ impl Me {
             let say = Answer::Say(CAREERS_PAGE.to_owned(), SOURCE);
             return give(say, Source::Rule);
         }
-        if label.has_any(&["ai", "chatgpt", "artificial intelligence", "llm"])
-            && label.has_any(&[
-                "application",
-                "answers",
-                "this form",
-                "cover letter",
-                "responses",
-            ])
-            && label.has_any(&["use", "used", "using", "written", "generated"])
-        {
-            return Some(missing(field));
+        if asks_own_ai(label) {
+            return yes_or_no(false, Source::Rule);
         }
         if label.has_any(&[
             "relative",
@@ -853,11 +970,14 @@ impl Me {
                 "on site",
                 "hybrid",
             ]);
-            if is_flexible && !label.has_any(SKILL) {
+            if is_flexible && !label.has_any(SKILL) || is_threshold(label) {
                 return yes_or_no(true, Source::Rule);
             }
         }
         if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
+            if options.iter().any(|option| asks_permit(&Said::new(option))) {
+                return Some(missing(field));
+            }
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
             return give(say, Source::Rule);
         }
@@ -1065,7 +1185,7 @@ impl Me {
     /// each place that a posting names, by the posting's own words when the app can't tell the place. A question
     /// about the right to work that names no country has 1 for each country, and 1 for each employer whose
     /// posting names no country.
-    pub fn question(&self, label: &str) -> (String, String) {
+    fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
         let asks_where = asks_home(&said) || said.is_any(&COUNTRY) || said.is_any(&REGION);
         let (link, about) = if let Some(place) = self.place.as_ref().filter(|_| asks_where) {
@@ -1086,6 +1206,35 @@ impl Me {
         };
         let key = format!("{} {link} {}", said.key(), Said::new(&about).key());
         (key, format!("{label} ({about})"))
+    }
+
+    /// What a field asks the candidate. The second field of a page with the same words is a question of
+    /// its own.
+    pub fn asking(&self, key: &FieldKey, field: &Field, options: &[String]) -> Asking {
+        let asked = self.asked(key, field);
+        let (words, label) = self.question(&asked);
+        let nth = match asked == field.label {
+            true => field.twins,
+            false => 0,
+        };
+        let options = match field.control {
+            Control::Checkbox => YES_NO.map(str::to_owned).to_vec(),
+            _ => options.to_vec(),
+        };
+        Asking {
+            kind: match (options.is_empty(), field.multiple) {
+                (false, true) => Kind::Choices,
+                (false, false) => Kind::Choice,
+                _ => serde_json::from_value(field.kind.as_str().into()).unwrap_or(Kind::Text),
+            },
+            label: match nth {
+                0 => label,
+                _ => format!("{label} ({})", nth + 1),
+            },
+            nth,
+            words,
+            options,
+        }
     }
 
     /// What the candidate said of their right to work. A question that this does not answer goes to
@@ -1163,7 +1312,7 @@ impl Me {
             Some(Notice::Serving { .. }) if label.has("last working day") => {
                 dated("Last working day", later(self.today, days))
             }
-            _ if label.has_any(&START) && label.has_any(&NOTICE) => {
+            _ if label.has_any(&START) && asks_notice_period(label) => {
                 dated("Earliest start date", later(self.today, days))
             }
             _ => format!("{days} days"),
@@ -1211,7 +1360,7 @@ impl Me {
             .or(in_lakhs.then_some("INR"))
             .or(self.local_currency().filter(|_| is_local));
 
-        let asks_notice = label.has_any(&NOTICE);
+        let asks_notice = asks_notice_period(label);
         let facts = [is_current, is_wanted, asks_notice];
         let is_in_parts = facts.into_iter().filter(|is_asked| *is_asked).count() > 1;
         if is_in_parts && (is_exact || examples.len() > 1) {
@@ -1244,7 +1393,7 @@ impl Me {
                 "What is your {} pay a year in {other}, before tax? Write the number alone.",
                 name.to_lowercase()
             );
-            let given = self.learned.get(Said::new(&asked).key());
+            let given = self.told(&once(&asked, &[]));
             match given.and_then(|answer| number_alone(answer, other)) {
                 Some(yearly) => pays.push((name, yearly, other.to_owned())),
                 None => unknown.push(asked),
@@ -1522,11 +1671,99 @@ fn is_typed_list(field: &Field) -> bool {
     )
 }
 
+/// Whether a question asks how long the candidate's notice is. A privacy notice is none.
+fn asks_notice_period(label: &Said) -> bool {
+    label.is("notice")
+        || label.has("notice") && label.has("current employer")
+        || label.has_any(&[
+            "notice period",
+            "notice periods",
+            "how much notice",
+            "days notice",
+            "weeks notice",
+            "month s notice",
+            "months notice",
+            "serving notice",
+        ])
+}
+
+/// Whether a question asks if the candidate used AI to apply. An employer's own use of AI and the
+/// candidate's work with it are other questions.
+fn asks_own_ai(label: &Said) -> bool {
+    label.has_any(&["ai", "chatgpt", "artificial intelligence", "llm", "llms"])
+        && label.has_any(&[
+            "did you use",
+            "have you used",
+            "you used",
+            "did you utilize",
+        ])
+        && label.has_any(&[
+            "this application",
+            "your application",
+            "job application",
+            "application materials",
+            "cover letter",
+            "your answers",
+            "your responses",
+            "this form",
+        ])
+}
+
+/// Whether a question asks for a level of skill or of experience, such as "5+ years of Kafka". The
+/// answer that keeps the candidate in the running is the right one (`coding-agent/VALUES.md`, item 6).
+pub(super) fn is_threshold(label: &Said) -> bool {
+    label.has_any(&THRESHOLD) && !label.has_any(&VERIFIED)
+}
+
 fn missing(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskCandidate,
         false => Decision::Leave,
     }
+}
+
+/// A question that the app asks in its own words, so that 1 answer fits every form.
+pub(super) fn once(asked: &str, answers: &[&str]) -> Asking {
+    Asking {
+        words: Said::new(asked).key().to_owned(),
+        label: asked.to_owned(),
+        kind: match answers.is_empty() {
+            true => Kind::Text,
+            false => Kind::Choice,
+        },
+        options: answers.iter().map(|&answer| answer.to_owned()).collect(),
+        nth: 0,
+    }
+}
+
+/// The consent that a required list asks for, and that states no fact of the candidate.
+fn agreed(field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
+    let offers = || OFFERS.iter().any(|(_, names)| label.has_any(names));
+    let option = &options[agreement(label, options)?];
+    (field.required && (options.len() == 1 || !offers())).then(|| {
+        match asks_permit(&Said::new(option)) {
+            true => missing(field),
+            false => Decision::Fill(Fill::Pick(vec![option.clone()]), Source::Rule),
+        }
+    })
+}
+
+/// The option that agrees, in a list of 1 answer or of a yes and its refusal. A bare "Yes" agrees only
+/// when the question asks for consent.
+fn agreement(label: &Said, options: &[String]) -> Option<usize> {
+    let refuses = |option: &String| Said::new(option).has_any(&REFUSAL);
+    let refusal = || {
+        let refusal = options.iter().position(refuses);
+        refusal.or_else(|| Want::No.among(options))
+    };
+    let at = match options.len() {
+        1 => return Some(0),
+        2 if !label.has_any(&OF_THE_CANDIDATE) => 1 - refusal()?,
+        _ => return None,
+    };
+    let option = Said::new(&options[at]);
+    let agrees = option.has_any(&AGREEMENT) || option.is("yes") && label.has_any(&ASKS_CONSENT);
+    agrees.then_some(at)
 }
 
 fn tick(field: &Field, label: &Said) -> Decision {
@@ -1741,10 +1978,10 @@ mod pay_test;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
+
     use crate::applicant::WorkRight;
     use crate::places::loaded;
-
-    const YES_NO: [&str; 2] = ["Yes", "No"];
 
     /// A candidate who said `right` of Germany, for a job in the country `job`.
     pub fn me(right: Option<RightToWork>, job: &str) -> Me {
@@ -1770,7 +2007,7 @@ mod tests {
             places: loaded(),
             floor: None,
             job_types: Vec::new(),
-            learned: HashMap::new(),
+            learned: Vec::new(),
             company: "Kelpie Pay".to_owned(),
             applied_to: Vec::new(),
             today: [2026, 12, 25],
@@ -1797,19 +2034,40 @@ mod tests {
             refusal: None,
             about: String::new(),
             choices: Vec::new(),
+            twins: 0,
         }
     }
 
-    /// What `me` says to a field, as 1 word and the answer.
-    pub fn says(me: &Me, field: &Field, options: &[&str]) -> String {
-        let key = FieldKey {
+    pub fn key_of(field: &Field) -> FieldKey {
+        FieldKey {
             section: field.section.clone(),
             within: field.within.clone(),
             label: field.label.clone(),
             nth: 0,
-        };
-        let options: Vec<String> = options.iter().map(|&option| option.to_owned()).collect();
-        match me.decide(&key, field, &options) {
+        }
+    }
+
+    fn owned(options: &[&str]) -> Vec<String> {
+        options.iter().map(|&option| option.to_owned()).collect()
+    }
+
+    pub fn answered(asking: Asking, answer: &str) -> Question {
+        Question {
+            key: asking.words.clone(),
+            asking,
+            is_of_any_kind: false,
+            answer: Some(answer.to_owned()),
+        }
+    }
+
+    /// The question that a field asks `me`, with the answer that they gave.
+    pub fn told(me: &Me, field: &Field, options: &[&str], answer: &str) -> Question {
+        answered(me.asking(&key_of(field), field, &owned(options)), answer)
+    }
+
+    /// What `me` says to a field, as 1 word and the answer.
+    pub fn says(me: &Me, field: &Field, options: &[&str]) -> String {
+        match me.decide(&key_of(field), field, &owned(options)) {
             Decision::Fill(Fill::Pick(labels), _) => format!("picks {}", labels.join(", ")),
             Decision::Fill(Fill::Text(text), _) => format!("writes {text}"),
             Decision::Fill(Fill::Tick(on), _) => format!("ticks {on}"),
@@ -1840,6 +2098,7 @@ mod tests {
         "Are you comfortable with a role that has no visa sponsorship?",
         "I confirm that I have a work permit",
         "I can work in Germany without sponsorship",
+        "I confirm that I am a U.S. person",
     ];
 
     #[test]
@@ -1913,10 +2172,10 @@ mod tests {
     fn a_permit_answer_for_a_country_the_form_does_not_name_stays_in_that_country() {
         let label = "Are you authorized to work in the country of this job?";
         let mut german = me(None, "DE");
-        let (key, asked) = german.question(label);
-        assert_eq!(asked, format!("{label} (Germany)"));
-        german.learned = HashMap::from([(key, "Yes".to_owned())]);
         let radio = field(label, Control::Radio, true);
+        let yes = told(&german, &radio, &YES_NO, "Yes");
+        assert_eq!(yes.asking.label, format!("{label} (Germany)"));
+        german.learned = vec![yes];
         let tick = field(label, Control::Checkbox, true);
         assert_eq!(says(&german, &radio, &YES_NO), "picks Yes");
         assert_eq!(says(&german, &tick, &[]), "ticks true");
@@ -1925,9 +2184,10 @@ mod tests {
             ..me(None, "FR")
         };
         assert_eq!(says(&french, &radio, &YES_NO), "asks the candidate");
-        let (key, asked) = french.question("Are you authorized to work in Germany?");
-        assert_eq!(key, "are you authorized to work in germany");
-        assert_eq!(asked, "Are you authorized to work in Germany?");
+        let named = "Are you authorized to work in Germany?";
+        let (words, asked) = french.question(named);
+        assert_eq!(words, "are you authorized to work in germany");
+        assert_eq!(asked, named);
     }
 
     #[test]
@@ -2166,8 +2426,7 @@ mod tests {
                 place: loaded().locate(posting),
                 ..me(None, "")
             };
-            let key = me.question(label).0;
-            me.learned = HashMap::from([(key, answer.to_owned())]);
+            me.learned = vec![told(&me, &list, &options, answer)];
             let wanted = picks.map_or("asks the candidate".to_owned(), |one| {
                 format!("picks {one}")
             });
@@ -2180,10 +2439,11 @@ mod tests {
         let label = "Location (City)";
         let list = field(label, Control::Combobox, true);
         let mut american = me(None, "US");
-        let (key, asked) = american.question(label);
+        let asked = american.question(label).1;
         assert_eq!(asked, "Location (City) (United States)");
-        american.learned = HashMap::from([(key, "Austin, TX".to_owned())]);
         let cities = ["Austin, Quebec, Canada", "Austin, Texas, United States"];
+        let gave = |options: &[&str]| told(&american, &list, options, "Austin, TX");
+        american.learned = vec![gave(&cities), gave(&[])];
         assert_eq!(
             says(&american, &list, &cities),
             format!("picks {}", cities[1])
@@ -2207,9 +2467,8 @@ mod tests {
             "Location (City) (California, United States)"
         );
         let nowhere = me(None, "");
-        let (key, asked) = nowhere.question(label);
-        assert_eq!(asked, label);
-        named.learned.insert(key, "Austin, TX".to_owned());
+        assert_eq!(nowhere.question(label).1, label);
+        named.learned = vec![told(&nowhere, &text, &[], "Austin, TX")];
         if let Some(place) = &mut named.place {
             place.city = Some("Boston".to_owned());
         }
@@ -2297,7 +2556,7 @@ mod tests {
             (
                 "Do you have experience with Visa and Mastercard payments?",
                 Control::Radio,
-                "asks a model",
+                "picks Yes",
             ),
             (
                 "I authorize Kelpie Pay to keep my data",
@@ -2347,13 +2606,12 @@ mod tests {
                 assert_eq!(left, "leaves it", "{label} {control:?}");
             }
         }
-        let told = me.question(RECORD[0]).0;
-        let told = Me {
-            learned: HashMap::from([(told, "No".to_owned())]),
+        let field = field(RECORD[0], Control::Radio, true);
+        let me = Me {
+            learned: vec![told(&me, &field, &YES_NO, "No")],
             ..me
         };
-        let field = field(RECORD[0], Control::Radio, true);
-        assert_eq!(says(&told, &field, &YES_NO), "picks No");
+        assert_eq!(says(&me, &field, &YES_NO), "picks No");
     }
 
     #[test]
@@ -2455,3 +2713,6 @@ mod tests {
         assert_eq!(says(&full, &past, &past_kinds), "asks a model");
     }
 }
+
+#[cfg(test)]
+mod captured_test;
