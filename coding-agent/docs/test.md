@@ -860,7 +860,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | <a id="j12"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
 | J12.1 | A full session with LinkedIn off, then turn it on | 0 requests to the people source fakes while off. The risk notice shows before the first request | [R12.3][sp12-3] |
-| J12.2 | Build with the LinkedIn feature off, then read the binary and every screen | The string "linkedin" appears nowhere, in any case | [R12.1][sp12-1], [design section 19.4][d19.4] |
+| J12.2 | Build with the LinkedIn feature off, then read the binary and every screen | The site's address and the crate's name appear nowhere. The only "LinkedIn" on a screen is the label of the candidate's own profile link, which employers' forms ask for | [R12.1][sp12-1], [design section 19.4][d19.4] |
 | J12.3 | Search jobs logged out, press Next page, move the clock 12 hours | 10 a page, Next works, the cursor expires, and the meter allows 7 pages an hour | [R12.4][sp12-4] |
 | J12.4 | Set each membership and a risk percent | The caps shown match, and sends stop at the cap | [R12.5][sp12-5] |
 | J12.5 | A send that hits the limit dialog | The send is charged, then refunded | [R12.6][sp12-6] |
