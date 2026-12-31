@@ -8,9 +8,12 @@ mod real_window;
     reason = "the board readers' own tests use the rest of this server"
 )]
 mod server;
+#[cfg(target_os = "linux")]
+#[path = "wayland.rs"]
+mod wayland;
 
 use std::error::Error;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -48,7 +51,10 @@ pub fn main() -> Outcome {
     if has_listed(TEST) {
         return Ok(());
     }
-    block_on(the_app_reads_reed())?;
+    block_on(the_app_reads_reed(Screen::start()?.env()))?;
+    #[cfg(target_os = "linux")]
+    block_on(the_app_reads_reed(wayland::Wayland::start()?.env()))
+        .map_err(|error| format!("on Wayland: {error}"))?;
     println!("test {TEST} ... ok");
     Ok(())
 }
@@ -114,7 +120,9 @@ async fn first_job(app: &AppHandle) -> Result<Value, Box<dyn Error + Send + Sync
     Ok(core.dispatch("jobs.get", first).await?)
 }
 
-async fn the_app_reads_reed() -> Outcome {
+async fn the_app_reads_reed(
+    screen: impl IntoIterator<Item = (&str, impl AsRef<OsStr>)>,
+) -> Outcome {
     let reed = Server::tls(&["www.reed.co.uk"], |request| match request.path.as_str() {
         _ if is_headless(request) => reply(403, &[], b"no"),
         path if path.starts_with(JOB) => page("reed-detail.html"),
@@ -129,13 +137,12 @@ async fn the_app_reads_reed() -> Outcome {
         .write(|db| Ok(db.execute("DELETE FROM sources", [])?))
         .await?;
     store.close()?;
-    let screen = Screen::start()?;
 
     let app = Command::new(env::current_exe()?)
         .env(FOLDER, &folder)
         .env(CLOCK, RECORDED)
         .env(CHROME, chrome_on(&reed, home.path())?)
-        .envs(screen.env())
+        .envs(screen)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .kill_on_drop(true)
