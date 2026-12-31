@@ -10,6 +10,8 @@ mod model;
 mod processes;
 
 use std::error::Error;
+use std::fs;
+use std::path::Path;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -1058,6 +1060,25 @@ async fn r11_32_an_upload_that_does_not_end_stops_the_press() -> Outcome {
     let field = detail.as_str().unwrap_or_default();
     assert!(field.starts_with("Resume/CV"), "{field}");
     Ok(())
+}
+
+/// After the press, Lever's page shows a line of its own that the recording hides.
+#[tokio::test]
+async fn r11_16_an_unconfirmed_run_keeps_what_the_page_showed_after_the_press() -> Outcome {
+    let script = r#"document.getElementById("btn-submit").addEventListener("click", () => {
+  document.querySelector(".resume-upload-working").style.display = "block";
+});"#;
+    let (app, _employer, id) = in_puna_with(script).await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let shows = "the page did not say whether it sent the form: Analyzing resume...";
+    assert_eq!(ended, ["unconfirmed", "submit_unconfirmed", shows]);
+    assert_eq!(run["screenshots"], 2);
+    let folder = Path::new(run["folder"].as_str().ok_or("the run has no folder")?);
+    let [before, after] = ["1.png", "2.png"].map(|name| fs::read(folder.join(name)));
+    assert_ne!(before?, after?);
+    app.closed().await
 }
 
 #[tokio::test]

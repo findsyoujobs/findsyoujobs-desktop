@@ -14,6 +14,7 @@ use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
 use super::words::{Said, Want};
 use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
+use crate::dispatch::Ctx;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -128,7 +129,7 @@ pub(super) struct Filler {
     places: HashMap<FieldKey, u32>,
     /// What each field held when it came up. The form or the candidate may write in it later.
     first: HashMap<FieldKey, String>,
-    pictures: u32,
+    pub pictures: u32,
 }
 
 fn said(fill: &Fill) -> String {
@@ -801,14 +802,25 @@ impl Filler {
 
     /// Keeps a picture of the page as it is.
     pub async fn picture(&mut self) -> Result<(), Stop> {
-        let picture = self.sheet.picture().await?;
         self.pictures += 1;
-        let stem = self.pictures.to_string();
-        documents::keep(self.folder.clone(), &stem, "png", picture).await?;
-        let (id, count) = (self.run_id.clone(), self.pictures);
-        let keep = move |db: &_| apply::pictured(db, &id, count);
-        Ok(self.run.core.store.write(keep).await?)
+        let (core, folder) = (&self.run.core, self.folder.clone());
+        Ok(keep_picture(core, &self.sheet, folder, &self.run_id, self.pictures).await?)
     }
+}
+
+/// Keeps the page as it is as picture `number` of a run.
+pub(super) async fn keep_picture(
+    core: &Ctx,
+    sheet: &Sheet,
+    folder: PathBuf,
+    run_id: &str,
+    number: u32,
+) -> Result<(), CoreError> {
+    let picture = sheet.picture().await?;
+    documents::keep(folder, &number.to_string(), "png", picture).await?;
+    let id = run_id.to_owned();
+    let keep = move |db: &_| apply::pictured(db, &id, number);
+    Ok(core.store.write(keep).await?)
 }
 
 #[cfg(test)]

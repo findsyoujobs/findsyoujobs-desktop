@@ -462,6 +462,8 @@ async fn through(mut filler: Filler, sends: bool, settling: &Settling) -> Result
             sheet: Arc::clone(&filler.sheet),
             before: tries.before.clone(),
             settling: Arc::clone(settling),
+            folder: filler.folder.clone(),
+            pictures: filler.pictures,
         };
         let clicked = settle(form, button).await?;
         if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {

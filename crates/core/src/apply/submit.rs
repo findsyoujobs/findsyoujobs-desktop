@@ -1,12 +1,14 @@
 //! The point of no return. [`settle`] is the 1 place that clicks a form's submit, and the app reads
 //! what became of it (`coding-agent/docs/design/applying.md`, section 5.7).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
 use tokio::select;
 use tokio::sync::oneshot;
 
+use super::fill::keep_picture;
 use super::form::{FieldKey, SENDS, Sheet, Sight, Spot, parted};
 use super::refusal;
 use super::run::Settling;
@@ -132,6 +134,9 @@ pub(super) struct Submit {
     pub before: Shown,
     /// Locked until the database says how the form settled.
     pub settling: Settling,
+    pub folder: PathBuf,
+    /// How many pictures of the page the folder holds.
+    pub pictures: u32,
 }
 
 /// How a click ended, or what the candidate did in its place.
@@ -240,21 +245,28 @@ fn sentences(line: &str) -> Vec<&str> {
     all
 }
 
+/// The first words of `lines`, or `None` when there are none.
+fn evidence<'a>(lines: impl Iterator<Item = &'a str>) -> Option<String> {
+    let words = lines.collect::<Vec<_>>().join(" ");
+    (!words.is_empty()).then(|| words.chars().take(LONGEST_EVIDENCE).collect())
+}
+
+/// The lines that the page did not show before the click.
+fn new_lines<'a>(before: &'a Shown, now: &'a Shown) -> impl Iterator<Item = &'a str> {
+    let lines = |shown: &'a Shown| shown.sights.iter().flat_map(|sight| &sight.lines);
+    let old: Vec<&String> = lines(before).collect();
+    let new = lines(now).filter(move |line| !old.contains(line));
+    new.map(String::as_str)
+}
+
 /// Reads what became of a form from what the page shows that it did not show before the click.
 /// `None` says that nothing tells yet.
 pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
     if now.wants_code && (!before.wants_code || now.code_error.is_some()) {
         return Some(Verdict::Code(now.code_error.clone()));
     }
-    let old: Vec<&String> = before
-        .sights
-        .iter()
-        .flat_map(|sight| &sight.lines)
-        .collect();
-    let lines = now.sights.iter().flat_map(|sight| &sight.lines);
-    let news: Vec<(&str, Said)> = lines
-        .filter(|line| !old.contains(line))
-        .flat_map(|line| sentences(line))
+    let news: Vec<(&str, Said)> = new_lines(before, now)
+        .flat_map(sentences)
         .map(|sentence| (sentence.trim(), Said::new(sentence)))
         .filter(|(_, said)| said.count() <= LONGEST_NEWS)
         .collect();
@@ -367,6 +379,7 @@ fn proves_no_press(error: &BrowserError) -> bool {
 async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
     let (sheet, before, clock) = (&form.sheet, &form.before, &form.run.core.clock);
     let mut url = before.url().to_owned();
+    let mut shown = None;
     let read = async {
         let mut known = Vec::new();
         if is_clicked {
@@ -376,26 +389,32 @@ async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
         loop {
             match sheet.changed(&known, Deadline::SUBMIT_ANSWER).await {
                 Ok(Some(_)) => {}
-                Ok(None) => return Verdict::Unclear("the page said nothing in time".to_owned()),
-                Err(error) => return Verdict::Unclear(error.to_string()),
+                Ok(None) => return None,
+                Err(error) => return Some(Verdict::Unclear(error.to_string())),
             }
             match Shown::read(sheet).await {
                 Ok(now) => {
                     now.url().clone_into(&mut url);
                     let judge = if is_clicked { judge } else { judge_back };
                     if let Some(verdict) = judge(before, &now) {
-                        return verdict;
+                        return Some(verdict);
                     }
                     known.extend(now.marks());
+                    shown = evidence(new_lines(before, &now));
                 }
                 Err(BrowserError::Page(PageError::NodeGone { .. })) => {}
-                Err(error) => return Verdict::Unclear(error.to_string()),
+                Err(error) => return Some(Verdict::Unclear(error.to_string())),
             }
         }
     };
-    let ended = clock.within(Deadline::SUBMIT_ANSWER, read).await;
-    let late = |_| Verdict::Unclear("the page said nothing in time".to_owned());
-    (ended.unwrap_or_else(late), url)
+    let verdict = match clock.within(Deadline::SUBMIT_ANSWER, read).await {
+        Ok(Some(verdict)) => verdict,
+        Ok(None) | Err(_) => Verdict::Unclear(match shown {
+            Some(words) => format!("the page did not say whether it sent the form: {words}"),
+            None => "the page said nothing in time".to_owned(),
+        }),
+    };
+    (verdict, url)
 }
 
 /// `false` says that the candidate stopped the run, or that the page ended.
@@ -514,7 +533,16 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     let (verdict, url) = settled(form, is_clicked).await;
     let clicked = ended(verdict, url, failed.as_ref());
     match &clicked {
-        Clicked::Ended(end) => keep_end(ctx, run_id, end).await?,
+        Clicked::Ended(end) => {
+            keep_end(ctx, run_id, end).await?;
+            if end.status == Status::Unconfirmed {
+                let (folder, number) = (form.folder.clone(), form.pictures + 1);
+                let kept = keep_picture(ctx, &form.sheet, folder, run_id, number).await;
+                if let Err(error) = kept {
+                    eprintln!("the run has no picture of the page after its click: {error}");
+                }
+            }
+        }
         _ => back().await?,
     }
     Ok(clicked)
