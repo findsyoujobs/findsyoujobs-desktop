@@ -439,6 +439,37 @@ async fn only_people_whose_card_names_the_company_come_back() -> Test {
 }
 
 #[tokio::test]
+async fn a_list_that_the_app_cannot_read_is_a_changed_page_and_never_an_empty_one() -> Test {
+    let unread = json!([{ "person": { "handle": "a", "name": "A" }, "degree": 2, "headline": "", "place": "", "is_invited": false }]);
+    let changed = |wanted: &str| Fault::PageChanged {
+        wanted: wanted.to_owned(),
+    };
+    let ask = || Ask::People {
+        company: "Northwind Robotics".to_owned(),
+        role: "engineer".to_owned(),
+        page: 1,
+    };
+    let mut app = App::new(&[]);
+    assert_eq!(app.run(ask()).await?, Err(changed("cards")));
+    app.shows.insert("cards", unread);
+    assert_eq!(app.run(ask()).await?, Err(changed("a headline")));
+    let name = "Northwind Robotics".to_owned();
+    assert_eq!(
+        app.run(Ask::Companies { name: name.clone() }).await?,
+        Err(changed("companies"))
+    );
+    let mut nobody = App::new(&[("results", json!(false))]);
+    let people = Vec::new();
+    assert_eq!(nobody.run(ask()).await?, Ok(Found::People { people }));
+    let companies = Vec::new();
+    assert_eq!(
+        nobody.run(Ask::Companies { name }).await?,
+        Ok(Found::Companies { companies })
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_page_that_asks_for_a_sign_in_ends_every_flow() -> Test {
     for (to, fault) in [
         ("/authwall?x=1", Fault::SignedOut),

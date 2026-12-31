@@ -1,7 +1,8 @@
 use findsyoujobs_people::{Card, Company, Fault, Found, Meter};
+use serde::de::DeserializeOwned;
 use url::form_urlencoded;
 
-use crate::link::Link;
+use crate::link::{Link, changed};
 
 const PULLS: u32 = 4;
 
@@ -36,10 +37,15 @@ pub(crate) async fn at_company(
     let words = format!("{} {}", search.role, search.company);
     link.spend(Meter::Searches).await?;
     link.open(&address(page, words.trim(), search.page)).await?;
-    link.wait_for("results").await?;
+    if !lists_any(link).await? {
+        return Ok(Found::People { people: vec![] });
+    }
     scroll_through(link).await?;
+    let mut people: Vec<Card> = read_all(link, "cards").await?;
+    if people.iter().all(|card| card.headline.is_empty()) {
+        return Err(changed("a headline"));
+    }
     let company = letters(search.company);
-    let mut people: Vec<Card> = link.read("cards", &[]).await?;
     people.retain(|card| letters(&card.headline).contains(&company));
     Ok(Found::People { people })
 }
@@ -48,9 +54,27 @@ pub(crate) async fn at_company(
 pub(crate) async fn companies(link: &mut Link, page: &str, name: &str) -> Result<Found, Fault> {
     link.spend(Meter::Searches).await?;
     link.open(&address(page, name, 1)).await?;
-    link.wait_for("results").await?;
-    let companies: Vec<Company> = link.read("companies", &[]).await?;
+    let companies: Vec<Company> = if lists_any(link).await? {
+        read_all(link, "companies").await?
+    } else {
+        vec![]
+    };
     Ok(Found::Companies { companies })
+}
+
+/// Whether the search lists anything. The site says it in words when it lists nothing.
+async fn lists_any(link: &mut Link) -> Result<bool, Fault> {
+    let listed = link.see("results", &[]).await?;
+    listed.ok_or_else(|| changed("results"))
+}
+
+/// The list of a page that lists something. An empty read means that the reader no longer fits the page.
+async fn read_all<T: DeserializeOwned>(link: &mut Link, name: &str) -> Result<Vec<T>, Fault> {
+    let listed = link.read(name, &[]).await?;
+    if listed.is_empty() {
+        return Err(changed(name));
+    }
+    Ok(listed)
 }
 
 async fn scroll_through(link: &mut Link) -> Result<(), Fault> {
