@@ -11,6 +11,7 @@ mod processes;
 
 use std::error::Error;
 use std::pin::pin;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -50,6 +51,8 @@ asha@example.com | +91 98765 43210 | Pune, India
 
 **B.Tech in Computer Science, Pune Institute of Computer Technology, 2013 - 2017**
 ";
+/// The end of the line that Cassia's form asks the candidate to sign.
+const TO_SIGN: &str = "(enter your full name and today's date to confirm this)";
 /// How long the app waits for a menu to open. No menu of a recording opens.
 const LIST_OPENS: Duration = Duration::from_secs(5);
 /// The app does nothing for this long before a test takes it to wait for what the page never does.
@@ -668,6 +671,82 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
     chrome_is_gone(app.folder.path()).await
 }
 
+/// The day on this computer, such as "5 January 2027".
+fn today() -> Outcome<String> {
+    let mut date = Command::new("date");
+    let date = date.env("LC_ALL", "C").arg("+%-d %B %Y").output()?;
+    Ok(String::from_utf8(date.stdout)?.trim().to_owned())
+}
+
+/// Cassia's form once the candidate gave the last option, or "30", to all that the app asks. The app
+/// never asks for the line to sign. The last answer starts the form again.
+async fn answered_at_cassia(app: &App, id: &Value) -> Outcome<Value> {
+    app.start(id).await?;
+    for _ in 0..4 {
+        let form = app.ended(id).await?;
+        let open = open_questions(app).await?;
+        if open.is_empty() {
+            return Ok(form);
+        }
+        let is_asked = that_asks(&open, TO_SIGN).is_ok();
+        assert!(!is_asked, "the app asks the candidate to sign");
+        for question in &open {
+            let answer = question["options"].as_array().and_then(|all| all.last());
+            let answer = answer.cloned().unwrap_or(json!("30"));
+            let input = json!({ "key": question["key"], "answer": answer });
+            app.call("applicant.answer", input).await?;
+        }
+    }
+    Err("the app asks again and again".into())
+}
+
+/// Cassia's form ends with a line of 28 words that asks for the full name and the date of the day.
+async fn is_signed_today(app: &App, id: &Value) -> Outcome {
+    let before = today()?;
+    let form = answered_at_cassia(app, id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    let line = that_asks(&filled, TO_SIGN)?;
+    let signed = line["answer"].as_str().unwrap_or_default();
+    let day = signed.strip_prefix("Asha Verma, ").unwrap_or_default();
+    assert!(day == before || day == today()?, "{line:#}");
+    let held = [&line["source"], &line["state"]];
+    assert_eq!(held, ["applicant", "filled"], "{line:#}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_30_a_form_that_asks_for_a_signature_is_signed_with_the_name_and_the_date() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
+    let (app, _employer, id) = posted(form).await?;
+    is_signed_today(&app, &id).await?;
+    app.closed().await
+}
+
+/// Neither the resume nor Applicant details hold a name at first.
+#[tokio::test]
+async fn r11_30_a_form_to_sign_waits_until_applicant_details_hold_a_name() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
+    let app = App::ready().await?;
+    let nameless = RESUME.replace("# Asha Verma", "");
+    let resume = json!({ "markdown": nameless, "source_format": "typed", "source_filename": null });
+    app.call("resume.save", resume).await?;
+    let mut unnamed = facts();
+    unnamed["first_name"] = json!("");
+    unnamed["last_name"] = json!("");
+    app.call("applicant.save", unnamed).await?;
+    let (_employer, id) = application_on(&app, form, "").await?;
+    let form = answered_at_cassia(&app, &id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["waiting_for_user", "name_needed"], "{run:#}");
+    let line = run["detail"].as_str().unwrap_or_default();
+    assert!(line.ends_with(TO_SIGN), "{run:#}");
+
+    app.call("applicant.save", facts()).await?;
+    is_signed_today(&app, &id).await?;
+    app.closed().await
+}
+
 /// Where the answer to a question came from, the answer, and what became of it.
 fn answered(form: &Value, label: &str) -> [Value; 3] {
     let answers = form["answers"].as_array().into_iter().flatten();
@@ -774,6 +853,9 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     .map(|label| answered(&form, label));
     let by_rule = ["rule", "Yes", "filled"];
     assert_eq!(ticked, [by_rule; 2], "{:#}", form["answers"]);
+    let day = today()?;
+    let dated = ["rule", day.as_str(), "failed"];
+    assert_eq!(answered(&form, "Date"), dated, "{:#}", form["answers"]);
     let mut sent = employer.requests().into_iter();
     let sent = sent.find(|one| one.path.starts_with("/templates/"));
     let run = &form["runs"][0];

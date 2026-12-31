@@ -363,6 +363,10 @@ impl Filler {
                     let label = spot.field.label;
                     return Err(Stop::new(Status::Blocked, ErrorCode::FileNeeded, label));
                 }
+                Decision::NeedsName => {
+                    let (status, label) = (Status::WaitingForUser, spot.field.label);
+                    return Err(Stop::new(status, ErrorCode::NameNeeded, label));
+                }
                 Decision::AskModel => asked.push(Asked {
                     head: self.me.head(&spot.key).cloned(),
                     error: wrong.map(|wrong| wrong.error.clone()),
