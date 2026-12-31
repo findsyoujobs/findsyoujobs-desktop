@@ -290,6 +290,21 @@ impl Index {
         self.located(self.first_in(text)?)
     }
 
+    /// Whether the posting's words name a place that the app can't tell: 1 that it does not know, or 1 that may be another
+    /// one, such as "Cambridge". An area of several countries is no place.
+    pub(crate) fn is_unclear(&self, text: &str) -> bool {
+        let is_a_place = |name: &Name| name.spots.iter().all(|spot| self.around(*spot).is_some());
+        let is_named = |named: Named| {
+            let mut names = named.options.iter().flat_map(|option| &option.names);
+            !named.is_whole || names.any(is_a_place)
+        };
+        names_a_place(text)
+            && self.first_in(text).is_none()
+            && text
+                .split(BETWEEN_PLACES)
+                .any(|text| is_named(self.options(text)))
+    }
+
     /// Whether the posting's words name no city, and the place that they name first is around `home`.
     pub(crate) fn names_only_around(&self, text: &str, home: &Located) -> bool {
         let place = self.first_in(text);

@@ -205,7 +205,8 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
 }
 
 /// Where a form's location field says the candidate is, and who says so: the posting, or the candidate
-/// when they live in the country or the region that it names. Then the country that the posting names.
+/// when they live in the country or the region that it names. No one does for a place that the app can't tell. Then the
+/// country that the posting names.
 fn place_of(
     job: &Job,
     facts: &Facts,
@@ -221,6 +222,9 @@ fn place_of(
         country,
     });
     let text = &job.location_text;
+    if places.is_unclear(text) {
+        return (None, Source::Posting, None);
+    }
     let is_around = |home: &Located| places.names_only_around(text, home);
     let posted = places.locate(text);
     let job_in = posted.as_ref().map(|posted| posted.country);
@@ -251,6 +255,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
         learned: found.learned.into_iter().collect(),
         company: found.job.company.clone(),
+        job_text: found.job.location_text.clone(),
         applied_to: found.applied_to,
         today: [1970, 1, 1],
         resume,

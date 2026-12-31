@@ -269,8 +269,11 @@ async fn open_questions(app: &App) -> Outcome<Vec<Value>> {
 /// Together AI's form asks a candidate who lives in `home` for a city, and its posting names `place`. What
 /// the app has for that field, the run, and what the app asks the candidate.
 async fn asked_for_a_city(home: [&str; 3], place: &str) -> Outcome<(Value, Value, Vec<Value>)> {
+    city_on(App::ready().await?, home, place).await
+}
+
+async fn city_on(app: App, home: [&str; 3], place: &str) -> Outcome<(Value, Value, Vec<Value>)> {
     let form = include_str!("../../../fixtures/apply/greenhouse-asks-a-city.html");
-    let app = App::ready().await?;
     let mut facts = facts();
     for (fact, value) in ["city", "region", "country"].iter().zip(home) {
         facts[fact] = json!(value);
@@ -306,6 +309,30 @@ async fn r11_3_a_job_elsewhere_with_no_city_asks_the_candidate_for_one() -> Outc
         let ended = [&run["status"], &run["code"]];
         assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
         assert!(questions.contains(&json!(asked)), "{questions:?}");
+    }
+    Ok(())
+}
+
+/// More than 1 city is called Cambridge. A model would take the posting's word for one.
+#[tokio::test]
+async fn r11_3_a_posting_whose_city_may_be_another_one_asks_the_candidate() -> Outcome {
+    for resume in [RESUME.replace(" | Pune, India", ""), RESUME.to_owned()] {
+        let app = App::ready().await?;
+        let resume =
+            json!({ "markdown": resume, "source_format": "typed", "source_filename": null });
+        app.call("resume.save", resume).await?;
+        let guess = |id| json!({ "id": id, "answer": "Cambridge", "evidence": "Cambridge" });
+        let guesses = json!({ "answers": (1..=9).map(guess).collect::<Vec<_>>() }).to_string();
+        app.llm.otherwise(move |_| streamed(&guesses));
+        let (city, run, questions) = city_on(app, PUNE_BY_THE_RESUME, "Cambridge").await?;
+        let ended = [&run["status"], &run["code"]];
+        assert_eq!(
+            ended,
+            ["waiting_for_user", "needs_answer"],
+            "{city:#} {run:#}"
+        );
+        let asked = json!("Location (City) (Cambridge)");
+        assert!(questions.contains(&asked), "{questions:?} {city:#}");
     }
     Ok(())
 }

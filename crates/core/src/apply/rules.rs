@@ -22,6 +22,8 @@ pub(super) struct Me {
     pub place_from: Source,
     /// The country that the posting names.
     pub job_in: Option<&'static Country>,
+    /// The posting's own words for the place.
+    pub job_text: String,
     pub places: &'static Index,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
@@ -287,6 +289,24 @@ const SOURCES: &[&str] = &[
     "other",
 ];
 /// The app applies on the employer's own site, so that is where the candidate heard of the job.
+const COUNTRY: [&str; 6] = [
+    "country",
+    "country region",
+    "country of residence",
+    "current country",
+    "which country do you live in",
+    "country territory",
+];
+const REGION: [&str; 8] = [
+    "state",
+    "province",
+    "region",
+    "state province",
+    "state region",
+    "county",
+    "state or province",
+    "state province region",
+];
 pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
 const CAREERS_PAGE: &str = "Company careers page";
 
@@ -339,7 +359,14 @@ impl Me {
         };
         let known = match self.head(key) {
             Some(head) => self.entry(head, field, &label, options),
-            None => self.known(field, &asked, options),
+            None => {
+                let has_city = self
+                    .place
+                    .as_ref()
+                    .is_some_and(|place| place.city.is_some());
+                let known = self.known(field, &asked, options);
+                known.or_else(|| (!has_city && asks_home(&label)).then(|| missing(field)))
+            }
         };
         known.unwrap_or(Decision::AskModel)
     }
@@ -789,37 +816,20 @@ impl Me {
             return fact(Some(self.facts.postal_code.clone()).filter(|code| !code.is_empty()));
         }
         let country = place.map(|place| place.country);
-        if label.is_any(&[
-            "country",
-            "country region",
-            "country of residence",
-            "current country",
-            "which country do you live in",
-            "country territory",
-        ]) {
+        if label.is_any(&COUNTRY) {
             let name = country.map(|country| country.name.to_owned());
             return give(name.as_ref(), country.map(Want::Country));
         }
         let region = place.and_then(|place| place.region.as_ref());
-        if label.is_any(&[
-            "state",
-            "province",
-            "region",
-            "state province",
-            "state region",
-            "county",
-            "state or province",
-            "state province region",
-        ]) {
+        if label.is_any(&REGION) {
             return give(region, region.cloned().map(Want::Named));
         }
         if !asks_place(label) {
             return None;
         }
-        let place = place?;
-        if asks_city(label) && place.city.is_none() {
+        let Some(place) = place.filter(|place| !asks_city(label) || place.city.is_some()) else {
             return Some(missing(field));
-        }
+        };
         let names = self.places.names(place);
         let country = place.country.name;
         let text = match place.city.as_ref().or(region) {
@@ -850,17 +860,19 @@ impl Me {
     }
 
     /// The key and the words that the app keeps a question under. A question about a place has 1 answer for
-    /// each place that a posting names. A question about the right to work that names no country has 1 for
+    /// each place that a posting names, by the posting's own words when the app can't tell the place. A question about the right to work that names no country has 1 for
     /// each country, and 1 for each employer whose posting names no country.
     pub fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
-        let place = self.place.as_ref().filter(|_| asks_place(&said));
-        let (link, about) = if let Some(place) = place {
+        let asks_where = asks_home(&said) || said.is_any(&COUNTRY) || said.is_any(&REGION);
+        let (link, about) = if let Some(place) = self.place.as_ref().filter(|_| asks_where) {
             let parts = [place.city.as_deref(), place.region.as_deref()];
             let parts = parts.into_iter().flatten().chain([place.country.name]);
             let mut parts: Vec<&str> = parts.collect();
             parts.dedup();
             ("in", parts.join(", "))
+        } else if asks_where && self.places.is_unclear(&self.job_text) {
+            ("in", self.job_text.clone())
         } else if asks_permit(&said) && country_in(&said).is_none() {
             match self.job_in {
                 Some(country) => ("in", country.name.to_owned()),
@@ -1130,6 +1142,25 @@ fn asks_place(label: &Said) -> bool {
         ])
 }
 
+/// Whether a question is about where the candidate lives or works, in any words. Only the candidate knows it when the app
+/// has no city.
+fn asks_home(label: &Said) -> bool {
+    asks_place(label)
+        || label.has_any(&[
+            "your location",
+            "current location",
+            "location will you",
+            "location and timezone",
+            "what city",
+            "which city",
+            "city do you",
+            "do you live",
+            "do you reside",
+            "do you currently live",
+            "do you currently reside",
+        ])
+}
+
 /// Whether the options of a field show only for what someone types in it.
 fn is_typed_list(field: &Field) -> bool {
     matches!(
@@ -1355,6 +1386,7 @@ mod tests {
             }),
             place_from: Source::Posting,
             job_in: country,
+            job_text: String::new(),
             places: loaded(),
             floor: None,
             learned: HashMap::new(),
@@ -1799,6 +1831,60 @@ mod tests {
             place.city = Some("Boston".to_owned());
         }
         assert_eq!(says(named, &text, &[]), "writes Boston, United States");
+    }
+
+    #[test]
+    fn no_model_picks_a_city_that_the_app_does_not_know() {
+        let at = |region: Option<&str>, city: Option<&str>| {
+            let mut me = me(None, "US");
+            if let Some(place) = &mut me.place {
+                place.region = region.map(str::to_owned);
+                place.city = city.map(str::to_owned);
+            }
+            me
+        };
+        let (nowhere, texan) = (me(None, ""), at(Some("Texas"), None));
+        for label in [
+            "Location (City)",
+            "What city and state do you reside in?",
+            "Which is your current location?",
+            "Which location and timezone will you be working from?",
+            "Do you live in Austin?",
+        ] {
+            let asked = field(label, Control::Text, true);
+            assert_eq!(says(&nowhere, &asked, &[]), "asks the candidate", "{label}");
+            assert_eq!(says(&texan, &asked, &[]), "asks the candidate", "{label}");
+            let about = format!("{label} (Texas, United States)");
+            assert_eq!(texan.question(label).1, about);
+            let optional = field(label, Control::Text, false);
+            assert_eq!(says(&nowhere, &optional, &[]), "leaves it", "{label}");
+        }
+        let known = at(Some("Texas"), Some("Austin"));
+        let asked = field("Do you live in Austin?", Control::Radio, true);
+        assert_eq!(says(&known, &asked, &YES_NO), "asks a model");
+        let state = field("State", Control::Text, true);
+        assert_eq!(says(&nowhere, &state, &[]), "asks the candidate");
+    }
+
+    #[test]
+    fn a_question_about_a_place_that_the_app_cannot_tell_names_the_postings_words() {
+        for (posted, about) in [
+            ("Cambridge", " (Cambridge)"),
+            ("Ralegan Siddhi", " (Ralegan Siddhi)"),
+            ("CA", " (CA)"),
+            ("Remote (Anywhere in the world)", ""),
+            ("EMEA", ""),
+            ("Remote - NA", ""),
+            ("", ""),
+        ] {
+            let me = Me {
+                job_text: posted.to_owned(),
+                ..me(None, "")
+            };
+            for label in ["Location (City)", "Country", "State"] {
+                assert_eq!(me.question(label).1, format!("{label}{about}"));
+            }
+        }
     }
 
     #[test]
