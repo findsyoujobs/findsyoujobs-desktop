@@ -68,13 +68,13 @@ function Choices({ shell, store, account }: Props) {
             <span className="min-w-0 flex-1 text-14.5 font-semibold">{t("referrals.settings.first")}</span>
             <Switch on={chosen.asks_first} turn={(asks_first) => set({ asks_first })} />
           </label>
-          <Row title={t("referrals.settings.invite")} titleId="invite_says" line={t("referrals.settings.invite_line")}>
+          <Row title={t("referrals.settings.invite")} titleId="invite_says" tip={t("referrals.settings.invite_line")}>
             <Select labelledBy="invite_says" value={chosen.note_asks ? "note" : "bare"} pick={(value) => set({ note_asks: value === "note" })}>
               <option value="note">{t("referrals.settings.note")}</option>
               <option value="bare">{t("referrals.settings.bare")}</option>
             </Select>
           </Row>
-          <Row title={t("referrals.settings.people")} titleId="people_per_job" line={t("referrals.settings.people_line")}>
+          <Row title={t("referrals.settings.people")} titleId="people_per_job" tip={t("referrals.settings.people_line")}>
             <Select labelledBy="people_per_job" value={String(chosen.people_per_job)} pick={(value) => set({ people_per_job: Number(value) })}>
               {people.map((number) => (
                 <option key={number} value={number}>
@@ -103,14 +103,14 @@ function Choices({ shell, store, account }: Props) {
           </Row>
           {notes && (
             <Row title={t("referrals.settings.notes")} icon="mail" line={t("referrals.settings.notes_line", { site, number: count(language, notes.most) })}>
-              <p className="text-13 font-semibold">{t("referrals.settings.used", { used: count(language, notes.used), most: count(language, notes.most) })}</p>
+              <p className="flex shrink-0 items-center gap-1.5 rounded-full bg-fill px-[9px] py-[3px] text-11.5 font-bold text-ink2 before:size-1.5 before:rounded-full before:bg-mute">{t("referrals.settings.used", { used: count(language, notes.used), most: count(language, notes.most) })}</p>
             </Row>
           )}
         </Card>
       </Group>
       <Group id="risk" title={t("referrals.settings.risk")}>
         <Card>
-          <Row title={t("referrals.settings.back_off")} titleId="back_off" icon="shield" line={t(`referrals.settings.back_off_line.${chosen.back_off}`)}>
+          <Row title={t("referrals.settings.back_off")} titleId="back_off" icon="shield" accent line={t(`referrals.settings.back_off_line.${chosen.back_off}`)}>
             <Select labelledBy="back_off" value={chosen.back_off} pick={(value) => set({ back_off: backOffs.find((one) => one === value) ?? chosen.back_off })}>
               {backOffs.map((one) => (
                 <option key={one} value={one}>
