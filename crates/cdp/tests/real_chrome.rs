@@ -1,7 +1,7 @@
 #![cfg(unix)]
 
 mod chrome;
-mod crash_handler;
+mod chrome_log;
 mod program;
 mod waits;
 
@@ -140,7 +140,7 @@ fn kill_what_an_exited_chrome_left(profile: &Profile) -> Outcome {
 impl Drop for Browser {
     fn drop(&mut self) {
         drop(self.chrome.take());
-        let gone = self.profile.wait_until_every_process_is_gone();
+        let gone = self.profile.log.wait_until_every_process_is_gone();
         let removed = fs::remove_dir_all(&self.profile.folder);
         if !thread::panicking() {
             assert!(gone.is_ok(), "a Chrome process outlived its test: {gone:?}");
@@ -527,7 +527,7 @@ async fn a_launch_of_a_missing_chrome_fails_with_the_shells_exit_code() -> Outco
         return Err("a missing Chrome started".into());
     };
     assert!(matches!(status.code(), Some(126 | 127)), "{status}");
-    let log = profile.wait_until_every_process_is_gone()?;
+    let log = profile.log.wait_until_every_process_is_gone()?;
     assert!(log.contains("no such Chrome"), "{log}");
     fs::remove_dir_all(&profile.folder)?;
     Ok(())
@@ -542,7 +542,7 @@ async fn a_program_that_never_answers_is_killed_with_its_helper_when_its_caller_
     write_program(&silent, and_a_helper)?;
     let launched = within(AT_ONCE, launch(&silent, &profile.flags(), stderr)).await;
     assert!(launched.is_err());
-    profile.wait_until_every_process_is_gone()?;
+    profile.log.wait_until_every_process_is_gone()?;
     fs::remove_dir_all(&profile.folder)?;
     Ok(())
 }
@@ -565,7 +565,7 @@ async fn a_chrome_that_ends_is_seen_at_once_while_a_helper_it_started_lives_on()
         return Err("a program that exits started".into());
     };
     assert_eq!(status.code(), Some(3));
-    profile.wait_until_every_process_is_gone()?;
+    profile.log.wait_until_every_process_is_gone()?;
     fs::remove_dir_all(&profile.folder)?;
     Ok(())
 }
