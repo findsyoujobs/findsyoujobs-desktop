@@ -100,6 +100,8 @@ const READ_AGAIN: &str = "UPDATE referral_asks SET reads = reads + 1, due_at = ?
 const SETTLE: &str = "UPDATE referral_asks SET state = ?2, why = ?3, settled_at = ?4,
         spent_notes = iif(?2 = 'not_sent', NULL, spent_notes)
     WHERE id = ?1 AND state IN ('queued', 'sending', 'unconfirmed')";
+const NO_NOTE: &str = "UPDATE referral_asks SET text = '' WHERE id = ?1 AND kind = 'invite'
+        AND NOT EXISTS (SELECT 1 FROM people_spends WHERE ask_id = ?1 AND meter = 'notes')";
 const STOP: &str = "UPDATE referral_asks SET state = 'cancelled', settled_at = ?2 WHERE id = ?1 AND state = 'queued'";
 const STOP_OF: &str = "UPDATE referral_asks SET state = 'cancelled', settled_at = ?2
     WHERE contact_id = ?1 AND state = 'queued'";
@@ -175,6 +177,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     BACK,
     READ_AGAIN,
     SETTLE,
+    NO_NOTE,
     STOP,
     STOP_OF,
     STOP_OF_APPLICATION,
@@ -908,9 +911,10 @@ pub fn read_again(
     Ok(state.optional()?)
 }
 
-/// Keeps that an ask is on the site.
+/// Keeps that an ask is on the site. An invite that no note was counted for went out bare.
 pub fn sent(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
     db.execute(SETTLE, (id, AskState::Sent.to_string(), None::<&str>, now))?;
+    db.execute(NO_NOTE, [id])?;
     Ok(())
 }
 

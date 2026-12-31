@@ -182,6 +182,9 @@ fn settle(
     rest_ms: u64,
     now: i64,
 ) -> Result<(), StoreError> {
+    if *outcome == Outcome::Sent {
+        store::sending(db, &ask.id, &[meter(ask.kind).name()], now)?;
+    }
     let Some(fresh) = store::get_ask(db, &ask.id)? else {
         return Ok(());
     };

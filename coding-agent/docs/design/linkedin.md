@@ -93,7 +93,7 @@ No failure may leave the app broken. So every result, pick and send is a databas
 |---|---|---|
 | Listed | The app reads the result from the search page | Shows it |
 | Picked | The candidate or autopilot picks the person | Reaches the person again: a click in the open tab, or a name search |
-| Sending | Right before the click that sends the invite, the point of no return: "Send" or "Send without a note" in its form | Reads LinkedIn's Sent list. Found: Sent. Not found: stays Sending and reads again after 10 minutes, up to 3 reads, then `unconfirmed`. The app never clicks Connect again for this person |
+| Sending | Right before each click that can send the invite, a point of no return: Connect, then "Send" or "Send without a note" in its form. The open form proves that Connect sent nothing, and the ask is Queued again until the last click | Reads LinkedIn's Sent list. Found: Sent. Not found: stays Sending and reads again after 10 minutes, up to 3 reads, then `unconfirmed`. The app never clicks Connect again for this person |
 | Sent | The app reads the invite back on the page | Waits for the accept |
 | Accepted, Messaged, Replied | The app reads each on LinkedIn | Continues from that state |
 

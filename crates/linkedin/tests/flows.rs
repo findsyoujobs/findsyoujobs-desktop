@@ -18,6 +18,7 @@ type Test = Result<(), Box<dyn Error>>;
 
 const SITE: &str = "https://site.test";
 const FORM: &str = "Personalize your invitation to Rhea N. by adding a note.";
+const CONNECT: &str = "send [Invites] by invite()";
 const NOTE: &str = "Hi Rhea, I would like to get a referral.";
 
 #[derive(Default)]
@@ -25,7 +26,7 @@ struct App {
     shows: HashMap<&'static str, Value>,
     leads: HashMap<&'static str, Result<&'static str, Broke>>,
     broken: HashMap<&'static str, Broke>,
-    refuses: Option<Broke>,
+    refuses: Option<(&'static str, Broke)>,
     after: HashMap<&'static str, Vec<(&'static str, Value)>>,
     fails: u32,
     log: Vec<String>,
@@ -47,6 +48,7 @@ fn paced(act: &Act) -> (&'static str, u64) {
         Act::Wheel { turns } => ("wheel", turns.iter().map(|turn| turn.gap_ms).sum()),
         Act::Rest { ms } => ("rest", *ms),
         Act::Send { path, .. } => ("send", path.iter().map(|step| step.gap_ms).sum()),
+        Act::Unsent => ("unsent", 0),
         Act::Spend { .. } => ("spend", 0),
     }
 }
@@ -97,7 +99,9 @@ impl App {
             }
             Act::Click { find, path } => self.press("click", &find, path.len()),
             Act::Send { meters, find, path } => {
-                if let Some(refusal) = &self.refuses {
+                if let Some((_, refusal)) =
+                    self.refuses.as_ref().filter(|(of, _)| find.ends_with(of))
+                {
                     return Err(refusal.clone());
                 }
                 self.press(&format!("send {meters:?} by"), &find, path.len())
@@ -105,6 +109,10 @@ impl App {
             Act::Type { keys, .. } => {
                 let text: String = keys.iter().map(|key| key.character).collect();
                 self.log.push(format!("type {text}"));
+                Ok(Value::Null)
+            }
+            Act::Unsent => {
+                self.log.push("unsent".to_owned());
                 Ok(Value::Null)
             }
             Act::Spend { meter } => {
@@ -218,7 +226,8 @@ async fn an_invite_with_a_note_goes_out_by_its_last_click_and_is_settled_on_the_
         app.log[1..],
         [
             "open /in/rhea-n/",
-            "click invite()",
+            "send [Invites] by invite()",
+            "unsent",
             "click button(\"Add a note\")",
             typed.as_str(),
             "send [Invites, Notes] by button(\"Send\")",
@@ -236,10 +245,11 @@ async fn an_invite_that_hides_in_the_menu_goes_out_bare() -> Test {
         .insert("Send without a note", vec![("invited", json!(["rhea-n"]))]);
     assert_eq!(outcome(app.run(invite(None)).await?)?, Outcome::Sent);
     assert_eq!(
-        app.log[2..5],
+        app.log[2..6],
         [
             "click more()",
-            "click invite()",
+            "send [Invites] by invite()",
+            "unsent",
             "send [Invites] by button(\"Send without a note\")",
         ]
     );
@@ -258,11 +268,7 @@ async fn a_person_who_can_get_no_invite_costs_none() -> Test {
             outcome(app.run(invite(None)).await?)?,
             Outcome::NotSent { why }
         );
-        assert!(
-            !app.has("click invite") && !app.has("send"),
-            "{:#?}",
-            app.log
-        );
+        assert!(!app.has("send"), "{:#?}", app.log);
     }
     Ok(())
 }
@@ -278,9 +284,9 @@ async fn a_connect_that_the_app_does_not_know_and_a_form_for_somebody_else_send_
             "Personalize your invitation to Dev P. by adding a note.",
         ),
     ];
-    for (shows, wanted) in [
-        (&unknown[..], "the person's own Connect"),
-        (&other[..], "the person's name in the invite form"),
+    for (shows, wanted, last) in [
+        (&unknown[..], "the person's own Connect", "click more()"),
+        (&other[..], "the person's name in the invite form", CONNECT),
     ] {
         let mut app = App::new(shows);
         let wanted = wanted.to_owned();
@@ -288,11 +294,7 @@ async fn a_connect_that_the_app_does_not_know_and_a_form_for_somebody_else_send_
             app.run(invite(Some(NOTE))).await?,
             Err(Fault::PageChanged { wanted })
         );
-        assert!(
-            !app.has("click button") && !app.has("send"),
-            "{:#?}",
-            app.log
-        );
+        assert_eq!(app.log.last().map(String::as_str), Some(last));
     }
     Ok(())
 }
@@ -304,8 +306,15 @@ async fn an_invite_with_no_form_after_the_click_is_settled_by_reading() -> Test 
         ("invite", json!([null])),
         ("invited", json!(["rhea-n"])),
     ]);
-    assert_eq!(outcome(app.run(invite(None)).await?)?, Outcome::Sent);
-    assert!(!app.has("send"), "{:#?}", app.log);
+    assert_eq!(outcome(app.run(invite(Some(NOTE))).await?)?, Outcome::Sent);
+    assert_eq!(
+        app.log[1..],
+        [
+            "open /in/rhea-n/",
+            CONNECT,
+            "open /mynetwork/invitation-manager/sent/"
+        ]
+    );
     Ok(())
 }
 
@@ -324,16 +333,12 @@ async fn a_form_that_asks_for_an_email_sends_nothing() -> Test {
         outcome(app.run(invite(Some(NOTE))).await?)?,
         Outcome::NotSent { why }
     );
-    assert!(
-        !app.has("click button") && !app.has("send"),
-        "{:#?}",
-        app.log
-    );
+    assert_eq!(app.log.last().map(String::as_str), Some(CONNECT));
     Ok(())
 }
 
 #[tokio::test]
-async fn an_app_that_refuses_the_last_click_ends_the_module_there() -> Test {
+async fn an_app_that_refuses_a_click_that_can_send_ends_the_module_there() -> Test {
     let shows = [
         profile(2, false),
         ("invite", json!([null])),
@@ -345,17 +350,19 @@ async fn an_app_that_refuses_the_last_click_ends_the_module_there() -> Test {
         person: rhea(),
         text: "Hi".to_owned(),
     };
-    for (ask, degree, last) in [
-        (invite(None), 2, "click invite()"),
-        (invite(Some(NOTE)), 2, &format!("type {NOTE}")),
-        (message, 1, "type Hi"),
+    for (ask, degree, refused, last) in [
+        (invite(None), 2, "invite()", "open /in/rhea-n/"),
+        (invite(None), 2, "(\"Send without a note\")", "unsent"),
+        (invite(Some(NOTE)), 2, "(\"Send\")", &format!("type {NOTE}")),
+        (message, 1, "send()", "type Hi"),
     ] {
         let mut app = App::new(&shows);
         app.shows.extend([profile(degree, false)]);
         let detail = "no invite is left".to_owned();
-        app.refuses = Some(Broke::Refused {
+        let refusal = Broke::Refused {
             detail: detail.clone(),
-        });
+        };
+        app.refuses = Some((refused, refusal));
         assert_eq!(app.run(ask).await?, Err(Fault::Refused { detail }));
         assert_eq!(app.log.last().map(String::as_str), Some(last));
         assert_eq!(app.acts.last().map(|(kind, _)| *kind), Some("send"));
@@ -382,8 +389,8 @@ async fn an_invite_whose_last_click_broke_is_settled_by_reading() -> Test {
             },
         );
         assert_eq!(outcome(app.run(invite(None)).await?)?, expected);
-        let clicks = app.log.iter().filter(|act| act.starts_with("send")).count();
-        assert_eq!(clicks, 1, "{:#?}", app.log);
+        let is_last = |act: &&String| act.starts_with("send") && *act != CONNECT;
+        assert_eq!(app.log.iter().filter(is_last).count(), 1, "{:#?}", app.log);
     }
     Ok(())
 }

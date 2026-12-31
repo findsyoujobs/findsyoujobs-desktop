@@ -41,7 +41,7 @@ use findsyoujobs_people::{
 };
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, ManualJob};
-use findsyoujobs_store::people::{account, set_account};
+use findsyoujobs_store::people::{account, set_account, spend, spends};
 use findsyoujobs_store::{Connection, Store};
 use model::{connect_to, streamed};
 use serde_json::{Value, json};
@@ -283,9 +283,10 @@ fn send(meters: &[Meter], find: &str) -> Act {
     }
 }
 
+const BLANK: &str = "() => [[document.body, null]]";
+
 fn after_a_send(meters: &[Meter], answer: Result<Found, Fault>) -> Says {
-    let blank = "() => [[document.body, null]]";
-    Says::After(vec![send(meters, blank)], answer)
+    Says::After(vec![send(meters, BLANK)], answer)
 }
 
 fn it_is_out() -> Result<Found, Fault> {
@@ -474,6 +475,18 @@ impl App {
             })
             .await?;
         Ok(job(&list))
+    }
+
+    async fn used(&self) -> Outcome<[usize; 2]> {
+        let now = self.ctx.clock.now();
+        let spends = self.ctx.store.read(move |db: &_| spends(db, now)).await?;
+        let of = |meter: Meter| {
+            spends
+                .iter()
+                .filter(|one| one.meter == meter.name())
+                .count()
+        };
+        Ok([of(Meter::Invites), of(Meter::Notes)])
     }
 
     async fn forms(&self) -> Outcome<Vec<(bool, String)>> {
@@ -855,7 +868,13 @@ async fn r12_17_asking_turned_off_with_the_mouse_on_the_button_stops_the_click()
     for _ in 0..2 {
         let url = format!("http://{}/", server.address);
         let script = TELL.to_owned();
-        let acts = vec![Act::Open { url }, Act::Read { script }, send(NOTED, LINK)];
+        let acts = vec![
+            send(BARE, BLANK),
+            Act::Unsent,
+            Act::Open { url },
+            Act::Read { script },
+            send(NOTED, LINK),
+        ];
         app.site.on("invite", Says::After(acts, it_is_out()));
     }
     app.site.on("people", one_person(2));
@@ -885,6 +904,7 @@ async fn r12_17_asking_turned_off_with_the_mouse_on_the_button_stops_the_click()
     let job = app.stand(&[("Omar S.", "paused")]).await?;
     assert_eq!(app.ask_of(&job, "Omar S.")?["sent_at"], Value::Null);
     assert_eq!(clicks(), 0, "the click went out");
+    assert_eq!(app.used().await?, [0, 0]);
 
     load.notify_one();
     app.call("people.set", json!({ "asks_first": true }))
@@ -892,6 +912,7 @@ async fn r12_17_asking_turned_off_with_the_mouse_on_the_button_stops_the_click()
     app.stand(&[("Omar S.", "invite_sent")]).await?;
     asked_for(&server, CLICKED).await?;
     assert_eq!(clicks(), 1);
+    assert_eq!(app.used().await?, [1, 1]);
     app.end().await
 }
 
@@ -913,6 +934,148 @@ async fn r12_10_an_ask_whose_click_never_came_is_tried_again_after_a_day() -> Ou
     })
     .await?;
     assert_eq!(app.site.times("invite"), 1);
+    Ok(())
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn r12_6_an_invite_that_goes_out_with_no_form_counts_and_the_14th_of_the_day_waits() -> Outcome
+{
+    for connect in [sent(BARE), Says::Now(it_is_out())] {
+        let app = App::in_chrome().await?;
+        let start = app.ctx.clock.now();
+        let twelve = move |db: &Connection| {
+            (0..12).try_for_each(|_| spend(db, Meter::Invites.name(), None, start))
+        };
+        app.ctx.store.write(twelve).await?;
+        app.site.on("people", two_people());
+        app.site.on("invite", connect);
+        app.site.on("invite", sent(NOTED));
+        app.start().await?;
+        app.stand(&[("Omar S.", "queued"), ("Rhea Nair", "queued")])
+            .await?;
+        app.seam.run(FIRST);
+        let job = app.stand(&[("Omar S.", "invite_sent")]).await?;
+        let now = app.ctx.clock.now();
+        assert_eq!(app.ask_of(&job, "Omar S.")?["sent_at"], now);
+        assert_eq!(app.ask_of(&job, "Omar S.")?["text"], "", "no note went out");
+        assert_eq!(app.used().await?, [13, 0]);
+        assert_eq!(
+            app.ctx.store.read(account).await?.next_send_at,
+            now + 60_000
+        );
+        let day = i64::try_from(DAY.as_millis())?;
+        assert_eq!(app.ask_of(&job, "Rhea Nair")?["goes_at"], start + day);
+        app.seam.run(HOUR * 23);
+        app.until("referrals.list", |_| true).await?;
+        assert_eq!(app.site.times("invite"), 1);
+        app.seam.run(HOUR);
+        app.stand(&[("Rhea Nair", "invite_sent")]).await?;
+        app.end().await?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn r12_6_an_invite_whose_form_asks_for_an_email_counts_nothing() -> Outcome {
+    let app = App::in_chrome().await?;
+    app.site.on("people", one_person(2));
+    let settled = Found::Settled {
+        outcome: Ended::NotSent {
+            why: Why::AsksForEmail,
+        },
+        rest_ms: 60_000,
+    };
+    app.site.on("invite", after_a_send(BARE, Ok(settled)));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    let job = app.stand(&[("Omar S.", "found")]).await?;
+    assert_eq!(job["people"][0]["not_asked"], "asks_for_email");
+    assert_eq!(app.used().await?, [0, 0]);
+    app.end().await
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn r12_10_an_invite_whose_form_stands_open_has_not_gone_out() -> Outcome {
+    let app = App::in_chrome().await?;
+    app.site.on("people", one_person(2));
+    let form = || vec![send(BARE, BLANK), Act::Unsent];
+    let wanted = "Add a note".to_owned();
+    app.site.on(
+        "invite",
+        Says::After(form(), Err(Fault::PageChanged { wanted })),
+    );
+    let mut whole = form();
+    whole.push(send(NOTED, BLANK));
+    app.site.on("invite", Says::After(whole, it_is_out()));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    assert_eq!(app.failed("people_send").await?, "site_changed");
+    let job = app.stand(&[("Omar S.", "queued")]).await?;
+    let next = app.ctx.clock.now() + 86_400_000;
+    assert_eq!(app.ask_of(&job, "Omar S.")?["goes_at"], next);
+    assert_eq!(app.ask_of(&job, "Omar S.")?["sent_at"], Value::Null);
+    assert_eq!(app.used().await?, [0, 0]);
+    app.seam.run(DAY);
+    let job = app.stand(&[("Omar S.", "invite_sent")]).await?;
+    assert_ne!(app.ask_of(&job, "Omar S.")?["text"], "");
+    assert_eq!(app.used().await?, [1, 1]);
+    app.end().await
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn r12_10_a_run_can_be_cancelled_while_the_form_stands_open() -> Outcome {
+    let server = Server::plain(|_| ok("")).await?;
+    let app = App::in_chrome().await?;
+    app.site.on("people", one_person(2));
+    let ms = u64::try_from(HOUR.as_millis())?;
+    let url = format!("http://{}/", server.address);
+    let acts = vec![
+        send(BARE, BLANK),
+        Act::Unsent,
+        Act::Open { url },
+        Act::Rest { ms },
+        send(NOTED, BLANK),
+    ];
+    app.site.on("invite", Says::After(acts, it_is_out()));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    asked_for(&server, "/").await?;
+    let run = |list: &Value| {
+        let mut all = list["operations"].as_array().into_iter().flatten();
+        all.find(|one| one["kind"] == "people_send").cloned()
+    };
+    let list = app.call("operations.list", json!({})).await?;
+    let id = run(&list).ok_or("no run")?["id"].clone();
+    app.call("operations.cancel", json!({ "id": id })).await?;
+    app.until("operations.list", |list| {
+        run(list).is_some_and(|one| one["state"] == "cancelled")
+    })
+    .await?;
+    let job = app.stand(&[("Omar S.", "queued")]).await?;
+    assert_eq!(app.ask_of(&job, "Omar S.")?["sent_at"], Value::Null);
+    assert_eq!(app.used().await?, [0, 0]);
+    app.end().await
+}
+
+#[tokio::test]
+async fn only_a_click_that_this_run_made_can_be_taken_back() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", one_person(2));
+    app.site
+        .on("invite", Says::After(vec![Act::Unsent], it_is_out()));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    app.until("referrals.list", |_| !locked(&app.site.refused).is_empty())
+        .await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
     Ok(())
 }
 

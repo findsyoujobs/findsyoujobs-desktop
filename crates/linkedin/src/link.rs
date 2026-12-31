@@ -168,6 +168,10 @@ impl Link {
         self.act(Act::Spend { meter }).await.map(drop)
     }
 
+    pub(crate) async fn unsent(&mut self) -> Result<(), Fault> {
+        self.act(Act::Unsent).await.map(drop)
+    }
+
     pub(crate) async fn send(
         &mut self,
         meters: Vec<Meter>,

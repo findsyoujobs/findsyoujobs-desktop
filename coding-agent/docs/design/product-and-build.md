@@ -530,10 +530,10 @@ The browser host is the part of the core that launches and drives Chrome. Its ru
 | Action | Point of no return | Verify read |
 |---|---|---|
 | A message on LinkedIn | The click on Send. The app types no line break, so its typing sends nothing | The thread's last message is the app's, sent after the attempt began |
-| An invite | The click on "Send" or "Send without a note" in its form | LinkedIn's Sent list, or Pending on the profile ([section 6.5][s6.5]) |
+| An invite | The click on Connect, until its form opens. Then the click on "Send" or "Send without a note" in that form | LinkedIn's Sent list, or Pending on the profile ([section 6.5][s6.5]) |
 | An application | The Submit click | The confirmation page, else the employer's status page, else the receipt mail |
 
-After the point of no return, a failure is settled by the verify read, up to 3 times, on a relaunched browser if need be. The old design spaced the reads 5, 15 and 30 s apart. [Section 6.5][s6.5] spaces LinkedIn's Sent-list reads 10 minutes apart, because the list may lag. Each send's charge against its limit is kept or refunded to match the site's answer: charged right before the click that sends, refunded only on proof that nothing was sent.
+After the point of no return, a failure is settled by the verify read, up to 3 times, on a relaunched browser if need be. The old design spaced the reads 5, 15 and 30 s apart. [Section 6.5][s6.5] spaces LinkedIn's Sent-list reads 10 minutes apart, because the list may lag. Each send's charge against its limit is kept or refunded to match the site's answer: charged right before each click that can send, refunded only on proof that nothing was sent.
 
 <a id="1975-coded-errors"></a>**Coded errors (Requirement).** Every browser failure leaves the host as 1 of these codes: `deadline`, `browser_crashed`, `browser_missing`, `window_closed`, `dns`, `tls`, `http_status(n)`, `selector_missing`, `account_wall`, `throttled`. The UI shows each in all 13 languages. The old app showed `TargetClosedError: Target page, context or browser has been closed` when the candidate closed the Applier's window.
 
