@@ -167,7 +167,7 @@ pub enum StepState {
     Waiting,
     Done,
     Failed,
-    /// The turn ended before the tool did.
+    /// The turn ended before the tool did, or the user stopped the work that the tool queued.
     Stopped,
 }
 

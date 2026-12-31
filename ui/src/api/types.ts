@@ -574,7 +574,7 @@ export type StepState =
    */
   | "waiting"
   /**
-   * The turn ended before the tool did.
+   * The turn ended before the tool did, or the user stopped the work that the tool queued.
    */
   | "stopped";
 /**

@@ -8,7 +8,7 @@ use findsyoujobs_store::Connection;
 use findsyoujobs_store::jobs::{self, ScannedJob};
 
 /// Casey's reply that shows a plan of steps and tools, and calls the tool of the first one.
-fn plans(say: &str, plan: &[(&str, &str)], args: Value) -> String {
+pub fn plans(say: &str, plan: &[(&str, &str)], args: Value) -> String {
     let steps: Vec<Value> = plan
         .iter()
         .map(|(step, tool)| json!({ "step": step, "tool": tool }))
@@ -22,7 +22,7 @@ fn model() -> Value {
 }
 
 /// Each plan card of the chat, as the text, the tool and the state of its steps.
-fn cards(chat: &Value) -> Vec<Vec<(String, String, String)>> {
+pub fn cards(chat: &Value) -> Vec<Vec<(String, String, String)>> {
     let word = |value: &Value| value.as_str().unwrap_or_default().to_owned();
     let messages = chat["messages"].as_array().into_iter().flatten();
     let plans = messages.filter_map(|message| message["plan"]["steps"].as_array());
@@ -40,7 +40,7 @@ fn cards(chat: &Value) -> Vec<Vec<(String, String, String)>> {
         .collect()
 }
 
-fn step(text: &str, tool: &str, state: &str) -> (String, String, String) {
+pub fn step(text: &str, tool: &str, state: &str) -> (String, String, String) {
     (text.to_owned(), tool.to_owned(), state.to_owned())
 }
 
