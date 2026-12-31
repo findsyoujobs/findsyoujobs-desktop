@@ -217,6 +217,7 @@ pub(crate) fn of_board(
         from: vec![was_on.to_string()],
         to: vec![is_on.to_string()],
     });
+    let about = if is_open_board(source) { source } else { about };
     let change = Change {
         about: vec![about.to_owned()],
         fields: Vec::from_iter(field),
