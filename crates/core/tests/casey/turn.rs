@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::pin::pin;
 use std::sync::mpsc;
 use std::thread;
 
@@ -6,6 +7,7 @@ use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_fake_llm::{Received, Reply};
 use findsyoujobs_store::Connection;
 use findsyoujobs_store::jobs::{self, ScannedJob};
+use futures_util::FutureExt;
 use serde_json::{Value, json};
 use tokio::runtime::Builder;
 use tokio::sync::{oneshot, watch};
@@ -732,16 +734,18 @@ async fn a_stop_while_casey_reads_what_the_user_wrote_after_the_answer_stops_the
 }
 
 /// Sends a message while the store is held, and does `then` once the store has the message in its queue.
+/// A message reads 2 times before its write. The store has 1 reader, so each `chats.get` ends after the
+/// read that the message asked for.
 async fn sent_meanwhile<T>(app: &App, asked: &Asked, then: impl Future<Output = T>) -> Outcome<T> {
-    let queued = async {
-        for _ in 0..2 {
-            app.call("chats.get", json!({ "id": asked.chat })).await?;
-        }
-        Ok::<_, CoreError>(then.await)
-    };
-    let (sent, then) = tokio::join!(app.send(&asked.chat, "Count them"), queued);
-    sent?;
-    Ok(then?)
+    let mut sent = pin!(app.send(&asked.chat, "Count them"));
+    for _ in 0..2 {
+        assert!(sent.as_mut().now_or_never().is_none(), "it read nothing");
+        app.call("chats.get", json!({ "id": asked.chat })).await?;
+    }
+    assert!(sent.as_mut().now_or_never().is_none(), "it wrote nothing");
+    let then = then.await;
+    sent.await?;
+    Ok(then)
 }
 
 impl Asked {
