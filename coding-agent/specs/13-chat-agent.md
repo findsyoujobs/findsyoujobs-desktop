@@ -140,6 +140,7 @@ The chat's mood is computed from its turn, its last message and its plan, so no 
 | `chats.undo` | Free, ReversibleWrite | Puts back what 1 step of Casey's changed ([section 5.1](#51-the-loop)) |
 | `chats.send` | LlmSpend, ReversibleWrite | 1 user message, with what the user sees. Queues the turn |
 | `nudges.next` | Free, Read | Today's nudge, if any |
+| `browser.*` | Free | The page that a turn has open ([section 5.5](#55-the-browser-tools)) |
 
 `chats.*` are excluded from the agent's own tools (an agent that writes its own chats loops). Each change to a chat sends the event `chat.changed { id }`.
 
@@ -147,7 +148,29 @@ The chat's mood is computed from its turn, its last message and its plan, so no 
 
 Per [`ui.md` section 4.8][ui-4.8]: the bubble with its nudge note; the window with the chat list (resize, collapse), the conversation, the plan card, the action cards, the composer; the footer line. The design's mic button waits for v0.2. Casey's mood follows the chat's state: think while a turn runs, joy when a plan finishes, wink on a nudge, calm on an empty chat. The window floats at the bottom right, over every screen, the live view included. Docking it beside that view is a v0.1.1 question for testers (maintainer, 2026-12-14, [design section 13.1][chatagent]).
 
-### 5.5 Voice
+### 5.5 The browser tools
+
+7 actions act on 1 page, for [R13.8][R13.8] to [R13.10][R13.10]. Each is free, runs in the page's own lane with that lane's deadlines, and is refused at Read only.
+
+| Action | What it does |
+|---|---|
+| `browser.navigate` | Opens an http or https link |
+| `browser.observe` | Lists the fields, then the buttons and the links, those of the page's header and footer last. Each has an id, a kind, a label, what it holds and what it offers |
+| `browser.read_text` | The words that the page shows |
+| `browser.click` | Clicks a button or a link, follows a new tab, and says whether the page changed |
+| `browser.type` | Types in a text field. It refuses a password field, and a line break in a field where Enter can send |
+| `browser.choose` | Takes 1 option of a list, a group or a box, by the option's exact words. A wrong option's error names those on offer |
+| `browser.upload` | Prints the user's own resume, or the resume of an application, to a PDF and gives it to a file field. It takes `resume` or a document's id, so a path is an unknown document |
+
+An id holds for 1 look. An id from an older look, or of an element that the page took away, fails with `element_expired`.
+
+**The page belongs to the turn.** The live view shows the pages of the Applier's runs, and not yet the page of a turn. So a turn has a page of its own, in the browser profile that the Applier uses. The first `browser.navigate` opens it, and it closes as the turn ends. Before that, and for the user's own call, the other 6 fail with `no_page`. The step that shows a turn's page in the live view hands Casey the page on the screen.
+
+**No browser tool sends.** `browser.click` refuses a button that sends a form, an invite or a message, at every level, with `only_the_user`. `apply.start` is the 1 path of an application: it writes the run before the click and settles it by reading ([`AGENTS.md`][agents], 1 path per action). The words of the button and the form around it decide. On a page that asks for an email or a file, any button that submits an HTML form counts, unless its words say that it opens the next page.
+
+**The screenshot of [R13.8][R13.8] waits.** The app's request to a model carries text only.
+
+### 5.6 Voice
 
 Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its notes from the old design, the OS speech-to-text with on-device recognition per OS, move to row B7.
 

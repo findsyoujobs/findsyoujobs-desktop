@@ -856,7 +856,9 @@
     "only_the_user": "Toi seul peux faire cela. Casey ne le peut pas.",
     "autopilot_off": "L'envoi en pilote automatique est désactivé dans Réglages, Candidatures, donc Casey n'envoie pas ceci.",
     "no_sending": "La conversation de Casey est sur Aucun envoi, donc rien n'a été envoyé.",
-    "read_only": "Cette conversation est en Lecture seule, donc Casey ne modifie que des documents."
+    "read_only": "Cette conversation est en Lecture seule, donc Casey ne modifie que des documents.",
+    "no_page": "Casey n'a aucune page ouverte.",
+    "element_expired": "La page a changé avant que Casey ait pu agir."
   },
   "tailored": {
     "title": "CV adapté",

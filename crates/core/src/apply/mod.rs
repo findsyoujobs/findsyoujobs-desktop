@@ -5,6 +5,7 @@ mod ask;
 mod code;
 mod fill;
 mod form;
+pub mod page;
 mod rules;
 mod run;
 mod submit;

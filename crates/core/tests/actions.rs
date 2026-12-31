@@ -138,6 +138,18 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 false
             ),
             (
+                "browser.choose",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "browser.click",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "browser.hand_back",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -150,11 +162,31 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "browser.navigate",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("browser.observe", Cost::Free, Reversibility::Read, true),
             ("browser.pages", Cost::Free, Reversibility::Read, true),
+            ("browser.read_text", Cost::Free, Reversibility::Read, true),
             ("browser.show", Cost::Free, Reversibility::Read, true),
             ("browser.status", Cost::Free, Reversibility::Read, true),
             (
                 "browser.take_control",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "browser.type",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "browser.upload",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
@@ -614,9 +646,14 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
+            "browser.choose" => json!({ "id": "a-1", "option": "on" }),
+            "browser.click" => json!({ "id": "a-1" }),
+            "browser.navigate" => json!({ "url": "https://a.b/c" }),
             "browser.show" => json!({ "page": 1, "width": 756, "height": 469 }),
             "browser.input" => json!({ "page": 1, "events": [] }),
             "browser.hand_back" | "browser.take_control" => json!({ "page": 1 }),
+            "browser.type" => json!({ "id": "a-1", "text": "a text" }),
+            "browser.upload" => json!({ "id": "a-1", "document_id": "resume" }),
             "chats.delete" => json!({ "id": "chat-1" }),
             "chats.get" | "chats.read" => json!({ "id": "chat-2" }),
             "chats.rename" => json!({ "id": "chat-2", "title": "a name" }),
@@ -693,6 +730,12 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         if action.name == "apply.code" {
             let no_form_waits = answer.map_err(|error| error.code());
             assert_eq!(no_form_waits, Err(ErrorCode::InvalidInput));
+            continue;
+        }
+        let is_for_the_window = ["browser.hide", "browser.pages", "browser.status"];
+        if action.name.starts_with("browser.") && !is_for_the_window.contains(&action.name) {
+            let has_no_page = answer.map_err(|error| error.code());
+            assert_eq!(has_no_page, Err(ErrorCode::NoPage), "{}", action.name);
             continue;
         }
         if action.name == "apply.start" {

@@ -854,7 +854,9 @@
     "only_the_user": "Only you can do this. Casey can't.",
     "autopilot_off": "Submit on autopilot is off in Settings, Applying, so Casey does not send this.",
     "no_sending": "Casey's chat is at No sending, so nothing was sent.",
-    "read_only": "This chat is at Read only, so Casey changes nothing but documents."
+    "read_only": "This chat is at Read only, so Casey changes nothing but documents.",
+    "no_page": "Casey has no page open.",
+    "element_expired": "The page changed before Casey could act on it."
   },
   "tailored": {
     "title": "Tailored resume",

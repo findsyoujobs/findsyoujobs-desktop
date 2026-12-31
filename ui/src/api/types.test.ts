@@ -154,6 +154,8 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "autopilot_off",
     "no_sending",
     "read_only",
+    "no_page",
+    "element_expired",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
 });
