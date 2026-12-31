@@ -408,8 +408,9 @@ impl Page {
         let act = async {
             self.on::<Value>(node, "awaited", vec![]).await?;
             let sent = act.await;
+            let give_up = self.evaluate_in(&node.document, "globalThis.giveUp()".to_owned());
             let gave_up = select! {
-                gave_up = self.on::<Value>(node, "giveUp", vec![]) => gave_up.map(drop),
+                gave_up = give_up => gave_up.map(drop),
                 left = self.leaves(node, asked) => left,
             };
             match gave_up {

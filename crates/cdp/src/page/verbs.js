@@ -182,8 +182,6 @@
 
     awaited: () => globalThis.awaited,
 
-    giveUp: () => globalThis.giveUp(),
-
     pressed: (node) => ({
       checked: node.checked ?? (node.hasAttribute("aria-checked") ? node.getAttribute("aria-checked") === "true" : null),
       expanded: node.hasAttribute("aria-expanded") ? node.getAttribute("aria-expanded") === "true" : null,

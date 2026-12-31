@@ -38,6 +38,19 @@ async fn j9_36_a_covered_button_is_never_pressed_and_the_cover_is_named() -> Out
     Ok(())
 }
 
+/// A list of options that goes at the press leaves the click with nothing to land on.
+#[tokio::test]
+async fn j9_36_a_click_ends_when_the_press_takes_its_target_away() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("veil.html").await?;
+    let far = done(page.find("#far")).await?;
+    let goes = "void addEventListener('mousedown', () => document.querySelector('#far').remove())";
+    reads(&page, goes).await?;
+    let missed = refused(page.click(&far, &path())).await?;
+    assert_eq!(missed, PageError::ClickNotReceived);
+    Ok(())
+}
+
 #[tokio::test]
 async fn j9_36_a_field_the_page_clears_or_reformats_reads_as_changed() -> Outcome {
     let rig = Rig::start().await?;
