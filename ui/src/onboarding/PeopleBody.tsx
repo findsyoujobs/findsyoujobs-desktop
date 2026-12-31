@@ -13,7 +13,7 @@ export function PeopleBody({ shell, store, people }: Props) {
   if (people.phase === "loading") return <div aria-busy="true" className="h-[180px] rounded-xl bg-fill" />;
   if (people.phase === "unopened") return <Failure t={t} title={t("referrals.unopened")} error={people.error} again={t("failed.retry")} retry={store.refresh} />;
   const { account } = people.list;
-  if (account.state === "off") return <Promises t={t} site={account.site} wayOut={t("onboarding.people.way_out")} />;
+  if (account.state === "off") return <Promises shell={shell} account={account} wayOut={t("onboarding.people.way_out")} />;
   return (
     <Card>
       <Account shell={shell} store={store} account={account} />

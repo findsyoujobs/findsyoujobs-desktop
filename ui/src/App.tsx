@@ -57,7 +57,7 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
     case "live":
       return <LiveView shell={shell} store={live} applications={applications} go={open} />;
     case "referrals":
-      return <Referrals shell={shell} store={referrals} discover={() => open("discover")} settings={() => open("asks")} />;
+      return <Referrals shell={shell} store={referrals} applications={applications} discover={() => open("discover")} settings={() => open("asks")} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "usage":

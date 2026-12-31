@@ -1,15 +1,16 @@
 import { useState } from "react";
-import type { JobReferral, PeopleAccount } from "../api/types";
+import type { ApplicationCard, JobReferral, PeopleAccount } from "../api/types";
+import { standing } from "../applications/needs";
 import { Avatar } from "../Avatar";
 import { badgeTone } from "../discover/Score";
-import { count, daysWords } from "../discover/words";
+import { count } from "../discover/words";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { cell, chip, head, small } from "./looks";
 import type { ReferralsStore } from "./store";
 import { chips, chipWords, nextStep, readWords, type Row, waitPill, whyPicked } from "./words";
 
-type Props = { shell: Ready; store: ReferralsStore; account: PeopleAccount; jobs: readonly JobReferral[]; read: (row: Row) => void; change: () => void };
+type Props = { shell: Ready; store: ReferralsStore; account: PeopleAccount; cards: readonly ApplicationCard[]; jobs: readonly JobReferral[]; read: (row: Row) => void; change: () => void };
 
 function Wait({ shell, store, job, wait, change, close }: { shell: Ready; store: ReferralsStore; job: JobReferral; wait: number; change: () => void; close: () => void }) {
   const { t, settings } = shell;
@@ -19,7 +20,7 @@ function Wait({ shell, store, job, wait, change, close }: { shell: Ready; store:
         <Icon name="clock" size={17} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-[7px] text-13 leading-1.55 text-ink2">
-        <p className="text-13.5 font-bold text-ink">{t("referrals.wait.title", { days: daysWords(settings.language, wait) })}</p>
+        <p className="text-13.5 font-bold text-ink">{t("referrals.wait.title", { count: wait, number: count(settings.language, wait) })}</p>
         <p>{t("referrals.wait.during")}</p>
         <p title={t("referrals.wait.tip")}>
           <b className="text-ink">{t("referrals.wait.at_once")}</b> {t("referrals.wait.for_good")}
@@ -109,9 +110,11 @@ function Which({ shell: { t }, store, site, job }: { shell: Ready; store: Referr
   );
 }
 
-function Group({ shell, store, account, job, read, change }: Omit<Props, "jobs"> & { job: JobReferral }) {
+function Group({ shell, store, account, cards, job, read, change }: Omit<Props, "jobs"> & { job: JobReferral }) {
   const [isAsking, setIsAsking] = useState(false);
   const { t, settings } = shell;
+  const card = cards.find(({ id }) => id === job.application_id);
+  const work = card && standing(shell, card)?.says;
   const wait = account.settings.wait_days;
   const pill = waitPill(shell, job, wait);
   const canApply = job.applies_at !== null;
@@ -122,7 +125,7 @@ function Group({ shell, store, account, job, read, change }: Omit<Props, "jobs">
         <Avatar company={job.company} size="card" />
         <div className="min-w-0">
           <h2 className="text-14.5 leading-1.3 font-bold">{job.title}</h2>
-          <p className="text-12 text-ink3">{[job.company, job.location, t(`applications.stage.${job.stage}`)].filter((part) => part !== "").join(" · ")}</p>
+          <p className="text-12 text-ink3">{[job.company, job.location, t(`applications.stage.${job.stage}`), work].filter((part) => part !== undefined && part !== "").join(" · ")}</p>
         </div>
         {job.score !== null && (
           <span title={t("applications.score")} className={`grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg px-1.5 text-13 font-extrabold ${badgeTone(job.score)}`}>
