@@ -339,7 +339,8 @@ impl Index {
     /// The places that the names of 1 option mean: the innermost of an address, or each of a list. Of 2 places with 1
     /// name it is the one that the app's own list gives, or else the one where more people live, but a code with 2
     /// meanings is none. If a city elsewhere has about as many people, it is only the country of both. A region or a
-    /// country with a large city of its own name is that city, and one with an area in it is that area.
+    /// country with a large city of its own name is that city, and one with an area in it is that area. An area that
+    /// stands before an address elsewhere is a place of its own, so "Bay Area, New York" names the area first.
     fn innermost(&self, names: &[Name]) -> Vec<Spot> {
         let Some(address) = self.meanings(names, &[]).pop() else {
             return Vec::new();
@@ -368,7 +369,8 @@ impl Index {
                     }
                     _ => (is_sure || !address.is_code).then_some(largest),
                 };
-                place.into_iter().collect()
+                let area = self.first_area(names, place);
+                area.into_iter().chain(place).collect()
             }
             None => self.listed(names),
         };
@@ -382,6 +384,21 @@ impl Index {
                 .unwrap_or(place)
         };
         places.into_iter().map(exact).collect()
+    }
+
+    /// The area that 1 option names before `place`, which lies elsewhere. A name before the area is around it.
+    fn first_area(&self, names: &[Name], place: Option<Spot>) -> Option<Spot> {
+        let is_area = |spot: &Spot| matches!(spot, Spot::Area(_));
+        names.iter().enumerate().find_map(|(at, name)| {
+            let area = *name.spots.first()?;
+            let is_around = |outer: &Name| outer.spots.iter().any(|spot| self.holds(*spot, area));
+            let is_first = name.spots.iter().all(is_area)
+                && !name.is_part
+                && !name.is_code
+                && names[..at].iter().all(is_around)
+                && !place.is_some_and(|place| self.holds(area, place));
+            is_first.then_some(area)
+        })
     }
 
     /// Whether a name may as well mean `city` as the larger `other`, which is in another region.
@@ -949,6 +966,35 @@ mod tests {
                 " | California | United States",
             ),
             ("Bay Area, Seattle, Boston", " | California | United States"),
+            ("Bay Area, New York", " | California | United States"),
+            ("Bay Area, then New York", " | California | United States"),
+            ("Bay Area, New York, NY", " | California | United States"),
+            ("USA, Bay Area, New York", " | California | United States"),
+            (
+                "Americas, Bay Area, New York",
+                " | California | United States",
+            ),
+            (
+                "Texas, Bay Area, Austin",
+                "Austin | Texas | United States",
+            ),
+            (
+                "San Francisco Bay Area, California",
+                " | California | United States",
+            ),
+            (
+                "Bay Area, Oakland, CA",
+                "Oakland | California | United States",
+            ),
+            (
+                "New York, Bay Area",
+                "New York | New York | United States",
+            ),
+            ("EMEA, Berlin", "Berlin | State of Berlin | Germany"),
+            (
+                "NCR, Philippines",
+                " | National Capital Region | Philippines",
+            ),
             (
                 "San Francisco Bay Area, United States",
                 " | California | United States",
@@ -1023,6 +1069,8 @@ mod tests {
             (oakland, "Remote - California", true),
             (los_angeles, "San Francisco Bay Area", false),
             (los_angeles, "Bay Area, CA; Seattle, WA", false),
+            (oakland, "Bay Area, New York", true),
+            (new_york, "Bay Area, New York", false),
             (los_angeles, "Remote - California", true),
             (pune, "Maharashtra, India", true),
             (pune, "Delhi NCR", false),
