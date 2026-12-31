@@ -16,6 +16,16 @@ const OPENERS: [&str; 6] = [
     "I hope to get a referral for the role of {role} at {company}.",
 ];
 
+/// How the message after an accept can go on from the note.
+const MORE: [&str; 6] = [
+    "To add to my note, this is my closest work to the role of {role}:",
+    "My note was short, so here is my closest work to the role of {role}:",
+    "There was no room in my note for this. It is my closest work to the role of {role}:",
+    "Of all I have worked on, this is the closest to the role of {role}:",
+    "This is the work I have done that fits the role of {role} best:",
+    "For the role of {role}, this is my most relevant work:",
+];
+
 /// The job and the person that an ask is about.
 #[derive(Clone, Copy)]
 pub(super) struct About<'a> {
@@ -25,9 +35,9 @@ pub(super) struct About<'a> {
     pub pitch: &'a Pitch,
 }
 
-/// A number that picks 1 of the openers.
+/// A number that picks 1 sentence of a pool.
 pub(super) fn draw() -> usize {
-    fastrand::usize(..OPENERS.len())
+    fastrand::usize(..OPENERS.len() * MORE.len())
 }
 
 fn opener(draw: usize, title: &str, company: &str) -> String {
@@ -100,13 +110,12 @@ pub(super) fn message(about: About<'_>, draw: usize, is_accept: bool) -> String 
 }
 
 /// The message to a person who accepted an invite whose note had the ask.
-pub(super) fn more(about: About<'_>) -> String {
+pub(super) fn more(about: About<'_>, draw: usize) -> String {
     let detail = about.pitch.detail.trim().trim_end_matches('.');
+    let more = MORE[draw % MORE.len()].replace("{role}", short_title(about.title));
     format!(
-        "Hi {}, thanks for connecting. To add to my note, this is my closest work to the role of {}: \
-         {detail}. Happy to send my resume if that helps.",
+        "Hi {}, thanks for connecting. {more} {detail}. Happy to send my resume if that helps.",
         first_name(about.name),
-        short_title(about.title),
     )
 }
 
@@ -336,6 +345,15 @@ mod tests {
         notes.sort();
         notes.dedup();
         assert_eq!(notes.len(), OPENERS.len());
+        let mut messages: Vec<_> = (0..MORE.len()).map(|draw| more(about, draw)).collect();
+        assert!(
+            messages
+                .iter()
+                .all(|one| one.contains("the role of Engineer"))
+        );
+        messages.sort();
+        messages.dedup();
+        assert_eq!(messages.len(), MORE.len());
     }
 
     #[test]
@@ -348,7 +366,7 @@ mod tests {
             &pitch,
         );
         assert_eq!(
-            more(about),
+            more(about, 0),
             "Hi Jonas, thanks for connecting. To add to my note, this is my closest work to the role of \
              Backend Engineer: Rewrote the billing ledger that carries 2 million transactions a day. \
              Happy to send my resume if that helps."

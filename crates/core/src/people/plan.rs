@@ -592,7 +592,7 @@ fn follow_up(db: &Connection, desk: &Desk, now: i64) -> Result<usize, StoreError
         let text = if ask.text.is_empty() {
             words::message(about, words::draw(), true)
         } else {
-            words::more(about)
+            words::more(about, words::draw())
         };
         let (id, kind) = (&referral.application_id, AskKind::Message);
         queued += usize::from(store::queue(db, id, contact, kind, &text, now)?);
