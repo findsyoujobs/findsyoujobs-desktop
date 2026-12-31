@@ -269,12 +269,9 @@ fn standing(desk: &Desk, person: &Person, referral: &Referral) -> (Standing, i64
     (standing, sent_at)
 }
 
-/// What the queued asks do if nothing changes.
 #[derive(Default)]
 struct Ahead {
-    /// When each one goes out.
     goes: HashMap<String, i64>,
-    /// The one that takes the last note of the month, and how many notes the month has.
     last_note: Option<(String, u32)>,
 }
 
@@ -452,8 +449,6 @@ pub async fn discover(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, Cor
     Ok(NoOutput {})
 }
 
-/// The key of an application's employer, and what the app knows of it. `None` says that the application asks
-/// nobody.
 fn employer_of(
     db: &Connection,
     application: &str,

@@ -392,8 +392,6 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
     chrome_is_gone(app.folder.path()).await
 }
 
-/// Executive Aviation's form asks "who referred you?". The candidate entered a referrer for 2 jobs, for
-/// the first without their word that a form may name them.
 #[tokio::test]
 async fn r12_26_a_form_names_the_referrer_only_once_they_allowed_it() -> Outcome {
     let form = include_str!("../../../fixtures/apply/jazzhr-box-sets.html");

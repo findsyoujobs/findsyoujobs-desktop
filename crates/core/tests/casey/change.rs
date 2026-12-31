@@ -81,7 +81,6 @@ async fn r13_2_casey_changes_how_long_an_application_waits_and_the_user_puts_it_
     Ok(())
 }
 
-/// A change of the plan takes the user's own numbers away, so its undo brings them back too.
 #[tokio::test]
 async fn r12_5_casey_changes_a_limit_set_by_hand_and_the_user_puts_the_old_number_back() -> Outcome
 {

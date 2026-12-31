@@ -16,29 +16,21 @@ use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1_000;
-/// The first ask after a sign-in waits this long, so the account does not start with one.
 const AFTER_SIGN_IN_MS: i64 = 20 * 60 * 1_000;
-/// A send that broke after its point of no return gives no rest of its own, so the next one waits for the
-/// longest rest between 2 sends (R12.11).
 const LONGEST_REST_MS: i64 = 15 * 60 * 1_000;
-/// How often the app looks for an ask that may have gone out before it says that nobody can tell.
 const MOST_LOOKS: u32 = 3;
-/// How much of a reply the app keeps.
 const MOST_QUOTE: usize = 200;
 
-/// The input of a run about 1 ask.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AboutAsk {
     pub ask_id: String,
 }
 
-/// Reads whether the session works, which ends each pause whose time is over.
 pub(crate) async fn check(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreError> {
     session(&run, Want::Session).await
 }
 
-/// Shows the candidate the site's sign-in page until they are through.
 pub(crate) async fn sign_in(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreError> {
     session(&run, Want::SignIn).await
 }
@@ -69,8 +61,6 @@ async fn session(run: &OpCtx, want: Want) -> Result<NoOutput, CoreError> {
     Ok(NoOutput {})
 }
 
-/// Finds people at the company of 1 application, by the job's title first and anybody there when that finds
-/// nobody. It stops at the question which company it is, and the answer starts the next search.
 pub(crate) async fn find(run: OpCtx, input: ApplicationInput) -> Result<NoOutput, CoreError> {
     let id = input.id.clone();
     let read = move |db: &Connection| {
@@ -116,7 +106,6 @@ pub(crate) async fn find(run: OpCtx, input: ApplicationInput) -> Result<NoOutput
     Ok(NoOutput {})
 }
 
-/// Reads which companies of the site the employer could be, and keeps what they say.
 async fn look_up(run: &OpCtx, referral: &Referral) -> Result<Option<Employer>, CoreError> {
     let name = referral.company.clone();
     let found = asked(run, Want::Companies { name }, None).await?;
@@ -144,7 +133,6 @@ fn person(card: Card, title: &str) -> store::Found {
     }
 }
 
-/// Sends 1 ask, or looks for one that may have gone out. It never sends an ask twice.
 pub(crate) async fn send(run: OpCtx, input: AboutAsk) -> Result<NoOutput, CoreError> {
     let id = input.ask_id;
     let of = id.clone();
@@ -187,7 +175,6 @@ pub(crate) async fn send(run: OpCtx, input: AboutAsk) -> Result<NoOutput, CoreEr
     Ok(NoOutput {})
 }
 
-/// Keeps how a try to send, or a look at the site, ended.
 fn settle(
     db: &Connection,
     ask: &Ask,
@@ -212,8 +199,6 @@ fn settle(
     Ok(())
 }
 
-/// A send that the site shows no trace of right after the click may still arrive, so only a later look
-/// counts. An ask whose click never came is tried again after a day.
 fn look_again(db: &Connection, ask: &Ask, now: i64) -> Result<(), StoreError> {
     if ask.state == AskState::Sending {
         store::read_again(db, &ask.id, now + LOOK_AGAIN_MS, MOST_LOOKS, now)?;
@@ -222,7 +207,6 @@ fn look_again(db: &Connection, ask: &Ask, now: i64) -> Result<(), StoreError> {
     store::put_off(db, &ask.id, now + DAY_MS)
 }
 
-/// The store's word for why nothing went out.
 fn word(why: Why) -> &'static str {
     match why {
         Why::AsksForEmail => "asks_for_email",
@@ -235,7 +219,6 @@ fn word(why: Why) -> &'static str {
     }
 }
 
-/// Reads who accepted, and what the people the app asked wrote since.
 pub(crate) async fn read(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreError> {
     let found = asked(&run, Want::Inbox, None).await?;
     let Found::Inbox { talks, accepted } = found else {
@@ -249,7 +232,7 @@ pub(crate) async fn read(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreEr
     let people = run.core.store.write(keep).await?;
     let wrote: Vec<_> = talks.iter().filter(|talk| !talk.is_ours).collect();
     let people = people.iter().filter_map(|person| {
-        let is_theirs = |talk: &&&Talk| same(&talk.name, &person.name);
+        let is_theirs = |talk: &&&Talk| has_same_words(&talk.name, &person.name);
         wrote.iter().find(is_theirs).map(|_| person)
     });
     let people: Vec<_> = people.collect();
@@ -281,15 +264,12 @@ pub(crate) async fn read(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreEr
     Ok(NoOutput {})
 }
 
-/// A person who got an ask, with every text that went to them.
 struct Asked {
     contact_id: String,
     name: String,
     texts: Vec<String>,
 }
 
-/// The people whose reply counts, the one asked last first. The inbox knows people by name only, so of 2
-/// with 1 name the one asked last has the thread.
 fn asked_people(db: &Connection) -> Result<Vec<Asked>, StoreError> {
     let people = store::people(db)?;
     let mut asked: Vec<Asked> = Vec::new();
@@ -306,7 +286,7 @@ fn asked_people(db: &Connection) -> Result<Vec<Asked>, StoreError> {
         }
         let person = people.iter().find(|one| one.contact_id == ask.contact_id);
         if let Some(person) =
-            person.filter(|one| !asked.iter().any(|old| same(&old.name, &one.name)))
+            person.filter(|one| !asked.iter().any(|old| has_same_words(&old.name, &one.name)))
         {
             asked.push(Asked {
                 contact_id: person.contact_id.clone(),
@@ -318,12 +298,10 @@ fn asked_people(db: &Connection) -> Result<Vec<Asked>, StoreError> {
     Ok(asked)
 }
 
-/// The first line of each message that a person wrote after the app's first ask. When the thread does
-/// not show the ask, the messages after the candidate's last one count.
 fn quotes(lines: &[Line], name: &str, texts: &[String]) -> Vec<String> {
-    let is_theirs = |line: &Line| same(&line.from, name);
+    let is_theirs = |line: &Line| has_same_words(&line.from, name);
     let is_ask = |line: &Line| {
-        let is_text = |text: &String| !text.is_empty() && same(text, &line.text);
+        let is_text = |text: &String| !text.is_empty() && has_same_words(text, &line.text);
         !is_theirs(line) && texts.iter().any(is_text)
     };
     let ask = lines.iter().position(is_ask);
@@ -340,8 +318,7 @@ fn quotes(lines: &[Line], name: &str, texts: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Whether 2 texts have the same words.
-fn same(one: &str, other: &str) -> bool {
+fn has_same_words(one: &str, other: &str) -> bool {
     one.split_whitespace().eq(other.split_whitespace())
 }
 
@@ -350,7 +327,6 @@ fn off_script(wanted: &str) -> CoreError {
     CoreError::new(ErrorCode::RunPanicked, detail)
 }
 
-/// Asks the site 1 thing, and keeps what a refusal of the site means for the account and the ask.
 async fn asked(run: &OpCtx, want: Want, ask: Option<&Ask>) -> Result<Found, CoreError> {
     let fault = match site::ask(run, want, ask.map(|ask| ask.id.clone())).await? {
         Ok(found) => return Ok(found),
@@ -457,7 +433,6 @@ fn become_state(db: &Connection, state: AccountState, now: i64) -> Result<(), St
     Ok(())
 }
 
-/// Starts the pause that a signal of the site asks for.
 fn shown(
     db: &Connection,
     signal: Signal,
@@ -478,7 +453,6 @@ fn shown(
     store::pause(db, &pause)
 }
 
-/// The input of a run as the queue keeps it.
 pub(super) fn input<T: Serialize>(input: T) -> Value {
     serde_json::json!(input)
 }

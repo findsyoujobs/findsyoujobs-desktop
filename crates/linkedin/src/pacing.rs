@@ -1,6 +1,5 @@
 use findsyoujobs_people::{Budget, Choices, Membership, Meter, Window};
 
-/// The estimated limits, from `coding-agent/specs/12-linkedin-plugin.md`, R12.5.
 fn limits(membership: Membership) -> Vec<Budget> {
     let budget = |meter, window, most| Budget {
         meter,
@@ -28,7 +27,6 @@ fn limits(membership: Membership) -> Vec<Budget> {
     limits
 }
 
-/// The most the account may do, by the candidate's choices.
 pub(crate) fn budgets(choices: &Choices) -> Vec<Budget> {
     let risk = u32::from(choices.risk_pct.clamp(10, 100));
     let mut budgets = limits(choices.membership);

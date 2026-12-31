@@ -169,6 +169,9 @@ The effective limits are computed by the crate from the candidate's choices on e
 - The first ask after a sign-in waits 20 minutes.
 - An ask that may have gone out is looked up after 10 minutes, 3 times at most. It is never sent again.
 - The app reads the replies every 6 hours while an ask is out.
+- The inbox names people and nothing else. Of 2 people with the same name, the one asked last has the thread.
+- The answer to "which company is this employer" is kept under the employer's own job board, else under its name. The host of a job's link is no key, because employers share one: Lyft's jobs stand on app.careerpuck.com.
+- A note that passes 200 characters loses the work first, then the sentence about it, then the end of the job's title.
 - The wait of an application ends when somebody answers yes or asks something, when nobody is left to ask, or when the chosen days are over. The days count from the first ask that went out, and from the press while none did. The app then queues the form, unless the candidate finishes it by hand.
 - "Apply now" ends the wait at once. A run of Casey's that only fills the form leaves the wait on.
 

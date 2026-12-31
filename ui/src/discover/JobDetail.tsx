@@ -150,7 +150,6 @@ function NotApplied({ shell: { t }, error, set }: { shell: Ready; error: unknown
   );
 }
 
-/** Who refers the candidate for this job, and the way to enter or change them. */
 function Refers({ shell, store, job }: Props) {
   const { t } = shell;
   const [isOpen, setOpen] = useState(false);
@@ -207,7 +206,6 @@ function Started({ shell, store, job, referrals, applications, track }: Props & 
   );
 }
 
-/** Starts an application that first asks people at the company for a referral, once the candidate has connected an account. */
 function useReferral(shell: Ready, store: ReferralsStore, known: ModelsState): { tip: string; line: string; failed: ReactNode } | undefined {
   const { people, failed } = useSyncExternalStore(store.subscribe, store.read);
   if (people.phase !== "listed") return undefined;

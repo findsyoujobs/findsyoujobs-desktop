@@ -8,7 +8,6 @@ import { queued, stamp } from "./words";
 
 type Told = { isWarning: boolean; icon: IconName; title: string; line: string; act?: { words: string; go: () => void } };
 
-/** What stopped the work on the site, and what the candidate does about it. */
 function told(shell: Ready, store: ReferralsStore, account: PeopleAccount, waiting: number): Told | undefined {
   const { t, settings } = shell;
   const { state, state_since, site, pause, meters } = account;

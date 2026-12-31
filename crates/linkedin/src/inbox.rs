@@ -15,7 +15,6 @@ async fn talks(link: &mut Link, origin: &str) -> Result<Vec<Talk>, Fault> {
     link.read("talks", &[]).await
 }
 
-/// Who wrote last in each of the newest conversations, and who accepted an invite last.
 pub(crate) async fn read(link: &mut Link, origin: &str) -> Result<Found, Fault> {
     let talks = talks(link, origin).await?;
     let connections = format!("{origin}/mynetwork/invite-connect/connections/");
@@ -26,7 +25,6 @@ pub(crate) async fn read(link: &mut Link, origin: &str) -> Result<Found, Fault> 
     Ok(Found::Inbox { talks, accepted })
 }
 
-/// What was said in the 1 conversation under this name, and nothing when the inbox lists none.
 pub(crate) async fn thread(link: &mut Link, origin: &str, name: &str) -> Result<Vec<Line>, Fault> {
     let named = talks(link, origin).await?;
     match named.iter().filter(|talk| talk.name == name).count() {

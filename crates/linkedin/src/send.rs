@@ -44,7 +44,6 @@ async fn profile(link: &mut Link, origin: &str, person: &Person) -> Result<Profi
     link.see("profile", &[]).await
 }
 
-/// Sends 1 invite, and reads the site's own list of sent invites to say how it ended.
 pub(crate) async fn invite(
     link: &mut Link,
     origin: &str,
@@ -81,8 +80,6 @@ pub(crate) async fn invite(
     is_invited(link, origin, person).await
 }
 
-/// Goes through the form that the invite button opens, once it names the person, up to the click that sends
-/// it. It gives the reason when the form refuses. A page that broke or never came leaves the send in doubt.
 async fn through_form(
     link: &mut Link,
     name: &str,
@@ -120,7 +117,6 @@ async fn through_form(
     Ok(None)
 }
 
-/// Reads the site's list of sent invites.
 pub(crate) async fn is_invited(
     link: &mut Link,
     origin: &str,
@@ -139,7 +135,6 @@ pub(crate) async fn is_invited(
     })
 }
 
-/// Sends 1 message to a connection, and reads the thread to say how it ended.
 pub(crate) async fn message(
     link: &mut Link,
     origin: &str,
@@ -180,7 +175,6 @@ pub(crate) async fn message(
     Ok(settled(link, outcome))
 }
 
-/// Opens the thread with a connection again, and reads whether it ends with this text.
 pub(crate) async fn is_messaged(
     link: &mut Link,
     origin: &str,
@@ -196,7 +190,6 @@ pub(crate) async fn is_messaged(
     Ok(settled(link, outcome))
 }
 
-/// Whether the last message of the thread with this person is the text, and not theirs.
 fn ends_with(lines: &[Line], person: &str, text: &str) -> bool {
     lines.last().is_some_and(|line| {
         let is_ours = !line.from.is_empty() && line.from != person;

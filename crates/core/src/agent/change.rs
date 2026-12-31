@@ -185,7 +185,6 @@ fn switched(before: &Value, source: &Value, is_enabled: &Value) -> (Vec<FieldCha
     values(&call, &json!({ "is_enabled": was_enabled }), &now)
 }
 
-/// The limits whose number the user set by hand, before or now. A change of the plan takes them all away.
 fn own_limits(before: &Value, after: &Value) -> (Vec<FieldChange>, Vec<Call>) {
     let of = |account: &Value| -> Vec<(Value, Value, Value)> {
         let meters = account["meters"].as_array().into_iter().flatten();

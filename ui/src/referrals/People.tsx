@@ -81,7 +81,6 @@ function Person({ shell, account, row, read }: Pick<Props, "shell" | "account" |
   );
 }
 
-/** Asks which company on the site the employer is, when more than 1 can be it (R12.13). */
 function Which({ shell: { t }, store, site, job }: { shell: Ready; store: ReferralsStore; site: string | null; job: JobReferral }) {
   const [isSent, setIsSent] = useState(false);
   const { company } = job;

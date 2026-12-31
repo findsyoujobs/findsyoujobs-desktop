@@ -9,13 +9,11 @@ struct Me {
     name: String,
 }
 
-/// Whether the candidate is signed in. The site sends everyone else to its sign-in page.
 pub(crate) async fn check(link: &mut Link, feed: &str) -> Result<Found, Fault> {
     link.open(feed).await?;
     name(link).await
 }
 
-/// Opens the sign-in page for the candidate, who types there, and waits until the site lets them in.
 pub(crate) async fn sign_in(link: &mut Link, page: &str) -> Result<Found, Fault> {
     match link.open(page).await {
         Ok(()) | Err(Fault::SignedOut) => {}

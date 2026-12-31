@@ -318,7 +318,6 @@ fn no_phone() -> CoreError {
     CoreError::new(ErrorCode::PhoneInvalid, detail)
 }
 
-/// Why a text is neither an email address nor a phone number, or `None` when it is 1 of them or empty.
 pub(crate) fn contact_problem(contact: &str) -> Option<CoreError> {
     match contact.contains('@') {
         true => (!is_email(contact)).then(no_email),

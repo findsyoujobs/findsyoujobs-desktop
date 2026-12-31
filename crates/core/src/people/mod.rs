@@ -52,7 +52,6 @@ pub const READ: &str = "people_read";
 pub const PITCH: &str = "referral_pitch";
 pub const REPLY: &str = "referral_reply";
 
-/// The app looks at its plan at least this often, because a stage can move with no word of it.
 const LOOK_EVERY: Duration = Duration::from_hours(1);
 
 /// The candidate's account on the site, and what they chose for the asks. A time is in milliseconds
@@ -321,14 +320,12 @@ impl From<Membership> for PeopleMembership {
     }
 }
 
-/// Tells the window and the plan that something about the people changed.
 fn changed(ctx: &Ctx) {
     if let Err(error) = ctx.events.send(Event::PeopleChanged) {
         eprintln!("nobody heard that the people changed: {error}");
     }
 }
 
-/// What a meter shows, by the budgets that hold now and the candidate's `own` limits.
 fn uses(desk: &Desk, budgets: &[Budget], own: &[Budget], now: i64) -> Vec<MeterUse> {
     let uses = PeopleMeter::ALL.map(|meter| {
         let of = meter.meter();
@@ -383,7 +380,6 @@ fn settings(account: &Account) -> Result<PeopleSettings, CoreError> {
     })
 }
 
-/// The first operation of `kind` that has not ended.
 fn open_run(db: &Connection, kind: &str) -> Result<Option<String>, StoreError> {
     let filter = ops::Filter {
         kind: Some(kind.to_owned()),
@@ -435,7 +431,6 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<PeopleAccount, CoreError> 
     account_of(&ctx, &desk).await
 }
 
-/// Queues an operation on the site, unless 1 of its kind waits or runs.
 async fn ask_once(
     ctx: &Ctx,
     kind: &'static str,
@@ -503,7 +498,6 @@ pub async fn sync(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError> 
     get(ctx, input).await
 }
 
-/// Refuses while the candidate has connected no account.
 async fn connected(ctx: &Ctx) -> Result<Account, CoreError> {
     site::module(ctx)?;
     let account = ctx.store.read(store::account).await?;
@@ -514,7 +508,6 @@ async fn connected(ctx: &Ctx) -> Result<Account, CoreError> {
     Ok(account)
 }
 
-/// Refuses while the site takes no work.
 async fn open_site(ctx: &Ctx) -> Result<Desk, CoreError> {
     connected(ctx).await?;
     let desk = desk(ctx).await?;
@@ -544,7 +537,6 @@ pub async fn resume(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError
     get(ctx, input).await
 }
 
-/// Tells if the site counts by this meter and window, and if a limit there may be this high.
 async fn takes(ctx: &Ctx, OwnLimit { meter, span, most }: OwnLimit) -> Result<bool, CoreError> {
     let of = (meter.meter(), Window::from(span));
     let budgets = site::budgets(ctx).await?;
@@ -625,7 +617,6 @@ pub async fn watch(ctx: Ctx) {
     }
 }
 
-/// Ends when something happened that the plan depends on. `false` says that the app closed.
 async fn news(events: &mut Receiver<Event>) -> bool {
     loop {
         match events.recv().await {
@@ -645,7 +636,6 @@ fn is_ours(kind: &str) -> bool {
     [CHECK, SIGN_IN, FIND, SEND, READ, PITCH, REPLY, apply::KIND].contains(&kind)
 }
 
-/// Starts what is due now, and returns when to look again.
 async fn turn(ctx: &Ctx) -> Result<DueAt, CoreError> {
     let budgets = site::budgets(ctx).await?;
     let now = ctx.clock.now();
@@ -669,7 +659,6 @@ async fn turn(ctx: &Ctx) -> Result<DueAt, CoreError> {
     Ok(ops::next_run(Some(now), next, now))
 }
 
-/// Queues the operation of a step, if the step is still due in the write that queues it.
 async fn take(ctx: &Ctx, step: Step, budgets: Vec<Budget>, now: i64) -> Result<(), CoreError> {
     let kind = match &step {
         Step::Check => CHECK,
@@ -699,7 +688,6 @@ async fn take(ctx: &Ctx, step: Step, budgets: Vec<Budget>, now: i64) -> Result<(
     Ok(())
 }
 
-/// The operations of 1 step. The one that ends a wait also ends it in the store.
 fn work(db: &Connection, step: Step, now: i64) -> Result<Vec<(Subject, Value)>, StoreError> {
     let of_application = |id: String| Subject {
         application_id: Some(id),

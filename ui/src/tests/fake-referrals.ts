@@ -6,7 +6,6 @@ const hour = 3_600_000;
 
 export const choices: PeopleSettings = { asks_first: true, note_asks: true, people_per_job: 2, wait_days: 2, membership: "free", risk_pct: 100, back_off: "safest" };
 
-/** The account of a candidate who connected no site. */
 const off: PeopleAccount = {
   site: "LinkedIn",
   sent_url: "https://www.linkedin.com/mynetwork/invitation-manager/sent/",
@@ -97,9 +96,7 @@ export function fakeReferrals() {
       list = { account: account(more), jobs };
     },
     change,
-    /** The operation of the newest sign-in. */
     signIn: () => `sign-in-${signIns}`,
-    /** Moves a person to another standing, as the app's work does. */
     stand(name: string, standing: ReferralPerson["standing"]): void {
       everybody((one) => (one.name === name ? { ...one, standing, asks: one.asks.map((sent) => ({ ...sent, goes_at: null })) } : one));
     },

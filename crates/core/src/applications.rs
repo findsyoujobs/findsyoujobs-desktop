@@ -341,15 +341,12 @@ impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
     }
 }
 
-/// The rows of an application, its history, its tries to send its form, the replies to its asks and
-/// its mails.
 pub(crate) struct Found {
     row: Row,
     hold: Option<holds::Hold>,
     events: Vec<Event>,
     runs: Vec<Run>,
     replies: Vec<Heard>,
-    /// When the form went out, and its answers.
     sent: Option<(i64, Vec<apply::Answer>)>,
     mails: Vec<MailSignal>,
 }
@@ -441,7 +438,6 @@ fn tried(run: Run) -> Result<Option<ApplicationEvent>, CoreError> {
     }))
 }
 
-/// What the form that went out said of who referred the candidate, the last question first (R11.38).
 fn answered(sent: Option<(i64, Vec<apply::Answer>)>) -> Vec<ApplicationEvent> {
     let (at, answers) = sent.unwrap_or_default();
     let answers = answers.into_iter().rev();
@@ -463,8 +459,6 @@ fn answered(sent: Option<(i64, Vec<apply::Answer>)>) -> Vec<ApplicationEvent> {
     events.collect()
 }
 
-/// The 2 lists together, the newest first. Each keeps its own order, whatever the clock did. A stage
-/// that one of `others` changed stands above it.
 fn woven(events: Vec<ApplicationEvent>, others: Vec<ApplicationEvent>) -> Vec<ApplicationEvent> {
     let mut others = others.into_iter().peekable();
     let mut woven = Vec::new();

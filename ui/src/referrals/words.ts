@@ -6,7 +6,6 @@ import type { Ready } from "../shell";
 /** The most characters the site takes in the note of an invite. */
 export const mostInNote = 200;
 const day = 86_400_000;
-/** The app archives a person this long after an ask with no answer. */
 const stale = 60 * day;
 
 export const chips: Readonly<Record<PersonStanding, string>> = {
@@ -91,7 +90,6 @@ export function shownJobs(jobs: readonly JobReferral[], shown: Shown): JobReferr
     .filter(({ people, companies }) => !isFiltered || people.length > 0 || (companies.length > 0 && shown.turn === "on_you" && !isSearched));
 }
 
-/** The replies that wait for the candidate. */
 function replied({ jobs }: Referrals): number {
   return new Set(rowsOf(jobs).filter(({ person }) => person.standing === "replied").map(({ person }) => person.contact_id)).size;
 }
@@ -131,7 +129,6 @@ export function summary(shell: Ready, list: Referrals): string {
   ].join(" · ");
 }
 
-/** Why an ask that is ready does not go out now. */
 function held(shell: Ready, { state, state_since, pause, settings, site }: PeopleAccount): string {
   const { t } = shell;
   if (state === "signed_out") return t("referrals.held.signed_out", { when: stamp(shell, state_since) });

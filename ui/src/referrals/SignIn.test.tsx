@@ -12,7 +12,6 @@ import { type FakeCore, fakeCore, fakeDisplay, hold, openPage } from "../tests/f
 
 const page: LivePage = { id: 4, application_id: null, url: "https://www.linkedin.com/login", frames_a_second: 2, answers: null, is_taken: true };
 
-/** The window of a candidate whom the site signed out while 3 asks wait. */
 async function launch() {
   const core = fakeCore();
   const people = ["Rhea N.", "Dev M.", "Priya K."].map((name) => person(name, { standing: "paused", asks: [ask({ id: name })] }));

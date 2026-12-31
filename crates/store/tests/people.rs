@@ -30,7 +30,6 @@ impl Rig {
         Ok(Self { db, application })
     }
 
-    /// The contact behind a handle, found for the application of the rig.
     fn find(&self, handle: &str, degree: u8) -> Outcome<String> {
         people::found(&self.db, &self.application, &[person(handle, degree)], NOW)?;
         let mut people = people::people(&self.db)?.into_iter();

@@ -21,13 +21,10 @@ use crate::dispatch::{BoxFuture, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
 
-/// A wait of the module ends by itself this long before the tab would end it as stuck.
 const SPARE: Duration = Duration::from_secs(5);
 
-/// The folder of the pages that the module did not know.
 const PAGES: &str = "people-pages";
 
-/// Everything in a frame, with what stands in its open shadow roots.
 const WHOLE_PAGE: &str = "() => {
     const roots = [];
     const walk = (root) => {
@@ -72,14 +69,12 @@ pub fn built_in() -> Option<Module> {
 
 struct Browser<'r> {
     run: &'r OpCtx,
-    /// The ask that the module's [`Act::Send`] sends.
     ask_id: Option<String>,
     budgets: Vec<Budget>,
     tab: Option<(Tab, Option<Watched>)>,
     is_committed: bool,
 }
 
-/// Asks the module 1 thing. The outer error is the app's own, and the inner one the site's.
 pub(super) async fn ask(
     run: &OpCtx,
     ask: Ask,
@@ -141,9 +136,6 @@ pub(super) async fn ask(
     }
 }
 
-/// Keeps the page on which the module stopped, because the site told it something new: the text it read or
-/// missed, what the page holds, and how it looks. The newest page of each kind of run stays, on this
-/// computer only.
 async fn keep_page(run: &OpCtx, tab: &Tab, fault: &Fault) -> Result<(), CoreError> {
     if !matches!(
         fault,
@@ -173,7 +165,6 @@ async fn keep_page(run: &OpCtx, tab: &Tab, fault: &Fault) -> Result<(), CoreErro
     .await
 }
 
-/// Deletes the pages that `keep_page` kept.
 pub(super) async fn forget_pages(ctx: &Ctx) -> Result<(), CoreError> {
     let folder = ctx.data_dir.join(PAGES);
     on_disk(move || match std::fs::remove_dir_all(folder) {
@@ -198,7 +189,6 @@ pub(super) fn module(ctx: &Ctx) -> Result<&Module, CoreError> {
     module.ok_or_else(|| CoreError::new(ErrorCode::PeopleOff, "this build knows no people site"))
 }
 
-/// The most the account may do, by the module, by what the candidate chose and by what the site showed.
 pub(super) async fn budgets(ctx: &Ctx) -> Result<Vec<Budget>, CoreError> {
     let module = module(ctx)?;
     let read = |db: &_| Ok((store::account(db)?, store::pauses(db)?));
@@ -247,9 +237,6 @@ impl Browser<'_> {
         Ok(done.map_err(broke))
     }
 
-    /// The 1 point of no return. The write that counts the ask is the last thing before the button goes
-    /// down, and it also says that the ask goes out. So a crash from there on leaves an ask that the app only
-    /// reads about.
     async fn send(
         &mut self,
         meters: Vec<Meter>,
@@ -266,7 +253,7 @@ impl Browser<'_> {
         };
         let mut marked = None;
         let may = async {
-            marked = Some(goes_out(&run.core, id, meters, budgets).await);
+            marked = Some(mark_as_going_out(&run.core, id, meters, budgets).await);
             matches!(marked, Some(Ok(Ok(()))))
         };
         let (path, limit) = way(path);
@@ -328,7 +315,6 @@ impl Browser<'_> {
         self.tab().await?.run(Deadline::PAGE_ACTION, read).await
     }
 
-    /// What a script reads, as soon as it reads something, or `None` when it never does.
     async fn wait(&mut self, script: String, who: Who) -> Result<Option<Value>, BrowserError> {
         let clock = Arc::clone(&self.run.core.clock);
         match who {
@@ -410,7 +396,6 @@ impl Browser<'_> {
     }
 }
 
-/// The mouse's way as the browser takes it, and how long the act may last.
 fn way(path: Vec<Move>) -> (MousePath, Deadline) {
     let steps = path.into_iter().map(|step| PathStep {
         gap: Duration::from_millis(step.gap_ms),
@@ -422,9 +407,7 @@ fn way(path: Vec<Move>) -> (MousePath, Deadline) {
     (path, limit)
 }
 
-/// Counts an ask and marks it as going out, in 1 write. The inner error is a limit that is spent, or an ask
-/// that went out before. The run ends when the candidate turned asking off since it began.
-async fn goes_out(
+async fn mark_as_going_out(
     ctx: &Ctx,
     id: String,
     meters: Vec<Meter>,
@@ -458,7 +441,6 @@ async fn goes_out(
     })
 }
 
-/// The node that a script of the module finds.
 async fn only(page: &Page, find: &str) -> Result<Node, PageError> {
     let mut found: Vec<(_, Value)> = page.survey(find).await?;
     let selector = called(find);
@@ -472,7 +454,6 @@ async fn only(page: &Page, find: &str) -> Result<Node, PageError> {
     }
 }
 
-/// The call at the end of a script of the module.
 fn called(script: &str) -> String {
     let call = script.rsplit("(verbs).").next();
     call.unwrap_or_default().to_owned()
@@ -488,9 +469,6 @@ fn refused(detail: &str) -> Broke {
     }
 }
 
-/// Gives the page to the candidate until `script` reads on it that they are done, or until `over` ends. A
-/// window that the page opens is theirs too for as long as it stands, because some sites sign people in
-/// through one.
 async fn by_candidate(
     tab: &Tab,
     live: &Watched,
