@@ -63,6 +63,16 @@ impl Log {
     }
 }
 
+/// On Linux, the program that `/usr/bin/google-chrome` starts. That script sends Chrome's log through `cat`,
+/// which a kill of the group ends too, so its log can end while a Chrome process still runs.
+fn chrome_itself() -> Vec<PathBuf> {
+    if cfg!(target_os = "linux") {
+        vec!["/opt/google/chrome/chrome".into()]
+    } else {
+        installed_at()
+    }
+}
+
 impl Rig {
     /// The app's clock stands still, so none of its deadlines ends work that a busy computer does
     /// slowly.
@@ -74,7 +84,7 @@ impl Rig {
         let data = TempDir::with_prefix("findsyoujobs-host-test-")?;
         let logs = ["chrome.log", "chrome-pdf.log"].map(|name| Log::new(&data.path().join(name)));
         Ok(Self {
-            host: Some(Host::new(installed_at(), data.path(), Arc::new(clock))),
+            host: Some(Host::new(chrome_itself(), data.path(), Arc::new(clock))),
             logs: logs.into_iter().collect::<Result<_, _>>()?,
             site: Site::start().await?,
             data,
