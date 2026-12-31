@@ -9,5 +9,5 @@ pub use budget::{Budget, Choices, Membership, Meter, Window};
 pub use channel::{AppEnd, ModuleEnd, channel};
 pub use message::{
     Act, Arrival, Ask, Broke, Card, Company, Fault, Found, FromModule, Line, Move, Outcome, Person,
-    Request, Stroke, Talk, ToModule, Turn, Why,
+    Request, Stroke, Talk, ToModule, Turn, Who, Why,
 };

@@ -15,6 +15,20 @@ pub enum Meter {
     JobPages,
 }
 
+impl Meter {
+    /// The word a ledger keeps for it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Invites => "invites",
+            Self::Notes => "notes",
+            Self::Messages => "messages",
+            Self::Profiles => "profiles",
+            Self::Searches => "searches",
+            Self::JobPages => "job_pages",
+        }
+    }
+}
+
 /// How far back a budget looks. Every window rolls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -64,4 +78,24 @@ pub struct Choices {
     pub risk_pct: u8,
     /// Each one takes the place of the budget with the same meter and window.
     pub overrides: Vec<Budget>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_ledger_and_a_message_have_the_same_word_for_a_meter() -> serde_json::Result<()> {
+        for meter in [
+            Meter::Invites,
+            Meter::Notes,
+            Meter::Messages,
+            Meter::Profiles,
+            Meter::Searches,
+            Meter::JobPages,
+        ] {
+            assert_eq!(serde_json::to_value(meter)?, meter.name());
+        }
+        Ok(())
+    }
 }

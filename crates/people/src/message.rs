@@ -79,8 +79,8 @@ pub enum Act {
     Open { url: String },
     /// What a script reads. It is a function that gets the app's page helpers.
     Read { script: String },
-    /// The same, as soon as the script reads something. The answer is null after `within_ms`.
-    Await { script: String, within_ms: u64 },
+    /// The same, as soon as the script reads something. The answer is null when `who` takes too long.
+    Await { script: String, who: Who },
     /// Clicks the 1 node that a script finds.
     Click { find: String, path: Vec<Move> },
     /// Types in the 1 node that a script finds, which has to be empty.
@@ -93,6 +93,15 @@ pub enum Act {
     Commit { meters: Vec<Meter> },
     /// Counts a read of the site.
     Spend { meter: Meter },
+}
+
+/// Who the module waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Who {
+    Page,
+    /// They may have to find a password or a phone first.
+    Candidate,
 }
 
 /// Where a load ended.

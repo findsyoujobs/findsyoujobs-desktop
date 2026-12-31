@@ -1,5 +1,7 @@
 use fastrand::Rng;
-use findsyoujobs_people::{Act, Arrival, Broke, Fault, FromModule, Meter, ModuleEnd, ToModule};
+use findsyoujobs_people::{
+    Act, Arrival, Broke, Fault, FromModule, Meter, ModuleEnd, ToModule, Who,
+};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -7,7 +9,6 @@ use crate::human;
 use crate::router;
 
 const PAGE: &str = include_str!("page.js").trim_ascii_end();
-const APPEARS_MS: u64 = 20_000;
 const TRIES: u32 = 3;
 
 /// The module's side of 1 request, and the dice for its pace.
@@ -117,17 +118,17 @@ impl Link {
         name: &str,
         arguments: &[&str],
     ) -> Result<Option<T>, Fault> {
-        self.see_within(name, arguments, APPEARS_MS).await
+        self.see_from(Who::Page, name, arguments).await
     }
 
-    pub(crate) async fn see_within<T: DeserializeOwned>(
+    pub(crate) async fn see_from<T: DeserializeOwned>(
         &mut self,
+        who: Who,
         name: &str,
         arguments: &[&str],
-        within_ms: u64,
     ) -> Result<Option<T>, Fault> {
         let script = script(name, arguments);
-        parsed(self.act(Act::Await { script, within_ms }).await?)
+        parsed(self.act(Act::Await { script, who }).await?)
     }
 
     /// Ends once a function of `page.js` gives something, and fails when it never does.

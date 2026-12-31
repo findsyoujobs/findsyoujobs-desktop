@@ -1,10 +1,8 @@
-use findsyoujobs_people::{Fault, Found};
+use findsyoujobs_people::{Fault, Found, Who};
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::link::{Link, changed};
-
-const SIGN_IN_MS: u64 = 15 * 60 * 1_000;
 
 #[derive(Deserialize)]
 struct Me {
@@ -23,7 +21,7 @@ pub(crate) async fn sign_in(link: &mut Link, page: &str) -> Result<Found, Fault>
         Ok(()) | Err(Fault::SignedOut) => {}
         Err(fault) => return Err(fault),
     }
-    let is_through: Option<Value> = link.see_within("through", &[], SIGN_IN_MS).await?;
+    let is_through: Option<Value> = link.see_from(Who::Candidate, "through", &[]).await?;
     if is_through.is_none() {
         return Err(Fault::SignedOut);
     }
