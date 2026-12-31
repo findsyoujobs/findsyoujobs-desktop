@@ -100,6 +100,8 @@ def _cargo_metadata(root: str) -> dict:
 
 def _cargo_test(root: str, paths: list[str], folder: str) -> list[str]:
     """The run of each test program that holds a mark. The dep-info file of a program says so once it is built."""
+    if subprocess.run(["cargo", "nextest", "--version"], capture_output=True).returncode:
+        sys.exit("No cargo-nextest here. Install the version that .github/workflows/ci.yml names, then run this check again")
     crates = {os.path.dirname(package["manifest_path"]): package["name"] for package in _cargo_metadata(root)["packages"]}
     names = {crates[crate] for crate in crates for path in paths if os.path.join(root, path).startswith(f"{crate}/")}
     packages = [argument for name in sorted(names) for argument in ("-p", name)]

@@ -1025,6 +1025,8 @@
     "unknown_question": "Aplikacja nie ma już tego pytania.",
     "needs_answer": "Formularz pyta o coś, na co tylko Ty możesz odpowiedzieć.",
     "answer_not_offered": "Lista w formularzu nie ma tej odpowiedzi. Podaj inną.",
+    "notice_unclear": "Aplikacja nie mogła odczytać tego jako liczby dni, na przykład 30, ani jako daty, na przykład 2027-01-31.",
+    "pay_unclear": "Aplikacja nie mogła odczytać tego jako 1 rocznej kwoty w walucie z pytania, na przykład 2450000.",
     "file_needed": "Formularz chce pliku, którego aplikacja nie ma.",
     "name_needed": "Formularz prosi o podpis, a aplikacja nie zna Twojego pełnego imienia i nazwiska. Dodaj je w sekcji Dane kandydata, a potem wyślij formularz ponownie.",
     "account_needed": "Formularz wymaga konta, a aplikacja jeszcze się tam nie loguje.",

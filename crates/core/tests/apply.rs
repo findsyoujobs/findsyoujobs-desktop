@@ -18,7 +18,7 @@ use std::time::Duration;
 use findsyoujobs_core::apply;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
-use findsyoujobs_core::error::CoreError;
+use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
@@ -351,10 +351,11 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
     let skill = skill.ok_or("Casey never asked about embeddings")?;
     assert_eq!(skill["options"], json!(["Yes", "No"]));
     for question in &asked {
-        let answer = if question["label"] == SKILL {
-            "No"
-        } else {
-            "30"
+        let label = question["label"].as_str().unwrap_or_default();
+        let answer = match label {
+            SKILL => "No",
+            _ if label.contains(" pay ") => "90000",
+            _ => "30",
         };
         let input = json!({ "key": question["key"], "answer": answer, "sends": true });
         app.call("applicant.answer", input).await?;
@@ -656,6 +657,9 @@ async fn r11_4_a_model_that_writes_the_candidates_own_phone_is_told_so_for_each_
 {
     let form = include_str!("../../../fixtures/apply/forminator-yes-no-boxes.html");
     let (app, _employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", own).await?;
     let takes_text = |one: &Value| one["options"].is_null();
     app.llm.otherwise(move |asked| {
         let asked = questions(asked).unwrap_or_default().into_iter();
@@ -693,6 +697,7 @@ async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street()
     let (app, _employer, id) = posted(form).await?;
     let mut own = facts();
     own["street"] = json!("7 Palm Road");
+    own["notice"] = json!({ "type": "working", "days": 30 });
     app.call("applicant.save", own).await?;
     app.applied(&id).await?;
     let said = [("State (", "Alabama"), ("Zip", "411001")];
@@ -927,7 +932,10 @@ const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
     ("Country", "+91"),
     ("Location (City)", "Brooklyn Park, Minnesota, United States"),
     ("Will you be able to perform", "Yes"),
-    ("Are you legally authorized", "No"),
+    (
+        "May you work in this country?",
+        "Only with a visa from the employer",
+    ),
     ("Have you worked at DoorDash?", "I am a previous employee"),
     ("Applicant Privacy Acknowledgement", "Yes"),
     ("May employers send you text messages", "No"),
@@ -1142,7 +1150,10 @@ async fn on_an_empty_list(place: &str, asks: &str) -> Outcome<(Value, Vec<Value>
     for question in open_questions(&app).await? {
         let answer = match question["label"] == asks {
             true => json!("Autsin"),
-            false => question["options"].get(0).cloned().unwrap_or(json!("No")),
+            false => question["options"]
+                .get(0)
+                .cloned()
+                .unwrap_or(json!("90000")),
         };
         let answer = json!({ "key": question["key"], "answer": answer, "sends": true });
         app.call("applicant.answer", answer).await?;
@@ -1205,6 +1216,100 @@ async fn r11_1_a_posting_with_no_country_says_nothing_of_the_right_to_work() -> 
     let mut permits = asked.filter(|label| label.starts_with("Are you authorized"));
     let permit = permits.next().ok_or("the app did not ask")?;
     assert!(permit.ends_with("(InMobi)"), "{permit}");
+    app.closed().await
+}
+
+/// The open question that starts with `words`.
+async fn asked(app: &App, words: &str) -> Outcome<Option<Value>> {
+    let mut open = open_questions(app).await?.into_iter();
+    let is_it = |one: &Value| {
+        one["label"]
+            .as_str()
+            .is_some_and(|label| label.starts_with(words))
+    };
+    Ok(open.rfind(is_it))
+}
+
+async fn refusal_of(app: &App, key: &Value, answer: &str) -> Option<ErrorCode> {
+    let said = json!({ "key": key, "answer": answer, "sends": true });
+    let refused = app.call("applicant.answer", said).await.err()?;
+    Some(refused.code())
+}
+
+/// DoorDash's form asks for the right to work in the United States, for sponsorship now and for sponsorship
+/// later. Alpaca's asks for all 3 in 1 question, on the country of the job.
+#[tokio::test]
+async fn r11_46_the_right_to_work_is_asked_once_and_fills_the_next_form_in_other_words() -> Outcome
+{
+    let doordash = include_str!("../../../fixtures/apply/greenhouse-empty-menu.html");
+    let alpaca = include_str!("../../../fixtures/apply/greenhouse-asks-a-permit.html");
+    let place = "New York, NY, United States";
+    let own = "May you work in this country? (United States)";
+    let app = App::ready().await?;
+    let (_employer, id) = application_on(&app, doordash, place).await?;
+    let run = app.applied(&id).await?["runs"][0].clone();
+    let detail = run["detail"].as_str().unwrap_or_default();
+    assert_eq!(detail.matches(own).count(), 1, "{detail}");
+    for words in [
+        "Are you legally authorized",
+        "Will you now",
+        "Will you in the future",
+    ] {
+        assert_eq!(asked(&app, words).await?, None);
+    }
+    let question = asked(&app, own).await?.ok_or("the app did not ask")?;
+    let refusal = refusal_of(&app, &question["key"], "Yes").await;
+    assert_eq!(refusal, Some(ErrorCode::InvalidInput));
+    assert!(asked(&app, own).await?.is_some());
+
+    let answer = json!({ "key": question["key"], "answer": question["options"][0], "sends": true });
+    let kept = app.call("applicant.answer", answer).await?["applicant"].take();
+    let right = json!([{ "country": "US", "right": "unrestricted" }]);
+    assert_eq!(kept["facts"]["work_rights"], right);
+    let listed = kept["questions"].as_array().into_iter().flatten();
+    assert_eq!(listed.filter(|one| one["label"] == own).count(), 0);
+
+    let (_employer, id) = application_on(&app, alpaca, place).await?;
+    let run = app.applied(&id).await?["runs"][0].clone();
+    assert_eq!(run["code"], "needs_answer", "{run:#}");
+    for words in ["Are you authorized to work", own] {
+        assert_eq!(asked(&app, words).await?, None);
+    }
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_46_a_notice_that_the_candidate_takes_out_of_their_details_is_asked_again() -> Outcome {
+    let own = "How many days of notice must you give?";
+    let app = App::ready().await?;
+    let (_employer, id) = application_on(&app, NICE, "Pune, India").await?;
+    app.applied(&id).await?;
+    let question = asked(&app, own).await?.ok_or("the app did not ask")?;
+    let key = &question["key"];
+    let refusal = refusal_of(&app, key, "soon").await;
+    assert_eq!(refusal, Some(ErrorCode::NoticeUnclear));
+    let pay = asked(&app, "What is your expected pay a year in INR").await?;
+    let pay = &pay.ok_or("the app did not ask for the pay")?["key"];
+    let refusal = refusal_of(&app, pay, "$60000").await;
+    assert_eq!(refusal, Some(ErrorCode::PayUnclear));
+    assert_eq!(refusal_of(&app, pay, "24.5 LPA").await, None);
+
+    let answer = json!({ "key": key, "answer": "0", "sends": true });
+    let mut kept = app.call("applicant.answer", answer).await?["applicant"].take();
+    assert_eq!(kept["facts"]["notice"], json!({ "type": "available" }));
+    app.applied(&id).await?;
+    assert_eq!(asked(&app, own).await?, None);
+
+    kept["facts"]["notice"] = Value::Null;
+    app.call("applicant.save", kept["facts"].take()).await?;
+    let form = app.applied(&id).await?;
+    let mut open = form["questions"].as_array().into_iter().flatten();
+    let again = open.find(|one| one["key"] == *key);
+    let again = again.ok_or("the app did not ask again")?;
+    assert_eq!(
+        [&again["is_open"], &again["refused"]],
+        [&json!(true), &Value::Null]
+    );
     app.closed().await
 }
 

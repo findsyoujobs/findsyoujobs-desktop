@@ -14,17 +14,16 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::app::NoInput;
-use crate::apply::{self, Waiting};
+use crate::apply::{self, Fact, Waiting};
 use crate::countries;
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::places::{self, Index};
 use crate::prefs::PayFloor;
-use crate::settings::stored;
 
 const LONGEST_FACT: usize = 200;
 const LONGEST_ANSWER: usize = 2_000;
-const MOST_NOTICE_DAYS: u16 = 730;
+pub(crate) const MOST_NOTICE_DAYS: u16 = 730;
 /// A number in Niue has 4 digits.
 const FEWEST_PHONE_DIGITS: usize = 4;
 /// With its country code, by <https://www.itu.int/rec/T-REC-E.164>.
@@ -362,35 +361,29 @@ fn with_scheme(link: &str) -> String {
     }
 }
 
-/// The facts the candidate saved, and those of their resume.
-pub(crate) fn read(
-    db: &Connection,
-) -> Result<(Option<serde_json::Value>, Option<About>), StoreError> {
-    let resume = resume::get(db)?;
-    let about = resume.map(|resume| about(&resume.source.markdown));
-    Ok((applicant::facts(db)?, about))
-}
-
-pub(crate) fn saved(facts: Option<serde_json::Value>) -> Result<Facts, CoreError> {
-    facts.map_or(Ok(Facts::default()), |facts| stored("facts", facts))
+pub(crate) fn saved(db: &Connection) -> Result<Facts, StoreError> {
+    Ok(applicant::facts(db)?.unwrap_or_default())
 }
 
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
     let read = |db: &_| {
+        let is_shown = |(one, waiting): &(Question, Waiting)| {
+            one.answer.is_none() || !Fact::is_asked_by(&one.asking) || !waiting.ready.is_empty()
+        };
         let questions = applicant::questions(db)?.into_iter().map(|question| {
             let waiting = apply::waiting_for(db, &question.key, None)?;
             Ok((question, waiting))
         });
-        Ok((
-            read(db)?,
-            questions.collect::<Result<Vec<_>, StoreError>>()?,
-        ))
+        let mut questions = questions.collect::<Result<Vec<_>, StoreError>>()?;
+        questions.retain(is_shown);
+        Ok((saved(db)?, resume::get(db)?, questions))
     };
-    let ((facts, about), questions) = ctx.store.read(read).await?;
+    let (facts, resume, questions) = ctx.store.read(read).await?;
+    let about = resume.map(|resume| about(&resume.source.markdown));
     let places = places::index().await?;
     let of_resume = about.map(|about| Facts::of_resume(&about, places));
     Ok(Applicant {
-        facts: saved(facts)?,
+        facts,
         from_resume: of_resume.unwrap_or_default(),
         questions: questions
             .into_iter()
@@ -423,8 +416,9 @@ pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
 }
 
 /// Keeps the candidate's answer to a question of a form. When it `sends`, the same write queues every form
-/// that waited for this answer alone. Every later form that asks the same gets it. An answer that Casey
-/// brings sends a form only when Casey may apply by itself (R13.6, R13.18).
+/// that waited for this answer alone. Every later form that asks the same gets it. A fact that the answer
+/// states goes into Applicant details. An answer that Casey brings sends a form only when Casey may apply
+/// by itself (R13.6, R13.18).
 pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreError> {
     let answer = input.answer.trim().to_owned();
     if answer.is_empty() || answer.chars().count() > LONGEST_ANSWER {
@@ -432,13 +426,12 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreErr
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
     let key = input.key.clone();
-    if !ctx
+    let asked = ctx
         .store
-        .read(move |db| applicant::is_asked(db, &key))
+        .read(move |db| applicant::asked(db, &key))
         .await?
-    {
-        return Err(CoreError::new(ErrorCode::UnknownQuestion, input.key));
-    }
+        .ok_or_else(|| CoreError::new(ErrorCode::UnknownQuestion, input.key.clone()))?;
+    let fact = Fact::stated(&asked.asking, &answer)?;
     let may_send = match &ctx.caller {
         Caller::User => true,
         Caller::Agent(turn) => {
@@ -449,6 +442,9 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreErr
     let sends = Arc::new(OnceLock::new());
     let told = Arc::clone(&sends);
     let keep = move |db: &_| {
+        if let Some(fact) = fact {
+            applicant::save(db, &serde_json::json!(saved(db)?.with(fact)))?;
+        }
         applicant::answer(db, &input.key, &answer, now)?;
         if !input.sends {
             return Ok(Vec::new());

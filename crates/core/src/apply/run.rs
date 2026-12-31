@@ -183,14 +183,14 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         Ok(Ok((
             (job, document, own, link),
             (
+                saved(db)?,
                 applicant::questions(db)?,
                 apply::applied_to(db, &id)?,
                 people::referred_by(db, &id)?,
             ),
-            applicant::facts(db)?,
         )))
     };
-    let ((job, document, own, link), (learned, applied_to, referrer), facts) = ctx
+    let ((job, document, own, link), (facts, learned, applied_to, referrer)) = ctx
         .store
         .read(read)
         .await?
@@ -201,7 +201,7 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         document_id: document.id,
         tailored: document.written.markdown,
         own: own.source.markdown,
-        facts: saved(facts)?,
+        facts,
         learned,
         applied_to,
         referrer,

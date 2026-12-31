@@ -1,6 +1,6 @@
 //! 1 page of a form: what goes in each field, putting it there, and reading it back.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -11,7 +11,8 @@ use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Stat
 use super::ask::{self, Material};
 use super::contact::{Contact, mark_those_of_another};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
-use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
+use super::rules::once::Fact;
+use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
 use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
@@ -370,9 +371,8 @@ impl Filler {
                 Decision::Fill(fill, source) => self.keep(&spot, &options, Some(fill), source),
                 Decision::Leave => self.keep(&spot, &options, None, Source::LeftEmpty),
                 Decision::AskCandidate => unknown.push(self.asking(&spot, &options)),
-                Decision::AskOnce(asked, answers) => {
-                    let ask = |asked: &String| (spot.key.clone(), once(asked, answers));
-                    unknown.extend(asked.iter().map(ask));
+                Decision::AskOnce(asked) => {
+                    unknown.extend(asked.into_iter().map(|asking| (spot.key.clone(), asking)));
                 }
                 Decision::NeedsFile => {
                     let label = spot.field.label;
@@ -417,6 +417,9 @@ impl Filler {
         }
         if !unknown.is_empty() {
             unknown.sort_by_key(|(asked, _)| keys.iter().position(|key| key == asked));
+            let mut asked = HashSet::new();
+            unknown
+                .retain(|(_, one)| asked.insert((one.words.clone(), one.nth, one.options.clone())));
             return Err(self.ask_candidate(unknown).await?);
         }
         self.tell();
@@ -530,19 +533,25 @@ impl Filler {
             .map(|(key, asking)| {
                 let wrong = self.wrong.get(&key);
                 let last = wrong.and_then(|wrong| wrong.refused.last());
-                let refused = self.me.told(&asking).or(last);
+                let told = self.me.told(&asking);
+                let was_taken_back = told.is_some() && Fact::is_asked_by(&asking);
+                let refused = told.or(last).filter(|_| !was_taken_back);
                 let refused = refused.map(|answer| Refused {
                     answer: answer.clone(),
                     error: wrong.map(|wrong| wrong.error.clone()).unwrap_or_default(),
                 });
-                (asking, refused)
+                (asking, refused, was_taken_back)
             })
             .collect();
         let run_id = self.run_id.clone();
         let keep = move |db: &_| {
-            let asked = asks
-                .into_iter()
-                .map(|(asking, refused)| Ok((applicant::ask(db, &asking, now)?, refused)));
+            let asked = asks.into_iter().map(|(asking, refused, was_taken_back)| {
+                let key = applicant::ask(db, &asking, now)?;
+                if was_taken_back {
+                    applicant::forget_answer(db, &key)?;
+                }
+                Ok((key, refused))
+            });
             apply::asks(db, &run_id, &asked.collect::<Result<Vec<_>, StoreError>>()?)
         };
         self.run.core.store.write(keep).await?;

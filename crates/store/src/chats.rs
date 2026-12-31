@@ -83,11 +83,11 @@ const TAKE_TURN: &str = "UPDATE chats SET turn_id = ?2 WHERE id = ?1
     AND NOT EXISTS (SELECT 1 FROM operations WHERE id = chats.turn_id AND finished_at IS NULL)";
 const END_TURN: &str = "UPDATE chats SET turn_id = NULL WHERE id = ?1 AND NOT EXISTS
     (SELECT 1 FROM chat_messages WHERE chat_id = ?1 AND role = 'user' AND rowid > ?2)";
-const OF_TURN: &str = "SELECT id FROM chats WHERE turn_id = ?1";
+const STOP_TURN: &str = "UPDATE chats SET turn_id = NULL WHERE turn_id = ?1 RETURNING id";
 
 pub(crate) const STATEMENTS: &[&str] = &[
     LIST, GET, COUNTS, NEW, TO_OPEN, RENAME, NAME, SET_LEVEL, DELETE, READ, ADD, TOUCH, SET_BODY,
-    SET_CARD, STEP, SET_UNDO, ALL, LAST, CALLS, TAKE_TURN, END_TURN, OF_TURN,
+    SET_CARD, STEP, SET_UNDO, ALL, LAST, CALLS, TAKE_TURN, END_TURN, STOP_TURN,
 ];
 
 /// What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.
@@ -387,10 +387,12 @@ pub fn end_turn(db: &Connection, id: &str, place: i64) -> Result<bool, StoreErro
     Ok(db.execute(END_TURN, (id, place))? == 1)
 }
 
-/// Says in its chat that the user stopped this turn. A turn that had ended before the stop keeps its
-/// last words, and an operation that is no turn has no chat.
-pub(crate) fn stopped(db: &Connection, turn: &str, now: i64) -> Result<(), StoreError> {
-    let chat: Option<String> = db.query_row(OF_TURN, [turn], |row| row.get(0)).optional()?;
+/// Ends the turn that the user stopped, and says so in its chat. A turn that had ended before the stop
+/// keeps its last words, and an operation that is no turn has no chat.
+pub fn stopped(db: &Connection, turn: &str, now: i64) -> Result<(), StoreError> {
+    let chat: Option<String> = db
+        .query_row(STOP_TURN, [turn], |row| row.get(0))
+        .optional()?;
     if let Some(chat) = chat {
         let line = New {
             operation_id: Some(turn),

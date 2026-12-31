@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
-use super::rules::{dates_the_line_before, shown};
+use super::rules::{dates_the_line_before, is_second_line_of_address, shown};
 use super::words::{Said, Want};
 use crate::browser::{
     BrowserError, Key, MousePath, Node, Page, PageError, Pressed, Tab, TypingPlan,
@@ -129,6 +129,7 @@ pub(super) fn keyed<'a>(
     key.nth = before.clone().filter(is_twin).count();
     let last = before.last();
     field.dates_signature = last.is_some_and(|(key, one)| dates_the_line_before(field, key, one));
+    field.required &= !is_second_line_of_address(&said);
     key
 }
 

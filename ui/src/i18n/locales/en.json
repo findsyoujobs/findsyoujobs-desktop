@@ -1013,6 +1013,8 @@
     "unknown_question": "The app no longer has this question.",
     "needs_answer": "The form asks something that only you can answer.",
     "answer_not_offered": "The form's list does not offer this answer. Give another one.",
+    "notice_unclear": "The app could not read this as a number of days, such as 30, or as a date, such as 2027-01-31.",
+    "pay_unclear": "The app could not read this as 1 yearly amount in the currency of the question, such as 2450000.",
     "file_needed": "The form wants a file that the app does not have.",
     "name_needed": "The form asks you to sign, and the app does not know your full legal name. Add it in Applicant details, then send it again.",
     "account_needed": "The form is behind an account, and the app does not sign in there yet.",

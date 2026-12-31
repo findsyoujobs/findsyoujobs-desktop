@@ -1019,6 +1019,8 @@
     "unknown_question": "O app não tem mais esta pergunta.",
     "needs_answer": "O formulário pergunta algo que só você pode responder.",
     "answer_not_offered": "A lista do formulário não oferece esta resposta. Dê outra.",
+    "notice_unclear": "O app não conseguiu ler isto como um número de dias, como 30, nem como uma data, como 2027-01-31.",
+    "pay_unclear": "O app não conseguiu ler isto como 1 valor anual na moeda da pergunta, como 2450000.",
     "file_needed": "O formulário pede um arquivo que o app não tem.",
     "name_needed": "O formulário pede que você assine, e o app não sabe o seu nome legal completo. Acrescente-o em Dados do candidato e envie de novo.",
     "account_needed": "O formulário exige uma conta, e o app ainda não entra nela.",

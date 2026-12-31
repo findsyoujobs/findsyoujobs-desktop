@@ -296,8 +296,9 @@ fn r11_30_on_7_recorded_forms_each_date_gets_what_its_group_asks_for() -> Outcom
     ];
     assert_eq!(dated, [named]);
 
-    let start = ["writes 24 January 2027", "asks the candidate"];
-    let in_us = ["writes 01/24/2027", "asks the candidate"];
+    let own = format!("asks once: {}", once::notice().label);
+    let start = ["writes 24 January 2027", &own];
+    let in_us = ["writes 01/24/2027", &own];
     let private = ["asks the candidate"; 2];
     let unknown = ["asks a model"; 2];
     for (id, section, within, expected) in [

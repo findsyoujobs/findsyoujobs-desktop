@@ -1013,6 +1013,8 @@
     "unknown_question": "De app heeft deze vraag niet meer.",
     "needs_answer": "Het formulier vraagt iets dat alleen jij kunt beantwoorden.",
     "answer_not_offered": "De lijst van het formulier biedt dit antwoord niet. Geef een ander antwoord.",
+    "notice_unclear": "De app kon dit niet lezen als een aantal dagen, zoals 30, of als een datum, zoals 2027-01-31.",
+    "pay_unclear": "De app kon dit niet lezen als 1 jaarbedrag in de valuta van de vraag, zoals 2450000.",
     "file_needed": "Het formulier wil een bestand dat de app niet heeft.",
     "name_needed": "Het formulier vraagt om je handtekening, en de app kent je volledige officiële naam niet. Voeg die toe in Jouw gegevens en verstuur het dan opnieuw.",
     "account_needed": "Het formulier vraagt een account, en de app logt daar nog niet in.",

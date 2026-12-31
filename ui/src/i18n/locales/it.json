@@ -1019,6 +1019,8 @@
     "unknown_question": "L'app non ha più questa domanda.",
     "needs_answer": "Il modulo chiede una cosa a cui puoi rispondere solo tu.",
     "answer_not_offered": "L'elenco del modulo non offre questa risposta. Danne un'altra.",
+    "notice_unclear": "L'app non è riuscita a leggerlo come un numero di giorni, ad esempio 30, né come una data, ad esempio 2027-01-31.",
+    "pay_unclear": "L'app non è riuscita a leggerlo come 1 importo annuo nella valuta della domanda, ad esempio 2450000.",
     "file_needed": "Il modulo chiede un file che l'app non ha.",
     "name_needed": "Il modulo ti chiede di firmare e l'app non conosce il tuo nome legale completo. Aggiungilo in Dati del candidato, poi invialo di nuovo.",
     "account_needed": "Il modulo richiede un account, e l'app non vi accede ancora.",
