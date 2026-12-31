@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Resume } from "../api/types";
 import { violations } from "../tests/axe";
-import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } from "../tests/fakes";
 import { amountOf, amountWords } from "./amount";
 
 async function launch(core: FakeCore = fakeCore({ prefs: { titles: ["Cook"] } })) {
@@ -318,6 +318,23 @@ test("Escape closes the list, a title already there is not offered again, and a 
   expect((await screen.findByRole("alert")).textContent).toBe("The app could not read or save your data.");
 });
 
+test.each([
+  ["Settings", "done", "text-ink"],
+  ["onboarding", "wanted", "text-accText"],
+] as const)("ui.md section 3.2: in %s a chosen chip has the tone of its board", async (_place, step, tone) => {
+  mockIPC(fakeCore({ step, prefs: { titles: ["Cook"], workplaces: ["remote"], freshness_days: null } }).answer);
+  fakeDisplay();
+  await openPage();
+  if (step === "done") {
+    const user = userEvent.setup();
+    await openSettings(user);
+    await user.click(screen.getByRole("button", { name: "Job search" }));
+  }
+  const tones = (name: string): string[] => [...screen.getByRole("button", { name }).classList].filter((style) => /^text-[a-z]/i.test(style));
+  await screen.findByRole("button", { name: "Remote" });
+  expect([tones("Remote"), tones("Any"), tones("On-site")]).toEqual([[tone], [tone], ["text-ink2"]]);
+});
+
 test("the last title, workplace and job type stay, each with its reason", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], workplaces: ["remote"], job_types: ["contract"] } }));
   const remove = await screen.findByRole<HTMLButtonElement>("button", { name: "Remove Cook" });
@@ -362,6 +379,24 @@ test("a country changed before any pay was typed changes the currency on offer",
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "India");
   await user.click(screen.getByRole("button", { name: "Job search" }));
   await vi.waitFor(() => expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value).toBe("INR"));
+});
+
+test("R4.12: Job search opened while the core still keeps a new country turns to that country's place and currency", async () => {
+  const { core, user } = await launch(fakeCore({ settings: { country: "IN" }, prefs: { titles: ["Cook"] } }));
+  const shown = (): string[] => [
+    ...within(screen.getByRole("list", { name: "Places" })).queryAllByRole("listitem").map((chip) => chip.textContent),
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value,
+  ];
+  await vi.waitFor(() => expect(shown()).toEqual(["India", "INR"]));
+  const keep = hold(core, "settings.update");
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
+  await user.click(screen.getByRole("button", { name: "Job search" }));
+  await vi.waitFor(() => expect(core.sent.filter(({ name }) => name === "prefs.get")).toHaveLength(2));
+  expect(shown()).toEqual(["India", "INR"]);
+  keep();
+  await vi.waitFor(() => expect(shown()).toEqual(["Germany", "EUR"]));
+  expect(saved(core)).toEqual([]);
 });
 
 test.each<[string, number | null | undefined]>([

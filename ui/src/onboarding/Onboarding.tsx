@@ -10,7 +10,7 @@ import { sendReady } from "../ready";
 import { fileKinds } from "../resume/MyResume";
 import type { ResumeState, ResumeStore } from "../resume/resume";
 import { fixWords, Providers, whyNot } from "../settings/Providers";
-import { quiet } from "../settings/controls";
+import { stepQuiet } from "../settings/controls";
 import { CountrySelect, LanguageSelect } from "../settings/General";
 import { readsResume } from "../settings/cost";
 import { type ModelsState, type ModelsStore, pickOf, readerOf, works } from "../settings/models";
@@ -39,7 +39,7 @@ const marks: Readonly<Record<Mark, string>> = {
   open: "bg-acc text-white",
   blocked: "bg-warnSoft text-warnInk",
 };
-const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", failed: "font-semibold", todo: "text-ink3", here: "font-semibold", open: "", blocked: "" };
+const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", failed: "font-semibold", todo: "font-medium text-ink3", here: "font-semibold", open: "", blocked: "" };
 
 /** Tells if the user has been at the step of this mark. */
 function hasEnded(mark: Mark): boolean {
@@ -53,7 +53,7 @@ function show(title: HTMLElement | null): void {
 
 function Circle({ shell: { settings }, step, mark }: { shell: Ready; step: OpenStep; mark: Mark }) {
   return (
-    <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-bold ${marks[mark]}`}>
+    <span className={`grid size-6 shrink-0 place-items-center rounded-full text-12 font-bold ${marks[mark]}`}>
       {mark === "done" && <Icon name="check" size={14} />}
       {mark === "skipped" && <Icon name="minus" size={14} />}
       {mark === "failed" && <Icon name="alert" size={14} />}
@@ -90,14 +90,14 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
     <section aria-labelledby={id} className="flex min-h-0 flex-col">
       <div className="flex items-center gap-3 ps-[18px] pe-4 pt-4 pb-2">
         <Circle shell={shell} step={step} mark={isBlocked ? "blocked" : "open"} />
-        <h2 ref={show} id={id} tabIndex={-1} className="text-[17px] font-extrabold outline-none">
+        <h2 ref={show} id={id} tabIndex={-1} className="text-17 font-extrabold outline-none">
           {t(`onboarding.step.${step}`)}
         </h2>
-        <span className="ms-auto shrink-0 text-[12.5px] text-mute">
+        <span className="ms-auto shrink-0 text-12.5 text-mute">
           {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(steps.length) })}
         </span>
       </div>
-      <div className="more-below flex min-h-0 flex-col gap-3.5 overflow-y-auto ps-[54px] pe-[22px] py-1 *:shrink-0">{children}</div>
+      <div className="more-below scroll-pane flex min-h-0 flex-col gap-3.5 ps-[54px] pe-3 py-1 *:shrink-0">{children}</div>
       <div className="flex flex-col gap-3.5 ps-[54px] pe-[22px] pt-2.5 pb-[22px]">
         {failure}
         {going.error !== undefined && <Failure t={t} title={t("onboarding.failed")} error={going.error} />}
@@ -106,17 +106,17 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
             type="button"
             disabled={disabled || going.saving}
             onClick={go ?? (() => onboarding.complete(step))}
-            className={`min-h-10 shrink-0 rounded-[10px] text-[14px] disabled:opacity-50 ${isBlocked ? "bg-panel px-[18px] font-semibold ring-1 ring-line" : "bg-acc px-5 font-bold text-white"}`}
+            className={`min-h-10 shrink-0 rounded-[10px] text-14 disabled:opacity-50 ${isBlocked ? "bg-panel px-[18px] font-semibold ring-1 ring-line" : "bg-acc px-5 font-bold text-white"}`}
           >
             {words ?? t("onboarding.continue")}
           </button>
           {other}
           {cancel && going.view !== going.step && (
-            <button type="button" disabled={going.saving} onClick={cancel} className={quiet}>
+            <button type="button" disabled={going.saving} onClick={cancel} className={stepQuiet}>
               {t("resume.cancel")}
             </button>
           )}
-          {before && <p className="min-w-0 flex-[1_1_220px] text-[12.5px] leading-[1.45] text-mute">{before}</p>}
+          {before && <p className="min-w-0 flex-[1_1_220px] text-12.5 leading-1.45 text-mute">{before}</p>}
         </div>
       </div>
     </section>
@@ -132,15 +132,15 @@ function ClosedStep({ shell, onboarding, resume, going, row: { step, mark, line,
   return (
     <div className="flex min-h-[46px] items-center gap-3 ps-[18px] pe-3.5">
       <Circle shell={shell} step={step} mark={mark} />
-      <span className={`shrink-0 text-[14px] ${names[mark]}`}>{name}</span>
-      <span className="min-w-0 flex-1 truncate text-[13px] text-mute">{line}</span>
+      <span className={`shrink-0 text-14 ${names[mark]}`}>{name}</span>
+      <span className="min-w-0 flex-1 truncate text-13 text-mute">{line}</span>
       {hasEnded(mark) && (
         <button
           type="button"
           aria-label={`${words}, ${name}`}
           disabled={going.saving || work?.phase === "reading"}
           onClick={() => onboarding.look(step)}
-          className="shrink-0 rounded-lg bg-fill px-[11px] py-1.5 text-[12.5px] font-semibold text-ink2 disabled:opacity-50"
+          className="shrink-0 rounded-lg bg-fill px-[11px] py-1.5 text-12.5 font-semibold text-ink2 disabled:opacity-50"
         >
           {words}
         </button>
@@ -156,7 +156,7 @@ function LanguageStep(props: Props) {
   const country = picked.country ?? computersCountry(countries);
   const [before] = useState({ language, country });
   const label = "flex min-w-0 flex-col gap-1.5";
-  const name = "text-[13px] font-semibold text-ink2";
+  const name = "text-13 font-semibold text-ink2";
 
   async function go(): Promise<void> {
     if (await save({ country })) onboarding.complete("language");
@@ -191,7 +191,7 @@ function LanguageStep(props: Props) {
             {t("general.country")}
           </p>
           <CountrySelect tall shell={shell} labelledBy="country" describedBy="country-line" value={country ?? ""} pick={(next) => void save({ country: next })} />
-          <p id="country-line" className="text-[12px] leading-[1.45] text-mute">
+          <p id="country-line" className="text-12 text-mute">
             {t("onboarding.country_line")}
           </p>
         </div>
@@ -219,14 +219,14 @@ function ModelStep(props: Props) {
       other={
         pick &&
         !isReady && (
-          <button type="button" disabled={going.saving} onClick={() => onboarding.complete("model")} className="min-h-10 shrink-0 rounded-[10px] px-3.5 text-[14px] font-semibold text-ink2">
+          <button type="button" disabled={going.saving} onClick={() => onboarding.complete("model")} className="min-h-10 shrink-0 rounded-[10px] px-3.5 text-14 font-semibold text-ink2">
             {without}
           </button>
         )
       }
       cancel={() => onboarding.look(going.step)}
     >
-      <p className="text-[14px] leading-[1.55] text-ink2">{t("onboarding.model_line")}</p>
+      <p className="text-14 leading-1.55 text-ink2">{t("onboarding.model_line")}</p>
       <Providers shell={shell} store={models} usage={usage} inOnboarding />
     </OpenedStep>
   );
@@ -396,14 +396,14 @@ export function Onboarding(props: Props) {
       <header className="flex h-14 shrink-0 items-center gap-2 px-6">
         <Casey width={44} />
         <Wordmark />
-        <span className="ms-auto flex items-center gap-1.5 text-[12.5px] text-ink3">
+        <span className="ms-auto flex items-center gap-1.5 text-12.5 text-ink3">
           <Icon name="check" size={14} />
           {t("onboarding.saved")}
         </span>
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
         <div className="mx-auto flex min-h-0 w-full max-w-[808px] flex-col gap-4 px-6 pt-[18px] pb-7">
-          <h1 id="setup" className="text-[28px] leading-[1.2] font-extrabold tracking-[-0.02em]">
+          <h1 id="setup" className="text-28 leading-1.2 font-extrabold tracking-title">
             {`${t("onboarding.title")} `}
             <span className="text-ink3">{skipped === 0 ? t("onboarding.ready", ready) : t("onboarding.ready_skipped", { ...ready, skipped: number(skipped) })}</span>
           </h1>

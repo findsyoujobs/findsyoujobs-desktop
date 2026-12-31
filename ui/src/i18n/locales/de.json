@@ -230,8 +230,10 @@
       "cost": "Jeder Job ist 1 Aufruf deines KI-Modells.",
       "going": "Bewertung läuft, {{done}} von {{total}} Jobs",
       "stop": "Anhalten",
-      "stopped": "Bewertung angehalten",
-      "kept": "Deine bisherigen Bewertungen bleiben.",
+      "tally": "Bewertet: {{scored}}. Übrig: {{left}}.",
+      "resumed": "Die App wurde während dieser Bewertung geschlossen. Sie macht nur mit den Jobs weiter, die du angefordert hast.",
+      "gave_up": "Jobs ohne Bewertung nach 3 Versuchen: {{number}}. Öffne einen Job, um es noch einmal zu versuchen, auch mit einem anderen KI-Modell.",
+      "sort_again": "Liste neu sortieren",
       "no_resume": "Um Jobs zu bewerten, braucht die App deinen Lebenslauf.",
       "add_resume": "Mein Lebenslauf öffnen",
       "no_model": "Um Jobs zu bewerten, braucht die App ein KI-Modell.",
@@ -626,6 +628,10 @@
       "free": "Jeder Aufruf ist kostenlos.",
       "unknown": "Mit einem Tarif kostet ein Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als {{cost}}."
     },
+    "all_cost": {
+      "per_call": "Die App kann einen gescheiterten Aufruf wiederholen. Ab insgesamt {{total}} startet sie keinen mehr. Ein laufender Aufruf kann darüber enden.",
+      "over": "Das kann über dein Ausgabenlimit von {{limit}} gehen. Aufrufe, die das Limit bei diesem Preis zulässt: {{number}} von {{total}}."
+    },
     "open_keys": "Schlüssel bei {{name}} öffnen",
     "refused": "{{name}} hat diesen Schlüssel abgelehnt.",
     "works": "Der Schlüssel funktioniert.",
@@ -745,6 +751,8 @@
     "unknown_reply": "Der KI-Anbieter hat eine Antwort gesendet, die die App nicht kennt.",
     "cancelled": "Das wurde abgebrochen.",
     "no_model": "Es ist kein KI-Modell verbunden.",
+    "provider_changed": "Die Arbeit ging an einen anderen KI-Anbieter oder ein anderes Modell, was mehr oder weniger kosten kann. Deshalb hat die App sie angehalten.",
+    "price_reached": "Der nächste Aufruf könnte mehr kosten als der Preis, dem du zugestimmt hast. Deshalb hat die App angehalten.",
     "no_resume": "Die App hat deinen Lebenslauf noch nicht.",
     "address_invalid": "Die App kann diese Adresse nicht verwenden. Sie muss mit http:// oder https:// beginnen und darf kein Passwort enthalten.",
     "key_invalid": "Dieser Schlüssel enthält ein Leerzeichen oder ein Zeichen, das in keinem Schlüssel vorkommt. Kopiere ihn noch einmal.",
@@ -796,6 +804,7 @@
     "browser_missing": "Google Chrome ist nicht auf diesem Computer. Die App braucht es für ein PDF.",
     "browser_failed": "Google Chrome konnte das PDF nicht erstellen.",
     "browser_timed_out": "Google Chrome brauchte zu lange für das PDF.",
+    "page_closed": "Die App ist mit dieser Seite fertig und hat sie geschlossen.",
     "file_not_written": "Die App konnte die Datei nicht in deinen Ordner Downloads schreiben.",
     "paused": "Der KI-Anbieter hat wiederholt versagt, daher pausiert die App ihre Aufrufe.",
     "unknown_question": "Die App hat diese Frage nicht mehr.",
@@ -817,6 +826,8 @@
     "mail_off": "Das Lesen von Mails ist aus. Schalte es in den Einstellungen unter Postfach ein.",
     "no_mailbox": "Kein Postfach ist bereit. Verbinde eines und wähle, was die App lesen darf.",
     "mail_refused": "Der Mailserver hat die Adresse oder das App-Passwort abgelehnt.",
+    "mail_denied": "Du hast der App nicht erlaubt, deine Mails zu lesen. Deshalb ist kein Postfach verbunden.",
+    "mail_unregistered": "Diese Version der App kann sich bei diesem Anbieter noch nicht anmelden. Wähle einen anderen Weg, ein Postfach zu verbinden.",
     "mail_unreachable": "Die App konnte den Mailserver nicht erreichen. Prüfe seinen Namen, den Port und dein Netzwerk.",
     "mail_unreadable": "Die App konnte nicht lesen, was der Mailserver geschickt hat.",
     "mail_timeout": "Es kam nicht rechtzeitig eine Mail mit einem Code oder Link.",
@@ -1084,6 +1095,11 @@
       "send": "An {{company}} senden"
     },
     "calls": "Für manche Antworten kann die App dein KI-Modell fragen."
+  },
+  "live": {
+    "open": "Live-Ansicht öffnen",
+    "page": "Die Seite, an der die App arbeitet",
+    "failed": "Die Seite wurde nicht angezeigt"
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",

@@ -4,9 +4,11 @@ import { App } from "./App";
 import { startApplicant } from "./applicant/store";
 import { startApplications } from "./applications/tracker";
 import { startDiscover } from "./discover/store";
+import { startLive } from "./live/store";
 import { startChrome } from "./onboarding/chrome";
 import { startOnboarding } from "./onboarding/store";
 import { startResume } from "./resume/resume";
+import { quietScrollBars } from "./scrollBars";
 import { startMailbox } from "./settings/mail";
 import { startModels } from "./settings/models";
 import { startShell } from "./shell";
@@ -18,6 +20,7 @@ const root = document.getElementById("root");
 if (!root) {
   throw new Error("ui/index.html has no element with the id root");
 }
+quietScrollBars();
 const usage = startUsage();
 const models = startModels(usage.refresh);
 const resume = startResume();
@@ -26,15 +29,20 @@ const chrome = startChrome();
 const applicant = startApplicant();
 const discover = startDiscover(() => applications.refresh());
 const applications = startApplications(applicant, discover.refresh);
+const shell = startShell(() => {
+  wanted.open();
+  discover.refresh();
+});
 createRoot(root).render(
   <StrictMode>
     <App
-      store={startShell()}
+      store={shell}
       onboarding={startOnboarding(models, resume, wanted, chrome, discover)}
       chrome={chrome}
       discover={discover}
       applicant={applicant}
       applications={applications}
+      live={startLive()}
       resume={resume}
       models={models}
       wanted={wanted}

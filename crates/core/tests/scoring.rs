@@ -97,7 +97,7 @@ async fn r6_2_a_job_is_scored_against_a_resume_by_the_connected_model() -> Outco
                 { "axis": "location_preference", "value": 1.0, "evidence": "Bengaluru is a wanted location" },
             ],
             "model": "a-model-2026",
-            "cost_usd": 0.0042,
+            "cost_usd": 0.0004,
         })
     );
     Ok(())
@@ -353,5 +353,51 @@ async fn r3_21_a_providers_refusal_reaches_the_caller_under_its_own_name() -> Ou
         outcome.map_err(|error| error.code()),
         Err(ErrorCode::AuthFailed)
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_2_the_longest_valid_answer_fits_the_answer_limit_at_1_byte_a_token() -> Outcome {
+    let quote = "You will work from our Bengaluru office 3 days a week, with a team";
+    let fact = "You ran a payments service in Python and PostgreSQL for 6 years in Pune";
+    let reasons: String = ["fit", "fit", "fit", "gap", "gap", "gap"]
+        .map(|kind| format!("- {kind} | {fact} | \"{quote}\"\n"))
+        .concat();
+    let row = "| Python in production, 5 years | meaningful | structural | 6 years of Python at a payments company | partial |\n";
+    let factors: String = [
+        "hard_requirements",
+        "core_stack",
+        "years",
+        "level",
+        "location_preference",
+        "logistics",
+        "nice_to_haves",
+    ]
+    .map(|axis| format!("{axis}: 0.67 | Python and PostgreSQL shown, Go is missing\n"))
+    .concat();
+    let gaps =
+        "- Go is required, and the resume names none. 6 years of Python can bridge it in part.\n";
+    let reply = format!(
+        "===SCORE===\n100\n===REASONS===\n{reasons}===BREAKDOWN===\nBackend engineer, senior, hybrid in Bengaluru\n\n\
+         | Requirement | Importance | Basis | Evidence in the resume | Match |\n|---|---|---|---|---|\n{}\n{}\n\
+         Level: the resume shows a senior engineer, and the job asks for one.\n\
+         Location: 10 points off, because the posting is in none of the wanted places.\n===FACTORS===\n{factors}",
+        row.repeat(12),
+        gaps.repeat(6),
+    );
+    let desk = Desk::connected().await?;
+    let score = desk.score_as(&reply).await?;
+    assert_eq!(score["reasons"].as_array().map(Vec::len), Some(6));
+    assert_eq!(score["factors"].as_array().map(Vec::len), Some(7));
+    let table = score["breakdown_md"].as_str().ok_or("no breakdown")?;
+    assert_eq!(table.matches("| partial |").count(), 12);
+    let limit = desk.fake.requests()[0].json()?["max_tokens"].as_u64();
+    let limit = usize::try_from(limit.ok_or("no answer limit")?)?;
+    println!(
+        "the longest answer has {} bytes, and the limit is {limit} tokens",
+        reply.len()
+    );
+    assert!(reply.len() <= limit, "{} of {limit}", reply.len());
+    assert!(limit <= 4_096, "{limit}");
     Ok(())
 }

@@ -36,7 +36,7 @@ export function fakeMail() {
 
   function connect({ address, host, port }: Input<"mail.connect">): void {
     const reads = status.mailbox?.address === address ? status.mailbox.reads : null;
-    status = { ...status, mailbox: { address, host, port, reads, read_at: null, error_code: null } };
+    status = { ...status, mailbox: { provider: "imap", address, host, port, reads, read_at: null, error_code: null } };
   }
 
   function set({ reads, uses_model }: Input<"mail.settings.set">): void {
@@ -57,7 +57,7 @@ export function fakeMail() {
   return {
     /** Mail is on, and 1 mailbox is connected. */
     connected(mailbox: Partial<MailboxStatus> = {}, kept: MailSignal[] = []): void {
-      const whole: MailboxStatus = { address: "asha@example.com", host: "imap.example.com", port: 993, reads: { folder: null, label: null }, read_at: null, error_code: null };
+      const whole: MailboxStatus = { provider: "imap", address: "asha@example.com", host: "imap.example.com", port: 993, reads: { folder: null, label: null }, read_at: null, error_code: null };
       status = { ...status, is_on: true, agreed_at: 0, mailbox: { ...whole, ...mailbox } };
       signals = kept;
     },

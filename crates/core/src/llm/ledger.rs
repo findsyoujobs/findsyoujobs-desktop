@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
 use super::gate::{self, Asker, Gate, LONGEST_ASKED, MOST_ATTEMPTS, Next};
-use super::prices::{Cost, cost};
+use super::prices::{Cost, at_most, cost};
 use super::settings::{Target, routed};
 use super::subscriptions::on_a_plan;
 use super::{Call, Engine, Progress, Provider, Reach, Reply, Request, Role, Usage, holds};
@@ -115,6 +115,7 @@ pub async fn complete<'a>(
         return Ok(reply);
     }
     let mut attempt = 1;
+    let mut failed = None;
     loop {
         match call(&caller, &asker, &target, request, attempt).await? {
             Ended::Answered(mut answer) => {
@@ -126,8 +127,14 @@ pub async fn complete<'a>(
                 caller.wait_out(&hold, why).await?;
                 continue;
             }
-            Ended::Failed(error, Next::Fail) => return Err(error),
-            Ended::Failed(_, Next::Retry(due)) => caller.wait(due).await?,
+            Ended::Failed(error, Next::Fail) => {
+                let first = failed.filter(|_| error.code() == ErrorCode::PriceReached);
+                return Err(first.unwrap_or(error));
+            }
+            Ended::Failed(error, Next::Retry(due)) => {
+                failed = Some(error);
+                caller.wait(due).await?;
+            }
             Ended::Failed(error, Next::Held(_))
                 if caller.run.is_none() && attempt == MOST_ATTEMPTS =>
             {
@@ -229,13 +236,18 @@ async fn call(
         return Err(cancelled());
     }
     let (id, entering) = (sent.id.clone(), asker.clone());
+    let next_usd = at_most(provider.name(), &target.model, request, 0);
     let enter = move |db: &_| {
-        let gate = gate::enter(db, &entering, provider, kind, &sent)?;
+        let gate = gate::enter(db, &entering, provider, kind, &sent, next_usd)?;
         Ok((gate, sent))
     };
     let (tried, sent) = match ctx.store.write(enter).await? {
         (Gate::Open(tried), sent) => (tried, sent),
         (Gate::Held(hold), _) => return Ok(Ended::Stopped(hold)),
+        (Gate::Spent, _) => {
+            let error = CoreError::new(ErrorCode::PriceReached, "it could pass the price");
+            return Ok(Ended::Failed(error, Next::Fail));
+        }
     };
 
     let call = Call {

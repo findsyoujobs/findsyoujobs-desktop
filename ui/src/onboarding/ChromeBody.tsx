@@ -14,24 +14,24 @@ function Found({ shell: { t }, chrome }: { shell: Ready; chrome: InstalledChrome
           <Icon name="window" size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-bold">{`${t("onboarding.step.chrome")} ${chrome.version}`}</p>
-          <p className="text-[12.5px] wrap-anywhere text-mute">
+          <p className="text-14 font-bold">{`${t("onboarding.step.chrome")} ${chrome.version}`}</p>
+          <p className="text-12.5 wrap-anywhere text-ink3">
             <bdi dir="ltr">{chrome.path}</bdi>
             {chrome.found_at_start && ` · ${t("onboarding.chrome.at_start")}`}
           </p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-[5px] rounded-full bg-goodSoft px-[9px] py-[3px] text-[12px] font-bold text-goodInk">
+        <span className="inline-flex shrink-0 items-center gap-[5px] rounded-full bg-goodSoft px-[9px] py-[3px] text-12 font-bold text-goodInk">
           <Icon name="check" size={13} />
           {t("models.state.ready")}
         </span>
       </div>
-      <p className="text-[14px] leading-[1.55] text-ink2">{t("onboarding.chrome.profile")}</p>
+      <p className="text-14 leading-1.55 text-ink2">{t("onboarding.chrome.profile")}</p>
     </>
   );
 }
 
 function Missing({ shell: { t, system }, store }: Props) {
-  const way = "inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13.5px]";
+  const way = "inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-13.5";
   return (
     <>
       <div role="alert" className="flex gap-2.5 rounded-xl bg-warnSoft p-3.5">
@@ -39,8 +39,8 @@ function Missing({ shell: { t, system }, store }: Props) {
           <Icon name="alert" size={17} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="text-[14px] font-bold">{t(`onboarding.chrome.missing.${system}`)}</p>
-          <p className="text-[13px] leading-normal text-ink2">{t("onboarding.chrome.install")}</p>
+          <p className="text-14 font-bold">{t(`onboarding.chrome.missing.${system}`)}</p>
+          <p className="text-13 leading-1.5 text-ink2">{t("onboarding.chrome.install")}</p>
           <div className="flex flex-wrap gap-2 pt-1">
             <button type="button" onClick={store.download} className={`${way} bg-acc font-bold text-white`}>
               {t("onboarding.chrome.download")}
@@ -53,7 +53,7 @@ function Missing({ shell: { t, system }, store }: Props) {
           </div>
         </div>
       </div>
-      <p className="text-[13.5px] leading-[1.55] text-ink2">{t("onboarding.chrome.waits")}</p>
+      <p className="text-13.5 leading-1.55 text-ink2">{t("onboarding.chrome.waits")}</p>
     </>
   );
 }

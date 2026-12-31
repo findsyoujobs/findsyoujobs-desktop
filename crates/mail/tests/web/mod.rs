@@ -3,6 +3,7 @@
 
 pub mod google;
 
+use std::collections::HashMap;
 use std::error::Error;
 use std::io;
 use std::net::SocketAddr;
@@ -24,6 +25,7 @@ pub struct Request {
     /// The path with its question.
     pub path: String,
     pub token: Option<String>,
+    pub form: HashMap<String, String>,
 }
 
 impl Request {
@@ -37,6 +39,10 @@ impl Request {
 
     pub fn value(&self, name: &str) -> Option<String> {
         self.all(name).pop()
+    }
+
+    pub fn field(&self, name: &str) -> &str {
+        self.form.get(name).map_or("", String::as_str)
     }
 }
 
@@ -132,11 +138,20 @@ async fn serve(stream: TcpStream, tls: TlsAcceptor, respond: &Respond) -> io::Re
         let mut lines = text.lines().filter_map(|line| line.split_once(": "));
         lines.find_map(|(key, value)| key.eq_ignore_ascii_case(name).then(|| value.to_owned()))
     };
+    let length = named("content-length").and_then(|length| length.parse().ok());
+    while bytes.len() < head + 4 + length.unwrap_or(0) {
+        if stream.read_buf(&mut bytes).await? == 0 {
+            return Ok(());
+        }
+    }
     let mut first = text.split(' ').map(str::to_owned);
     let answer = respond(&Request {
         method: first.next().unwrap_or_default(),
         path: first.next().unwrap_or_default(),
         token: named("authorization").and_then(|it| Some(it.strip_prefix("Bearer ")?.to_owned())),
+        form: form_urlencoded::parse(&bytes[head + 4..])
+            .into_owned()
+            .collect(),
     });
     let (status, length) = (answer.status, answer.body.len());
     let head = format!(

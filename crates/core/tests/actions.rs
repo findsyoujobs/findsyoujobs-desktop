@@ -1,6 +1,8 @@
 mod common;
 #[path = "common/model.rs"]
 mod model;
+#[path = "common/price.rs"]
+mod price;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -15,6 +17,7 @@ use findsyoujobs_core::identity;
 use findsyoujobs_core::llm::Tools;
 use findsyoujobs_fake_llm::FakeLlm;
 use model::{connect_to, streamed};
+use price::price;
 use serde_json::{Value, json};
 
 fn dispatcher() -> Result<Started, Box<dyn Error>> {
@@ -128,6 +131,9 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::Irreversible,
                 false
             ),
+            ("browser.hide", Cost::Free, Reversibility::Read, true),
+            ("browser.pages", Cost::Free, Reversibility::Read, true),
+            ("browser.show", Cost::Free, Reversibility::Read, true),
             ("browser.status", Cost::Free, Reversibility::Read, true),
             ("countries.list", Cost::Free, Reversibility::Read, true),
             (
@@ -233,6 +239,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "mail.cancel_sign_in",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("mail.check_now", Cost::Free, Reversibility::Read, true),
             (
                 "mail.connect",
@@ -267,6 +279,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "mail.settings.set",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.sign_in",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
@@ -510,6 +528,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
+            "browser.show" => json!({ "page": 1, "width": 756, "height": 469 }),
             "documents.export_pdf" => json!({ "id": "no-document" }),
             "documents.generate" => json!({ "application_id": "application-1" }),
             "documents.get" => json!({ "id": "application-1" }),
@@ -528,8 +547,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "operations.cancel" | "operations.get" | "operations.retry" => {
                 json!({ "id": "operation-1" })
             }
-            "scoring.rescore" => json!({ "id": "long-job" }),
-            "scoring.run" => json!({ "jobs": {}, "most": 1 }),
+            "scoring.rescore" => json!({ "id": "long-job", "price": price(&json!({})) }),
+            "scoring.run" => json!({ "jobs": ["long-job"], "price": price(&json!({})) }),
             "scoring.score" => json!({
                 "resume": "a resume",
                 "posting": { "title": "a title", "description": "a".repeat(200) },
@@ -539,6 +558,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "address": "asha@example.com", "host": "localhost", "port": 1, "password": "a-password",
             }),
             "mail.seen" => json!({ "id": "application-1" }),
+            "mail.sign_in" => json!({ "provider": "microsoft", "goodbye": "Go back." }),
             "onboarding.complete" => json!({ "step": "language" }),
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
@@ -556,6 +576,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         if action.name == "operations.retry" {
             let no_kind_ships_yet = answer.map_err(|error| error.code());
             assert_eq!(no_kind_ships_yet, Err(ErrorCode::UnknownKind));
+            continue;
+        }
+        if action.name == "browser.show" {
+            let no_run_is_on = answer.map_err(|error| error.code());
+            assert_eq!(no_run_is_on, Err(ErrorCode::PageClosed));
             continue;
         }
         if action.name == "documents.export_pdf" {
@@ -577,6 +602,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "mail.attach" => Some(ErrorCode::UnknownMail),
             "mail.check_now" | "mail.connect" => Some(ErrorCode::MailOff),
             "mail.folders" => Some(ErrorCode::NoMailbox),
+            "mail.sign_in" => Some(ErrorCode::MailUnregistered),
             _ => None,
         };
         if refused.is_some() {

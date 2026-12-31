@@ -225,7 +225,7 @@ fn text(value: Option<&AxValue>) -> String {
     }
 }
 
-fn decoded(file: Base64File) -> Result<Vec<u8>, PageError> {
+pub(super) fn decoded(file: Base64File) -> Result<Vec<u8>, PageError> {
     STANDARD.decode(file.data).map_err(|error| {
         PageError::Cdp(CdpError::BadReply {
             method: "a file in base64",

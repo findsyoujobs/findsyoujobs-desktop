@@ -25,4 +25,7 @@ pub enum Event {
     /// The app looked for Google Chrome by itself, and `browser.status` has a new answer.
     #[serde(rename = "browser.status_changed")]
     BrowserStatusChanged,
+    /// A live page came, went or moved to another address. `browser.pages` names those that are left.
+    #[serde(rename = "browser.pages_changed")]
+    PagesChanged,
 }

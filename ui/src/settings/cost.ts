@@ -1,4 +1,5 @@
-import type { Billing, CostSource, KnownProvider } from "../api/types";
+import type { Billing, CallPrice, CostSource, KnownProvider, LimitUse, UsageSummary } from "../api/types";
+import { count } from "../discover/words";
 import { dollars } from "../dollars";
 import type { Translate } from "../i18n/i18n";
 import type { Ready } from "../shell";
@@ -6,7 +7,7 @@ import { joined } from "../usage/holds";
 import { type Kept, type ModelsState, type Payer, payerOf } from "./models";
 
 /** What 1 call likely costs at most, in dollars, by the dearest model of the app's price list (`coding-agent/specs/ui.md` section 4.2). */
-const likely = { score: 0.08, tailor: 0.17, apply: 0.18, mail: 0.02 } as const;
+const likely = { tailor: 0.17, apply: 0.18, mail: 0.02 } as const;
 type Work = keyof typeof likely;
 
 type Payment = Billing | "plan_only" | "covered" | "unknown";
@@ -26,6 +27,22 @@ function each(shell: Ready, payer: Payer | undefined, atMost: number): string {
 export function eachCost(shell: Ready, models: ModelsState, work: Work): string {
   const payer = payerOf(models, work);
   return payer === null ? "" : each(shell, payer, likely[work]);
+}
+
+/** What the calls of a press cost the user. Once they cost `total` together, the core starts no more. */
+export function mostCost(shell: Ready, models: ModelsState, price: CallPrice | null, total: number | null): string {
+  if (price === null) return "";
+  const payment = paymentOf(shell, models.phase === "kept" ? models.providers.find(({ provider }) => provider === price.provider) : undefined);
+  if (payment !== "per_call" && payment !== "unknown") return shell.t(`models.each_cost.${payment}`);
+  return total === null ? shell.t("wanted.paid.unknown") : shell.t("models.all_cost.per_call", { total: dollars(shell.settings.language, Math.ceil(total * 100 - 1e-6) / 100) });
+}
+
+/** The spend limit that can stop the calls first and how many it lets through at the price `each`, or nothing if they stay within both. `before` is how many other calls go first. */
+export function limitWords({ t, settings: { language } }: Ready, { day, month }: UsageSummary, each: number, calls: number, before: number): string {
+  const room = ({ limit_usd, spend_usd }: LimitUse): number => (limit_usd === null ? Infinity : Math.floor((limit_usd - spend_usd) / each + 1e-6) - before);
+  const [{ limit_usd }, fits] = room(month) < room(day) ? ([month, room(month)] as const) : ([day, room(day)] as const);
+  if (limit_usd === null || calls <= fits) return "";
+  return t("models.all_cost.over", { limit: dollars(language, limit_usd), number: count(language, Math.max(0, fits)), total: count(language, calls) });
 }
 
 /** What 1 more call to a provider likely costs, whatever its work. */

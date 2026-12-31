@@ -17,13 +17,13 @@ use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 
 use crate::app;
 use crate::applicant;
 use crate::applications;
 use crate::apply;
-use crate::browser::{self, Host, installed_at};
+use crate::browser::{self, Frame, Host, Live, installed_at, live};
 use crate::clock::Clock;
 use crate::countries;
 use crate::documents;
@@ -298,6 +298,42 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<apply::ApplicationForm>,
         call: |ctx, input| json_call(ctx, input, apply::start),
+    },
+    ActionSpec {
+        name: "browser.hide",
+        description: "Ends the pictures of the live page on screen. The run on it goes on",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::hide_page),
+    },
+    ActionSpec {
+        name: "browser.pages",
+        description: "The pages that runs work on now, each with its application and its address",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<live::LivePages>,
+        call: |ctx, input| json_call(ctx, input, live::pages),
+    },
+    ActionSpec {
+        name: "browser.show",
+        description: "Sends the pictures of 1 live page to the window, no larger than the room it has, and ends those of the page before it",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<live::ShowPage>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::show_page),
     },
     ActionSpec {
         name: "browser.status",
@@ -600,6 +636,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, mail::attach),
     },
     ActionSpec {
+        name: "mail.cancel_sign_in",
+        description: "Ends a sign-in to a mailbox that waits for the user's answer in their browser. Returns the state of mail",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::cancel_sign_in),
+    },
+    ActionSpec {
         name: "mail.check_now",
         description: "Queues a check for new mail, unless 1 runs. It changes nothing in the mailbox. Returns the state of mail",
         cost: Cost::Free,
@@ -637,7 +685,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "mail.disconnect",
-        description: "Deletes the mailbox's password, and everything the app kept of its mail. The applications stay where the mail moved them",
+        description: "Signs out of the mailbox: deletes its password or token, and everything the app kept of its mail, and tells Google that the access ends. The applications stay where the mail moved them",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -694,6 +742,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<mail::MailStatus>,
         call: |ctx, input| json_call(ctx, input, mail::set),
+    },
+    ActionSpec {
+        name: "mail.sign_in",
+        description: "Opens Google's page in the user's own browser, waits at most 10 minutes for their yes there, and connects their mailbox read-only. The token goes to the keychain. Needs mail to be on. No build signs in at Microsoft yet",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<mail::SignInMailbox>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::sign_in),
     },
     ActionSpec {
         name: "mail.signals",
@@ -877,19 +937,19 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "scoring.rescore",
-        description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run, and returns the job. A job whose score still stands costs nothing",
+        description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run and at the named price at most, and returns the job. A job whose score still stands costs nothing",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         #[cfg(feature = "schema")]
-        input_schema: schema::<jobs::JobInput>,
+        input_schema: schema::<scoring::ScoreAgain>,
         #[cfg(feature = "schema")]
         output_schema: output_schema::<jobs::Job>,
         call: |ctx, input| json_call(ctx, input, scoring::rescore),
     },
     ActionSpec {
         name: "scoring.run",
-        description: "Scores the jobs of a list that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, and at most as many as the input allows. Returns how far the run is",
+        description: "Scores the named jobs that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, in the order of the names, and no other job. The run stops before a call that could take its cost over the named price of all its jobs, or that goes to another provider or model than the named one. While a run goes on, the jobs join it. Returns how far the run is",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -913,7 +973,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "scoring.status",
-        description: "What scoring still needs, how many jobs of the run are done, and why the last run stopped early",
+        description: "What scoring still needs, how many jobs of the run have their score, what the others wait for, whether the run is from before the app's last start, and why the last run left jobs with no score",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -1055,6 +1115,8 @@ pub struct Ctx {
     /// Reads every job board. It remembers which hosts asked the app to wait.
     pub http: Arc<Http>,
     pub browser: Arc<Host>,
+    /// The pages that runs work on, for the candidate to watch.
+    pub live: Arc<Live>,
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
@@ -1073,6 +1135,7 @@ impl Ctx {
         );
         let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
         Ok(Self {
+            live: Arc::new(Live::new(Arc::clone(&clock), events.clone())),
             events,
             llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
             tools: Arc::new(llm::Tools::of_this_computer(&data_dir)),
@@ -1165,6 +1228,11 @@ impl Dispatcher {
     /// A receiver of every event the core sends from now on.
     pub fn subscribe(&self) -> broadcast::Receiver<Event> {
         self.ctx.events.subscribe()
+    }
+
+    /// The newest picture of the live page on screen, or `None` while the window shows none.
+    pub fn frames(&self) -> watch::Receiver<Option<Frame>> {
+        self.ctx.live.frames()
     }
 }
 

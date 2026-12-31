@@ -232,8 +232,10 @@
       "cost": "Ogni offerta è 1 chiamata al tuo modello di IA.",
       "going": "Valutazione in corso, {{done}} offerte su {{total}}",
       "stop": "Ferma",
-      "stopped": "La valutazione si è fermata",
-      "kept": "I punteggi che hai restano.",
+      "tally": "Valutate: {{scored}}. Rimaste: {{left}}.",
+      "resumed": "L'app si è chiusa durante questa valutazione. Continua solo con le offerte che hai chiesto.",
+      "gave_up": "Offerte senza punteggio dopo 3 tentativi: {{number}}. Apri un'offerta per riprovare, anche con un altro modello di IA.",
+      "sort_again": "Riordina l'elenco",
       "no_resume": "Per valutare le offerte, l'app ha bisogno del tuo curriculum.",
       "add_resume": "Apri Il mio curriculum",
       "no_model": "Per valutare le offerte, l'app ha bisogno di un modello di IA.",
@@ -628,6 +630,10 @@
       "free": "Ogni chiamata è gratuita.",
       "unknown": "Con un piano, una chiamata costa di più solo se il piano è esaurito. Se paghi ogni chiamata, costa probabilmente meno di {{cost}}."
     },
+    "all_cost": {
+      "per_call": "L'app può ripetere una chiamata fallita. Da {{total}} in tutto non ne avvia altre. Una chiamata in corso può finire oltre.",
+      "over": "Questo può superare il tuo limite di spesa di {{limit}}. Chiamate che il limite lascia passare a questo prezzo: {{number}} su {{total}}."
+    },
     "open_keys": "Apri le chiavi di {{name}}",
     "refused": "{{name}} ha rifiutato questa chiave.",
     "works": "La chiave funziona.",
@@ -747,6 +753,8 @@
     "unknown_reply": "Il fornitore di IA ha inviato una risposta che l'app non conosce.",
     "cancelled": "L'operazione è stata annullata.",
     "no_model": "Nessun modello di IA è collegato.",
+    "provider_changed": "Il lavoro è passato a un altro fornitore o modello di IA, che può costare di più o di meno, quindi l'app lo ha fermato.",
+    "price_reached": "La prossima chiamata potrebbe costare più del prezzo che hai accettato, quindi l'app si è fermata.",
     "no_resume": "L'app non ha ancora il tuo curriculum.",
     "address_invalid": "L'app non può usare questo indirizzo. Deve iniziare con http:// o https:// e non contenere password.",
     "key_invalid": "Questa chiave contiene uno spazio o un carattere che nessuna chiave ha. Copiala di nuovo.",
@@ -798,6 +806,7 @@
     "browser_missing": "Google Chrome non è su questo computer. L'app ne ha bisogno per creare un PDF.",
     "browser_failed": "Google Chrome non è riuscito a creare il PDF.",
     "browser_timed_out": "Google Chrome ha impiegato troppo tempo a creare il PDF.",
+    "page_closed": "L'app ha finito con questa pagina e l'ha chiusa.",
     "file_not_written": "L'app non è riuscita a scrivere il file nella cartella Download.",
     "paused": "Il fornitore di IA ha continuato a fallire, quindi l'app ha sospeso le chiamate.",
     "unknown_question": "L'app non ha più questa domanda.",
@@ -819,6 +828,8 @@
     "mail_off": "La lettura delle email è disattivata. Attivala nelle Impostazioni, in Casella di posta.",
     "no_mailbox": "Nessuna casella di posta è pronta. Collegane una e scegli cosa può leggere l'app.",
     "mail_refused": "Il server di posta ha rifiutato l'indirizzo o la password per le app.",
+    "mail_denied": "Non hai permesso all'app di leggere la tua posta, quindi nessuna casella è collegata.",
+    "mail_unregistered": "Questa versione dell'app non può ancora accedere con questo fornitore. Scegli un altro modo per collegare una casella di posta.",
     "mail_unreachable": "L'app non ha raggiunto il server di posta. Controlla il nome, la porta e la tua rete.",
     "mail_unreadable": "L'app non è riuscita a leggere ciò che ha inviato il server di posta.",
     "mail_timeout": "Non è arrivata in tempo nessuna email con un codice o un link.",
@@ -1086,6 +1097,11 @@
       "send": "Invia a {{company}}"
     },
     "calls": "L'app può chiamare il tuo modello di IA per alcune risposte."
+  },
+  "live": {
+    "open": "Apri la vista dal vivo",
+    "page": "La pagina su cui lavora l'app",
+    "failed": "La pagina non è apparsa"
   },
   "mailbox": {
     "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",

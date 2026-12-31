@@ -12,7 +12,7 @@ function plain(line: string | undefined): string | undefined {
 export function Check({ t, markdown, warnings }: Props) {
   if (warnings.length === 0) {
     return (
-      <p className="flex items-center gap-2 rounded-[14px] bg-goodSoft px-[15px] py-3 text-[13px] font-bold text-goodInk">
+      <p className="flex items-center gap-2 rounded-[14px] bg-goodSoft px-[15px] py-3 text-13.5 font-extrabold text-goodInk">
         <Icon name="check" size={15} />
         {t("resume.check.clean")}
       </p>
@@ -25,15 +25,15 @@ export function Check({ t, markdown, warnings }: Props) {
         <Icon name="alert" size={17} />
       </span>
       <div className="min-w-0 flex-1">
-        <h2 id="resume-check" className="text-[13.5px] font-extrabold text-warnInk">
+        <h2 id="resume-check" className="text-13.5 font-extrabold text-warnInk">
           {t("resume.check.title")}
         </h2>
-        <ul className="mt-1.5 flex flex-col gap-1.5 text-[12.5px] leading-[1.5]">
+        <ul className="mt-1.5 flex flex-col gap-1.5 text-12.5 leading-1.5">
           {warnings.map(({ code, line }, index) => (
             <li key={index}>
               <p className="font-bold">{t(`resume.check.${code === "unreadable" && line === null ? "picture" : code}`)}</p>
               {line !== null && (
-                <p dir="auto" className="truncate text-ink2">
+                <p dir="auto" className="truncate text-ink3">
                   {plain(lines[line - 1])}
                 </p>
               )}
