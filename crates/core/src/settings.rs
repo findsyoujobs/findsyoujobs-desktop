@@ -13,6 +13,7 @@ use crate::app::NoInput;
 use crate::countries;
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
+use crate::event::Event;
 use crate::llm::forbid_extra;
 use crate::places;
 use crate::search;
@@ -288,7 +289,11 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
         }
         Ok((checked.map(|()| new), freed))
     });
-    row.await??.try_into()
+    let row = row.await??;
+    if let Err(error) = ctx.events.send(Event::SettingsChanged) {
+        eprintln!("no window heard that a setting changed: {error}");
+    }
+    row.try_into()
 }
 
 fn offered<T: PartialEq + Serialize, const N: usize>(

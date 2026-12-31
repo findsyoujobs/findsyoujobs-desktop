@@ -1200,6 +1200,12 @@ export type Event =
        * site. `referrals.list` has it all.
        */
       type: "people.changed";
+    }
+  | {
+      /**
+       * The user or an agent changed a setting, and `settings.get` has a new answer.
+       */
+      type: "settings.changed";
     };
 
 /**
@@ -5303,8 +5309,14 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
       "type": "people.changed",
     };
     }
+    case "settings.changed": {
+  const fields = readFields(value, at, fail, ["type"]);
+    return {
+      "type": "settings.changed",
+    };
+    }
     default:
-      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\", \"chat.changed\", \"people.changed\"");
+      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\", \"chat.changed\", \"people.changed\", \"settings.changed\"");
   }
 }
 
