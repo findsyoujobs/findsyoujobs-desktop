@@ -27,6 +27,12 @@ The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.
 |---|---|---|---|
 | `greenhouse-school-dates.html` | 06:33:53 | It took 30 as the "Start date year" of a school. It draws the title "Education" in a plain paragraph, and not in a heading | `d12d0b68440bfce5b335e3e47ff04f1b4b6eb619e890443de1af4984853a0379` |
 
+`greenhouse-empty-menu.html` is [DoorDash's posting 6282920](https://job-boards.greenhouse.io/doordashusa/jobs/6282920) on Greenhouse, "Shift Lead - Gravesend", recorded on 2026-12-31. The app filled it with a made-up person's answers and stopped where Submit comes. A ticked box has `checked`.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `greenhouse-empty-menu.html` | 06:52:57 | It showed its last menu, "Would you say you have a disability?", empty, and the 3 menus before it with "I don't wish to answer". A click opened the empty menu, so the recording holds its choices | `87261774216de02eaf98bf8d141c23fb18dbf7e3cf56f380e2381781bc790ffc` |
+
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 
 The recording leaves out these parts of the page:

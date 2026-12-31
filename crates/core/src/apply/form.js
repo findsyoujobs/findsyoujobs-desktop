@@ -70,7 +70,9 @@
   const isSeen = (node) =>
     node.type === "file" || (seen(node) && !isDummy(node)) || (/^(radio|checkbox)$/.test(node.type) && labelsOf(node).some(seen));
 
-  const controlsIn = (node) => [...node.querySelectorAll(CONTROL)].filter((one) => isControl(one) && isSeen(one));
+  const isMenu = (node) => node.getAttribute("role") === "combobox" && drawn(node);
+
+  const controlsIn = (node) => [...node.querySelectorAll(CONTROL)].filter((one) => isControl(one) && (isSeen(one) || isMenu(one)));
 
   const parentOf = (node) => node.parentElement ?? node.getRootNode().host ?? null;
 

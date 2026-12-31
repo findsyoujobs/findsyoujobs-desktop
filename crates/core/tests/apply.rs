@@ -447,3 +447,42 @@ async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notic
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
+
+/// The app on a recording of DoorDash's form. It asks the candidate for 2 groups of boxes, and they give
+/// the first box of each.
+async fn at_doordash(form: &'static str) -> Outcome<Value> {
+    let (app, _employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    app.call("applicant.save", own).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().ok_or("no questions")?;
+    assert_eq!(asked.len(), 2, "{asked:#?}");
+    for question in asked {
+        let answer = json!({ "key": question["key"], "answer": question["options"][0] });
+        app.call("applicant.answer", answer).await?;
+    }
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await?;
+    Ok(form)
+}
+
+#[tokio::test]
+async fn r11_32_a_menu_does_not_count_the_answers_of_its_neighbours_as_its_own() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-empty-menu.html");
+    let form = at_doordash(form).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let last = "Would you say you have a disability?";
+    assert_eq!(
+        ended,
+        ["failed", "field_not_filled", last],
+        "{:#}",
+        form["answers"]
+    );
+    Ok(())
+}
