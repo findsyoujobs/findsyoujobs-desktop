@@ -33,6 +33,8 @@ pub struct Module {
     pub name: &'static str,
     /// The start of the site's addresses, with no slash at its end.
     pub origin: String,
+    /// The path of the site's own list of the invites that wait for an answer.
+    pub sent: &'static str,
     pub serve: Arc<dyn Fn(Request, ModuleEnd) -> BoxFuture<()> + Send + Sync>,
 }
 
@@ -42,6 +44,7 @@ pub fn built_in() -> Option<Module> {
     Some(Module {
         name: findsyoujobs_linkedin::NAME,
         origin: findsyoujobs_linkedin::ORIGIN.to_owned(),
+        sent: findsyoujobs_linkedin::SENT,
         serve: Arc::new(|request, end| Box::pin(findsyoujobs_linkedin::serve(request, end))),
     })
 }

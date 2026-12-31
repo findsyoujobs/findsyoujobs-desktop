@@ -238,8 +238,32 @@ impl Desk {
             return (now, WaitEnd::NobodyLeft);
         }
         let sent = asks().filter_map(|ask| ask.sent_at).min();
-        let days = i64::from(self.account.wait_days) * DAY_MS;
-        (sent.unwrap_or(referral.wanted_at) + days, WaitEnd::DaysOver)
+        let at = sent.unwrap_or(referral.wanted_at) + self.wait_ms();
+        (at, WaitEnd::DaysOver)
+    }
+
+    fn wait_ms(&self) -> i64 {
+        i64::from(self.account.wait_days) * DAY_MS
+    }
+
+    /// When an application that waits goes out if its asks go out at the times in `goes`.
+    pub fn expects(
+        &self,
+        referral: &Referral,
+        goes: &HashMap<String, i64>,
+        now: i64,
+    ) -> (i64, WaitEnd) {
+        let (at, because) = self.applies_at(referral, now);
+        let id = &referral.application_id;
+        let asks = || self.asks.iter().filter(|ask| &ask.application_id == id);
+        let first = asks().filter_map(|ask| goes.get(&ask.id)).min();
+        let is_asked = asks().any(|ask| ask.sent_at.is_some());
+        match first.filter(|first| **first < at) {
+            Some(first) if because == WaitEnd::DaysOver && !is_asked => {
+                (first + self.wait_ms(), because)
+            }
+            _ => (at, because),
+        }
     }
 
     /// When an ask can go out, by its budgets and pauses alone.

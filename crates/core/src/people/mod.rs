@@ -37,8 +37,8 @@ pub(crate) use pitch::{label, pitch};
 pub use plan::WaitEnd;
 use plan::{Desk, Due, Step};
 pub use referrals::{
-    AskInput, ContactInput, JobReferral, ReferralPerson, Referrals, SentAsk, Standing, TheirReply,
-    discover, list, never_ask, start, stop_ask,
+    AskInput, ContactInput, JobReferral, NotAsked, ReferralPerson, Referrals, SentAsk, Standing,
+    TheirReply, discover, list, never_ask, start, stop_ask,
 };
 pub(crate) use runs::{check, find, read, send, sign_in};
 pub use site::{Module, built_in};
@@ -63,6 +63,8 @@ const LOOK_EVERY: Duration = Duration::from_hours(1);
 pub struct PeopleAccount {
     /// The site's name, or null when this build has no module for one.
     pub site: Option<String>,
+    /// The site's own list of the invites that wait, where the candidate takes one back.
+    pub sent_url: Option<String>,
     pub state: AccountState,
     #[cfg_attr(
         feature = "schema",
@@ -140,7 +142,7 @@ pub struct MeterUse {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct WindowUse {
-    pub window: PeopleWindow,
+    pub span: PeopleWindow,
     pub used: u32,
     pub most: u32,
 }
@@ -245,7 +247,7 @@ fn uses(desk: &Desk, budgets: &[Budget], now: i64) -> Vec<MeterUse> {
         let of = meter.meter();
         let windows = budgets.iter().filter(|budget| budget.meter == of);
         let windows = windows.map(|budget| WindowUse {
-            window: budget.window.into(),
+            span: budget.window.into(),
             used: limits::used(of, budget.window, &desk.spends, now),
             most: budget.most,
         });
@@ -302,12 +304,10 @@ fn open_run(db: &Connection, kind: &str) -> Result<Option<String>, StoreError> {
 
 async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> {
     let now = ctx.clock.now();
-    let (meters, site) = match &ctx.people {
-        Some(module) => {
-            let budgets = site::budgets(ctx).await?;
-            (uses(desk, &budgets, now), Some(module.name.to_owned()))
-        }
-        None => (Vec::new(), None),
+    let module = ctx.people.as_ref();
+    let meters = match module {
+        Some(_) => uses(desk, &site::budgets(ctx).await?, now),
+        None => Vec::new(),
     };
     let read = |db: &Connection| {
         let is_reading = ops::is_open(db, CHECK)? || ops::is_open(db, READ)?;
@@ -316,7 +316,8 @@ async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> 
     let (signing_in, is_reading) = ctx.store.read(read).await?;
     let account = &desk.account;
     Ok(PeopleAccount {
-        site,
+        site: module.map(|module| module.name.to_owned()),
+        sent_url: module.map(|module| format!("{}{}", module.origin, module.sent)),
         state: account.state,
         state_since: account.state_since,
         name: account.name.clone(),
