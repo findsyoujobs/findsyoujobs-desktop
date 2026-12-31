@@ -216,7 +216,7 @@ test("an ask opens with the exact words that went out, what happened since, and 
   expect(history?.map((line) => line?.split(/ {2}|(?=Read back|The app|Their words|Dec |\d+:\d\d)/)[0])).toEqual(["Found on the people search at Halcyon Labs", "Invite sent with the note", "They accepted", "Message sent", 'They replied: "Happy to refer you."', "The wait ended, and the application went on"]);
   expect(dialog.getByText("The reply is yours to write")).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Open on LinkedIn" }));
-  expect(sent(core, "app.open_external")).toEqual([{ url: "https://www.linkedin.com/in/arun-m-/" }]);
+  expect(sent(core, "app.open_external")).toEqual([{ url: "https://people.example/in/arun-m-/" }]);
   await user.click(dialog.getByRole("button", { name: "Never ask this person again" }));
   await waitFor(() => expect(sent(core, "contacts.never_ask")).toEqual([{ id: "arun-m-" }]));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Never ask this person again" })).toBeNull());
