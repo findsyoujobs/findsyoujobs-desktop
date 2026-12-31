@@ -625,6 +625,32 @@ async fn r12_10_an_invite_that_may_have_gone_out_is_looked_for_3_times_and_never
     Ok(())
 }
 
+/// The module names no rest when a send breaks, so the account gets the longest one.
+#[tokio::test]
+async fn r12_11_after_a_send_that_broke_past_its_click_the_next_waits_for_the_longest_rest()
+-> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", two_people());
+    let changed = Fault::PageChanged {
+        wanted: "the person's name in the invite form".to_owned(),
+    };
+    app.site
+        .on("invite", Says::AfterCommit(NOTED, Err(changed)));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued"), ("Rhea Nair", "queued")])
+        .await?;
+    app.seam.run(FIRST);
+    let next = app.ctx.clock.now() + 15 * 60 * 1_000;
+    app.until("referrals.list", |list| {
+        let asks = app.ask_of(&list["jobs"][0], "Rhea Nair");
+        asks.is_ok_and(|ask| ask["goes_at"] == next)
+    })
+    .await?;
+    app.stand(&[("Omar S.", "checking")]).await?;
+    assert_eq!(app.site.times("invite"), 1);
+    Ok(())
+}
+
 #[tokio::test]
 async fn r12_6_a_limit_gives_the_invite_back_and_stops_invites_for_7_days() -> Outcome {
     let app = App::connected().await?;
