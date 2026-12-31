@@ -1656,6 +1656,7 @@
       "no_invite": "{{site}} nie pozwala jej zaprosić, więc nic nie wyszło.",
       "already_connected": "Jesteście już w kontaktach, więc zaproszenie nie wyszło.",
       "not_connected": "{{site}} nie przyjmuje wiadomości do tej osoby, więc nic nie wyszło.",
+      "another_name": "Profil tej osoby na {{site}} ma teraz inne imię lub nazwisko, więc nic nie wyszło.",
       "draft_in_the_way": "Twoja wiadomość do tej osoby czeka niewysłana. Aplikacja jej nie ruszyła i nic nie wysłała.",
       "not_there": "Nigdy nie pojawiła się na {{site}}, więc nic nie wyszło."
     },

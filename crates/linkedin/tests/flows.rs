@@ -20,7 +20,7 @@ const SITE: &str = "https://site.test";
 const FORM: &str = "Personalize your invitation to Rhea N. by adding a note.";
 const CONNECT: &str = "send [Invites] by invite()";
 const NOTE: &str = "Hi Rhea, I would like to get a referral.";
-const IN_A_CHAT: [&str; 5] = ["chatWith", "writeIn", "send", "said", "lines"];
+const IN_A_CHAT: [&str; 6] = ["chatWith", "ownChat", "writeIn", "send", "said", "lines"];
 
 #[derive(Default)]
 struct App {
@@ -201,9 +201,13 @@ fn rhea() -> Person {
 }
 
 fn profile(degree: u8, is_invited: bool) -> (&'static str, Value) {
+    profile_of("Rhea N.", degree, is_invited)
+}
+
+fn profile_of(name: &str, degree: u8, is_invited: bool) -> (&'static str, Value) {
     (
         "profile",
-        json!({ "name": "Rhea N.", "degree": degree, "is_invited": is_invited }),
+        json!({ "name": name, "degree": degree, "is_invited": is_invited }),
     )
 }
 
@@ -370,7 +374,7 @@ async fn an_app_that_refuses_a_click_that_can_send_ends_the_module_there() -> Te
         ("invite", json!([null])),
         form(false, FORM),
         ("message", json!([null])),
-        ("chatWith", json!("")),
+        ("ownChat", json!("")),
     ];
     let message = Ask::Message {
         person: rhea(),
@@ -445,7 +449,7 @@ async fn a_message_goes_to_a_connection_once_the_chat_names_them() -> Test {
         profile(1, false),
         ("message", json!([null])),
         ("chats", json!([null])),
-        ("chatWith", json!("")),
+        ("ownChat", json!("")),
     ]);
     app.after.insert("chats", vec![("chats", json!([]))]);
     app.after.insert(
@@ -477,11 +481,15 @@ async fn a_message_never_goes_into_a_chat_with_someone_else_and_is_never_read_in
         person: rhea(),
         text: "Hi".to_owned(),
     };
-    for ask in [Ask::Message { person, text }, look] {
+    for (ask, wanted) in [
+        (Ask::Message { person, text }, "ownChat"),
+        (look, "chatWith"),
+    ] {
         let mut app = App::new(&[
             profile(1, false),
             ("message", json!([null])),
             ("chatWith", json!("")),
+            ("ownChat", json!("")),
             (
                 "talks",
                 json!([{ "name": "Rhea N.", "last": "Hi", "is_ours": true }]),
@@ -489,10 +497,49 @@ async fn a_message_never_goes_into_a_chat_with_someone_else_and_is_never_read_in
             ("lines", json!([{ "from": "Asha", "text": "Hi" }])),
         ]);
         app.chat_with = "Dev P.";
-        let wanted = "chatWith".to_owned();
+        let wanted = wanted.to_owned();
         assert_eq!(app.run(ask).await?, Err(Fault::TimedOut { wanted }));
         assert!(!app.has("type") && !app.has("send"), "{:#?}", app.log);
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_an_ask_stops_at_a_profile_with_another_name() -> Test {
+    let message = Ask::Message {
+        person: rhea(),
+        text: "Hi".to_owned(),
+    };
+    for (ask, degree) in [(message, 1), (invite(Some(NOTE)), 2)] {
+        let mut app = App::new(&[
+            profile_of("Dev P.", degree, false),
+            ("message", json!([null])),
+            ("invite", json!([null])),
+            ("ownChat", json!("")),
+        ]);
+        let why = Why::AnotherName;
+        assert_eq!(outcome(app.run(ask).await?)?, Outcome::NotSent { why });
+        assert_eq!(app.log, ["spend Profiles", "open /in/rhea-n/"]);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_a_middle_name_stops_no_message_and_the_chat_has_to_show_the_new_name() -> Test {
+    let mut app = App::new(&[
+        profile_of("Dr. Rhea Kiran N.", 1, false),
+        ("message", json!([null])),
+        ("ownChat", json!("")),
+    ]);
+    app.chat_with = "Dr. Rhea Kiran N.";
+    let sent = json!([{ "from": "Asha", "text": "Hi" }]);
+    app.after.insert("send", vec![("lines", sent)]);
+    let ask = Ask::Message {
+        person: rhea(),
+        text: "Hi".to_owned(),
+    };
+    assert_eq!(outcome(app.run(ask).await?)?, Outcome::Sent);
+    assert!(app.has("send [Messages] by send(\"Dr. Rhea Kiran N.\")"));
     Ok(())
 }
 
@@ -519,7 +566,7 @@ async fn a_message_counts_as_sent_only_when_it_is_the_threads_last_and_ours() ->
         let mut app = App::new(&[
             profile(1, false),
             ("message", json!([null])),
-            ("chatWith", json!("")),
+            ("ownChat", json!("")),
             ("lines", json!([{ "from": from, "text": text }])),
         ]);
         let ask = Ask::Message {
@@ -533,7 +580,7 @@ async fn a_message_counts_as_sent_only_when_it_is_the_threads_last_and_ours() ->
 
 #[tokio::test]
 async fn a_message_leaves_a_draft_and_a_stranger_alone() -> Test {
-    let draft = ("chatWith", json!("my own words"));
+    let draft = ("ownChat", json!("my own words"));
     for (degree, why) in [(1, Why::DraftInTheWay), (2, Why::NotConnected)] {
         let own = ("message", json!([null]));
         let mut app = App::new(&[profile(degree, false), own, draft.clone()]);
@@ -553,7 +600,7 @@ async fn a_message_that_the_app_typed_before_is_no_draft_of_the_candidate() -> T
         let mut app = App::new(&[
             profile(1, false),
             ("message", json!([null])),
-            ("chatWith", json!(left)),
+            ("ownChat", json!(left)),
         ]);
         let text = "Hi Rhea, thanks for connecting.".to_owned();
         let typed = format!("type {text}");
@@ -712,7 +759,7 @@ async fn r12_9_the_plan_of_a_text_says_how_long_its_typing_takes() -> Test {
     let mut app = App::new(&[
         profile(1, false),
         ("message", json!([null])),
-        ("chatWith", json!("")),
+        ("ownChat", json!("")),
     ]);
     let text = "a".repeat(262);
     let ask = Ask::Message {

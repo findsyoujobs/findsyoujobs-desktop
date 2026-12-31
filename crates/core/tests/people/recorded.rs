@@ -6,17 +6,21 @@ use findsyoujobs_core::browser::{Jar, Page};
 
 use super::*;
 
-const PAGE: &str = include_str!("../../../../fixtures/linkedin/profile.html");
+pub(super) const PAGE: &str = include_str!("../../../../fixtures/linkedin/profile.html");
 const ADVERTISEMENT: &str = include_str!("../../../../fixtures/linkedin/profile-frame-0.html");
 const PICTURE: &str = include_str!("../../../../fixtures/linkedin/profile-frame-1.html");
-const TOP_BAR: &str = include_str!("../../../../fixtures/linkedin/profile-frame-2.html");
+pub(super) const TOP_BAR: &str = include_str!("../../../../fixtures/linkedin/profile-frame-2.html");
 const READS: &str = include_str!("../../../linkedin/src/page.js");
 const MESSAGE: &str = "/messaging/compose/?profileUrn=s379&recipient=s380&s381=s382&screenContext=s383&s384=s410&interop=s386";
-const HANDLE: &str = "s356";
-const NAME: &str = "w368 w82";
+pub(super) const HANDLE: &str = "s356";
+pub(super) const NAME: &str = "w368 w82";
 const ACCOUNT: &str = "w82 w83";
 
 async fn recorded(top_bar: Option<String>) -> Outcome<Server> {
+    serving(PAGE.to_owned(), top_bar).await
+}
+
+pub(super) async fn serving(own: String, top_bar: Option<String>) -> Outcome<Server> {
     let server = Server::plain(move |request| {
         let html = [("content-type", "text/html; charset=utf-8")];
         let page = match request
@@ -25,7 +29,7 @@ async fn recorded(top_bar: Option<String>) -> Outcome<Server> {
             .replace("/in/s356", "")
             .as_str()
         {
-            "/" => Some(PAGE),
+            "/" => Some(own.as_str()),
             "/profile-frame-0.html" => Some(ADVERTISEMENT),
             "/profile-frame-1.html" => Some(PICTURE),
             "/profile-frame-2.html" => top_bar.as_deref(),
@@ -39,7 +43,7 @@ async fn recorded(top_bar: Option<String>) -> Outcome<Server> {
     Ok(server.await?)
 }
 
-async fn on(server: &Server) -> Outcome<App> {
+pub(super) async fn on(server: &Server) -> Outcome<App> {
     let site = Site {
         origin: format!("http://{}", server.address),
         ..Site::new()
@@ -53,7 +57,7 @@ async fn answers(app: &App, call: &str) -> Outcome<Vec<Value>> {
     answers_after(app, "", call).await
 }
 
-async fn answers_after(app: &App, change: &str, call: &str) -> Outcome<Vec<Value>> {
+pub(super) async fn answers_after(app: &App, change: &str, call: &str) -> Outcome<Vec<Value>> {
     let url = format!("{}/in/{HANDLE}/", app.site.origin);
     let script = format!(
         "(verbs) => {{
@@ -127,10 +131,24 @@ async fn a_profile_is_read_from_its_own_card_and_no_frame_speaks_for_the_page() 
     app.end().await
 }
 
+fn a_link_in_the_card(reads: &str) -> String {
+    format!(
+        "const own = document.querySelector('main a[href*=\"/messaging/compose/\"]:not([aria-label])');
+        const other = document.createElement('a');
+        other.href = '/messaging/compose/?recipient=s1';
+        other.textContent = '{reads}';
+        own?.closest('section').append(other);"
+    )
+}
+
 #[tokio::test]
 async fn a_message_to_a_connection_starts_at_the_link_of_their_own_card() -> Outcome {
     let server = recorded(Some(TOP_BAR.to_owned())).await?;
     let app = on(&server).await?;
+    for (reads, links) in [("w1", 1), ("Message", 0)] {
+        let found = answers_after(&app, &a_link_in_the_card(reads), "message()").await?;
+        assert_eq!(found.len(), links, "with a second link that reads {reads}");
+    }
     let people = vec![card(HANDLE, NAME, "Staff Engineer", 1)];
     app.site
         .on("people", Says::Now(Ok(Found::People { people })));

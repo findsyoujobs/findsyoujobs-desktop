@@ -4,6 +4,7 @@
 mod human;
 mod inbox;
 mod link;
+mod name;
 mod pacing;
 mod people;
 mod router;

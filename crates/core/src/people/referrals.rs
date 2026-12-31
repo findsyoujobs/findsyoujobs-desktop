@@ -117,6 +117,8 @@ pub enum NotAsked {
     AlreadyConnected,
     /// The site takes no message to them.
     NotConnected,
+    /// The name on their page can be another person's.
+    AnotherName,
     /// A message of the candidate's own waits in the box.
     DraftInTheWay,
     /// It never showed on the site.

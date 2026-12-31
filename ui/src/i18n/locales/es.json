@@ -1644,6 +1644,7 @@
       "no_invite": "{{site}} no ofrece invitarle, así que no salió nada.",
       "already_connected": "Ya estáis conectados, así que no salió ninguna invitación.",
       "not_connected": "{{site}} no acepta mensajes para esta persona, así que no salió nada.",
+      "another_name": "Su perfil de {{site}} tiene ahora otro nombre, así que no salió nada.",
       "draft_in_the_way": "Un mensaje tuyo a esta persona espera sin enviar. La app no lo tocó y no envió nada.",
       "not_there": "Nunca apareció en {{site}}, así que no salió nada."
     },

@@ -237,6 +237,8 @@ pub enum Why {
     AlreadyInvited,
     AlreadyConnected,
     NotConnected,
+    /// The name on their page can be another person's.
+    AnotherName,
     /// The thread has a text that nobody sent yet.
     DraftInTheWay,
     /// The site shows no trace of it.

@@ -5,6 +5,7 @@ use crate::SENT;
 use crate::human::one_line;
 use crate::inbox;
 use crate::link::{Link, changed};
+use crate::name::is_same_person;
 use crate::router;
 
 #[derive(Deserialize)]
@@ -45,6 +46,9 @@ pub(crate) async fn invite(
     note: Option<&str>,
 ) -> Result<Found, Fault> {
     let shown = profile(link, origin, person).await?;
+    if !is_same_person(&person.name, &shown.name) {
+        return Ok(not_sent(link, Why::AnotherName));
+    }
     if shown.is_invited {
         return Ok(not_sent(link, Why::AlreadyInvited));
     }
@@ -138,6 +142,9 @@ pub(crate) async fn message(
     text: &str,
 ) -> Result<Found, Fault> {
     let shown = profile(link, origin, person).await?;
+    if !is_same_person(&person.name, &shown.name) {
+        return Ok(not_sent(link, Why::AnotherName));
+    }
     if shown.degree != Some(1) {
         return Ok(not_sent(link, Why::NotConnected));
     }
@@ -151,7 +158,7 @@ pub(crate) async fn message(
         return Err(changed("the person's own Message"));
     }
     link.click("message", &[]).await?;
-    let draft: String = link.see("chatWith", &[name]).await?;
+    let draft: String = link.see("ownChat", &[name]).await?;
     if !one_line(text).starts_with(&one_line(&draft)) {
         return Ok(not_sent(link, Why::DraftInTheWay));
     }

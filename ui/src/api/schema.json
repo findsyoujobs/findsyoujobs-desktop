@@ -5464,6 +5464,11 @@
           "type": "string"
         },
         {
+          "const": "another_name",
+          "description": "The name on their page can be another person's.",
+          "type": "string"
+        },
+        {
           "const": "draft_in_the_way",
           "description": "A message of the candidate's own waits in the box.",
           "type": "string"

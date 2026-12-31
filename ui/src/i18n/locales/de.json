@@ -1632,6 +1632,7 @@
       "no_invite": "{{site}} bietet keine Einladung an diese Person an, darum ging nichts raus.",
       "already_connected": "Ihr seid schon verbunden, darum ging keine Einladung raus.",
       "not_connected": "{{site}} nimmt keine Nachricht an diese Person an, darum ging nichts raus.",
+      "another_name": "Das Profil auf {{site}} hat jetzt einen anderen Namen, darum ging nichts raus.",
       "draft_in_the_way": "Eine Nachricht von dir an diese Person wartet ungesendet. Die App hat sie nicht angefasst und nichts gesendet.",
       "not_there": "Sie erschien nie auf {{site}}, also ging nichts raus."
     },

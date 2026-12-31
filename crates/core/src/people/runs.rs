@@ -219,6 +219,7 @@ fn word(why: Why) -> &'static str {
         Why::AlreadyInvited => "already_invited",
         Why::AlreadyConnected => ALREADY_CONNECTED,
         Why::NotConnected => "not_connected",
+        Why::AnotherName => "another_name",
         Why::DraftInTheWay => "draft_in_the_way",
         Why::NotThere => "not_there",
     }

@@ -2,6 +2,7 @@
   const INVITE = 'a[href*="/preload/custom-invite/"]';
   const CHAT = '[class*="msg-overlay-conversation-bubble"], [class*="msg-convo-wrapper"], [class*="msg-thread"]';
   const LISTED = "[class*=msg-s-message-list], [class*=msg-s-event], [class*=conversation-listitem]";
+  const OF_NOBODY = /^(New message|[123](st|nd|rd)|Mobile|Active now|\d+\w+ ago)$/;
   const isPage = window === top;
   const words = (text) => (text ?? "").replace(/\s+/g, " ").trim();
   const isFilled = (name) => name !== "" && !/[{}]/.test(name);
@@ -62,13 +63,31 @@
 
   const boxes = () => shown(".msg-form__contenteditable, [contenteditable=true][role=textbox]");
 
+  const isSeen = (node) =>
+    getComputedStyle(node).display === "contents" ? isSeen(node.parentElement) : verbs.drawn(node) && node.checkVisibility({ opacityProperty: true });
+
+  const partsOf = (text) => text.split(/[•·()]/).map(words).filter(Boolean);
+
+  const saidOver = (box, chat, name) => {
+    const isOver = (part) => part.nodeType === Node.TEXT_NODE && box.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_PRECEDING;
+    const nodes = [chat, ...chat.querySelectorAll("*")].filter((node) => !node.closest(LISTED) && isSeen(node));
+    const texts = nodes.map((node) => words([...node.childNodes].filter(isOver).map((part) => part.data).join("")));
+    return texts.flatMap((text) => (text === name ? [name] : partsOf(text)));
+  };
+
   const chatWith = (name) => {
     const chats = boxes().flatMap((box) => {
       const chat = verbs.find(CHAT).find((node) => node.contains(box));
-      const isOver = (node) => !node.contains(box) && !box.contains(node) && !node.closest(LISTED) && words(node.innerText) === name;
-      return [...(chat?.querySelectorAll("*") ?? [])].some(isOver) ? [{ box, chat }] : [];
+      const said = chat ? saidOver(box, chat, name) : [];
+      return said.includes(name) ? [{ box, chat, said }] : [];
     });
     return chats.length === 1 ? chats[0] : null;
+  };
+
+  const ownChat = (name) => {
+    const chat = chatWith(name);
+    const theirs = new Set([name, ...(profile()?.card.innerText.split("\n") ?? []).flatMap(partsOf)]);
+    return chat?.said.every((text) => theirs.has(text) || OF_NOBODY.test(text)) ? chat : null;
   };
 
   const linesWith = (name) => {
@@ -189,18 +208,20 @@
       return new Set(own.map((link) => link.href)).size === 1 ? found(own).slice(0, 1) : [];
     },
 
-    chatWith: (name) => {
-      const chat = chatWith(name);
+    chatWith: (name) => (chatWith(name) ? true : null),
+
+    ownChat: (name) => {
+      const chat = ownChat(name);
       return chat ? words(chat.box.innerText) : null;
     },
 
     writeIn: (name) => {
-      const chat = chatWith(name);
+      const chat = ownChat(name);
       return chat ? [[chat.box, null]] : [];
     },
 
     send: (name) => {
-      const { chat } = chatWith(name) ?? {};
+      const { chat } = ownChat(name) ?? {};
       return found(shown("button").filter((node) => chat?.contains(node) && reads(node, "Send"))).slice(0, 1);
     },
 

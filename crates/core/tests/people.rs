@@ -11,6 +11,9 @@
     )
 )]
 
+#[cfg(unix)]
+#[path = "people/chat.rs"]
+mod chat;
 #[path = "common/model.rs"]
 mod model;
 #[cfg(unix)]
@@ -44,7 +47,7 @@ use findsyoujobs_people::{
 };
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, ManualJob};
-use findsyoujobs_store::people::{account, sending, set_account, spend, spends};
+use findsyoujobs_store::people::{Spend, account, sending, set_account, spend, spends};
 use findsyoujobs_store::{Connection, Store};
 use model::{connect_to, streamed};
 use serde_json::{Value, json};
@@ -445,6 +448,15 @@ impl App {
     }
 
     async fn until(&self, action: &str, is_so: impl Fn(&Value) -> bool) -> Outcome<Value> {
+        self.within(Duration::from_secs(20), action, is_so).await
+    }
+
+    async fn within(
+        &self,
+        limit: Duration,
+        action: &str,
+        is_so: impl Fn(&Value) -> bool,
+    ) -> Outcome<Value> {
         let clock = Clock::start(0);
         let mut last = Value::Null;
         let wait = async {
@@ -457,7 +469,7 @@ impl App {
                 events.recv().await?;
             }
         };
-        let ended = clock.within(Deadline::lasting(Duration::from_secs(20)), wait);
+        let ended = clock.within(Deadline::lasting(limit), wait);
         match ended.await {
             Ok(ended) => ended.map(|()| last),
             Err(_) => Err(format!("it never came: {:?}\n{last:#}", self.site.asked()).into()),
