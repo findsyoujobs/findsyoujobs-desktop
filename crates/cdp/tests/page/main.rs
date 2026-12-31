@@ -3,9 +3,9 @@
 mod cast;
 #[path = "../chrome/mod.rs"]
 mod chrome;
+#[path = "../chrome_log/mod.rs"]
+mod chrome_log;
 mod control;
-#[path = "../crash_handler/mod.rs"]
-mod crash_handler;
 mod fields;
 mod frames;
 mod loads;

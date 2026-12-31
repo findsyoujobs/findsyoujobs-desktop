@@ -171,8 +171,19 @@ BLOCKED = {
         "sh -c 'open -b com.findsyoujobs.app'",
         "nohup open -b com.findsyoujobs.app &",
         "env open -b com.findsyoujobs.app",
+        "caffeinate -i open -b com.findsyoujobs.app",
         "env -u HOME open -b com.findsyoujobs.app",
         "env -u T3CODE_CLAUDE_CLI true; open -b com.findsyoujobs.app",
+        'open "$HOME/Applications/Finds you jobs.app/."',
+        "open -bcom.findsyoujobs.app",
+        'open -a"Finds you jobs"',
+        "open -gna 'Finds you jobs'",
+        "open -a '/Applications/Finds you jobs.app' report.html",
+        'args="-b com.findsyoujobs.app" && open $args',
+        "env -u T3CODE_CLAUDE_CLI T3CODE_CLAUDE_CLI=1 open -b com.findsyoujobs.app",
+        "env -i T3CODE_CLAUDE_CLI=1 open -b com.findsyoujobs.app",
+        "env -uHOME open -b com.findsyoujobs.app",
+        "env --unset=T3CODE_CLAUDE_CLI open -b com.findsyoujobs.app",
     ],
 }
 
@@ -243,7 +254,6 @@ ALLOWED = [
     "docker stop $(docker compose ps -q)",
     "rm --help # pkill",
     WITHOUT_THE_MARK,
-    "env --unset T3CODE_CLAUDE_CLI open -b com.findsyoujobs.app",
     "nohup env -u T3CODE_CLAUDE_CLI -u HOME open -b com.findsyoujobs.app",
     "env -u T3CODE_CLAUDE_CLI sh -c 'open -b com.findsyoujobs.app'",
     "open .",
@@ -251,6 +261,15 @@ ALLOWED = [
     "ls ~/Applications/'Finds you jobs.app'",
     "echo 'open -b com.findsyoujobs.app'",
     "env -u",
+    'open ~/Documents/"Finds you jobs"',
+    "open -R '/Applications/Finds you jobs.app'",
+    "open -gR '/Applications/Finds you jobs.app'",
+    "open --reveal '/Applications/Finds you jobs.app'",
+    "open -a Safari --args 'Finds you jobs.app'",
+    "open -a",
+    "env -i open -b com.findsyoujobs.app",
+    "env - open -b com.findsyoujobs.app",
+    "env -uT3CODE_CLAUDE_CLI open -b com.findsyoujobs.app",
 ]
 
 

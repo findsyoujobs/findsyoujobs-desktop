@@ -22,7 +22,7 @@ use findsyoujobs_core::error::CoreError;
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
-use findsyoujobs_fake_llm::{FakeLlm, Reply};
+use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
 use findsyoujobs_store::Store;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use model::{connect_to, streamed};
@@ -57,6 +57,9 @@ const TO_SIGN: &str = "(enter your full name and today's date to confirm this)";
 const LIST_OPENS: Duration = Duration::from_secs(5);
 /// The app does nothing for this long before a test takes it to wait for what the page never does.
 const IDLE: Duration = Duration::from_secs(2);
+/// The longest wait for a page: an upload, and the answer to a submit. A test never passes more at once, so
+/// that Chrome stays open for its 5 minutes without a page.
+const LONGEST: Duration = Duration::from_mins(1);
 /// How long the app gives 1 act on the page, such as the typing of an answer. A slow computer needs a
 /// while for one, and the app is not idle meanwhile.
 const ACT: Duration = Duration::from_secs(12);
@@ -133,14 +136,9 @@ impl App {
 
     /// What the app told the model of a question.
     fn told_the_model(&self, question: &str) -> Option<Value> {
-        let requests = self.llm.requests().into_iter();
-        let tables = requests.filter_map(|one| {
-            let body = one.json().ok()?;
-            let prompt = body["messages"].as_array()?.last()?["content"].as_str()?;
-            let (_, rest) = prompt.split_once("=== QUESTIONS ===\n")?;
-            serde_json::from_str::<Vec<Value>>(rest.lines().next()?).ok()
-        });
-        tables.flatten().find(|one| one["question"] == question)
+        let requests = self.llm.requests();
+        let mut asked = requests.iter().filter_map(questions).flatten();
+        asked.find(|one| one["question"] == question)
     }
 
     /// An application for the job at `posting` in `place`, with its resume written.
@@ -199,6 +197,20 @@ impl App {
         self.soon(None, is_filling).await
     }
 
+    async fn candidate_says(&self, said: &[(&str, &str)], other: &str) -> Outcome {
+        let applicant = self.call("applicant.get", json!({})).await?;
+        for question in applicant["questions"].as_array().into_iter().flatten() {
+            let label = question["label"].as_str().unwrap_or_default();
+            let mut said = said.iter().filter(|(words, _)| label.starts_with(words));
+            let first = question["options"][0].as_str();
+            let first = first.filter(|words| !words.is_empty()).unwrap_or(other);
+            let answer = said.next().map_or(first, |(_, answer)| answer);
+            let answer = json!({ "key": question["key"], "answer": answer, "sends": true });
+            self.call("applicant.answer", answer).await?;
+        }
+        Ok(())
+    }
+
     /// The form of an application once its run ended.
     async fn ended(&self, id: &Value) -> Outcome<Value> {
         self.recorded(id, |form| form["going"].is_null()).await
@@ -249,8 +261,9 @@ impl App {
     }
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
-    /// while, that clock passes `pause`, so that the app gives up what the page never does. With no
-    /// `pause`, or in the middle of an act on the page, the test fails after a minute.
+    /// while, that clock passes the shortest of the app's waits at once, and `pause` at least, so that the
+    /// app gives up what the page never does. With no `pause`, or in the middle of an act on the page, the
+    /// test fails after a minute.
     async fn soon<T>(
         &self,
         pause: Option<Duration>,
@@ -259,8 +272,10 @@ impl App {
         let clock = Clock::start(0);
         let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
         loop {
-            let is_acting = waits.borrow().iter().min() == Some(&ACT);
-            let pause = pause.filter(|_| !is_acting);
+            let shortest = waits.borrow().iter().min().copied();
+            let pause = pause
+                .filter(|_| shortest != Some(ACT))
+                .map(|pause| shortest.map_or(pause, |wait| wait.min(LONGEST).max(pause)));
             let limit = Deadline::lasting(pause.map_or(Duration::from_mins(1), |_| IDLE));
             let step = async {
                 select! {
@@ -280,6 +295,13 @@ impl App {
             }
         }
     }
+}
+
+fn questions(request: &Received) -> Option<Vec<Value>> {
+    let body = request.json().ok()?;
+    let prompt = body["messages"].as_array()?.last()?["content"].as_str()?;
+    let (_, rest) = prompt.split_once("=== QUESTIONS ===\n")?;
+    serde_json::from_str(rest.lines().next()?).ok()
 }
 
 /// The app with an application for the posting whose form is `form`, and the server that plays it.
@@ -591,18 +613,8 @@ async fn answering_as(
     app.call("resume.save", resume).await?;
     let (employer, id) = application_on(&app, form, "").await?;
     app.call("applicant.save", own).await?;
-    app.start(&id).await?;
-    app.ended(&id).await?;
-    let applicant = app.call("applicant.get", json!({})).await?;
-    for question in applicant["questions"].as_array().into_iter().flatten() {
-        let label = question["label"].as_str().unwrap_or_default();
-        let mut said = said.iter().filter(|(words, _)| label.starts_with(words));
-        let first = question["options"][0].as_str();
-        let first = first.filter(|words| !words.is_empty()).unwrap_or(other);
-        let answer = said.next().map_or(first, |(_, answer)| answer);
-        let answer = json!({ "key": question["key"], "answer": answer, "sends": true });
-        app.call("applicant.answer", answer).await?;
-    }
+    app.applied(&id).await?;
+    app.candidate_says(said, other).await?;
     Ok((app, employer, id))
 }
 
@@ -637,6 +649,70 @@ async fn r11_4_a_model_that_puts_dates_in_the_name_of_an_employer_is_asked_again
     assert_eq!([says(&first.body), says(&again.body)], [false, true]);
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
+async fn r11_4_a_model_that_writes_the_candidates_own_phone_is_told_so_for_each_question() -> Outcome
+{
+    let form = include_str!("../../../fixtures/apply/forminator-yes-no-boxes.html");
+    let (app, _employer, id) = posted(form).await?;
+    let takes_text = |one: &Value| one["options"].is_null();
+    app.llm.otherwise(move |asked| {
+        let asked = questions(asked).unwrap_or_default().into_iter();
+        let texts = asked.filter(takes_text);
+        let answers = texts.map(|one| json!({ "id": one["id"], "answer": "+91 98765 43210" }));
+        streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
+    });
+    let asked = app.applied(&id).await?;
+    let requests = app.llm.requests();
+    let texts = requests.iter().find_map(questions).unwrap_or_default();
+    let texts = texts.iter().filter(|one| takes_text(one));
+    let phones = texts
+        .clone()
+        .filter(|one| is_phone_of_an_employer(&one["question"]));
+    assert_eq!(phones.count(), 3);
+    let refusals = requests.iter().map(|one| {
+        let body = String::from_utf8_lossy(&one.body);
+        body.matches("the candidate's own contact").count()
+    });
+    let refusals: Vec<_> = refusals.filter(|count| *count > 0).collect();
+    assert_eq!(refusals, [texts.count()], "{:#}", asked["runs"][0]);
+    let said = [("Employer #1 Phone Number", "+91 22 4000 1234")];
+    app.candidate_says(&said, "12/10/2026").await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().into_iter().flatten();
+    let phones = answers.filter(|one| is_phone_of_an_employer(&one["label"]));
+    let phones: Vec<_> = phones.map(|one| one["answer"].clone()).collect();
+    assert_eq!(phones, [said[0].1, "", ""], "{:#}", form["runs"][0]);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jobvite-2-addresses.html");
+    let (app, _employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["street"] = json!("7 Palm Road");
+    app.call("applicant.save", own).await?;
+    app.applied(&id).await?;
+    let said = [("State (", "Alabama"), ("Zip", "411001")];
+    app.candidate_says(&said, "12/10/2026").await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().into_iter().flatten();
+    let addresses = answers.filter(|one| one["label"] == "Address");
+    let addresses: Vec<_> = addresses
+        .map(|one| (&one["answer"], &one["source"]))
+        .collect();
+    let [street, applicant, blank, left] =
+        ["7 Palm Road", "applicant", "", "left_empty"].map(|text| json!(text));
+    let expected = [(&street, &applicant), (&blank, &left)];
+    assert_eq!(addresses, expected, "{:#}", form["runs"][0]);
+    app.closed().await
+}
+
+fn is_phone_of_an_employer(label: &Value) -> bool {
+    let label = label.as_str().unwrap_or_default();
+    label.starts_with("Employer #") && label.contains("Phone Number")
 }
 
 #[tokio::test]
