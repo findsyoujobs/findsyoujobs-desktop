@@ -16,6 +16,7 @@
     "ready_skipped": "{{done}} of {{all}} ready, {{skipped}} skipped.",
     "saved": "Each finished step is saved",
     "continue": "Continue",
+    "skip": "Skip this step",
     "continue_with": "Continue with {{name}}",
     "number": "Step {{number}} of {{all}}",
     "here": "You are here",
@@ -26,7 +27,8 @@
       "resume": "Your resume",
       "wanted": "What you want",
       "chrome": "Google Chrome",
-      "mailbox": "Job-search mailbox"
+      "mailbox": "Job-search mailbox",
+      "people": "{{site}}"
     },
     "failed": "This step did not finish",
     "needs_country": "Pick your country to go on.",
@@ -76,8 +78,13 @@
       "best_line": "The app reads all mail in the mailbox, so keep your personal mail out of it.",
       "make": "Make a Gmail address",
       "resume": "Your resume shows {{address}}. Sign in to that mailbox, so 1 address is used everywhere.",
-      "skip": "Skip this step",
-      "skip_line": "Skip, and you type sign-in codes yourself and move each application by hand."
+      "skip_line": "Skip, and you type sign-in codes yourself and move each application by hand.",
+      "skipped": "Skipped · you type sign-in codes yourself"
+    },
+    "people": {
+      "before": "Referral asks",
+      "skip_line": "Skip, and applications go out without a referral ask.",
+      "way_out": "Turn referrals off any time in Settings."
     }
   },
   "discover": {

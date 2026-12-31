@@ -1237,12 +1237,12 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<onboarding::At>,
         #[cfg(feature = "schema")]
-        output_schema: output_schema::<onboarding::At>,
+        output_schema: output_schema::<onboarding::Onboarding>,
         call: |ctx, input| json_call(ctx, input, onboarding::complete),
     },
     ActionSpec {
         name: "onboarding.state",
-        description: "The step of onboarding the user is at, or done",
+        description: "The step of onboarding the user is at, or done, and the site where the app asks for referrals",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -1250,7 +1250,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: output_schema::<onboarding::At>,
+        output_schema: output_schema::<onboarding::Onboarding>,
         call: |ctx, input| json_call(ctx, input, onboarding::state),
     },
     ActionSpec {

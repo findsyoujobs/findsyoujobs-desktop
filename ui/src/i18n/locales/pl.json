@@ -16,6 +16,7 @@
     "ready_skipped": "Gotowe: {{done}} z {{all}}, pominięte: {{skipped}}.",
     "saved": "Każdy ukończony krok jest zapisany",
     "continue": "Dalej",
+    "skip": "Pomiń ten krok",
     "continue_with": "Dalej z {{name}}",
     "number": "Krok {{number}} z {{all}}",
     "here": "Jesteś tutaj",
@@ -26,7 +27,8 @@
       "resume": "Twoje CV",
       "wanted": "Czego szukasz",
       "chrome": "Google Chrome",
-      "mailbox": "Skrzynka do szukania pracy"
+      "mailbox": "Skrzynka do szukania pracy",
+      "people": "{{site}}"
     },
     "failed": "Ten krok nie został ukończony",
     "needs_country": "Wybierz swój kraj, aby przejść dalej.",
@@ -80,8 +82,13 @@
       "best_line": "Aplikacja czyta całą pocztę w skrzynce, więc nie trzymaj w niej prywatnych wiadomości.",
       "make": "Utwórz adres Gmail",
       "resume": "W Twoim CV jest {{address}}. Zaloguj się do tej skrzynki, aby wszędzie używać 1 adresu.",
-      "skip": "Pomiń ten krok",
-      "skip_line": "Wtedy wpisujesz kody logowania samodzielnie i ręcznie przenosisz każde zgłoszenie."
+      "skip_line": "Wtedy wpisujesz kody logowania samodzielnie i ręcznie przenosisz każde zgłoszenie.",
+      "skipped": "Pominięto · kody logowania wpisujesz samodzielnie"
+    },
+    "people": {
+      "before": "Prośby o polecenie",
+      "skip_line": "Wtedy zgłoszenia wychodzą bez prośby o polecenie.",
+      "way_out": "Polecenia wyłączysz w każdej chwili w Ustawieniach."
     }
   },
   "discover": {

@@ -146,3 +146,13 @@ INSERT INTO kind_lanes (kind, requested_by, lane) VALUES
   ('people_read', 'user', 'people'), ('people_read', 'agent', 'people'), ('people_read', 'schedule', 'people'), ('people_read', 'app', 'people'),
   ('referral_pitch', 'user', 'ai_writing'), ('referral_pitch', 'agent', 'ai_writing'), ('referral_pitch', 'schedule', 'ai_writing'), ('referral_pitch', 'app', 'ai_writing'),
   ('referral_reply', 'user', 'ai_requests'), ('referral_reply', 'agent', 'ai_requests'), ('referral_reply', 'schedule', 'ai_requests'), ('referral_reply', 'app', 'ai_requests');
+
+CREATE TABLE new_onboarding (
+  id   INTEGER PRIMARY KEY CHECK (id = 1),
+  step TEXT NOT NULL DEFAULT 'language' CHECK (
+    step IN ('language', 'model', 'resume', 'wanted', 'chrome', 'mailbox', 'people', 'autopilot', 'done')
+  )
+);
+INSERT INTO new_onboarding (id, step) SELECT id, step FROM onboarding;
+DROP TABLE onboarding;
+ALTER TABLE new_onboarding RENAME TO onboarding;

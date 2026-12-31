@@ -859,6 +859,11 @@ export type Step =
    */
   | "mailbox"
   /**
+   * The site where the app asks for referrals, which the user may skip. A build with no module
+   * for a site has no such step.
+   */
+  | "people"
+  /**
    * The user finished, and sees onboarding no more.
    */
   | "done";
@@ -1497,11 +1502,11 @@ export interface Contract {
     };
     "onboarding.complete": {
       input: At;
-      output: At;
+      output: Onboarding;
     };
     "onboarding.state": {
       input: NoInput;
-      output: At;
+      output: Onboarding;
     };
     "operations.cancel": {
       input: OperationInput;
@@ -3662,10 +3667,23 @@ export interface MailSignals {
   total: number;
 }
 /**
- * The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input
- * of `onboarding.complete`.
+ * The input of `onboarding.complete`.
  */
 export interface At {
+  step: Step;
+}
+/**
+ * The output of `onboarding.state` and `onboarding.complete`.
+ */
+export interface Onboarding {
+  /**
+   * The name of the site where the app asks for referrals, or null when this build has no module
+   * for one.
+   */
+  site: string | null;
+  /**
+   * The step the user is at.
+   */
   step: Step;
 }
 /**
@@ -5944,6 +5962,14 @@ export function readNotice(value: unknown, at: string, fail: Fail): Notice {
   }
 }
 
+export function readOnboarding(value: unknown, at: string, fail: Fail): Onboarding {
+  const fields = readFields(value, at, fail, ["site", "step"]);
+  return {
+    "site": (fields["site"] === null ? null : readString(fields["site"], child(at, "site"), fail)),
+    "step": readStep(fields["step"], child(at, "step"), fail),
+  };
+}
+
 export function readOpenExternal(value: unknown, at: string, fail: Fail): OpenExternal {
   const fields = readFields(value, at, fail, ["url"]);
   return {
@@ -6571,7 +6597,7 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
 }
 
 export function readStep(value: unknown, at: string, fail: Fail): Step {
-  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "mailbox", "done"]);
+  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "done"]);
 }
 
 export function readStepState(value: unknown, at: string, fail: Fail): StepState {
@@ -6909,8 +6935,8 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "mail.sign_in": (value, fail) => readMailStatus(value, "", fail),
   "mail.signals": (value, fail) => readMailSignals(value, "", fail),
   "mail.status": (value, fail) => readMailStatus(value, "", fail),
-  "onboarding.complete": (value, fail) => readAt(value, "", fail),
-  "onboarding.state": (value, fail) => readAt(value, "", fail),
+  "onboarding.complete": (value, fail) => readOnboarding(value, "", fail),
+  "onboarding.state": (value, fail) => readOnboarding(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),
   "operations.get": (value, fail) => readOperation(value, "", fail),
   "operations.list": (value, fail) => readOperations(value, "", fail),
