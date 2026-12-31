@@ -74,7 +74,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 - A second plan in a turn keeps the steps that started and replaces the others.
 - A step is `failed` when the work it queued failed, and `waiting` when that work waits for a hold. The plan is done when every step is done.
 
-**The action card.** A tool that changes something the user can put back leaves the change on its step: what it is about, the old value and the new one of each setting, and the calls that put the old ones back. `chats.undo` runs those calls as the user, once. The model reads that the user undid it.
+**The action card.** A tool that changes something the user can put back leaves the change on its step: what it is about, the old value and the new one of each setting, and the calls that put the old ones back. `chats.undo` runs those calls as the user, once. The model reads that the user undid it. The store saves a change of a job board and the calls that undo it in 1 transaction, so the user's own turn of that switch comes before both or after both ([R5.40][R5.40]).
 
 | What Casey calls | What the undo calls |
 |---|---|

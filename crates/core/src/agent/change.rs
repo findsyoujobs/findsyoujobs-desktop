@@ -1,13 +1,15 @@
 //! What a tool of Casey's changed, and how the user puts it back (R13.2).
 
-use findsyoujobs_sources::board::{Board, is_open_board};
-use findsyoujobs_store::chats::{CardState, Message};
+use findsyoujobs_sources::board::is_open_board;
+use findsyoujobs_store::chats::{self, CardState, Message};
+use findsyoujobs_store::{Connection, StoreError, sources};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::reply::Call;
+use crate::dispatch::Turn;
 use crate::error::{CoreError, ErrorCode};
 
 /// The card of a change.
@@ -52,7 +54,6 @@ pub(super) fn reads(tool: &str) -> Option<&'static str> {
         | "applications.archive"
         | "applications.remove" => "applications.get",
         "jobs.trash" | "jobs.restore" | "jobs.apply" => "jobs.get",
-        "sources.follow" | "sources.unfollow" | "sources.set_enabled" => "sources.list",
         _ => return None,
     })
 }
@@ -61,57 +62,32 @@ pub(super) fn reads(tool: &str) -> Option<&'static str> {
 /// is as it was.
 pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Change> {
     let args = Value::Object(asked.args.clone());
-    let (id, url) = (&args["id"], &args["url"]);
-    let was = |it: bool, tool: &str, name: &str, value: &Value| {
-        let args = Map::from_iter([(name.to_owned(), value.clone())]);
-        let tool = tool.to_owned();
-        (
-            Vec::new(),
-            Vec::from_iter(it.then_some(Call { tool, args })),
-        )
+    let id = &args["id"];
+    let was = |it: bool, tool: &str, id: &Value| {
+        let undo = it.then(|| call(tool, [("id", id.clone())]));
+        (Vec::new(), Vec::from_iter(undo))
     };
     let (fields, undo) = match asked.tool.as_str() {
         "llm.routes.set" | "llm.routes.set_all" => routes(before, returned),
         "applications.archive" => {
             let was_there = before["card"]["is_archived"] == false;
-            was(was_there, "applications.restore", "id", id)
+            was(was_there, "applications.restore", id)
         }
-        "applications.remove" => was(true, "applications.restore", "id", id),
-        "jobs.trash" => was(before["trashed_at"].is_null(), "jobs.restore", "id", id),
-        "jobs.restore" => was(before["trashed_at"].is_i64(), "jobs.trash", "id", id),
+        "applications.remove" => was(true, "applications.restore", id),
+        "jobs.trash" => was(before["trashed_at"].is_null(), "jobs.restore", id),
+        "jobs.restore" => was(before["trashed_at"].is_i64(), "jobs.trash", id),
         "jobs.apply" => {
             let application = &returned["card"]["id"];
             let is_new = before["is_tracked"] == false;
-            was(is_new, "applications.remove", "id", application)
+            was(is_new, "applications.remove", application)
         }
-        "sources.follow" => {
-            let is_new = returned["was_followed"] == false;
-            let (_, unfollow) = was(is_new, "sources.unfollow", "url", &returned["url"]);
-            let (fields, switch) = switched(before, &returned["source"], &json!(true));
-            (fields, [unfollow, switch].concat())
-        }
-        "sources.unfollow" => {
-            let asked = Board::find(url.as_str().unwrap_or_default());
-            let is_it = |board: &&Value| asked.as_ref().is_ok_and(|it| board["url"] == it.url);
-            let mut followed = before["sources"].as_array().into_iter().flatten();
-            let board = followed.find(is_it).unwrap_or(&Value::Null);
-            let (none, follow) = was(!board.is_null(), "sources.follow", "company", url);
-            let has_switch = is_open_board(board["source"].as_str().unwrap_or_default());
-            let was_on = json!(is_on(before, &board["source"]));
-            let switch = has_switch.then(|| switch(&board["source"], &was_on));
-            (none, follow.into_iter().chain(switch).collect())
-        }
-        "sources.set_enabled" => switched(before, &args["source"], &args["is_enabled"]),
         _ => values(asked, before, returned),
     };
     let about = [before, &before["card"], returned]
         .into_iter()
-        .find(|one| one["company"].is_string());
-    let about = match about {
-        Some(one) => vec![&one["title"], &one["company"]],
-        None => vec![url, &returned["url"], &args["source"]],
-    };
-    let about = about.into_iter().flat_map(words).collect();
+        .find(|one| one["company"].is_string())
+        .map(|one| [&one["title"], &one["company"]]);
+    let about = about.into_iter().flatten().flat_map(words).collect();
     (!undo.is_empty()).then_some(Change {
         about,
         fields,
@@ -134,7 +110,7 @@ fn values(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec
         return (Vec::new(), Vec::new());
     }
     let mut args = asked.args.clone();
-    args.retain(|name, _| name == "id" || name == "source");
+    args.retain(|name, _| name == "id");
     args.extend(
         changed
             .iter()
@@ -152,25 +128,57 @@ fn values(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec
     (fields.collect(), vec![undo])
 }
 
-/// The switch of 1 kind of job board that is at `is_enabled` now. Following a board turns its kind on.
-fn switched(before: &Value, source: &Value, is_enabled: &Value) -> (Vec<FieldChange>, Vec<Call>) {
-    let call = switch(source, is_enabled);
-    let was = json!({ "is_enabled": is_on(before, source) });
-    values(&call, &was, &Value::Object(call.args.clone()))
-}
-
-fn is_on(before: &Value, source: &Value) -> bool {
-    let mut off = before["turned_off"].as_array().into_iter().flatten();
-    !off.any(|board| board == source)
-}
-
-fn switch(source: &Value, is_enabled: &Value) -> Call {
-    let args = [("source", source), ("is_enabled", is_enabled)];
-    let args = args.map(|(name, value)| (name.to_owned(), value.clone()));
+fn call<const N: usize>(tool: &str, args: [(&str, Value); N]) -> Call {
     Call {
-        tool: "sources.set_enabled".to_owned(),
-        args: Map::from_iter(args),
+        tool: tool.to_owned(),
+        args: Map::from_iter(args.map(|(name, value)| (name.to_owned(), value))),
     }
+}
+
+/// Lets Casey `act` on a job board, and keeps how the user puts it back on the step that `turn` is at. Both are in the
+/// transaction of `db`, so the user's own turn of the switch comes before both or after both (R5.40).
+pub(crate) fn of_board(
+    db: &Connection,
+    turn: &Turn,
+    about: &str,
+    (url, source): (Option<&str>, &str),
+    act: impl FnOnce() -> Result<(), StoreError>,
+) -> Result<(), StoreError> {
+    let read = || {
+        let followed = sources::followed(db)?;
+        let is_followed = followed.iter().any(|board| Some(&*board.url) == url);
+        Ok::<_, StoreError>((is_followed, !sources::turned_off(db)?.contains(source)))
+    };
+    let (was_followed, was_on) = read()?;
+    act()?;
+    let (is_followed, is_on) = read()?;
+    let follows = match (was_followed, is_followed) {
+        (false, true) => Some(call("sources.unfollow", [("url", json!(url))])),
+        (true, false) => Some(call("sources.follow", [("company", json!(url))])),
+        _ => None,
+    };
+    let is_turned = was_on != is_on;
+    let undo_turns_on = was_followed && !is_followed && is_open_board(source);
+    let switch = (is_turned || undo_turns_on).then(|| {
+        let args = [("source", json!(source)), ("is_enabled", json!(was_on))];
+        call("sources.set_enabled", args)
+    });
+    let undo: Vec<_> = follows.into_iter().chain(switch).collect();
+    if undo.is_empty() {
+        return Ok(());
+    }
+    let field = is_turned.then(|| FieldChange {
+        name: "is_enabled".to_owned(),
+        from: vec![was_on.to_string()],
+        to: vec![is_on.to_string()],
+    });
+    let change = Change {
+        about: vec![about.to_owned()],
+        fields: Vec::from_iter(field),
+        undo,
+    };
+    let step = chats::step(db, &turn.operation_id)?;
+    chats::set_card(db, &step, Some(&(json!(change), CardState::Open)))
 }
 
 /// The kinds of work that another model does now.
