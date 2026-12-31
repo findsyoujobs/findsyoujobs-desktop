@@ -4,7 +4,7 @@
 
 ## 1. Outcome
 
-A user who turns on LinkedIn, and reads what it risks, gets: LinkedIn's job search as a source; the people at a company found for each saved job; referral asks sent as connection notes or DMs, paced and capped, on autopilot and never by the candidate's own click ([design section 18][decisions], the 2026-12-14 screen review); replies read back so the Referrals screen knows who owes the next message; LinkedIn-hosted postings applied to through the employer's own link; and Easy Apply. In v0.1 all of it lives in 1 module inside the app's binary, which runs only after opt-in. Only that module talks to LinkedIn, through the core's browser host.
+A user who turns on LinkedIn, and reads what it risks, gets: LinkedIn's job search as a source; the people at a company found for each saved job; referral asks sent as connection notes or DMs, paced and capped, on autopilot and never by the candidate's own click ([design section 18][decisions], the 2026-12-14 screen review); replies read back so the Referrals screen knows who owes the next message; LinkedIn-hosted postings applied to through the employer's own link; and Easy Apply. In v0.1 all of it lives in 1 module inside the app's binary, and the part that uses the candidate's account runs only after opt-in. Only that module talks to LinkedIn, through the core's browser host.
 
 The design is [design section 19.4][linkedinplugin]. This spec turns it into code, tests and tasks.
 
@@ -39,7 +39,7 @@ Design requirements are [design section 19.4][linkedinplugin] (install, protocol
 |---|---|---|
 | <a id="r12-1"></a>R12.1 | The LinkedIn code is 1 crate, `linkedin`, behind a build feature that v0.1's builds turn on. It carries OpenOutreach provenance per file. A CI check fails on the string "linkedin" outside the crate, its tests or `coding-agent/`, and a second check builds with the feature off and fails on the same string in the binary | Decision, maintainer, [design section 19.4][s19.4] |
 | <a id="r12-2"></a>R12.2 | The crate talks to the core only through typed messages: `request`, `progress`, `result`, `error`, `cancel`, `browser`. So the v0.2 move changes only the channel the messages travel on | Requirement, [design section 19.4][s19.4] |
-| <a id="r12-3"></a>R12.3 | LinkedIn is off by default. Turning it on shows the risk notice (what each autopilot risks, on the user's own account, never a claim of safety or undetectability). No typed acknowledgement: the maintainer called it not necessary on 2026-11-26 | Requirement, [design section 19][brief]; old app linkedin-addon Claim 8, D37 |
+| <a id="r12-3"></a>R12.3 | Code that uses the candidate's account runs only after the candidate turns LinkedIn on. The signed-out job search uses no account, so it follows the candidate's country like every other job board ([spec 05 section 5.7][s05-5.7]). Turning LinkedIn on shows the risk notice (what each autopilot risks, on the user's own account, never a claim of safety or undetectability). No typed acknowledgement: the maintainer called it not necessary on 2026-11-26 | Requirement, [design section 19][brief]; old app linkedin-addon Claim 8, D37; manager, 2026-12-31, for the signed-out search |
 | <a id="r12-4"></a>R12.4 | Job search runs logged out by default, 10 results a page (136 of 136 search pages in [X27][x27]), a snapshot and a cursor for "Next page" (12 hours), metered at 7 pages an hour ([R12.5][R12.5]). The logged-in search is a separate opt-in that shows its own risk line | Requirement, linkedin-addon section 6.8, Finding 1 |
 | <a id="r12-5"></a>R12.5 | Caps resolve from 3 stored choices: membership (free, premium, Sales Navigator, Recruiter Lite), risk percent (10 to 100, default 100: LinkedIn's own estimated limit, so the app never throttles below it; maintainer 2026-10-18) and per-meter overrides. At free and 100%: invites 13 a day and 50 a week; DMs 17 a day and 83 a week; notes 3 per 31 days, 200 characters each (free only. LinkedIn help article 46662, read 2026-10-24, says 3 a month. The old app had 5); profile views 42 a day; searches 250 per 31 days; job-search pages 7 an hour; Easy Apply 30 a day. All windows roll on each action's own timestamp | Requirement, linkedin-addon section 6.2, 6.3 |
 | <a id="r12-6"></a>R12.6 | Each send is charged before the browser acts and refunded only on proof it didn't land (LinkedIn's limit dialog, or a verify read showing nothing) | Requirement, [design section 19.4][linkedinplugin] rule 4 |
@@ -331,4 +331,5 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [R12.25]: 12-linkedin-plugin.md#r12-25
 [R13.2]: 13-chat-agent.md#r13-2
 [R13.6]: 13-chat-agent.md#r13-6
+[s05-5.7]: 05-discovery.md#57-the-boards-table
 [R4.29]: 04-onboarding.md#r4-29

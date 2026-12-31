@@ -466,7 +466,7 @@ Every measured cost is under 1 part in 100,000 of a LinkedIn step, which takes s
 
 **Rules that make the split a packaging change.** The rules hold from v0.1, so the v0.2 move changes the packaging and leaves the code alone:
 
-- **Opt-in.** The LinkedIn code runs only after the candidate turns LinkedIn on and reads the account-risk notice.
+- **Opt-in.** Code that uses the candidate's account runs only after the candidate turns LinkedIn on and reads the account-risk notice.
 - **The core owns the browser and the data.** The crate sends CDP commands as messages, and the core runs them with every deadline and settle rule. The core is the only writer to the database. A move to a separate program then changes only the channel the messages travel on.
 - **The core speaks in general terms.** The core's tables, actions and screens name a job source, a people source and a message channel, never LinkedIn. The LinkedIn module fills them and supplies its own labels. So the public app's screens show LinkedIn only when the module is installed (Requirement, from the maintainer's v0.2 goal).
 - **A test proves the boundary.** A CI check fails a build when the string "linkedin", in any case, appears outside the crate, its tests or `coding-agent/`. The crate sits behind a build feature, which v0.1's builds turn on. A second check builds the app with the feature off, reads the binary and fails on the same string. From v0.1, both run on every pull request, so the v0.2 split finds nothing to remove (Requirement).
