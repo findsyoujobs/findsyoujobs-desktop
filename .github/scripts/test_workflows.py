@@ -271,10 +271,10 @@ class Workflows(unittest.TestCase):
             self.assertEqual(running(name, "merge_group"), passes)
             self.assertEqual(running(name, "pull_request"), [step for step, _ in steps(job(name)) if step not in passes])
 
-    def test_the_size_check_reads_only_the_diff_and_not_on_a_push_to_main(self):
+    def test_the_size_check_reads_the_diff_and_the_branches_and_not_on_a_push_to_main(self):
         self.assertEqual(running(SIZE_JOB, "push"), [])
         self.assertEqual(re.findall(r"github\.(?!event_name\b)[\w.]+", job(SIZE_JOB)), [])
-        self.assertIn('        run: python3 .github/scripts/size_check.py "$BASE..HEAD"\n', job(SIZE_JOB))
+        self.assertIn('        run: python3 .github/scripts/size_check.py "$BASE..HEAD" "$GITHUB_EVENT_PATH"\n', job(SIZE_JOB))
 
 if __name__ == "__main__":
     unittest.main()

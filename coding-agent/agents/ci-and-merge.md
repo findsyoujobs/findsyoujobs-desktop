@@ -6,7 +6,7 @@ Read this file when you own CI, or when you merge. The code and its pull request
 
 CI runs on each push to a pull request, on each merge group and on each push to `main`. A merge group is the commit that GitHub's merge queue builds: `main`, the pull requests ahead, and this one.
 
-- **Required.** `main` requires 15 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing.
+- **Required.** `main` requires 15 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing. The pull request from `build` to `main` has no limit.
 - **Skipped.** A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)).
 - **The reach check.** The job `Each assertion in a changed Rust test runs` runs the tests of each changed crate a second time, with a mark at each assertion. It runs beside the `Rust` jobs, so none of them waits for it.
 - **Kept.** Both Rust jobs start from the dependencies that the last push to `main` built. The action `Swatinem/rust-cache` keeps them for each operating system. The jobs build our own crates each time.
