@@ -48,7 +48,7 @@ Preconditions:
 
   Click "Open Casey" and wait for `button "Find new jobs that fit me"`. Fill the textbox "Message Casey" with `Keep my activity for 30 days` and click "Send". Run `qa.py wait --run <run> --line 'button "Undo"'`. The log has `2 of 2 done` and the card `Before: 90. Now: 30.`. Run `qa.py shot --run <run> 1-turn`.
 - **Undo.** Click "Undo", and wait for `text "Undone"` in its place. `sqlite3 -readonly "$data/findsyoujobs.sqlite" "SELECT operations_retention_days FROM settings"` prints 90, where `$data` is the run's data folder.
-- **Stop a turn.** Write `held` to `$box/say`. Send `Find new jobs`. Wait for `text "Casey · working for`. The picture also has the seconds, which the page draws with its style. Click "Stop Casey", and wait for `text "You stopped Casey."`. The button is "Send" again.
+- **Stop a turn.** Write `held` to `$box/say`. Send `Find new jobs`. Wait for `text "Casey · working for`. The picture also has the seconds, which the page draws with its style. Wait until `sqlite3 -readonly "$data/findsyoujobs.sqlite" "SELECT count(*) FROM llm_calls WHERE state = 'sent'"` is 1 higher than before the message. Before that, no request has taken the line `held`, and the next message would wait on it. Click "Stop Casey", and wait for `text "You stopped Casey."`. The button is "Send" again.
 - **Reach the limit.** Open Usage, fill "Spend limit a day, in dollars" with `0` and press `Enter`. Read 1 id with `sqlite3 -readonly "$data/findsyoujobs.sqlite" "SELECT id FROM jobs WHERE company = 'GitLab' LIMIT 1"`. Write these 2 lines, with the id in place of `<job>`:
 
   ```sh
