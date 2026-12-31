@@ -212,6 +212,7 @@ impl Browser<'_> {
     async fn act(&mut self, act: Act) -> Result<Result<Value, Broke>, CoreError> {
         let done = match act {
             Act::Send { meters, find, path } => return self.send(meters, find, path).await,
+            Act::Unsent => return self.take_back().await,
             Act::Spend { meter } => return self.spend(meter).await,
             Act::Rest { ms } => {
                 select! {
@@ -269,6 +270,17 @@ impl Browser<'_> {
             self.is_committed = true;
         }
         Ok(clicked.map(|_| Value::Null).map_err(broke))
+    }
+
+    async fn take_back(&mut self) -> Result<Result<Value, Broke>, CoreError> {
+        let Some(id) = self.ask_id.clone().filter(|_| self.is_committed) else {
+            return Ok(Err(refused("this run made no click that can send")));
+        };
+        let now = self.run.core.clock.now();
+        let back = move |db: &_| store::put_back(db, &id, now);
+        self.run.core.store.write(back).await?;
+        self.is_committed = false;
+        Ok(Ok(Value::Null))
     }
 
     async fn spend(&self, meter: Meter) -> Result<Result<Value, Broke>, CoreError> {

@@ -85,7 +85,7 @@ async fn through_form(
     name: &str,
     note: Option<&str>,
 ) -> Result<Option<Why>, Fault> {
-    link.click("invite", &[]).await?;
+    link.send(vec![Meter::Invites], "invite", &[]).await?;
     let form: Form = link.see("form", &[]).await?;
     if let Some(fault) = router::of_warning(&form.text) {
         return Err(fault);
@@ -99,6 +99,7 @@ async fn through_form(
     link.look().await?;
     match note {
         Some(note) if form.can_note => {
+            link.unsent().await?;
             link.click("button", &["Add a note"]).await?;
             link.look().await?;
             link.type_in("note", note).await?;
@@ -108,6 +109,7 @@ async fn through_form(
         }
         Some(_) => return Err(changed("Add a note")),
         None if form.can_send => {
+            link.unsent().await?;
             link.send(vec![Meter::Invites], "button", &["Send without a note"])
                 .await?;
         }

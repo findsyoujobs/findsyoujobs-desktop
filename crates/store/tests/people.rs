@@ -157,6 +157,24 @@ fn what_never_went_out_is_given_back_and_can_be_asked_again() -> Outcome {
 }
 
 #[test]
+fn a_sent_invite_has_no_words_when_no_note_was_counted_for_it() -> Outcome {
+    for (kind, meters, text) in [
+        (AskKind::Invite, &["invites"][..], ""),
+        (AskKind::Invite, &["invites", "notes"], NOTE),
+        (AskKind::Message, &["messages"], NOTE),
+    ] {
+        let rig = Rig::new()?;
+        let contact = rig.find("rhea", 2)?;
+        rig.queue(&contact, kind, NOTE)?;
+        let ask = rig.only_ask()?;
+        people::sending(&rig.db, &ask.id, meters, NOW)?;
+        people::sent(&rig.db, &ask.id, NOW)?;
+        assert_eq!(rig.only_ask()?.text, text, "{meters:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_person_the_candidate_never_wants_asked_gets_nothing_more() -> Outcome {
     let rig = Rig::new()?;
     let contact = rig.find("rhea", 2)?;
