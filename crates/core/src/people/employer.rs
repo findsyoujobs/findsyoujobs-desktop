@@ -1,6 +1,3 @@
-//! Which company on the site the employer of a job is (`coding-agent/specs/12-linkedin-plugin.md`,
-//! R12.13). An ask goes to a person, so the app never guesses it.
-
 use findsyoujobs_mail::company_key;
 use findsyoujobs_people::Company as Listed;
 use findsyoujobs_store::people::{Company, Employer, Referral};

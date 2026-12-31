@@ -1,6 +1,3 @@
-//! What the Referrals screen shows, and what the candidate can do on it
-//! (`coding-agent/specs/ui.md`, section 4.7).
-
 use std::collections::HashMap;
 
 use findsyoujobs_store::applications::{self as rows, Stage};

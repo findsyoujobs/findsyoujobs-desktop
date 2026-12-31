@@ -1,4 +1,6 @@
-//! The flows as the app sees them: each act the module asks for, and what it makes of the answers.
+//! The flows as the app sees them: each act the module asks for, and what it makes of the answers. No
+//! LinkedIn page was seen giving these answers. They are written by hand, and a recording of a signed-in
+//! page has to prove them.
 
 use std::collections::HashMap;
 use std::error::Error;

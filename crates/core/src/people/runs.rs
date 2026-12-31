@@ -1,6 +1,3 @@
-//! The operations that work on the site, 1 at a time, and what each answer of the site changes
-//! (`coding-agent/specs/12-linkedin-plugin.md`, R12.6 to R12.10, R12.14).
-
 use findsyoujobs_people::{Ask as Want, Card, Fault, Found, Line, Outcome, Person, Talk, Why};
 use findsyoujobs_store::people::{
     self as store, AccountState, Ask, AskKind, AskState, Employer, Referral, Signal,

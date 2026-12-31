@@ -1,6 +1,3 @@
-//! Asking people for a referral, on the site that a module knows
-//! (`coding-agent/specs/12-linkedin-plugin.md`). Outside its module the site has no name here.
-
 mod employer;
 mod limits;
 mod pitch;
