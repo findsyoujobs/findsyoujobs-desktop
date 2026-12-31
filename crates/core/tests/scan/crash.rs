@@ -1,7 +1,7 @@
 //! The app dies between the read of a board and the save of its jobs, or right after the user turned a board off.
 //! Each test starts itself again as a child that does that and aborts.
 
-use std::process::Command;
+use std::process::{Command, Output};
 use std::{env, process};
 
 use super::*;
@@ -57,21 +57,19 @@ fn a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_start_g
     if let Some(folder) = env::var_os(FOLDER) {
         return scan_and_die(Path::new(&folder));
     }
-    let test = "a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_start_gets_every_job";
-    after_the_crash(left_by(test)?)
+    let folder = TempDir::new()?;
+    let test = "crash::a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_start_gets_every_job";
+    let child = child(test, folder.path())?;
+    assert!(!child.status.success());
+    assert_eq!(child.status.code(), ABORTED, "the child aborted");
+    after_the_crash(folder)
 }
 
-/// The data folder of a child that ran this test and aborted.
-fn left_by(test: &str) -> Result<TempDir, Box<dyn Error>> {
-    let folder = TempDir::new()?;
-    let child = Command::new(env::current_exe()?)
-        .args(["--exact", &format!("crash::{test}")])
-        .env(FOLDER, folder.path())
-        .output()?;
-    let said = String::from_utf8_lossy(&child.stdout);
-    assert!(!child.status.success(), "{said}");
-    assert_eq!(child.status.code(), ABORTED, "{said}");
-    Ok(folder)
+fn child(test: &str, folder: &Path) -> Result<Output, Box<dyn Error>> {
+    Ok(Command::new(env::current_exe()?)
+        .args(["--exact", test])
+        .env(FOLDER, folder)
+        .output()?)
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -110,8 +108,12 @@ fn r5_40_a_board_stays_off_when_the_app_dies_before_the_next_scan() -> Outcome {
     if let Some(folder) = env::var_os(FOLDER) {
         return turn_off_and_die(Path::new(&folder));
     }
-    let test = "r5_40_a_board_stays_off_when_the_app_dies_before_the_next_scan";
-    after_the_switch(left_by(test)?)
+    let folder = TempDir::new()?;
+    let test = "crash::r5_40_a_board_stays_off_when_the_app_dies_before_the_next_scan";
+    let child = child(test, folder.path())?;
+    assert!(!child.status.success());
+    assert_eq!(child.status.code(), ABORTED, "the child aborted");
+    after_the_switch(folder)
 }
 
 #[tokio::main(flavor = "current_thread")]
