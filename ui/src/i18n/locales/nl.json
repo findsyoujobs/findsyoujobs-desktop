@@ -786,6 +786,25 @@
       "stopped": "Gestopt",
       "waiting": "Wacht"
     },
+    "no_model": "Casey · geen model gekozen",
+    "limit": "Casey · gepauzeerd, de uitgavenlimiet is bereikt",
+    "refused": "Casey · gestopt, de sleutel is geweigerd",
+    "paused": "Casey · gepauzeerd",
+    "waits_model": "Het wacht op een model.",
+    "needs_model": "Casey heeft een model nodig om te antwoorden",
+    "model_line": "Kies een model en deze chat gaat verder. Wat je typte blijft staan.",
+    "level_title": "Wat Casey mag doen zonder te vragen",
+    "level_foot": "Dit verandert alleen Casey, en alleen in deze chat. Automatische piloot houdt zijn eigen schakelaar in Instellingen.",
+    "model_title": "Welk model voor Casey antwoordt",
+    "model_foot": "Het antwoordt in elke chat. Scoren, aanpassen en formulieren invullen kiezen hun eigen model in Instellingen, AI-modellen.",
+    "level": {
+      "autopilot": "Automatische piloot",
+      "no_sending": "Niets versturen",
+      "read_only": "Alleen lezen",
+      "autopilot_line": "Alles wat de app doet, ook versturen.",
+      "no_sending_line": "Plant, past aan en vult in. Verstuurt geen uitnodiging, bericht of sollicitatie, en zegt dat.",
+      "read_only_line": "Leest je gegevens en schrijft documenten. Opent geen site."
+    },
     "face": {
       "open": "{{chat}}, geopend",
       "working": "{{chat}}, bezig",

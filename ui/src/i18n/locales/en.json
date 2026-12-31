@@ -786,6 +786,25 @@
       "stopped": "Stopped",
       "waiting": "Waiting"
     },
+    "no_model": "Casey · no model set",
+    "limit": "Casey · paused, the spend limit is reached",
+    "refused": "Casey · stopped, the key was refused",
+    "paused": "Casey · paused",
+    "waits_model": "It waits for a model.",
+    "needs_model": "Casey needs a model to answer",
+    "model_line": "Pick a model and this chat goes on, with what you typed kept.",
+    "level_title": "What Casey may do without asking",
+    "level_foot": "This changes Casey only, and only in this chat. Autopilot keeps its own switch in Settings.",
+    "model_title": "Which model answers for Casey",
+    "model_foot": "It answers in every chat. Scoring, tailoring and form filling pick their own in Settings, AI models.",
+    "level": {
+      "autopilot": "Autopilot",
+      "no_sending": "No sending",
+      "read_only": "Read only",
+      "autopilot_line": "Everything the app does, submits included.",
+      "no_sending_line": "Plans, tailors and fills. Sends no invite, message or application, and says so.",
+      "read_only_line": "Reads your data and writes documents. Opens no site."
+    },
     "face": {
       "open": "{{chat}}, open",
       "working": "{{chat}}, working",

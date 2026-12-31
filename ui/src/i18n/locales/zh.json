@@ -786,6 +786,25 @@
       "stopped": "已停止",
       "waiting": "等待中"
     },
+    "no_model": "Casey · 未设置模型",
+    "limit": "Casey · 已暂停，已达到支出上限",
+    "refused": "Casey · 已停止，密钥被拒绝",
+    "paused": "Casey · 已暂停",
+    "waits_model": "正在等待模型。",
+    "needs_model": "Casey 需要模型才能回答",
+    "model_line": "选择一个模型，此聊天就会继续，你输入的内容会保留。",
+    "level_title": "Casey 无需询问即可做的事",
+    "level_foot": "这只改变此聊天中的 Casey。自动驾驶在设置中有自己的开关。",
+    "model_title": "由哪个模型为 Casey 作答",
+    "model_foot": "它在每个聊天中作答。评分、定制简历和填写表单在“设置”的“AI 模型”中各自选择。",
+    "level": {
+      "autopilot": "自动驾驶",
+      "no_sending": "不发送",
+      "read_only": "只读",
+      "autopilot_line": "应用能做的一切，包括提交。",
+      "no_sending_line": "规划、定制和填写。不发送邀请、消息或申请，并会说明。",
+      "read_only_line": "读取你的数据并撰写文档。不打开任何网站。"
+    },
     "face": {
       "open": "{{chat}}，已打开",
       "working": "{{chat}}，正在工作",

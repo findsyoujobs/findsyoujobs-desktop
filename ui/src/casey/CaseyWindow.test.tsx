@@ -5,23 +5,26 @@ import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel } from "../api/types";
+import { eventChannel, type Hold } from "../api/types";
 import { Casey, type Pose } from "../Casey";
 import { violations } from "../tests/axe";
 import { chat, message } from "../tests/fake-chats";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { fit, job, jobList, row } from "../tests/jobs";
+import { pays } from "../tests/payers";
 import { application } from "../tests/tracker";
 
-async function launch(core: FakeCore = fakeCore()) {
+/** Opens the app. A model answers for Casey, unless the test says that none does. */
+async function launch(core: FakeCore = fakeCore(), hasModel = true) {
+  if (hasModel) await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
   mockIPC(core.answer, { shouldMockEvents: true });
   const shown = fakeDisplay();
   await openPage();
   return { core, shown, user: userEvent.setup(), bubble: await screen.findByRole("button", { name: "Open Casey" }) };
 }
 
-async function openWindow(core?: FakeCore) {
-  const { bubble, ...rest } = await launch(core);
+async function openWindow(core?: FakeCore, hasModel?: boolean) {
+  const { bubble, ...rest } = await launch(core, hasModel);
   await rest.user.click(bubble);
   return { ...rest, bubble, casey: within(await screen.findByRole("dialog", { name: "Casey" })) };
 }
@@ -345,6 +348,153 @@ test.each<[string, Parameters<typeof job>[0], string[]]>([
   expect(sent(core, "chats.send")).toEqual([]);
 });
 
+function waiting(reason: Hold["reason"], provider: Hold["provider"], more: Partial<Hold> = {}): FakeCore {
+  const core = fakeCore();
+  const waits_for: Hold = { reason, provider, model: null, detail: "", until: null, waiting: 1, ...more };
+  core.chats.keep({ ...chat("Today", { turn: { operation_id: "turn-1", state: "waiting" } }, [message("Score them.")]), waits_for });
+  return core;
+}
+
+test("R13.18: the user picks how far Casey goes by itself in this chat", async () => {
+  const core = two();
+  const { user, casey } = await openWindow(core);
+  await casey.findByText("Rhea said yes.");
+  await user.click(casey.getByRole("button", { name: "What Casey may do without asking: Autopilot" }));
+  const menu = within(casey.getByRole("menu", { name: "What Casey may do without asking" }));
+  const choices = menu.getAllByRole("menuitemradio");
+  expect(choices.map(({ textContent }) => textContent)).toEqual([
+    "AutopilotEverything the app does, submits included.",
+    "No sendingPlans, tailors and fills. Sends no invite, message or application, and says so.",
+    "Read onlyReads your data and writes documents. Opens no site.",
+  ]);
+  expect(document.activeElement).toBe(menu.getByRole("menuitemradio", { checked: true }));
+  await user.keyboard("{ArrowUp}{Enter}");
+  await waitFor(() => expect(sent(core, "chats.set_level")).toEqual([{ id: "Referral asks", level: "read_only" }]));
+  expect(casey.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(box(casey));
+  await emit(eventChannel, { type: "chat.changed", id: "Referral asks" });
+  expect(await casey.findByRole("button", { name: "What Casey may do without asking: Read only" })).toBeTruthy();
+});
+
+test("Escape or a click beside a menu closes the menu alone", async () => {
+  const { user, casey } = await openWindow(two());
+  const chip = await casey.findByRole("button", { name: /^What Casey may do/ });
+  await user.click(chip);
+  await user.keyboard("{Escape}");
+  expect(casey.queryByRole("menu")).toBeNull();
+  await user.click(chip);
+  await user.click(casey.getByRole("menu").previousElementSibling as HTMLElement);
+  expect(casey.queryByRole("menu")).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Casey" })).toBeTruthy();
+});
+
+test("R13.14: the user picks the model that answers for Casey, and no other work changes", async () => {
+  const { core, user, casey } = await openWindow(two());
+  const chip = await casey.findByRole("button", { name: "Which model answers for Casey: gpt-small" });
+  core.models.plans.set("claude", { state: "signed_in" });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
+  await user.click(chip);
+  const menu = within(casey.getByRole("menu", { name: "Which model answers for Casey" }));
+  expect((await menu.findByRole("menuitemradio", { checked: true })).textContent).toBe("gpt-small");
+  await user.click(await menu.findByRole("menuitemradio", { name: "claude-large" }));
+  await waitFor(() => expect(sent(core, "llm.routes.set")).toEqual([{ kind: "chat", provider: "claude", model: "claude-large" }]));
+  expect(casey.queryByRole("menu")).toBeNull();
+  expect(casey.getByRole("button", { name: "Which model answers for Casey: claude-large" })).toBeTruthy();
+});
+
+test("the menu lists what is connected first and nothing the app can't use, and a provider that is not set up leads to its settings", async () => {
+  const { user, casey } = await openWindow(two());
+  await user.click(await casey.findByRole("button", { name: /^Which model answers for Casey/ }));
+  const menu = within(casey.getByRole("menu"));
+  await menu.findByText("OpenRouter");
+  const names = menu.getAllByRole("group").map((group: HTMLElement) => group.getAttribute("aria-label"));
+  expect(names.slice(0, 2)).toEqual(["An OpenAI API key", "Claude Code"]);
+  expect(names).not.toContain("Grok");
+  const row = within(menu.getByRole("group", { name: "OpenRouter" }));
+  expect(row.getByText("Not set up")).toBeTruthy();
+  await user.click(row.getByRole("menuitem", { name: "Set up" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByRole("list", { name: "Providers" })).toBeTruthy();
+});
+
+test("the model's chip has a dot in place of its spark once the provider refused the key", async () => {
+  const core = two();
+  core.models.verdicts.set("openai", "auth_failed");
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  await core.answer("dispatch", { name: "llm.providers.test", input: { provider: "openai" } });
+  const { casey } = await openWindow(core, false);
+  const chip = await casey.findByRole("button", { name: "Which model answers for Casey: gpt-small" });
+  await waitFor(() => expect(chip.querySelectorAll("svg")).toHaveLength(1));
+  expect(casey.getByRole("button", { name: /^What Casey may do/ }).querySelectorAll("svg")).toHaveLength(2);
+});
+
+async function refused(...chats: Parameters<FakeCore["chats"]["keep"]>): Promise<FakeCore> {
+  const core = fakeCore();
+  core.chats.keep(...chats);
+  core.models.verdicts.set("openai", "auth_failed");
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  await core.answer("dispatch", { name: "llm.providers.test", input: { provider: "openai" } });
+  return core;
+}
+
+test("ui.md section 4.8: a key that the provider refused stops Casey, and the window says it once and leads to a new key or another model", async () => {
+  const failed = chat("Today", {}, [message("Score them."), message("", { role: "casey", error_code: "auth_failed" })]);
+  const { user, casey } = await openWindow(await refused(failed), false);
+  const alert = within(await casey.findByRole("alert"));
+  expect(alert.getByRole("heading").textContent).toBe("OpenAI refused this key.");
+  expect(casey.getByText("Casey · stopped, the key was refused")).toBeTruthy();
+  expect(said(casey)).toEqual(["Score them."]);
+  await user.click(alert.getByRole("button", { name: "Pick a model" }));
+  expect(await casey.findByRole("menu", { name: "Which model answers for Casey" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await user.click(alert.getByRole("button", { name: "Paste a new key" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByRole("list", { name: "Providers" })).toBeTruthy();
+});
+
+test("a turn that runs after a refused key shows as working, since the app does not know yet if the key works now", async () => {
+  const again = chat("Today", { turn: { operation_id: "turn-1", state: "running" } }, [message("Score them."), message("", { role: "casey", error_code: "auth_failed" }), message("Try again.")]);
+  const { casey } = await openWindow(await refused(again), false);
+  expect(await casey.findByText(/^Casey · working/)).toBeTruthy();
+  expect(casey.queryByRole("alert")).toBeNull();
+  expect(said(casey)).toEqual(["Score them.", "The AI provider refused your key or sign-in.", "Try again."]);
+});
+
+test("ui.md section 4.8: with no model, Casey says what it needs, sends nothing and keeps what the user typed", async () => {
+  const core = fakeCore();
+  const { user, casey } = await openWindow(core, false);
+  const alert = within(await casey.findByRole("alert"));
+  expect(alert.getByRole("heading", { name: "Casey needs a model to answer" })).toBeTruthy();
+  expect(casey.getByText("Casey · no model set")).toBeTruthy();
+  expect(casey.getByText("Autopilot submits once every field is filled and read back. It waits for a model. Change it in Settings, Applying.")).toBeTruthy();
+  await user.type(box(casey), "Find jobs in Pune.{Enter}");
+  expect(casey.getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled).toBe(true);
+  expect(sent(core, "chats.send")).toEqual([]);
+  await user.click(alert.getByRole("button", { name: "Pick a model" }));
+  expect(await casey.findByRole("menu", { name: "Which model answers for Casey" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await user.click(alert.getByRole("button", { name: "Open AI models" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByRole("list", { name: "Providers" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Open Casey" }));
+  expect(box(within(await screen.findByRole("dialog"))).value).toBe("Find jobs in Pune.");
+});
+
+test.each<[string, FakeCore, string, string, string, string]>([
+  ["a spend limit", waiting("spend_limit_day", null), "Casey · paused, the spend limit is reached", "Your daily spend limit is reached.", "Raise the limit", "Your limits"],
+  ["a refused key", waiting("auth_failed", "openai"), "Casey · stopped, the key was refused", "The AI provider refused your key or sign-in.", "Open AI models", "Providers"],
+  ["an empty account", waiting("credits_out", "openai"), "Casey · paused", "Your credits at the AI provider ran out.", "Open AI models", "Providers"],
+])("ui.md section 4.8: a turn that %s stops says so, and leads to the place that ends it", async (_what, core, line, title, button, place) => {
+  const { user, casey } = await openWindow(core);
+  const alert = within(await casey.findByRole("alert"));
+  expect(alert.getByRole("heading").textContent).toBe(title);
+  expect(casey.getByText(line)).toBeTruthy();
+  expect(casey.getByRole("button", { name: "Stop Casey" })).toBeTruthy();
+  await user.click(alert.getByRole("button", { name: button }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByRole("heading", { name: place })).toBeTruthy();
+});
+
 test("R1.18: the bubble and the window break no accessibility rule, also from right to left", async () => {
   const core = fakeCore({ settings: { language: "ar" } });
   core.chats.keep(chat("Referral asks", { is_unread: true }, [message("Ask Rhea."), message("Rhea said yes.", { role: "casey" })]), chat("Resume edits"));
@@ -360,4 +510,10 @@ test("R1.18: the bubble and the window break no accessibility rule, also from ri
   await userEvent.setup().click(casey.getByRole("button", { name: "تكبير Casey" }));
   await userEvent.setup().click(casey.getByRole("button", { name: "المزيد: إعادة التسمية، الحذف" }));
   expect(await violations()).toEqual([]);
+  for (const chip of casey.getByRole("textbox").closest("form")?.querySelectorAll<HTMLElement>("[aria-haspopup=menu]") ?? []) {
+    await userEvent.setup().click(chip);
+    expect(casey.getByRole("menu")).toBeTruthy();
+    expect(await violations()).toEqual([]);
+    await userEvent.setup().keyboard("{Escape}");
+  }
 });

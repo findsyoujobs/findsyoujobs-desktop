@@ -98,6 +98,10 @@ export function fakeChats() {
           return find((input as Input<"chats.get">).id);
         case "chats.read":
           return update((input as Input<"chats.read">).id, { is_unread: false });
+        case "chats.set_level": {
+          const { id, level } = input as Input<"chats.set_level">;
+          return update(id, { level });
+        }
         case "chats.undo": {
           const { id, message_id } = input as Input<"chats.undo">;
           const found = find(id);

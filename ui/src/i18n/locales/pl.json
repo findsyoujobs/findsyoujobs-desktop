@@ -794,6 +794,25 @@
       "stopped": "Zatrzymano",
       "waiting": "Czeka"
     },
+    "no_model": "Casey · nie wybrano modelu",
+    "limit": "Casey · wstrzymano, limit wydatków osiągnięty",
+    "refused": "Casey · zatrzymano, klucz odrzucony",
+    "paused": "Casey · wstrzymano",
+    "waits_model": "Czeka na model.",
+    "needs_model": "Casey potrzebuje modelu, żeby odpowiedzieć",
+    "model_line": "Wybierz model, a ten czat pójdzie dalej. To, co wpisano, zostaje.",
+    "level_title": "Co Casey może robić bez pytania",
+    "level_foot": "To zmienia tylko Casey i tylko w tym czacie. Autopilot ma własny przełącznik w Ustawieniach.",
+    "model_title": "Który model odpowiada za Casey",
+    "model_foot": "Odpowiada w każdym czacie. Ocenianie, dopasowanie i formularze wybierają własny w Ustawieniach, Modele AI.",
+    "level": {
+      "autopilot": "Autopilot",
+      "no_sending": "Bez wysyłania",
+      "read_only": "Tylko odczyt",
+      "autopilot_line": "Wszystko, co robi aplikacja, także wysyłanie.",
+      "no_sending_line": "Planuje, dopasowuje i wypełnia. Nie wysyła zaproszeń, wiadomości ani aplikacji i mówi o tym.",
+      "read_only_line": "Czyta twoje dane i pisze dokumenty. Nie otwiera żadnej strony."
+    },
     "face": {
       "open": "{{chat}}, otwarty",
       "working": "{{chat}}, pracuje",

@@ -786,6 +786,25 @@
       "stopped": "Angehalten",
       "waiting": "Wartet"
     },
+    "no_model": "Casey · kein Modell gewählt",
+    "limit": "Casey · pausiert, das Ausgabenlimit ist erreicht",
+    "refused": "Casey · angehalten, der Schlüssel wurde abgelehnt",
+    "paused": "Casey · pausiert",
+    "waits_model": "Es wartet auf ein Modell.",
+    "needs_model": "Casey braucht ein Modell, um zu antworten",
+    "model_line": "Wähle ein Modell, dann geht dieser Chat weiter. Was du getippt hast, bleibt.",
+    "level_title": "Was Casey ohne Rückfrage tun darf",
+    "level_foot": "Das ändert nur Casey, und nur in diesem Chat. Autopilot behält seinen eigenen Schalter in den Einstellungen.",
+    "model_title": "Welches Modell für Casey antwortet",
+    "model_foot": "Es antwortet in jedem Chat. Bewerten, Anpassen und Ausfüllen wählen ihr eigenes in Einstellungen, KI-Modelle.",
+    "level": {
+      "autopilot": "Autopilot",
+      "no_sending": "Nichts senden",
+      "read_only": "Nur lesen",
+      "autopilot_line": "Alles, was die App tut, auch Absenden.",
+      "no_sending_line": "Plant, passt an und füllt aus. Sendet keine Einladung, Nachricht oder Bewerbung und sagt das auch.",
+      "read_only_line": "Liest deine Daten und schreibt Dokumente. Öffnet keine Website."
+    },
     "face": {
       "open": "{{chat}}, offen",
       "working": "{{chat}}, arbeitet",

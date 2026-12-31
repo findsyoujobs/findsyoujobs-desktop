@@ -19,6 +19,7 @@ const sameInEnglish = {
   "casey.actions_one": ["fr"],
   "casey.actions_other": ["fr"],
   "casey.chats": ["de"],
+  "casey.level.autopilot": ["de", "pl"],
   "discover.filters": ["nl"],
   "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],

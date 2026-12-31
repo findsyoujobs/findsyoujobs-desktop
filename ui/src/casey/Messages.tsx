@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ActionName } from "../api/client";
 import type { Chat } from "../api/types";
 import { Casey } from "../Casey";
@@ -116,8 +117,8 @@ function toTheEnd(end: HTMLElement | null): void {
   end?.scrollIntoView({ block: "end" });
 }
 
-/** What the user and Casey said, with the newest message in sight. */
-export function Messages({ shell, store, models, opened, failed, view }: Omit<TurnProps, "chat"> & { view: View } & Pick<ChatsState, "opened" | "failed">) {
+/** What the user and Casey said, with the newest message in sight, and what stops Casey now. */
+export function Messages({ shell, store, models, opened, failed, view, alert }: Omit<TurnProps, "chat"> & { view: View; alert: ReactNode } & Pick<ChatsState, "opened" | "failed">) {
   const { t } = shell;
   const unopened = (error: unknown, retry: () => void) => <Failure t={t} title={t("casey.unopened")} error={error} again={t("failed.retry")} retry={retry} />;
   switch (opened?.detail.phase) {
@@ -129,9 +130,11 @@ export function Messages({ shell, store, models, opened, failed, view }: Omit<Tu
       return unopened(opened.detail.error, () => store.select(opened.id));
     case "found": {
       const { chat } = opened.detail;
-      const { messages, card: { job } } = chat;
+      const { card: { job } } = chat;
+      const isTold = alert && chat.messages.at(-1)?.error_code === "auth_failed";
+      const messages = isTold ? chat.messages.slice(0, -1) : chat.messages;
       const write = (text: string): void => store.write(opened.id, text);
-      if (messages.length === 0 && job === null) return <Empty t={t} job={view.job} write={write} />;
+      if (messages.length === 0 && job === null && !alert) return <Empty t={t} job={view.job} write={write} />;
       return (
         <>
           {job && (
@@ -144,6 +147,7 @@ export function Messages({ shell, store, models, opened, failed, view }: Omit<Tu
             <Turn key={place} shell={shell} store={store} models={models} chat={chat} block={block} />
           ))}
           <Note t={t} chat={chat} />
+          {alert}
           <div key={messages.length} ref={toTheEnd} />
         </>
       );

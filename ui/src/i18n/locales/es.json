@@ -790,6 +790,25 @@
       "stopped": "Detenido",
       "waiting": "En espera"
     },
+    "no_model": "Casey · sin modelo",
+    "limit": "Casey · en pausa, se alcanzó el límite de gasto",
+    "refused": "Casey · detenido, la clave fue rechazada",
+    "paused": "Casey · en pausa",
+    "waits_model": "Espera un modelo.",
+    "needs_model": "Casey necesita un modelo para responder",
+    "model_line": "Elige un modelo y este chat sigue, con lo que escribiste.",
+    "level_title": "Lo que Casey puede hacer sin preguntar",
+    "level_foot": "Esto cambia solo a Casey, y solo en este chat. El piloto automático tiene su propio interruptor en Ajustes.",
+    "model_title": "Qué modelo responde por Casey",
+    "model_foot": "Responde en todos los chats. Puntuar, adaptar y rellenar formularios eligen el suyo en Ajustes, Modelos de IA.",
+    "level": {
+      "autopilot": "Piloto automático",
+      "no_sending": "Sin enviar",
+      "read_only": "Solo lectura",
+      "autopilot_line": "Todo lo que hace la app, envíos incluidos.",
+      "no_sending_line": "Planifica, adapta y rellena. No envía invitaciones, mensajes ni candidaturas, y lo dice.",
+      "read_only_line": "Lee tus datos y escribe documentos. No abre ningún sitio."
+    },
     "face": {
       "open": "{{chat}}, abierto",
       "working": "{{chat}}, trabajando",

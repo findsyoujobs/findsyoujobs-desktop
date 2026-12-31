@@ -786,6 +786,25 @@
       "stopped": "停止",
       "waiting": "待機中"
     },
+    "no_model": "Casey · モデル未設定",
+    "limit": "Casey · 一時停止中、支出の上限に達しました",
+    "refused": "Casey · 停止、キーが拒否されました",
+    "paused": "Casey · 一時停止中",
+    "waits_model": "モデルを待っています。",
+    "needs_model": "Casey が答えるにはモデルが必要です",
+    "model_line": "モデルを選ぶと、入力した内容を残したままこのチャットを続けます。",
+    "level_title": "Casey が確認なしでできること",
+    "level_foot": "変わるのはこのチャットの Casey だけです。自動操縦のスイッチは設定に別にあります。",
+    "model_title": "Casey に使うモデル",
+    "model_foot": "すべてのチャットで答えます。採点、履歴書の調整、フォーム入力のモデルは「設定」の「AI モデル」で選びます。",
+    "level": {
+      "autopilot": "自動操縦",
+      "no_sending": "送信しない",
+      "read_only": "読み取りのみ",
+      "autopilot_line": "アプリができることすべて。送信も含みます。",
+      "no_sending_line": "計画、調整、入力をします。招待、メッセージ、応募は送信せず、そう伝えます。",
+      "read_only_line": "データを読み、書類を書きます。サイトは開きません。"
+    },
     "face": {
       "open": "{{chat}}、表示中",
       "working": "{{chat}}、作業中",

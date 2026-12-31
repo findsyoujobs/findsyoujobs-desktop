@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { Chat, ChatCard, Sees } from "../api/types";
+import type { Chat, ChatCard, Level, Sees } from "../api/types";
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
@@ -37,6 +37,7 @@ export type ChatsStore = {
   /** Sends what the user typed. `sees` is what the screen behind the window shows. */
   send: (id: string, sees: Sees) => void;
   stop: (operation: string) => void;
+  setLevel: (id: string, level: Level) => void;
   /** Puts back what 1 step of Casey's changed. */
   undo: (id: string, message: string) => void;
 };
@@ -176,6 +177,7 @@ export function startChats(): ChatsStore {
       );
     },
     stop: (operation) => inTurn(() => act(() => call("operations.cancel", { id: operation }))),
+    setLevel: (id, level) => inTurn(() => act(() => call("chats.set_level", { id, level }))),
     undo: (id, message) => inTurn(() => act(() => call("chats.undo", { id, message_id: message }))),
   };
 }
