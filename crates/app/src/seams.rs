@@ -42,19 +42,25 @@ impl fmt::Display for SeamError {
 
 impl std::error::Error for SeamError {}
 
-/// The clock seam. `start` is the value of `FINDSYOUJOBS_CLOCK`: the wall time in ms since 1970
-/// that the app's clock stands at until a line of `lines` moves it. When the variable is unset,
-/// the app keeps `real`. A wrong line ends the app, because the test that sent it means nothing.
-pub fn clock(
-    real: Clock,
-    start: Option<OsString>,
-    lines: impl BufRead + Send + 'static,
-) -> Result<Clock, SeamError> {
-    let Some(start) = start else {
-        return Ok(real);
+/// The start of the clock seam. `value` is the value of `FINDSYOUJOBS_CLOCK`, a wall time in ms since
+/// 1970, and `None` when the variable is unset. The app reads it before it opens its store, so a start
+/// it refuses changes nothing in the data folder.
+pub fn start(value: Option<OsString>) -> Result<Option<i64>, SeamError> {
+    let Some(value) = value else {
+        return Ok(None);
     };
-    let Some(now_ms) = start.to_str().and_then(|ms| ms.parse().ok()) else {
-        return Err(SeamError::NotATime(start));
+    match value.to_str().and_then(|ms| ms.parse().ok()) {
+        Some(now_ms) => Ok(Some(now_ms)),
+        None => Err(SeamError::NotATime(value)),
+    }
+}
+
+/// The clock seam. The app's clock stands at `start` until a line of `lines` moves it. With no
+/// `start`, the app keeps `real`. A wrong line ends the app, because the test that sent it means
+/// nothing.
+pub fn clock(real: Clock, start: Option<i64>, lines: impl BufRead + Send + 'static) -> Clock {
+    let Some(now_ms) = start else {
+        return real;
     };
     let (clock, seam) = Clock::seam(now_ms, real.running());
     thread::spawn(move || {
@@ -63,7 +69,7 @@ pub fn clock(
             process::exit(1);
         }
     });
-    Ok(clock)
+    clock
 }
 
 /// The mail seam. `file` is the value of `FINDSYOUJOBS_MAIL_AUTHORITY`: the certificate, as DER, of the

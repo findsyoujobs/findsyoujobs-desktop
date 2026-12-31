@@ -36,10 +36,17 @@ Rules that follow:
 
 ## The loop
 
-- Build, then verify, then merge, in small steps. "Keep merging to main. Don't have huge branches and then struggle to merge them to main."
-- A different model verifies what a builder built. Extra verification loops and a security review are welcome where they help.
-- A mistake caught in verification becomes a test or a check, through pstack's `correct` skill.
-- The launched app in `~/Applications` is always the current `main`, and the manager drives it by real clicks.
+The director's words from 2026-12-31: "One feature branch: go and build everything in that feature branch, and then merge it directly to main. Do not open multiple feature branches and then struggle like this." "No walkarounds, any or no substitutes, in any of the final app things." "I need the video and screenshot for every small branch, every change." "I want the documents to be the source of truth, with no loss in translation."
+
+- **1 branch.** Verified work lives on the branch `build`. A builder owns a whole feature, such as 1 spec, and no other builder edits its files. Its worktree holds its unverified commits, and it merges `build` into the worktree before each push.
+- **A different model checks twice, both times before the merge.** Grok first reads the builder's list of edge cases and its failing tests against the spec rows, before the code is written. Grok then checks the finished change with its proof. Only a change that Grok passed enters `build`.
+- **Proof for every change.** Each change that enters `build` has a video, and a screenshot of each changed screen, in the lab repo's evidence folder.
+- **`build` lands on `main` in 1 pull request for each verified chunk**, after CI passes on it and the manager made a real run in the installed app ([the build flow](build-flow.md#pull-requests)).
+- **The installed app.** The app in `~/Applications` is always the current `build`, on the real data, and the manager drives it by real clicks and checks each screen against its canvas board. A QA copy of the app starts from a copy of the real data.
+- **The real thing, in place.** No stand-in ships. A feature that needs the mailbox, LinkedIn or Casey uses it in the app, and the manager's own typing never replaces a step the app must do.
+- **A test that fails or hangs by chance is a defect.** Nobody reruns it. It gets the analysis of [`problem-analysis.md`](problem-analysis.md) the same day, and the cause is fixed.
+- **A lesson goes in a doc.** A process lesson goes in this file or in the build flow, and a product lesson in its spec, in the same session. The agent's memory only points there. A mistake caught in verification becomes a test or a check, through pstack's `correct` skill.
+- **The manager keeps its hands on the app.** Real sends, signed-in runs and the canvas check are the manager's work. Merges, CI and long output go to a delegate, which reports back in a few lines.
 - Towards the end, the whole app is tested end to end on real sites, with the AI features in use.
 - The plan runs backwards from the end state, lives in Linear as milestones, and the manager checks that it still points at the 4 sources.
 
