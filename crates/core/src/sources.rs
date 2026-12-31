@@ -64,6 +64,8 @@ pub struct Sources {
     /// The boards of many companies in the countries of the user's search, then those for every country. A scan reads
     /// each one that is on.
     pub job_boards: Vec<SearchedBoard>,
+    /// Each `source` of a board of many companies that the user turned off, whatever countries it serves.
+    pub turned_off: Vec<String>,
     /// How many kinds of company board a scan reads, such as Greenhouse and Lever.
     pub company_systems: u32,
     /// The job boards that the app can't read yet, for each country of the user's search that has some.
@@ -332,6 +334,7 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
     Ok(Sources {
         sources,
         job_boards,
+        turned_off: off.into_iter().collect(),
         company_systems: of_companies.len() as u32,
         missing: missing.filter(|gap| !gap.boards.is_empty()).collect(),
         last_scan,
