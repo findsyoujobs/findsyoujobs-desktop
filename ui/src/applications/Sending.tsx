@@ -76,7 +76,7 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
   );
 }
 
-/** What the form asked the user, how many answers it lacks, and what the app does after the last one. */
+/** What the form asked the user, how many answers it lacks, and what the app does after the last one. The answers can change until the form goes out. */
 function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows) {
   const { t, settings } = shell;
   const open = questions.filter(({ is_open }) => is_open);
@@ -93,14 +93,14 @@ function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows
 }
 
 function Outcome({ run, ...shows }: Shows & { run: FormRun }) {
-  const { shell, store } = shows;
+  const { shell, store, form } = shows;
   const { t } = shell;
   const { status, code, detail, evidence } = run;
   return (
     <>
       {code !== null && code !== "cancelled" && code !== "needs_answer" && status !== "unconfirmed" && <p className="text-13 leading-1.45">{t(`error.${code}`)}</p>}
       {code !== "needs_answer" && <Quote words={evidence === "" ? detail : evidence} />}
-      {status === "waiting_for_user" && <Asked {...shows} />}
+      {form.questions.length > 0 && !mayBeSent.includes(status) && <Asked {...shows} />}
       {status === "unconfirmed" && <WasItSent t={t} store={store} run={run} />}
     </>
   );

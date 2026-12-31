@@ -2125,7 +2125,8 @@ export interface ApplicationForm {
    */
   is_taken_over: boolean;
   /**
-   * What the newest try asked the candidate, in the form's order.
+   * What the newest try asked the candidate, in the form's order, and then what each earlier one asked
+   * and has an answer to.
    */
   questions: AskedQuestion[];
   /**

@@ -12,7 +12,7 @@ use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::ops::RequestedBy;
 use serde_json::{Value, json};
 
-use super::{FORM, Opened, Outcome, PAPER, ended, queued};
+use super::{FORM, Opened, Outcome, PAPER, ended, queued, ran};
 
 const BETA: &str = "Fake Beta";
 const GAMMA: &str = "Fake Gamma";
@@ -250,6 +250,50 @@ async fn r11_36_no_press_offers_to_send_a_form_that_still_lacks_an_answer() -> O
     let question = app.in_details(&keys[0]).await?;
     assert_eq!(question["sends"], json!(["Kelpie Pay", BETA]));
     assert_eq!(question["ready"], json!([BETA]), "Kelpie Pay refused it");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_36_after_a_stop_the_application_shows_each_answer_and_takes_another() -> Outcome {
+    let app = Opened::queued().await?;
+    let beta = app.another(BETA).await?;
+    let of_beta = app.asked(&beta, vec![(degree()?, None)]).await?;
+    app.keeps(&of_beta[0], "Yes", false).await?;
+    let asks = vec![(first_day()?, None), (non_compete()?, None)];
+    let keys = app.asked(&app.id, asks).await?;
+    app.keeps(&keys[0], "In 3 weeks", false).await?;
+    let shown = || async {
+        let form = app.call("apply.get", &app.id).await?;
+        let questions = form["questions"].as_array().cloned().unwrap_or_default();
+        let shown = questions.iter().map(|one| {
+            let words = [&one["key"], &one["answer"], &one["is_open"], &one["ready"]];
+            json!(words)
+        });
+        Outcome::Ok(shown.collect::<Value>())
+    };
+    app.write(|db, id| ran(db, id, Status::Cancelled, Some("cancelled"), 5))
+        .await?;
+    let first = json!([keys[0], "In 3 weeks", false, []]);
+    assert_eq!(shown().await?, json!([first]), "no run waits for the other");
+    for (answer, sends) in [("Yes", false), ("No", true)] {
+        assert_eq!(app.keeps(&keys[1], answer, sends).await?, json!([]));
+        let second = json!([keys[1], answer, false, []]);
+        assert_eq!(shown().await?, json!([first, second]));
+        assert!(app.on_the_way().await?.is_empty());
+        assert_eq!(app.form().await?, "stopped");
+    }
+    let refused = Refused {
+        answer: "No".to_owned(),
+        error: String::new(),
+    };
+    let asks = vec![(degree()?, None), (non_compete()?, Some(refused))];
+    let more = app.asked(&app.id, asks).await?;
+    let newest = [
+        json!([more[0], "Yes", false, [BETA]]),
+        json!([keys[1], "No", true, []]),
+        first,
+    ];
+    assert_eq!(shown().await?, json!(newest), "the newest run's come first");
     Ok(())
 }
 

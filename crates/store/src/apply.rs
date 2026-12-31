@@ -80,7 +80,11 @@ const ANSWERS: &str = "SELECT page, position, section, label, required, source, 
     FROM form_answers WHERE run_id = ?1 ORDER BY page, position";
 const ASKS: &str = "INSERT INTO run_questions (run_id, key, position, refused, error)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING";
-const QUESTIONS: &str = "SELECT * FROM asks WHERE run_id = ?1 ORDER BY position";
+const QUESTIONS: &str = "SELECT ask.*, max(run.rowid) FROM apply_runs AS this
+    JOIN apply_runs AS run ON run.application_id = this.application_id AND run.rowid <= this.rowid
+    JOIN asks AS ask ON ask.run_id = run.id
+    WHERE this.id = ?1 AND (run.id = this.id OR NOT ask.is_open)
+    GROUP BY ask.key ORDER BY run.rowid DESC, ask.position";
 const SENT_BY: &str = "SELECT id, job_id, company, sends FROM waiting_forms AS form
     WHERE run_id IN (SELECT run_id FROM run_questions WHERE key = ?1)
         AND NOT EXISTS (SELECT 1 FROM asks WHERE run_id = form.run_id AND key <> ?1 AND is_open)";
@@ -544,7 +548,8 @@ pub fn asks(
     Ok(())
 }
 
-/// What a run asked the candidate, in the form's order.
+/// What a run asked the candidate, in the form's order, and then what each earlier run of its
+/// application asked and has an answer to.
 pub fn questions(db: &Connection, run_id: &str) -> Result<Vec<Ask>, StoreError> {
     let mut query = db.prepare(QUESTIONS)?;
     let rows = query.query_map([run_id], |row| {

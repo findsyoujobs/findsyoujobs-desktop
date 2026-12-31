@@ -516,7 +516,8 @@ fn a_question_whose_answer_the_form_refused_holds_that_answer_and_the_words_of_t
     apply::asks(&db, &second, &[ask])?;
     apply::end(&db, &second, &ended(Status::WaitingForUser), 6)?;
     let shown = apply::questions(&db, &second)?;
-    assert_eq!(shown.len(), 1);
+    let words: Vec<_> = shown.iter().map(|one| &one.question.asking.words).collect();
+    assert_eq!(words, ["licence", "team"], "an earlier run asked the team");
     assert_eq!(shown[0].refused, Some(refused));
     assert_eq!(shown[0].question.answer.as_deref(), Some("MH12"));
     assert_eq!(apply::questions(&db, &run)?[0].refused, None);
@@ -526,6 +527,8 @@ fn a_question_whose_answer_the_form_refused_holds_that_answer_and_the_words_of_t
         assert_eq!(apply::questions(&db, &second)?[0].is_open, open == 1);
         assert_eq!(is_answered(&db, &application)?, open == 0);
     }
+    let first = apply::questions(&db, &run)?;
+    assert_eq!(first[0].refused, None, "a run knows no later one");
     Ok(())
 }
 

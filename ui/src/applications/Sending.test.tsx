@@ -217,6 +217,27 @@ test("Stop cancels the run", async () => {
   expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
+test.each<FormRun["status"]>(["cancelled", "interrupted", "failed", "blocked", "not_submitted"])("the answers of a form that did not go out (%s) can change on the application, and no change sends it", async (status) => {
+  const notice = question({ key: "notice", label: "What is your notice period?", options: ["30 Days", "90 Days"], answer: "90 Days" });
+  const card = discovered({ form: "stopped" });
+  const stopped = { ...waiting(notice, question({ answer: "MH12 0001" })), runs: [run({ status, code: null, evidence: "" })] };
+  const { core, user, form } = await launch(stopped, fakeCore({ applications: [card] }));
+  expect(form.queryByText(/^Questions to answer/)).toBeNull();
+  expect(form.getByRole<HTMLTextAreaElement>("textbox").value).toBe("MH12 0001");
+  core.answers.set("apply.get", formOf(id, { ...stopped, questions: [{ ...notice, answer: "30 Days" }] }));
+  await user.selectOptions(form.getByRole("combobox", { name: notice.label }), "30 Days");
+  await waitFor(() => expect(form.getByRole<HTMLSelectElement>("combobox").value).toBe("30 Days"));
+  expect(sent(core, "applicant.answer")).toEqual([{ key: "notice", answer: "30 Days", sends: false }]);
+  expect(await violations()).toEqual([]);
+  await user.click(form.getByRole("button", { name: "Review and send" }));
+  expect(sent(core, "apply.start")).toEqual([]);
+});
+
+test.each<FormRun["status"]>(["submitting", "submitted", "already_applied", "unconfirmed"])("a form that went out or may have (%s) takes no other answer", async (status) => {
+  const { form } = await launch({ ...waiting(question({ answer: "MH12 0001" })), refused: "already_sent", runs: [run({ status })] });
+  expect(form.queryByText("What is your driving licence number?")).toBeNull();
+});
+
 test("the questions keep the order of the form, and after the last answer the screen says what the app does", async () => {
   const relative = question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] });
   const { core, user, form } = await launch(waiting(question(), relative));
@@ -265,9 +286,10 @@ test("the pick of the last answer sends nothing and can change, and 1 press of t
 
 test("a picked answer that other forms wait for too sends them all with 1 press that names each employer", async () => {
   const shift = question({ key: "shift", label: "Which shift?", options: ["Day", "Night"], answer: "Day", sends: ["Kelpie Pay"], ready: ["Tideline", "Kelpie Pay"] });
-  const { core, user, form } = await launch(waiting(shift, question({ sends: ["Other Co"], ready: ["Tideline"] })));
+  const { core, user, form } = await launch(waiting(shift, question({ answer: "MH12 0001", sends: ["Other Co"], ready: ["Tideline", "Other Co"] })));
   expect(form.getAllByText(/^Saving an answer/).map(({ textContent }) => textContent)).toEqual(["Saving an answer also sends your application to Other Co."]);
   expect(await violations()).toEqual([]);
+  expect(form.getAllByRole("button", { name: /^Send to/ })).toHaveLength(1);
   await user.click(form.getByRole("button", { name: "Send to Tideline and Kelpie Pay, Which shift?" }));
   await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "shift", answer: "Day", sends: true }]));
 });

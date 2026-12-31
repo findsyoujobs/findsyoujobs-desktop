@@ -69,7 +69,8 @@ pub struct ApplicationForm {
     pub code: Option<CodeWanted>,
     /// Every try, the newest first.
     pub runs: Vec<FormRun>,
-    /// What the newest try asked the candidate, in the form's order.
+    /// What the newest try asked the candidate, in the form's order, and then what each earlier one asked
+    /// and has an answer to.
     pub questions: Vec<AskedQuestion>,
     /// What the newest try put in the form, in the form's order.
     pub answers: Vec<FormAnswer>,
