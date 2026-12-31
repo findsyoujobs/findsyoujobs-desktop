@@ -121,6 +121,7 @@ pub enum ErrorCode {
     NoMailbox,
     MailRefused,
     MailDenied,
+    MailAppRefused,
     MailUnregistered,
     MailUnreachable,
     MailUnreadable,
@@ -138,7 +139,8 @@ impl fmt::Display for ErrorCode {
     }
 }
 
-/// A failure that crosses to the UI. `detail` is for the log, never for a screen.
+/// A failure that crosses to the UI. `detail` is for the log. A screen shows it only when the reason is
+/// in the build of the app, so that the user can pass it on.
 ///
 /// Only [`CoreError::new`] builds one, so every detail is cut to 200 characters:
 ///

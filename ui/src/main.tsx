@@ -33,11 +33,12 @@ const shell = startShell(() => {
   wanted.open();
   discover.refresh();
 });
+const mailbox = startMailbox(applications.refresh);
 createRoot(root).render(
   <StrictMode>
     <App
       store={shell}
-      onboarding={startOnboarding(models, resume, wanted, chrome, discover)}
+      onboarding={startOnboarding(models, resume, wanted, chrome, mailbox, applicant, discover)}
       chrome={chrome}
       discover={discover}
       applicant={applicant}
@@ -46,7 +47,7 @@ createRoot(root).render(
       resume={resume}
       models={models}
       wanted={wanted}
-      mailbox={startMailbox(applications.refresh)}
+      mailbox={mailbox}
       usage={usage}
     />
   </StrictMode>,
