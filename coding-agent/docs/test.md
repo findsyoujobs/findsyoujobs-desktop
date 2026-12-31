@@ -181,7 +181,7 @@ In v0.1 the CI tier runs on GitHub's hosted runners for every pull request, in t
 
 ### 4.2 How a J run starts and reports
 
-1. **CI.** The J tests run in the app repo's own workflow, on GitHub's hosted runners, on each pull request and each push to `main`, beside the other checks.
+1. **CI.** The J tests run in the app repo's own workflow, on GitHub's hosted runners, on each pull request, each merge group and each push to `build`, beside the other checks.
 2. **The gate.** Branch protection on `main` requires each J check, posted by GitHub Actions only. A J test that is green on `main` and turns red blocks the merge. A J test that is still red on `main` blocks nothing, because its step's code isn't built yet.
 3. **The live gates.** When a diff touches a part with a live gate ([section 5.1][t5.1]), the verifier runs the gate on the maintainer's Mac, in the app's signed-in profile. Its recordings go in the pull request's `## Verification` section, which `proof_check.py` requires.
 4. **The report.** Each run uploads its report as a workflow artifact, readable by the code agent, so a failure says exactly which input and assertion failed.
