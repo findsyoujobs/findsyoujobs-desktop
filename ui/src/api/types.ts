@@ -1513,10 +1513,35 @@ export interface LivePages {
  */
 export interface LivePage {
   /**
+   * How far the form is, or null while the app has not read it yet.
+   */
+  answers: Answers | null;
+  /**
    * The application whose form it holds.
    */
   application_id: string;
+  /**
+   * How many pictures of it the window got in the last second. A page that stands still sends none.
+   */
+  frames_a_second: number;
   id: number;
+  /**
+   * Its address.
+   */
+  url: string;
+}
+/**
+ * How many answers a form has got and still wants.
+ */
+export interface Answers {
+  /**
+   * On every page of the form so far.
+   */
+  filled: number;
+  /**
+   * On the page that the app fills now.
+   */
+  left: number;
 }
 /**
  * The input of `browser.show`.
@@ -3139,6 +3164,14 @@ export function readAnswerState(value: unknown, at: string, fail: Fail): AnswerS
   return readOneOf(value, at, fail, ["planned", "empty", "failed", "filled"]);
 }
 
+export function readAnswers(value: unknown, at: string, fail: Fail): Answers {
+  const fields = readFields(value, at, fail, ["filled", "left"]);
+  return {
+    "filled": readInteger(fields["filled"], child(at, "filled"), fail, 0, 4294967295),
+    "left": readInteger(fields["left"], child(at, "left"), fail, 0, 4294967295),
+  };
+}
+
 export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
   const fields = readFields(value, at, fail, ["arch", "build", "data_dir", "os", "version"]);
   return {
@@ -3910,10 +3943,13 @@ export function readListedCountry(value: unknown, at: string, fail: Fail): Liste
 }
 
 export function readLivePage(value: unknown, at: string, fail: Fail): LivePage {
-  const fields = readFields(value, at, fail, ["application_id", "id"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "url"]);
   return {
+    "answers": (fields["answers"] === null ? null : readAnswers(fields["answers"], child(at, "answers"), fail)),
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "frames_a_second": readInteger(fields["frames_a_second"], child(at, "frames_a_second"), fail, 0, 4294967295),
     "id": readInteger(fields["id"], child(at, "id"), fail, 0, 4294967295),
+    "url": readString(fields["url"], child(at, "url"), fail),
   };
 }
 

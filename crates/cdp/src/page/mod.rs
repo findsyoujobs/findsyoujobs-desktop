@@ -230,6 +230,17 @@ impl Page {
         }
     }
 
+    /// Where the page stands now.
+    pub fn url(&self) -> String {
+        self.0.state.borrow().url.clone()
+    }
+
+    /// Where the page stands, as soon as that is not `url`.
+    pub async fn moved_from(&self, url: &str) -> Result<String, PageError> {
+        self.until(|state| (state.url != url).then(|| state.url.clone()))
+            .await
+    }
+
     /// The value of `expression` in the page's own document, in a world its scripts cannot see.
     pub async fn read(&self, expression: &str) -> Result<Value, PageError> {
         let session = &self.0.session;

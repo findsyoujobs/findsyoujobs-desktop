@@ -35,6 +35,22 @@ pub struct LivePage {
     pub id: u32,
     /// The application whose form it holds.
     pub application_id: String,
+    /// Its address.
+    pub url: String,
+    /// How many pictures of it the window got in the last second. A page that stands still sends none.
+    pub frames_a_second: u32,
+    /// How far the form is, or null while the app has not read it yet.
+    pub answers: Option<Answers>,
+}
+
+/// How many answers a form has got and still wants.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Answers {
+    /// On every page of the form so far.
+    pub filled: u32,
+    /// On the page that the app fills now.
+    pub left: u32,
 }
 
 /// The input of `browser.show`.
@@ -60,6 +76,8 @@ struct Open {
     application_id: String,
     page: Page,
     ended: CancellationToken,
+    frames_a_second: u32,
+    answers: Option<Answers>,
 }
 
 struct View {
@@ -85,13 +103,19 @@ pub struct Watched {
 }
 
 impl Watched {
+    /// How far the form is now.
+    pub fn answered(&self, answers: Answers) {
+        self.live.keep(self.id, |open| {
+            open.answers.replace(answers) != Some(answers)
+        });
+    }
+
     /// The run goes on in another tab.
     pub async fn moved_to(&self, page: &Page) {
-        for open in self.live.open().iter_mut() {
-            if open.id == self.id {
-                open.page = page.clone();
-            }
-        }
+        self.live.keep(self.id, |open| {
+            open.page = page.clone();
+            true
+        });
         let mut view = self.live.view.lock().await;
         if let Some(old) = view.take_if(|view| view.asked.page == self.id)
             && let Err(error) = self.live.start(&mut view, old.end().await).await
@@ -143,6 +167,8 @@ impl Live {
             application_id,
             page: page.clone(),
             ended: CancellationToken::new(),
+            frames_a_second: 0,
+            answers: None,
         });
         self.changed();
         Watched {
@@ -166,13 +192,29 @@ impl Live {
         }
     }
 
+    /// Changes what the app says of a page, and tells the window when `change` says that it did.
+    fn keep(&self, id: u32, change: impl FnOnce(&mut Open) -> bool) {
+        let is_new = self
+            .open()
+            .iter_mut()
+            .find(|open| open.id == id)
+            .is_some_and(change);
+        if is_new {
+            self.changed();
+        }
+    }
+
     fn found(&self, id: u32) -> Option<(Page, CancellationToken)> {
         let open = self.open();
         let found = open.iter().find(|open| open.id == id)?;
         Some((found.page.clone(), found.ended.child_token()))
     }
 
-    async fn start(&self, view: &mut Option<View>, asked: ShowPage) -> Result<(), CoreError> {
+    async fn start(
+        self: &Arc<Self>,
+        view: &mut Option<View>,
+        asked: ShowPage,
+    ) -> Result<(), CoreError> {
         let Some((page, stop)) = self.found(asked.page) else {
             let detail = format!("no run works on page {} any more", asked.page);
             return Err(CoreError::new(ErrorCode::PageClosed, detail));
@@ -183,39 +225,78 @@ impl Live {
             .map_err(|_| BrowserError::Deadline)?
             .map_err(BrowserError::from)?;
         *view = Some(View {
-            cast: tokio::spawn(show(cast, asked.page, stop.clone(), self.frames.clone())),
+            cast: tokio::spawn(Arc::clone(self).show(cast, page, asked.page, stop.clone())),
             stop,
             asked,
         });
         Ok(())
     }
-}
 
-async fn show(
-    mut cast: Cast,
-    page: u32,
-    stop: CancellationToken,
-    frames: watch::Sender<Option<Frame>>,
-) {
-    let ended = select! {
-        biased;
-        () = stop.cancelled() => cast.stop().await.err(),
-        error = send(&mut cast, page, &frames) => Some(error),
-    };
-    if let Some(error) = ended {
-        eprintln!("the pictures of a page ended: {error}");
+    async fn show(self: Arc<Self>, mut cast: Cast, page: Page, id: u32, stop: CancellationToken) {
+        let ended = select! {
+            biased;
+            () = stop.cancelled() => cast.stop().await.err(),
+            error = self.send(&mut cast, id) => Some(error),
+            error = self.follow(&page) => Some(error),
+        };
+        if let Some(error) = ended {
+            eprintln!("the pictures of a page ended: {error}");
+        }
+        self.frames.send_replace(None);
+        self.paced(id, 0);
     }
-    frames.send_replace(None);
-}
 
-async fn send(cast: &mut Cast, page: u32, frames: &watch::Sender<Option<Frame>>) -> PageError {
-    loop {
-        match cast.next().await {
-            Ok(jpeg) => {
-                let jpeg = jpeg.into();
-                frames.send_replace(Some(Frame { page, jpeg }));
+    /// Sends each picture on and counts those of each second. The count stops with the pictures, so a
+    /// page that stands still costs nothing.
+    async fn send(&self, cast: &mut Cast, page: u32) -> PageError {
+        loop {
+            if let Err(error) = self.next(cast, page).await {
+                return error;
             }
-            Err(error) => return error,
+            let mut count = 1;
+            loop {
+                let pictures = async {
+                    loop {
+                        match self.next(cast, page).await {
+                            Ok(()) => count += 1,
+                            Err(error) => return error,
+                        }
+                    }
+                };
+                let second = self.clock.within(Deadline::PICTURES_COUNTED, pictures);
+                if let Ok(error) = second.await {
+                    return error;
+                }
+                self.paced(page, count);
+                if count == 0 {
+                    break;
+                }
+                count = 0;
+            }
+        }
+    }
+
+    async fn next(&self, cast: &mut Cast, page: u32) -> Result<(), PageError> {
+        let jpeg = cast.next().await?.into();
+        self.frames.send_replace(Some(Frame { page, jpeg }));
+        Ok(())
+    }
+
+    fn paced(&self, page: u32, count: u32) {
+        self.keep(page, |open| {
+            std::mem::replace(&mut open.frames_a_second, count) != count
+        });
+    }
+
+    /// Tells the window each time the page goes to another address.
+    async fn follow(&self, page: &Page) -> PageError {
+        let mut url = page.url();
+        loop {
+            match page.moved_from(&url).await {
+                Ok(next) => url = next,
+                Err(error) => return error,
+            }
+            self.changed();
         }
     }
 }
@@ -226,6 +307,9 @@ pub async fn pages(ctx: Ctx, _input: NoInput) -> Result<LivePages, CoreError> {
     let pages = open.iter().map(|open| LivePage {
         id: open.id,
         application_id: open.application_id.clone(),
+        url: open.page.url(),
+        frames_a_second: open.frames_a_second,
+        answers: open.answers,
     });
     Ok(LivePages {
         pages: pages.collect(),

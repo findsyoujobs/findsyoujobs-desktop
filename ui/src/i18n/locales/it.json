@@ -1101,7 +1101,25 @@
   "live": {
     "open": "Apri la vista dal vivo",
     "page": "La pagina su cui lavora l'app",
-    "failed": "La pagina non è apparsa"
+    "failed": "La pagina non è apparsa",
+    "watching": "Stai guardando",
+    "opening": "Apertura della pagina",
+    "stop": "Ferma questa candidatura",
+    "stop_tip": "Chiude il modulo senza inviarlo",
+    "frame": "Dal vivo, {{number}} immagine al secondo",
+    "frames": "Dal vivo, {{number}} immagini al secondo",
+    "typing": "Il pilota automatico sta scrivendo.",
+    "answer": "{{number}} risposta inserita, ne mancano {{left}} in questa pagina.",
+    "answers": "{{number}} risposte inserite, ne mancano {{left}} in questa pagina.",
+    "form": "Apertura del modulo.",
+    "queued": "In coda per il pilota automatico.",
+    "turn": "Il pilota automatico compila 1 modulo alla volta.",
+    "title": "Candidatura dal vivo",
+    "idle": "Ora non si compila nulla.",
+    "none": "Nessun modulo è aperto.",
+    "queue": "Apri la coda",
+    "nothing": "Niente da mostrare.",
+    "application": "Apri la candidatura"
   },
   "mailbox": {
     "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",

@@ -8,7 +8,9 @@ The live view shows the employer's form while the app fills it. The picture is t
 - `live-loading` shows 5 grey bars until the first picture of the page.
 - `live-watching` shows the form, and each value as the app types it.
 - `live-left` stops the pictures when the user opens another screen, and the app goes on with the form.
-- `live-ended` says how the run ended, with a button back to the application.
+- `live-around` shows the page's address, the pictures of the last second, a pill with the state, and a strip that counts the answers.
+- `live-stop` closes the form and leaves it unsent.
+- `live-ended` shows that no form is open. The strip says how the run ended, with a button back to the application.
 
 ## How to get to it (user POV)
 
@@ -29,14 +31,17 @@ Preconditions:
 
 - **Hold the model.** Write `hold` to the stand. The form then stands still at its first question to the model, so there is time to look.
 - **Start the form.** Open the application, click "Review and send", then "Send to" with the company's name. Run `qa.py wait --run <run> --line 'button "Open live view"'`.
-- **Open the view.** Click "Open live view" and run `qa.py shot --run <run> live-1-loading`. The heading names the job and the company, and no button of the sidebar has `[current=page]`. The picture shows 5 grey bars in a frame with a blue edge until the posting is there.
-- **See the form.** Wait until the stand prints `A FORM ASKS`, then run `qa.py shot --run <run> live-2-watching`. The picture shows the employer's own page, with the resume attached.
+- **Open the view.** Click "Open live view" and run `qa.py shot --run <run> live-1-loading`. The heading names the job and the company, and no button of the sidebar has `[current=page]`. The picture shows 5 grey bars in a frame with a blue edge until the posting is there. The pill reads "Opening the page", and the strip "Opening the form.".
+- **See the form.** Wait until the stand prints `A FORM ASKS`, then run `qa.py shot --run <run> live-2-watching`. The picture shows the employer's own page, with the resume attached. The pill reads "Watching". The bar holds the page's address, and "Live, 0 frames a second" while the form stands still. The strip counts the answers, such as "1 answer in, 14 to go on this page.".
 - **Leave while it works.** Click "Applications". The application is still open. Click "Open live view" and take a shot. The view shows the same page again, although nothing on it changed.
-- **See it move.** Write `free` to the stand and take 3 more shots, 1 second apart. Each shows more answers.
-- **See the end.** Run `qa.py wait --run <run> --line 'button "Open it"'` and take a shot. The frame shows Casey and how the run ended. In the proof build it says "Not sent. The app could not fill the form.", and the application gives the reason `click_blocked: the proof build covers it`. Click "Open it", and the application is open.
+- **See it move.** Write `free` to the stand and take 3 more shots, 1 second apart. Each shows more answers, in the picture and in the strip, and more than 0 frames a second.
+- **See the end.** Run `qa.py wait --run <run> --line 'button "Open the application"'` and take a shot. The title is "Live application", and the frame shows Casey over "No form is open.". The strip says how the run ended. In the proof build it says "Not sent. The app could not fill the form.", and the application gives the reason `click_blocked: the proof build covers it`. Click "Open the application", and it is open.
+- **Stop a form.** Write `hold` to the stand, start the form of another application, open the view and wait for `A FORM ASKS`. Click "Stop this application". The strip says "Not sent. You stopped it.".
+- **Stop before the form.** Hold the model with 1 form open, then start the form of another application and open its view. It waits, because the app fills 1 form at a time. Click "Stop this application", then write `free` to the stand. When the first form ends, the strip says "Nothing to show.". Click "Open the queue", and the board of applications shows, because the Queue has no screen yet.
 
 ## Gotchas
 
+- While a film of the window runs, `qa.py shot` saves a blank picture. Take the pictures from the film.
 - A snapshot does not hold the picture. Look at the `.png` file to see the form.
 - The page is 756 x 469 pixels in Chrome, so its text is soft in a big window.
 - The app fills a form in 5 to 20 seconds, and a form with no question for the model never stands still. Film the window for such a run, and take the pictures from the film.

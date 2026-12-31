@@ -19,7 +19,7 @@ pub use findsyoujobs_cdp::page::{
 pub use chrome::installed_at;
 pub use error::BrowserError;
 pub use installed::{BrowserStatus, InstalledChrome, status};
-pub use live::{Frame, Live, Watched};
+pub use live::{Answers, Frame, Live, Watched};
 pub use tab::Tab;
 
 use crate::clock::{Clock, Deadline};

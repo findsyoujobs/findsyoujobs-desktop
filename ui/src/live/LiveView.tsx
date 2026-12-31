@@ -1,8 +1,11 @@
 import { useCallback, useSyncExternalStore } from "react";
+import type { ApplyStatus } from "../api/types";
 import type { ApplicationsStore } from "../applications/tracker";
 import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
+import { count } from "../discover/words";
 import { Failure } from "../Failure";
+import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import type { LiveStore } from "./store";
 
@@ -23,30 +26,115 @@ function Picture({ store, page }: { store: LiveStore; page: number }) {
   return <canvas ref={watch} className="size-full bg-white object-contain object-top" />;
 }
 
+const tones = {
+  acc: { box: "bg-accSoft", ink: "text-accText" },
+  good: { box: "bg-goodSoft", ink: "text-goodInk" },
+  warn: { box: "bg-warnSoft", ink: "text-warnInk" },
+  plain: { box: "bg-fill", ink: "text-ink2" },
+} as const;
+
+type Look = { tone: keyof typeof tones; icon: IconName };
+type Told = Look & { title: string; line?: string | undefined; act?: { name: string; go: () => void } | undefined };
+
+/** How the end of a run looks in the strip. Every other end sent nothing. */
+const ends: { [status in ApplyStatus]?: Look } = {
+  submitted: { tone: "good", icon: "check" },
+  already_applied: { tone: "good", icon: "check" },
+  unconfirmed: { tone: "warn", icon: "alert" },
+  waiting_for_user: { tone: "warn", icon: "alert" },
+  blocked: { tone: "warn", icon: "shield" },
+};
+
+function Address({ shell: { t, settings }, url, frames }: { shell: Ready; url: string; frames: number }) {
+  return (
+    <div className="flex h-[34px] shrink-0 items-center gap-2 rounded-[9px] bg-fill px-2.5">
+      {url.startsWith("https:") && (
+        <span className="shrink-0 text-ink3">
+          <Icon name="lock" size={13} />
+        </span>
+      )}
+      <bdi dir="ltr" className="min-w-0 flex-1 truncate text-12.5 text-ink2">{url}</bdi>
+      <span className="shrink-0 text-11.5 font-semibold text-mute">{t(frames === 1 ? "live.frame" : "live.frames", { number: count(settings.language, frames) })}</span>
+    </div>
+  );
+}
+
+function Strip({ tone, icon, title, line, act }: Told) {
+  const { box, ink } = tones[tone];
+  return (
+    <div className={`flex min-h-[52px] shrink-0 items-center gap-3 rounded-[11px] px-3 py-[9px] ${box}`}>
+      <span className={`shrink-0 ${ink}`}>
+        <Icon name={icon} size={17} />
+      </span>
+      <p role="status" className="min-w-0 flex-1 text-12.5 leading-1.45 text-ink2">
+        <b className={ink}>{title}</b> {line}
+      </p>
+      {act && <button type="button" onClick={act.go} className="h-8 shrink-0 rounded-[9px] bg-panel px-[13px] text-12.5 font-bold whitespace-nowrap shadow-flat">{act.name}</button>}
+    </div>
+  );
+}
+
+type Props = { shell: Ready; store: LiveStore; applications: ApplicationsStore; leave: () => void; queue: () => void };
+
 /** The form that the app fills now for the application the user opened, as it stands in the app's own Chrome. */
-export function LiveView({ shell: { t }, store, applications, leave }: { shell: Ready; store: LiveStore; applications: ApplicationsStore; leave: () => void }) {
+export function LiveView({ shell, store, applications, leave, queue }: Props) {
+  const { t, settings } = shell;
   const { pages, drawn, failed } = useSyncExternalStore(store.subscribe, store.read);
   const { opened, list } = useSyncExternalStore(applications.subscribe, applications.read);
-  const { form } = useSyncExternalStore(applications.sending.subscribe, applications.sending.read);
-  const run = form.phase === "shown" && form.form.going === null ? form.form.runs[0] : undefined;
+  const { form, step, failed: unstopped } = useSyncExternalStore(applications.sending.subscribe, applications.sending.read);
   const card = list.phase === "listed" ? list.cards.find(({ id }) => id === opened?.id) : undefined;
   const page = pages.find(({ application_id }) => application_id === opened?.id);
+  const url = page?.url ?? (opened?.detail.phase === "found" ? opened.detail.application.url : null);
+  const going = form.phase === "shown" ? form.form.going : undefined;
+  const isQueued = going?.state === "queued";
+  const isClosed = page === undefined && !isQueued && (step === "filling" || step === "sending");
+  const isOver = going === null || isClosed;
+  const isIdle = isOver && pages.length === 0;
+  const isResting = isOver || isQueued;
   const isShown = page !== undefined && drawn === page.id;
+  const isWatching = isShown && page.answers !== null;
+
+  function told(): Told {
+    const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
+    if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: leave } };
+    if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
+    if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
+    if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };
+    if (!isWatching || page.answers === null) return { tone: "plain", icon: "clock", title: t("live.form") };
+    const { answers } = page;
+    return { tone: "acc", icon: "eye", title: t("live.typing"), line: t(answers.filled === 1 ? "live.answer" : "live.answers", { number: count(settings.language, answers.filled), left: count(settings.language, answers.left) }) };
+  }
+
   return (
     <main className="flex min-h-0 min-w-0 flex-col">
       <header className="flex min-h-16 shrink-0 items-center gap-2.5 border-b border-line px-4 py-3">
         {card && <Avatar company={card.company} size="live" />}
-        <h1 className="min-w-0 flex-1 truncate text-18 font-extrabold tracking-panel">{card && `${card.title}, ${card.company}`}</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-18 font-extrabold tracking-panel">{isIdle ? t("live.title") : card && `${card.title}, ${card.company}`}</h1>
+          {isIdle && <p className="mt-px truncate text-12 text-ink3">{t("live.idle")}</p>}
+        </div>
+        {!isOver && (
+          <span role="status" className={`inline-flex h-[30px] shrink-0 items-center gap-[7px] rounded-full px-3 text-12.5 font-bold ${isQueued ? "bg-fill text-ink2" : "bg-accSoft text-accText"}`}>
+            <span className={`size-2 rounded-full ${isQueued ? "bg-mute" : "bg-acc"}`} />
+            {isQueued ? t("applications.stage.queued") : t(isWatching ? "live.watching" : "live.opening")}
+          </span>
+        )}
+        {going && !isOver && step !== "sending" && (
+          <button type="button" title={t("live.stop_tip")} onClick={() => applications.sending.stop(going.operation_id)} className="h-[34px] shrink-0 rounded-[9px] bg-fill px-[13px] text-13 font-semibold">
+            {t("live.stop")}
+          </button>
+        )}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col p-3.5">
-        <section aria-label={t("live.page")} aria-busy={!isShown && !run && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${run ? "shadow-flat" : "shadow-glow"}`}>
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
+        {!isResting && url !== null && <Address shell={shell} url={url} frames={page?.frames_a_second ?? 0} />}
+        <section aria-label={t("live.page")} aria-busy={!isShown && !isResting && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isResting ? "shadow-flat" : "shadow-glow"}`}>
           {page && <Picture key={page.id} store={store} page={page.id} />}
-          {!isShown && !run && <Skeleton />}
-          {run && (
+          {!isShown && !isResting && <Skeleton />}
+          {isResting && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
-              <Casey width={96} />
-              <p role="status" className="text-15 font-bold">{t(`sending.status.${run.status}`)}</p>
-              <button type="button" onClick={leave} className="h-9 rounded-[9px] bg-acc px-[15px] text-13 font-bold text-white">{t("discover.applied.open")}</button>
+              <Casey width={96} isCalm />
+              {isIdle && <p className="text-15 font-bold">{t("live.none")}</p>}
+              <button type="button" onClick={queue} className="h-9 rounded-[9px] bg-acc px-[15px] text-13 font-bold text-white">{t("live.queue")}</button>
             </div>
           )}
           {failed && (
@@ -55,6 +143,8 @@ export function LiveView({ shell: { t }, store, applications, leave }: { shell: 
             </div>
           )}
         </section>
+        {unstopped && <Failure t={t} title={t(`sending.failed.${unstopped.act}`)} error={unstopped.error} again={t("failed.retry")} retry={unstopped.retry} />}
+        <Strip {...told()} />
       </div>
     </main>
   );

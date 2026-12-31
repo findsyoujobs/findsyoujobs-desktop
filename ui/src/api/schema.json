@@ -72,6 +72,29 @@
       ],
       "title": "AnswerState"
     },
+    "Answers": {
+      "description": "How many answers a form has got and still wants.",
+      "properties": {
+        "filled": {
+          "description": "On every page of the form so far.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "left": {
+          "description": "On the page that the app fills now.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "filled",
+        "left"
+      ],
+      "title": "Answers",
+      "type": "object"
+    },
     "AppInfo": {
       "description": "The output of `app.info`.",
       "properties": {
@@ -3240,19 +3263,43 @@
     "LivePage": {
       "description": "1 page that a run works on.",
       "properties": {
+        "answers": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Answers"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How far the form is, or null while the app has not read it yet."
+        },
         "application_id": {
           "description": "The application whose form it holds.",
           "type": "string"
+        },
+        "frames_a_second": {
+          "description": "How many pictures of it the window got in the last second. A page that stands still sends none.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         },
         "id": {
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "url": {
+          "description": "Its address.",
+          "type": "string"
         }
       },
       "required": [
         "id",
-        "application_id"
+        "application_id",
+        "url",
+        "frames_a_second",
+        "answers"
       ],
       "title": "LivePage",
       "type": "object"
