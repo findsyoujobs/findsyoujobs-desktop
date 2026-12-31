@@ -26,7 +26,14 @@ const SAME_LAYOUT_AFTER_A_PICTURE: &str = "--hide-scrollbars";
 const LEAVES_THE_COMPUTER_ALONE: [&str; 2] = ["--use-mock-keychain", "--disable-updater-scheduler"];
 
 /// Where Google's installer puts Chrome on this operating system, in the order the app looks.
+pub fn trace_ms() -> u128 {
+    static BEGAN: OnceLock<std::time::Instant> = OnceLock::new();
+    BEGAN.get_or_init(std::time::Instant::now).elapsed().as_millis()
+}
+
 pub fn installed_at() -> Vec<PathBuf> {
+    trace_ms();
+    if let Ok(other) = std::env::var("TRACE_CHROME") { return vec![other.into()]; }
     let (folders, chrome): (Vec<PathBuf>, &str) = if cfg!(target_os = "macos") {
         (
             vec!["/Applications".into(), home().join("Applications")],
@@ -247,6 +254,7 @@ impl Profile {
                 return Ok(headless);
             }
             headless.close().await;
+            eprintln!("TRACE {} closed the first", trace_ms());
             let display = self.display.get().ok_or(BrowserError::IdentityNotApplied {
                 reason: "the computer named no main display".to_owned(),
             })?;
@@ -276,7 +284,9 @@ impl Profile {
         let log = self.empty_log().map_err(|error| failed(&error))?;
         let flags = self.flags().into_iter().chain(flags);
         let launch = async {
+            eprintln!("TRACE {} start {identity:?}", trace_ms());
             let Chrome { client, child } = launch(chrome, flags, log).await?;
+            eprintln!("TRACE {} answered {identity:?}", trace_ms());
             let refuse = SetDownloadBehavior::refuse(None);
             let refused = client.call(None, &refuse).await;
             refused.map_err(LaunchError::NoAnswer)?;

@@ -17,7 +17,7 @@ pub use findsyoujobs_cdp::page::{
     PageError, Paper, PathStep, PdfOptions, Pressed, TypingPlan,
 };
 
-pub use chrome::installed_at;
+pub use chrome::{installed_at, trace_ms};
 pub use error::BrowserError;
 pub use identity::{Identity, Screen};
 pub use installed::{BrowserStatus, InstalledChrome, status};

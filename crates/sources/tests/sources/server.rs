@@ -192,6 +192,8 @@ async fn answer(
 ) -> io::Result<()> {
     let request = read(&mut stream).await?;
     log.send_modify(|seen| seen.push(request.clone()));
+    eprintln!("ASKED {} {} {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis(), request.host, request.path);
+    if let Some(wait) = std::env::var("TRACE_WAIT").ok().and_then(|wait| wait.parse().ok()) { tokio::time::sleep(std::time::Duration::from_millis(wait)).await; }
     match respond(&request) {
         Answer::Whole(bytes) => stream.write_all(&bytes).await?,
         Answer::After(released, bytes) => {

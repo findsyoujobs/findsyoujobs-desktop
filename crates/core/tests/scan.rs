@@ -293,6 +293,7 @@ impl App {
     async fn scan(&self) -> Result<Vec<Value>, Box<dyn Error>> {
         let mut events = self.ctx.events.subscribe();
         let mut hears = self.server.seen.subscribe();
+        eprintln!("SCAN {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis());
         let asked = self.call("scan.run", json!({})).await?;
         let (clock, mut end) = (
             Clock::start(0),
@@ -306,7 +307,18 @@ impl App {
                     asked = hears.changed() => Ok(asked.map(|()| None)?),
                 }
             };
-            if let Some(heard) = clock.within(HANGS, step).await?? {
+            let heard = clock.within(HANGS, step).await;
+            if heard.is_err() {
+                let look = include_str!("../../cdp/tests/waits/look.sh");
+                let seen = std::process::Command::new("sh").args(["-c", look]).output()?;
+                eprintln!("LOOK {}", String::from_utf8_lossy(&seen.stdout));
+                for log in ["chrome.log", "printer.log", "sites.log"] {
+                    if let Ok(text) = std::fs::read_to_string(self.folder.path().join(log)) { eprintln!("LOG {log}\n{text}"); }
+                }
+                let names: Vec<_> = std::fs::read_dir(self.folder.path())?.flatten().map(|f| f.file_name()).collect();
+                eprintln!("FILES {names:?}");
+            }
+            if let Some(heard) = heard?? {
                 return Ok(heard);
             }
         }

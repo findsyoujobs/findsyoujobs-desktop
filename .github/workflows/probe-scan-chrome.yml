@@ -1,0 +1,49 @@
+name: Probe scan chrome
+on:
+  push:
+    branches: [probe-scan-chrome]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3]
+    name: macos-15, machine ${{ matrix.machine }}
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: false
+          shared-key: rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}
+          save-if: false
+      - uses: ./.github/actions/newest-chrome
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.155
+      - run: |
+          policy="/Library/Managed Preferences/com.google.Chrome.plist"
+          sudo mkdir -p "/Library/Managed Preferences"
+          sudo plutil -create xml1 "$policy"
+          sudo plutil -insert HardwareAccelerationModeEnabled -bool false "$policy"
+          sudo chmod 644 "$policy"
+      - run: cargo nextest run -p findsyoujobs-core --test scan --no-run
+      - run: |
+          mkdir out
+          T="test(a_board_that_refuses_) + test(a_board_that_waits_for_its_second_turn)"
+          one() { cargo nextest run -p findsyoujobs-core --test scan -E "$T" --success-output immediate --failure-output immediate > "out/$1.txt" 2>&1 || true; }
+          one first
+          end=$((SECONDS + 420)); n=0
+          while [ $SECONDS -lt $end ]; do n=$((n+1)); sudo purge; one "purged-$n"; done
+          end=$((SECONDS + 420)); n=0
+          while [ $SECONDS -lt $end ]; do n=$((n+1)); one "warm-$n"; done
+          python3 probe.py out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: probe-${{ matrix.machine }}
+          path: out
