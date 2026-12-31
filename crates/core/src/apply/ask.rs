@@ -22,6 +22,19 @@ const MOST_ANSWERS: u8 = 2;
 /// A list longer than this is one to search in, and the model never reads it whole.
 const LONGEST_LIST: usize = 60;
 
+const LICENCE: [&str; 10] = [
+    "license",
+    "licenses",
+    "licence",
+    "licences",
+    "licensed",
+    "certificate",
+    "certificates",
+    "certification",
+    "certifications",
+    "certified",
+];
+
 /// What a model may read, and what its answers are checked against.
 pub(super) struct Material {
     /// The candidate's facts, as lines.
@@ -241,10 +254,15 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
 }
 
 /// Whether the resume says what an answer rests on. A question that names a number, such as
-/// "8+ years", needs a passage with a number as high.
+/// "8+ years", needs a passage with a number as high, and one that names a licence needs a passage
+/// that names one too.
 fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
     if !own.has(evidence) {
         return Err("`evidence` is not a passage of the resume or the facts".to_owned());
+    }
+    let is_licence = |text: &str| Said::new(text).has_any(&LICENCE);
+    if is_licence(question) && !is_licence(evidence) {
+        return Err("`evidence` names no licence and no certificate".to_owned());
     }
     let counts = |text: &str| -> Vec<u32> {
         let counts = Said::new(text);
@@ -315,5 +333,18 @@ mod tests {
         let more = "Do you have 8+ years of experience in payments?";
         assert!(proven("6 years in payments", more, &own).is_err());
         assert!(proven("", "Do you know Kafka?", &own).is_err());
+    }
+
+    #[test]
+    fn a_licence_needs_a_passage_that_names_one() {
+        let own = Text::new(&["6 years in payments. FAA ATP certificate, 2019."]);
+        for question in [
+            "Check Yes if you have an ATP license",
+            "Do you have a current Minnesota teaching license?",
+            "Are you AWS certified?",
+        ] {
+            assert!(proven("6 years in payments", question, &own).is_err());
+            assert_eq!(proven("FAA ATP certificate", question, &own), Ok(()));
+        }
     }
 }

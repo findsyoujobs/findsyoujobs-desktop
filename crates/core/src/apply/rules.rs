@@ -103,7 +103,7 @@ enum Answer {
     Day([u32; 3]),
 }
 
-const SECRETS: [&str; 34] = [
+const SECRETS: [&str; 38] = [
     "social security",
     "ssn",
     "passport",
@@ -118,8 +118,6 @@ const SECRETS: [&str; 34] = [
     "tax id",
     "licence number",
     "license number",
-    "driving licence",
-    "driver s license",
     "marital status",
     "nationality",
     "citizenship",
@@ -127,6 +125,11 @@ const SECRETS: [&str; 34] = [
     "father s name",
     "mother s name",
     "convicted",
+    "conviction",
+    "convictions",
+    "arrested",
+    "been investigated",
+    "excluded from",
     "criminal",
     "felony",
     "misdemeanor",
@@ -135,9 +138,33 @@ const SECRETS: [&str; 34] = [
     "non solicitation",
     "restrictive covenant",
     "debarred",
-    "security clearance",
+    "clearance",
+    "medical certificate",
     "reason for leaving",
     "terminated",
+];
+/// What an employer has checked of a candidate.
+const CHECKS: [&str; 11] = [
+    "background check",
+    "background checks",
+    "background screening",
+    "background verification",
+    "background investigation",
+    "drug test",
+    "drug tests",
+    "drug screen",
+    "drug screening",
+    "police check",
+    "credit check",
+];
+/// Words that ask the candidate to accept a check, and not whether they would pass it.
+const ACCEPT: [&str; 6] = [
+    "agree",
+    "consent",
+    "acknowledge",
+    "understand",
+    "authorize",
+    "authorise",
 ];
 /// Words that ask whether the candidate needs a visa from the employer.
 const SPONSOR: [&str; 10] = [
@@ -153,13 +180,14 @@ const SPONSOR: [&str; 10] = [
     "require a work visa",
 ];
 /// Words that ask whether the candidate may work in a country now.
-const RIGHT: [&str; 19] = [
+const RIGHT: [&str; 20] = [
     "authorized to work",
     "authorised to work",
     "legally authorized",
     "legally authorised",
     "right to work",
     "eligible to work",
+    "entitled to work",
     "permitted to work",
     "legally able to work",
     "legally work",
@@ -185,7 +213,7 @@ const STATUS: [&str; 8] = [
     "citizen",
     "citizens",
 ];
-const SELF_ID: [&str; 17] = [
+const SELF_ID: [&str; 19] = [
     "gender",
     "sex",
     "race",
@@ -203,6 +231,8 @@ const SELF_ID: [&str; 17] = [
     "pronouns",
     "protected veteran",
     "age range",
+    "vaccinated",
+    "vaccination",
 ];
 const PAY: [&str; 8] = [
     "salary",
@@ -445,7 +475,7 @@ impl Me {
             })
         };
 
-        if label.has_any(&SECRETS) {
+        if label.has_any(&SECRETS) || asks_record(label) {
             return Some(missing(field));
         }
         if label.has_any(&PAY) {
@@ -1098,6 +1128,14 @@ fn asks_permit(label: &Said) -> bool {
         || label.has_any(&STATUS) && !label.has_any(SKILL)
 }
 
+/// Whether a question asks for a licence to drive, or whether the candidate would pass a check.
+fn asks_record(label: &Said) -> bool {
+    let drives = label.has_any(&["driver", "drivers", "driving"]);
+    let accepts = label.has_any(&ACCEPT) || label.has("willing") && !label.has("pass");
+    drives && label.has_any(&["license", "licence"])
+        || label.has_any(&CHECKS) && !accepts && !label.has("experience")
+}
+
 fn missing(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskCandidate,
@@ -1364,9 +1402,10 @@ mod tests {
         }
     }
 
-    const PERMITS: [&str; 16] = [
+    const PERMITS: [&str; 17] = [
         "Are you legally authorized to work in Germany?",
         "Are you able to legally work in Germany?",
+        "Are you legally entitled to work in Germany?",
         "Are you able to work in Germany?",
         "Do you have the legal right to work here?",
         "Do you have authorization to work in this country?",
@@ -1516,6 +1555,74 @@ mod tests {
                 says_it,
                 "{label}"
             );
+        }
+    }
+
+    const RECORD: [&str; 15] = [
+        "This position requires you to obtain a Restricted Area Identification Card (RAIC), which involves a full background check, would you pass this background check?",
+        "Can you pass a mandatory background check?",
+        "Are you willing and able to pass a drug test?",
+        "Do you have a valid drivers License?",
+        "Do you possess a valid driver's license?",
+        "Do you have TS/SCI clearance?",
+        "Do you have an active Secret or Top Secret clearance?",
+        "Do you have an active Top Secret clearance as well as a full scope polygraph?",
+        "Do you currently hold an active US security clearance?",
+        "Have you ever been convicted of a felony?",
+        "Have you ever been convicted of a DUI?",
+        "Are you excluded from working at a company that participates in the Medicare, Medicaid, or other federal health care programs?",
+        "Have you ever been investigated, disciplined, or cited for a breach of ethics for unprofessional conduct?",
+        "Do you currently hold a valid FAA First-Class Medical Certificate and meet its requirements?",
+        "What is your current status of your COVID vaccination?",
+    ];
+
+    #[test]
+    fn a_question_on_the_candidates_record_goes_to_the_candidate() {
+        let me = me(None, "US");
+        for label in RECORD {
+            for (control, options) in [(Control::Radio, &YES_NO[..]), (Control::LongText, &[])] {
+                let asked = says(&me, &field(label, control, true), options);
+                assert_eq!(asked, "asks the candidate", "{label} {control:?}");
+                let left = says(&me, &field(label, control, false), options);
+                assert_eq!(left, "leaves it", "{label} {control:?}");
+            }
+        }
+        let told = me.question(RECORD[0]).0;
+        let told = Me {
+            learned: HashMap::from([(told, "No".to_owned())]),
+            ..me
+        };
+        let field = field(RECORD[0], Control::Radio, true);
+        assert_eq!(says(&told, &field, &YES_NO), "picks No");
+    }
+
+    #[test]
+    fn consent_to_a_check_and_work_with_checks_are_no_question_on_a_record() {
+        let me = me(None, "US");
+        for (label, answer) in [
+            (
+                "Are you willing to submit a background check during the hiring process?",
+                "picks Yes",
+            ),
+            (
+                "Are you willing to submit a drug screen and background check?",
+                "picks Yes",
+            ),
+            (
+                "This is a full-time role through an Employer of Record, with background verification and no concurrent employment. Do you agree?",
+                "picks Yes",
+            ),
+            (
+                "I understand that any offer of employment I receive will be conditional on passing a background check, references, other pre-employment screening, and a drug test (at sites where required).",
+                "picks Yes",
+            ),
+            (
+                "Do you have experience with background checks?",
+                "asks a model",
+            ),
+        ] {
+            let field = field(label, Control::Radio, true);
+            assert_eq!(says(&me, &field, &YES_NO), answer, "{label}");
         }
     }
 }
