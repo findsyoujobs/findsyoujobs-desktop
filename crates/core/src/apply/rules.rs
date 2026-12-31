@@ -371,8 +371,9 @@ const SIGNATURE: [&str; 7] = [
     "name signature field",
 ];
 /// Words that ask a candidate to sign by their own name.
-const TYPE_NAME: [&str; 3] = [
+const TYPE_NAME: [&str; 4] = [
     "enter your full name",
+    "enter your full legal",
     "typing your full name",
     "typing your full legal",
 ];
@@ -1909,6 +1910,32 @@ mod tests {
         }
     }
 
+    /// Workday gives a date 3 fields.
+    #[test]
+    fn each_part_of_a_date_beside_a_signature_gets_its_number() {
+        for (label, number) in [("Month", "12"), ("Day", "25"), ("Year", "2026")] {
+            let part = Field {
+                within: "Date".to_owned(),
+                ..to_sign(label, true)
+            };
+            assert_eq!(says(&ada(), &part, &[]), format!("writes {number}"));
+        }
+    }
+
+    #[test]
+    fn a_date_in_a_job_of_the_resume_is_not_the_day_of_the_submit() {
+        let mut ada = ada();
+        ada.about.jobs = vec!["Analyst, Engine Works, Mar 2021 - Present".to_owned()];
+        let key = FieldKey {
+            section: "Work Experience 1".to_owned(),
+            within: String::new(),
+            label: "Date".to_owned(),
+            nth: 0,
+        };
+        let decision = ada.decide(&key, &to_sign("Date", true), &[]);
+        assert!(matches!(decision, Decision::AskModel), "{decision:?}");
+    }
+
     #[test]
     fn no_answer_of_an_older_day_signs_a_form() {
         for (label, old, signed) in [
@@ -1922,6 +1949,18 @@ mod tests {
             let told = told(ada(), label, old);
             assert_eq!(says(&told, &to_sign(label, true), &[]), signed, "{label}");
         }
+    }
+
+    /// TELUS Digital's field, whose help text asks for the name and whose label states nothing.
+    #[test]
+    fn a_field_for_the_full_name_is_no_line_to_sign() {
+        let field = Field {
+            about: "Full Name Please enter your full legal name".to_owned(),
+            ..field("Full Name", Control::Text, true)
+        };
+        assert_eq!(says(&ada(), &field, &[]), "writes Ada Lovelace");
+        let told = told(ada(), "Full Name", "Ada King Lovelace");
+        assert_eq!(says(&told, &field, &[]), "writes Ada King Lovelace");
     }
 
     #[test]
@@ -1948,7 +1987,7 @@ mod tests {
 
     #[test]
     fn a_line_to_sign_that_states_a_record_goes_to_the_candidate() {
-        let felony = "I certify that I have never been convicted of a felony. Type your full name to confirm this.";
+        let felony = "I certify that I have never been convicted of a felony. (enter your full name and today's date to confirm this)";
         let line = field(felony, Control::Text, true);
         assert_eq!(says(&ada(), &line, &[]), "asks the candidate");
     }
