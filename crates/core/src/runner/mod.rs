@@ -202,6 +202,19 @@ impl Runner {
         Ok(self.end_what_waits_then(id, move || drop(stop)).await?)
     }
 
+    /// Every operation that was told to stop, up to its end in the store.
+    pub(crate) fn told_to_stop(&self) -> HashSet<OperationId> {
+        let now = self.news.now.borrow();
+        let was_told = |run: &Running| {
+            let last_words = run.last_words.as_ref();
+            run.cancel.is_cancelled()
+                || last_words.is_some_and(|last_words| last_words.a_stop_waits)
+        };
+        let runs = now.running.iter().filter(|(_, run)| was_told(run));
+        let runs = runs.map(|(id, _)| id);
+        runs.chain(&now.stopped).cloned().collect()
+    }
+
     pub(crate) async fn end_what_waits(&self, id: &str) -> Result<(), StoreError> {
         self.end_what_waits_then(id, || ()).await
     }

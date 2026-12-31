@@ -415,6 +415,7 @@ async fn a_stop_that_comes_after_the_answer_changes_nothing() -> Outcome {
     ];
     let chat = app.asked("Score the job", &replies).await?;
     assert_eq!(chat["waits_for"]["reason"], "spend_limit_day", "{chat}");
+    app.until_idle().await?;
     let turn = &chat["messages"][1]["turn_id"];
     app.call("operations.cancel", json!({ "id": turn })).await?;
     let id = json!({ "id": chat["card"]["id"] });
@@ -479,6 +480,8 @@ const WAITS: &str = "SELECT count(*) FROM operations WHERE kind = 'chat' AND sta
 const CLAIMED: &str =
     "SELECT count(*) FROM operations WHERE kind = 'score' AND started_at IS NOT NULL";
 const CALLED: &str = "SELECT count(*) FROM llm_calls WHERE kind = 'score'";
+const BEGINS: &str = "SELECT count(*) FROM operations WHERE kind = 'chat' AND state = 'running'";
+const ANY: &str = "SELECT 1";
 
 async fn came(signal: oneshot::Receiver<()>) -> Outcome {
     within(async { Ok(signal.await?) }).await
@@ -497,8 +500,8 @@ impl Asked {
         Ok(Self { chat, turn })
     }
 
-    async fn stop(&self, app: &App) -> Result<(), CoreError> {
-        app.ctx.runner.cancel(&self.turn).await
+    async fn stop(&self, app: &App) -> Outcome {
+        within(async { Ok(app.ctx.runner.cancel(&self.turn).await?) }).await
     }
 
     async fn ends(&self, app: &App) -> Outcome<(Option<Line>, Value, Value)> {
@@ -616,7 +619,8 @@ async fn a_stop_as_the_store_starts_a_score_ahead_of_the_answer_lets_it_go_on() 
         let mut claimed = Held::at(&app, CLAIMED)?;
         drop(answered);
         claimed.reached().await?;
-        Ok::<_, Box<dyn Error>>(asked.stop(&app).await?)
+        let (stopped, ()) = tokio::join!(asked.stop(&app), async { drop(claimed) });
+        stopped
     };
     let (raised, stopped) = tokio::join!(limit(&app, 3.0), stopped);
     raised?;
@@ -715,6 +719,129 @@ async fn a_stop_while_casey_reads_what_the_user_wrote_after_the_answer_stops_the
     let stopped = app.rested(&asked.chat).await?;
     let answer = line("casey", "It waits for your limit.", "");
     assert_eq!(shown(&stopped)[3], answer);
+    Ok(())
+}
+
+/// Sends a message while the store is held, and does `then` once the store has the message in its queue.
+async fn sent_meanwhile<T>(app: &App, asked: &Asked, then: impl Future<Output = T>) -> Outcome<T> {
+    let queued = async {
+        for _ in 0..2 {
+            app.call("chats.get", json!({ "id": asked.chat })).await?;
+        }
+        Ok::<_, CoreError>(then.await)
+    };
+    let (sent, then) = tokio::join!(app.send(&asked.chat, "Count them"), queued);
+    sent?;
+    Ok(then?)
+}
+
+impl Asked {
+    /// The stopped turn keeps its own lines, and a turn of its own answers the message that came after.
+    async fn ends_with_an_answer_to_the_next_message(&self, app: &App, steps: &[Line]) -> Outcome {
+        app.until_idle().await?;
+        let mut lines = vec![line("user", "Score the job", "")];
+        lines.extend_from_slice(steps);
+        lines.extend([
+            line("casey", "", "turn_stopped"),
+            line("user", "Count them", ""),
+            line("casey", "I count them.", ""),
+        ]);
+        assert_eq!(shown(&app.rested(&self.chat).await?), lines);
+        let turn = app
+            .call("operations.get", json!({ "id": self.turn }))
+            .await?;
+        assert_eq!(turn["state"], "cancelled");
+        let last = told(&app.fake.requests().pop().ok_or("no request")?)?;
+        let last = last.last().ok_or("no message")?;
+        assert!(last.1.contains("Count them"), "{last:?}");
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_message_after_a_stop_gets_its_own_turn_while_the_store_is_busy() -> Outcome {
+    let app = App::new().await?;
+    let chat = app.chat().await?;
+    let (held, reached, _release) = Reply::stream().hold();
+    app.fake.script(streamed(&scores_at_the_limit(&app).await?));
+    app.fake.script(held);
+    app.fake.script(streamed(&says("I count them.")));
+    app.send(&chat, "Score the job").await?;
+    came(reached).await?;
+    let asked = Asked::of(&app, chat).await?;
+    let store = Held::at(&app, ANY)?;
+    asked.stop(&app).await?;
+    sent_meanwhile(&app, &asked, async { drop(store) }).await?;
+    let step = line("tool", "I score it.", "stopped");
+    asked
+        .ends_with_an_answer_to_the_next_message(&app, &[step])
+        .await?;
+    assert_eq!(score(&app).await?, "cancelled");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_message_after_a_stop_of_a_turn_that_the_store_starts_gets_its_own_turn() -> Outcome {
+    let app = App::new().await?;
+    let chat = app.chat().await?;
+    app.fake.script(streamed(&says("I count them.")));
+    let mut claim = Held::at(&app, BEGINS)?;
+    let stopped = async {
+        claim.reached().await?;
+        let asked = Asked::of(&app, chat.clone()).await?;
+        let sent = sent_meanwhile(&app, &asked, async { drop(claim) });
+        let (stopped, sent) = tokio::join!(asked.stop(&app), sent);
+        stopped?;
+        sent?;
+        Ok::<_, Box<dyn Error>>(asked)
+    };
+    let (first, asked) = tokio::join!(app.send(&chat, "Score the job"), stopped);
+    first?;
+    asked?
+        .ends_with_an_answer_to_the_next_message(&app, &[])
+        .await?;
+    assert_eq!(app.fake.requests().len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_message_after_a_stop_gets_its_own_turn_once_the_store_refused_the_answer() -> Outcome {
+    let app = App::new().await?;
+    let (asked, [answer, _score]) = scored_while_casey_answers(&app).await?;
+    app.fake.script(streamed(&says("I count them.")));
+    let held = held_in_the_answer(&app, answer).await?;
+    asked.stop(&app).await?;
+    sent_meanwhile(&app, &asked, async { held.breaks() }).await??;
+    let step = line("tool", "I score it.", "stopped");
+    asked
+        .ends_with_an_answer_to_the_next_message(&app, &[step])
+        .await
+}
+
+#[tokio::test]
+async fn a_stop_after_a_message_stops_the_turn_that_would_read_it() -> Outcome {
+    let app = App::new().await?;
+    let chat = app.chat().await?;
+    let (held, reached, _release) = Reply::stream().hold();
+    app.fake.script(held);
+    app.send(&chat, "Score the job").await?;
+    came(reached).await?;
+    let asked = Asked::of(&app, chat).await?;
+    let store = Held::at(&app, ANY)?;
+    let stop = async {
+        let stopped = asked.stop(&app).await;
+        drop(store);
+        stopped
+    };
+    sent_meanwhile(&app, &asked, stop).await??;
+    app.until_idle().await?;
+    let lines = [
+        line("user", "Score the job", ""),
+        line("user", "Count them", ""),
+        line("casey", "", "turn_stopped"),
+    ];
+    assert_eq!(shown(&app.rested(&asked.chat).await?), lines);
+    assert_eq!(app.fake.requests().len(), 1);
     Ok(())
 }
 
