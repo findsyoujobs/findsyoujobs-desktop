@@ -95,6 +95,8 @@ pub(super) enum Decision {
     AskCandidate,
     /// The form wants a file that the app does not have.
     NeedsFile,
+    /// The form wants a signature, and the app does not know the candidate's name.
+    NeedsName,
 }
 
 /// What a rule answers, before it fits the kind of field.
@@ -1574,6 +1576,7 @@ mod tests {
             Decision::AskModel => "asks a model".to_owned(),
             Decision::AskCandidate => "asks the candidate".to_owned(),
             Decision::NeedsFile => "needs a file".to_owned(),
+            Decision::NeedsName => "needs a name".to_owned(),
         }
     }
 
@@ -1964,16 +1967,22 @@ mod tests {
     }
 
     #[test]
-    fn a_candidate_whose_name_the_app_does_not_know_types_the_line() {
+    fn a_line_to_sign_waits_for_the_name_and_never_for_a_typed_answer() {
         for label in [CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
-            for (required, said) in [(true, "asks the candidate"), (false, "leaves it")] {
-                let line = to_sign(label, required);
-                assert_eq!(says(&me(None, "US"), &line, &[]), said, "{label}");
+            let typed = told(me(None, "US"), label, "Ada Lovelace, 24 December 2026");
+            for me in [me(None, "US"), typed] {
+                for (required, said) in [(true, "needs a name"), (false, "leaves it")] {
+                    let line = to_sign(label, required);
+                    assert_eq!(says(&me, &line, &[]), said, "{label}");
+                }
             }
-            let told = told(me(None, "US"), label, "Ada Lovelace");
-            let line = to_sign(label, true);
-            assert_eq!(says(&told, &line, &[]), "writes Ada Lovelace", "{label}");
         }
+    }
+
+    #[test]
+    fn a_box_beside_a_line_to_sign_gets_a_tick_and_no_name() {
+        let agree = field(RUBRIK, Control::Checkbox, true);
+        assert_eq!(says(&ada(), &agree, &[]), "ticks true");
     }
 
     #[test]

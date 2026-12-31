@@ -103,6 +103,7 @@ pub enum ErrorCode {
     UnknownQuestion,
     NeedsAnswer,
     FileNeeded,
+    NameNeeded,
     AccountNeeded,
     CaptchaShown,
     EmailCodeNeeded,

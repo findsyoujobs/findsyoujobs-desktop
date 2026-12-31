@@ -46,6 +46,8 @@ asha@example.com
 
 - Moved 40 services to Kafka with no lost message
 ";
+/// The end of the line that Cassia's form asks the candidate to sign.
+const TO_SIGN: &str = "(enter your full name and today's date to confirm this)";
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
 fn facts() -> Value {
@@ -491,6 +493,38 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
     chrome_is_gone(app.folder.path()).await
 }
 
+/// Neither the resume nor Applicant details hold a name in the first run. The second has one.
+#[tokio::test]
+async fn r11_30_a_form_to_sign_waits_until_applicant_details_hold_a_name() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
+    let (app, _employer, id) = posted(form).await?;
+    let nameless = RESUME.replace("# Asha Verma", "");
+    let resume = json!({ "markdown": nameless, "source_format": "typed", "source_filename": null });
+    app.call("resume.save", resume).await?;
+    let mut unnamed = facts();
+    unnamed["first_name"] = json!("");
+    unnamed["last_name"] = json!("");
+    app.call("applicant.save", unnamed).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["waiting_for_user", "name_needed"], "{run:#}");
+    let line = run["detail"].as_str().unwrap_or_default();
+    assert!(line.ends_with(TO_SIGN), "{run:#}");
+    let applicant = app.call("applicant.get", json!({})).await?;
+    assert_eq!(applicant["questions"], json!([]));
+
+    app.call("applicant.save", facts()).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 /// The day on this computer, such as "5 January 2027".
 fn today() -> Outcome<String> {
     let mut date = Command::new("date");
@@ -501,7 +535,6 @@ fn today() -> Outcome<String> {
 /// Cassia's form ends with a line of 28 words that asks for the full name and the date of the day.
 #[tokio::test]
 async fn r11_30_a_form_that_asks_for_a_signature_is_signed_with_the_name_and_the_date() -> Outcome {
-    const LINE: &str = "(enter your full name and today's date to confirm this)";
     let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
     let (app, _employer, id) = posted(form).await?;
     app.start(&id).await?;
@@ -509,7 +542,7 @@ async fn r11_30_a_form_that_asks_for_a_signature_is_signed_with_the_name_and_the
     let applicant = app.call("applicant.get", json!({})).await?;
     let asked = applicant["questions"].as_array().cloned();
     let asked = asked.unwrap_or_default();
-    let is_asked = that_asks(&asked, LINE).is_ok();
+    let is_asked = that_asks(&asked, TO_SIGN).is_ok();
     assert!(!is_asked, "Casey asks the candidate to sign");
     for question in &asked {
         let answer = question["options"].as_array().and_then(|all| all.last());
@@ -522,7 +555,7 @@ async fn r11_30_a_form_that_asks_for_a_signature_is_signed_with_the_name_and_the
     app.start(&id).await?;
     let form = app.ended(&id).await?;
     let filled = form["answers"].as_array().cloned().unwrap_or_default();
-    let line = that_asks(&filled, LINE)?;
+    let line = that_asks(&filled, TO_SIGN)?;
     let signed = line["answer"].as_str().unwrap_or_default();
     let day = signed.strip_prefix("Asha Verma, ").unwrap_or_default();
     assert!(day == before || day == today()?, "{line:#}");
