@@ -11,6 +11,7 @@ mod processes;
 
 use std::error::Error;
 use std::pin::pin;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -490,6 +491,13 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
     chrome_is_gone(app.folder.path()).await
 }
 
+/// The day on this computer, such as "5 January 2027".
+fn today() -> Outcome<String> {
+    let mut date = Command::new("date");
+    let date = date.env("LC_ALL", "C").arg("+%-d %B %Y").output()?;
+    Ok(String::from_utf8(date.stdout)?.trim().to_owned())
+}
+
 /// Cassia's form ends with a line of 28 words that asks for the full name and the date of the day.
 #[tokio::test]
 async fn r11_30_a_form_that_asks_for_a_signature_is_signed_with_the_name_and_the_date() -> Outcome {
@@ -510,17 +518,14 @@ async fn r11_30_a_form_that_asks_for_a_signature_is_signed_with_the_name_and_the
         app.call("applicant.answer", input).await?;
     }
 
+    let before = today()?;
     app.start(&id).await?;
     let form = app.ended(&id).await?;
     let filled = form["answers"].as_array().cloned().unwrap_or_default();
     let line = that_asks(&filled, LINE)?;
     let signed = line["answer"].as_str().unwrap_or_default();
     let day = signed.strip_prefix("Asha Verma, ").unwrap_or_default();
-    let parts: Vec<&str> = day.split(' ').collect();
-    assert!(
-        matches!(parts[..], [_, _, year] if year.len() == 4),
-        "{line:#}"
-    );
+    assert!(day == before || day == today()?, "{line:#}");
     let held = [&line["source"], &line["state"]];
     assert_eq!(held, ["applicant", "filled"], "{line:#}");
     app.ctx.browser.close().await;

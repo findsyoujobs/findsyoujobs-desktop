@@ -1775,8 +1775,9 @@ mod tests {
     const LYFT: &str = "I certify that the facts set forth in this Application for Employment are true and complete to the best of my knowledge. I understand that if I am employed, false statements, omissions or misrepresentations may result in my dismissal. I authorize the Employer to make an investigation of any of the facts set forth in this application and release the Employer from any liability. The employer may contact any provided references.";
     /// The words under Lyft's field, which the reader gives in `about` after the label.
     const LYFT_HELP: &str = "Please enter your full name and today's date to signify your electronic signature for this statement.";
-    const SERVICENOW: &str = "Name (Signature Field)";
+    const SERVICENOW: &str = "Name (Signature Field):";
     const EUROFINS: &str = "Please enter your full name.";
+    const ASANA: &str = "[Optional] Preferred Full Name (The name that you would like to be referred to as. Please input your legal name in the first and last name fields above.)";
 
     fn ada() -> Me {
         Me {
@@ -1787,6 +1788,15 @@ mod tests {
                 ..Facts::default()
             },
             ..me(None, "US")
+        }
+    }
+
+    /// `me`, who once typed `answer` to a question.
+    fn told(me: Me, label: &str, answer: &str) -> Me {
+        let key = me.question(label).0;
+        Me {
+            learned: HashMap::from([(key, answer.to_owned())]),
+            ..me
         }
     }
 
@@ -1813,25 +1823,55 @@ mod tests {
 
     #[test]
     fn a_line_to_sign_gets_the_date_only_when_it_asks_for_one() {
-        let signed = "writes Ada Lovelace, 25 December 2026";
         for label in [CASSIA, LYFT] {
-            assert_eq!(says(&ada(), &to_sign(label, true), &[]), signed, "{label}");
+            let line = to_sign(label, true);
+            let signed = "writes Ada Lovelace, 25 December 2026";
+            assert_eq!(says(&ada(), &line, &[]), signed, "{label}");
         }
-        let start = "I accept the start date of this job. Type your full name to confirm.";
-        let line = to_sign(start, true);
-        assert_eq!(says(&ada(), &line, &[]), "writes Ada Lovelace");
-        let apart = to_sign("Today's date", true);
-        assert_eq!(says(&ada(), &apart, &[]), "writes 25 December 2026");
+        let lever = Field {
+            section: "VOLUNTARY SELF-IDENTIFICATION OF DISABILITY".to_owned(),
+            ..to_sign("Date", true)
+        };
+        for apart in [lever, to_sign("Today's date", true)] {
+            assert_eq!(says(&ada(), &apart, &[]), "writes 25 December 2026");
+        }
     }
 
     #[test]
-    fn nobody_signs_for_a_candidate_whose_name_the_app_does_not_know() {
+    fn no_answer_of_an_older_day_signs_a_form() {
+        for (label, old, signed) in [
+            (
+                CASSIA,
+                "Ada Lovelace, 24 December 2026",
+                "writes Ada Lovelace, 25 December 2026",
+            ),
+            ("Date", "24 December 2026", "writes 25 December 2026"),
+        ] {
+            let told = told(ada(), label, old);
+            assert_eq!(says(&told, &to_sign(label, true), &[]), signed, "{label}");
+        }
+    }
+
+    #[test]
+    fn a_candidate_whose_name_the_app_does_not_know_types_the_line() {
         for label in [CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
             for (required, said) in [(true, "asks the candidate"), (false, "leaves it")] {
                 let line = to_sign(label, required);
                 assert_eq!(says(&me(None, "US"), &line, &[]), said, "{label}");
             }
+            let told = told(me(None, "US"), label, "Ada Lovelace");
+            let line = to_sign(label, true);
+            assert_eq!(says(&told, &line, &[]), "writes Ada Lovelace", "{label}");
         }
+    }
+
+    #[test]
+    fn a_preferred_full_name_is_never_the_legal_one() {
+        let field = field(ASANA, Control::Text, false);
+        assert_eq!(says(&ada(), &field, &[]), "writes Addie");
+        let mut formal = ada();
+        formal.facts.preferred_name.clear();
+        assert_eq!(says(&formal, &field, &[]), "leaves it");
     }
 
     #[test]
