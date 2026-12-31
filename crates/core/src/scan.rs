@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use findsyoujobs_sources::board::{Board, Listing};
+use findsyoujobs_sources::board::{Board, Listing, lists_newest};
 use findsyoujobs_sources::filters::{WantedTitle, named};
 use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_sources::identity::{JobKey, fingerprint, is_duplicate, role_key};
@@ -412,8 +412,8 @@ async fn take_turn(ctx: &Ctx, turn: &mut Turn, search: &Search) -> Result<Next, 
     describe(ctx, &board, turn, search).await
 }
 
-/// Keeps what the list says of its jobs, and closes the jobs that a whole list misses. Returns the
-/// jobs whose pages the scan reads, in that order.
+/// Keeps what the list says of its jobs, and closes the jobs that a whole list misses, except on a board that lists
+/// only its newest ones. Returns the jobs whose pages the scan reads, in that order.
 async fn keep_listed(
     ctx: &Ctx,
     board: &Board,
@@ -421,7 +421,7 @@ async fn keep_listed(
     report: &mut BoardReport,
     search: &Search,
 ) -> Result<Vec<(Why, Posting)>, CoreError> {
-    let is_complete = listing.is_complete();
+    let is_every_job = listing.is_complete() && !lists_newest(board.source.name);
     report.fetched = (listing.postings.len() + listing.rejected.len()) as u32;
     let unreadable: Vec<String> = listing.rejected.iter().map(|job| job.job.clone()).collect();
     report.dropped = listing
@@ -440,7 +440,7 @@ async fn keep_listed(
     for batch in batches(whole) {
         keep(ctx, batch, TextFrom::List, report, search).await?;
     }
-    if is_complete {
+    if is_every_job {
         let (url, now) = (board.url.clone(), search.now);
         let closed = ctx
             .store
@@ -515,7 +515,7 @@ async fn to_read(
                 let misses = still_misses(fits, &kept);
                 let is_left_unread = misses.is_some() && !kept.has_words;
                 if is_described(&posting) || is_left_unread && kept.page_read_at.is_none() {
-                    let is_unread = stays_on_board(misses) && !kept.has_words;
+                    let is_unread = stays_on_board(misses, posting.source) && !kept.has_words;
                     refresh(db, &scanned(posting, is_unread, now), now)?;
                 } else if let Some(why) = why_read(&kept, &posting.title, now)
                     && !is_left_unread
@@ -543,9 +543,9 @@ fn still_misses(fits: Fits, kept: &Kept) -> Option<SearchPart> {
 }
 
 /// Whether the text of a job that misses this part stays on its board. A job that misses a word of the text needs
-/// it, because the app judges the job by the text it has.
-fn stays_on_board(misses: Option<SearchPart>) -> bool {
-    misses.is_some_and(|part| part != SearchPart::Keyword)
+/// it, because the app judges the job by the text it has. A board that lists only its newest jobs can't give it later.
+fn stays_on_board(misses: Option<SearchPart>, source: &str) -> bool {
+    misses.is_some_and(|part| part != SearchPart::Keyword) && !lists_newest(source)
 }
 
 /// Keeps a new job that misses a part of the search other than the title, under that part.
@@ -556,7 +556,8 @@ fn leave_out(
     now: i64,
 ) -> Result<(), StoreError> {
     if misses != SearchPart::Title {
-        let job = scanned(posting, stays_on_board(Some(misses)), now);
+        let is_unread = stays_on_board(Some(misses), posting.source);
+        let job = scanned(posting, is_unread, now);
         let id = jobs::insert(db, &job, now)?;
         jobs::set_fit(db, &id, Some(&misses.to_string()), false)?;
     }
@@ -687,7 +688,8 @@ async fn keep(
                 let says_less = !is_described(&posting)
                     && (kept.has_text || kept.has_words && !has_words(&posting));
                 if !says_less {
-                    let is_unread = stays_on_board(still_misses(fits, &kept)) && !kept.has_words;
+                    let misses = still_misses(fits, &kept);
+                    let is_unread = stays_on_board(misses, posting.source) && !kept.has_words;
                     refresh(db, &scanned(posting, is_unread, now), now)?;
                 }
                 seen_again += 1;

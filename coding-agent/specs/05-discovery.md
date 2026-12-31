@@ -58,7 +58,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | <a id="r5-13"></a>R5.13 | Trust flags annotate and never drop | Requirement, old app `quality.py` |
 | <a id="r5-14"></a>R5.14 | Delete forever writes a tombstone for a scanned job's URL; no later scan brings it back. A pasted job's text is never tombstoned. Whether a tombstone also keeps the job's fingerprint, so a cross-listing of a deleted job stays out, is an open point for step 5's plan: the maintainer asked for it on 2026-10-13 (old app S-C74) | Requirement, [`url-less-jobs.md`][urllessjobs] 8.2 |
 | <a id="r5-15"></a>R5.15 | The daily maintenance purges trashed jobs after 7 days, marks a job "Older listing" after 14 days on the Discover screen, and deletes an older listing 30 days later. A job with an application, or added by hand, never ages out. The 3 windows are settings | Requirement, old app lifecycle defaults, [`url-less-jobs.md`][urllessjobs] 5.6 |
-| <a id="r5-16"></a>R5.16 | When a scan reads an ATS board to its end, an active job from that ATS board that it no longer lists gets `closed_at`. A listed job that the app can't read does not stop this. A kept job stays open when its title, or the end of its link, is that of a job the app can't read. The app deletes a left-out job whose text it never read when the board no longer lists it, because nobody can read it any more. A job on no board gets its page read at most once a day, at most 60 a scan | Requirement, Python liveness |
+| <a id="r5-16"></a>R5.16 | When a scan reads an ATS board to its end, an active job from that ATS board that it no longer lists gets `closed_at`. A listed job that the app can't read does not stop this. A kept job stays open when its title, or the end of its link, is that of a job the app can't read. The app deletes a left-out job whose text it never read when the board no longer lists it, because nobody can read it any more. An open board of [section 5.2][s5.2] lists only the newest jobs of many companies. So a scan closes and deletes none of its jobs, and keeps the text of a job that it leaves out. A job on no board gets its page read at most once a day, at most 60 a scan | Requirement, Python liveness |
 | <a id="r5-17"></a>R5.17 | The user adds a job by pasting a link or the posting's text. A link from a known source is read through that source; else the page's JSON-LD `JobPosting`; else the user fills the fields | Requirement, [`url-less-jobs.md`][urllessjobs] 5.8 |
 | <a id="r5-18"></a>R5.18 | Adding a link to a URL-less job checks the match in 4 steps (same text: accept; same company, title and 90% similar: accept; else show both and let the user confirm; unreadable link: accept on the user's word). A link already on another job writes nothing and names that job | Requirement, [`url-less-jobs.md`][urllessjobs] 5.4, 5.5 |
 | <a id="r5-19"></a>R5.19 | The user follows a company by its name or by a link: its job board, 1 of its jobs, or its own site when the registry has the company. A name or a link that names no board the app knows is refused, and the app says what to paste. Following adds the company's bare ATS board URL (no query string) to the sources, marked followed. An ATS board that looks wrong gets a warning, and the follow still happens | Requirement, [`watch-company.md` section 3][watchcompany-3] |
@@ -132,16 +132,17 @@ This table seeds the sources registry. A new source is 1 registry row, plus a re
 | Personio | ATS board | `{host}/xml` | in the list |
 | Recruitee | ATS board | `{host}/api/offers/` | in the list |
 | Teamtailor | ATS board | `{slug}.teamtailor.com/jobs.rss` | in the list |
-| RemoteOK | open board | `remoteok.com/api` | in the list |
-| Remotive | open board | `remotive.com/api/remote-jobs` | in the list |
-| Arbeitnow | open board | `arbeitnow.com/api/job-board-api` | in the list |
-| The Muse | open board | `themuse.com/api/public/jobs` | in the list |
-| Hacker News | open board | `hn.algolia.com/api/v1/search_by_date` ("Who is hiring" threads) | in the list |
+| RemoteOK | open board | `remoteok.com/api`, the 100 newest jobs | in the list |
+| Remotive | open board | `remotive.com/api/remote-jobs`, the 10 newest jobs | in the list |
+| Arbeitnow | open board | `www.arbeitnow.com/api/job-board-api`, page by page. Each reply says whether a page comes after it | in the list |
+| Hacker News | open board | `hn.algolia.com/api/v1/search_by_date`. The first request finds the newest "Ask HN: Who is hiring?" thread, and the second reads its comments | in the list |
 | RSS or Atom | fallback | any feed URL the user adds | in the list |
 | Brave Search | keyed search | `api.search.brave.com/res/v1/web/search`, 20 results a query, past week, `site:` each of 6 ATS hosts (`boards.greenhouse.io`, `job-boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com`, `apply.workable.com`, `jobs.smartrecruiters.com`) for up to 2 title-and-place pairs a scan | each result URL is read through its ATS source's posting read ([R5.24][R5.24]) |
 | Apify | keyed search | `api.apify.com/v2/acts/...` run-sync, per the actor the user picks | in the list |
 
 Each source's mapping (which field holds the location, the workplace, the salary, the posted date) is read from its Python adapter when that source is built, and pinned by a fixture test.
+
+The Muse is not in the table. `themuse.com/api/public/jobs` answered the app with status 404 on 2026-12-31, and Cloudflare answered `curl` and the app's Chrome with 403. The site's page for developers now shows "About The Muse" ([proof][boards-proof]).
 
 ### 5.3 Migration 0005
 
@@ -287,8 +288,12 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 
 **Built today: the job boards that ship with the app, and those of the companies the candidate follows.** A scan reads all of them, so a candidate who follows no company gets jobs. These parts differ from the sections above or are not built yet (Decisions taken by the agent):
 
-- The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql`, [`0018_registry.sql`][m18], `0022_every_title_match.sql`, `0025_place_unclear.sql`, `0026_plain_digits.sql`, `0027_text_error.sql`, `0028_place_states.sql`, `0029_linked_places.sql` and `0030_scan_schedule.sql`. It holds the jobs, the boards and the duplicate pairs. Tombstones, the search ledger and the 3 lifecycle windows are not in it.
+- The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql`, [`0018_registry.sql`][m18], `0022_every_title_match.sql`, `0025_place_unclear.sql`, `0026_plain_digits.sql`, `0027_text_error.sql`, `0028_place_states.sql`, `0029_linked_places.sql`, `0030_scan_schedule.sql` and `0034_open_boards.sql`. It holds the jobs, the boards and the duplicate pairs. Tombstones, the search ledger and the 3 lifecycle windows are not in it.
 - The registry has 356 boards of all 11 kinds: 200 Greenhouse, 46 Ashby, 36 Lever, 22 SmartRecruiters, 15 Teamtailor, 11 Workable, 10 Workday, 7 Personio, 6 Recruitee, 2 BambooHR and 1 Breezy. Each had at least 1 job on 2026-12-25 and answered the first full scan that day.
+- The registry also has the 4 open boards of [section 5.2][s5.2]: RemoteOK, Remotive, Arbeitnow and Hacker News. Their rows have no company, because each job names its own. A job that names none is one the app can't read. On 2026-12-31 they listed 100, 10, 2,556 and 159 jobs, Arbeitnow up to its first status 429 ([proof][boards-proof]).
+- Arbeitnow answers about 15 pages a minute and then sends status 429. The scan waits the 60 s it asks for and goes on at the next page.
+- A Hacker News comment is a job when its first line has the site's usual form, such as "Acme | Engineer | Berlin | ONSITE". The part with a word such as "engineer" or "designer" is the title. On 2026-12-31 the app read 159 of the 224 comments on the thread, and it names the other 65 as not read.
+- RemoteOK sends each byte of a letter outside ASCII as a letter of its own, so "ü" arrives as "Ã¼". The app puts the letters back.
 - A scan reads the followed boards first, then the registry in the order of its rows. The 321 boards that answer in 1 request come first. The 35 on SmartRecruiters, Workday, BambooHR and Breezy come last, because they need a request for each page of the list or for each posting.
 - A full scan for "Software Engineer" and "Product Manager" in a release build on 2026-12-25 found its first 169 jobs in 0.9 s and 4,119 jobs in 32 s. It read all 356 boards in 255 s and kept 4,987 of the 52,290 jobs they listed. The process used at most 157 MB of memory. With 4,987 jobs, `jobs.list` answered in 27 to 86 ms. The [proof folder][registry-scan] has the scans and the screenshots of the app.
 - Hypothesis: the largest paged board sets the length of a scan. Capital One lists 1,976 jobs at 20 a page and keeps each text on its own page, so 1 scan makes about 200 requests to it, 0.3 to 0.9 s apart.
@@ -338,7 +343,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - A job that misses an excluded word of its text keeps that text, also when an earlier search left it out with no text. The app judges a job by the text it has, so without it the job would stay in the list.
 - The rows load 100 at a time as the candidate scrolls, and the browser skips drawing the rows off screen. So the list needs no `@tanstack/react-virtual`.
 - "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a new company starts a scan of all boards at once, and its board is read first.
-- Add a job, Add link, Delete forever, the search preferences, the order by salary, and the sources that are not job boards are not built.
+- Add a job, Add link, Delete forever, the search preferences, the order by salary, and the RSS, Brave and Apify sources are not built.
 
 ### 5.7 The boards table
 
@@ -430,7 +435,7 @@ CREATE TABLE company_facts (
 | T5.1 | `crates/sources`: `Http` with the timeout, cap, user agents, SSRF guard, cool-down, page pause | Step 4 | The HTTP and SSRF tests pass |
 | T5.2 | Record live fixtures for Workday, Brave and Apify (the maintainer's keys for the 2 keyed ones), redacted, with provenance | T5.1; the maintainer for keys | Fixtures committed; no key in any file |
 | T5.3 | The ATS board sources of [section 5.2][s5.2], each with its fixture test | T5.1 | Each ATS source's fixture test passes |
-| T5.4 | The open boards of [section 5.2][s5.2], RSS, Brave, Apify | T5.2 | Each source's fixture test passes |
+| T5.4 | The open boards of [section 5.2][s5.2] and RSS | T5.1 | Each source's fixture test passes |
 | T5.5 | Canonicalization, text hash, fingerprint, trust flags, salary parsing, workplace detection, filters | T5.1 | The unit tests pass |
 | T5.6 | Migration 0005, and migration 0018 with the registry seed; the scan operation; the scan schedule | T5.3 to T5.5 | The scan, dedupe and batch-size tests pass |
 | T5.7 | Lifecycle in maintenance; liveness in the scan | T5.6 | The lifecycle and liveness tests pass |
@@ -521,4 +526,5 @@ CREATE TABLE company_facts (
 [notice-registry]: ../../THIRD_PARTY_NOTICES.md#the-old-app-the-registry-of-job-boards
 [title-match-scan]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-26-sri-96
 [places-proof]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-27-sri-102
+[boards-proof]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-boards/README.md
 [registry-scan]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-25-registry-scan/README.md

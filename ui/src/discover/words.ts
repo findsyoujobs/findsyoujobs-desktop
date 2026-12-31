@@ -5,13 +5,17 @@ const day = 86_400_000;
 
 /** Every kind of job board the core reads, by the name its site gives itself. */
 export const boards: Readonly<Record<string, string>> = {
+  arbeitnow: "Arbeitnow",
   ashby: "Ashby",
   bamboohr: "BambooHR",
   breezy: "Breezy",
   greenhouse: "Greenhouse",
+  hackernews: "Hacker News",
   lever: "Lever",
   personio: "Personio",
   recruitee: "Recruitee",
+  remoteok: "Remote OK",
+  remotive: "Remotive",
   smartrecruiters: "SmartRecruiters",
   teamtailor: "Teamtailor",
   workable: "Workable",

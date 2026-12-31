@@ -11,8 +11,8 @@ use crate::place::names_a_place;
 use crate::posting::{Posting, Workplace};
 use crate::salary::{Period, Salary};
 use crate::sources::{
-    ashby, bamboohr, breezy, greenhouse, lever, personio, recruitee, smartrecruiters, teamtailor,
-    workable, workday,
+    arbeitnow, ashby, bamboohr, breezy, greenhouse, hackernews, lever, personio, recruitee,
+    remoteok, remotive, smartrecruiters, teamtailor, workable, workday,
 };
 use crate::text::plain;
 
@@ -29,6 +29,8 @@ pub struct Source {
     pub(crate) unknown_board: Option<&'static str>,
     /// What the title of a board's page says after the company's name, for a source whose jobs name no company.
     pub(crate) after_company: Option<&'static str>,
+    /// Whether it lists the newest jobs of many companies.
+    pub(crate) lists_newest: bool,
 }
 
 /// Every kind of job board the app reads. A new kind is a row here and a module that reads it.
@@ -44,7 +46,18 @@ pub static SOURCES: &[Source] = &[
     personio::SOURCE,
     recruitee::SOURCE,
     teamtailor::SOURCE,
+    remoteok::SOURCE,
+    remotive::SOURCE,
+    arbeitnow::SOURCE,
+    hackernews::SOURCE,
 ];
+
+/// Whether the source of this name lists the newest jobs of many companies. A job that leaves such a list can still
+/// be open, and the source gives its text no more.
+pub fn lists_newest(source: &str) -> bool {
+    let mut newest = SOURCES.iter().filter(|known| known.lists_newest);
+    newest.any(|known| known.name == source)
+}
 
 #[derive(Debug)]
 pub(crate) struct Detail {
@@ -64,9 +77,12 @@ pub(crate) enum Request {
     Post(String, Value),
 }
 
+#[derive(Default)]
 pub(crate) struct Page {
     pub jobs: Vec<Result<Posting, Rejected>>,
     pub total: Option<usize>,
+    /// The address of the page after it, for a source that numbers its pages itself.
+    pub next: Option<String>,
 }
 
 /// 1 employer's job board.
@@ -97,6 +113,7 @@ pub struct Listing {
     /// How many jobs the pages so far held, the repeated ones too.
     read: usize,
     total: usize,
+    next: Option<String>,
     is_at_end: bool,
 }
 
@@ -154,10 +171,8 @@ impl Board {
     /// An error on the first page is the board's error. After that the pages already read are kept, and the listing
     /// says what stopped it.
     pub async fn list(&self, http: &Http) -> Result<Listing, SourceError> {
-        let page = self
-            .page(http, 0)
-            .await
-            .map_err(|broken| self.closed(broken))?;
+        let first = self.page(http, &Listing::default()).await;
+        let page = first.map_err(|broken| self.closed(broken))?;
         if let Some(elsewhere) = self.source.unknown_board
             && page.total == Some(0)
             && http.get(&self.url, Agent::App).await?.url.as_str() == elsewhere
@@ -179,7 +194,7 @@ impl Board {
     pub async fn go_on(&self, listing: &mut Listing, http: &Http) {
         while !listing.is_at_end {
             http.page_pause().await;
-            match self.page(http, listing.read).await {
+            match self.page(http, listing).await {
                 Ok(page) => self.add(listing, page),
                 Err(broken) => {
                     listing.stopped_by = Some(broken);
@@ -206,8 +221,8 @@ impl Board {
     }
 
     fn add(&self, listing: &mut Listing, page: Page) {
-        let known = listing.jobs();
-        listing.read += page.jobs.len();
+        let (known, listed) = (listing.jobs(), page.jobs.len());
+        listing.read += listed;
         for job in page.jobs {
             match job.and_then(|posting| self.finish(posting)) {
                 Ok(posting) if listing.links.insert(posting.url.clone()) => {
@@ -217,7 +232,12 @@ impl Board {
                 Err(rejected) => listing.rejected.push(rejected),
             }
         }
-        listing.is_at_end = listing.read >= listing.total || listing.jobs() == known;
+        let has_new = listing.jobs() > known;
+        listing.is_at_end = match page.next {
+            Some(_) => listed > 0 && !has_new,
+            None => listing.read >= listing.total || !has_new,
+        };
+        listing.next = page.next;
     }
 
     /// The job with everything its own page adds. A source with whole listings returns it as it is.
@@ -253,8 +273,10 @@ impl Board {
         found.ok_or(listing.stopped_by.unwrap_or(gone(&posting)))
     }
 
-    async fn page(&self, http: &Http, start: usize) -> Result<Page, SourceError> {
-        let reply = match (self.source.page)(&self.address, start) {
+    /// The page after the ones that the listing has.
+    async fn page(&self, http: &Http, listing: &Listing) -> Result<Page, SourceError> {
+        let numbered = || (self.source.page)(&self.address, listing.read);
+        let reply = match listing.next.clone().map_or_else(numbered, Request::Get) {
             Request::Get(url) => http.get(&url, Agent::App).await?,
             Request::Post(url, body) => http.post_json(&url, &body).await?,
         };
@@ -277,6 +299,12 @@ impl Board {
         let company = Some(posting.company.trim())
             .filter(|name| !name.is_empty())
             .unwrap_or(&self.address.company);
+        if company.is_empty() {
+            return Err(Rejected {
+                job: title,
+                reason: "the company is empty".to_string(),
+            });
+        }
         Ok(with_workplace(Posting {
             url: Some(url),
             title,
@@ -396,6 +424,15 @@ pub(crate) fn place_beside(text: String, stated: String) -> String {
 
 pub(crate) fn places(all: impl IntoIterator<Item = String>) -> String {
     joined(all, "; ")
+}
+
+/// The place text of a remote job that anyone may do from anywhere, in the 1 word for it that the app reads.
+pub(crate) fn remote_from(text: Option<String>) -> String {
+    let text = text.unwrap_or_default();
+    match text.trim().to_lowercase().as_str() {
+        "worldwide" | "anywhere in the world" => "Anywhere".to_string(),
+        _ => text,
+    }
 }
 
 fn joined(parts: impl IntoIterator<Item = String>, between: &str) -> String {

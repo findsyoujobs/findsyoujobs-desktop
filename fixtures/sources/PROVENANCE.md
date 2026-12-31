@@ -2,7 +2,7 @@
 
 Every email address in a fixture reads `redacted@example.com`. A line here names every other change.
 
-Each board below was read once on 2026-12-23 with `curl -sS --compressed -A 'findsyoujobs/0.1.0' '<address>'`. A job is here whole or not at all. The JSON was printed again with 1 field on each line.
+Each board below was read once, on 2026-12-23 unless its row names another day, with `curl -sS --compressed -A 'findsyoujobs/0.1.0' '<address>'`. A job is here whole or not at all. The JSON was printed again with 1 field on each line.
 
 | File | Address | What was cut |
 |---|---|---|
@@ -23,4 +23,9 @@ Each board below was read once on 2026-12-23 with `curl -sS --compressed -A 'fin
 | `personio.xml` | `https://ommax.jobs.personio.de/xml` | 2 of 56 jobs kept |
 | `recruitee.json` | `https://causalens.recruitee.com/api/offers/` | Nothing |
 | `teamtailor.rss` | `https://graviteetopcoltd.teamtailor.com/jobs.rss` | 3 of 26 jobs kept |
+| `remoteok.json` | `https://remoteok.com/api`, on 2026-12-31 | The notice in the first row and 3 of 100 jobs kept |
+| `remotive.json` | `https://remotive.com/api/remote-jobs`, on 2026-12-31 | 3 of 10 jobs kept, and `job-count` set to 3 |
+| `arbeitnow.json` | `https://www.arbeitnow.com/api/job-board-api`, on 2026-12-31 | 3 of the 300 jobs on page 1 kept, and `links.next` set to null |
+| `hackernews-threads.json` | `https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring`, on 2026-12-31 | 3 of 20 threads kept, without `_highlightResult` and `children` |
+| `hackernews.json` | `https://hn.algolia.com/api/v1/search_by_date?tags=comment,story_50716606&hitsPerPage=1000`, on 2026-12-31 | 6 of 397 comments kept, without `_highlightResult`, `_tags`, `author` and `updated_at` |
 | `fingerprints.json` | None. 8 job descriptions from the old app's scoring bench, `docs/internal/evidence/2026-09-25-scoring-bench/dataset.json`, read on 2026-12-23 | `python_fingerprint` is `to_signed64(simhash64(description))` from the old app's `sidecar/modules/scraper/fingerprint.py`, run after the redaction |

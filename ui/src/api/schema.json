@@ -1881,7 +1881,7 @@
       "description": "A job board the candidate follows, and what the last scan got from it.",
       "properties": {
         "company": {
-          "description": "The company's name, or null until the app has 1 of its jobs.",
+          "description": "The company's name, or null until the app has 1 of its jobs, and for a board of many companies.",
           "type": [
             "string",
             "null"

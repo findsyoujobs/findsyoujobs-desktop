@@ -135,7 +135,34 @@ const SHAPES: &[Shape] = &[
         place: "locations",
         text: Some("description"),
     },
+    Shape {
+        source: "remotive",
+        board: "https://remotive.com",
+        api: "remotive.com/api/remote-jobs",
+        fixture: "remotive.json",
+        jobs: "/jobs",
+        total: None,
+        title: "title",
+        link: "url",
+        place: "candidate_required_location",
+        text: Some("description"),
+    },
+    Shape {
+        source: "arbeitnow",
+        board: "https://www.arbeitnow.com",
+        api: "www.arbeitnow.com/api/job-board-api",
+        fixture: "arbeitnow.json",
+        jobs: "/data",
+        total: None,
+        title: "title",
+        link: "url",
+        place: "location",
+        text: Some("description"),
+    },
 ];
+
+/// The sources whose lists have a row that is no job, which `open_boards.rs` tests.
+const OTHERS: &[&str] = &["remoteok", "hackernews"];
 
 const FEEDS: &[(&str, &str, &str, &str)] = &[
     (
@@ -209,6 +236,7 @@ fn every_source_in_the_table_is_in_these_tests() {
         .iter()
         .map(|shape| shape.source)
         .chain(FEEDS.iter().map(|(source, ..)| *source))
+        .chain(OTHERS.iter().copied())
         .collect();
     let mut listed: Vec<&str> = SOURCES.iter().map(|source| source.name).collect();
     assert!(

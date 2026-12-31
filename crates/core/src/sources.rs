@@ -1,4 +1,4 @@
-use findsyoujobs_sources::board::Board;
+use findsyoujobs_sources::board::{Board, lists_newest};
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::sources::{self, Source};
 use findsyoujobs_store::{DueAt, ops};
@@ -108,7 +108,7 @@ pub struct FollowedSource {
     pub url: String,
     /// The kind of job board, such as `greenhouse`.
     pub source: String,
-    /// The company's name, or null until the app has 1 of its jobs.
+    /// The company's name, or null until the app has 1 of its jobs, and for a board of many companies.
     pub company: Option<String>,
     /// Null when the last finished scan did not include this board.
     pub last_read: Option<LastRead>,
@@ -245,8 +245,8 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
         .map(|board| FollowedSource {
             last_read: last_read(&board.url),
             url: board.url,
+            company: board.company.filter(|_| !lists_newest(&board.source)),
             source: board.source,
-            company: board.company,
         })
         .collect();
     let last_scan = last.map(|(_, report)| LastScan::of(report, &boards, &wanted));

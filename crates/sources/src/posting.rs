@@ -117,6 +117,11 @@ const WORKPLACE_WORDS: &[&str] = &[
 const NEGATIONS: &[&str] = &["no", "not", "non"];
 const ARTICLES: &[&str] = &["a", "an", "the"];
 
+/// Whether a text says where the work happens, as "ONSITE or REMOTE (US)" does.
+pub(crate) fn names_a_workplace(text: &str) -> bool {
+    !every_workplace(&words(text, &[])).is_empty()
+}
+
 fn every_workplace(text: &[String]) -> Vec<Workplace> {
     PHRASES
         .iter()

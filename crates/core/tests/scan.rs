@@ -11,6 +11,8 @@ mod left_out;
 mod list;
 #[path = "common/model.rs"]
 mod model;
+#[path = "scan/newest.rs"]
+mod newest;
 #[path = "scan/pages.rs"]
 mod pages;
 #[path = "scan/preferences.rs"]
@@ -79,6 +81,7 @@ const HOSTS: &[&str] = &[
     "aimpoint-digital.breezy.hr",
     "api.smartrecruiters.com",
     "nvidia.wd5.myworkdayjobs.com",
+    "remotive.com",
 ];
 
 #[derive(Clone)]
