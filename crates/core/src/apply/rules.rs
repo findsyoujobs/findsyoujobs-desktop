@@ -689,13 +689,13 @@ impl ToSign {
         if is_private(label) {
             return None;
         }
+        let is_own = Part::of(key).is_none() && !is_about_another(key);
         if label.is_any(&DATE_SIGNED) {
-            let is_own = Part::of(key).is_none() && !is_about_another(key);
             return is_own.then_some(Self::Date);
         }
         let help = Said::new(&field.about);
         let heading = Said::new(&format!("{} {}", key.section, key.within));
-        let is_signed_there = field.signs || heading.has("disability");
+        let is_signed_there = is_own && (field.signs || heading.has("disability"));
         let is_line = label.is_any(&SIGNATURE)
             || label.has_any(&TYPE_NAME)
             || is_signed_there && label.is_any(&FULL_NAME);
@@ -1979,17 +1979,26 @@ pub(super) fn is_phone_code(field: &Field) -> bool {
     is_code && label.is_only(&["code", "country", "phone", "region", "territory"])
 }
 
-/// Whether a field is about someone else than the candidate.
+/// Whether a field is about someone else than the candidate. A heading such as "Referral" also stands
+/// over questions to the candidate, and one with "manager" can be the title of the job.
 fn is_about_another(key: &FieldKey) -> bool {
     let heading = Said::new(&format!("{} {}", key.section, key.within));
+    let names_another = || {
+        let is_whole = |text| Said::new(text).is_any(&["manager", "supervisor", "company"]);
+        heading.has_any(&[
+            "referrer", "referral", "parent", "parents", "guardian", "spouse",
+        ]) || is_whole(&key.section)
+            || is_whole(&key.within)
+    };
+    let is_name = Said::new(&key.label).is_any(&FULL_NAME);
     heading.count() <= LONGEST_HEADING
-        && heading.has_any(&[
+        && (heading.has_any(&[
             "reference",
             "references",
             "referee",
             "referees",
             "emergency",
-        ])
+        ]) || is_name && names_another())
 }
 
 /// Whether a field is about a high school, by its own words or by the heading over it.
@@ -3066,6 +3075,65 @@ mod tests {
             let me = gave(ada(), &own, "Ada King Lovelace");
             assert_eq!(says(&me, &own, &[]), "writes Ada King Lovelace");
         }
+    }
+
+    fn asks_no_name_of_the_candidate(section: &str, within: &str, signs: bool) {
+        let other = Field {
+            section: section.to_owned(),
+            within: within.to_owned(),
+            signs,
+            ..field("Name", Control::Text, true)
+        };
+        let worked = || {
+            let mut ada = ada();
+            ada.about.jobs = vec!["Analyst, Engine Works, Mar 2021 - Present".to_owned()];
+            ada
+        };
+        let mut half = worked();
+        half.facts.last_name.clear();
+        let typed = gave(worked(), &field("Name", Control::Text, true), "Ada King");
+        for me in [worked(), half, typed] {
+            let says = says(&me, &other, &[]);
+            assert_eq!(says, "asks a model", "{section} {within}");
+        }
+    }
+
+    #[test]
+    fn r11_30_a_signature_of_another_person_which_no_recording_shows_is_not_the_candidates() {
+        for section in [
+            "Emergency Contact",
+            "References",
+            "Referrer",
+            "Referral",
+            "Parent or Guardian",
+            "Spouse",
+            "Supervisor",
+            "Manager",
+            "Company",
+            "Work Experience 1",
+        ] {
+            asks_no_name_of_the_candidate(section, "", true);
+        }
+    }
+
+    #[test]
+    fn r11_30_the_name_of_another_person_under_a_disability_heading_is_not_the_candidates() {
+        for signs in [true, false] {
+            for within in ["Emergency Contact", "Parent or Guardian", "Manager"] {
+                let section = "Voluntary Self-Identification of Disability";
+                asks_no_name_of_the_candidate(section, within, signs);
+            }
+        }
+    }
+
+    /// The heading over a form can be the title of the job.
+    #[test]
+    fn a_name_under_the_title_of_a_managers_job_is_the_candidates() {
+        let own = Field {
+            section: "Corporate Finance Manager".to_owned(),
+            ..field("Name", Control::Text, true)
+        };
+        assert_eq!(says(&ada(), &own, &[]), "writes Ada Lovelace");
     }
 
     /// Workday gives a date 3 fields.
