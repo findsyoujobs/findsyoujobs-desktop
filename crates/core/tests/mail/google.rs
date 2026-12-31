@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+use std::sync::mpsc::{Receiver, channel};
 
 use super::web::google::{self, FakeGoogle, refusal};
 use super::*;
@@ -21,16 +22,25 @@ struct AtGoogle {
 
 impl AtGoogle {
     async fn new() -> Outcome<Self> {
+        let (_, opening) = channel();
+        Self::opening_until(opening).await
+    }
+
+    /// Its command that opens a page returns once the other end of `opening` is gone.
+    async fn opening_until(opening: Receiver<()>) -> Outcome<Self> {
         let google = FakeGoogle::start().await?;
         let mail = Postbox::trusting(Trust::only(google.authority())?).at_google(google.app()?);
         let (tell, opened) = unbounded_channel();
-        let tell = Mutex::new(tell);
+        let opener = Mutex::new((tell, opening));
         let app = App::with(|ctx| Ctx {
             mail: Arc::new(mail),
             open_link: Arc::new(move |link| {
                 let url = Url::parse(link.as_str()).map_err(std::io::Error::other)?;
-                let tell = tell.lock().map_err(|_| std::io::Error::other("poisoned"))?;
-                tell.send(url).map_err(std::io::Error::other)
+                let opener = opener.lock();
+                let (tell, opening) = &*opener.map_err(|_| std::io::Error::other("poisoned"))?;
+                tell.send(url).map_err(std::io::Error::other)?;
+                while opening.recv().is_ok() {}
+                Ok(())
             }),
             ..ctx
         })
@@ -218,6 +228,29 @@ async fn r10_4_a_cancel_a_second_sign_in_and_10_minutes_each_end_the_wait() -> O
     let (timed_out, late) = tokio::join!(at.asks(None), late);
     late?;
     assert_eq!(code(timed_out), Some(ErrorCode::Timeout));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4_a_cancel_and_10_minutes_end_the_wait_while_the_page_still_opens() -> Outcome {
+    for (end, moved) in [(ErrorCode::Timeout, 10), (ErrorCode::Cancelled, 0)] {
+        let (opened, opening) = channel();
+        let at = AtGoogle::opening_until(opening).await?;
+        let ends = async {
+            at.page().await?;
+            if end == ErrorCode::Cancelled {
+                at.app.call("mail.cancel_sign_in", json!({})).await?;
+            }
+            at.app.seam.run(Duration::from_mins(moved));
+            Outcome::Ok(())
+        };
+        let limit = Deadline::lasting(Duration::from_secs(30));
+        let both = async { tokio::join!(at.asks(None), ends) };
+        let (ended, done) = Clock::start(0).within(limit, both).await?;
+        done?;
+        assert_eq!(code(ended), Some(end));
+        drop(opened);
+    }
     Ok(())
 }
 

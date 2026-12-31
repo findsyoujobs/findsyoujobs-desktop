@@ -69,13 +69,15 @@ pub async fn sign_in(ctx: Ctx, input: SignInMailbox) -> Result<MailStatus, CoreE
     let trust = trust(&ctx)?;
     let waiting = SignIn::start(&app).await?;
     let url = waiting.page(input.address.as_deref()).into();
-    open_external(ctx.clone(), OpenExternal { url }).await?;
-    let limit = Deadline::MAIL_SIGN_IN;
+    let answer = async {
+        open_external(ctx.clone(), OpenExternal { url }).await?;
+        Ok::<_, CoreError>(waiting.finish(&trust, &input.goodbye).await?)
+    };
     let tokens = tokio::select! {
         () = ended.cancelled() => {
             return Err(CoreError::new(ErrorCode::Cancelled, "the sign-in was cancelled"));
         }
-        tokens = ctx.clock.within(limit, waiting.finish(&trust, &input.goodbye)) => tokens,
+        tokens = ctx.clock.within(Deadline::MAIL_SIGN_IN, answer) => tokens,
     };
     let late = |TimedOut| CoreError::new(ErrorCode::Timeout, "nobody answered on the page");
     let tokens = tokens.map_err(late)??;

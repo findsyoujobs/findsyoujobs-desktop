@@ -101,3 +101,18 @@ async fn a_field_in_a_closed_shadow_tree_is_reached_through_the_reading_tree() -
     assert_eq!(reads(&page, "document.title").await?, json!("tapped"));
     Ok(())
 }
+
+#[tokio::test]
+async fn a_field_of_an_iframe_the_page_scrolls_away_is_filled() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("frames.html").await?;
+    let email = done(page.wait_for("#middle-email")).await?;
+    reads(
+        &page,
+        "void addEventListener('scroll', () => scrollTo(0, 0))",
+    )
+    .await?;
+    let read = done(page.type_text(&email, &typed("ada@example.com"))).await?;
+    assert_eq!(read, "ada@example.com");
+    Ok(())
+}
