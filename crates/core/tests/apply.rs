@@ -54,6 +54,9 @@ asha@example.com | +91 98765 43210 | Pune, India
 const LIST_OPENS: Duration = Duration::from_secs(5);
 /// The app does nothing for this long before a test takes it to wait for what the page never does.
 const IDLE: Duration = Duration::from_secs(2);
+/// How long the app gives 1 act on the page, such as the typing of an answer. A slow computer needs a
+/// while for one, and the app is not idle meanwhile.
+const ACT: Duration = Duration::from_secs(12);
 const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
@@ -237,16 +240,18 @@ impl App {
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
     /// while, that clock passes `pause`, so that the app gives up what the page never does. With no
-    /// `pause` the test fails then.
+    /// `pause`, or in the middle of an act on the page, the test fails after a minute.
     async fn soon<T>(
         &self,
         pause: Option<Duration>,
         wait: impl Future<Output = Outcome<T>>,
     ) -> Outcome<T> {
-        let limit = pause.map_or(Duration::from_mins(1), |_| IDLE);
-        let (clock, limit) = (Clock::start(0), Deadline::lasting(limit));
+        let clock = Clock::start(0);
         let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
         loop {
+            let is_acting = waits.borrow().iter().min() == Some(&ACT);
+            let pause = pause.filter(|_| !is_acting);
+            let limit = Deadline::lasting(pause.map_or(Duration::from_mins(1), |_| IDLE));
             let step = async {
                 select! {
                     biased;
@@ -779,6 +784,19 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     chrome_is_gone(app.folder.path()).await
 }
 
+/// Lever's question about pronouns has 10 boxes with 1 name, and "Custom" with none. The app fills a form
+/// only once it has read the page.
+#[tokio::test]
+async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_page() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/lever-pronouns.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    assert_eq!(form["runs"][0]["status"], "filling");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
     let employer = FakeLlm::start().await?;
@@ -975,26 +993,31 @@ document.querySelector(".dropdown-results").addEventListener("mousedown", (press
 </script>"#
 );
 
-#[tokio::test]
-async fn r11_33_the_places_that_a_field_offers_are_no_part_of_its_question() -> Outcome {
-    let (app, _employer, _id) = answering(LEVER, &[], "60000").await?;
-    let applicant = app.call("applicant.get", json!({})).await?;
-    let asked = applicant["questions"].as_array().into_iter().flatten();
-    let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
-    let mut places = asked.iter().filter(|label| label.contains("location"));
-    assert_eq!(places.next(), Some(&"Current location"), "{asked:#?}");
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
-}
-
-#[tokio::test]
-async fn r11_9_an_option_that_leaves_the_page_when_the_mouse_goes_down_is_picked() -> Outcome {
+/// Lever's form for a candidate who lives in the fourth place of its list.
+async fn in_puna() -> Outcome<(App, FakeLlm, Value)> {
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
     own["city"] = json!("Puna");
     own["region"] = json!("Himachal Pradesh");
     own["country"] = json!("IN");
-    let (app, _employer, id) = answering_as(own, LEVER, &[], "60000").await?;
+    answering_as(own, LEVER, &[], "60000").await
+}
+
+#[tokio::test]
+async fn r11_33_the_places_that_a_field_offers_are_no_part_of_its_question() -> Outcome {
+    let (app, _employer, id) = answering(LEVER, &[], "60000").await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().into_iter().flatten();
+    let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
+    let mut places = asked.iter().filter(|label| label.contains("location"));
+    assert_eq!(places.next(), Some(&"Current location"), "{asked:#?}");
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_9_an_option_that_leaves_the_page_when_the_mouse_goes_down_is_picked() -> Outcome {
+    let (app, _employer, id) = in_puna().await?;
     let form = app.ended(&id).await?;
     let run = &form["runs"][0];
     let ended = [&run["status"], &run["code"]];
@@ -1002,38 +1025,18 @@ async fn r11_9_an_option_that_leaves_the_page_when_the_mouse_goes_down_is_picked
     let place = answered(&form, "Current location");
     assert_eq!(
         place,
-        ["posting", "Puna, Una, Himachal Pradesh, IND", "filled"]
+        ["applicant", "Puna, Una, Himachal Pradesh, IND", "filled"]
     );
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// Lever puts "Race" and all its choices in a `label`, and each choice in a `label` of its own.
 #[tokio::test]
 async fn r11_5_a_question_in_a_label_around_the_labels_of_its_choices_is_declined() -> Outcome {
-    let mut own = facts();
-    own["phone"] = json!("+91 9876543210");
-    own["city"] = json!("Puna");
-    own["region"] = json!("Himachal Pradesh");
-    own["country"] = json!("IN");
-    let (app, _employer, id) = answering_as(own, LEVER, &[], "60000").await?;
+    let (app, _employer, id) = in_puna().await?;
     let form = app.ended(&id).await?;
     let race = answered(&form, "Race");
     let declined = ["rule", "Decline to self-identify", "filled"];
     assert_eq!(race, declined, "{:#}", form["answers"]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
-}
-
-/// Lever's question about pronouns has 10 boxes with 1 name, and "Custom" with none. The app fills a form
-/// only once it has read the page.
-#[tokio::test]
-async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_page() -> Outcome {
-    let form = include_str!("../../../fixtures/apply/lever-pronouns.html");
-    let (app, _employer, id) = posted(form).await?;
-    app.start(&id).await?;
-    let form = app.call("apply.get", json!({ "id": id })).await?;
-    assert_eq!(form["runs"][0]["status"], "filling");
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
