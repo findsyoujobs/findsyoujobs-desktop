@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+  BASE: ${{ github.event_name != 'push' && 'HEAD^1' || github.event.created && 'origin/main' || github.event.before }}
 
 jobs:
   docs:
@@ -41,7 +41,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: A change adds no comment to code
-        run: python3 .github/scripts/comment_check.py "$BASE..HEAD"
+        run: python3 .github/scripts/comment_check.py "$BASE...HEAD"
 
   bans:
     name: Every ban fires on its past mistake
@@ -65,7 +65,7 @@ jobs:
           fetch-depth: 0
       - name: A change that edits code also edits a test
         continue-on-error: true
-        run: python3 .github/scripts/tdd_check.py "$BASE..HEAD"
+        run: python3 .github/scripts/tdd_check.py "$BASE...HEAD"
 
   size:
     name: The pull request is small enough to review
@@ -105,7 +105,12 @@ jobs:
       - name: Every commit is signed off
         if: github.event_name != 'merge_group'
         run: |
-          for commit in $(git rev-list --no-merges "$BASE..HEAD"); do
+          commits=$(git rev-list --no-merges "$BASE..HEAD")
+          if [ -z "$commits" ]; then
+            echo "$BASE..HEAD holds no commit but merges, so there is no sign-off to read"
+            [ "$GITHUB_EVENT_NAME" = push ]
+          fi
+          for commit in $commits; do
             grep -Eq '^Signed-off-by: .+ <.+>$' <<< "$(git show -s --format=%B "$commit")" || {
               echo "Missing DCO sign-off: $commit"; exit 1; }
           done

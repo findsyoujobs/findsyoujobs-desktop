@@ -9,6 +9,9 @@ to GitHub-hosted runners (.github/runners/README.md). Branch protection on
 import glob
 import os
 import re
+import subprocess
+import tempfile
+import textwrap
 import unittest
 
 from reach_check import LANGUAGES
@@ -42,6 +45,9 @@ RUNNER_RESET = "runner-reset.yml"
 PUSHES = {"ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
 EVENTS = ("pull_request", "merge_group", "push")
 BRANCH_PUSH = "a push to a builder's branch"
+NEW_BRANCH = "the first push to a builder's branch"
+NEW_BUILD = "a push that makes build again"
+NO_COMMIT = "0" * 40
 SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
@@ -110,9 +116,11 @@ def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[
         },
         "merge_group": {"github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
         "push": {"github.event.before": "pushed-over", "github.ref": "refs/heads/build"},
-        BRANCH_PUSH: {"github.event.before": "0" * 40, "github.ref": "refs/heads/boards-8"},
+        BRANCH_PUSH: {"github.event.before": "pushed-over", "github.ref": "refs/heads/boards-8"},
+        NEW_BRANCH: {"github.event.before": NO_COMMIT, "github.event.created": True, "github.ref": "refs/heads/boards-8"},
+        NEW_BUILD: {"github.event.before": NO_COMMIT, "github.event.created": True, "github.ref": "refs/heads/build"},
     }[event]
-    fields |= {"github.event_name": "push" if event == BRANCH_PUSH else event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
+    fields |= {"github.event_name": event if event in EVENTS else "push", "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
     text = re.sub(r"^\$\{\{ | \}\}$", "", expression)
     if "env.SLOW" in text:
         slow = re.search(r"^  SLOW: (.+)$", workflows()["ci.yml"], re.M).group(1)
@@ -265,9 +273,45 @@ class Workflows(unittest.TestCase):
             self.assertEqual(running(name, BRANCH_PUSH), running(name, "push"), name)
         self.assertEqual(running("Kani", BRANCH_PUSH), [])
 
-    def test_a_branch_compares_with_build_since_its_first_push_has_no_commit_before_it(self):
+    def test_the_first_push_of_a_branch_compares_with_the_branch_it_left_since_it_has_no_commit_before_it(self):
         base = re.search(r"^  BASE: (.+)$", workflows()["ci.yml"], re.M).group(1)
-        self.assertEqual(evaluate(base, BRANCH_PUSH), "origin/build")
+        self.assertEqual([evaluate(base, event) for event in (BRANCH_PUSH, NEW_BRANCH, NEW_BUILD)], ["origin/build", "origin/build", "origin/main"])
+        self.assertEqual(evaluate(re.search(r"^  BASE: (.+)$", workflows()["repo.yml"], re.M).group(1), NEW_BUILD), "origin/main")
+
+    def test_a_check_on_a_push_reads_the_diff_since_the_branch_left_its_base(self):
+        for name in ("No comments outside the keep list", "Code changes carry tests"):
+            self.assertRegex(job(name), r'_check\.py "\$BASE\.\.\.HEAD"\n', name)
+
+    def test_the_sign_off_check_fails_when_it_cannot_read_the_commits_and_when_a_pull_request_has_none(self):
+        text = dict(steps(job("Developer Certificate of Origin")))["Every commit is signed off"]
+        script = textwrap.dedent(text.split("        run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as repo:
+            def git(*args: str) -> str:
+                done = subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@example.com", *args], cwd=repo, check=True, capture_output=True, text=True)
+                return done.stdout.strip()
+
+            def commit(message: str) -> str:
+                git("commit", "--allow-empty", "-m", message)
+                return git("rev-parse", "HEAD")
+
+            def checked(base: str, event: str = "push") -> tuple[int, str]:
+                env = {"PATH": os.environ["PATH"], "BASE": base, "GITHUB_EVENT_NAME": event}
+                done = subprocess.run(["bash", "-e", "-c", script], cwd=repo, env=env, capture_output=True, text=True, check=False)
+                return done.returncode, done.stdout + done.stderr
+
+            git("init", "-q")
+            first = commit("first")
+            signed = commit("second\n\nSigned-off-by: A <a@example.com>")
+            self.assertEqual(checked(first)[0], 0)
+            code, said = checked(NO_COMMIT)
+            self.assertNotEqual(code, 0, said)
+            self.assertIn("Invalid revision range", said)
+            self.assertEqual(checked(signed, "push")[0], 0)
+            code, said = checked(signed, "pull_request")
+            self.assertNotEqual(code, 0, said)
+            self.assertIn("no commit", said)
+            unsigned = commit("third")
+            self.assertEqual(checked(signed), (1, f"Missing DCO sign-off: {unsigned}\n"))
 
     def test_a_check_compares_with_the_main_that_the_change_was_merged_into(self):
         for name in ("ci.yml", "repo.yml"):
