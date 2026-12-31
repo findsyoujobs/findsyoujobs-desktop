@@ -46,7 +46,7 @@ impl App {
     }
 
     /// The link and the reason of each board that the last scan did not read whole.
-    async fn unread(&self) -> Result<Vec<(String, String)>, Box<dyn Error>> {
+    pub async fn unread(&self) -> Result<Vec<(String, String)>, Box<dyn Error>> {
         let last_scan = &self.call("sources.list", json!({})).await?["last_scan"];
         let unread = last_scan["unread"].as_array().ok_or("no list")?.iter();
         let words = |value: &Value| value.as_str().unwrap_or_default().to_owned();

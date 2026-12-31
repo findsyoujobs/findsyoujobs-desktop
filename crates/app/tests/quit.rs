@@ -3,6 +3,7 @@
 //! app before it left running, and 1 queued of a kind this app lacks. It is ready once the window
 //! heard how the queued one ended.
 
+mod listed;
 mod real_window;
 
 use std::collections::BTreeSet;
@@ -22,15 +23,18 @@ use std::time::{Duration, Instant};
 use std::{env, fs, io, process, thread};
 
 use findsyoujobs::CORE_EVENT;
+#[cfg(unix)]
+use findsyoujobs_core::browser::installed_at;
 use findsyoujobs_core::dispatch::Dispatcher;
 #[cfg(unix)]
 use findsyoujobs_core::llm::Tools;
 use findsyoujobs_store::{FILE_NAME, Store};
-use real_window::{Helper, Screen, has_listed, keep_out_of_the_dock, unseen_context};
+use listed::has_listed;
+use real_window::{Helper, Screen, keep_out_of_the_dock, unseen_context};
 use serde_json::json;
 use tauri::async_runtime::block_on;
 use tauri::plugin::{self, TauriPlugin};
-use tauri::{AppHandle, Builder, Listener, Manager, RunEvent, Wry};
+use tauri::{App, AppHandle, Builder, Listener, Manager, RunEvent, Wry};
 use tempfile::TempDir;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -39,11 +43,9 @@ const FOLDER: &str = "FINDSYOUJOBS_QUIT_TEST_FOLDER";
 /// The child of this variable starts Chrome before it is ready.
 const CHROME: &str = "FINDSYOUJOBS_QUIT_TEST_CHROME";
 const READY: &str = "the window is ready";
-const WAIT: Duration = Duration::from_secs(5);
-/// macOS checks each new program before its first instruction. On a busy Mac that took over 5 s for the
-/// fake `claude`.
-#[cfg(unix)]
-const START: Duration = Duration::from_secs(30);
+/// This limit ends a test that hangs. The app itself gives its tools 5 s and its Chrome 3 s to end, and a
+/// busy Mac took over 5 s to start the fake `claude`.
+const WAIT: Duration = Duration::from_secs(30);
 #[cfg(unix)]
 const SIGKILL: i32 = 9;
 
@@ -61,6 +63,7 @@ fn app(folder: OsString) -> Outcome {
         builder,
         unseen_context(),
         Path::new(&folder),
+        App::primary_monitor,
         keep_out_of_the_dock,
     )
 }
@@ -156,6 +159,7 @@ fn every_quit_path_leaves_only_the_main_file_and_no_app_starts_before_it_recover
             );
             results.push((name, ends_the_tool(*quit, &screen)));
         }
+        start_a_first_chrome()?;
         for (path, quit) in paths {
             let name = format!("r9_9_chrome_is_gone_after_{}", path.replace(' ', "_"));
             results.push((name, ends_chrome(*quit, &screen)));
@@ -285,7 +289,7 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     });
 
     let mut app = the_app_on(&folder, screen)?.env("SHELL", shell).spawn()?;
-    let started = arrived(&told, START).map_err(|error| format!("no call started: {error}"));
+    let started = arrived(&told, WAIT).map_err(|error| format!("no call started: {error}"));
     if started.is_err() {
         run(&mut kill("-KILL", app.id()))?;
     }
@@ -321,6 +325,27 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
         return Err("the next start leaves the folder of the call".into());
     }
     Ok(store.close()?)
+}
+
+/// The app gives Chrome 20 s to start. The first Chrome on a new GitHub machine can need longer, so the
+/// first one here is not the app's:
+/// <https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52957959124/job/163963524242>.
+#[cfg(unix)]
+fn start_a_first_chrome() -> Outcome {
+    let profile = TempDir::new()?;
+    let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
+    let ended = Command::new(chrome.ok_or("this computer has no Google Chrome")?)
+        .args(["--headless", "--no-first-run", "--use-mock-keychain"])
+        .args(["--disable-updater-scheduler", "--dump-dom", "about:blank"])
+        .arg("--disable-features=MacAppCodeSignClone")
+        .arg(format!("--user-data-dir={}", profile.path().display()))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    if !ended.success() {
+        return Err(format!("the first Chrome ended {ended}").into());
+    }
+    Ok(())
 }
 
 /// The lock on Chrome's profile names the process that runs there. A Chrome that the app killed leaves
@@ -384,7 +409,7 @@ fn fake_tools(home: &Path) -> Result<PathBuf, Box<dyn Error>> {
         "claude",
         r#"if [ "$1" = auth ]; then echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit; fi
 exec 3>"$(dirname "$0")/alive"
-sleep 30 &
+sleep 300 &
 echo "the child runs" >&3
 wait"#,
     )?;
@@ -512,7 +537,7 @@ impl Dock {
         });
         #[expect(
             clippy::disallowed_methods,
-            reason = "the wait is on lsappinfo's first line, and a silent lsappinfo fails the test after 5 s instead of hanging it"
+            reason = "the wait is on lsappinfo's first line, and a silent lsappinfo fails the test after `WAIT` instead of hanging it"
         )]
         while !records.recv_timeout(WAIT)??.contains("sessionID=") {}
         Ok(Self(Some((listener, records))))
@@ -528,7 +553,7 @@ impl Dock {
         loop {
             #[expect(
                 clippy::disallowed_methods,
-                reason = "the wait is on macOS's next record, and a record that never comes fails the test after 5 s instead of hanging it"
+                reason = "the wait is on macOS's next record, and a record that never comes fails the test after `WAIT` instead of hanging it"
             )]
             let waited = records.recv_timeout(end.saturating_duration_since(Instant::now()));
             let record = waited.map_err(|error| {

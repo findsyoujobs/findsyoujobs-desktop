@@ -14,6 +14,12 @@ Core is AGPL-3.0-only. This file records carried material, with its license and 
 - **Source:** [tokotype/PlusJakartaSans](https://github.com/tokotype/PlusJakartaSans) and [hafontia/Fredoka-One](https://github.com/hafontia/Fredoka-One), both packaged by [Fontsource](https://fontsource.org).
 - **License:** SIL Open Font License 1.1, copyright 2020 The Plus Jakarta Sans Project Authors and 2016 The Fredoka Project Authors. The full text is in each package's `LICENSE` file.
 
+## The old app: Casey's prompt
+
+- **Carried:** in `crates/core/src/agent/system.md`, the reply of 1 JSON object with its message and its 1 call, the limit of 8 calls, and the rules on spending, on invented facts and on interviews. They come from `SYSTEM` in `sidecar/app/chat/agent.py`, rewritten for the actions of this app.
+- **Source:** the old app, commit `de98914`.
+- **License:** AGPL-3.0, the same owner.
+
 ## The old app: section names
 
 - **Carried:** in `crates/docs/src/markdown.rs`, `SECTION_NOUNS` starts from the section names of `sidecar/app/resume_check.py`. In `crates/docs/src/check.rs`, `not_a_resume`, `flat` and `instructions` keep the rules of `resume_check.py`. 1 test text, the lease, comes from `sidecar/tests/app/test_resume_check.py`.

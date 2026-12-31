@@ -63,6 +63,7 @@ fn r5_20_the_app_starts_an_overdue_scan_by_itself_once_its_window_drew() -> Outc
         mock_builder().plugin(draws()),
         tauri::generate_context!(test = true),
         folder.path(),
+        |_| Ok(None),
         |_| {},
     )?;
     let store = Store::open(folder.path())?;

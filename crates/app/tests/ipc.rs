@@ -10,7 +10,7 @@ use findsyoujobs_core::app::NoInput;
 use findsyoujobs_core::browser::Frame;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{
-    ACTIONS, ActionSpec, Cost, Ctx, Dispatcher, Reversibility, json_call, schema,
+    ACTIONS, ActionSpec, Agent, Cost, Ctx, Dispatcher, Reversibility, json_call, schema,
 };
 use findsyoujobs_core::error::CoreError;
 use findsyoujobs_core::identity;
@@ -27,11 +27,11 @@ use tokio::sync::{broadcast, watch};
 
 type Outcome = Result<(), Box<dyn Error>>;
 
-const WAIT: Duration = Duration::from_secs(5);
+const WAIT: Duration = Duration::from_secs(30);
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the wait is on the event, and a broken bridge fails the test after 5 s instead of hanging it"
+    reason = "the wait is on the event, and a broken bridge fails the test after `WAIT` instead of hanging it"
 )]
 fn arrived<T>(events: &mpsc::Receiver<T>) -> Result<T, mpsc::RecvTimeoutError> {
     events.recv_timeout(WAIT)
@@ -209,6 +209,7 @@ static WITH_A_PANICKING_ACTION: &[ActionSpec] = &[ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<NoInput>,
     output_schema: schema::<bool>,
     call: |ctx, input| json_call(ctx, input, breaks),

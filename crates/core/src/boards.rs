@@ -1,0 +1,478 @@
+//! How a scan reads a board: over HTTP from its own API, or in the app's Chrome, as a person would
+//! (`coding-agent/specs/05-discovery.md`, R5.26).
+
+use std::collections::{HashSet, VecDeque};
+use std::iter;
+use std::time::Duration;
+
+use findsyoujobs_sources::board::{Board, Listing};
+use findsyoujobs_sources::canonical::canonical_url;
+use findsyoujobs_sources::filters::WantedTitle;
+use findsyoujobs_sources::http::SourceError;
+use findsyoujobs_sources::job_boards::{Card, JobBoard, Opens, serves};
+use findsyoujobs_sources::posting::Posting;
+use findsyoujobs_sources::text::plain;
+use findsyoujobs_store::DueAt;
+use findsyoujobs_store::sources::{Source, pause_over};
+use serde_json::json;
+
+use crate::apply::mouse;
+use crate::browser::{BrowserError, Identity, Jar, Node, Page, PageError, Tab};
+use crate::clock::Deadline;
+use crate::countries;
+use crate::dispatch::Ctx;
+use crate::search::Search;
+
+/// The pages of results a scan reads for 1 title in 1 place. On a board of 25 jobs a page they hold 100 jobs, as many
+/// as 1 scan reads the texts of.
+const PAGES_A_SEARCH: usize = 4;
+
+/// How many jobs a page of results says there are, once it shows those it has. A heading such as "1 - 20 of 451" names
+/// its own ones first, and one with no number says there are none. A page that loads more results as it scrolls can hide
+/// them all for a moment.
+const TOTAL: &str = "(verbs, row) => {
+    const [heading] = verbs.find(row.total);
+    if (!heading) return null;
+    const [, total] = heading.innerText.match(/(?:\\d+ - \\d+ of )?(\\d[\\d.,]*)/) ?? ['', '0'];
+    return total === '0' || verbs.find(row.card).some(verbs.drawn) ? Number(total.replace(/\\D/g, '')) : null;
+}";
+
+/// Each result that the page shows, by its link without the query, which only names the search, or by the address of its
+/// id. An advert of another site has neither, so the listing names it as a job that the app can't read.
+const CARDS: &str = "(verbs, row) => {
+    const text = (node) => node?.innerText.trim() ?? '';
+    return verbs.find(row.card).map((card) => {
+        const link = card.querySelector(row.link);
+        const posted = row.posted && card.querySelector(row.posted);
+        const id = [card, link].map((node) => row.by_id && node?.getAttribute(row.by_id.attribute)).find(Boolean) ?? '';
+        const own = row.by_id ? id && row.by_id.address.replace('{id}', id) : link ? link.origin + link.pathname : '';
+        return [link ?? card, {
+            id,
+            link: own,
+            title: text(card.querySelector(row.title)),
+            company: text(card.querySelector(row.company)),
+            place: text(card.querySelector(row.place)),
+            facts: [...card.querySelectorAll(row.facts)].map(text),
+            posted: posted?.dateTime || posted?.title || text(posted),
+        }];
+    }).filter(([node]) => verbs.drawn(node));
+}";
+
+/// Waits until a click reaches the node or the button that takes away the box over it, and that one stays where it is.
+/// Returns whether it is the node. A node that the page replaced is no longer there to wait for.
+const IN_REACH: &str = "async (verbs, node, dismiss) => {
+    for (let last = {}; node.isConnected; await new Promise(requestAnimationFrame)) {
+        const next = (dismiss && verbs.find(dismiss).find(verbs.drawn)) || node;
+        const { x, y } = await verbs.aim(next);
+        if (x !== undefined && last.next === next && last.x === x && last.y === y) return next === node;
+        last = { next, x, y };
+    }
+    return true;
+}";
+
+/// The job boards in Chrome that can have a job for this search, as rows of a scan.
+pub(crate) fn serving(ctx: &Ctx, search: &Search) -> impl Iterator<Item = Source> {
+    let boards = ctx.job_boards.iter();
+    let serving = boards.filter(|board| !search.places_on(board).is_empty());
+    serving.map(|board| Source {
+        url: board.url.clone(),
+        source: board.name.clone(),
+        company: None,
+    })
+}
+
+/// The names of the job boards with jobs in this country that the app can't read there yet.
+pub(crate) fn missing(ctx: &Ctx, country: &str) -> Vec<String> {
+    let is_read = |name: &str| {
+        let mut rows = ctx.job_boards.iter();
+        rows.any(|row| row.name == name && row.serves(country))
+    };
+    let planned = ctx.planned_boards.iter();
+    let missing = planned.filter(|(name, countries)| serves(countries, country) && !is_read(name));
+    missing.map(|(name, _)| name.clone()).collect()
+}
+
+/// 1 board, and how the app reads it.
+pub(crate) enum Reader {
+    Api(Board),
+    Chrome(Box<InChrome>),
+}
+
+impl Reader {
+    pub fn of(ctx: &Ctx, url: &str, search: &Search) -> Result<Self, SourceError> {
+        match InChrome::at(ctx, url) {
+            Some(mut board) => {
+                board.look_for(search);
+                Ok(Self::Chrome(Box::new(board)))
+            }
+            None => Board::find(url).map(Self::Api),
+        }
+    }
+
+    /// Every job that the board lists. In Chrome, those of the first page of results.
+    pub async fn list(&mut self, ctx: &Ctx) -> Result<Listing, SourceError> {
+        match self {
+            Self::Api(board) => board.list(&ctx.http).await,
+            Self::Chrome(board) => {
+                let mut listing = Listing::default();
+                board.go_on(&mut listing, ctx).await;
+                match &listing.stopped_by {
+                    Some(unread) if listing.jobs() == 0 => Err(unread.clone()),
+                    _ => Ok(listing),
+                }
+            }
+        }
+    }
+
+    pub async fn go_on(&mut self, listing: &mut Listing, ctx: &Ctx) {
+        match self {
+            Self::Api(board) => board.go_on(listing, &ctx.http).await,
+            Self::Chrome(board) => board.go_on(listing, ctx).await,
+        }
+    }
+
+    /// Whether the board has pages of results that the app did not read yet.
+    pub fn has_more(&self) -> bool {
+        matches!(self, Self::Chrome(board) if !board.left.is_empty())
+    }
+
+    pub async fn company(&self, ctx: &Ctx) -> Result<Option<String>, SourceError> {
+        match self {
+            Self::Api(board) => board.company(&ctx.http).await,
+            Self::Chrome(_) => Ok(None),
+        }
+    }
+
+    pub async fn detail(&mut self, posting: Posting, ctx: &Ctx) -> Result<Posting, SourceError> {
+        match self {
+            Self::Api(board) => board.detail(posting, &ctx.http).await,
+            Self::Chrome(board) => board.detail(posting, ctx).await,
+        }
+    }
+}
+
+/// 1 page of the results of a search.
+#[derive(Clone)]
+struct Results {
+    title: String,
+    place: String,
+    page: usize,
+    /// How many jobs the pages before it listed.
+    listed: usize,
+}
+
+/// A job board in a tab of the app's Chrome, and how far the app has read it.
+pub(crate) struct InChrome {
+    board: &'static JobBoard,
+    left: VecDeque<Results>,
+    /// The address of the page of results whose jobs the app reads.
+    shown: Option<String>,
+    /// The tab that shows it. A failed read ends its tab, because a job can still lie over the results there.
+    tab: Option<Tab>,
+    /// When the board gives its next job.
+    next_job: Option<DueAt>,
+}
+
+impl InChrome {
+    /// The job board with this address, or `None` when the app reads none there in Chrome.
+    pub fn at(ctx: &Ctx, url: &str) -> Option<Self> {
+        let board = ctx.job_boards.iter().find(|board| board.url == url)?;
+        Some(Self {
+            board,
+            left: VecDeque::new(),
+            shown: None,
+            tab: None,
+            next_job: None,
+        })
+    }
+
+    fn look_for(&mut self, search: &Search) {
+        let places = search.places_on(self.board);
+        for WantedTitle { text, .. } in search.titles() {
+            self.left.extend(places.iter().map(|place| Results {
+                title: text.clone(),
+                place: place.clone(),
+                page: 1,
+                listed: 0,
+            }));
+        }
+    }
+
+    /// Adds the jobs of the next page of results. The first page of each search comes before any second one.
+    async fn go_on(&mut self, listing: &mut Listing, ctx: &Ctx) {
+        let Some(results) = self.left.front().cloned() else {
+            return;
+        };
+        listing.stopped_by = match self.next(&results, listing, ctx).await {
+            Ok(()) => {
+                self.left.pop_front();
+                listing.none_readable(&self.board.url)
+            }
+            Err(broken) => Some(broken),
+        };
+    }
+
+    async fn next(
+        &mut self,
+        results: &Results,
+        listing: &mut Listing,
+        ctx: &Ctx,
+    ) -> Result<(), SourceError> {
+        let Results {
+            title, place, page, ..
+        } = results;
+        self.shown = Some(self.board.results(title, place, *page));
+        self.show(ctx).await?;
+        let read = self.run(|page, board| async move { cards(&page, board).await });
+        let (total, cards) = read.await?;
+        let cards: Vec<Card> = cards.into_iter().map(|(_, card)| card).collect();
+        let links: HashSet<&String> = cards.iter().map(|card| &card.link).collect();
+        let listed = results.listed + links.len();
+        if self.board.is_paged() && listed < total && *page < PAGES_A_SEARCH {
+            self.left.push_back(Results {
+                page: page + 1,
+                listed,
+                ..results.clone()
+            });
+        }
+        let country = match &self.board.countries[..] {
+            [only] => countries::find(only).ok().map(|country| country.name),
+            _ => None,
+        };
+        (self.board).add(listing, cards, country, ctx.clock.now());
+        Ok(())
+    }
+
+    /// The job with the text that a click on its result opens. The app finds a job that no scan just listed by its
+    /// title.
+    pub async fn detail(&mut self, posting: Posting, ctx: &Ctx) -> Result<Posting, SourceError> {
+        if let Some(due) = self.next_job.take() {
+            ctx.clock.until(due).await;
+        }
+        let pause = self.board.seconds_a_job.map(Duration::from_secs);
+        self.next_job = pause.map(|pause| pause_over(ctx.clock.now(), pause));
+        let link = posting.url.clone().unwrap_or_default();
+        let by_title = || self.board.results(&posting.title, "", 1);
+        let url = self.shown.get_or_insert_with(by_title).clone();
+        if self.tab.is_none() {
+            self.show(ctx).await?;
+        }
+        let results = url.clone();
+        let open = |page, board| async move { open(&page, board, &results, &link).await };
+        let html = self.run(open).await?.ok_or_else(|| SourceError::BadReply {
+            url,
+            reason: "the results do not list the job".to_owned(),
+        })?;
+        Ok(Posting {
+            description: plain(&html),
+            ..posting
+        })
+    }
+
+    /// Shows the page of results. A board that refuses the headless Chrome gets the candidate's own from then on, and so
+    /// does every other site (`coding-agent/specs/09-browser.md`, R9.3).
+    async fn show(&mut self, ctx: &Ctx) -> Result<(), SourceError> {
+        let seen = self.open_tab(ctx).await?;
+        let shown = self.load(ctx).await;
+        let is_refused = matches!(shown, Err(SourceError::Status { status: 403, .. }));
+        if !is_refused || seen == Identity::Chrome {
+            return shown;
+        }
+        let changed = ctx.browser.set_identity(Identity::Chrome).await;
+        changed.map_err(|broken| self.unread(broken))?;
+        self.open_tab(ctx).await?;
+        self.load(ctx).await
+    }
+
+    /// Opens the board's tab when it has none, and returns what the board sees there.
+    async fn open_tab(&mut self, ctx: &Ctx) -> Result<Identity, SourceError> {
+        if let Some(tab) = &self.tab {
+            return Ok(tab.identity());
+        }
+        let jar = match self.board.needs_sign_in {
+            true => Jar::Profile,
+            false => Jar::Clean,
+        };
+        let opened = ctx.browser.open(jar).await;
+        let opened = opened.map_err(|broken| self.unread(broken))?;
+        Ok(self.tab.insert(opened).identity())
+    }
+
+    async fn load(&mut self, ctx: &Ctx) -> Result<(), SourceError> {
+        ctx.http.page_pause().await;
+        let url = self.shown.clone().unwrap_or_default();
+        let load = |page: Page, _| async move { page.navigate(&url).await.map(drop) };
+        self.run(load).await
+    }
+
+    async fn run<T, F>(
+        &mut self,
+        act: impl FnOnce(Page, &'static JobBoard) -> F,
+    ) -> Result<T, SourceError>
+    where
+        F: Future<Output = Result<T, PageError>>,
+    {
+        let done = match &self.tab {
+            Some(tab) => {
+                tab.run(Deadline::PAGE_LOAD, |page| act(page, self.board))
+                    .await
+            }
+            None => Err(BrowserError::PageClosed),
+        };
+        done.map_err(|broken| {
+            self.tab = None;
+            self.unread(broken)
+        })
+    }
+
+    fn unread(&self, broken: BrowserError) -> SourceError {
+        let url = self.shown.clone().unwrap_or_default();
+        let reason = broken.to_string();
+        match broken {
+            BrowserError::Missing { .. } => SourceError::NoChrome {
+                is_missing: true,
+                reason,
+            },
+            BrowserError::ProfileInUse
+            | BrowserError::LaunchFailed { .. }
+            | BrowserError::IdentityNotApplied { .. } => SourceError::NoChrome {
+                is_missing: false,
+                reason,
+            },
+            BrowserError::Deadline => SourceError::Timeout { url },
+            BrowserError::Page(PageError::HttpStatus { status, .. }) => {
+                SourceError::Status { url, status }
+            }
+            BrowserError::Page(PageError::Dns { .. } | PageError::LoadFailed { .. }) => {
+                SourceError::Unreachable { url, reason }
+            }
+            BrowserError::PageClosed | BrowserError::Page(_) => {
+                SourceError::BadReply { url, reason }
+            }
+        }
+    }
+}
+
+/// The script with the row's selectors, for a call that gives it the page's helpers.
+fn of_row(script: &str, board: &JobBoard) -> String {
+    format!("(verbs) => ({script})(verbs, {})", json!(board))
+}
+
+/// How many jobs the search found, and the results of this page.
+async fn cards(page: &Page, board: &JobBoard) -> Result<(usize, Vec<(Node, Card)>), PageError> {
+    let total = page.wait_until(&of_row(TOTAL, board)).await?;
+    let cards = match total {
+        0 => Vec::new(),
+        _ => page.survey(&of_row(CARDS, board)).await?,
+    };
+    Ok((total, cards))
+}
+
+/// Clicks the result with this link, and returns the text that opens, as HTML. `None` when no result has the link.
+async fn open(
+    page: &Page,
+    board: &JobBoard,
+    results: &str,
+    link: &str,
+) -> Result<Option<String>, PageError> {
+    while let Some((result, card)) = result_of(page, board, link).await? {
+        if press(page, &result, board, results).await? {
+            let text = board.text.replace("{id}", &card.id);
+            return text_of(page, board, &text, results).await.map(Some);
+        }
+    }
+    Ok(None)
+}
+
+async fn result_of(
+    page: &Page,
+    board: &JobBoard,
+    link: &str,
+) -> Result<Option<(Node, Card)>, PageError> {
+    let (_, cards) = cards(page, board).await?;
+    let is_wanted = |card: &Card| canonical_url(&card.link).is_ok_and(|other| other == link);
+    Ok(cards.into_iter().find(|(_, card)| is_wanted(card)))
+}
+
+/// Clicks a node, or takes away the box over it. Returns whether the node got the click. The page can change while the
+/// app moves the mouse, so the caller looks for the node again after a `false`. A click on what the page moved there
+/// can have opened anything, so the app then loads the results again.
+async fn press(
+    page: &Page,
+    node: &Node,
+    board: &JobBoard,
+    results: &str,
+) -> Result<bool, PageError> {
+    let dismiss = vec![json!(board.dismiss)];
+    let pressed = match page.ask(node, IN_REACH, dismiss).await {
+        Ok(true) => page.click(node, &mouse()).await.map(|_| true),
+        Ok(false) => clear(page, board).await.map(|()| false),
+        Err(broken) => Err(broken),
+    };
+    match pressed {
+        Err(PageError::ClickNotReceived) => page.navigate(results).await.map(|_| false),
+        Err(
+            PageError::NodeGone { .. } | PageError::TargetHidden | PageError::ClickBlocked { .. },
+        ) => Ok(false),
+        pressed => pressed,
+    }
+}
+
+/// Clicks the button that takes away the box over the page, and waits until the page draws it no more.
+async fn clear(page: &Page, board: &JobBoard) -> Result<(), PageError> {
+    let drawn = format!(
+        "(verbs) => verbs.find({}).filter(verbs.drawn).map((node) => [node, null])",
+        json!(board.dismiss)
+    );
+    let Some((button, ())) = page.survey(&drawn).await?.into_iter().next() else {
+        return Ok(());
+    };
+    page.click(&button, &mouse()).await?;
+    let gone = "async (verbs, node) => {
+        while (node.isConnected && verbs.drawn(node)) await new Promise(requestAnimationFrame);
+    }";
+    page.ask(&button, gone, Vec::new()).await
+}
+
+/// The text of the job that a click opened, as HTML, or nothing when the board has only a link to it. After it the page
+/// shows the results again. A click that comes before the page's own script is ready leads to the job's own page, which
+/// has no button to close it.
+async fn text_of(
+    page: &Page,
+    board: &JobBoard,
+    text: &str,
+    results: &str,
+) -> Result<String, PageError> {
+    let own = match &board.opens {
+        Opens::Tab => page.opened().await?,
+        Opens::Beside | Opens::Over(_) => page.clone(),
+    };
+    let texts: Vec<&str> = iter::once(text).chain(board.elsewhere.as_deref()).collect();
+    let texts = texts.join(", ");
+    let opened = own.wait_for(&texts).await?;
+    let read = "(_, node, text) => node.matches(text) ? node.innerHTML : ''";
+    let html = own.ask(&opened, read, vec![json!(text)]).await?;
+    let close = match &board.opens {
+        Opens::Tab => {
+            own.close().await?;
+            return Ok(html);
+        }
+        Opens::Beside => return Ok(html),
+        Opens::Over(close) => close,
+    };
+    while let Some(button) = page.query(close).await?.first() {
+        if press(page, button, board, results).await? {
+            let gone = format!(
+                "(async () => {{
+                    const isShown = () => [...document.querySelectorAll({})].some((text) => text.checkVisibility());
+                    while (isShown()) await new Promise(requestAnimationFrame);
+                }})()",
+                json!(texts)
+            );
+            page.read(&gone).await?;
+            return Ok(html);
+        }
+    }
+    page.navigate(results).await?;
+    Ok(html)
+}

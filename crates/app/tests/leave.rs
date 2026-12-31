@@ -1,6 +1,7 @@
 //! The app's real window on a page that tries to leave for another site. It runs in a child process
 //! on the real event loop, because the loop takes the main thread. The child's window stays hidden.
 
+mod listed;
 mod real_window;
 
 use std::error::Error;
@@ -16,7 +17,8 @@ use findsyoujobs::with_core;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_store::Store;
-use real_window::{Screen, has_listed, keep_out_of_the_dock, unseen_context};
+use listed::has_listed;
+use real_window::{Screen, keep_out_of_the_dock, unseen_context};
 use tauri::plugin;
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Builder, Manager, Url, Wry};

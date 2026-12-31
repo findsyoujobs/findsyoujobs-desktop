@@ -1,4 +1,4 @@
-import { CoreError, call } from "../api/client";
+import { CoreError, call, on } from "../api/client";
 import type { Applicant, ErrorCode, Facts } from "../api/types";
 
 /** The code the core refuses each of these facts with. */
@@ -10,6 +10,7 @@ const reasons: readonly (readonly [keyof Facts, ErrorCode])[] = [
   ["website", "not_a_web_link"],
 ];
 
+export type Sends = { key: string; companies: readonly string[] };
 type Failed = { error: unknown; retry: () => void };
 export type Known = {
   phase: "known";
@@ -20,6 +21,8 @@ export type Known = {
   refused: ReadonlyMap<keyof Facts, { typed: string; code: ErrorCode }>;
   /** The question whose answer did not save. */
   unanswered: (Failed & { key: string }) | undefined;
+  /** The question answered last, and the employers whose form the core sends for it. */
+  sent?: Sends | undefined;
 };
 export type ApplicantState = { phase: "loading" } | { phase: "unopened"; error: unknown } | Known;
 export type ApplicantStore = {
@@ -33,7 +36,7 @@ export type ApplicantStore = {
   answer: (key: string, answer: string) => void;
 };
 
-/** Keeps what the app puts in forms in step with the core. It asks nothing before the first `open`. */
+/** Keeps what the app puts in forms in step with the core, again each time a form moves. It asks nothing before the first `open`. */
 export function startApplicant(): ApplicantStore {
   const watchers = new Set<() => void>();
   let state: ApplicantState = { phase: "loading" };
@@ -106,13 +109,26 @@ export function startApplicant(): ApplicantStore {
   function answer(key: string, words: string): void {
     inTurn(
       async () => {
-        const answered = await call("applicant.answer", { key, answer: words });
-        change({ unanswered: undefined });
-        return answered;
+        const { applicant, sends } = await call("applicant.answer", { key, answer: words });
+        change({ unanswered: undefined, sent: { key, companies: sends } });
+        return applicant;
       },
       (error) => change({ unanswered: { key, error, retry: () => answer(key, words) } }),
     );
   }
+
+  function load(): void {
+    inTurn(
+      () => call("applicant.get", {}),
+      (error) => {
+        if (state.phase !== "known") show({ phase: "unopened", error });
+      },
+    );
+  }
+
+  on("operation.changed", ({ kind, progress }) => {
+    if (kind === "apply" && progress === null && state.phase === "known") load();
+  }).catch(reportError);
 
   return {
     read: () => state,
@@ -124,12 +140,8 @@ export function startApplicant(): ApplicantStore {
     },
     open() {
       if (state.phase === "unopened") show({ phase: "loading" });
-      inTurn(
-        () => call("applicant.get", {}),
-        (error) => {
-          if (state.phase !== "known") show({ phase: "unopened", error });
-        },
-      );
+      change({ sent: undefined });
+      load();
     },
     save,
     hold,
