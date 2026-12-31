@@ -12,5 +12,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(not(unix))]
 fn main() {
-    println!("0 tests: a shell script starts the Chrome of this test, and Windows runs none");
+    eprintln!("0 tests: a shell script starts the Chrome of this test, and Windows runs none");
 }

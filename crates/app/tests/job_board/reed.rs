@@ -20,7 +20,7 @@ use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::dispatch::Dispatcher;
 use findsyoujobs_core::seams::{CHROME, CLOCK};
 use findsyoujobs_store::Store;
-use real_window::{Screen, keep_out_of_the_dock, unseen_context};
+use real_window::{Screen, has_listed, keep_out_of_the_dock, unseen_context};
 use serde_json::{Value, json};
 use server::{Answer, Request, Server, reply};
 use tauri::async_runtime::{block_on, spawn};
@@ -41,6 +41,9 @@ const JOB: &str = "/jobs/ai-software-engineer-investment-management-c-net-angula
 pub fn main() -> Outcome {
     if let Some(folder) = env::var_os(FOLDER) {
         return app(folder);
+    }
+    if has_listed(TEST) {
+        return Ok(());
     }
     block_on(the_app_reads_reed())?;
     println!("test {TEST} ... ok");
