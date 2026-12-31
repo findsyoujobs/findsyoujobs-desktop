@@ -206,6 +206,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "read_only",
             "no_page",
             "no_click",
+            "no_choose",
+            "no_line_break",
             "element_expired"
         ]))
     );

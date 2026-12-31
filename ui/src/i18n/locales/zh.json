@@ -987,6 +987,8 @@
     "read_only": "此聊天设为“只读”，所以 Casey 只会改动文档。",
     "no_page": "Casey 没有打开任何页面。",
     "no_click": "Casey 还不能在页面上点击。",
+    "no_choose": "Casey 还不能在页面上选择选项。",
+    "no_line_break": "Casey 还不能在页面上输入超过 1 行的文字。",
     "element_expired": "Casey 还没来得及操作，页面就变了。"
   },
   "tailored": {

@@ -153,29 +153,27 @@ async fn r13_19_a_click_on_an_open_page_is_refused_and_leaves_the_page_as_it_is(
 }
 
 #[tokio::test]
-async fn casey_chooses_by_the_words_of_the_option() -> Outcome {
+async fn r13_28_a_choice_on_an_open_page_is_refused_and_leaves_the_page_as_it_is() -> Outcome {
     let page = Turned::at("fields.html").await?;
-    let look = page.call("browser.observe", json!({})).await?;
-    let elements = look["elements"].as_array().ok_or("no elements")?;
-    let offers = |options: Value| {
-        let one = elements.iter().find(|one| one["options"] == options);
-        one.map(|one| one["id"].clone()).ok_or("no such list")
+    let before = page.call("browser.observe", json!({})).await?;
+    let elements = before["elements"].as_array().ok_or("no elements")?;
+    let choices = elements.iter().filter(|one| one["kind"] == "choice");
+    let mut tried = 0;
+    for one in choices {
+        let option = one["options"][0].as_str().unwrap_or("on");
+        let input = json!({ "id": one["id"], "option": option });
+        let (code, _) = page.refused("browser.choose", input).await?;
+        assert_eq!(code, ErrorCode::NoChoose, "{one}");
+        tried += 1;
+    }
+    assert!(tried > 1, "{before}");
+    let held = |seen: &Value| {
+        let elements = seen["elements"].as_array().into_iter().flatten();
+        let held = elements.map(|one| [&one["label"], &one["value"]].map(Value::clone));
+        held.collect::<Vec<_>>()
     };
-    let numbers = offers(json!(["5", "7", "Ötzi"]))?;
-    let (code, why) = page
-        .refused("browser.choose", json!({ "id": numbers, "option": "6" }))
-        .await?;
-    assert_eq!(code, ErrorCode::BrowserFailed);
-    assert!(why.contains("Ötzi"), "it names what the list offers: {why}");
-    page.call("browser.choose", json!({ "id": numbers, "option": "Ötzi" }))
-        .await?;
-    let read = page.call("browser.read_text", json!({})).await?;
-    let text = read["text"].as_str().unwrap_or_default();
-    assert!(text.contains("Ötzi true;"), "{text}");
-    let terms = "old text Both the terms";
-    let on = json!({ "id": page.id("choice", terms).await?, "option": "on" });
-    page.call("browser.choose", on).await?;
-    assert_eq!(page.value("choice", terms).await?, "on");
+    let after = page.call("browser.observe", json!({})).await?;
+    assert_eq!(held(&after), held(&before));
     page.end().await
 }
 
@@ -188,7 +186,6 @@ async fn an_act_on_an_element_of_another_kind_is_refused() -> Outcome {
     };
     for (action, input) in [
         ("browser.type", json!({ "id": later, "text": "a" })),
-        ("browser.choose", json!({ "id": name, "option": "a" })),
         (
             "browser.upload",
             json!({ "id": name, "document_id": "resume" }),
@@ -202,21 +199,38 @@ async fn an_act_on_an_element_of_another_kind_is_refused() -> Outcome {
 }
 
 #[tokio::test]
-async fn a_line_break_goes_only_where_it_sends_nothing() -> Outcome {
+async fn r13_29_a_text_with_a_line_break_is_refused_in_every_field() -> Outcome {
     let page = Turned::at("fields.html").await?;
     let look = page.look().await?;
     let editable = look.iter().find(|one| one[3] == "old text");
-    let id = &editable.ok_or("no editable text")?[0];
-    let (_, why) = page
-        .refused("browser.type", json!({ "id": id, "text": "Hi\nthere" }))
-        .await?;
-    assert_eq!(why, "line_break_refused");
+    let editable = editable.ok_or("no editable text")?[0].clone();
+    let input = json!({ "id": editable, "text": "Hi\nthere" });
+    let (code, _) = page.refused("browser.type", input).await?;
+    assert_eq!(code, ErrorCode::NoLineBreak);
     page.end().await?;
+
     let page = Turned::at("leaves.html").await?;
     let id = page.id("text", "Message").await?;
-    page.call("browser.type", json!({ "id": id, "text": "a\nb" }))
+    for text in [
+        "\n",
+        "a\nb",
+        "a\n",
+        "a\r\nb",
+        "a\rb",
+        "a\u{b}b",
+        "a\u{c}b",
+        "a\u{85}b",
+        "a\u{2028}b",
+        "a\u{2029}b",
+    ] {
+        let input = json!({ "id": id, "text": text });
+        let (code, why) = page.refused("browser.type", input).await?;
+        assert_eq!(code, ErrorCode::NoLineBreak, "{text:?}");
+        assert!(why.contains("may send"), "{why}");
+    }
+    page.call("browser.type", json!({ "id": id, "text": "a b" }))
         .await?;
-    assert_eq!(page.value("text", "Message").await?, "a\nb");
+    assert_eq!(page.value("text", "Message").await?, "a b");
     page.end().await
 }
 

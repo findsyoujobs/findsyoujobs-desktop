@@ -6,7 +6,14 @@ use std::sync::LazyLock;
 
 use serde_json::{Map, Value};
 
-use crate::dispatch::{ACTIONS, ActionSpec, Agent, Cost};
+use crate::app::NoOutput;
+use crate::apply::page::{self, TypeText};
+use crate::dispatch::{ACTIONS, ActionSpec, Agent, Cost, Ctx};
+use crate::error::{CoreError, ErrorCode};
+
+const LINE_BREAKS: [char; 7] = [
+    '\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
+];
 
 fn all() -> impl Iterator<Item = &'static ActionSpec> {
     let is_tool =
@@ -17,6 +24,17 @@ fn all() -> impl Iterator<Item = &'static ActionSpec> {
 /// The action that Casey calls by this name, or none when it may call none.
 pub(super) fn tool(name: &str) -> Option<&'static ActionSpec> {
     all().find(|action| action.name == name)
+}
+
+/// Types 1 line for Casey. The page gets a line break as a press of Enter, and a chat can send on it.
+pub(crate) async fn type_line(ctx: Ctx, input: TypeText) -> Result<NoOutput, CoreError> {
+    if input.text.contains(LINE_BREAKS) {
+        return Err(CoreError::new(
+            ErrorCode::NoLineBreak,
+            "a line break may send something in the user's name, and the app can't stop that yet",
+        ));
+    }
+    page::type_text(ctx, input).await
 }
 
 /// The list of tools that ends the system text: each action Casey may call, then the types that their

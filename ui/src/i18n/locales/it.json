@@ -991,6 +991,8 @@
     "read_only": "Questa chat è su Sola lettura, quindi Casey cambia solo documenti.",
     "no_page": "Casey non ha nessuna pagina aperta.",
     "no_click": "Casey non può ancora fare clic su una pagina.",
+    "no_choose": "Casey non può ancora scegliere un'opzione su una pagina.",
+    "no_line_break": "Casey non può ancora scrivere più di 1 riga su una pagina.",
     "element_expired": "La pagina è cambiata prima che Casey potesse agire."
   },
   "tailored": {

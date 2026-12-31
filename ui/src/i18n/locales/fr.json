@@ -991,6 +991,8 @@
     "read_only": "Cette conversation est en Lecture seule, donc Casey ne modifie que des documents.",
     "no_page": "Casey n'a aucune page ouverte.",
     "no_click": "Casey ne peut pas encore cliquer sur une page.",
+    "no_choose": "Casey ne peut pas encore choisir une option sur une page.",
+    "no_line_break": "Casey ne peut pas encore écrire plus de 1 ligne sur une page.",
     "element_expired": "La page a changé avant que Casey ait pu agir."
   },
   "tailored": {

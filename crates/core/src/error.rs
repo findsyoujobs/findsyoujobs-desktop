@@ -143,6 +143,8 @@ pub enum ErrorCode {
     ReadOnly,
     NoPage,
     NoClick,
+    NoChoose,
+    NoLineBreak,
     ElementExpired,
 }
 

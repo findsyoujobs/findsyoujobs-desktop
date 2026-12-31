@@ -2141,6 +2141,8 @@
         "read_only",
         "no_page",
         "no_click",
+        "no_choose",
+        "no_line_break",
         "element_expired"
       ],
       "title": "ErrorCode",

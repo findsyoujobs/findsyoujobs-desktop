@@ -24,7 +24,9 @@ async fn r13_1_the_model_gets_each_action_but_the_excluded_ones_and_nothing_else
         .map(|action| action.name)
         .collect();
     assert_eq!(told, expected);
-    assert!(!system.contains("browser.click"), "{system}");
+    for withheld in ["browser.click", "browser.choose"] {
+        assert!(!system.contains(withheld), "{system}");
+    }
     let paid = ACTIONS.iter().filter(|action| action.cost != Cost::Free);
     for action in paid.filter(|action| told.contains(&action.name)) {
         assert!(
@@ -47,6 +49,8 @@ async fn r13_1_the_model_gets_each_action_but_the_excluded_ones_and_nothing_else
 async fn j13_3_a_tool_that_casey_may_not_call_fails_with_its_code_and_the_turn_goes_on() -> Outcome
 {
     let app = App::new().await?;
+    let yes = json!({ "id": "a-1", "option": "Yes" });
+    let lines = json!({ "id": "a-1", "text": "Hello,\nI am Asha." });
     let resume = json!({ "markdown": "# Me", "source_format": "typed", "source_filename": null });
     let chat = app
         .asked(
@@ -56,18 +60,22 @@ async fn j13_3_a_tool_that_casey_may_not_call_fails_with_its_code_and_the_turn_g
                 calls("I list.", "jobs.list", json!({ "colour": "red" })),
                 calls("I save.", "resume.save", resume),
                 calls("I press it.", "browser.click", json!({ "id": "a-1" })),
+                calls("I say yes.", "browser.choose", yes),
+                calls("I write.", "browser.type", lines),
                 says("I can't change your resume."),
             ],
         )
         .await?;
     let step = |text: &str, code: &str| ("tool".to_owned(), text.to_owned(), code.to_owned());
     assert_eq!(
-        shown(&chat)[1..5],
+        shown(&chat)[1..7],
         [
             step("I look.", "unknown_action"),
             step("I list.", "invalid_input"),
             step("I save.", "only_the_user"),
             step("I press it.", "no_click"),
+            step("I say yes.", "no_choose"),
+            step("I write.", "no_line_break"),
         ]
     );
     assert!(

@@ -987,6 +987,8 @@
     "read_only": "This chat is at Read only, so Casey changes nothing but documents.",
     "no_page": "Casey has no page open.",
     "no_click": "Casey can't click on a page yet.",
+    "no_choose": "Casey can't choose an option on a page yet.",
+    "no_line_break": "Casey can't type more than 1 line on a page yet.",
     "element_expired": "The page changed before Casey could act on it."
   },
   "tailored": {

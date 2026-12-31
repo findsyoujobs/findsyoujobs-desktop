@@ -987,6 +987,8 @@
     "read_only": "このチャットは「読み取りのみ」なので、Casey は書類のほかは何も変えません。",
     "no_page": "Caseyが開いているページはありません。",
     "no_click": "Casey はまだページ上でクリックできません。",
+    "no_choose": "Casey はまだページ上で選択肢を選べません。",
+    "no_line_break": "Casey はまだページ上で2行以上を入力できません。",
     "element_expired": "Caseyが操作する前にページが変わりました。"
   },
   "tailored": {
