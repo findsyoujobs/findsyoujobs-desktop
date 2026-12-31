@@ -886,7 +886,7 @@ test.each([
   await launch(fakeCore({ step, prefs: { titles: ["Cook"] } }));
   await heading(title);
   const page = screen.getByRole("main").className.split(" ");
-  expect([page.includes("overflow-y-auto"), page.includes("flex-col-reverse")]).toEqual([scrolls, scrolls]);
+  expect([page.includes("scroll-pane"), page.includes("flex-col-reverse")]).toEqual([scrolls, scrolls]);
   expect(screen.getByRole("main").firstElementChild?.classList.contains("min-h-0")).toBe(!scrolls);
 });
 
