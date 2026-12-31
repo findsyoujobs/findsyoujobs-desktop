@@ -29,6 +29,7 @@ use processes::chrome_is_gone;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
+use tokio::task::JoinHandle;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -86,28 +87,47 @@ struct App {
     ctx: Ctx,
     seam: Seam,
     dispatcher: Dispatcher,
+    queue: JoinHandle<()>,
     folder: TempDir,
     llm: FakeLlm,
 }
 
 impl App {
-    /// With a resume, a model that knows no answer, and the facts that forms ask.
-    async fn ready() -> Outcome<Self> {
-        let folder = TempDir::new()?;
+    /// Starts the app as its own launch does: it takes up the work that the last run left, and then its
+    /// queue goes on.
+    async fn on(folder: TempDir, llm: FakeLlm, secrets: Secrets) -> Outcome<Self> {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
-            secrets: Secrets::in_memory()?,
+            secrets,
             ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
         };
-        tokio::spawn(dispatch_loop(ctx.clone()));
-        let app = Self {
+        ctx.runner.recover().await?;
+        apply::recover(&ctx).await?;
+        Ok(Self {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
+            queue: tokio::spawn(dispatch_loop(ctx.clone())),
             ctx,
             seam,
             folder,
-            llm: FakeLlm::start().await?,
-        };
+            llm,
+        })
+    }
+
+    /// Stops the app with its work half done, then starts it again on the same data folder.
+    async fn restarted(self) -> Outcome<Self> {
+        self.queue.abort();
+        self.ctx.store.close()?;
+        self.ctx.browser.close().await;
+        chrome_is_gone(self.folder.path()).await?;
+        let secrets = self.ctx.secrets.clone();
+        Self::on(self.folder, self.llm, secrets).await
+    }
+
+    /// With a resume, a model that knows no answer, and the facts that forms ask.
+    async fn ready() -> Outcome<Self> {
+        let (folder, llm) = (TempDir::new()?, FakeLlm::start().await?);
+        let app = Self::on(folder, llm, Secrets::in_memory()?).await?;
         connect_to(&app.llm, &app.ctx).await?;
         app.call("llm.routes.set", json!({ "kind": "extract" }))
             .await?;
@@ -122,6 +142,14 @@ impl App {
     async fn closed(self) -> Outcome {
         self.ctx.browser.close().await;
         chrome_is_gone(self.folder.path()).await
+    }
+
+    async fn stops_before_submit(&self, stops: bool) -> Outcome {
+        let set = json!({ "stops_before_submit": stops });
+        self.call("settings.update", set).await?;
+        let told = self.call("settings.get", json!({})).await?;
+        assert_eq!(told["stops_before_submit"], stops);
+        Ok(())
     }
 
     async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {
@@ -213,9 +241,8 @@ impl App {
         self.soon(Some(LIST_OPENS), is_there).await
     }
 
-    /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
-    /// the run says that the form may be out.
-    async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
+    /// The page of the form once the count of its answers is as `is_time` says.
+    async fn page_with(&self, is_time: fn(&Value) -> bool) -> Outcome<Value> {
         let is_read = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
@@ -226,7 +253,31 @@ impl App {
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
-        let page = self.soon(Some(IDLE), is_read).await?;
+        self.soon(Some(IDLE), is_read).await
+    }
+
+    /// Goes to "First Name" of NICE's form as the candidate does, and presses 1 key there.
+    async fn press_in_the_first_name(
+        &self,
+        page: &Value,
+        key: &str,
+        by: u8,
+    ) -> Result<Value, CoreError> {
+        let click = |action: &str, held: bool| json!({ "type": "mouse", "action": action, "x": 0.002, "y": 0.5, "held": held, "wheel": 0.0 });
+        let press = |down: bool, key: &str, by: u8| json!({ "type": "key", "down": down, "key": key, "code": key, "key_code": by });
+        let mut events = vec![click("mousePressed", true), click("mouseReleased", false)];
+        let to_the_first_name = [("Tab", 9); 5];
+        for (key, by) in to_the_first_name.into_iter().chain([(key, by)]) {
+            events.extend([press(true, key, by), press(false, key, by)]);
+        }
+        self.call("browser.input", json!({ "page": page, "events": events }))
+            .await
+    }
+
+    /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
+    /// the run says that the form may be out.
+    async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
+        let page = self.page_with(is_time).await?;
         let drive = json!({ "page": page });
         self.call("browser.take_control", drive).await?;
         let is_out = async {
@@ -529,6 +580,9 @@ async fn at_nice(skill: &str, has_relatives: &str) -> Outcome<(App, FakeLlm, Val
     answering(NICE, &[&relatives[..], &SAID_TO_NICE].concat(), skill).await
 }
 
+/// Many times over, it leaves time to take the page while the app types it.
+const TAKES_LONG_TO_TYPE: &str = "Kafka, ";
+
 fn presses(employer: &FakeLlm) -> usize {
     let asked = employer.requests().into_iter();
     asked.filter(|one| one.path.starts_with(NICE_SENDS)).count()
@@ -581,18 +635,9 @@ async fn r11_32_a_menu_that_shows_another_answer_than_the_plan_stops_the_press()
 
 #[tokio::test]
 async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() -> Outcome {
-    let takes_long_to_type = "Kafka, ".repeat(30);
-    let (app, employer, id) = at_nice(&takes_long_to_type, "No").await?;
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
-    let click = |action: &str, held: bool| json!({ "type": "mouse", "action": action, "x": 0.002, "y": 0.5, "held": held, "wheel": 0.0 });
-    let press = |down: bool, key: &str, by: u8| json!({ "type": "key", "down": down, "key": key, "code": key, "key_code": by });
-    let mut events = vec![click("mousePressed", true), click("mouseReleased", false)];
-    let to_the_first_name = [("Tab", 9); 5];
-    for (key, by) in to_the_first_name.into_iter().chain([("Backspace", 8)]) {
-        events.extend([press(true, key, by), press(false, key, by)]);
-    }
-    let input = json!({ "page": page, "events": events });
-    app.call("browser.input", input).await?;
+    app.press_in_the_first_name(&page, "Backspace", 8).await?;
     app.call("browser.hand_back", json!({ "page": page }))
         .await?;
 
@@ -656,6 +701,103 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
     );
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
+}
+
+/// Whether the app refused a call because `stops_before_submit` is on.
+fn is_stopped(told: Result<Value, CoreError>) -> bool {
+    told.is_err_and(|error| error.code().to_string() == "stopped_before_submit")
+}
+
+/// The last run filled the form of an application, stopped where the app presses Submit, and sent nothing.
+async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Outcome<Value> {
+    let form = app.ended(id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(employer), 0, "the form went out: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["submitted_at"]];
+    let stopped = [json!("failed"), json!("stopped_before_submit"), Value::Null];
+    assert_eq!(ended, stopped.each_ref());
+    assert_eq!(run["screenshots"], 1, "no picture shows the filled form");
+    let application = app.call("applications.get", json!({ "id": id })).await?;
+    let card = &application["card"];
+    assert_eq!(
+        [&card["is_sent"], &card["form"]],
+        [&json!(false), &json!("not_sent")]
+    );
+    Ok(form)
+}
+
+#[tokio::test]
+async fn r11_46_the_stop_ends_a_run_that_fills_and_the_next_one_until_it_is_off() -> Outcome {
+    let (app, employer, id) = at_nice("Kafka", "No").await?;
+    app.stops_before_submit(true).await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.start(&id).await?;
+    let form = stopped_before_submit(&app, &employer, &id).await?;
+    assert_eq!(form["runs"].as_array().map(Vec::len), Some(3));
+    app.stops_before_submit(false).await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_46_a_run_that_a_restart_starts_again_stops_too() -> Outcome {
+    let (app, employer, id) = at_nice("Kafka", "No").await?;
+    app.stops_before_submit(true).await?;
+    let is_filling = |form: &Value| {
+        form["runs"].as_array().map(Vec::len) == Some(2) && form["runs"][0]["status"] == "filling"
+    };
+    app.recorded(&id, is_filling).await?;
+    let app = app.restarted().await?;
+    let form = stopped_before_submit(&app, &employer, &id).await?;
+    assert_eq!(form["runs"].as_array().map(Vec::len), Some(3));
+    assert_eq!(form["runs"][1]["status"], "interrupted");
+    app.closed().await
+}
+
+/// A box of 1 line in a form sends it on Enter, with no press on Submit.
+#[tokio::test]
+async fn r11_46_a_page_that_sends_itself_on_enter_stays_in_the_apps_hands() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    app.stops_before_submit(true).await?;
+    let told = app.press_in_the_first_name(&page, "Enter", 13).await;
+    assert!(is_stopped(told), "the page took the keys");
+    app.stops_before_submit(false).await?;
+    app.press_in_the_first_name(&page, "Enter", 13).await?;
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    assert_eq!(presses(&employer), 1, "Enter does not send this form");
+    app.closed().await?;
+
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    app.stops_before_submit(true).await?;
+    let page = app.page_with(|answers| answers["left"] == 1).await?;
+    let drive = json!({ "page": page });
+    let told = app.call("browser.take_control", drive).await;
+    assert!(is_stopped(told), "the app gave the page away");
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_46_an_answer_of_2_lines_types_no_enter_in_a_box_of_1_line() -> Outcome {
+    const EMPLOYER: &str = "Current Employer Name";
+    let said = [
+        &[(EMPLOYER, "Brightwater\nPune"), (RELATIVES, "No")],
+        &SAID_TO_NICE[..],
+    ]
+    .concat();
+    let (app, employer, id) = answering(NICE, &said, "Kafka").await?;
+    app.stops_before_submit(true).await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 0, "Enter sent the form: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["failed", "field_not_filled", EMPLOYER]);
+    app.closed().await
 }
 
 /// Where the answer to a question came from, the answer, and what became of it.

@@ -69,6 +69,15 @@ while True:
     if verb == "info":
         where = "/another/instance" if mode == "stranger" else folder
         answer["info"] = {"value": {"data_dir": where, "version": "0.1.0", "build": "debug"}}
+    if verb == "core":
+        name, sent = json.loads(args)["name"], json.loads(args)["input"]
+        with open(os.path.join(os.path.dirname(folder), "core.log"), "a") as told:
+            told.write(json.dumps([name, sent]) + "\n")
+        answer["core"] = {"value": {"stops_before_submit": mode != "lost the setting"}}
+        if mode == "no setting" and name == "settings.update":
+            answer["core"] = {"error": '{"code":"invalid_input","detail":"unknown field `stops_before_submit`"}'}
+        if mode == "never answers":
+            answer["core"] = {"pending": True}
     if verb == "upload":
         screen = f"{json.loads(args)['filename']} {json.loads(args)['bytes']}"
     if verb == "click" and json.loads(args)["name"] == "Missing":
@@ -299,6 +308,25 @@ class QaTest(unittest.TestCase):
         self.assertIn('no element is a button named "Missing"', said)
         steps = (Path(run) / "evidence" / "steps.log").read_text(encoding="utf-8")
         self.assertIn('FAILED: no element is a button named "Missing"', steps)
+
+    def asked_the_core(self, run: str) -> list[list[object]]:
+        return [json.loads(line) for line in (Path(run) / "core.log").read_text(encoding="utf-8").splitlines()]
+
+    def test_a_form_starts_once_the_running_app_said_that_it_stops_before_submit(self) -> None:
+        run = self.launched()
+        code, said = self.qa("apply", "--run", run, "--application", "an-application")
+        self.assertEqual(code, 0, said)
+        asked = [["settings.update", {"stops_before_submit": True}], ["settings.get", {}], ["apply.start", {"id": "an-application"}]]
+        self.assertEqual(self.asked_the_core(run), asked)
+
+    def test_a_form_never_starts_in_an_app_that_does_not_stop_before_submit(self) -> None:
+        for mode, why in (("no setting", "unknown field"), ("lost the setting", "does not stop before Submit"), ("never answers", "did not answer")):
+            with self.subTest(mode):
+                run = self.launched(mode=mode)
+                code, said = self.qa("apply", "--run", run, "--application", "an-application", mode=mode)
+                self.assertEqual(code, 1, said)
+                self.assertIn(why, said)
+                self.assertNotIn("apply.start", [name for name, _ in self.asked_the_core(run)])
 
     def test_an_upload_sends_the_files_name_and_bytes_and_logs_only_its_path(self) -> None:
         run = self.launched()

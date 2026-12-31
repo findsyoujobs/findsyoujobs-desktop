@@ -166,6 +166,11 @@ async fn r13_2_casey_changes_a_setting_but_never_its_own_limit() -> Outcome {
     let on = json!({ "autopilot_apply": true, "scoring_cap": 8 });
     let refused = code(&ctx, Level::Autopilot, "settings.update", on).await;
     assert_eq!(refused, Some(ErrorCode::OnlyTheUser));
+    for stops in [true, false] {
+        let stops = json!({ "stops_before_submit": stops });
+        let refused = code(&ctx, Level::Autopilot, "settings.update", stops).await;
+        assert_eq!(refused, Some(ErrorCode::OnlyTheUser));
+    }
     let cap = json!({ "scoring_cap": 8 });
     let changed = casey(&ctx, Level::Autopilot, "settings.update", cap).await;
     let changed = changed.map_err(|(code, why)| format!("{code}: {why}"))?;
