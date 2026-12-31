@@ -32,12 +32,12 @@ export function Dialog({ name, panel, popover = false, close, children }: Props)
   );
 }
 
-type TitledProps = Pick<Props, "name" | "close" | "children"> & { closes: string; line?: string; icon?: IconName };
+type TitledProps = Pick<Props, "name" | "close" | "children"> & { closes: string; line?: string; icon?: IconName; wide?: boolean };
 
 /** A window in the middle of the screen, with its name at the top beside the button that closes it. */
-export function TitledDialog({ name, line, icon, closes, close, children }: TitledProps) {
+export function TitledDialog({ name, line, icon, wide = false, closes, close, children }: TitledProps) {
   return (
-    <Dialog name={name} close={close} panel="w-full max-w-[620px] rounded-[18px]">
+    <Dialog name={name} close={close} panel={`w-full rounded-[18px] ${wide ? "max-w-[720px]" : "max-w-[620px]"}`}>
       <div className="flex min-h-0 flex-col gap-4 p-6">
         <div className="flex items-center justify-between gap-3">
           {icon && (

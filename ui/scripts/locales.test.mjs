@@ -33,6 +33,7 @@ const sameInEnglish = {
   "onboarding.step.chrome": codes,
   "settings.general": ["es"],
   "settings.mailbox": ["nl"],
+  "wanted.boards.sources": ["fr"],
 };
 
 function words(code) {
