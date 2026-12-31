@@ -2,7 +2,7 @@
 
 use findsyoujobs_sources::board::{Listing, lists_newest};
 use findsyoujobs_sources::job_boards::{ApplyAt, Card, JobBoard, shipped};
-use findsyoujobs_sources::posting::{JobType, Workplace};
+use findsyoujobs_sources::posting::{JobType, Posting, Workplace};
 
 use crate::Checked;
 
@@ -20,6 +20,7 @@ fn row(name: &str) -> Result<&'static JobBoard, Box<dyn std::error::Error>> {
 
 fn card(place: &str, facts: &[&str], posted: &str) -> Card {
     Card {
+        id: String::new(),
         link: "https://www.reed.co.uk/jobs/pilot/7".into(),
         title: "Pilot".into(),
         company: "Acme".into(),
@@ -27,6 +28,14 @@ fn card(place: &str, facts: &[&str], posted: &str) -> Card {
         facts: facts.iter().map(ToString::to_string).collect(),
         posted: posted.into(),
     }
+}
+
+/// The only job of a card on this board, as a scan in this country's only board reads it.
+fn job(board: &str, card: Card, country: &str) -> Result<Posting, Box<dyn std::error::Error>> {
+    let mut listing = Listing::default();
+    row(board)?.add(&mut listing, vec![card], Some(country), NOW);
+    let job = listing.postings.pop();
+    Ok(job.ok_or(format!("{listing:?}"))?)
 }
 
 fn posted_at(posted: &str) -> Result<Option<i64>, Box<dyn std::error::Error>> {
@@ -55,6 +64,11 @@ fn every_row_says_where_a_job_board_works_and_where_its_apply_button_leads() -> 
             ("arbeitsagentur", vec!["DE"], false, ApplyAt::ContactDetails),
             ("xing", vec!["AT", "CH", "DE"], false, ApplyAt::Employer),
             ("reed", vec!["GB"], false, ApplyAt::BoardSignIn),
+            ("foundit", vec!["IN"], false, ApplyAt::BoardSignIn),
+            ("glassdoor", vec!["IN"], false, ApplyAt::Employer),
+            ("indeed", vec!["IN"], false, ApplyAt::BoardSignIn),
+            ("instahyre", vec!["IN"], false, ApplyAt::BoardSignIn),
+            ("naukri", vec!["IN"], false, ApplyAt::BoardSignIn),
         ]
     );
     for row in &rows {
@@ -81,10 +95,39 @@ fn a_search_goes_to_the_address_of_its_page_by_the_boards_own_place_names() -> C
     assert_eq!(agency.place("Bavaria"), "Bayern (Bundesland)");
     assert_eq!(agency.place("Leipzig"), "Leipzig");
     assert_eq!(row("reed")?.place("Scotland"), "");
-    let third = agency.results("C++ & Rust", agency.place("Munich"), 3);
+    let third = agency.results("C++ & Rust", &agency.place("Munich"), 3);
     let asked =
         "?angebotsart=1&was=C%2B%2B+%26+Rust&wo=M%C3%BCnchen&umkreis=25&sort=veroeffdatum&page=3";
     assert_eq!(third, format!("{}/suche{asked}", agency.url));
+    let glassdoor = row("glassdoor")?;
+    let second = glassdoor.results("Bürokraft Pune", &glassdoor.place("Pune"), 2);
+    let asked = "B%C3%BCrokraft%20Pune-jobs-SRCH_IC2856202_KO0,14_IP2.htm?fromAge=7";
+    assert_eq!(second, format!("https://www.glassdoor.co.in/Job/{asked}"));
+    Ok(())
+}
+
+#[test]
+fn a_board_finds_an_indian_city_without_the_long_sign_on_its_vowels() -> Checked {
+    for name in ["naukri", "foundit", "instahyre", "indeed"] {
+        assert_eq!(row(name)?.place("Ghāziābād"), "Ghaziabad", "{name}");
+    }
+    assert_eq!(row("instahyre")?.place("Mangalūru"), "Mangalore");
+    assert_eq!(row("xing")?.place("Zürich"), "Zürich");
+    let glassdoor = row("glassdoor")?;
+    assert_eq!(glassdoor.place("Thāne"), "_IC2933225");
+    assert_eq!(glassdoor.place("Mysuru"), "", "all of India");
+    Ok(())
+}
+
+#[test]
+fn only_a_board_with_the_page_in_its_address_has_a_second_page() -> Checked {
+    let mut paged = Vec::new();
+    for row in &shipped()? {
+        paged.push((row.name.clone(), row.is_paged()));
+    }
+    let single: Vec<_> = paged.iter().filter(|(_, is_paged)| !is_paged).collect();
+    let names: Vec<_> = single.iter().map(|(name, _)| &**name).collect();
+    assert_eq!(names, ["foundit", "indeed", "instahyre"]);
     Ok(())
 }
 
@@ -116,6 +159,68 @@ fn a_card_gives_its_job_as_every_other_source_does() -> Checked {
         Some("https://www.reed.co.uk/jobs")
     );
     assert_eq!(job.posted_text, "Yesterday by Acme");
+    Ok(())
+}
+
+#[test]
+fn a_heading_that_holds_the_company_and_the_title_gives_both() -> Checked {
+    let headed = |heading: &str| Card {
+        title: heading.into(),
+        company: heading.into(),
+        ..card("Bangalore, Noida", &[], "")
+    };
+    let both = job(
+        "instahyre",
+        headed("Nykaa - Staff Engineer - Search"),
+        "India",
+    )?;
+    assert_eq!(
+        (&*both.company, &*both.title),
+        ("Nykaa", "Staff Engineer - Search")
+    );
+    let one = job("instahyre", headed("Pilot"), "India")?;
+    assert_eq!(one.title, "Pilot");
+    let dash = Card {
+        title: "Pilot - Boeing 737".into(),
+        ..card("Pune", &[], "")
+    };
+    let whole = job("naukri", dash, "India")?;
+    assert_eq!(
+        (&*whole.company, &*whole.title),
+        ("Acme", "Pilot - Boeing 737")
+    );
+    Ok(())
+}
+
+#[test]
+fn a_card_that_names_the_country_does_not_get_it_twice() -> Checked {
+    for (place, text) in [
+        ("Bengaluru, India", "Bengaluru, India"),
+        ("India", "India"),
+        ("Pune", "Pune, India"),
+        ("Indianapolis", "Indianapolis, India"),
+    ] {
+        let read = job("foundit", card(place, &[], ""), "India")?;
+        assert_eq!(read.location_text, text);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_card_says_its_pay_in_rupees() -> Checked {
+    for (pay, min, max) in [
+        ("INR 2.5 - 5.5 LPA", 250_000, 550_000),
+        ("3.5-3.75 Lacs PA", 350_000, 375_000),
+        ("₹14L - ₹17L (Employer provided)", 1_400_000, 1_700_000),
+        ("₹8,09,900 - ₹9,83,450 a year", 809_900, 983_450),
+        ("₹20,000 - ₹25,000 a month", 240_000, 300_000),
+    ] {
+        let read = job("foundit", card("Pune", &["3-5 Yrs", pay], ""), "India")?;
+        let salary = read.salary.as_ref().ok_or(pay)?;
+        assert_eq!((salary.min, salary.max), (Some(min), Some(max)), "{pay}");
+        assert_eq!(salary.currency.as_deref(), Some("INR"));
+        assert_eq!(read.salary_text, pay);
+    }
     Ok(())
 }
 
@@ -197,6 +302,14 @@ fn the_age_on_a_card_becomes_its_date() -> Checked {
         ("6 days ago", Some(NOW - 6 * day)),
         ("1 week ago by Acme", Some(NOW - 7 * day)),
         ("2 months ago", Some(NOW - 60 * day)),
+        ("Posted 10 hours ago", Some(NOW - 10 * HOUR)),
+        ("a day ago", Some(NOW - day)),
+        ("Posted a month ago", Some(NOW - 30 * day)),
+        ("an hour ago", Some(NOW - HOUR)),
+        ("3+ weeks ago", Some(NOW - 21 * day)),
+        ("24h", Some(NOW - day)),
+        ("9d", Some(NOW - 9 * day)),
+        ("30d+", Some(NOW - 30 * day)),
         ("23 December by Acme", Some(TODAY - 8 * day)),
         ("1 March by Acme", Some(TODAY - 305 * day)),
         ("31 December by Acme", Some(TODAY)),
@@ -204,6 +317,8 @@ fn the_age_on_a_card_becomes_its_date() -> Checked {
         ("Promoted by Acme", None),
         ("31.02.2026", None),
         ("3 moons ago", None),
+        ("3rd", None),
+        ("d", None),
     ] {
         assert_eq!(posted_at(posted)?, at, "{posted}");
     }

@@ -112,7 +112,7 @@ impl Search {
         let mut places: Vec<String> = Vec::new();
         for place in located {
             let name = place.city.or(place.region).unwrap_or_default();
-            let name = board.place(&name).to_owned();
+            let name = board.place(&name);
             if board.serves(place.country.code) && !places.contains(&name) {
                 places.push(name);
             }

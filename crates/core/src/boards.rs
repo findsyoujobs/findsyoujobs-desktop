@@ -3,15 +3,17 @@
 
 use std::collections::{HashSet, VecDeque};
 use std::iter;
+use std::time::Duration;
 
 use findsyoujobs_sources::board::{Board, Listing};
 use findsyoujobs_sources::canonical::canonical_url;
 use findsyoujobs_sources::filters::WantedTitle;
 use findsyoujobs_sources::http::SourceError;
-use findsyoujobs_sources::job_boards::{Card, JobBoard};
+use findsyoujobs_sources::job_boards::{Card, JobBoard, Opens};
 use findsyoujobs_sources::posting::Posting;
 use findsyoujobs_sources::text::plain;
-use findsyoujobs_store::sources::Source;
+use findsyoujobs_store::DueAt;
+use findsyoujobs_store::sources::{Source, pause_over};
 use serde_json::json;
 
 use crate::apply::mouse;
@@ -25,24 +27,28 @@ use crate::search::Search;
 /// as 1 scan reads the texts of.
 const PAGES_A_SEARCH: usize = 4;
 
-/// How many jobs a page of results says there are, once it shows those it has. A heading with no number says there are
-/// none. A page that loads more results as it scrolls can hide them all for a moment.
+/// How many jobs a page of results says there are, once it shows those it has. A heading such as "1 - 20 of 451" names
+/// its own ones first, and one with no number says there are none. A page that loads more results as it scrolls can hide
+/// them all for a moment.
 const TOTAL: &str = "(verbs, row) => {
     const [heading] = verbs.find(row.total);
     if (!heading) return null;
-    const [total] = heading.innerText.match(/\\d[\\d.,]*/) ?? ['0'];
+    const [, total] = heading.innerText.match(/(?:\\d+ - \\d+ of )?(\\d[\\d.,]*)/) ?? ['', '0'];
     return total === '0' || verbs.find(row.card).some(verbs.drawn) ? Number(total.replace(/\\D/g, '')) : null;
 }";
 
-/// Each result that the page shows, by its link without the query, which only names the search. An advert of another
-/// site has no link into the board, so the listing names it as a job that the app can't read.
+/// Each result that the page shows, by its link without the query, which only names the search, or by the address of its
+/// id. An advert of another site has neither, so the listing names it as a job that the app can't read.
 const CARDS: &str = "(verbs, row) => {
     const text = (node) => node?.innerText.trim() ?? '';
     return verbs.find(row.card).map((card) => {
         const link = card.querySelector(row.link);
-        const posted = card.querySelector(row.posted);
+        const posted = row.posted && card.querySelector(row.posted);
+        const id = [card, link].map((node) => row.by_id && node?.getAttribute(row.by_id.attribute)).find(Boolean) ?? '';
+        const own = row.by_id ? id && row.by_id.address.replace('{id}', id) : link ? link.origin + link.pathname : '';
         return [link ?? card, {
-            link: link ? link.origin + link.pathname : '',
+            id,
+            link: own,
             title: text(card.querySelector(row.title)),
             company: text(card.querySelector(row.company)),
             place: text(card.querySelector(row.place)),
@@ -152,6 +158,8 @@ pub(crate) struct InChrome {
     shown: Option<String>,
     /// The tab that shows it. A failed read ends its tab, because a job can still lie over the results there.
     tab: Option<Tab>,
+    /// When the board gives its next job.
+    next_job: Option<DueAt>,
 }
 
 impl InChrome {
@@ -163,6 +171,7 @@ impl InChrome {
             left: VecDeque::new(),
             shown: None,
             tab: None,
+            next_job: None,
         })
     }
 
@@ -208,7 +217,7 @@ impl InChrome {
         let cards: Vec<Card> = cards.into_iter().map(|(_, card)| card).collect();
         let links: HashSet<&String> = cards.iter().map(|card| &card.link).collect();
         let listed = results.listed + links.len();
-        if listed < total && *page < PAGES_A_SEARCH {
+        if self.board.is_paged() && listed < total && *page < PAGES_A_SEARCH {
             self.left.push_back(Results {
                 page: page + 1,
                 listed,
@@ -226,6 +235,11 @@ impl InChrome {
     /// The job with the text that a click on its result opens. The app finds a job that no scan just listed by its
     /// title.
     pub async fn detail(&mut self, posting: Posting, ctx: &Ctx) -> Result<Posting, SourceError> {
+        if let Some(due) = self.next_job.take() {
+            ctx.clock.until(due).await;
+        }
+        let pause = self.board.seconds_a_job.map(Duration::from_secs);
+        self.next_job = pause.map(|pause| pause_over(ctx.clock.now(), pause));
         let link = posting.url.clone().unwrap_or_default();
         let by_title = || self.board.results(&posting.title, "", 1);
         let url = self.shown.get_or_insert_with(by_title).clone();
@@ -350,19 +364,23 @@ async fn open(
     results: &str,
     link: &str,
 ) -> Result<Option<String>, PageError> {
-    while let Some(result) = result_of(page, board, link).await? {
+    while let Some((result, card)) = result_of(page, board, link).await? {
         if press(page, &result, board, results).await? {
-            return text_of(page, board, results).await.map(Some);
+            let text = board.text.replace("{id}", &card.id);
+            return text_of(page, board, &text, results).await.map(Some);
         }
     }
     Ok(None)
 }
 
-async fn result_of(page: &Page, board: &JobBoard, link: &str) -> Result<Option<Node>, PageError> {
+async fn result_of(
+    page: &Page,
+    board: &JobBoard,
+    link: &str,
+) -> Result<Option<(Node, Card)>, PageError> {
     let (_, cards) = cards(page, board).await?;
     let is_wanted = |card: &Card| canonical_url(&card.link).is_ok_and(|other| other == link);
-    let found = cards.into_iter().find(|(_, card)| is_wanted(card));
-    Ok(found.map(|(result, _)| result))
+    Ok(cards.into_iter().find(|(_, card)| is_wanted(card)))
 }
 
 /// Clicks a node, or takes away the box over it. Returns whether the node got the click. The page can change while the
@@ -408,22 +426,28 @@ async fn clear(page: &Page, board: &JobBoard) -> Result<(), PageError> {
 /// The text of the job that a click opened, as HTML, or nothing when the board has only a link to it. After it the page
 /// shows the results again. A click that comes before the page's own script is ready leads to the job's own page, which
 /// has no button to close it.
-async fn text_of(page: &Page, board: &JobBoard, results: &str) -> Result<String, PageError> {
-    let own = match &board.close {
-        Some(_) => page.clone(),
-        None => page.opened().await?,
+async fn text_of(
+    page: &Page,
+    board: &JobBoard,
+    text: &str,
+    results: &str,
+) -> Result<String, PageError> {
+    let own = match &board.opens {
+        Opens::Tab => page.opened().await?,
+        Opens::Beside | Opens::Over(_) => page.clone(),
     };
-    let texts: Vec<&str> = iter::once(&board.text)
-        .chain(&board.elsewhere)
-        .map(String::as_str)
-        .collect();
+    let texts: Vec<&str> = iter::once(text).chain(board.elsewhere.as_deref()).collect();
     let texts = texts.join(", ");
     let opened = own.wait_for(&texts).await?;
     let read = "(_, node, text) => node.matches(text) ? node.innerHTML : ''";
-    let html = own.ask(&opened, read, vec![json!(board.text)]).await?;
-    let Some(close) = &board.close else {
-        own.close().await?;
-        return Ok(html);
+    let html = own.ask(&opened, read, vec![json!(text)]).await?;
+    let close = match &board.opens {
+        Opens::Tab => {
+            own.close().await?;
+            return Ok(html);
+        }
+        Opens::Beside => return Ok(html),
+        Opens::Over(close) => close,
     };
     while let Some(button) = page.query(close).await?.first() {
         if press(page, button, board, results).await? {

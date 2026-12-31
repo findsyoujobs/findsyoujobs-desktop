@@ -293,11 +293,17 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - The registry has 356 boards of all 11 kinds: 200 Greenhouse, 46 Ashby, 36 Lever, 22 SmartRecruiters, 15 Teamtailor, 11 Workable, 10 Workday, 7 Personio, 6 Recruitee, 2 BambooHR and 1 Breezy. Each had at least 1 job on 2026-12-25 and answered the first full scan that day.
 - The registry also has the 5 open boards of [section 5.2][s5.2]: RemoteOK, Remotive, Arbeitnow, Hacker News and We Work Remotely. Their rows have no company, because each job names its own. A job that names none is one the app can't read. On 2026-12-31 they listed 100, 10, 2,556, 159 and 99 jobs, Arbeitnow up to its first status 429 ([proof][boards-proof]).
 - `sources.follow` also takes the link of a feed. The app knows a feed by its link: the link ends in `.rss`, `.xml`, `.atom` or `.rdf`, or a part of it is `rss`, `feed` or `atom`. A job's company comes from its own element, or from its title when most titles of the feed have the form "Acme: Pilot", "Pilot at Acme" or "Pilot // Acme". On 2026-12-31 the app read 9 of 11 feeds it tried. The feeds of VueJobs and Hasjob name no company, so the app says that it can read none of their jobs ([proof][boards-proof]).
-- 3 boards of [section 5.7][s5.7] are rows of `boards.toml`: Arbeitsagentur, Xing and Reed. The built code read each one on 2026-12-31, signed out, from a home line in India ([proof][boards-proof]). The other 12 have no row. LinkedIn waits for step 12, and the other 11 answered the app's Chrome with status 403 that day.
+- 8 boards of [section 5.7][s5.7] are rows of `boards.toml`: Arbeitsagentur, foundit, Glassdoor, Indeed, Instahyre, Naukri, Reed and Xing. The built code read each one on 2026-12-31, signed out, from a home line in India ([proof][boards-proof]). The rows of Glassdoor and Indeed read their sites for India only.
+- The other 7 have no row. LinkedIn waits for step 12. StepStone, CV-Library, Totaljobs and CWJobs refused the identity `chrome` too, and Seek and Adzuna showed it a check for humans ([matrix][board-identities]).
 - A scan searches a job board for each wanted title in each wanted place, if the board serves the country of that place. If the app can locate no wanted place, such as "Remote", it searches the boards of the candidate's country with no place. A board has no entry in `sources`, so the candidate can't turn 1 off yet.
 - A site can answer Chrome with no window, which says so in its user agent, with status 403. The scan then switches the app's Chrome to the identity `chrome` of [R9.3][R9.3] and asks the board 1 more time. Every later read uses that identity, on every board. A board that refuses this identity too counts as not read, with the reason `board_refused`.
 - A scan reads at most 4 pages of results for 1 title in 1 place. On a board of 25 jobs a page they hold 100 jobs, as many as 1 scan reads the texts of on 1 board. The first page of each search comes before any second page.
-- A row says what its board calls a place that it does not find by the app's name. Arbeitsagentur finds nothing for "Munich" and finds "München". If a board can't find a state at all, such as Xing with Hesse, the row makes the search cover the whole country, and the app leaves out the jobs that are elsewhere.
+- A row says where a clicked job opens: in a tab of its own, over the results, or beside them. foundit, Glassdoor and Indeed show it beside the results and leave it there. Their rows find its text by the job's id, so a job never gets the text of the job before it.
+- Glassdoor gives about 10 jobs a minute. The next request gets status 429, and so does every one in the 5 minutes after it. So its row lets 7 s pass from job to job. A scan for "Software Engineer" in Bengaluru read 20 of 20 texts that way in 2 min 27 s on 2026-12-31. With no pause it read 10 ([proof][boards-proof]).
+- foundit, Indeed and Instahyre have 1 page of results a search for the app: 100, 15 and 20 jobs. Indeed asks for a sign-in on page 2, foundit gives 100 at once, and Instahyre has no address for a second page. R5.26 reads Indeed signed in. The row reads it signed out, because no part of the app signs in to a board yet.
+- Indeed puts 1 job into its results that it hides from people, with an id such as `123456789abcdef0`. The app lists only results that the page draws, so it never opens that one.
+- Cards on Indeed and Instahyre name no date. Their rows ask for the last week on Indeed, and for the site's own order on Instahyre.
+- A row says what its board calls a place that it does not find by the app's name. Arbeitsagentur finds nothing for "Munich" and finds "München". If a board can't find a state at all, such as Xing with Hesse, the row makes the search cover the whole country, and the app leaves out the jobs that are elsewhere. Glassdoor finds a place only by a number, so its row holds the numbers of 27 Indian cities and of Delhi, and searches all of India for any other place. No board gets the long vowels of the app's Indian names, as in "Thāne", because Naukri, foundit and Instahyre find only "Thane".
 - Reed ignores an order by date in its address, so its row asks for the jobs of the last week: 159 of 1,113 for "Software Engineer" in London on 2026-12-31.
 - Some results have no text on the board. Arbeitsagentur shows only a link to another site for them, and the app keeps such a job with the failure `posting_empty`. An advert of another site between Xing's results has no page on Xing, so the scan names it as a job it can't read.
 - Arbeitnow answers about 15 pages a minute and then sends status 429. The scan waits the 60 s it asks for and goes on at the next page.
@@ -361,8 +367,8 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 | Board | Countries | Read signed out | Apply leads to | Proof |
 |---|---|---|---|---|
 | LinkedIn | Every country | The guest search, through the plugin (step 12) | The employer, or Easy Apply signed in | [design section 4.3][linkedin] |
-| Indeed | Every country | 1 results page a search, so it is read signed in | The employer, or Indeed's form signed in | [design section 4.4][boards] |
-| Glassdoor | US | Yes | The employer | [design section 4.4][boards] |
+| Indeed | Every country | Yes: 1 results page a search, with the full posting | The employer, or Indeed's form signed in | [design section 4.4][boards] |
+| Glassdoor | IN, US | Yes | The employer | [design section 4.4][boards] |
 | Naukri | IN | Yes | The employer, or Naukri's form signed in | [design section 4.4][boards] |
 | foundit | IN | Yes: the list and the full posting | Its sign-in page | [board reads][boardreads] |
 | Instahyre | IN | Yes: the list and the full posting | Not tried | [board reads][boardreads] |
@@ -537,5 +543,6 @@ CREATE TABLE company_facts (
 [notice-registry]: ../../THIRD_PARTY_NOTICES.md#the-old-app-the-registry-of-job-boards
 [title-match-scan]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-26-sri-96
 [places-proof]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-27-sri-102
+[board-identities]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-boards/headless-matrix.md
 [boards-proof]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-boards/README.md
 [registry-scan]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-25-registry-scan/README.md
