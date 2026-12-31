@@ -307,6 +307,20 @@
       "ready": "CV jest gotowe. Nic nie jest wysyłane.",
       "not_written": "Nie ma jeszcze CV. Nic nie jest wysyłane.",
       "open": "Zobacz"
+    },
+    "referrer": {
+      "add": "Dodaj osobę polecającą",
+      "sub": "Ktoś z firmy, kto Cię poleca. Aplikacja pamięta tę osobę tylko dla tej oferty.",
+      "name": "Imię i nazwisko",
+      "contact": "E-mail lub telefon",
+      "may_name": "Mam zgodę na podanie nazwiska tej osoby",
+      "may_name_line": "Bez tego formularz, który pyta o polecenie, dostaje odpowiedź Nie.",
+      "title": "Poleca Cię {{name}}.",
+      "named": "Formularz tej oferty, który o to pyta, dostaje to nazwisko.",
+      "unnamed": "Formularz tej oferty, który o to pyta, dostaje odpowiedź Nie, bo nie masz jeszcze zgody na podanie nazwiska.",
+      "change": "Zmień",
+      "remove": "Usuń",
+      "failed": "Osoba polecająca nie została zapisana"
     }
   },
   "applications": {
@@ -365,7 +379,9 @@
         "yes": "{{name}}: zgoda na polecenie",
         "no": "{{name}}: odmowa polecenia",
         "other": "{{name}}: odpowiedź w sprawie polecenia"
-      }
+      },
+      "answered": "Odpowiedź na „{{question}}”: {{answer}}",
+      "answered_line": "Z poleceń do tej oferty. Inna oferta w {{company}} dostaje Nie, dopóki ktoś się nie zgodzi."
     },
     "by": {
       "user": "Ty",
@@ -1146,7 +1162,8 @@
       "rule": "Według reguły aplikacji",
       "candidate": "Twoja odpowiedź",
       "model": "Od Twojego modelu AI",
-      "left_empty": "Puste"
+      "left_empty": "Puste",
+      "referral": "Z poleceń do tej oferty"
     },
     "pictures": "Obrazy wypełnionego formularza są w",
     "failed": {

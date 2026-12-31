@@ -1053,3 +1053,49 @@ async fn a_build_with_no_module_says_so_and_plans_nothing() -> Outcome {
     people::watch(app.ctx.clone()).await;
     Ok(())
 }
+
+#[tokio::test]
+async fn r12_26_a_job_keeps_1_referrer_with_a_name_and_a_contact_that_reads_as_one() -> Outcome {
+    let app = App::new().await?;
+    let id = app.job("Backend Engineer", None).await?;
+    let other = app.job("Data Engineer", None).await?;
+    let referrer = |name: &str, contact: &str, may_name: bool| json!({ "id": id, "referrer": { "name": name, "contact": contact, "may_name": may_name } });
+    for (name, contact, why) in [
+        (" ", "", ErrorCode::InvalidInput),
+        ("Mira K.", "mira@", ErrorCode::EmailInvalid),
+        ("Mira K.", "call me", ErrorCode::PhoneInvalid),
+    ] {
+        let input = referrer(name, contact, true);
+        assert_eq!(
+            app.refused("jobs.set_referrer", input).await?,
+            why,
+            "{name} {contact}"
+        );
+    }
+    let nobody = json!({ "id": "no-job", "referrer": null });
+    let unknown = app.refused("jobs.set_referrer", nobody).await?;
+    assert_eq!(unknown, ErrorCode::UnknownJob);
+    let job = app.call("jobs.get", json!({ "id": id })).await?;
+    assert_eq!(job["referrer"], Value::Null, "a refused referrer stayed");
+
+    for (name, contact) in [
+        ("Mira K.", ""),
+        ("Dev P.", "+91 98765 43210"),
+        ("Mira K.", "mira@example.com"),
+    ] {
+        let input = referrer(&format!(" {name} "), &format!("{contact} "), true);
+        let job = app.call("jobs.set_referrer", input).await?;
+        let kept = json!({ "name": name, "contact": contact, "may_name": true });
+        assert_eq!(job["referrer"], kept);
+    }
+    let twin = app.call("jobs.get", json!({ "id": other })).await?;
+    assert_eq!(
+        twin["referrer"],
+        Value::Null,
+        "another job got the referrer"
+    );
+    let gone = json!({ "id": id, "referrer": null });
+    let job = app.call("jobs.set_referrer", gone).await?;
+    assert_eq!(job["referrer"], Value::Null);
+    Ok(())
+}

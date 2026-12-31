@@ -112,6 +112,29 @@ CREATE TABLE replies (
   UNIQUE (contact_id, quote)
 );
 
+CREATE TABLE referrers (
+  job_id   TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
+  name     TEXT NOT NULL CHECK (name <> ''),
+  contact  TEXT NOT NULL,
+  may_name INTEGER NOT NULL CHECK (may_name IN (0, 1))
+) WITHOUT ROWID;
+
+CREATE TABLE new_form_answers (
+  run_id   TEXT NOT NULL REFERENCES apply_runs (id) ON DELETE CASCADE,
+  page     INTEGER NOT NULL,
+  position INTEGER NOT NULL,
+  section  TEXT NOT NULL,
+  label    TEXT NOT NULL,
+  required INTEGER NOT NULL CHECK (required IN (0, 1)),
+  source   TEXT NOT NULL CHECK (source IN ('applicant', 'resume', 'posting', 'search', 'referral', 'rule', 'candidate', 'model', 'left_empty')),
+  answer   TEXT NOT NULL,
+  state    TEXT NOT NULL CHECK (state IN ('planned', 'filled', 'empty', 'failed')),
+  PRIMARY KEY (run_id, page, position)
+) WITHOUT ROWID;
+INSERT INTO new_form_answers SELECT * FROM form_answers;
+DROP TABLE form_answers;
+ALTER TABLE new_form_answers RENAME TO form_answers;
+
 CREATE UNIQUE INDEX ix_operations_pitching ON operations (application_id)
   WHERE kind = 'referral_pitch' AND state IN ('queued', 'running', 'waiting');
 

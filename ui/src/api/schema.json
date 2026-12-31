@@ -57,6 +57,11 @@
           "type": "string"
         },
         {
+          "const": "referral",
+          "description": "Who refers the candidate for this job.",
+          "type": "string"
+        },
+        {
           "const": "rule",
           "description": "A rule of the app, such as the decline option of a question about gender.",
           "type": "string"
@@ -367,6 +372,17 @@
     "ApplicationEvent": {
       "description": "1 change in an application's history. A change of the notes names no stage.",
       "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferralAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the form asked and got, of a `referral_answered`."
+        },
         "at": {
           "format": "int64",
           "maximum": 9007199254740991,
@@ -441,7 +457,8 @@
         "at",
         "mail",
         "form",
-        "reply"
+        "reply",
+        "answer"
       ],
       "title": "ApplicationEvent",
       "type": "object"
@@ -476,6 +493,11 @@
         {
           "const": "person_replied",
           "description": "A person whom the app asked for a referral wrote back. `replies` holds it, so no event is ever\nstored for it.",
+          "type": "string"
+        },
+        {
+          "const": "referral_answered",
+          "description": "The form that went out said who referred the candidate. `form_answers` holds it, so no event is\never stored for it.",
           "type": "string"
         }
       ],
@@ -3539,6 +3561,17 @@
           ],
           "description": "The price of a score of it, or null until the app has a resume and a model."
         },
+        "referrer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Referrer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The person outside the people site whom the user entered for it."
+        },
         "score_error": {
           "anyOf": [
             {
@@ -3612,7 +3645,8 @@
         "fit",
         "scoring",
         "score_error",
-        "price"
+        "price",
+        "referrer"
       ],
       "title": "Job",
       "type": "object"
@@ -3967,6 +4001,30 @@
         "people"
       ],
       "title": "JobReferral",
+      "type": "object"
+    },
+    "JobReferrer": {
+      "additionalProperties": false,
+      "description": "The input of `jobs.set_referrer`: who refers the user for 1 job, or null for nobody.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "referrer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Referrer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "JobReferrer",
       "type": "object"
     },
     "JobRow": {
@@ -6529,6 +6587,23 @@
       "title": "ReasonKind",
       "type": "string"
     },
+    "ReferralAnswer": {
+      "description": "What a form that went out said of who referred the candidate.",
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "answer"
+      ],
+      "title": "ReferralAnswer",
+      "type": "object"
+    },
     "ReferralPerson": {
       "properties": {
         "accepted_at": {
@@ -6659,6 +6734,30 @@
         "jobs"
       ],
       "title": "Referrals",
+      "type": "object"
+    },
+    "Referrer": {
+      "additionalProperties": false,
+      "description": "A person outside the people site who refers the candidate for 1 job.",
+      "properties": {
+        "contact": {
+          "description": "An email address, a phone number or nothing.",
+          "type": "string"
+        },
+        "may_name": {
+          "description": "They said that the candidate may use their name. Without it, a form that asks gets \"No\".",
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "contact",
+        "may_name"
+      ],
+      "title": "Referrer",
       "type": "object"
     },
     "RefusedAnswer": {
@@ -9565,6 +9664,22 @@
           ],
           "type": "object"
         },
+        "jobs.set_referrer": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobReferrer"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "jobs.trash": {
           "additionalProperties": false,
           "properties": {
@@ -10599,6 +10714,7 @@
         "jobs.list",
         "jobs.read",
         "jobs.restore",
+        "jobs.set_referrer",
         "jobs.trash",
         "llm.holds.list",
         "llm.holds.retry",

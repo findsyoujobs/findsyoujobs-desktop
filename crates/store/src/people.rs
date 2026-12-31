@@ -123,6 +123,24 @@ const HEARD: &str = "SELECT c.name, r.quote, r.answer, r.read_at
         WHERE application_id = ?1 AND state IN ('sending', 'sent', 'unconfirmed'))
     ORDER BY r.read_at DESC, r.rowid DESC";
 
+const REFERRER: &str = "SELECT name, contact, may_name FROM referrers WHERE job_id = ?1";
+const SET_REFERRER: &str = "INSERT INTO referrers (job_id, name, contact, may_name)
+    VALUES (?1, ?2, ?3, ?4) ON CONFLICT (job_id) DO UPDATE
+    SET name = excluded.name, contact = excluded.contact, may_name = excluded.may_name";
+const FORGET_REFERRER: &str = "DELETE FROM referrers WHERE job_id = ?1";
+const REFERRED_BY: &str = "SELECT name, contact, 1 FROM (
+        SELECT r.name, r.contact, 0 AS after, 0 AS at
+        FROM referrers AS r JOIN applications AS a ON a.job_id = r.job_id
+        WHERE a.id = ?1 AND r.may_name
+        UNION ALL
+        SELECT c.name, '', 1, yes.read_at
+        FROM replies AS yes JOIN contacts AS c ON c.id = yes.contact_id
+        WHERE yes.answer = 'yes' AND yes.contact_id IN (SELECT contact_id FROM referral_asks
+            WHERE application_id = ?1 AND state IN ('sending', 'sent', 'unconfirmed'))
+            AND NOT EXISTS (SELECT 1 FROM replies AS no WHERE no.contact_id = yes.contact_id
+                AND no.answer = 'no' AND (no.read_at, no.rowid) > (yes.read_at, yes.rowid))
+    ) ORDER BY after, at LIMIT 1";
+
 pub(crate) const STATEMENTS: &[&str] = &[
     ACCOUNT,
     SET_ACCOUNT,
@@ -164,6 +182,10 @@ pub(crate) const STATEMENTS: &[&str] = &[
     ANSWER,
     REPLIES,
     HEARD,
+    REFERRER,
+    SET_REFERRER,
+    FORGET_REFERRER,
+    REFERRED_BY,
 ];
 
 /// The longest window of a budget. A spend that is older counts nowhere.
@@ -492,6 +514,18 @@ pub struct Heard {
     pub quote: String,
     pub answer: Answer,
     pub read_at: i64,
+}
+
+/// A person outside the people site who refers the candidate for 1 job.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Referrer {
+    pub name: String,
+    /// An email address, a phone number or nothing.
+    pub contact: String,
+    /// They said that the candidate may use their name. Without it, a form that asks gets "No".
+    pub may_name: bool,
 }
 
 pub fn account(db: &Connection) -> Result<Account, StoreError> {
@@ -930,4 +964,41 @@ pub fn heard(db: &Connection, application_id: &str) -> Result<Vec<Heard>, StoreE
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn referrer_of(row: &Row<'_>) -> rusqlite::Result<Referrer> {
+    Ok(Referrer {
+        name: row.get(0)?,
+        contact: row.get(1)?,
+        may_name: row.get(2)?,
+    })
+}
+
+/// The person whom the candidate entered for a job.
+pub fn referrer(db: &Connection, job_id: &str) -> Result<Option<Referrer>, StoreError> {
+    let found = db.query_row(REFERRER, [job_id], referrer_of);
+    Ok(found.optional()?)
+}
+
+pub fn set_referrer(
+    db: &Connection,
+    job_id: &str,
+    referrer: Option<&Referrer>,
+) -> Result<(), StoreError> {
+    match referrer {
+        Some(Referrer {
+            name,
+            contact,
+            may_name,
+        }) => db.execute(SET_REFERRER, (job_id, name, contact, may_name))?,
+        None => db.execute(FORGET_REFERRER, [job_id])?,
+    };
+    Ok(())
+}
+
+/// Whom a form of an application may name as its referrer: the person the candidate entered with their
+/// permission, or else the first one whom the app asked and who said yes and took nothing back.
+pub fn referred_by(db: &Connection, application_id: &str) -> Result<Option<Referrer>, StoreError> {
+    let found = db.query_row(REFERRED_BY, [application_id], referrer_of);
+    Ok(found.optional()?)
 }

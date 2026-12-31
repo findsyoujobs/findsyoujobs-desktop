@@ -305,6 +305,20 @@
       "ready": "Il curriculum è pronto. Non viene inviato nulla.",
       "not_written": "Non ha ancora un curriculum. Non viene inviato nulla.",
       "open": "Aprila"
+    },
+    "referrer": {
+      "add": "Aggiungi chi ti segnala",
+      "sub": "Qualcuno in azienda che ti segnala. L'app tiene questa persona solo per questa offerta.",
+      "name": "Nome",
+      "contact": "Email o telefono",
+      "may_name": "Mi ha detto che posso usare il suo nome",
+      "may_name_line": "Senza questo, un modulo che chiede se qualcuno ti ha segnalato riceve No.",
+      "title": "{{name}} ti segnala.",
+      "named": "Un modulo di questa offerta che lo chiede riceve questo nome.",
+      "unnamed": "Un modulo di questa offerta che lo chiede riceve No, perché non ti ha ancora detto che puoi usare il suo nome.",
+      "change": "Cambia",
+      "remove": "Rimuovi",
+      "failed": "Chi ti segnala non è stato salvato"
     }
   },
   "applications": {
@@ -363,7 +377,9 @@
         "yes": "{{name}} ha detto di sì a una segnalazione",
         "no": "{{name}} ha detto di no a una segnalazione",
         "other": "{{name}} ha risposto sulla segnalazione"
-      }
+      },
+      "answered": "Risposta a \"{{question}}\": {{answer}}",
+      "answered_line": "Dalle segnalazioni per questa offerta. Un'altra offerta di {{company}} riceve No finché qualcuno non dice di sì."
     },
     "by": {
       "user": "Tu",
@@ -1144,7 +1160,8 @@
       "rule": "Per una regola dell'app",
       "candidate": "La tua risposta",
       "model": "Dal tuo modello di IA",
-      "left_empty": "Lasciato vuoto"
+      "left_empty": "Lasciato vuoto",
+      "referral": "Dalle segnalazioni per questa offerta"
     },
     "pictures": "Le immagini del modulo compilato sono in",
     "failed": {

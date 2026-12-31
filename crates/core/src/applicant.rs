@@ -239,14 +239,10 @@ impl Facts {
             }
         }
         if !self.email.is_empty() && !is_email(&self.email) {
-            let detail = "the email is not 1 address";
-            return Err(CoreError::new(ErrorCode::EmailInvalid, detail));
+            return Err(no_email());
         }
         if !self.phone.is_empty() && !is_phone(&self.phone) {
-            let detail = format!(
-                "the phone has not {FEWEST_PHONE_DIGITS} to {MOST_PHONE_DIGITS} digits before an extension"
-            );
-            return Err(CoreError::new(ErrorCode::PhoneInvalid, detail));
+            return Err(no_phone());
         }
         for (name, link) in [
             ("linkedin", &mut self.linkedin),
@@ -307,6 +303,25 @@ fn is_phone(text: &str) -> bool {
     let digits = number.unwrap_or_default().chars();
     let digits = digits.filter(char::is_ascii_digit).count();
     (FEWEST_PHONE_DIGITS..=MOST_PHONE_DIGITS).contains(&digits)
+}
+
+fn no_email() -> CoreError {
+    CoreError::new(ErrorCode::EmailInvalid, "the email is not 1 address")
+}
+
+fn no_phone() -> CoreError {
+    let detail = format!(
+        "the phone has not {FEWEST_PHONE_DIGITS} to {MOST_PHONE_DIGITS} digits before an extension"
+    );
+    CoreError::new(ErrorCode::PhoneInvalid, detail)
+}
+
+/// Why a text is neither an email address nor a phone number, or `None` when it is 1 of them or empty.
+pub(crate) fn contact_problem(contact: &str) -> Option<CoreError> {
+    match contact.contains('@') {
+        true => (!is_email(contact)).then(no_email),
+        false => (!contact.is_empty() && !is_phone(contact)).then(no_phone),
+    }
 }
 
 fn is_web_link(link: &str) -> bool {

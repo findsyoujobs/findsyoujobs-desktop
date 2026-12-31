@@ -17,6 +17,7 @@ const sameInEnglish = {
   "about.licence": ["fr"],
   "about.licence_name": codes,
   "discover.filters": ["nl"],
+  "discover.referrer.name": ["de"],
   "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],
   "mailbox.form.port": ["de", "fr", "pl"],

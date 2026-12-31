@@ -305,6 +305,20 @@
       "ready": "Son CV est prêt. Rien n'est envoyé.",
       "not_written": "Elle n'a pas encore de CV. Rien n'est envoyé.",
       "open": "La voir"
+    },
+    "referrer": {
+      "add": "Ajouter une personne qui vous recommande",
+      "sub": "Quelqu'un de l'entreprise qui vous recommande. L'app garde cette personne pour cette offre seulement.",
+      "name": "Nom",
+      "contact": "E-mail ou téléphone",
+      "may_name": "Cette personne m'a dit que je peux donner son nom",
+      "may_name_line": "Sans cela, un formulaire qui demande si vous êtes recommandé reçoit Non.",
+      "title": "{{name}} vous recommande.",
+      "named": "Un formulaire de cette offre qui le demande reçoit ce nom.",
+      "unnamed": "Un formulaire de cette offre qui le demande reçoit Non, car cette personne n'a pas encore dit que vous pouvez donner son nom.",
+      "change": "Modifier",
+      "remove": "Retirer",
+      "failed": "La personne n'est pas enregistrée"
     }
   },
   "applications": {
@@ -363,7 +377,9 @@
         "yes": "{{name}} a dit oui à une recommandation",
         "no": "{{name}} a dit non à une recommandation",
         "other": "{{name}} a répondu au sujet de la recommandation"
-      }
+      },
+      "answered": "Réponse à « {{question}} » : {{answer}}",
+      "answered_line": "Des recommandations de cette offre. Une autre offre chez {{company}} reçoit Non tant que personne n'a dit oui."
     },
     "by": {
       "user": "Vous",
@@ -1144,7 +1160,8 @@
       "rule": "Selon une règle de l'app",
       "candidate": "Votre réponse",
       "model": "De votre modèle d'IA",
-      "left_empty": "Laissé vide"
+      "left_empty": "Laissé vide",
+      "referral": "Des recommandations de cette offre"
     },
     "pictures": "Les images du formulaire rempli sont dans",
     "failed": {

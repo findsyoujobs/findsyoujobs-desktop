@@ -303,6 +303,20 @@
       "ready": "Het cv is klaar. Er wordt niets verstuurd.",
       "not_written": "Er is nog geen cv voor. Er wordt niets verstuurd.",
       "open": "Bekijken"
+    },
+    "referrer": {
+      "add": "Voeg toe wie je aanbeveelt",
+      "sub": "Iemand bij het bedrijf die je aanbeveelt. De app bewaart die persoon alleen voor deze vacature.",
+      "name": "Naam",
+      "contact": "E-mail of telefoon",
+      "may_name": "Ik mag de naam van deze persoon gebruiken",
+      "may_name_line": "Zonder dit krijgt een formulier dat naar een aanbeveling vraagt Nee.",
+      "title": "{{name}} beveelt je aan.",
+      "named": "Een formulier voor deze vacature dat ernaar vraagt krijgt deze naam.",
+      "unnamed": "Een formulier voor deze vacature dat ernaar vraagt krijgt Nee, omdat je de naam nog niet mag gebruiken.",
+      "change": "Wijzigen",
+      "remove": "Verwijderen",
+      "failed": "De persoon is niet bewaard"
     }
   },
   "applications": {
@@ -361,7 +375,9 @@
         "yes": "{{name}} zei ja op een aanbeveling",
         "no": "{{name}} zei nee op een aanbeveling",
         "other": "{{name}} schreef terug over een aanbeveling"
-      }
+      },
+      "answered": "\"{{question}}\" beantwoord: {{answer}}",
+      "answered_line": "Uit de aanbevelingen voor deze vacature. Een andere vacature bij {{company}} krijgt Nee tot iemand daar ja op zegt."
     },
     "by": {
       "user": "Jij",
@@ -1142,7 +1158,8 @@
       "rule": "Volgens een regel van de app",
       "candidate": "Jouw antwoord",
       "model": "Van je AI-model",
-      "left_empty": "Leeg gelaten"
+      "left_empty": "Leeg gelaten",
+      "referral": "Uit de aanbevelingen voor deze vacature"
     },
     "pictures": "Afbeeldingen van het ingevulde formulier staan in",
     "failed": {

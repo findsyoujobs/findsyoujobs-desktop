@@ -303,6 +303,20 @@
       "ready": "Der Lebenslauf ist fertig. Es wird nichts gesendet.",
       "not_written": "Es gibt noch keinen Lebenslauf dafür. Es wird nichts gesendet.",
       "open": "Ansehen"
+    },
+    "referrer": {
+      "add": "Empfehlende Person hinzufügen",
+      "sub": "Jemand in der Firma, der dich empfiehlt. Die App merkt sich die Person nur für diesen Job.",
+      "name": "Name",
+      "contact": "E-Mail oder Telefon",
+      "may_name": "Ich darf den Namen dieser Person nennen",
+      "may_name_line": "Ohne diesen Haken antwortet die App auf die Frage nach einer Empfehlung mit Nein.",
+      "title": "{{name}} empfiehlt dich.",
+      "named": "Ein Formular für diesen Job, das danach fragt, bekommt diesen Namen.",
+      "unnamed": "Ein Formular für diesen Job, das danach fragt, bekommt Nein, weil du den Namen noch nicht nennen darfst.",
+      "change": "Ändern",
+      "remove": "Entfernen",
+      "failed": "Die empfehlende Person ist nicht gespeichert"
     }
   },
   "applications": {
@@ -361,7 +375,9 @@
         "yes": "{{name}} hat Ja zu einer Empfehlung gesagt",
         "no": "{{name}} hat Nein zu einer Empfehlung gesagt",
         "other": "{{name}} hat zur Empfehlung zurückgeschrieben"
-      }
+      },
+      "answered": "„{{question}}“ beantwortet: {{answer}}",
+      "answered_line": "Aus den Empfehlungen zu diesem Job. Ein anderer Job bei {{company}} bekommt Nein, bis jemand dafür Ja sagt."
     },
     "by": {
       "user": "Du",
@@ -1142,7 +1158,8 @@
       "rule": "Nach einer Regel der App",
       "candidate": "Deine Antwort",
       "model": "Von deinem KI-Modell",
-      "left_empty": "Leer gelassen"
+      "left_empty": "Leer gelassen",
+      "referral": "Aus den Empfehlungen zu diesem Job"
     },
     "pictures": "Bilder des ausgefüllten Formulars liegen in",
     "failed": {

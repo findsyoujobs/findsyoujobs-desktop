@@ -6,6 +6,7 @@ use findsyoujobs_docs::about;
 use findsyoujobs_store::applicant::Question;
 use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status};
 use findsyoujobs_store::jobs::{self, Job};
+use findsyoujobs_store::people::{self, Referrer};
 use findsyoujobs_store::{applicant, applications, documents, resume};
 use tokio::select;
 use tokio::sync::Mutex;
@@ -72,6 +73,7 @@ struct Found {
     facts: Facts,
     learned: Vec<Question>,
     applied_to: Vec<String>,
+    referrer: Option<Referrer>,
 }
 
 /// Locked while a form of the run settles.
@@ -180,11 +182,15 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         };
         Ok(Ok((
             (job, document, own, link),
-            (applicant::questions(db)?, apply::applied_to(db, &id)?),
+            (
+                applicant::questions(db)?,
+                apply::applied_to(db, &id)?,
+                people::referred_by(db, &id)?,
+            ),
             applicant::facts(db)?,
         )))
     };
-    let ((job, document, own, link), (learned, applied_to), facts) = ctx
+    let ((job, document, own, link), (learned, applied_to, referrer), facts) = ctx
         .store
         .read(read)
         .await?
@@ -198,6 +204,7 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         facts: saved(facts)?,
         learned,
         applied_to,
+        referrer,
     })
 }
 
@@ -255,6 +262,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         company: found.job.company.clone(),
         job_text: found.job.location_text.clone(),
         applied_to: found.applied_to,
+        referrer: found.referrer,
         today: [1970, 1, 1],
         resume,
         has_code_apart: false,

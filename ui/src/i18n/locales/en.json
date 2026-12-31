@@ -303,6 +303,20 @@
       "ready": "Its resume is ready. Nothing is sent.",
       "not_written": "It has no resume yet. Nothing is sent.",
       "open": "Open it"
+    },
+    "referrer": {
+      "add": "Add a referrer",
+      "sub": "Someone at the company who refers you. The app keeps them for this job only.",
+      "name": "Name",
+      "contact": "Email or phone",
+      "may_name": "They said I may use their name",
+      "may_name_line": "Without this, a form that asks if you were referred gets No.",
+      "title": "{{name}} refers you.",
+      "named": "A form for this job that asks gets this name.",
+      "unnamed": "A form for this job that asks gets No, because they have not said that you may use their name.",
+      "change": "Change",
+      "remove": "Remove",
+      "failed": "The referrer is not saved"
     }
   },
   "applications": {
@@ -361,7 +375,9 @@
         "yes": "{{name}} said yes to a referral",
         "no": "{{name}} said no to a referral",
         "other": "{{name}} wrote back about a referral"
-      }
+      },
+      "answered": "Answered \"{{question}}\": {{answer}}",
+      "answered_line": "From this job's referral record. Another job at {{company}} gets No until someone says yes to it."
     },
     "by": {
       "user": "You",
@@ -1142,7 +1158,8 @@
       "rule": "By a rule of the app",
       "candidate": "Your answer",
       "model": "By your AI model",
-      "left_empty": "Left empty"
+      "left_empty": "Left empty",
+      "referral": "From this job's referral record"
     },
     "pictures": "Pictures of the filled form are in",
     "failed": {
