@@ -6,7 +6,8 @@
     "resume": "Il mio curriculum",
     "settings": "Impostazioni",
     "usage": "Utilizzo",
-    "spent": "{{spend}} in 7 giorni"
+    "spent": "{{spend}} in 7 giorni",
+    "working": "In corso"
   },
   "onboarding": {
     "title": "Prepara la tua ricerca di lavoro.",
@@ -425,6 +426,26 @@
       "remove": "La candidatura non è stata rimossa",
       "archive": "La candidatura non è stata archiviata",
       "restore": "La candidatura non è tornata"
+    },
+    "needs": {
+      "count": "Serve il tuo aiuto: {{number}}",
+      "is": {
+        "questions": "Ti chiede qualcosa",
+        "answered": "Hai risposto a tutto, non ancora inviata",
+        "captcha": "Ferma a un CAPTCHA",
+        "email_code": "Vuole un codice dall’email",
+        "account": "Vuole un account",
+        "file": "Vuole un altro file",
+        "closed": "L’annuncio è chiuso",
+        "unconfirmed": "È stata inviata?",
+        "not_sent": "Non inviata",
+        "stopped": "Ferma",
+        "filling": "Candidatura in corso…"
+      },
+      "answer": "Domande a cui rispondere: {{number}}",
+      "send": "Invia ora",
+      "finish": "Finisci tu",
+      "tell": "Dillo all’app"
     }
   },
   "resume": {
@@ -816,8 +837,8 @@
     "unknown_document": "L'app non ha più questo curriculum.",
     "document_superseded": "Una versione più recente ha preso il posto di questa.",
     "browser_missing": "Google Chrome non è su questo computer. L'app ne ha bisogno.",
-    "browser_failed": "Google Chrome si è fermato per un errore.",
-    "browser_timed_out": "Google Chrome ha impiegato troppo tempo a creare il PDF.",
+    "browser_failed": "Google Chrome si è chiuso, o non è riuscito ad aprire o stampare la pagina.",
+    "browser_timed_out": "Google Chrome ha impiegato troppo tempo ad aprire o stampare la pagina.",
     "page_closed": "L'app ha finito con questa pagina e l'ha chiusa.",
     "file_not_written": "L'app non è riuscita a scrivere il file nella cartella Download.",
     "paused": "Il fornitore di IA ha continuato a fallire, quindi l'app ha sospeso le chiamate.",
@@ -834,6 +855,7 @@
     "submit_refused": "La pagina non ha accettato la candidatura.",
     "submit_unconfirmed": "L'app ha premuto invia e non sa se la candidatura è partita.",
     "already_sent": "Questa candidatura è già partita, o forse sì.",
+    "form_on_its_way": "L'app sta lavorando a questo modulo. Prima fermala, poi finiscilo tu.",
     "application_rejected": "Questa candidatura è in Rifiutata, quindi l'app non la invia. Spostala prima in In coda.",
     "no_link": "L'app non ha un link a questo annuncio.",
     "resume_not_written": "Questa candidatura non ha ancora un curriculum. Scrivilo prima.",
@@ -1061,7 +1083,8 @@
     "unopened": "I tuoi dati non si sono aperti",
     "unsaved": "I tuoi dati non sono stati salvati",
     "refused": "Non salvato.",
-    "unanswered": "La tua risposta non è stata salvata"
+    "unanswered": "La tua risposta non è stata salvata",
+    "sends": "Se salvi una risposta, parte anche la tua candidatura a {{companies}}."
   },
   "sending": {
     "title": "Il modulo dell'azienda",
@@ -1122,7 +1145,10 @@
       "waits": "Il curriculum non è ancora finito. L'app lo aspetta prima.",
       "send": "Invia a {{company}}"
     },
-    "calls": "L'app può chiamare il tuo modello di IA per alcune risposte."
+    "calls": "L'app può chiamare il tuo modello di IA per alcune risposte.",
+    "sent_myself": "L’ho inviata io",
+    "goes_on": "Dopo l'ultima, l'app compila e invia il modulo da sola.",
+    "yours": "Completi tu questo modulo, quindi nessuna risposta lo invia."
   },
   "code": {
     "waiting": "In attesa di un codice",

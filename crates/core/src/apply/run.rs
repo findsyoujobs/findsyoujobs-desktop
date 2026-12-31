@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use findsyoujobs_docs::about;
+use findsyoujobs_store::applicant::Question;
 use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::{applicant, applications, documents, resume};
@@ -69,37 +70,32 @@ struct Found {
     /// The candidate's own resume, which the tailored one is a choice of.
     own: String,
     facts: Facts,
-    learned: Vec<(String, String)>,
+    learned: Vec<Question>,
     applied_to: Vec<String>,
 }
 
-/// The run once it started. It stays locked while a form of it settles.
-pub(super) type Started = Arc<Mutex<Option<String>>>;
+/// Locked while a form of the run settles.
+pub(super) type Settling = Arc<Mutex<()>>;
 
 pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
-    let started = Started::default();
-    let (cancel, core) = (run.cancel.clone(), run.core.clone());
+    let settling = Settling::default();
+    let cancel = run.cancel.clone();
     let ended = select! {
         biased;
         () = cancel.cancelled() => None,
-        ended = whole(run, input, &started) => Some(ended),
+        ended = whole(run, input, &settling) => Some(ended),
     };
     if let Some(ended) = ended {
         return ended;
     }
-    if let Some(id) = started.lock().await.clone() {
-        let now = core.clock.now();
-        core.store
-            .write(move |db| apply::cancelled(db, &id, now))
-            .await?;
-    }
+    drop(settling.lock().await);
     Err(CoreError::new(
         ErrorCode::Cancelled,
         "the run was cancelled",
     ))
 }
 
-async fn whole(run: OpCtx, input: ApplyTo, started: &Started) -> Result<NoOutput, CoreError> {
+async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutput, CoreError> {
     let id = input.application_id;
     run.progress(0.0, "resume");
     let found = found(&run, &id).await?;
@@ -110,8 +106,7 @@ async fn whole(run: OpCtx, input: ApplyTo, started: &Started) -> Result<NoOutput
     let start =
         move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
     let run_id = ctx.store.write(start).await?;
-    started.lock().await.replace(run_id.clone());
-    let sent = async { through(opened(run, &run_id, id, found).await?, sends, started).await };
+    let sent = async { through(opened(run, &run_id, id, found).await?, sends, settling).await };
     let end = match sent.await {
         Ok(end) => end,
         Err(stop) => {
@@ -183,11 +178,9 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         ) else {
             return missing("its job, its resume or its link is gone");
         };
-        let questions = applicant::questions(db)?.into_iter();
-        let learned = questions.filter_map(|question| Some((question.key, question.answer?)));
         Ok(Ok((
             (job, document, own, link),
-            (learned.collect(), apply::applied_to(db, &id)?),
+            (applicant::questions(db)?, apply::applied_to(db, &id)?),
             applicant::facts(db)?,
         )))
     };
@@ -258,7 +251,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         about: person,
         job_types: prefs.narrowed_types(),
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
-        learned: found.learned.into_iter().collect(),
+        learned: found.learned,
         company: found.job.company.clone(),
         job_text: found.job.location_text.clone(),
         applied_to: found.applied_to,
@@ -388,11 +381,7 @@ struct Tries {
 
 /// Fills page after page up to the button that sends the form. When the run does not `sends`, it stops
 /// there.
-async fn to_the_button(
-    filler: &mut Filler,
-    sends: bool,
-    tries: &mut Tries,
-) -> Result<Node, Stop> {
+async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> Result<Node, Stop> {
     let sheet = Arc::clone(&filler.sheet);
     for _ in 0..MOST_PAGES {
         filler.run.progress(0.3, "filling");
@@ -417,10 +406,10 @@ async fn to_the_button(
                 continue;
             }
             tries.idle += 1;
-            if tries.idle == MOST_IDLE {
+            if tries.idle > MOST_IDLE || tries.idle == MOST_IDLE && errors.is_empty() {
                 return Err(stuck(&format!("\"{}\" opens no next page", button.text)));
             }
-            filler.put_right(errors);
+            filler.put_right(errors, tries.idle == MOST_IDLE);
             continue;
         }
         let refused = sheet.refusals().await?;
@@ -434,7 +423,7 @@ async fn to_the_button(
         }
         if !refused.is_empty() {
             tries.clicks += 1;
-            filler.put_right(refused);
+            filler.put_right(refused, tries.clicks == MOST_CLICKS);
             continue;
         }
         filler.picture().await?;
@@ -449,7 +438,7 @@ async fn to_the_button(
 }
 
 /// Fills each page, sends the form once, and settles it. The candidate can take the page meanwhile.
-async fn through(mut filler: Filler, sends: bool, started: &Started) -> Result<End, Stop> {
+async fn through(mut filler: Filler, sends: bool, settling: &Settling) -> Result<End, Stop> {
     let (mut tries, mut blocked) = (Tries::default(), 0);
     let page = filler.sheet.tab.page().clone();
     loop {
@@ -472,7 +461,7 @@ async fn through(mut filler: Filler, sends: bool, started: &Started) -> Result<E
             run_id: filler.run_id.clone(),
             sheet: Arc::clone(&filler.sheet),
             before: tries.before.clone(),
-            started: Arc::clone(started),
+            settling: Arc::clone(settling),
         };
         let clicked = settle(form, button).await?;
         if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {
@@ -486,7 +475,7 @@ async fn through(mut filler: Filler, sends: bool, started: &Started) -> Result<E
             Clicked::Ended(end) => return Ok(end),
             Clicked::Open(fields) => {
                 tries.clicks += u8::from(!is_by_hand);
-                filler.put_right(fields);
+                filler.put_right(fields, tries.clicks == MOST_CLICKS);
             }
             Clicked::Code(refused) => {
                 select! {

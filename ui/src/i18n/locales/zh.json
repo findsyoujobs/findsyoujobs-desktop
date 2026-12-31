@@ -6,7 +6,8 @@
     "resume": "我的简历",
     "settings": "设置",
     "usage": "用量",
-    "spent": "7 天内 {{spend}}"
+    "spent": "7 天内 {{spend}}",
+    "working": "进行中"
   },
   "onboarding": {
     "title": "设置你的求职搜索。",
@@ -423,6 +424,26 @@
       "remove": "申请没有移除",
       "archive": "申请没有归档",
       "restore": "申请没有恢复"
+    },
+    "needs": {
+      "count": "需要你处理：{{number}}",
+      "is": {
+        "questions": "表单有问题要问你",
+        "answered": "已全部回答，尚未发送",
+        "captcha": "停在验证码",
+        "email_code": "需要邮件里的验证码",
+        "account": "需要一个账号",
+        "file": "需要另一份文件",
+        "closed": "职位已关闭",
+        "unconfirmed": "发送出去了吗？",
+        "not_sent": "未发送",
+        "stopped": "已停止",
+        "filling": "正在申请…"
+      },
+      "answer": "待回答的问题：{{number}}",
+      "send": "立即发送",
+      "finish": "自己完成",
+      "tell": "告诉应用"
     }
   },
   "resume": {
@@ -814,8 +835,8 @@
     "unknown_document": "应用里已经没有这份简历。",
     "document_superseded": "新版本已取代这一版。",
     "browser_missing": "这台电脑上没有 Google Chrome。应用需要它。",
-    "browser_failed": "Google Chrome 因错误而停止。",
-    "browser_timed_out": "Google Chrome 生成 PDF 用时过长。",
+    "browser_failed": "Google Chrome 已停止，或者无法打开或打印页面。",
+    "browser_timed_out": "Google Chrome 打开或打印页面用时过长。",
     "page_closed": "应用已处理完此页面并将其关闭。",
     "file_not_written": "应用无法把文件写入“下载”文件夹。",
     "paused": "AI 服务商连续出错，因此应用暂停了调用。",
@@ -832,6 +853,7 @@
     "submit_refused": "页面没有接受申请。",
     "submit_unconfirmed": "应用已点击提交，但无法确认申请是否发出。",
     "already_sent": "这份申请已发出，或可能已发出。",
+    "form_on_its_way": "应用正在处理这份表单。请先让它停下，再自己填完。",
     "application_rejected": "这份申请在“已拒绝”中，所以应用不会发送它。请先把它移到“排队中”。",
     "no_link": "应用没有这个职位的链接。",
     "resume_not_written": "这份申请还没有简历，请先写一份。",
@@ -1059,7 +1081,8 @@
     "unopened": "你的申请人信息没有打开",
     "unsaved": "你的申请人信息没有保存",
     "refused": "未保存。",
-    "unanswered": "你的回答没有保存"
+    "unanswered": "你的回答没有保存",
+    "sends": "保存回答的同时，也会把你的申请发给{{companies}}。"
   },
   "sending": {
     "title": "雇主的申请表",
@@ -1120,7 +1143,10 @@
       "waits": "简历还没写好。应用会先等它写完。",
       "send": "发送给 {{company}}"
     },
-    "calls": "部分答案可能会调用你的 AI 模型。"
+    "calls": "部分答案可能会调用你的 AI 模型。",
+    "sent_myself": "我自己发送了",
+    "goes_on": "回答完最后一个后，应用会自动填写并发送表单。",
+    "yours": "这份表单由你自己完成，所以保存回答不会提交它。"
   },
   "code": {
     "waiting": "等待验证码",

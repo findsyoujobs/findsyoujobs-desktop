@@ -1,10 +1,7 @@
-use std::collections::HashMap;
-
 use super::super::form::Control;
-use super::super::words::Said;
-use super::Me;
 use super::facts_test::known_well;
-use super::tests::{field, says};
+use super::tests::{answered, field, says};
+use super::{Me, once};
 
 const FUTURE: &str = "May employers keep your details and contact you about their future jobs?";
 const ALERTS: &str = "Do you want job alerts from employers?";
@@ -110,7 +107,7 @@ fn r11_44_an_offer_goes_to_the_candidate_once_for_its_kind() {
         assert_eq!(asked, format!("asks once: {kind}"), "{label}");
         for (at, answer) in ["Yes", "No"].into_iter().enumerate() {
             let me = Me {
-                learned: HashMap::from([(Said::new(kind).key().to_owned(), answer.to_owned())]),
+                learned: vec![answered(once(kind, YES_NO), answer)],
                 ..known_well()
             };
             let wanted = match (options.get(at), control) {

@@ -4,9 +4,10 @@
 use std::fmt;
 
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
-use rusqlite::{Connection, OptionalExtension, Row, named_params};
+use rusqlite::{Connection, OptionalExtension, Params, Row, named_params};
 use serde::{Deserialize, Serialize};
 
+use crate::applicant::{self, Question};
 use crate::applications::{Stage, change_stage};
 use crate::ops::{RequestedBy, named};
 use crate::{StoreError, new_id};
@@ -34,7 +35,7 @@ const NOT_SENT: &str = "UPDATE apply_runs SET status = 'filling', submitted_at =
     WHERE id = ?1 AND status = 'submitting'";
 const CANCELLED: &str =
     "UPDATE apply_runs SET status = 'cancelled', code = 'cancelled', ended_at = ?2
-    WHERE id = ?1 AND status = 'filling'";
+    WHERE operation_id = ?1 AND status = 'filling'";
 const PICTURED: &str = "UPDATE apply_runs SET screenshots = ?2 WHERE id = ?1";
 const END: &str = "UPDATE apply_runs SET code = :code, detail = :detail,
         status = CASE WHEN status = 'submitting' AND :status NOT IN
@@ -43,7 +44,8 @@ const END: &str = "UPDATE apply_runs SET code = :code, detail = :detail,
         final_url = :final_url, evidence_from = :evidence_from, evidence = :evidence,
         ended_at = :now
     WHERE id = :id AND ended_at IS NULL RETURNING application_id";
-const TELL: &str = "UPDATE apply_runs SET status = ?2, evidence_from = 'user', ended_at = ?3
+const TELL: &str = "UPDATE apply_runs SET status = ?2, code = NULL, detail = '',
+        evidence_from = 'user', ended_at = ?3
     WHERE id = ?1 AND status = 'unconfirmed' RETURNING application_id";
 const TELL_BY_MAIL: &str = "UPDATE apply_runs SET status = 'submitted', code = NULL, detail = '',
         evidence_from = 'mail', evidence = mail.subject, ended_at = ?2
@@ -56,16 +58,18 @@ const OF: &str = concat!(run!(), " WHERE application_id = ?1 ORDER BY rowid DESC
 const GET: &str = concat!(run!(), " WHERE id = ?1");
 const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = ?1
     AND status IN ('submitting', 'submitted', 'already_applied', 'unconfirmed'))";
-const TO_RESUME: &str = "SELECT a.id, a.job_id,
+const TO_RESUME: &str = "SELECT a.id, a.job_id, job.company,
         (SELECT sends FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
-    FROM applications AS a
-    WHERE a.removed_at IS NULL
+    FROM applications AS a JOIN jobs AS job ON job.id = a.job_id
+    WHERE a.removed_at IS NULL AND a.archived_at IS NULL AND a.taken_over_at IS NULL
         AND (SELECT status FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
             = 'interrupted'
         AND (SELECT status FROM apply_runs WHERE application_id = a.id
             ORDER BY rowid DESC LIMIT 1 OFFSET 1) IS NOT 'interrupted'
         AND NOT EXISTS (SELECT 1 FROM operations WHERE application_id = a.id AND kind = 'apply'
-            AND state IN ('queued', 'running', 'waiting'))";
+            AND state IN ('queued', 'running', 'waiting'))
+    UNION ALL SELECT id, job_id, company, sends FROM waiting_forms
+    WHERE open_questions = 0 AND state = 'interrupted'";
 const PLAN: &str = "INSERT INTO form_answers
         (run_id, page, position, section, label, required, source, answer, state)
     VALUES (:run_id, :page, :position, :section, :label, :required, :source, :answer, :state)
@@ -74,6 +78,16 @@ const PLAN: &str = "INSERT INTO form_answers
         answer = excluded.answer, state = excluded.state";
 const ANSWERS: &str = "SELECT page, position, section, label, required, source, answer, state
     FROM form_answers WHERE run_id = ?1 ORDER BY page, position";
+const ASKS: &str = "INSERT INTO run_questions (run_id, key, position, refused, error)
+    VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING";
+const QUESTIONS: &str = "SELECT * FROM asks WHERE run_id = ?1 ORDER BY position";
+const SENT_BY: &str = "SELECT id, job_id, company, sends FROM waiting_forms AS form
+    WHERE run_id IN (SELECT run_id FROM run_questions WHERE key = ?1)
+        AND NOT EXISTS (SELECT 1 FROM asks WHERE run_id = form.run_id AND key <> ?1 AND is_open)";
+const ANSWERED: &str = "SELECT id, job_id, company, sends FROM waiting_forms
+    WHERE id = ?1 AND open_questions = 0";
+const TAKE_OVER: &str = "UPDATE applications SET taken_over_at = ?2 WHERE id = ?1";
+const IS_TAKEN_OVER: &str = "SELECT taken_over_at IS NOT NULL FROM applications WHERE id = ?1";
 const COMPANIES: &str = "SELECT DISTINCT job.company FROM applications AS a
     JOIN jobs AS job ON job.id = a.job_id
     WHERE a.id <> ?1 AND a.applied_at IS NOT NULL";
@@ -95,6 +109,12 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TO_RESUME,
     PLAN,
     ANSWERS,
+    ASKS,
+    QUESTIONS,
+    SENT_BY,
+    ANSWERED,
+    TAKE_OVER,
+    IS_TAKEN_OVER,
     COMPANIES,
 ];
 
@@ -184,6 +204,26 @@ pub enum AnswerState {
     Failed,
 }
 
+/// How a field takes its answer. Each but the 2 choices is the type of an HTML input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "AnswerKind")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Kind {
+    Text,
+    Number,
+    Date,
+    Month,
+    Week,
+    Time,
+    DatetimeLocal,
+    Choice,
+    Choices,
+}
+
 macro_rules! stored_by_name {
     ($($name:ty),*) => {$(
         impl fmt::Display for $name {
@@ -200,7 +240,7 @@ macro_rules! stored_by_name {
     )*};
 }
 
-stored_by_name!(Status, EvidenceFrom, Source, AnswerState);
+stored_by_name!(Status, EvidenceFrom, Source, AnswerState, Kind);
 
 /// 1 try to fill and send the form of an application.
 #[derive(Clone, Debug)]
@@ -254,6 +294,33 @@ pub struct Answer {
     pub state: AnswerState,
 }
 
+/// The form of an application that the app may fill again by itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Form {
+    pub application_id: String,
+    pub job_id: String,
+    pub company: String,
+    /// Whether its last run was to send it, or only to fill it.
+    pub sends: bool,
+}
+
+/// An answer of the candidate that a form did not take.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refused {
+    pub answer: String,
+    /// The form's own words for it, or empty when it said nothing.
+    pub error: String,
+}
+
+/// 1 question that a run asked the candidate.
+#[derive(Clone, Debug)]
+pub struct Ask {
+    pub question: Question,
+    pub refused: Option<Refused>,
+    /// Whether the form still waits for its answer.
+    pub is_open: bool,
+}
+
 /// Starts a run and returns its id. A run that waited for a model provider starts again from the top,
 /// so the one it left open before the click ends here. The database refuses a second run beside one
 /// that is past the click. One that does not `sends` only fills the form.
@@ -286,10 +353,10 @@ pub fn not_sent(db: &Connection, id: &str) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Ends a run that the candidate stopped before the click. One past the click stays open, because the
-/// app still reads what became of it.
-pub fn cancelled(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
-    db.execute(CANCELLED, (id, now))?;
+/// Ends the run of an operation that the candidate stopped before the click. One past the click stays
+/// open, because the app still reads what became of it.
+pub fn cancelled(db: &Connection, operation_id: &str, now: i64) -> Result<(), StoreError> {
+    db.execute(CANCELLED, (operation_id, now))?;
     Ok(())
 }
 
@@ -388,11 +455,22 @@ pub fn recover(db: &Connection, code: &str, now: i64) -> Result<(), StoreError> 
     Ok(())
 }
 
-/// Each application whose last run the app's end cut off before the click, with its job and
-/// whether that run sends. A run that was cut off twice in a row is not among them.
-pub fn to_resume(db: &Connection) -> Result<Vec<(String, String, bool)>, StoreError> {
-    let mut query = db.prepare(TO_RESUME)?;
-    let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+/// Each application whose last run the app's end cut off before the click, or whose last answer it cut
+/// off from the run that was to follow. A run that was cut off twice in a row is not among them.
+pub fn to_resume(db: &Connection) -> Result<Vec<Form>, StoreError> {
+    forms(db, TO_RESUME, [])
+}
+
+fn forms(db: &Connection, sql: &str, of: impl Params) -> Result<Vec<Form>, StoreError> {
+    let mut query = db.prepare(sql)?;
+    let rows = query.query_map(of, |row| {
+        Ok(Form {
+            application_id: row.get(0)?,
+            job_id: row.get(1)?,
+            company: row.get(2)?,
+            sends: row.get(3)?,
+        })
+    })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -446,6 +524,59 @@ pub fn answers(db: &Connection, run_id: &str) -> Result<Vec<Answer>, StoreError>
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Keeps which questions a run asked the candidate, in the form's order, each with the answer that
+/// the form refused. A form that asks 1 thing twice asks 1 question.
+pub fn asks(
+    db: &Connection,
+    run_id: &str,
+    questions: &[(String, Option<Refused>)],
+) -> Result<(), StoreError> {
+    let mut ask = db.prepare(ASKS)?;
+    for (position, (key, refused)) in (0_u32..).zip(questions) {
+        let answer = refused.as_ref().map(|refused| &refused.answer);
+        let error = refused.as_ref().map_or("", |refused| &refused.error);
+        ask.execute((run_id, key, position, answer, error))?;
+    }
+    Ok(())
+}
+
+/// What a run asked the candidate, in the form's order.
+pub fn questions(db: &Connection, run_id: &str) -> Result<Vec<Ask>, StoreError> {
+    let mut query = db.prepare(QUESTIONS)?;
+    let rows = query.query_map([run_id], |row| {
+        let error = row.get("error")?;
+        let answer: Option<String> = row.get("refused")?;
+        Ok(Ask {
+            question: applicant::question(row)?,
+            refused: answer.map(|answer| Refused { answer, error }),
+            is_open: row.get("is_open")?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The applications whose form waits for the answer to `key` and for no other.
+pub fn sent_by(db: &Connection, key: &str) -> Result<Vec<Form>, StoreError> {
+    forms(db, SENT_BY, [key])
+}
+
+/// The form of an application, when it has every answer it waited for.
+pub fn answered(db: &Connection, application_id: &str) -> Result<Option<Form>, StoreError> {
+    Ok(forms(db, ANSWERED, [application_id])?.pop())
+}
+
+/// Keeps that the candidate finishes the form by hand since `at`, or that the app may send it again.
+/// Until then no answer sends it.
+pub fn take_over(db: &Connection, application_id: &str, at: Option<i64>) -> Result<(), StoreError> {
+    db.execute(TAKE_OVER, (application_id, at))?;
+    Ok(())
+}
+
+pub fn is_taken_over(db: &Connection, application_id: &str) -> Result<bool, StoreError> {
+    let taken = db.query_row(IS_TAKEN_OVER, [application_id], |row| row.get(0));
+    Ok(taken.optional()?.unwrap_or(false))
 }
 
 /// The employers the candidate applied to with another application.

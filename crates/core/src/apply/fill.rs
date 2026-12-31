@@ -4,13 +4,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use findsyoujobs_store::applicant::{self, Question};
-use findsyoujobs_store::apply::{self, Answer, AnswerState, Source, Status};
-use serde_json::{Value, json};
+use findsyoujobs_store::StoreError;
+use findsyoujobs_store::applicant::{self, Asking};
+use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status};
 
 use super::ask::{self, Material};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
-use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
+use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
 use super::words::{Said, Want};
 use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
@@ -64,7 +64,7 @@ struct Planned {
     section: String,
     label: String,
     /// The field's question, as the app asks the candidate.
-    asked: String,
+    asking: Asking,
     required: bool,
     source: Source,
     /// `None` leaves the field as it is.
@@ -92,9 +92,12 @@ enum Put {
 }
 
 /// What the form said was wrong with a field, and every answer it refused.
+#[derive(Default)]
 struct Wrong {
     error: String,
     refused: Vec<String>,
+    /// The app has no try left, so only the candidate can say it.
+    is_last: bool,
 }
 
 pub(super) struct Filler {
@@ -331,18 +334,21 @@ impl Filler {
             let options = self.options(&spot).await?;
             let decision = self.me.decide(&spot.key, &spot.field, &options);
             let decision = match (decision, wrong) {
-                (Decision::Fill(fill, _), Some(wrong)) if wrong.refused.contains(&said(&fill)) => {
-                    self.other(&spot, wrong)?
+                (Decision::Fill(fill, source), Some(wrong))
+                    if wrong.is_last || wrong.refused.contains(&said(&fill)) =>
+                {
+                    self.other(&spot, wrong, source)?
                 }
+                (Decision::AskModel, Some(wrong)) if wrong.is_last => Decision::AskCandidate,
                 (decision, _) => decision,
             };
             keys.push(spot.key.clone());
             match decision {
-                Decision::Fill(fill, source) => self.keep(&spot, Some(fill), source),
-                Decision::Leave => self.keep(&spot, None, Source::LeftEmpty),
-                Decision::AskCandidate => unknown.push(self.of_the_form(&spot, &options)),
+                Decision::Fill(fill, source) => self.keep(&spot, &options, Some(fill), source),
+                Decision::Leave => self.keep(&spot, &options, None, Source::LeftEmpty),
+                Decision::AskCandidate => unknown.push(self.asking(&spot, &options)),
                 Decision::AskOnce(asked, answers) => {
-                    let ask = |asked: &String| self.question(asked, json!(answers));
+                    let ask = |asked: &String| (spot.key.clone(), once(asked, answers));
                     unknown.extend(asked.iter().map(ask));
                 }
                 Decision::NeedsFile => {
@@ -367,23 +373,24 @@ impl Filler {
                     fill => fill,
                 };
                 match fill {
+                    Some(fill) if self.is_refused(&asked.spot.key, &fill) => {
+                        unknown.push(self.asking(&asked.spot, &asked.options));
+                    }
                     Some(fill) => {
-                        self.refuse_twice(&asked.spot.key, &fill)?;
-                        self.keep(&asked.spot, Some(fill), Source::Model);
+                        self.keep(&asked.spot, &asked.options, Some(fill), Source::Model);
                     }
                     None if asked.spot.field.required => {
-                        unknown.push(self.of_the_form(&asked.spot, &asked.options));
+                        unknown.push(self.asking(&asked.spot, &asked.options));
                     }
-                    None => self.keep(&asked.spot, None, Source::LeftEmpty),
+                    None => {
+                        self.keep(&asked.spot, &asked.options, None, Source::LeftEmpty);
+                    }
                 }
             }
         }
         if !unknown.is_empty() {
-            let labels: Vec<&str> = unknown.iter().map(|one| one.label.as_str()).collect();
-            let detail = labels.join("; ");
-            self.ask_candidate(unknown).await?;
-            let (status, code) = (Status::WaitingForUser, ErrorCode::NeedsAnswer);
-            return Err(Stop::new(status, code, detail));
+            unknown.sort_by_key(|(asked, _)| keys.iter().position(|key| key == asked));
+            return Err(self.ask_candidate(unknown).await?);
         }
         self.tell();
         self.write().await?;
@@ -391,45 +398,59 @@ impl Filler {
             self.put(key).await?;
         }
         self.write().await?;
-        let planned = keys.iter().filter_map(|key| self.plan.get(key));
-        let missed: Vec<&Planned> = planned.filter(|planned| planned.needs_another()).collect();
+        self.ask_for_others(&keys).await
+    }
+
+    /// Asks the candidate for another answer to each of `keys` whose list does not offer the one it got.
+    async fn ask_for_others(&mut self, keys: &[FieldKey]) -> Result<(), Stop> {
+        let (mut missed, mut details) = (Vec::new(), Vec::new());
+        for key in keys {
+            let Some(planned) = self.plan.get(key).filter(|planned| planned.needs_another()) else {
+                continue;
+            };
+            let answer = planned.fill.as_ref().map(said).unwrap_or_default();
+            details.push(format!("{}: {answer}", planned.label));
+            missed.push((key.clone(), planned.asking.clone()));
+            self.wrong
+                .entry(key.clone())
+                .or_default()
+                .refused
+                .push(answer);
+        }
         if missed.is_empty() {
             return Ok(());
         }
-        let asked = missed.iter();
-        let asked = asked.map(|planned| self.question(&planned.asked, json!([])));
-        self.ask_candidate(asked.collect()).await?;
-        let details = missed.iter().map(|planned| {
-            let answer = planned.fill.as_ref().map(said).unwrap_or_default();
-            format!("{}: {answer}", planned.label)
-        });
-        Err(Stop::new(
-            Status::WaitingForUser,
-            ErrorCode::AnswerNotOffered,
-            details.collect::<Vec<_>>().join("; "),
-        ))
+        Err(Stop {
+            code: ErrorCode::AnswerNotOffered,
+            detail: details.join("; "),
+            ..self.ask_candidate(missed).await?
+        })
     }
 
-    /// Another way to say what the form refused.
-    fn other(&self, spot: &Spot, wrong: &Wrong) -> Result<Decision, Stop> {
+    /// Another way to say what the form refused, or else the candidate says it.
+    fn other(&self, spot: &Spot, wrong: &Wrong, source: Source) -> Result<Decision, Stop> {
+        if spot.field.control == Control::File {
+            let detail = format!("{}: {}", spot.key.label, wrong.error);
+            let code = ErrorCode::SubmitRefused;
+            return Err(Stop::new(Status::NotSubmitted, code, detail));
+        }
         let phone = self.me.national_phone();
         let phone = phone.filter(|phone| !wrong.refused.contains(phone));
+        let phone = phone.filter(|_| source != Source::Candidate && !wrong.is_last);
         if Said::new(&spot.field.label).has_any(&["phone", "mobile", "telephone"])
             && let Some(phone) = phone
         {
             return Ok(Decision::Fill(Fill::Text(phone), Source::Applicant));
         }
-        Err(refused(&spot.key, &wrong.error))
+        Ok(Decision::AskCandidate)
     }
 
-    fn refuse_twice(&self, key: &FieldKey, fill: &Fill) -> Result<(), Stop> {
-        match self.wrong.get(key) {
-            Some(wrong) if wrong.refused.contains(&said(fill)) => Err(refused(key, &wrong.error)),
-            _ => Ok(()),
-        }
+    fn is_refused(&self, key: &FieldKey, fill: &Fill) -> bool {
+        let wrong = self.wrong.get(key);
+        wrong.is_some_and(|wrong| wrong.refused.contains(&said(fill)))
     }
 
-    fn keep(&mut self, spot: &Spot, fill: Option<Fill>, source: Source) {
+    fn keep(&mut self, spot: &Spot, options: &[String], fill: Option<Fill>, source: Source) {
         let is_text = matches!(spot.field.control, Control::Text | Control::LongText);
         let is_written_over = is_text && self.first.get(&spot.key) != Some(&read(&spot.field));
         let fill = fill.or_else(|| is_written_over.then(|| Fill::Text(String::new())));
@@ -443,7 +464,7 @@ impl Filler {
             position,
             section: spot.field.section.clone(),
             label: spot.field.label.clone(),
-            asked: self.me.asked(&spot.key, &spot.field),
+            asking: self.me.asking(&spot.key, &spot.field, options),
             required: spot.field.required,
             source,
             fill,
@@ -466,32 +487,40 @@ impl Filler {
         Ok(self.sheet.offered(spot).await?)
     }
 
-    fn of_the_form(&self, spot: &Spot, options: &[String]) -> Question {
-        let options = match spot.field.control {
-            Control::Checkbox => json!(["Yes", "No"]),
-            _ => json!(options),
-        };
-        self.question(&self.me.asked(&spot.key, &spot.field), options)
+    /// A field and what it asks the candidate.
+    fn asking(&self, spot: &Spot, options: &[String]) -> (FieldKey, Asking) {
+        let asking = self.me.asking(&spot.key, &spot.field, options);
+        (spot.key.clone(), asking)
     }
 
-    fn question(&self, asked: &str, options: Value) -> Question {
-        let (key, label) = self.me.question(asked);
-        Question {
-            key,
-            label,
-            options,
-            answer: None,
-            application_id: Some(self.application_id.clone()),
-        }
-    }
-
-    async fn ask_candidate(&self, questions: Vec<Question>) -> Result<(), CoreError> {
+    /// Keeps what the run asks the candidate, each with the answer that the form did not take.
+    async fn ask_candidate(&self, unknown: Vec<(FieldKey, Asking)>) -> Result<Stop, CoreError> {
+        let labels = unknown.iter().map(|(_, asking)| asking.label.as_str());
+        let detail = labels.collect::<Vec<_>>().join("; ");
         let now = self.run.core.clock.now();
+        let asks: Vec<_> = unknown
+            .into_iter()
+            .map(|(key, asking)| {
+                let wrong = self.wrong.get(&key);
+                let last = wrong.and_then(|wrong| wrong.refused.last());
+                let refused = self.me.told(&asking).or(last);
+                let refused = refused.map(|answer| Refused {
+                    answer: answer.clone(),
+                    error: wrong.map(|wrong| wrong.error.clone()).unwrap_or_default(),
+                });
+                (asking, refused)
+            })
+            .collect();
+        let run_id = self.run_id.clone();
         let keep = move |db: &_| {
-            let mut questions = questions.iter();
-            questions.try_for_each(|question| applicant::ask(db, question, now))
+            let asked = asks
+                .into_iter()
+                .map(|(asking, refused)| Ok((applicant::ask(db, &asking, now)?, refused)));
+            apply::asks(db, &run_id, &asked.collect::<Result<Vec<_>, StoreError>>()?)
         };
-        Ok(self.run.core.store.write(keep).await?)
+        self.run.core.store.write(keep).await?;
+        let (status, code) = (Status::WaitingForUser, ErrorCode::NeedsAnswer);
+        Ok(Stop::new(status, code, detail))
     }
 
     async fn letter(&self, text: &str) -> Result<PathBuf, CoreError> {
@@ -633,11 +662,11 @@ impl Filler {
             let spots = self.sheet.fields().await?;
             let lost = self.lost_files().await?;
             if !lost.is_empty() {
-                return self.not_filled(&lost).await;
+                return Err(self.not_filled(&lost).await?);
             }
             for spot in spots {
                 if is_missing(&spot.field) {
-                    strays.push(spot.key);
+                    strays.push(spot);
                     continue;
                 }
                 let Some(planned) = self.plan.get(&spot.key) else {
@@ -655,7 +684,7 @@ impl Filler {
                         self.set(&spot.key, AnswerState::Filled, None);
                     }
                 } else if planned.required || !is_blank || tries < MOST_TRIES {
-                    strays.push(spot.key);
+                    strays.push(spot);
                 } else {
                     self.set(&spot.key, AnswerState::Failed, None);
                 }
@@ -664,10 +693,21 @@ impl Filler {
                 return self.write().await;
             }
             if tries == MOST_TRIES {
-                return self.not_filled(&strays).await;
+                let strays: Vec<FieldKey> = strays.into_iter().map(|spot| spot.key).collect();
+                let stop = self.not_filled(&strays).await?;
+                let said = strays.into_iter().filter_map(|key| {
+                    let planned = self.plan.get(&key)?;
+                    let is_said = planned.source == Source::Candidate;
+                    is_said.then(|| (key, planned.asking.clone()))
+                });
+                let said: Vec<_> = said.collect();
+                return Err(match said.is_empty() {
+                    true => stop,
+                    false => self.ask_candidate(said).await?,
+                });
             }
-            for key in strays {
-                self.put(&key).await?;
+            for spot in strays {
+                self.put(&spot.key).await?;
             }
         }
         Ok(())
@@ -687,15 +727,15 @@ impl Filler {
         Ok(lost)
     }
 
-    /// Records that `keys` do not hold their answers, and ends the run with the name of the first.
-    async fn not_filled(&mut self, keys: &[FieldKey]) -> Result<(), Stop> {
+    /// Records that `keys` do not hold their answers. The stop names the first.
+    async fn not_filled(&mut self, keys: &[FieldKey]) -> Result<Stop, Stop> {
         for key in keys {
             self.set(key, AnswerState::Failed, None);
         }
         self.write().await?;
         let label = keys.first().map(|key| key.label.as_str());
         let detail = label.unwrap_or_default();
-        Err(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
+        Ok(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
     }
 
     /// Keeps each answer that the candidate put in the form while they had it. On a page the app has
@@ -709,7 +749,7 @@ impl Filler {
             for spot in &spots {
                 let first = self.first.get(&spot.key);
                 if is_by_hand(self.plan.get(&spot.key), first, &spot.field) {
-                    self.keep(spot, held(&spot.field), Source::Candidate);
+                    self.keep(spot, &[], held(&spot.field), Source::Candidate);
                     self.set(&spot.key, AnswerState::Filled, None);
                 }
             }
@@ -718,15 +758,14 @@ impl Filler {
     }
 
     /// Takes in what the form says is wrong, so the next look at the page answers those fields anew.
-    pub fn put_right(&mut self, fields: Vec<(FieldKey, String)>) {
+    /// After the last try it asks the candidate.
+    pub fn put_right(&mut self, fields: Vec<(FieldKey, String)>, is_last: bool) {
         for (key, error) in fields {
             let planned = self.plan.remove(&key);
             let refused = planned.and_then(|planned| planned.fill.as_ref().map(said));
-            let wrong = self.wrong.entry(key).or_insert_with(|| Wrong {
-                error: String::new(),
-                refused: Vec::new(),
-            });
+            let wrong = self.wrong.entry(key).or_default();
             wrong.error = error;
+            wrong.is_last = is_last;
             wrong.refused.extend(refused);
         }
     }

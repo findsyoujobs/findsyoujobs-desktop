@@ -12,18 +12,19 @@ mod submit;
 mod words;
 
 use findsyoujobs_store::applications::{self, Stage};
-use findsyoujobs_store::apply::{self, AnswerState, EvidenceFrom, Source, Status};
+use findsyoujobs_store::apply::{self, AnswerState, EvidenceFrom, Form, Source, Status};
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::documents;
 use findsyoujobs_store::jobs;
-use findsyoujobs_store::ops::{RequestedBy, Subject};
-use findsyoujobs_store::{Connection, StoreError, holds};
+use findsyoujobs_store::ops::{self, Moved, New, RequestedBy, Subject};
+use findsyoujobs_store::{Connection, StoreError, holds, new_id};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::applications::ApplicationInput;
+use crate::applicant::FormQuestion;
+use crate::applications::{ApplicationInput, ResumeState};
 use crate::dispatch::{Caller, Ctx};
 use crate::documents::{Writing, is_going};
 use crate::error::{CoreError, ErrorCode};
@@ -68,10 +69,34 @@ pub struct ApplicationForm {
     pub code: Option<CodeWanted>,
     /// Every try, the newest first.
     pub runs: Vec<FormRun>,
+    /// What the newest try asked the candidate, in the form's order.
+    pub questions: Vec<AskedQuestion>,
     /// What the newest try put in the form, in the form's order.
     pub answers: Vec<FormAnswer>,
     /// Why the app can't fill the form now, or null when it can.
     pub refused: Option<ErrorCode>,
+    /// Whether the user went to finish it by hand. Then no answer sends it.
+    pub is_taken_over: bool,
+}
+
+/// 1 question that a form waits for.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AskedQuestion {
+    #[serde(flatten)]
+    pub question: FormQuestion,
+    /// The answer that the form did not take, or null when it had none.
+    pub refused: Option<RefusedAnswer>,
+    /// Whether the form still waits for an answer that it did not refuse.
+    pub is_open: bool,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct RefusedAnswer {
+    pub answer: String,
+    /// The form's own words for it, or empty when it said nothing.
+    pub error: String,
 }
 
 /// 1 try to fill and send a form. A time is in milliseconds since 1970, UTC.
@@ -161,6 +186,98 @@ fn one(application_id: &str, job_id: &str, sends: bool) -> (Subject, Value) {
     (subject, input)
 }
 
+/// Whether the app can fill the form of an application now, with no run of it on the way.
+fn is_free(db: &Connection, id: &str) -> Result<bool, StoreError> {
+    let last = documents::last_run(db, id, KIND)?;
+    Ok(!last.as_ref().is_some_and(is_going) && refusal(db, id)?.is_none())
+}
+
+/// Whether an answer may send the form of an application, whose resume is as new as the candidate's.
+fn may_go_on(db: &Connection, id: &str) -> Result<bool, StoreError> {
+    let application = applications::get(db, id)?;
+    let is_old = application
+        .is_some_and(|(row, _)| matches!(ResumeState::of(&row), Some(ResumeState::OutOfDate)));
+    Ok(!is_old && refusal(db, id)?.is_none())
+}
+
+/// The next run of a form, which sends it when the last one was to.
+fn again(form: Form) -> (Subject, Value) {
+    one(&form.application_id, &form.job_id, form.sends)
+}
+
+/// Those of the forms that [`may_go_on`].
+fn ready(db: &Connection, forms: Vec<Form>) -> Result<Vec<Form>, StoreError> {
+    let mut ready = Vec::new();
+    for form in forms {
+        if may_go_on(db, &form.application_id)? {
+            ready.push(form);
+        }
+    }
+    Ok(ready)
+}
+
+type Queue = Vec<(Subject, Value)>;
+
+/// The employers whose form the answer to `key` sends, once it is kept, and what to queue for that. A
+/// form on its way needs nothing, because the end of its operation asks [`next`]. When the answer's
+/// caller `may_send` nothing, each form is only filled.
+pub(crate) fn answered(
+    db: &Connection,
+    key: &str,
+    may_send: bool,
+) -> Result<(Vec<String>, Queue), StoreError> {
+    let (mut companies, mut forms) = (Vec::new(), Vec::new());
+    for mut form in ready(db, apply::sent_by(db, key)?)? {
+        if apply::answered(db, &form.application_id)?.is_none() {
+            continue;
+        }
+        form.sends &= may_send;
+        if form.sends {
+            companies.push(form.company.clone());
+        }
+        if is_free(db, &form.application_id)? {
+            forms.push(again(form));
+        }
+    }
+    Ok((companies, forms))
+}
+
+/// What to queue in the write that ends an operation: the same form again, when the candidate answered
+/// meanwhile all that it asked.
+pub(crate) fn next(db: &Connection, ended: &Moved, now: i64) -> Result<Option<New>, StoreError> {
+    if ended.kind == KIND
+        && let Some(ops::Operation { subject, .. }) = ops::get(db, &ended.id)?
+        && let Some(id) = subject.application_id
+        && let Some(form) = apply::answered(db, &id)?
+        && may_go_on(db, &id)?
+    {
+        let (subject, input) = again(form);
+        return Ok(Some(New {
+            id: new_id(),
+            kind: KIND.to_owned(),
+            requested_by: RequestedBy::App,
+            subject,
+            input,
+            retry_of: None,
+            batch_id: None,
+            parent_id: None,
+            created_at: now,
+        }));
+    }
+    Ok(None)
+}
+
+/// The employers whose form an answer to `key` sends, but not that of the application `own`.
+pub(crate) fn sends(
+    db: &Connection,
+    key: &str,
+    own: Option<&str>,
+) -> Result<Vec<String>, StoreError> {
+    let forms = ready(db, apply::sent_by(db, key)?)?.into_iter();
+    let others = forms.filter(|form| form.sends && own != Some(&form.application_id));
+    Ok(others.map(|form| form.company).collect())
+}
+
 /// Queues the filling and the sending of 1 form. While one is on the way, it queues nothing. For a
 /// chat of Casey's that sends nothing, the form is only filled.
 pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, CoreError> {
@@ -174,10 +291,10 @@ pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm,
         Caller::Agent(turn) => turn.level == Level::Autopilot,
     };
     let find = move |db: &_| {
-        let last = documents::last_run(db, &id, KIND)?;
-        if last.as_ref().is_some_and(is_going) || refusal(db, &id)?.is_some() {
+        if !is_free(db, &id)? {
             return Ok(Vec::new());
         }
+        apply::take_over(db, &id, None)?;
         let application = applications::get(db, &id)?;
         Ok(application
             .map(|(application, _)| one(&id, &application.job_id, sends))
@@ -185,6 +302,23 @@ pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm,
             .collect())
     };
     ctx.runner.submit_batch(KIND, &ctx.caller, find).await?;
+    get(ctx, input).await
+}
+
+/// Leaves a form to the candidate, who finishes it in their own browser. Only [`start`] lets the app
+/// send it after that. While the app fills it, this fails.
+pub async fn take_over(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, CoreError> {
+    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let take = move |db: &_| {
+        let last = documents::last_run(db, &id, KIND)?;
+        if last.as_ref().is_some_and(is_going) {
+            return Ok(false);
+        }
+        apply::take_over(db, &id, Some(now)).map(|()| true)
+    };
+    if !ctx.store.write(take).await? {
+        return Err(CoreError::new(ErrorCode::FormOnItsWay, input.id));
+    }
     get(ctx, input).await
 }
 
@@ -197,13 +331,20 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
             None => None,
         };
         let runs = apply::of_application(db, &id)?;
-        let answers = match runs.first() {
-            Some(run) => apply::answers(db, &run.id)?,
-            None => Vec::new(),
+        let (questions, answers) = match runs.first() {
+            Some(run) => (apply::questions(db, &run.id)?, apply::answers(db, &run.id)?),
+            None => (Vec::new(), Vec::new()),
         };
-        Ok((refusal(db, &id)?, last, hold, runs, answers))
+        let asked = questions.into_iter().map(|ask| {
+            let sends = sends(db, &ask.question.key, Some(&id))?;
+            Ok((ask, sends))
+        });
+        let asked = asked.collect::<Result<Vec<_>, StoreError>>()?;
+        let now = (last, hold, apply::is_taken_over(db, &id)?);
+        Ok((refusal(db, &id)?, now, runs, asked, answers))
     };
-    let (refused, going, hold, runs, answers) = ctx.store.read(read).await?;
+    let (refused, (going, hold, is_taken_over), runs, questions, answers) =
+        ctx.store.read(read).await?;
     let refused = refused.map(|(code, _)| code);
     if refused == Some(ErrorCode::UnknownApplication) {
         return Err(CoreError::new(ErrorCode::UnknownApplication, input.id));
@@ -239,6 +380,19 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
                 })
             })
             .collect::<Result<_, CoreError>>()?,
+        questions: questions
+            .into_iter()
+            .map(|(ask, sends)| {
+                Ok(AskedQuestion {
+                    question: FormQuestion::of(ask.question, sends),
+                    refused: ask.refused.map(|refused| RefusedAnswer {
+                        answer: refused.answer,
+                        error: refused.error,
+                    }),
+                    is_open: ask.is_open,
+                })
+            })
+            .collect::<Result<_, CoreError>>()?,
         answers: answers
             .into_iter()
             .map(|answer| FormAnswer {
@@ -251,6 +405,7 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
             })
             .collect(),
         refused,
+        is_taken_over,
     })
 }
 
@@ -279,8 +434,8 @@ pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
         .write(move |db| apply::recover(db, &code, now))
         .await?;
     let find = |db: &_| {
-        let left = apply::to_resume(db)?.into_iter();
-        Ok(left.map(|(id, job, sends)| one(&id, &job, sends)).collect())
+        let left = ready(db, apply::to_resume(db)?)?.into_iter();
+        Ok(left.map(again).collect())
     };
     ctx.runner.submit_batch(KIND, RequestedBy::App, find).await
 }

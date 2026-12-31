@@ -280,7 +280,11 @@
       required: !OPTIONAL.test(text) && (isMarked(group, text, from) || isMarked([], around, [])),
       multiple:
         !isYesNo(group) &&
-        (node.multiple === true || node.getAttribute("aria-multiselectable") === "true" || /\[\]$/.test(node.id) || control === "checkboxes"),
+        (node.multiple === true ||
+          node.getAttribute("aria-multiselectable") === "true" ||
+          /\[\]$/.test(node.id) ||
+          node.closest("[class*='--is-multi']") !== null ||
+          control === "checkboxes"),
       value: isGroup ? "" : holds(node, control, question),
       on: !isGroup && control === "checkbox" && isOn(node),
       limit: node.maxLength > 0 ? node.maxLength : null,
