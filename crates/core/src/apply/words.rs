@@ -70,7 +70,7 @@ impl Said {
         phrases.iter().any(|phrase| self.is(phrase))
     }
 
-    fn starts(&self, phrase: &str) -> bool {
+    pub fn starts(&self, phrase: &str) -> bool {
         self.0.starts_with(&format!(" {phrase} "))
     }
 

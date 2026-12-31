@@ -160,6 +160,23 @@ const CHECKS: [&str; 11] = [
     "police check",
     "credit check",
 ];
+const LICENCES: [&str; 6] = [
+    "license", "licence", "licenses", "licences", "licensed", "licenced",
+];
+const DRIVES: [&str; 6] = ["to drive", "driver", "drivers", "driving", "car", "vehicle"];
+/// Questions on the right to drive that name no licence.
+const MAY_DRIVE: [&str; 10] = [
+    "driving record",
+    "driving permit",
+    "driver s permit",
+    "legally drive",
+    "allowed to drive",
+    "drive a car",
+    "drive a vehicle",
+    "drive a company vehicle",
+    "drive a van",
+    "cdl",
+];
 /// Words that ask the candidate to accept a check, and not whether they would pass it.
 const ACCEPT: [&str; 6] = [
     "agree",
@@ -488,7 +505,7 @@ impl Me {
             })
         };
 
-        if label.has_any(&SECRETS) || asks_record(label) {
+        if (label.has_any(&SECRETS) || asks_record(label)) && !asks_of_job(label) {
             return Some(missing(field));
         }
         if let Some(kinds) = kinds(options).filter(|_| !label.has_any(&PAST)) {
@@ -1158,12 +1175,31 @@ fn asks_permit(label: &Said) -> bool {
         || label.has_any(&STATUS) && !label.has_any(SKILL)
 }
 
-/// Whether a question asks for a licence to drive, or whether the candidate would pass a check.
+/// Whether a question asks if the candidate may drive, or if they would pass a check.
 fn asks_record(label: &Said) -> bool {
-    let drives = label.has_any(&["driver", "drivers", "driving"]);
+    let may_drive = label.has_any(&DRIVES) && label.has_any(&LICENCES)
+        || label.has_any(&MAY_DRIVE)
+        || label.is_any(&["do you drive", "can you drive", "are you able to drive"]);
     let accepts = label.has_any(&ACCEPT) || label.has("willing") && !label.has("pass");
-    drives && label.has_any(&["license", "licence"])
-        || label.has_any(&CHECKS) && !accepts && !label.has("experience")
+    may_drive || label.has_any(&CHECKS) && !accepts && !label.has("experience")
+}
+
+/// Whether a question asks what the job needs, and nothing of the candidate.
+fn asks_of_job(label: &Said) -> bool {
+    let is_question = ["does", "is", "will"].iter().any(|word| label.starts(word));
+    let needs = label.has_any(&[
+        "require", "required", "need", "needed", "involve", "part of",
+    ]);
+    let is_job = label.has_any(&[
+        "this job",
+        "this role",
+        "this position",
+        "the job",
+        "the role",
+        "the position",
+    ]);
+    let is_theirs = label.has_any(&["you", "your", "i", "my", "applicant", "candidate"]);
+    is_question && needs && is_job && !is_theirs
 }
 
 /// The options that name 1 kind of work and nothing else, when 2 or more do.
@@ -1604,7 +1640,7 @@ mod tests {
         }
     }
 
-    const RECORD: [&str; 15] = [
+    const RECORD: [&str; 27] = [
         "This position requires you to obtain a Restricted Area Identification Card (RAIC), which involves a full background check, would you pass this background check?",
         "Can you pass a mandatory background check?",
         "Are you willing and able to pass a drug test?",
@@ -1620,6 +1656,18 @@ mod tests {
         "Have you ever been investigated, disciplined, or cited for a breach of ethics for unprofessional conduct?",
         "Do you currently hold a valid FAA First-Class Medical Certificate and meet its requirements?",
         "What is your current status of your COVID vaccination?",
+        "Are you licensed to drive?",
+        "Are you a licensed driver?",
+        "Do you hold a full UK driving licence?",
+        "Do you have a valid driving permit?",
+        "Do you have a clean driving record?",
+        "Can you legally drive in Ontario?",
+        "Are you able to drive a company vehicle?",
+        "Do you have a CDL?",
+        "Do you drive?",
+        "Active Security Clearance(s)",
+        "Do you have a car and a full clean licence?",
+        "This position requires a Secret clearance. Do you hold one?",
     ];
 
     #[test]
@@ -1640,6 +1688,34 @@ mod tests {
         };
         let field = field(RECORD[0], Control::Radio, true);
         assert_eq!(says(&told, &field, &YES_NO), "picks No");
+    }
+
+    #[test]
+    fn a_question_about_the_job_is_no_question_on_a_record() {
+        let me = me(None, "US");
+        for label in [
+            "Does this job require a security clearance?",
+            "Is a driver's license needed for this role?",
+            "Will this position involve a background check?",
+        ] {
+            let field = field(label, Control::Radio, true);
+            assert_eq!(says(&me, &field, &YES_NO), "asks a model", "{label}");
+        }
+    }
+
+    #[test]
+    fn work_that_drives_something_else_is_no_question_on_a_record() {
+        let me = me(None, "US");
+        for label in [
+            "How do you drive adoption of a new tool?",
+            "Why do you want to work on self-driving cars?",
+            "How would you drive license renewals with our partners?",
+            "Do you have experience with database-driven applications?",
+            "Do you have a track record of driving results?",
+        ] {
+            let field = field(label, Control::LongText, true);
+            assert_eq!(says(&me, &field, &[]), "asks a model", "{label}");
+        }
     }
 
     #[test]
