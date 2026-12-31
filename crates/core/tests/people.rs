@@ -9,9 +9,10 @@ use std::error::Error;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use findsyoujobs_core::apply::page::OpenPage;
 use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
-use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
+use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::people::{self, Module};
 use findsyoujobs_core::runner::dispatch_loop;
@@ -21,11 +22,13 @@ use findsyoujobs_people::{
     Act, Ask, Budget, Card, Company, Fault, Found, FromModule, Line, Meter, ModuleEnd,
     Outcome as Ended, Person, Request, Talk, ToModule, Why, Window,
 };
+use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::{Connection, Store};
 use model::{connect_to, streamed};
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tokio::sync::Notify;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -52,6 +55,8 @@ enum Says {
     Now(Result<Found, Fault>),
     /// It sends something, so the app has to let it first.
     AfterCommit(&'static [Meter], Result<Found, Fault>),
+    /// The same, and it does not ask before the test says so.
+    Held(Arc<Notify>, &'static [Meter]),
     Panics,
 }
 
@@ -125,6 +130,13 @@ impl Site {
             let next = script.iter().position(|(of, _)| *of == kind);
             next.and_then(|at| script.remove(at)).map(|(_, says)| says)
         };
+        let says = match says {
+            Some(Says::Held(go, meters)) => {
+                go.notified().await;
+                Some(sent(meters))
+            }
+            says => says,
+        };
         match says {
             Some(Says::Now(answer)) => tell(&end, answer).await,
             Some(Says::AfterCommit(meters, answer)) => {
@@ -142,7 +154,7 @@ impl Site {
                     }
                 }
             }
-            Some(Says::Panics) => assert_eq!(kind, "", "the module breaks"),
+            Some(Says::Panics | Says::Held(..)) => assert_eq!(kind, "", "the module breaks"),
             None => {
                 let wanted = format!("a script for {kind}");
                 tell(&end, Err(Fault::PageChanged { wanted })).await;
@@ -596,6 +608,88 @@ async fn r12_22_with_no_note_left_the_invite_goes_bare_and_the_ask_follows_the_a
     let ask = ask.as_str().ok_or("the ask is no text")?;
     assert!(ask.starts_with("Hi Rhea, thanks for connecting. "), "{ask}");
     assert!(ask.contains("Backend Engineer at Lumen Health"), "{ask}");
+    Ok(())
+}
+
+/// The 2 ways to ask: an invite to a stranger, and a message to a connection.
+fn one_person(degree: u8) -> Says {
+    let people = vec![card("omar-s", "Omar S.", "Engineering Manager", degree)];
+    Says::Now(Ok(Found::People { people }))
+}
+
+const WAYS: [(&str, u8, &[Meter]); 2] = [("invite", 2, NOTED), ("message", 1, WRITTEN)];
+
+#[tokio::test]
+async fn r12_17_with_asking_off_no_ask_goes_out_whoever_wants_it() -> Outcome {
+    for (kind, degree, _) in WAYS {
+        let app = App::connected().await?;
+        app.site.on("people", one_person(degree));
+        app.start().await?;
+        app.stand(&[("Omar S.", "queued")]).await?;
+        app.call("people.set", json!({ "asks_first": false }))
+            .await?;
+        app.seam.run(DAY);
+        app.stand(&[("Omar S.", "paused")]).await?;
+        assert_eq!(app.site.times(kind), 0, "{kind}");
+
+        let job = json!({ "id": app.job("Data Engineer", None).await? });
+        let own = app.refused("referrals.start", job.clone()).await?;
+        assert_eq!(own, ErrorCode::PeopleOff);
+        for level in [Level::Autopilot, Level::NoSending, Level::ReadOnly] {
+            let casey = Ctx {
+                caller: Caller::Agent(Turn {
+                    operation_id: "a-turn".to_owned(),
+                    level,
+                    page: OpenPage::default(),
+                }),
+                ..app.ctx.clone()
+            };
+            let start = call(ACTIONS, casey.clone(), "referrals.start", job.clone()).await;
+            assert!(start.is_err(), "{level:?}");
+            let on = json!({ "asks_first": true });
+            let turned_on = call(ACTIONS, casey, "people.set", on).await;
+            assert!(turned_on.is_err(), "{level:?}");
+        }
+        app.until("referrals.list", |_| true).await?;
+        assert_eq!(app.site.times(kind), 0, "{kind}");
+    }
+    Ok(())
+}
+
+/// The run has the page open and is about to press the button.
+#[tokio::test]
+async fn r12_17_asking_turned_off_during_a_run_stops_it_before_the_click() -> Outcome {
+    for (kind, degree, meters) in WAYS {
+        let app = App::connected().await?;
+        let go = Arc::new(Notify::new());
+        app.site.on("people", one_person(degree));
+        app.site.on(kind, Says::Held(Arc::clone(&go), meters));
+        app.start().await?;
+        app.stand(&[("Omar S.", "queued")]).await?;
+        app.seam.run(FIRST);
+        app.until("referrals.list", |_| app.site.times(kind) == 1)
+            .await?;
+        let asks = |is_on: bool| app.call("people.set", json!({ "asks_first": is_on }));
+        asks(false).await?;
+        go.notify_one();
+        let ended = |list: &Value| {
+            let all = list["operations"].as_array().into_iter().flatten();
+            let mut all = all.filter(|one| one["kind"] == "people_send");
+            all.find(|one| !one["finished_at"].is_null()).cloned()
+        };
+        let list = app
+            .until("operations.list", |list| ended(list).is_some())
+            .await?;
+        let run = ended(&list).ok_or("no run ended")?;
+        assert_eq!(run["error_code"], "people_off", "{kind}");
+        let job = app.stand(&[("Omar S.", "paused")]).await?;
+        assert_eq!(app.ask_of(&job, "Omar S.")?["sent_at"], Value::Null);
+
+        app.site.on(kind, sent(meters));
+        asks(true).await?;
+        app.stand(&[("Omar S.", &format!("{kind}_sent"))]).await?;
+        assert_eq!(app.site.times(kind), 2);
+    }
     Ok(())
 }
 

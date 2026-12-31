@@ -355,6 +355,13 @@ pub struct Account {
     pub wait_days: u8,
 }
 
+impl Account {
+    /// Whether an ask may go out at all.
+    pub fn asks_people(&self) -> bool {
+        self.asks_first && self.state != AccountState::Off
+    }
+}
+
 /// 1 thing the account did on the site, by the core's word for its kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spend {

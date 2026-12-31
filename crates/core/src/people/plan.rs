@@ -1,7 +1,3 @@
-//! What the app does next for the referrals, and when (`coding-agent/specs/12-linkedin-plugin.md`,
-//! R12.7, R12.11, R12.14 to R12.16 and R12.22). Each look reads everything from the store, so a crash
-//! loses nothing.
-
 use std::collections::{HashMap, HashSet};
 
 use findsyoujobs_people::{Budget, Meter};
@@ -129,7 +125,7 @@ impl Desk {
 
     /// Whether the candidate lets the app ask people.
     pub fn asks_people(&self) -> bool {
-        self.account.asks_first && self.account.state != AccountState::Off
+        self.account.asks_people()
     }
 
     /// Whether the site takes work now.

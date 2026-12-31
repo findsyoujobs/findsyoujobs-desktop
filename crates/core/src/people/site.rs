@@ -1,6 +1,3 @@
-//! Runs 1 request of the module that knows the site. The module says what to do on the page, and the
-//! app does it in a tab of the candidate's own profile.
-
 use std::io::ErrorKind;
 use std::sync::Arc;
 use std::time::Duration;
@@ -251,35 +248,43 @@ impl Browser<'_> {
     }
 
     /// The 1 point of no return. The write that counts the ask also says that it goes out, so a crash
-    /// from here on leaves an ask that the app only reads about.
+    /// from here on leaves an ask that the app only reads about. The run ends here when the candidate turned
+    /// asking off since it began.
     async fn commit(&mut self, meters: Vec<Meter>) -> Result<Result<Value, Broke>, CoreError> {
         let Some(id) = self.ask_id.clone() else {
             return Ok(Err(refused("this request sends nothing")));
         };
         let (budgets, now) = (self.budgets.clone(), self.run.core.clock.now());
         let commit = move |db: &_| {
+            if !store::account(db)?.asks_people() {
+                return Ok(None);
+            }
             let spends = store::spends(db, now)?;
             if let Some(out) = limits::first_spent(&meters, &budgets, &spends, now) {
-                return Ok(Err(out));
+                return Ok(Some(Err(out.name())));
             }
             let names: Vec<_> = meters.iter().map(|meter| meter.name()).collect();
-            let goes = store::sending(db, &id, &names, now)?;
-            if goes
-                && meters.contains(&Meter::Notes)
+            if !store::sending(db, &id, &names, now)? {
+                return Ok(Some(Err("the ask went out before, or was stopped")));
+            }
+            if meters.contains(&Meter::Notes)
                 && let Some((most, 1)) = limits::notes_left(&budgets, &spends, now)
             {
                 store::spent_notes(db, &id, most)?;
             }
-            Ok(Ok(goes))
+            Ok(Some(Ok(())))
         };
-        Ok(match self.run.core.store.write(commit).await? {
-            Ok(true) => {
-                self.is_committed = true;
-                Ok(Value::Null)
+        match self.run.core.store.write(commit).await? {
+            None => {
+                let detail = "asking was turned off before the ask went out";
+                Err(CoreError::new(ErrorCode::PeopleOff, detail))
             }
-            Ok(false) => Err(refused("the ask went out before, or was stopped")),
-            Err(meter) => Err(refused(meter.name())),
-        })
+            Some(Err(why)) => Ok(Err(refused(why))),
+            Some(Ok(())) => {
+                self.is_committed = true;
+                Ok(Ok(Value::Null))
+            }
+        }
     }
 
     async fn spend(&self, meter: Meter) -> Result<Result<Value, Broke>, CoreError> {
