@@ -43,6 +43,7 @@ MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
 REACH_JOB = "Each assertion in a changed Rust test runs"
 APP_JOB = "The macOS app"
+CACHE_JOB = "The dependencies that CI starts from (${{ matrix.os }})"
 SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", REACH_JOB: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
 SLOW_STEPS = {
     MATRIX_JOBS[0]: {"No mutant in the changed Rust survives"},
@@ -104,7 +105,7 @@ def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[
             "github.ref": "refs/pull/7/merge",
         },
         "merge_group": {"github.event.merge_group.base_sha": "queue-base", "github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
-        "push": {"github.event.before": "pushed-over", "github.ref": "refs/heads/main"},
+        "push": {"github.event.before": "pushed-over", "github.ref": "refs/heads/build"},
     }[event]
     fields |= {"github.event_name": event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
     text = re.sub(r"^\$\{\{ | \}\}$", "", expression)
@@ -167,29 +168,37 @@ class Workflows(unittest.TestCase):
         names = set().union(*(check_names(block) for _, block in jobs()))
         self.assertEqual(sorted(REQUIRED - names), [])
 
-    def test_only_the_rust_jobs_and_the_app_job_keep_a_build_output_and_no_job_keeps_a_tool(self):
+    def test_only_4_jobs_keep_a_build_output_and_no_job_keeps_a_tool(self):
         for workflow, block in jobs(include_runner_reset=True):
             self.assertNotIn("actions/cache", block, workflow)
             self.assertEqual(set(re.findall(r"^\s+cache: (.+)$", block, re.M)) - {"pnpm"}, set(), workflow)
         keep = [field(block, "name") for _, block in jobs(include_runner_reset=True) if RUST_CACHE in block]
-        self.assertEqual(sorted(keep), sorted([MATRIX_JOBS[0], REACH_JOB, APP_JOB]))
+        self.assertEqual(sorted(keep), sorted([MATRIX_JOBS[0], REACH_JOB, APP_JOB, CACHE_JOB]))
         for name in keep:
             self.assertIn("          cache-bin: false\n", dict(steps(job(name)))[RUST_CACHE], name)
 
     def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
-        save = re.search(r"^          save-if: (.+)$", dict(steps(job(MATRIX_JOBS[0])))[RUST_CACHE], re.M).group(1)
-        self.assertEqual([evaluate(save, event) for event in EVENTS], [False, False, True])
+        self.assertEqual(triggers("cache.yml"), "  push:\n    branches: [main]")
+        self.assertEqual(matrix(job(CACHE_JOB)), matrix(job(MATRIX_JOBS[0])))
+        for name in (CACHE_JOB, MATRIX_JOBS[0], REACH_JOB):
+            step = dict(steps(job(name)))[RUST_CACHE]
+            self.assertIn("          shared-key: rust\n", step, name)
+            self.assertEqual("          save-if: false\n" in step, name != CACHE_JOB, name)
 
-    def test_the_reach_check_runs_beside_the_rust_job_from_the_cache_that_the_rust_job_saves(self):
+    def test_a_push_to_main_builds_only_when_the_dependencies_changed_since_the_merge_group_tested_it(self):
+        for name in ("ci.yml", "repo.yml"):
+            self.assertIn("  push:\n    branches: [build]", triggers(name), name)
+        builds = [text for _, text in steps(job(CACHE_JOB)) if "cargo " in text or "apt-get" in text]
+        self.assertEqual(len(builds), 2)
+        for step in builds:
+            self.assertRegex(step, r"(?m)^        if: .*steps\.rust\.outputs\.cache-hit != 'true'$")
+
+    def test_the_reach_check_runs_beside_the_rust_job(self):
         self.assertNotIn("reach_check.py", job(MATRIX_JOBS[0]))
         self.assertNotIn("    needs:", job(REACH_JOB))
         for event in EVENTS:
             self.assertEqual(running(REACH_JOB, event), [step for step, _ in steps(job(REACH_JOB))], event)
         self.assertIn('        run: python3 .github/scripts/reach_check.py rust "$BASE"\n', job(REACH_JOB))
-        saves, reads = (dict(steps(job(name)))[RUST_CACHE] for name in (MATRIX_JOBS[0], REACH_JOB))
-        self.assertIn("          shared-key: rust\n", saves)
-        self.assertIn("          shared-key: rust\n", reads)
-        self.assertIn("          save-if: false\n", reads)
 
     def test_python_is_installed_on_linux_only_since_the_macos_installer_needs_sudo_that_mac_local_lacks(self):
         steps = [
@@ -230,7 +239,7 @@ class Workflows(unittest.TestCase):
 
     def test_a_push_to_build_runs_the_checks_and_keeps_the_app_it_builds(self):
         for name in ("ci.yml", "repo.yml"):
-            self.assertIn("  push:\n    branches: [main, build]", triggers(name), name)
+            self.assertIn("  push:\n    branches: [build]", triggers(name), name)
         self.assertEqual(triggers("app.yml"), "  push:\n    branches: [build]")
         self.assertNotIn("cancel-in-progress", workflows()["app.yml"])
         app = dict(steps(job(APP_JOB)))
