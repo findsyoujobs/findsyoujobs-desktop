@@ -164,3 +164,38 @@ fn r11_4_an_amount_keeps_its_own_currency_where_the_field_asks_for_none() {
         assert_eq!(says(&me, &text(label), &[]), answer, "{label}");
     }
 }
+
+#[test]
+fn r11_4_the_candidates_own_pay_and_notice_go_in_under_a_heading_of_jobs_too() {
+    let job = "Engineer, Brightwater, 2021 - Present".to_owned();
+    for jobs in [vec![], vec![job]] {
+        let mut me = known_well();
+        me.about.jobs = jobs;
+        for (section, label, answer) in [
+            (
+                "CURRENT EMPLOYMENT INFORMATION",
+                "Current Compensation",
+                "writes INR 2,500,000",
+            ),
+            ("Employment details", "Expected CTC in LPA", "writes 50"),
+            (
+                "Employment details",
+                "What is your notice period?",
+                "writes 30 days",
+            ),
+            (
+                "Work Experience",
+                "Reason for leaving",
+                "asks the candidate",
+            ),
+            ("Work Experience", "Annual salary", "asks a model"),
+            ("Work Experience", "Location", "asks a model"),
+        ] {
+            let asked = Field {
+                section: section.to_owned(),
+                ..text(label)
+            };
+            assert_eq!(says(&me, &asked, &[]), answer, "{section}: {label}");
+        }
+    }
+}

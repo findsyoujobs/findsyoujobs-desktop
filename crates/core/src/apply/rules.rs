@@ -223,6 +223,7 @@ const PAY: [&str; 12] = [
     "day rate",
     "monthly rate",
 ];
+const NOTICE: [&str; 3] = ["notice period", "how much notice", "days notice"];
 /// What a form calls a currency when it does not write the code in capitals.
 const MONEY: [(&str, [&str; 4]); 4] = [
     ("USD", ["$", "dollar", "dollars", "usd"]),
@@ -377,12 +378,16 @@ impl Me {
             true => Said::new(&field.within),
             false => label.saying(&Said::new(&self.company), "this company"),
         };
+        if asked.has_any(&SECRETS) {
+            return missing(field);
+        }
+        let is_own_terms = asked.has_any(&PAY) || asked.has_any(&NOTICE);
         let known = match Part::of(key) {
-            Some(_) => self
+            Some(_) if !is_own_terms => self
                 .head(key)
                 .and_then(|head| self.entry(head, field, &label, options)),
             None if is_about_another(key) => None,
-            None => self.known(field, &asked, options),
+            _ => self.known(field, &asked, options),
         };
         known.unwrap_or(Decision::AskModel)
     }
@@ -511,9 +516,6 @@ impl Me {
             })
         };
 
-        if label.has_any(&SECRETS) {
-            return Some(missing(field));
-        }
         if label.has_any(&PAY) {
             return self.pay(field, label, options);
         }
@@ -524,7 +526,7 @@ impl Me {
             };
             return give(Answer::Day(last), Source::Applicant);
         }
-        if label.has_any(&["notice period", "how much notice", "days notice"]) {
+        if label.has_any(&NOTICE) {
             return Some(match self.days_left() {
                 None => missing(field),
                 Some(days) => self.notice(field, options, days),
