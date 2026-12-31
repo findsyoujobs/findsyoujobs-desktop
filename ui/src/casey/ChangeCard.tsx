@@ -170,9 +170,14 @@ type ChangeProps = { shell: Ready; tool: string; change: ChatChange; at: number;
 export function ChangeCard({ shell, tool, change: { about, fields, can_undo }, at, undo }: ChangeProps) {
   const { t, settings: { language } } = shell;
   const [title, company] = about;
+  const stop = t("casey.was", { from: "", to: "" }).slice(-1);
   const lines = fields.map(({ name, from, to }: FieldChange) => {
     const field = name as Field | OwnLimit;
-    return { name, label: labelOf(t, field), line: t("casey.was", { from: valueOf(shell, field, from), to: valueOf(shell, field, to) }) };
+    const [before, now] = [from, to].map((words) => {
+      const value = valueOf(shell, field, words);
+      return value.endsWith(stop) ? value.slice(0, -stop.length) : value;
+    });
+    return { name, label: labelOf(t, field), line: t("casey.was", { from: before, to: now }) };
   });
   const board = company === undefined && title !== undefined ? boardNames.get(title) : undefined;
   const did = board === undefined ? kinds[tool as keyof typeof kinds] : didToBoard(tool, fields);
