@@ -54,7 +54,7 @@ If no test can kill a mutant, rewrite the code so the mutant is gone. If that fa
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | After a pull request changes its base branch, every check runs again before it passes | `.github/scripts/base_check.py` |
 | No agent makes a paid call or reads a key without the maintainer's word in chat. The hook runs only in Claude Code, so every delegate brief also carries the line "Make no paid call and read no key" | `.claude/hooks/no_paid_calls.py` |
-| An agent's command leaves other agents' processes, files and git state alone. It kills no process by name, port or group, and it deletes or overwrites nothing outside its worktree, its scratch folder and its `mktemp -d` folders. The hook runs only in Claude Code | `.claude/hooks/own_checkout_only.py` |
+| An agent's command leaves other agents' processes, files and git state alone. It kills no process by name, port or group, and it deletes or overwrites nothing outside its worktree, its scratch folder and its `mktemp -d` folders. It opens the installed app only without T3 Code's mark, the variable `T3CODE_CLAUDE_CLI`, because [T3 Code kills each process with the mark][app-killed] when it closes the agent's session. The hook runs only in Claude Code | `.claude/hooks/own_checkout_only.py` |
 | A pull request adds at most 800 lines of hand-written product code. The pull request from `build` to `main` has no limit, by the director's order of 2026-12-31: "One feature branch: go and build everything in that feature branch, and then merge it directly to main." Test files don't count, product code loads no test file, a Rust file that is not a test adds no `#[path]` and no `include!`, and no pull request adds a symlink | `.github/scripts/size_check.py` |
 | A CI job skips its work only when the change can't affect it. A path that `scope.py` does not list runs every job | `.github/scripts/scope.py`, `.github/workflows/ci.yml` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
@@ -78,6 +78,12 @@ gh run view "$run" -R $repo --json headSha -q .headSha
 
 The last line prints the commit that the app was built from.
 
+3. Open it without T3 Code's mark:
+
+```sh
+env -u T3CODE_CLAUDE_CLI open -g "$HOME/Applications/Finds you jobs.app"
+```
+
 ## Pull requests
 
 `build` goes to `main` in 1 pull request for each verified chunk, after CI passes and the manager made a real run in the installed app. The queue squashes it. After a merge GitHub deletes the pull request's branch, so the ruleset ["build stays"][stays] refuses to delete `build`. It refuses a force push to `build` too.
@@ -96,6 +102,7 @@ The body has the headings of `.github/pull_request_template.md`:
 - `## Verification` links the video, a screenshot of each changed screen, the test seen failing first, the gates and the live runs. `proof_check.py` fails a product change with no video, or with no screenshot of a changed screen.
 - A change to `.github/workflows/`, `.github/actions/`, `.github/scripts/`, `.claude/hooks/` or `.claude/settings.json` needs a line that starts with `Countersigned by the verifier:` and a URL.
 
+[app-killed]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-30-app-killed/report.md
 [limits]: https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners
 [queue]: https://github.com/findsyoujobs/findsyoujobs-desktop/rules/30359465
 [stays]: https://github.com/findsyoujobs/findsyoujobs-desktop/rules/30977118
