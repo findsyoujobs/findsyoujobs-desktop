@@ -72,6 +72,17 @@ A further file, `jazzhr-several-options.html`, is [Cassia's posting LyXke9NF71](
 
 Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page.
 
+## The short boxes of 43 Farms' form
+
+A further file, `forminator-yes-no-boxes.html`, is [43 Farms' landscaping application](https://43farmsnursery.com/landscaping-application/), recorded on 2026-12-31 at 10:40:28 IST. The WordPress plugin Forminator draws it. The plugin hides each real box and draws its own box and the word inside the label. The label itself takes no press, and only the drawn box and the word do. The middle of the short label "Yes" is the gap between them, so the app's press failed with `click_blocked` on 12 required questions. SHA-256: `c061c23f81d5387a6f2db23c5a448851212184ac19cab7bd3c2b0235cfdc63ec`.
+
+The recording leaves out these parts of the page:
+
+- everything outside the form
+- the scripts, the comments, the frames, the images, the hidden fields, and the `meta` and `link` tags
+- the employer's host in the form's address, so that a test can send nothing to the employer
+- every style rule that matches nothing in what is left
+
 ## The consent boxes of Clarisights' form
 
 A further file, `teamtailor-consent-boxes.html`, is [Clarisights' posting 8354887](https://clarisights.teamtailor.com/jobs/8354887-technical-account-manager/applications/new) on Teamtailor, for a technical account manager in Bengaluru, recorded on 2026-12-31 at 05:27:02 IST. 1 element of the page holds its 2 consent boxes and no other field. They are 2 questions, so a rule that joins any 2 boxes would be wrong. The form also writes "Required" beside the name of each required field, for screen readers alone. The app took that word into the label, and asked the candidate for "First name Required". SHA-256: `1445f9c81b7d7a3f6b138c8f129a84dbac16494b37583a982382bdcc33b02568`.

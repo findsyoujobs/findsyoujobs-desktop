@@ -748,6 +748,27 @@ mod tests {
         Ok(())
     }
 
+    /// The middle of the short label "Yes" is a gap between its box and its word that takes no press.
+    #[tokio::test]
+    async fn a_box_is_ticked_when_the_middle_of_its_label_takes_no_press()
+    -> Result<(), Box<dyn Error>> {
+        let form = include_str!("../../../../fixtures/apply/forminator-yes-no-boxes.html");
+        let (_folder, sheet) = opened(form, "script-src 'none'").await?;
+        let seasonal = async || -> Result<Spot, Box<dyn Error>> {
+            let label = "Are you comfortable with Seasonal Employment?";
+            let mut spots = sheet.seen_fields().await?.into_iter();
+            Ok(spots.find(|spot| spot.field.label == label).ok_or(label)?)
+        };
+        sheet
+            .set_checked(&seasonal().await?.choices[0], true)
+            .await?;
+        let ticked = seasonal().await?.field.choices;
+        let ticked: Vec<(&str, bool)> = ticked.iter().map(|one| (&*one.label, one.on)).collect();
+        assert_eq!(ticked, [("Yes", true), ("No", false)]);
+        sheet.ctx.browser.close().await;
+        Ok(())
+    }
+
     /// The page chooses the first option of both lists on load.
     #[tokio::test]
     async fn no_answer_is_no_option_and_decline_to_answer_is_1() -> Result<(), Box<dyn Error>> {
