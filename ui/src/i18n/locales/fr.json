@@ -849,7 +849,11 @@
     "mail_timeout": "Aucun mail avec un code ou un lien n'est arrivé à temps.",
     "mail_unparseable": "La réponse du modèle d'IA sur ce mail n'avait pas la forme que l'app peut lire.",
     "mail_moved": "Ce mail a déjà déplacé une candidature, il reste donc avec elle.",
-    "unknown_mail": "L'app n'a plus ce mail."
+    "unknown_mail": "L'app n'a plus ce mail.",
+    "only_the_user": "Toi seul peux faire cela. Casey ne le peut pas.",
+    "autopilot_off": "L'envoi en pilote automatique est désactivé dans Réglages, Candidatures, donc Casey n'envoie pas ceci.",
+    "no_sending": "Cette conversation est sur Aucun envoi, donc Casey n'envoie rien.",
+    "read_only": "Cette conversation est en Lecture seule, donc Casey ne modifie que des documents."
   },
   "tailored": {
     "title": "CV adapté",
