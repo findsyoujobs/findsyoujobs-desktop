@@ -165,6 +165,16 @@ async fn heard<E: EventKind>(
     .await?
 }
 
+#[cfg(target_os = "macos")]
+#[derive(Serialize)]
+struct GetInfo {}
+
+#[cfg(target_os = "macos")]
+impl Command for GetInfo {
+    const METHOD: &'static str = "SystemInfo.getInfo";
+    type Reply = Value;
+}
+
 #[derive(Serialize)]
 struct Crash {}
 
@@ -514,6 +524,23 @@ async fn a_target_that_appears_and_goes_is_seen_twice_and_refuses_a_session() ->
         matches!(&attached, CdpError::Refused { method: "Target.attachToTarget", message, .. }
             if message == "No target with given id found"),
         "{attached:?}"
+    );
+    Ok(())
+}
+
+/// The virtual graphics processor of GitHub's Mac hangs by chance, so a step of ci.yml turns it off with a policy.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn on_githubs_mac_chrome_draws_without_the_graphics_processor() -> Outcome {
+    let browser = Browser::start().await?;
+    let info = browser.ask(None, &GetInfo {}).await?;
+    let status = &info["gpu"]["featureStatus"];
+    let drawn = &status["gpu_compositing"];
+    assert!(drawn.is_string(), "{status}");
+    let on_githubs_mac = std::env::var_os("GITHUB_ACTIONS").is_some();
+    assert!(
+        !on_githubs_mac || drawn == "disabled_software",
+        "Chrome does not follow the policy: {status}"
     );
     Ok(())
 }
