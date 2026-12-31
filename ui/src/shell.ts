@@ -50,8 +50,8 @@ async function firstLanguage(kept: Settings): Promise<Settings> {
   return kept.country !== null || language === undefined || language === kept.language ? kept : call("settings.update", { language });
 }
 
-/** Asks the core for the settings and the app's info, and keeps the page's language, direction and theme in step with them. */
-export function startShell(): ShellStore {
+/** Asks the core for the settings and the app's info, and keeps the page's language, direction and theme in step with them. `moved` hears that the core kept another country. */
+export function startShell(moved: () => void): ShellStore {
   const darkSystem = matchMedia("(prefers-color-scheme: dark)");
   const watchers = new Set<() => void>();
   const untilTheCoreAnswers = picksInTheAddress();
@@ -92,6 +92,7 @@ export function startShell(): ShellStore {
       try {
         await languages[change.language ?? now.settings.language].load();
         const kept = await call("settings.update", change);
+        if (kept.country !== now.settings.country) moved();
         const words = await translator(kept.language);
         now = { ...now, t: words, settings: kept, unsaved: undefined };
         isKept = true;

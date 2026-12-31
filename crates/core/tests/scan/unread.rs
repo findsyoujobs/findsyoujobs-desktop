@@ -39,8 +39,9 @@ impl App {
         ))
     }
 
-    async fn to_score(&self) -> Result<Value, Box<dyn Error>> {
-        Ok(self.call("jobs.list", json!({})).await?["to_score"].clone())
+    async fn to_score(&self) -> Result<usize, Box<dyn Error>> {
+        let list = self.call("jobs.list", json!({})).await?;
+        Ok(list["to_score"].as_array().ok_or("no ids")?.len())
     }
 }
 

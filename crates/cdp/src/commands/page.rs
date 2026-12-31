@@ -171,6 +171,68 @@ impl Command for CaptureScreenshot {
     type Reply = Base64File;
 }
 
+/// Starts to send a picture of the page at each change, as a [`ScreencastFrame`].
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartScreencast {
+    format: &'static str,
+    quality: u8,
+    max_width: u32,
+    max_height: u32,
+}
+
+impl StartScreencast {
+    /// JPEGs no larger than this, 1 for each frame Chrome draws. With `everyNthFrame` 2, a still page
+    /// sends none, and so does every other change of a page that changes once.
+    pub fn new(max_width: u32, max_height: u32) -> Self {
+        Self {
+            format: "jpeg",
+            quality: 70,
+            max_width,
+            max_height,
+        }
+    }
+}
+
+impl Command for StartScreencast {
+    const METHOD: &'static str = "Page.startScreencast";
+    type Reply = Done;
+}
+
+/// Asks for the picture after the one that `session_id` names.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreencastFrameAck {
+    pub session_id: i64,
+}
+
+impl Command for ScreencastFrameAck {
+    const METHOD: &'static str = "Page.screencastFrameAck";
+    type Reply = Done;
+}
+
+/// Ends what [`StartScreencast`] started.
+#[derive(Serialize)]
+pub struct StopScreencast {}
+
+impl Command for StopScreencast {
+    const METHOD: &'static str = "Page.stopScreencast";
+    type Reply = Done;
+}
+
+/// A picture of the page, in base64.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreencastFrame {
+    pub data: String,
+    /// The picture's own number, for its [`ScreencastFrameAck`].
+    pub session_id: i64,
+}
+
+impl EventKind for ScreencastFrame {
+    const METHOD: &'static str = "Page.screencastFrame";
+}
+
 /// Answers the dialog that is open.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

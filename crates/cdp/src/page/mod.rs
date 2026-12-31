@@ -1,6 +1,7 @@
 //! 1 tab, and what the app does in it: load, read, fill, press and print. Every act ends by reading
 //! its effect in the page, never by the reply to its command.
 
+mod cast;
 mod error;
 mod keys;
 mod read;
@@ -31,6 +32,7 @@ use crate::commands::target::{
 use crate::error::CdpError;
 use state::{Document, Listener, PageState};
 
+pub use cast::Cast;
 pub use error::PageError;
 pub use keys::{Key, Keystroke, Leave, TypingPlan};
 pub use read::{AxEntry, Paper, PdfOptions};
@@ -176,6 +178,17 @@ impl Page {
         self.until(|state| (state.arrived.len() > mark.0).then_some(()))
             .await?;
         self.arrival().await
+    }
+
+    /// Ends once the document of `node` has asked the network for nothing for 500 ms, or has left the
+    /// page. Chrome says so once for each document, so what a later act asks for does not count.
+    pub async fn quiet(&self, node: &Node) -> Result<(), PageError> {
+        let Node { document, .. } = node;
+        self.until(|state| {
+            let is_quiet = state.quiet.contains(&document.loader);
+            (is_quiet || !state.documents.contains(document)).then_some(())
+        })
+        .await
     }
 
     async fn why_no_load(&self, url: String, reason: String) -> Result<PageError, PageError> {

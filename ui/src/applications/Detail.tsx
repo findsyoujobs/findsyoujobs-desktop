@@ -224,7 +224,7 @@ function History({ shell, application: { card, history } }: { shell: Ready; appl
   );
 }
 
-export function Detail({ shell, store, models, applicant, opened, draft }: Props & { models: ModelsStore; applicant: ApplicantStore }) {
+export function Detail({ shell, store, models, applicant, watch, opened, draft }: Props & { models: ModelsStore; applicant: ApplicantStore; watch: () => void }) {
   const { t } = shell;
   const { detail, unsaved } = opened;
   const card = detail.phase === "found" ? detail.application.card : undefined;
@@ -249,7 +249,7 @@ export function Detail({ shell, store, models, applicant, opened, draft }: Props
             <Failure t={t} title={t("applications.detail.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(opened.id)} />
           )}
           {card?.origin === "discovered" && <ResumeRow shell={shell} card={card} open={(again) => store.tailored.open(card, again)} />}
-          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} models={models} applicant={applicant} card={card} url={detail.phase === "found" ? detail.application.url : null} again={() => store.tailored.open(card, true)} />}
+          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} models={models} applicant={applicant} watch={watch} card={card} url={detail.phase === "found" ? detail.application.url : null} again={() => store.tailored.open(card, true)} />}
           {detail.phase === "found" && <Mails shell={shell} store={store} application={detail.application} />}
           {detail.phase === "found" && <Notes shell={shell} store={store} draft={draft} application={detail.application} />}
         </div>

@@ -17,6 +17,7 @@ const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] fo
 const steps = ["resume", "opening", "filling", "sending"] as const;
 
 type Props = { shell: Ready; store: SendingStore };
+type Running = { form: ApplicationForm; step: string | undefined; watch: () => void };
 
 /** What the page said, or what the app saw there. */
 function Quote({ words }: { words: string }) {
@@ -77,7 +78,7 @@ function Outcome({ shell: { t }, store, applicant, application, run }: Props & {
   );
 }
 
-function Going({ shell, store, form: { going }, step }: Props & { form: ApplicationForm; step: string | undefined }) {
+function Going({ shell, store, form: { going }, step, watch }: Props & Running) {
   const { t } = shell;
   if (going === null) return null;
   const now = steps.find((one) => one === step);
@@ -86,18 +87,19 @@ function Going({ shell, store, form: { going }, step }: Props & { form: Applicat
       <p role="status" className="min-w-0 flex-[1_1_200px] text-[13px] font-semibold text-accText">
         {going.waits_for === null ? t(`sending.step.${now ?? "queued"}`) : joined(because(shell, going.waits_for), goesOn(shell, going.waits_for))}
       </p>
+      <button type="button" onClick={watch} className={quiet}>{t("live.open")}</button>
       <button type="button" onClick={() => store.stop(going.operation_id)} className={quiet}>{t("discover.score.stop")}</button>
     </div>
   );
 }
 
-function Shown({ shell, store, applicant, form, step }: Props & { applicant: ApplicantStore; form: ApplicationForm; step: string | undefined }) {
+function Shown({ shell, store, applicant, form, step, watch }: Props & Running & { applicant: ApplicantStore }) {
   const { t } = shell;
   const { going, refused, answers } = form;
   const [run] = form.runs;
   return (
     <>
-      <Going shell={shell} store={store} form={form} step={step} />
+      <Going shell={shell} store={store} form={form} step={step} watch={watch} />
       {going === null && run && <Outcome shell={shell} store={store} applicant={applicant} application={form.application_id} run={run} />}
       {going === null && refused !== null && refused !== "already_sent" && refused !== run?.code && <p className="text-[13px] leading-[1.45]">{t(`error.${refused}`)}</p>}
       <Answers t={t} answers={answers} />
@@ -149,7 +151,7 @@ function Review({ shell: { t }, cost, card, url, again, send, close }: What & { 
 }
 
 /** The employer's own form for 1 application: what the app does with it, and what became of it. */
-export function Sending({ shell, store, models, applicant, ...what }: Props & What & { models: ModelsStore; applicant: ApplicantStore }) {
+export function Sending({ shell, store, models, applicant, watch, ...what }: Props & What & Pick<Running, "watch"> & { models: ModelsStore; applicant: ApplicantStore }) {
   const [reviewing, setReviewing] = useState(false);
   const { t } = shell;
   const cost = joined(t("sending.calls"), eachCost(shell, useSyncExternalStore(models.subscribe, models.read), "apply"));
@@ -177,7 +179,7 @@ export function Sending({ shell, store, models, applicant, ...what }: Props & Wh
       </div>
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
       {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
-      {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} form={shown} step={step} />}
+      {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} form={shown} step={step} watch={watch} />}
       {reviewing && canStart && (
         <Review
           shell={shell}

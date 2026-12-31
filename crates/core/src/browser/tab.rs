@@ -102,6 +102,11 @@ impl Tab {
         }
     }
 
+    /// The page, for a view of it beside its lane. The tab closes only once this drops too.
+    pub fn page(&self) -> &Page {
+        &self.page
+    }
+
     /// Runs `action` on the page once those before it have ended, for `deadline` at most.
     ///
     /// Past the deadline it fails at once, and so does every action that waits behind it. The host

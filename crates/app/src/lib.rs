@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use findsyoujobs_core::apply;
+use findsyoujobs_core::browser::Frame;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -19,10 +20,10 @@ use findsyoujobs_core::schedule;
 use findsyoujobs_store::{Store, ops};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::ipc::{InvokeBody, Request};
+use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
 use tauri::{App, AppHandle, Builder, Context, Emitter, RunEvent, Runtime, State, WindowEvent};
-use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::{broadcast, watch};
 
 pub use findsyoujobs_core::event::CORE_EVENT;
 
@@ -52,12 +53,17 @@ async fn dispatch(
     dispatcher.dispatch(&call.name, call.input).await
 }
 
-/// Adds the dispatcher, its 1 command, the event bridge and the app's windows to `builder`.
+#[tauri::command]
+fn frames(dispatcher: State<'_, Dispatcher>, channel: Channel<InvokeResponseBody>) {
+    tauri::async_runtime::spawn(forward_frames(dispatcher.frames(), channel));
+}
+
+/// Adds the dispatcher, its 2 commands, the event bridge and the app's windows to `builder`.
 pub fn with_core<R: Runtime>(builder: Builder<R>, dispatcher: Dispatcher) -> Builder<R> {
     let events = dispatcher.subscribe();
     builder
         .manage(dispatcher)
-        .invoke_handler(tauri::generate_handler![dispatch])
+        .invoke_handler(tauri::generate_handler![dispatch, frames])
         .setup(move |app| {
             tauri::async_runtime::spawn(forward_events(app.handle().clone(), events));
             navigation::open_windows(app)?;
@@ -82,6 +88,24 @@ pub async fn forward_events<R: Runtime, T: Serialize + Clone>(
                 eprintln!("the window fell behind and missed {missed} core events");
             }
             Err(RecvError::Closed) => return,
+        }
+    }
+}
+
+/// Sends each picture of the live page on screen to the window: the page's id in 4 bytes, the biggest
+/// first, then the JPEG. A window that falls behind gets the newest one.
+pub async fn forward_frames(
+    mut frames: watch::Receiver<Option<Frame>>,
+    channel: Channel<InvokeResponseBody>,
+) {
+    while frames.changed().await.is_ok() {
+        let Some(frame) = frames.borrow_and_update().clone() else {
+            continue;
+        };
+        let picture = [&frame.page.to_be_bytes()[..], &frame.jpeg].concat();
+        if let Err(error) = channel.send(InvokeResponseBody::Raw(picture)) {
+            eprintln!("the window takes no more pictures: {error}");
+            return;
         }
     }
 }

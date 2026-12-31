@@ -64,6 +64,8 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "unknown_reply",
     "cancelled",
     "no_model",
+    "provider_changed",
+    "price_reached",
     "no_resume",
     "address_invalid",
     "key_invalid",
@@ -86,6 +88,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "browser_missing",
     "browser_failed",
     "browser_timed_out",
+    "page_closed",
     "file_not_written",
     "titles_unparseable",
     "no_title",
@@ -263,7 +266,7 @@ test.each([
 });
 
 test.each([
-  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed"'],
+  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed"'],
   ["id", 1, "a string"],
   ["kind", null, "a string"],
   ["state", "paused", aState],
