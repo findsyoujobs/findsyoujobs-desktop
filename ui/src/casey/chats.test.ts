@@ -103,6 +103,20 @@ test("a message the core refuses stays typed, with the reason, until the next on
   expect(store.read().drafts.get("Referral asks")).toBe("");
 });
 
+test("a new chat takes the place of the old one at once, so no word typed after it goes to the old one", async () => {
+  const core = two();
+  const { store } = await launch(core);
+  store.open();
+  await vi.waitFor(() => expect(texts(store.read())).toEqual(["Ask Rhea."]));
+  core.refusals.set("chats.send", { code: "store_failed", detail: "the disk is full" });
+  store.write("Referral asks", "Ask Omar.");
+  store.send("Referral asks", sees);
+  await vi.waitFor(() => expect(store.read().failed).toBeDefined());
+  store.start();
+  expect(store.read()).toMatchObject({ opened: undefined, failed: undefined });
+  await vi.waitFor(() => expect(texts(store.read())).toEqual([]));
+});
+
 test("a chat that is slow to open never takes the place of the one the user picked after it", async () => {
   const core = two();
   const { store } = await launch(core);

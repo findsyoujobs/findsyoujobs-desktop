@@ -120,7 +120,10 @@ export function startChats(): ChatsStore {
       inTurn(state.opened === undefined ? openNewest : loadOpened);
     },
     close: () => show({ isOpen: false }),
-    start: () => inTurn(start),
+    start() {
+      show({ opened: undefined, failed: undefined });
+      inTurn(start);
+    },
     select,
     write: setDraft,
     send(id, sees) {
