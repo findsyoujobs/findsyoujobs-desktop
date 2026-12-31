@@ -119,6 +119,8 @@ The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDS
 | `mail.attach` | Free, ReversibleWrite | [R10.17][R10.17]: ties a mail to the application the candidate picked, and moves it |
 | `mail.seen` | Free, ReversibleWrite | Takes the mail mark off a card |
 
+`mail.disable`, `mail.disconnect`, `mail.connect`, `mail.sign_in` and a new read setting end the mail work that runs: a check, and a call to the model. They end it before the store has written the change, and no mail work starts until that write ends ([step 2 section 5.3][s2-runner]). Turning off the switch for the model ends the model's call the same way, and the check goes on.
+
 `wait_for_verification` is an internal function for step 11's runs, never an action: a wait has no meaning outside a run.
 
 ### 5.6 The UI
@@ -169,6 +171,7 @@ These parts are not built:
 | `wait_for_verification` returns a mail that arrives 30 s in; times out at 180 s with `mail_timeout` | Rust integration with GreenMail | [R10.10][R10.10] |
 | A receipt settles an unconfirmed submit (a step-11 fixture row); a rejection, an interview, an assessment and an offer each move the card; 2 matching applications move neither; a drag back undoes the move; only the interview, the assessment and the offer notify | Rust integration | [R10.11][R10.11], [R10.12][R10.12] |
 | LLM classification sends only the sender, subject and 2,000 characters (the fake engine records its input), and only when its switch is on | Rust integration | [R10.13][R10.13] |
+| While a model reads a mail and the store is busy, the candidate turns mail off, signs out, signs in again, picks another folder or turns off the switch for the model: the call ends before the store has written the change, and no other call starts | Rust integration | [R10.3][R10.3], [R10.13][R10.13] |
 | Logs from a check hold no address and no app password (search the log file) | Rust integration | [R10.14][R10.14] |
 | A wrong password: 1 login attempt, status `auth_failed`, polling stops | Rust integration | [R10.15][R10.15] |
 | OAuth against a local fake provider: a denied consent, a provider that refuses the app, an expired refresh token (status `mail_refused`, polling stops), what the browser shows at each end, and a Google and a Microsoft check that read only inside the read setting | Rust integration | [R10.4][R10.4], R10.4b |
@@ -233,6 +236,7 @@ These parts are not built:
 [google-run]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-30-google-sign-in
 [ui-4.2]: ui.md#42-onboarding
 [s4.9]: ../docs/design/finding-jobs.md#49-the-job-search-mailbox
+[s2-runner]: 02-store-and-runner.md#53-the-runner
 [s5.3]: #53-extraction-and-classification
 [s5.4]: #54-consent
 [s6]: #6-tests
