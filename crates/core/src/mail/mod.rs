@@ -328,16 +328,24 @@ pub async fn enable(ctx: Ctx, input: NoInput) -> Result<MailStatus, CoreError> {
 
 /// Mail is off before this returns, and a check that runs stops.
 pub async fn disable(ctx: Ctx, input: NoInput) -> Result<MailStatus, CoreError> {
-    ctx.store.write(rows::turn_off).await?;
-    stop(&ctx).await?;
+    let off = async { Ok(ctx.store.write(rows::turn_off).await?) };
+    with_no_work(&ctx, off).await?;
     status(ctx, input).await
 }
 
-/// Ends every work on the mail, and a sign-in that waits.
-async fn stop(ctx: &Ctx) -> Result<(), CoreError> {
+/// Ends every work on the mail and a sign-in that waits, then makes the change. No work on the mail
+/// goes on or starts until the store has the change.
+async fn with_no_work(
+    ctx: &Ctx,
+    change: impl Future<Output = Result<(), CoreError>>,
+) -> Result<(), CoreError> {
+    let kinds = [CHECK, SORT];
     ctx.mail.end_wait();
-    ctx.runner.cancel_all(CHECK).await?;
-    ctx.runner.cancel_all(SORT).await?;
+    let _until_the_end = kinds.map(|kind| ctx.runner.stop_all(kind));
+    change.await?;
+    for kind in kinds {
+        ctx.runner.cancel_all(kind).await?;
+    }
     ctx.mail.changed.notify_one();
     Ok(())
 }
@@ -378,21 +386,22 @@ async fn keep(
     secret: String,
     reads: Option<PickedScope>,
 ) -> Result<MailStatus, CoreError> {
-    stop(ctx).await?;
-    let old = ctx.store.read(rows::account).await?;
-    if old.is_some_and(|old| (old.provider, &old.address) != (provider, &address)) {
-        forget(ctx).await?;
-    }
-    let secret = Secret::new(secret);
-    ctx.secrets.set(secret_of(provider), secret).await?;
-    let now = ctx.clock.now();
-    let reads = reads.map(rows::Reads::from);
-    let write = move |db: &Connection| {
-        rows::connect(db, provider, &address, server.as_ref(), now)?;
-        reads.map_or(Ok(()), |reads| rows::pick(db, &reads))
+    let change = async {
+        let old = ctx.store.read(rows::account).await?;
+        if old.is_some_and(|old| (old.provider, &old.address) != (provider, &address)) {
+            forget(ctx).await?;
+        }
+        let secret = Secret::new(secret);
+        ctx.secrets.set(secret_of(provider), secret).await?;
+        let now = ctx.clock.now();
+        let reads = reads.map(rows::Reads::from);
+        let write = move |db: &Connection| {
+            rows::connect(db, provider, &address, server.as_ref(), now)?;
+            reads.map_or(Ok(()), |reads| rows::pick(db, &reads))
+        };
+        Ok(ctx.store.write(write).await?)
     };
-    ctx.store.write(write).await?;
-    ctx.mail.changed.notify_one();
+    with_no_work(ctx, change).await?;
     status(ctx.clone(), NoInput {}).await
 }
 
@@ -409,8 +418,7 @@ fn app_password(typed: &str) -> String {
 
 /// Signs out of the mailbox.
 pub async fn disconnect(ctx: Ctx, input: NoInput) -> Result<MailStatus, CoreError> {
-    forget(&ctx).await?;
-    stop(&ctx).await?;
+    with_no_work(&ctx, forget(&ctx)).await?;
     status(ctx, input).await
 }
 
@@ -435,7 +443,8 @@ fn secret_of(provider: Provider) -> String {
 
 pub async fn set(ctx: Ctx, input: MailSettings) -> Result<MailStatus, CoreError> {
     let has_scope = input.reads.is_some();
-    let written = ctx.store.write(move |db| {
+    let ends_the_model = input.uses_model == Some(false);
+    let write = move |db: &Connection| {
         if let Some(uses_model) = input.uses_model {
             rows::use_model(db, uses_model)?;
         }
@@ -443,10 +452,13 @@ pub async fn set(ctx: Ctx, input: MailSettings) -> Result<MailStatus, CoreError>
             rows::pick(db, &reads.into())?;
         }
         Ok(())
-    });
-    written.await?;
+    };
+    let change = async { Ok(ctx.store.write(write).await?) };
     if has_scope {
-        stop(&ctx).await?;
+        with_no_work(&ctx, change).await?;
+    } else {
+        let _until_the_end = ends_the_model.then(|| ctx.runner.stop_all(SORT));
+        change.await?;
     }
     status(ctx, NoInput {}).await
 }

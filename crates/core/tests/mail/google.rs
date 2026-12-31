@@ -354,6 +354,21 @@ async fn r10_4_a_cancel_a_second_sign_in_and_10_minutes_each_end_the_wait() -> O
 }
 
 #[tokio::test]
+async fn r10_3_mail_that_is_turned_off_ends_a_sign_in_that_waits() -> Outcome {
+    let at = AtGoogle::new().await?;
+    let off = async {
+        at.page().await?;
+        Ok::<_, Box<dyn Error>>(at.app.call("mail.disable", json!({})).await?)
+    };
+    let limit = Deadline::lasting(Duration::from_secs(30));
+    let both = async { tokio::join!(at.asks(None), off) };
+    let (ended, off) = Clock::start(0).within(limit, both).await?;
+    assert_eq!(code(ended), Some(ErrorCode::Cancelled));
+    assert_eq!(off?["is_on"], false);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r10_4_a_cancel_and_10_minutes_end_the_wait_while_the_page_still_opens() -> Outcome {
     for (end, moved) in [(ErrorCode::Timeout, 10), (ErrorCode::Cancelled, 0)] {
         let (opened, opening) = channel();
