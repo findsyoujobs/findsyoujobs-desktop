@@ -193,6 +193,8 @@ pub struct SentAsk {
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
     )]
     pub settled_at: Option<i64>,
+    /// How many notes the account has for the month, when this invite takes the last one or finds none left.
+    pub spent_notes: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -270,11 +272,27 @@ fn standing(desk: &Desk, person: &Person, referral: &Referral) -> (Standing, i64
     (standing, sent_at)
 }
 
+/// What the queued asks do if nothing changes.
+#[derive(Default)]
+struct Ahead {
+    /// When each one goes out.
+    goes: HashMap<String, i64>,
+    /// The one that takes the last note of the month, and how many notes the month has.
+    last_note: Option<(String, u32)>,
+}
+
+impl Ahead {
+    fn takes_last_note(&self, ask: &Ask) -> Option<u32> {
+        let last = self.last_note.as_ref().filter(|(id, _)| *id == ask.id);
+        last.map(|(_, most)| *most)
+    }
+}
+
 fn seen(
     desk: &Desk,
     person: &Person,
     referral: &Referral,
-    goes: &HashMap<String, i64>,
+    ahead: &Ahead,
     origin: &str,
 ) -> Result<ReferralPerson, CoreError> {
     let (standing, since) = standing(desk, person, referral);
@@ -284,9 +302,10 @@ fn seen(
         kind: ask.kind,
         text: ask.text.clone(),
         state: ask.state,
-        goes_at: goes.get(&ask.id).copied(),
+        goes_at: ahead.goes.get(&ask.id).copied(),
         sent_at: ask.sent_at,
         settled_at: ask.settled_at,
+        spent_notes: ahead.takes_last_note(ask).or(ask.spent_notes),
     });
     let replies = desk.replies_of(contact).map(|reply| TheirReply {
         quote: reply.quote.clone(),
@@ -332,18 +351,21 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Referrals, CoreError> {
     let now = ctx.clock.now();
     let origin = ctx.people.as_ref().map(|module| module.origin.clone());
     let origin = origin.unwrap_or_default();
-    let goes = if ctx.people.is_some() && desk.is_site_open() {
-        desk.forecast(&site::budgets(&ctx).await?, now)
+    let ahead = if ctx.people.is_some() && desk.is_site_open() {
+        let budgets = site::budgets(&ctx).await?;
+        let goes = desk.forecast(&budgets, now);
+        let last_note = desk.last_note(&budgets, &goes, now);
+        Ahead { goes, last_note }
     } else {
-        HashMap::new()
+        Ahead::default()
     };
     let mut jobs = Vec::new();
     for referral in &desk.referrals {
         let id = &referral.application_id;
-        let applies = plan::waits(referral).then(|| desk.expects(referral, &goes, now));
+        let applies = plan::waits(referral).then(|| desk.expects(referral, &ahead.goes, now));
         let people = desk.people_of(id);
         let mut people: Vec<_> = people
-            .map(|person| seen(&desk, person, referral, &goes, &origin))
+            .map(|person| seen(&desk, person, referral, &ahead, &origin))
             .collect::<Result<_, _>>()?;
         people.sort_by_key(|person| {
             let is_found = person.standing == Standing::Found;

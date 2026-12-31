@@ -7440,6 +7440,15 @@
             "null"
           ]
         },
+        "spent_notes": {
+          "description": "How many notes the account has for the month, when this invite takes the last one or finds none left.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "state": {
           "$ref": "#/$defs/AskState"
         },
@@ -7455,7 +7464,8 @@
         "state",
         "goes_at",
         "sent_at",
-        "settled_at"
+        "settled_at",
+        "spent_notes"
       ],
       "title": "SentAsk",
       "type": "object"

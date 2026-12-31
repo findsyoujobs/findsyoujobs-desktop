@@ -3976,6 +3976,10 @@ export interface SentAsk {
    * When the app read on the site how it ended.
    */
   settled_at: number | null;
+  /**
+   * How many notes the account has for the month, when this invite takes the last one or finds none left.
+   */
+  spent_notes: number | null;
   state: AskState;
   /**
    * The exact words. An invite with no note has none.

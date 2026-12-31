@@ -326,6 +326,28 @@ impl Desk {
         times
     }
 
+    /// The queued invites whose note carries the ask, in the order they go out.
+    fn noted(&self, goes: &HashMap<String, i64>) -> Vec<&Ask> {
+        let queued = self.asks.iter().filter(|ask| {
+            ask.state == AskState::Queued && ask.kind == AskKind::Invite && !ask.text.is_empty()
+        });
+        let mut queued: Vec<_> = queued.collect();
+        queued.sort_by_key(|ask| goes.get(&ask.id).copied().unwrap_or(i64::MAX));
+        queued
+    }
+
+    /// The queued invite that takes the last note of the month, and how many notes the month has.
+    pub fn last_note(
+        &self,
+        budgets: &[Budget],
+        goes: &HashMap<String, i64>,
+        now: i64,
+    ) -> Option<(String, u32)> {
+        let (most, left) = limits::notes_left(budgets, &self.spends, now)?;
+        let last = (left as usize).checked_sub(1)?;
+        self.noted(goes).get(last).map(|ask| (ask.id.clone(), most))
+    }
+
     /// Everything there is to do, now or later. The site takes 1 thing at a time.
     pub fn dues(&self, budgets: &[Budget], now: i64) -> Vec<Due> {
         let mut dues = self.dues_of_the_app(now);
@@ -603,20 +625,17 @@ fn follow_up(db: &Connection, desk: &Desk, now: i64) -> Result<usize, StoreError
 /// Takes the note off each queued invite that finds none left.
 fn spare_notes(db: &Connection, budgets: &[Budget], now: i64) -> Result<usize, StoreError> {
     let mut desk = Desk::read(db, now)?;
-    let Some(most) = budgets.iter().find(|budget| budget.meter == Meter::Notes) else {
+    let Some((most, left)) = limits::notes_left(budgets, &desk.spends, now) else {
         return Ok(0);
     };
-    let used = limits::used(Meter::Notes, most.window, &desk.spends, now);
-    let left = most.most.saturating_sub(used) as usize;
-    let times = desk.forecast(budgets, now);
-    let queued = desk.asks.iter().filter(|ask| {
-        ask.state == AskState::Queued && ask.kind == AskKind::Invite && !ask.text.is_empty()
-    });
-    let mut queued: Vec<_> = queued.collect();
-    queued.sort_by_key(|ask| times.get(&ask.id).copied().unwrap_or(i64::MAX));
-    let bare = queued.iter().skip(left);
+    let goes = desk.forecast(budgets, now);
+    let queued = desk.noted(&goes);
+    let bare = queued.iter().skip(left as usize);
     for ask in bare.clone() {
         store::make_bare(db, &ask.id)?;
+        if most > 0 {
+            store::spent_notes(db, &ask.id, most)?;
+        }
     }
     Ok(bare.count())
 }
