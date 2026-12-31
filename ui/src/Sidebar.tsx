@@ -92,7 +92,7 @@ export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Pr
                 <span dir="auto" className="w-full truncate text-13 font-semibold">
                   {card.company}
                 </span>
-                <span className="text-11.5 leading-1.35 text-ink3">{now.says}</span>
+                <span className="text-11.5 leading-1.4 text-ink3">{now.says}</span>
                 {now.act !== undefined && <span className="mt-1 rounded-full bg-warnSoft px-2 py-0.5 text-10.5 font-bold text-warnInk">{now.act}</span>}
               </span>
             </button>

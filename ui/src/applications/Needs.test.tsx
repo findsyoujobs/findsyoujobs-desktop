@@ -193,7 +193,7 @@ test("the history holds each try with the reason and the page's words, and its f
   const rows = events.getAllByRole("listitem");
   expect(rows).toHaveLength(4);
   expect(rows[1]?.textContent).toContain("The app stopped here, because the page wants more.");
-  expect(rows[1]?.textContent).toContain("The page wants a code from your email.");
+  expect(rows[1]?.textContent).toContain("The page wants a code from your email, and it did not get one.");
   expect(rows[1]?.textContent).toContain("Enter the code we sent");
   expect(rows[2]?.textContent).toContain("The page shows a puzzle");
   expect(await violations()).toEqual([]);

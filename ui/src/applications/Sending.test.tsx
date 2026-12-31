@@ -163,10 +163,10 @@ test("a form that waits for a mailed code asks for it once, and goes on when it 
   const send = code.getByRole<HTMLButtonElement>("button", { name: "Send the code" });
   await user.type(code.getByRole("textbox", { name: "Type the code from Tideline" }), " hQ7r Tz2");
   expect(send.disabled).toBe(true);
+  core.answers.set("apply.get", formOf(id, { going }));
   await user.type(code.getByRole("textbox"), "M{Enter}");
   expect(sent(core, "apply.code")).toEqual([{ id, code: "hQ7rTz2M" }]);
   await waitFor(() => expect(form.queryByRole("region")).toBeNull());
-  core.answers.set("apply.get", formOf(id, { going }));
   await heard({ progress: 0.9, progress_note: "sending" });
   expect(await form.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();
 });
@@ -201,6 +201,7 @@ test("a code that did not reach the form says so, and the candidate can send it 
   const alert = within(await form.findByRole("alert"));
   expect(alert.getByText("The code did not reach the form")).toBeTruthy();
   core.refusals.clear();
+  core.answers.set("apply.get", formOf(id, { going }));
   await user.click(alert.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(form.queryByRole("textbox")).toBeNull());
 });
@@ -351,17 +352,17 @@ test("an answer that did not save says so and saves again", async () => {
 });
 
 test("an answer that the form's list does not offer shows beside the question that asks for another one", async () => {
-  const core = fakeCore({ applications: [discovered()] });
   const asks = "Location (City) (United States)";
-  core.applying.ask(question({ key: "location city in united states", label: asks }));
-  const { user, form } = await launch(
-    { runs: [run({ status: "waiting_for_user", code: "answer_not_offered", detail: "Location (City): Autsin", evidence: "" })] },
-    core,
-  );
+  const { core, user, form } = await launch({
+    runs: [run({ status: "waiting_for_user", code: "answer_not_offered", detail: "Location (City): Autsin", evidence: "" })],
+    questions: [question({ key: "location city in united states", label: asks, refused: { answer: "Autsin", error: "" } })],
+  });
   expect(form.getByText("The form's list does not offer this answer. Give another one.")).toBeTruthy();
   expect(form.getByText(/Location \(City\): Autsin/)).toBeTruthy();
-  await user.type(await form.findByRole("textbox", { name: asks }), "Austin");
-  await user.click(form.getByRole("button", { name: "Save" }));
+  const city = form.getByRole("textbox", { name: asks });
+  await user.clear(city);
+  await user.type(city, "Austin");
+  await user.click(form.getByRole("button", { name: `Save, ${asks}` }));
   await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "location city in united states", answer: "Austin" }]));
 });
 
