@@ -832,6 +832,7 @@ The foot box reads "Nothing is left to do here" (`good`). For a pending invite (
 - "Read replies" is off while the account is signed out, paused or waits for a check.
 - The banner stands on every screen. On Referrals it has no "Show details", because "Show details" opens Referrals.
 - The inbox has no row for a referral ask yet. The sidebar's "Referrals" counts what needs the candidate.
+- `RefCasey` shows a rule for 1 job, "5 years or more", and a card "Referral ask, queued for 10:05" with "Stop" in Casey's chat. Neither is built. The app knows nobody's years, for the reason above, and "Stop this ask" stands on Referrals.
 
 `RefOff`'s 2 lists, each line with a check or an x:
 
