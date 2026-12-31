@@ -140,10 +140,16 @@ class QaTest(unittest.TestCase):
         self.assertTrue((run / "data" / "findsyoujobs.sqlite").exists())
 
     def test_a_launch_fails_and_stops_an_app_that_opens_no_door(self) -> None:
-        with mock.patch.object(qa, "DOOR_WAIT", 2.0):
+        starts_in, door_of = qa.DOOR_WAIT, qa._door_of
+
+        def door_once_the_store_opened(app: subprocess.Popen, log: Path, logged: int) -> int | None:
+            qa._until(starts_in, lambda: "the store opened" in log.read_text(encoding="utf-8"), lambda: "the stand-in did not start")
+            return door_of(app, log, logged)
+
+        with mock.patch.object(qa, "_door_of", door_once_the_store_opened), mock.patch.object(qa, "DOOR_WAIT", 0.0):
             code, said = self.qa("launch", mode="no door")
         self.assertEqual(code, 1)
-        self.assertIn("opened no door in 2.0 s", said)
+        self.assertIn("opened no door in 0.0 s", said)
         self.assertEqual(said.count("the store opened"), 1, said)
         self.assertFalse(alive(self.started[0]))
 
