@@ -1385,6 +1385,7 @@
     "hands": "I tuoi tasti e clic vanno a questa pagina",
     "asked": "Casey ha chiesto",
     "captcha_strip": "L'app non ha superato questa prova.\nRisolvila qui e restituisci il controllo. Non è stato inviato nulla.",
+    "test_strip": "Questa è una prova.\nNon puoi prendere il controllo, perché un tuo clic potrebbe inviare la candidatura.",
     "title": "Candidatura dal vivo",
     "idle": "Ora non si compila nulla.",
     "none": "Nessun modulo è aperto.",

@@ -51,7 +51,7 @@ type Props = { shell: Ready; store: LiveStore; applications: ApplicationsStore; 
 /** The form that the app fills now for the application the user opened, as it stands in the app's own Chrome. */
 export function LiveView({ shell, store, applications, go }: Props) {
   const { t, settings } = shell;
-  const { pages, drawn, failed } = useSyncExternalStore(store.subscribe, store.read);
+  const { pages, drawn, withheld, failed } = useSyncExternalStore(store.subscribe, store.read);
   const { opened, list } = useSyncExternalStore(applications.subscribe, applications.read);
   const { form, step, failed: unstopped } = useSyncExternalStore(applications.sending.subscribe, applications.sending.read);
   const card = list.phase === "listed" ? list.cards.find(({ id }) => id === opened?.id) : undefined;
@@ -66,10 +66,11 @@ export function LiveView({ shell, store, applications, go }: Props) {
   const isShown = page !== undefined && drawn === page.id;
   const isWatching = isShown && page.answers !== null;
   const isTaken = page?.is_taken === true;
+  const isWithheld = page !== undefined && withheld === page.id;
   const isPuzzle = !isTaken && step === "captcha";
   const waits = !isOver && !isTaken && card !== undefined && form.phase === "shown" && form.form.code !== null;
   const frames = page?.frames_a_second ?? 0;
-  const hand = page && (isTaken || (isWatching && step !== "sending")) ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => store.drive(page.id, !isTaken) } : undefined;
+  const hand = page && (isTaken || (isWatching && !isWithheld && step !== "sending")) ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => store.drive(page.id, !isTaken) } : undefined;
   let pill: { tone: keyof typeof tones; words: string } = { tone: "acc", words: t(isWatching ? "live.watching" : "live.opening") };
   if (isPuzzle) pill = { tone: "warn", words: t("live.asked") };
   if (waits) pill = { tone: "acc", words: t("code.waiting") };
@@ -86,7 +87,8 @@ export function LiveView({ shell, store, applications, go }: Props) {
     if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: outcome(t, run), act: { name: t("live.application"), go: () => go("applications") } };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
-    const [title = "", line] = t(isTaken ? "live.taken_strip" : "live.captcha_strip").split("\n");
+    const [title = "", line] = t(isTaken ? "live.taken_strip" : isWithheld ? "live.test_strip" : "live.captcha_strip").split("\n");
+    if (isWithheld) return { tone: "plain", icon: "alert", title, line };
     if (isTaken) return { tone: "good", icon: "eye", title, line, act: hand };
     if (isPuzzle) return { tone: "warn", icon: "alert", title, line, act: hand };
     if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };

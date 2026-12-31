@@ -1391,6 +1391,7 @@
     "hands": "Twoje klawisze i kliknięcia trafiają na tę stronę",
     "asked": "Casey prosi",
     "captcha_strip": "Aplikacja nie przeszła tej próby.\nRozwiąż ją tutaj i oddaj stronę. Nic nie zostało wysłane.",
+    "test_strip": "To próba.\nNie możesz przejąć strony, bo Twoje kliknięcie mogłoby wysłać zgłoszenie.",
     "title": "Aplikacja na żywo",
     "idle": "Teraz nic nie jest wypełniane.",
     "none": "Żaden formularz nie jest otwarty.",

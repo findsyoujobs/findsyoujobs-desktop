@@ -451,6 +451,24 @@ test("a page that closes in the candidate's hands is not handed back", async () 
   expect(app.core.reported).toEqual([]);
 });
 
+test("a test run keeps its page, and the strip says so while the picture goes on", async () => {
+  const { core, user } = await launch(page);
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  core.live.send(7, "the form");
+  core.refusals.set("browser.take_control", { code: "stopped_before_submit", detail: "" });
+  await user.click(await screen.findByRole("button", { name: "Take control" }));
+  const says = await screen.findByText("This is a test run.");
+  expect(says.parentElement?.textContent).toBe("This is a test run. You can't take control, because a click of yours could send the application.");
+  expect(screen.queryByRole("button", { name: "Take control" })).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(/The page did not show|Try again/)).toBeNull();
+  core.live.send(7, "the next frame");
+  await runGoes("filling");
+  expect(screen.getByText("This is a test run.")).toBeTruthy();
+  expect(core.reported).toEqual([]);
+  expect(await violations()).toEqual([]);
+});
+
 test("a page that the app does not give says why", async () => {
   const { core, user } = await launch(page);
   await waitFor(() => expect(core.live.shown()).toBeDefined());

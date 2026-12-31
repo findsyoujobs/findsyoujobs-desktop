@@ -718,6 +718,7 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | Closed | "Nothing was sent." "Tessera AI took the posting down at 11:03:20." | "Open the job" |
 | Loading | "Opening the form." | none |
 | Behind another form | "Queued for autopilot." "Autopilot fills 1 form at a time." | none |
+| A test run whose page the candidate asked for ([R11.46][R11.46]) | "This is a test run." "You can't take control, because a click of yours could send the application." | none, and "Take control" goes away |
 
 While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the place of the strip, so the candidate can type the code there. It goes away while they have control.
 
