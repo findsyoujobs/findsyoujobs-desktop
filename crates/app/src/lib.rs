@@ -22,7 +22,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
 use tauri::{
-    App, AppHandle, Builder, Context, Emitter, PhysicalSize, RunEvent, Runtime, State, WindowEvent,
+    App, AppHandle, Builder, Context, Emitter, Manager, PhysicalSize, RunEvent, Runtime, State,
+    WindowEvent,
 };
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, watch};
@@ -180,7 +181,9 @@ pub fn start<R: Runtime>(
     };
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
-    if let Some(display) = app.primary_monitor()? {
+    let window = app.get_webview_window("main");
+    let display = window.map(|window| window.primary_monitor()).transpose()?;
+    if let Some(display) = display.flatten() {
         let PhysicalSize { width, height } = *display.size();
         let scale = display.scale_factor();
         ctx.browser.is_on(Screen {
