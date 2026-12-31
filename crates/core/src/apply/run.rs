@@ -11,6 +11,7 @@ use tokio::sync::Mutex;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::ask::Material;
+use super::code;
 use super::fill::{Filler, Stop};
 use super::form::{Button, Sheet};
 use super::rules::Me;
@@ -357,6 +358,8 @@ struct Tries {
     /// A CAPTCHA that the candidate solved can stay on the page.
     has_solved: bool,
     before: Shown,
+    /// Before the press that may have made the site mail a code.
+    pressed_at: i64,
 }
 
 async fn to_the_button(filler: &mut Filler, tries: &mut Tries) -> Result<Node, Stop> {
@@ -427,6 +430,9 @@ async fn through(mut filler: Filler, started: &Started) -> Result<End, Stop> {
         }
         let button = if is_puzzle { None } else { found? };
         let is_by_hand = button.is_none();
+        if !(is_by_hand && tries.before.wants_code) {
+            tries.pressed_at = filler.run.core.clock.now();
+        }
         let form = Submit {
             run: filler.run.clone(),
             run_id: filler.run_id.clone(),
@@ -434,17 +440,29 @@ async fn through(mut filler: Filler, started: &Started) -> Result<End, Stop> {
             before: tries.before.clone(),
             started: Arc::clone(started),
         };
-        match settle(form, button).await? {
+        let clicked = settle(form, button).await?;
+        if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {
+            tries.before = Shown::before(&filler.sheet).await?;
+            if is_by_hand {
+                tries.has_solved |= is_puzzle;
+                filler.adopt().await?;
+            }
+        }
+        match clicked {
             Clicked::Ended(end) => return Ok(end),
             Clicked::Open(fields) => {
-                tries.before = Shown::before(&filler.sheet).await?;
-                if is_by_hand {
-                    tries.has_solved |= is_puzzle;
-                    filler.adopt().await?;
-                } else {
-                    tries.clicks += 1;
-                }
+                tries.clicks += u8::from(!is_by_hand);
                 filler.put_right(fields);
+            }
+            Clicked::Code(refused) => {
+                select! {
+                    biased;
+                    taken = page.taken() => {
+                        taken.map_err(BrowserError::from)?;
+                        filler.run.progress(0.3, "filling");
+                    }
+                    entered = code::enter(&filler, refused, tries.pressed_at) => entered?,
+                }
             }
             Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}
             Clicked::Not(error) => {

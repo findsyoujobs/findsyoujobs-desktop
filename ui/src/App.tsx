@@ -53,20 +53,9 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
     case "discover":
       return <Discover shell={shell} store={discover} models={models} usage={usage} wide={wide} set={open} applications={applications} track={track} />;
     case "applications":
-      return <Applications shell={shell} store={applications} models={models} applicant={applicant} watch={() => open("live")} />;
+      return <Applications shell={shell} store={applications} models={models} applicant={applicant} go={open} />;
     case "live":
-      return (
-        <LiveView
-          shell={shell}
-          store={live}
-          applications={applications}
-          leave={() => open("applications")}
-          queue={() => {
-            applications.close();
-            open("applications");
-          }}
-        />
-      );
+      return <LiveView shell={shell} store={live} applications={applications} go={open} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "usage":

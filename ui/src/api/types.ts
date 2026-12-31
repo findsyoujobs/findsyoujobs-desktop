@@ -147,82 +147,6 @@ export type AnswerState =
    */
   | "filled";
 /**
- * Where an operation is, from the queue to its end.
- */
-export type OperationState =
-  "queued" | "running" | "waiting" | "unconfirmed" | "succeeded" | "failed" | "cancelled" | "interrupted";
-/**
- * A provider, whose rows of the error tables sort its replies.
- */
-export type Provider =
-  | "anthropic"
-  | "openai"
-  | "google"
-  | "xai"
-  | "zai-coding"
-  | "zai"
-  | "openrouter"
-  | "opencode"
-  /**
-   * A Claude plan, through Claude Code.
-   */
-  | "claude"
-  /**
-   * A ChatGPT plan, through Codex. The app does not run it.
-   */
-  | "codex"
-  /**
-   * A Google AI plan, through Antigravity's `agy`. The app does not run it.
-   */
-  | "agy"
-  /**
-   * A Grok plan, through Grok Build. The app does not run it.
-   */
-  | "grok"
-  /**
-   * A model on this computer.
-   */
-  | "local";
-/**
- * Why calls to a model wait.
- */
-export type HoldReason =
-  | "credits_out"
-  | "network"
-  | "model_unavailable"
-  /**
-   * The provider refused the key.
-   */
-  | "auth_failed"
-  /**
-   * The key used up its own limit at the provider.
-   */
-  | "key_limit"
-  /**
-   * The plan has no use left.
-   */
-  | "quota_exceeded"
-  /**
-   * The plan has no use left, and the user did not allow the app to pay for more.
-   */
-  | "extra_usage_off"
-  /**
-   * The provider asked the app to wait.
-   */
-  | "rate_limited"
-  /**
-   * The provider kept failing.
-   */
-  | "paused"
-  /**
-   * The user's own limit for a day.
-   */
-  | "spend_limit_day"
-  /**
-   * The user's own limit for a month.
-   */
-  | "spend_limit_month";
-/**
  * Why an action failed. The UI shows the translation of `error.<code>`.
  */
 export type ErrorCode =
@@ -346,6 +270,98 @@ export type ErrorCode =
   | "unknown_mail"
   | "email_invalid"
   | "phone_invalid";
+/**
+ * What the connected mailbox does for a code.
+ */
+export type CodeMailbox =
+  /**
+   * The app may read no mailbox.
+   */
+  | "off"
+  /**
+   * The app looks for the code there now.
+   */
+  | "reading"
+  /**
+   * The mailbox gave no code that the page took, so the app asks the candidate.
+   */
+  | "passed";
+/**
+ * Where an operation is, from the queue to its end.
+ */
+export type OperationState =
+  "queued" | "running" | "waiting" | "unconfirmed" | "succeeded" | "failed" | "cancelled" | "interrupted";
+/**
+ * A provider, whose rows of the error tables sort its replies.
+ */
+export type Provider =
+  | "anthropic"
+  | "openai"
+  | "google"
+  | "xai"
+  | "zai-coding"
+  | "zai"
+  | "openrouter"
+  | "opencode"
+  /**
+   * A Claude plan, through Claude Code.
+   */
+  | "claude"
+  /**
+   * A ChatGPT plan, through Codex. The app does not run it.
+   */
+  | "codex"
+  /**
+   * A Google AI plan, through Antigravity's `agy`. The app does not run it.
+   */
+  | "agy"
+  /**
+   * A Grok plan, through Grok Build. The app does not run it.
+   */
+  | "grok"
+  /**
+   * A model on this computer.
+   */
+  | "local";
+/**
+ * Why calls to a model wait.
+ */
+export type HoldReason =
+  | "credits_out"
+  | "network"
+  | "model_unavailable"
+  /**
+   * The provider refused the key.
+   */
+  | "auth_failed"
+  /**
+   * The key used up its own limit at the provider.
+   */
+  | "key_limit"
+  /**
+   * The plan has no use left.
+   */
+  | "quota_exceeded"
+  /**
+   * The plan has no use left, and the user did not allow the app to pay for more.
+   */
+  | "extra_usage_off"
+  /**
+   * The provider asked the app to wait.
+   */
+  | "rate_limited"
+  /**
+   * The provider kept failing.
+   */
+  | "paused"
+  /**
+   * The user's own limit for a day.
+   */
+  | "spend_limit_day"
+  /**
+   * The user's own limit for a month.
+   */
+  | "spend_limit_month";
 /**
  * Who says what became of a submit.
  */
@@ -834,6 +850,10 @@ export interface Contract {
     "applications.update": {
       input: ApplicationNotes;
       output: Application;
+    };
+    "apply.code": {
+      input: TypedCode;
+      output: ApplicationForm;
     };
     "apply.get": {
       input: ApplicationInput;
@@ -1424,6 +1444,16 @@ export interface ApplicationNotes {
   notes: string;
 }
 /**
+ * The input of `apply.code`. It has no `Debug`, because it holds the code.
+ */
+export interface TypedCode {
+  code: string;
+  /**
+   * The application whose form waits for the code.
+   */
+  id: string;
+}
+/**
  * Where the sending of 1 application stands.
  */
 export interface ApplicationForm {
@@ -1432,6 +1462,10 @@ export interface ApplicationForm {
    */
   answers: FormAnswer[];
   application_id: string;
+  /**
+   * The mailed code that the form waits for now. The run goes on once `apply.code` brings it.
+   */
+  code: CodeWanted | null;
   /**
    * The operation that fills the form now.
    */
@@ -1455,6 +1489,36 @@ export interface FormAnswer {
   section: string;
   source: AnswerSource;
   state: AnswerState;
+}
+/**
+ * A code that a form waits for. A time is in milliseconds since 1970, UTC.
+ */
+export interface CodeWanted {
+  /**
+   * When the app stops waiting in this way.
+   */
+  gives_up_at: number;
+  /**
+   * How many characters it has.
+   */
+  length: number;
+  /**
+   * Why the mailbox gave no code, or null when nothing went wrong there.
+   */
+  mail_error: ErrorCode | null;
+  mailbox: CodeMailbox;
+  /**
+   * When the app last sent the form, or last gave the page to the candidate who sent it.
+   */
+  pressed_at: number;
+  /**
+   * What the page says of the code that it did not take, or null before the first one.
+   */
+  refused: string | null;
+  /**
+   * The address that the site mailed it to.
+   */
+  sent_to: string;
 }
 export interface Writing {
   /**
@@ -3302,10 +3366,11 @@ export function readApplicationEventKind(value: unknown, at: string, fail: Fail)
 }
 
 export function readApplicationForm(value: unknown, at: string, fail: Fail): ApplicationForm {
-  const fields = readFields(value, at, fail, ["answers", "application_id", "going", "refused", "runs"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "code", "going", "refused", "runs"]);
   return {
     "answers": readList(fields["answers"], child(at, "answers"), fail, (item, at) => readFormAnswer(item, at, fail)),
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "code": (fields["code"] === null ? null : readCodeWanted(fields["code"], child(at, "code"), fail)),
     "going": (fields["going"] === null ? null : readWriting(fields["going"], child(at, "going"), fail)),
     "refused": (fields["refused"] === null ? null : readErrorCode(fields["refused"], child(at, "refused"), fail)),
     "runs": readList(fields["runs"], child(at, "runs"), fail, (item, at) => readFormRun(item, at, fail)),
@@ -3434,6 +3499,23 @@ export function readChanges(value: unknown, at: string, fail: Fail): Changes {
     "left_out": readList(fields["left_out"], child(at, "left_out"), fail, (item, at) => readString(item, at, fail)),
     "moved_up": readList(fields["moved_up"], child(at, "moved_up"), fail, (item, at) => readString(item, at, fail)),
     "shortened": readList(fields["shortened"], child(at, "shortened"), fail, (item, at) => readShortened(item, at, fail)),
+  };
+}
+
+export function readCodeMailbox(value: unknown, at: string, fail: Fail): CodeMailbox {
+  return readOneOf(value, at, fail, ["off", "reading", "passed"]);
+}
+
+export function readCodeWanted(value: unknown, at: string, fail: Fail): CodeWanted {
+  const fields = readFields(value, at, fail, ["gives_up_at", "length", "mail_error", "mailbox", "pressed_at", "refused", "sent_to"]);
+  return {
+    "gives_up_at": readInteger(fields["gives_up_at"], child(at, "gives_up_at"), fail, 0, 9007199254740991),
+    "length": readInteger(fields["length"], child(at, "length"), fail, 0, 4294967295),
+    "mail_error": (fields["mail_error"] === null ? null : readErrorCode(fields["mail_error"], child(at, "mail_error"), fail)),
+    "mailbox": readCodeMailbox(fields["mailbox"], child(at, "mailbox"), fail),
+    "pressed_at": readInteger(fields["pressed_at"], child(at, "pressed_at"), fail, 0, 9007199254740991),
+    "refused": (fields["refused"] === null ? null : readString(fields["refused"], child(at, "refused"), fail)),
+    "sent_to": readString(fields["sent_to"], child(at, "sent_to"), fail),
   };
 }
 
@@ -4741,6 +4823,14 @@ export function readTyped(value: unknown, at: string, fail: Fail): Typed {
   };
 }
 
+export function readTypedCode(value: unknown, at: string, fail: Fail): TypedCode {
+  const fields = readFields(value, at, fail, ["code", "id"]);
+  return {
+    "code": readString(fields["code"], child(at, "code"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
 export function readUnfollow(value: unknown, at: string, fail: Fail): Unfollow {
   const fields = readFields(value, at, fail, ["url"]);
   return {
@@ -4851,6 +4941,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "applications.remove": (value, fail) => readNoOutput(value, "", fail),
   "applications.restore": (value, fail) => readApplication(value, "", fail),
   "applications.update": (value, fail) => readApplication(value, "", fail),
+  "apply.code": (value, fail) => readApplicationForm(value, "", fail),
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),

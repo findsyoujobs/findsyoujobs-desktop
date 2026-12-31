@@ -44,7 +44,15 @@ asha@example.com
 **Senior engineer, Brightwater, Mar 2021 - Present**
 
 - Moved 40 services to Kafka with no lost message
+
+## Education
+
+**B.Tech in Computer Science, Pune Institute of Computer Technology, 2013 - 2017**
 ";
+/// How long the app waits for a menu to open. No menu of a recording opens.
+const LIST_OPENS: Duration = Duration::from_secs(5);
+/// The app does nothing for this long before a test takes it to wait for what the page never does.
+const IDLE: Duration = Duration::from_secs(2);
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
 fn facts() -> Value {
@@ -165,30 +173,30 @@ impl App {
                 events.recv().await?;
             }
         };
-        self.soon(Some(Duration::from_mins(1)), has_ended).await
+        self.soon(Some(LIST_OPENS), has_ended).await
     }
 
-    /// Gives the page to the candidate once the app has read its form, and waits until the run says that
-    /// the form may be out.
-    async fn given_away(&self, id: &Value) -> Outcome {
+    /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
+    /// the run says that the form may be out.
+    async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
         let is_read = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
                 let live = self.call("browser.pages", json!({})).await?;
-                if live["pages"][0]["answers"].is_object() {
+                if is_time(&live["pages"][0]["answers"]) {
                     return Ok(live["pages"][0]["id"].clone());
                 }
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
-        let page = self.soon(None, is_read).await?;
-        self.call("browser.take_control", json!({ "page": page }))
-            .await?;
+        let page = self.soon(Some(IDLE), is_read).await?;
+        let drive = json!({ "page": page });
+        self.call("browser.take_control", drive).await?;
         let is_out = async {
             while self.call("apply.get", json!({ "id": id })).await?["runs"][0]["status"]
                 != "submitting"
             {}
-            Ok(())
+            Ok(page)
         };
         self.soon(None, is_out).await
     }
@@ -201,7 +209,7 @@ impl App {
         pause: Option<Duration>,
         wait: impl Future<Output = Outcome<T>>,
     ) -> Outcome<T> {
-        let limit = pause.map_or(Duration::from_mins(1), |_| Duration::from_secs(5));
+        let limit = pause.map_or(Duration::from_mins(1), |_| IDLE);
         let (clock, limit) = (Clock::start(0), Deadline::lasting(limit));
         let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
         loop {
@@ -267,13 +275,143 @@ async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
     never_goes_out_without_its_resume(form).await
 }
 
+/// Where Submit sends NICE's form.
+const NICE_SENDS: &str = "/nice/jobs/5089523101";
+/// What NICE's form holds, but for the notice period, which the page did not get.
+const SAID_TO_NICE: [(&str, &str); 9] = [
+    ("Country", "+91"),
+    ("Current Employer Name", "Brightwater"),
+    ("Current Location", "India"),
+    ("Current Compensation", "INR 2,500,000"),
+    ("Notice Period (days)", "0"),
+    ("Expected Compensation", "INR 50 LPA"),
+    ("Total relevant experience (in Months)", "96"),
+    ("Do you hold any other offers?", "No"),
+    (
+        "Open to hybrid mode of work? (2 days office, 3 days WFH)",
+        "Yes",
+    ),
+];
+/// The form shows "No" in this menu.
+const RELATIVES: &str = "Do you have any first degree/blood relatives working at NICE?";
+
+const NICE: &str = include_str!("../../../fixtures/apply/greenhouse-zero-answer.html");
+
+/// The app as it fills a recorded form once the candidate answered all that the form asks them: what `said`
+/// has for a question, by its first words, or else its first option, or else `other`.
+async fn answering(
+    form: &'static str,
+    said: &[(&str, &str)],
+    other: &str,
+) -> Outcome<(App, FakeLlm, Value)> {
+    let (app, employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    own["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", own).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    for question in applicant["questions"].as_array().into_iter().flatten() {
+        let label = question["label"].as_str().unwrap_or_default();
+        let mut said = said.iter().filter(|(words, _)| label.starts_with(words));
+        let first = question["options"][0].as_str().unwrap_or(other);
+        let answer = said.next().map_or(first, |(_, answer)| answer);
+        let answer = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", answer).await?;
+    }
+    app.start(&id).await?;
+    Ok((app, employer, id))
+}
+
+async fn at_nice(skill: &str, has_relatives: &str) -> Outcome<(App, FakeLlm, Value)> {
+    let relatives = [(RELATIVES, has_relatives)];
+    answering(NICE, &[&relatives[..], &SAID_TO_NICE].concat(), skill).await
+}
+
+fn presses(employer: &FakeLlm) -> usize {
+    let asked = employer.requests().into_iter();
+    asked.filter(|one| one.path.starts_with(NICE_SENDS)).count()
+}
+
+#[tokio::test]
+async fn r11_4_a_model_that_puts_dates_in_the_name_of_an_employer_is_asked_again() -> Outcome {
+    let (app, _employer, id) = posted(NICE).await?;
+    let named =
+        |name: &str| streamed(&json!({ "answers": [{ "id": 1, "answer": name }] }).to_string());
+    let (dated, bare) = (
+        named("Brightwater (Mar 2021 - Present)"),
+        named("Brightwater"),
+    );
+    app.llm.script(dated);
+    app.llm.script(bare);
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let asked = app.llm.requests();
+    let [.., first, again] = &asked[..] else {
+        return Err("the app asked the model once".into());
+    };
+    let says = |body: &[u8]| String::from_utf8_lossy(body).contains("has no dates");
+    assert_eq!([says(&first.body), says(&again.body)], [false, true]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
+async fn r11_9_an_answer_of_0_is_typed_before_the_app_presses_submit() -> Outcome {
+    let (app, employer, id) = at_nice("Kafka", "No").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
+async fn r11_32_a_menu_that_shows_another_answer_than_the_plan_stops_the_press() -> Outcome {
+    let (app, employer, id) = at_nice("Kafka", "Yes").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["failed", "field_not_filled", RELATIVES]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
+async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() -> Outcome {
+    let takes_long_to_type = "Kafka, ".repeat(30);
+    let (app, employer, id) = at_nice(&takes_long_to_type, "No").await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    let click = |action: &str, held: bool| json!({ "type": "mouse", "action": action, "x": 0.002, "y": 0.5, "held": held, "wheel": 0.0 });
+    let press = |down: bool, key: &str, by: u8| json!({ "type": "key", "down": down, "key": key, "code": key, "key_code": by });
+    let mut events = vec![click("mousePressed", true), click("mouseReleased", false)];
+    let to_the_first_name = [("Tab", 9); 5];
+    for (key, by) in to_the_first_name.into_iter().chain([("Backspace", 8)]) {
+        events.extend([press(true, key, by), press(false, key, by)]);
+    }
+    let input = json!({ "page": page, "events": events });
+    app.call("browser.input", input).await?;
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["failed", "field_not_filled", "First Name"]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 const FORM: &str = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
 
 #[tokio::test]
 async fn r9_5_what_the_candidate_types_in_the_form_stays_after_the_hand_back() -> Outcome {
     let (app, _employer, id) = posted(FORM).await?;
     app.start(&id).await?;
-    app.given_away(&id).await?;
+    app.given_away(&id, Value::is_object).await?;
     let press = |down: bool, key: &str, code: &str, key_code: u8| json!({ "type": "key", "down": down, "key": key, "code": code, "key_code": key_code });
     let to_the_first_name = [("Tab", "Tab", 9), ("Tab", "Tab", 9), ("k", "KeyK", 75)];
     let keys = to_the_first_name.into_iter();
@@ -304,7 +442,7 @@ async fn r9_5_what_the_candidate_types_in_the_form_stays_after_the_hand_back() -
 async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> Outcome {
     let (app, _employer, id) = posted(FORM).await?;
     app.start(&id).await?;
-    app.given_away(&id).await?;
+    app.given_away(&id, Value::is_object).await?;
     apply::recover(&app.ctx).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
     let runs = form["runs"].as_array().cloned().unwrap_or_default();
@@ -316,6 +454,122 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
         ends,
         [(&json!("unconfirmed"), &json!("submit_unconfirmed"))]
     );
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// Where the answer to a question came from, the answer, and what became of it.
+fn answered(form: &Value, label: &str) -> [Value; 3] {
+    let answers = form["answers"].as_array().into_iter().flatten();
+    let mut own = answers.filter(|one| one["label"] == label);
+    let own = own.next().cloned().unwrap_or_default();
+    ["source", "answer", "state"].map(|part| own[part].clone())
+}
+
+#[tokio::test]
+async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notice() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-school-dates.html");
+    let shown = [
+        ("Country", "+91"),
+        (
+            "Location (City)",
+            "San Francisco, California, United States",
+        ),
+    ];
+    let (app, _employer, id) = answering(form, &shown, "").await?;
+    let form = app.ended(&id).await?;
+    let years = ["Start date year", "End date year"].map(|label| answered(&form, label));
+    let from_the_resume = ["2013", "2017"].map(|year| ["resume", year, "filled"]);
+    assert_eq!(years, from_the_resume, "{:#}", form["answers"]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// What each menu of DoorDash's form shows, by the first words of its question.
+const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
+    ("Country", "+91"),
+    ("Location (City)", "Brooklyn Park, Minnesota, United States"),
+    ("Will you be able to perform", "Yes"),
+    ("Are you legally authorized", "No"),
+    ("Have you worked at DoorDash?", "I am a previous employee"),
+    ("Applicant Privacy Acknowledgement", "Yes"),
+    ("May employers send you text messages", "No"),
+    ("If you are local", "Yes"),
+    ("Do you have an immediate family member", "No"),
+    ("Will you now require", "No"),
+    ("Will you in the future require", "No"),
+    (
+        "How would you describe your gender?",
+        "I don't wish to answer",
+    ),
+    ("Race", "I don't wish to answer"),
+    ("Protected Veteran Status", "I don't wish to answer"),
+    (
+        "Would you say you have a disability?",
+        "I don't wish to answer",
+    ),
+];
+
+/// The end of the app's run on a recording of DoorDash's form. The candidate gives the answers that its
+/// menus show, and the first box of each group.
+async fn at_doordash(form: &'static str) -> Outcome<Value> {
+    let (app, _employer, id) = answering(form, &SHOWN_AT_DOORDASH, "").await?;
+    let form = app.ended(&id).await?;
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await?;
+    Ok(form)
+}
+
+#[tokio::test]
+async fn r11_32_a_menu_does_not_count_the_answers_of_its_neighbours_as_its_own() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-empty-menu.html");
+    let form = at_doordash(form).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let last = "Would you say you have a disability?";
+    assert_eq!(
+        ended,
+        ["failed", "field_not_filled", last],
+        "{:#}",
+        form["answers"]
+    );
+    Ok(())
+}
+
+/// Greenhouse's own script takes the form with 1 box of the group ticked. The recording has no script, so
+/// Chrome holds the press there, and the page says nothing after it.
+#[tokio::test]
+async fn r11_32_a_group_of_boxes_with_1_ticked_does_not_stop_the_press() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-1-box-ticked.html");
+    let form = at_doordash(form).await?;
+    let days = answered(&form, "Select all days you are available to work");
+    assert_eq!(days, ["candidate", "Weekdays (Monday-Friday)", "filled"]);
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["unconfirmed", "submit_unconfirmed"], "{run:#}");
+    Ok(())
+}
+
+/// The page draws a calendar for "Date" and takes no typing there.
+#[tokio::test]
+async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_the_press()
+-> Outcome {
+    let form = include_str!("../../../fixtures/apply/wpforms-1-consent-ticked.html");
+    let (app, employer, id) = answering(form, &[], "0").await?;
+    let form = app.ended(&id).await?;
+    let ticked = [
+        "I authorize direct deposit of my payments",
+        "I agree to the terms and conditions",
+    ]
+    .map(|label| answered(&form, label));
+    let by_rule = ["rule", "Yes", "filled"];
+    assert_eq!(ticked, [by_rule; 2], "{:#}", form["answers"]);
+    let mut sent = employer.requests().into_iter();
+    let sent = sent.find(|one| one.path.starts_with("/templates/"));
+    let run = &form["runs"][0];
+    assert!(sent.is_none(), "the app pressed Submit: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["failed", "field_not_filled", "Date"]);
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }

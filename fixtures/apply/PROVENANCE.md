@@ -1,13 +1,44 @@
 # Where these forms come from
 
-Each file is a real employer's form as Chrome held it, recorded on the employer's own site in a state where a run went wrong. No agent wrote a form here, and nobody pressed Submit to record one.
+Each HTML file is a real form as Chrome held it, recorded on the site that serves it in a state where a run went wrong. All but 1 are an employer's own form. No agent wrote a form here, and nobody pressed Submit to record one.
 
-Both files are [InMobi's posting 8410783](https://job-boards.greenhouse.io/inmobi/jobs/8410783) on Greenhouse, "Group Product Manager – Ads Intelligence Platform (ML)", recorded on 2026-12-30. The page's script puts a file in the form only after it got the keys for the upload, which it asks for after the page's load event. Chrome gave the file input a made-up resume 150 ms after that event, before the keys came. The recording is the page 6 s later.
+The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.io/inmobi/jobs/8410783) on Greenhouse, "Group Product Manager – Ads Intelligence Platform (ML)", recorded on 2026-12-30. The page's script puts a file in the form only after it got the keys for the upload, which it asks for after the page's load event. Chrome gave the file input a made-up resume 150 ms after that event, before the keys came. The recording is the page 6 s later.
 
 | File | Recorded at, IST | What the page did with the resume | SHA-256 |
 |---|---|---|---|
 | `greenhouse-resume-refused.html` | 23:19:42 | It drew "Cannot read properties of undefined (reading 'uploadFile')" under the field, and did not take the file | `41e0794907c1b84a09e6a783710112f195d20a8c09b6eab9fde5f3a96aff3b17` |
 | `greenhouse-resume-ignored.html` | 23:18:24 | It drew nothing, and did not take the file | `5545e50682f358189deed30dc84b8d4f5064031bd9bf2a47fd958f4015cefccd` |
+
+`greenhouse-last-menu.html` is [6sense's posting 8258411](https://job-boards.greenhouse.io/6sense/jobs/8258411) on Greenhouse, "Sr. Software Engineer", recorded on 2026-12-31. Its last menu, "Veteran Status", is answered and still has the focus, as when the app takes the picture of a filled form. Beside a scroll bar its text takes 2 lines more than without one.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `greenhouse-last-menu.html` | 01:25:05 | The picture of the whole page took the scroll bar away. The bar came back at the next mouse press, and Submit moved 24 px | `670f435a7f31202920c84fb50c125d9dc1d59e1d473a62e04c7f322e4169a134` |
+
+`greenhouse-zero-answer.html` is [NICE's posting 5089523101](https://job-boards.eu.greenhouse.io/nice/jobs/5089523101) on Greenhouse, "Specialist Software Engineer, CX", recorded on 2026-12-31. The app filled it with a made-up person's answers and stopped where Submit comes. The person's answer to "Notice Period (days)" was 0. Each text that an input held is in its `value`.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `greenhouse-zero-answer.html` | 05:44:55 | It showed "Notice Period (days)" empty, and every other required field with its answer | `5cccc90556ddf1b9a7e2d4d9565c2e70824038a9bf28c8b6d245dea939b25fcf` |
+
+`greenhouse-school-dates.html` is [Together AI's posting 5309323007](https://job-boards.greenhouse.io/togetherai/jobs/5309323007) on Greenhouse, "Senior Software Engineer - AI Compute, Together Cloud", recorded on 2026-12-31. The app filled it with a made-up person's answers and stopped where Submit comes. The person's notice was 30 days.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `greenhouse-school-dates.html` | 06:33:53 | It took 30 as the "Start date year" of a school. It draws the title "Education" in a plain paragraph, and not in a heading | `d12d0b68440bfce5b335e3e47ff04f1b4b6eb619e890443de1af4984853a0379` |
+
+`greenhouse-empty-menu.html` is [DoorDash's posting 6282920](https://job-boards.greenhouse.io/doordashusa/jobs/6282920) on Greenhouse, "Shift Lead - Gravesend", recorded on 2026-12-31. The app filled it with a made-up person's answers and stopped where Submit comes. A ticked box has `checked`.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `greenhouse-empty-menu.html` | 06:52:57 | It showed its last menu, "Would you say you have a disability?", empty, and the 3 menus before it with "I don't wish to answer". A click opened the empty menu, so the recording holds its choices | `87261774216de02eaf98bf8d141c23fb18dbf7e3cf56f380e2381781bc790ffc` |
+| `greenhouse-1-box-ticked.html` | 06:56:06 | Chrome called the 3 empty boxes of "Select all days you are available to work" invalid, though the fourth was ticked. Every other field held its answer | `e2c050bb78f62626536c11084a3fec646eb73f2eeee296eaf19b4a0e9f090bc7` |
+
+`wpforms-1-consent-ticked.html` is [the live form on WPForms' page for its direct deposit template](https://wpforms.com/templates/direct-deposit-authorization-form-template/), recorded on 2026-12-31. WPForms makes a form plugin that employers put on their own sites. None of the employers' forms that the lab recorded has 2 required consents under 1 name, so this form of a vendor stands in for them. The app filled it with a made-up person's answers and stopped where Submit comes.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `wpforms-1-consent-ticked.html` | 09:25:10 | It has 2 required boxes with the name `wpforms[fields][40][]`: "I authorize direct deposit of my payments" and "I agree to the terms and conditions". The app read them as 1 question, ticked the first, left the second empty and went on to Submit. The required "Date" was empty too. Its input is read-only, because the page draws a calendar for it | `2d4de1700c93e24996395d2fc931012af629f80fab8a8fb5675a254555e611f4` |
 
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 
@@ -17,3 +48,5 @@ The recording leaves out these parts of the page:
 - the job's own text
 - the 244 countries in the phone field's list
 - every style rule that matches nothing in what is left, and the fonts
+
+`code-step.json` is what the app's own reader, `crates/core/src/apply/form.js`, gave for the fields of [Senior AI Engineer at Emergence AI](https://job-boards.greenhouse.io/emergenceai/jobs/4514510009) on 2026-12-30, once the page wanted a mailed code. Nobody clicked Submit for it. The app was on the real page in its own Chrome, and a script gave Greenhouse's own form component the state that the server's answer gives it. The page then drew its code step by itself. `code` holds all its fields, and `refused` the 8 boxes after an error. The address and the words "This code is not right." are ours, because the server sends those.

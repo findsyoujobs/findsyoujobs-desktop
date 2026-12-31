@@ -22,6 +22,8 @@ fn page(has_submit: bool, sights: Vec<Sight>) -> Shown {
         errors: Vec::new(),
         has_submit,
         can_submit: has_submit,
+        wants_code: false,
+        code_error: None,
     }
 }
 
@@ -104,6 +106,40 @@ fn r9_5_an_error_that_came_up_in_the_candidates_hands_blames_no_answer_until_the
 }
 
 #[test]
+fn r9_5_a_form_that_comes_back_at_its_code_step_asks_for_the_code_until_it_can_be_sent() {
+    let send = "Submit application";
+    let form = page(true, vec![frame(1, 9, &[])]);
+    let waits = Shown {
+        can_submit: false,
+        wants_code: true,
+        ..page(true, vec![frame(1, 17, &[send])])
+    };
+    let typed = Shown {
+        can_submit: true,
+        ..waits.clone()
+    };
+    let words = "That code is not right.".to_owned();
+    let refused = Shown {
+        sights: vec![frame(1, 17, &[send, send])],
+        code_error: Some(words.clone()),
+        ..waits.clone()
+    };
+    for (before, now, wanted, what) in [
+        (&form, &waits, Verdict::Code(None), "they pressed submit"),
+        (&waits, &waits, Verdict::Code(None), "they typed no code"),
+        (&waits, &typed, Verdict::Wrong(Vec::new()), "they typed it"),
+        (
+            &waits,
+            &refused,
+            Verdict::Code(Some(words)),
+            "the page refused the code they sent",
+        ),
+    ] {
+        assert_eq!(judge_back(before, now), Some(wanted), "{what}");
+    }
+}
+
+#[test]
 fn r9_5_only_the_page_itself_ends_the_wait_for_a_form_that_may_be_out() {
     let words = || "words".to_owned();
     for (verdict, is_told) in [
@@ -111,6 +147,7 @@ fn r9_5_only_the_page_itself_ends_the_wait_for_a_form_that_may_be_out() {
         (Verdict::AlreadyApplied(words()), true),
         (Verdict::Refused(words()), true),
         (Verdict::Wrong(Vec::new()), true),
+        (Verdict::Code(None), true),
         (Verdict::Unclear(words()), false),
         (Verdict::Wants(ErrorCode::CaptchaShown, words()), false),
         (Verdict::Wants(ErrorCode::EmailCodeNeeded, words()), false),

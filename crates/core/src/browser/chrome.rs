@@ -17,6 +17,9 @@ const NOT_FOUND_OR_NOT_A_PROGRAM: [i32; 2] = [126, 127];
 /// On macOS a Chrome links a copy of its program into a temporary folder and runs there. While 1 Chrome
 /// removes its copy, another that starts can abort with "Library not loaded", the candidate's own too.
 const NO_COPY_OF_ITSELF: &str = "--disable-features=MacAppCodeSignClone";
+/// A picture of the whole page takes its scroll bar away, and the bar comes back at the next change on the
+/// page, such as a mouse press. The page's text breaks anew then, and what was under the mouse moves.
+const SAME_LAYOUT_AFTER_A_PICTURE: &str = "--hide-scrollbars";
 /// The candidate's keychain, and Google's updater, which Chrome starts 19 s after its own start and
 /// which outlives it, stay out of a build for tests.
 const LEAVES_THE_COMPUTER_ALONE: [&str; 2] = ["--use-mock-keychain", "--disable-updater-scheduler"];
@@ -200,6 +203,7 @@ impl Profile {
             "--no-first-run".into(),
             "--no-default-browser-check".into(),
             "--disable-renderer-backgrounding".into(),
+            SAME_LAYOUT_AFTER_A_PICTURE.into(),
             NO_COPY_OF_ITSELF.into(),
         ];
         if cfg!(any(debug_assertions, feature = "test-seams")) {

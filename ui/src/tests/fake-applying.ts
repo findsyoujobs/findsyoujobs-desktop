@@ -1,5 +1,5 @@
 import type { Input } from "../api/client";
-import type { Applicant, ApplicationForm, Facts, FormQuestion, Operation } from "../api/types";
+import type { Applicant, ApplicationForm, CodeWanted, Facts, FormQuestion, Operation } from "../api/types";
 
 const nothing: Facts = {
   first_name: "",
@@ -21,7 +21,13 @@ const nothing: Facts = {
 };
 
 export function formOf(id: string, more: Partial<ApplicationForm> = {}): ApplicationForm {
-  return { application_id: id, going: null, runs: [], answers: [], refused: null, ...more };
+  return { application_id: id, going: null, code: null, runs: [], answers: [], refused: null, ...more };
+}
+
+/** A code of 8 characters that the site mailed at 9:08, and that the form waits for until 9:28, with no mailbox to read. */
+export function codeOf(more: Partial<CodeWanted> = {}): CodeWanted {
+  const at = new Date(2026, 11, 30, 9, 8, 2).getTime();
+  return { sent_to: "asha@example.com", length: 8, refused: null, mailbox: "off", mail_error: null, pressed_at: at, gives_up_at: at + 20 * 60_000, ...more };
 }
 
 /** The run that fills a form, at the step `progress_note`. */
@@ -60,6 +66,8 @@ export function fakeApplying() {
         }
         case "apply.get":
           return formOf((input as Input<"apply.get">).id);
+        case "apply.code":
+          return formOf((input as Input<"apply.code">).id, { going: { operation_id: "op-1", state: "running", waits_for: null } });
         case "operations.get":
         case "operations.cancel":
           return runOf((input as Input<"operations.get">).id);
