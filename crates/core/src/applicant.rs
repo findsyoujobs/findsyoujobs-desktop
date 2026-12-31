@@ -365,6 +365,19 @@ pub(crate) fn saved(db: &Connection) -> Result<Facts, StoreError> {
     Ok(applicant::facts(db)?.unwrap_or_default())
 }
 
+/// Gives each of the app's own questions the answer that the saved facts hold.
+pub(crate) fn tell(db: &Connection, now: i64) -> Result<(), StoreError> {
+    let facts = saved(db)?;
+    let questions = applicant::questions(db)?.into_iter();
+    for Question { key, asking, .. } in questions.filter(|one| Fact::is_asked_by(&one.asking)) {
+        match Fact::told(&facts, &asking) {
+            Some(answer) => applicant::answer(db, &key, &answer, now).map(drop)?,
+            None => applicant::forget_answer(db, &key)?,
+        }
+    }
+    Ok(())
+}
+
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
     let read = |db: &_| {
         let is_shown = |(one, waiting): &(Question, Waiting)| {
@@ -408,10 +421,12 @@ impl FormQuestion {
 
 /// Replaces every fact.
 pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
-    let facts = serde_json::json!(input.checked()?);
-    ctx.store
-        .write(move |db| applicant::save(db, &facts))
-        .await?;
+    let (facts, now) = (serde_json::json!(input.checked()?), ctx.clock.now());
+    let keep = move |db: &_| {
+        applicant::save(db, &facts)?;
+        tell(db, now)
+    };
+    ctx.store.write(keep).await?;
     get(ctx, NoInput {}).await
 }
 
@@ -442,10 +457,11 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreErr
     let sends = Arc::new(OnceLock::new());
     let told = Arc::clone(&sends);
     let keep = move |db: &_| {
+        applicant::answer(db, &input.key, &answer, now)?;
         if let Some(fact) = fact {
             applicant::save(db, &serde_json::json!(saved(db)?.with(fact)))?;
+            tell(db, now)?;
         }
-        applicant::answer(db, &input.key, &answer, now)?;
         if !input.sends {
             return Ok(Vec::new());
         }

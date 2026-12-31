@@ -11,9 +11,9 @@ use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Stat
 use super::ask::{self, Material};
 use super::contact::{Contact, mark_those_of_another};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
-use super::rules::once::Fact;
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
 use super::words::{Said, Want, shows};
+use crate::applicant::tell;
 use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
 use crate::documents;
@@ -533,26 +533,21 @@ impl Filler {
             .map(|(key, asking)| {
                 let wrong = self.wrong.get(&key);
                 let last = wrong.and_then(|wrong| wrong.refused.last());
-                let told = self.me.told(&asking);
-                let was_taken_back = told.is_some() && Fact::is_asked_by(&asking);
-                let refused = told.or(last).filter(|_| !was_taken_back);
+                let refused = self.me.told(&asking).or(last);
                 let refused = refused.map(|answer| Refused {
                     answer: answer.clone(),
                     error: wrong.map(|wrong| wrong.error.clone()).unwrap_or_default(),
                 });
-                (asking, refused, was_taken_back)
+                (asking, refused)
             })
             .collect();
         let run_id = self.run_id.clone();
         let keep = move |db: &_| {
-            let asked = asks.into_iter().map(|(asking, refused, was_taken_back)| {
-                let key = applicant::ask(db, &asking, now)?;
-                if was_taken_back {
-                    applicant::forget_answer(db, &key)?;
-                }
-                Ok((key, refused))
-            });
-            apply::asks(db, &run_id, &asked.collect::<Result<Vec<_>, StoreError>>()?)
+            let asked = asks
+                .into_iter()
+                .map(|(asking, refused)| Ok((applicant::ask(db, &asking, now)?, refused)));
+            apply::asks(db, &run_id, &asked.collect::<Result<Vec<_>, StoreError>>()?)?;
+            tell(db, now)
         };
         self.run.core.store.write(keep).await?;
         let (status, code) = (Status::WaitingForUser, ErrorCode::NeedsAnswer);

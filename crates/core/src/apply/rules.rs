@@ -1537,7 +1537,7 @@ impl Me {
         let countries = self.countries_asked(label, &field.label);
         let mut rights = Vec::new();
         for country in &countries {
-            match self.right_in(country) {
+            match self.facts.right_in(country) {
                 Some(right) => rights.push(right),
                 None if countries.len() == 1 && say(true).is_some() => {
                     return Some(ask_once_if_required(field, once::right_to_work(country)));
@@ -1557,11 +1557,6 @@ impl Me {
             None if field.control == Control::Checkbox => missing(field),
             None => Decision::AskModel,
         })
-    }
-
-    fn right_in(&self, country: &Country) -> Option<RightToWork> {
-        let mut rights = self.facts.work_rights.iter();
-        rights.find(|right| right.country == country.code)?.right
     }
 
     fn countries_asked(&self, label: &Said, written: &str) -> Vec<&'static Country> {

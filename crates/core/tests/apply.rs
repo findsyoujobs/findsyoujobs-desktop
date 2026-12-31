@@ -1310,6 +1310,19 @@ async fn r11_46_a_notice_that_the_candidate_takes_out_of_their_details_is_asked_
         [&again["is_open"], &again["refused"]],
         [&json!(true), &Value::Null]
     );
+
+    app.start(&id).await?;
+    let mut kept = app.call("applicant.get", json!({})).await?;
+    kept["facts"]["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", kept["facts"].take()).await?;
+    let form = app.ended(&id).await?;
+    let mut asked = form["questions"].as_array().into_iter().flatten();
+    let meanwhile = asked.find(|one| one["key"] == *key);
+    let meanwhile = meanwhile.ok_or("the run did not ask")?;
+    assert_eq!(
+        [&meanwhile["is_open"], &meanwhile["answer"]],
+        [&json!(false), &json!("30")]
+    );
     app.closed().await
 }
 

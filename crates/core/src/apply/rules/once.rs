@@ -202,6 +202,20 @@ impl Fact {
         asking.label == NOTICE || country_asked(asking).is_some()
     }
 
+    /// What the facts say to a question that asks for one of them.
+    pub fn told(facts: &Facts, asking: &Asking) -> Option<String> {
+        if asking.label == NOTICE {
+            return match facts.notice.as_ref()? {
+                Notice::Available => Some("0".to_owned()),
+                Notice::Working { days } => days.map(|days| days.to_string()),
+                Notice::Serving { last_day } => last_day.clone(),
+            };
+        }
+        let right = facts.right_in(country_asked(asking)?)?;
+        let (label, _) = RIGHTS.iter().find(|(_, one)| *one == right)?;
+        Some((*label).to_owned())
+    }
+
     pub fn stated(asking: &Asking, answer: &str) -> Result<Option<Self>, CoreError> {
         if let Some(country) = country_asked(asking) {
             let right = RIGHTS.iter().find(|(label, _)| *label == answer);
@@ -241,6 +255,11 @@ fn country_asked(asking: &Asking) -> Option<&'static Country> {
 }
 
 impl Facts {
+    pub(super) fn right_in(&self, country: &Country) -> Option<RightToWork> {
+        let mut rights = self.work_rights.iter();
+        rights.find(|right| right.country == country.code)?.right
+    }
+
     pub(crate) fn with(mut self, fact: Fact) -> Self {
         match fact {
             Fact::Right(right) => {
