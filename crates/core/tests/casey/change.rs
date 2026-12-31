@@ -191,6 +191,8 @@ async fn r5_40_the_undo_turns_on_a_job_board_that_serves_none_of_the_wanted_coun
 #[tokio::test]
 async fn r5_40_the_undo_of_a_follow_or_an_unfollow_puts_the_switch_back_too() -> Outcome {
     let app = App::new().await?;
+    let other = json!({ "source": "hackernews", "is_enabled": false });
+    app.call("sources.set_enabled", other).await?;
     let remotive = "https://remotive.com";
     let follow = ("sources.follow", json!({ "company": remotive }));
     let unfollow = ("sources.unfollow", json!({ "url": remotive }));

@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 use server::{Answer, Request, Server, reply};
 use tauri::async_runtime::{block_on, spawn};
 use tauri::plugin::{self, TauriPlugin};
-use tauri::{App, AppHandle, Builder, Manager, RunEvent, Wry};
+use tauri::{AppHandle, Builder, Manager, RunEvent, Wry};
 use tempfile::TempDir;
 use tokio::process::Command;
 
