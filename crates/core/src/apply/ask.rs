@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::fill::Asked;
 use super::form::Control;
 use super::rules::Fill;
-use super::words::{Said, Want};
+use super::words::{Said, Span, Want};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
 use crate::runner::kinds::OpCtx;
@@ -21,6 +21,8 @@ const MAX_TOKENS: u32 = 8_192;
 const MOST_ANSWERS: u8 = 2;
 /// A list longer than this is one to search in, and the model never reads it whole.
 const LONGEST_LIST: usize = 60;
+/// A question of more words than this asks for more than a name.
+const LONGEST_NAME_QUESTION: usize = 8;
 
 /// What a model may read, and what its answers are checked against.
 pub(super) struct Material {
@@ -225,6 +227,10 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
             return Err(format!("nothing the app has says \"{stray}\""));
         }
     }
+    let is_name = field.control == Control::Text && asks_employer(&field.label);
+    if is_name && Span::of(text) != Span::default() {
+        return Err("the name of an employer has no dates".to_owned());
+    }
     if let Some(limit) = field.limit.filter(|limit| text.chars().count() > *limit) {
         return Err(format!("it is longer than {limit} characters"));
     }
@@ -238,6 +244,16 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         }
         _ => Fill::Text(text.clone()),
     }))
+}
+
+/// Whether a question asks for an employer by name, and not when, how long or why.
+fn asks_employer(label: &str) -> bool {
+    let label = Said::new(label);
+    label.count() <= LONGEST_NAME_QUESTION
+        && label.has_any(&["employer", "company", "organization", "organisation"])
+        && !label.has_any(&[
+            "date", "dates", "when", "years", "long", "period", "why", "our",
+        ])
 }
 
 /// Whether the resume says what an answer rests on. A question that names a number, such as
@@ -302,6 +318,29 @@ mod tests {
             ("Brightwater's ledgers settle 4M transfers.", None),
         ] {
             assert_eq!(stray_fact(text, &known).as_deref(), stray, "{text}");
+        }
+    }
+
+    #[test]
+    fn r11_4_a_question_for_the_name_of_an_employer_is_known_by_its_words() {
+        for (label, asks) in [
+            ("Current Employer Name", true),
+            ("Current Company", true),
+            ("Company name", true),
+            ("Who is your current or previous employer?", true),
+            ("What company do you currently work at?", true),
+            ("Current company and dates of employment", false),
+            ("Years at your current company", false),
+            ("How long have you been with your employer?", false),
+            ("Why do you want to leave your employer?", false),
+            ("What do you know about our company?", false),
+            ("Notice Period (days)", false),
+            (
+                "Did a former employer or company ever refuse to give you a reference?",
+                false,
+            ),
+        ] {
+            assert_eq!(asks_employer(label), asks, "{label}");
         }
     }
 

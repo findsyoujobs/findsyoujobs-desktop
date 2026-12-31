@@ -147,6 +147,12 @@ fn is_by_hand(planned: Option<&Planned>, first: Option<&String>, field: &Field) 
     })
 }
 
+/// Whether the page shows nothing in a field that the form requires, whatever the app put there. A box
+/// with no tick is an answer.
+fn is_missing(field: &Field) -> bool {
+    field.required && !field.trap && held(field).is_none()
+}
+
 /// Whether a field holds what the app put there, as the page reads now.
 fn holds(field: &Field, fill: &Fill) -> bool {
     let is_on = |choice: &Choice, labels: &[String]| choice.on == labels.contains(&choice.label);
@@ -571,6 +577,10 @@ impl Filler {
                 return self.not_filled(&lost).await;
             }
             for spot in spots {
+                if is_missing(&spot.field) {
+                    strays.push(spot.key);
+                    continue;
+                }
                 let Some(planned) = self.plan.get(&spot.key) else {
                     continue;
                 };

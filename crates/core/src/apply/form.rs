@@ -20,6 +20,8 @@ const KEY_GAP: Duration = Duration::from_millis(12);
 const LONGEST_TYPING: Duration = Duration::from_secs(2);
 const MOUSE_POINTS: u32 = 6;
 const MOUSE_GAP: Duration = Duration::from_millis(8);
+/// The code in front of a phone number has no more digits in any country.
+const LONGEST_DIAL_CODE: usize = 3;
 
 /// How the candidate would put an answer in a field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -636,24 +638,22 @@ impl Sheet {
     }
 }
 
-/// Whether a field holds `text`, in its own format. A phone field puts spaces and brackets around the
-/// same digits.
+/// Whether a field holds `text`, in its own format. A number may lose the zeros in front of it. A phone
+/// field puts spaces and brackets around the digits, and may leave out the country code.
 pub(super) fn same_text(read: &str, text: &str) -> bool {
     let bare = |text: &str| -> String {
         let kept = text.chars().filter(|c| c.is_alphanumeric());
         kept.flat_map(char::to_lowercase).collect()
     };
-    let (read, text) = (bare(read), bare(text));
-    let digits = |text: &str| text.trim_start_matches('0').to_owned();
-    if is_number(&read) && is_number(&text) && !text.is_empty() && digits(&read) == digits(&text) {
-        return true;
+    let (held, wanted) = (bare(read), bare(text));
+    if held == wanted {
+        return !held.is_empty();
     }
-    !text.is_empty()
-        && (read == text || is_number(&text) && !read.is_empty() && text.ends_with(&read))
-}
-
-fn is_number(text: &str) -> bool {
-    text.chars().all(|c| c.is_ascii_digit())
+    let is_number = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
+    let is_code = |left_out: &str| text.starts_with('+') && left_out.len() <= LONGEST_DIAL_CODE;
+    let is_same = held.trim_start_matches('0') == wanted.trim_start_matches('0')
+        || wanted.strip_suffix(&held).is_some_and(is_code);
+    is_number(&held) && is_number(&wanted) && is_same
 }
 
 #[cfg(test)]
@@ -680,5 +680,32 @@ mod tests {
         let said: Vec<_> = step.refused.iter().map(says).collect();
         assert_eq!(said, vec![Some("This code is not right.".to_owned()); 8]);
         Ok(())
+    }
+
+    #[test]
+    fn r11_9_a_field_holds_a_text_in_its_own_format_and_never_a_part_of_it() {
+        for (read, text, is_same) in [
+            ("Asha", "asha", true),
+            ("", "Asha", false),
+            ("Ash", "Asha", false),
+            ("+91 98765 43210", "+91 9876543210", true),
+            ("(98765) 43210", "+91 9876543210", true),
+            ("", "+91 9876543210", false),
+            ("0", "+91 9876543210", false),
+            ("3210", "+91 9876543210", false),
+            ("3", "03", true),
+            ("03", "3", true),
+            ("2,500,000", "2500000", true),
+            ("0", "0", true),
+            ("", "0", false),
+            ("", "00", false),
+            ("-", "0", false),
+            ("0", "30", false),
+            ("5", "15", false),
+            ("500000", "2500000", false),
+            ("", "", false),
+        ] {
+            assert_eq!(same_text(read, text), is_same, "\"{read}\" for \"{text}\"");
+        }
     }
 }
