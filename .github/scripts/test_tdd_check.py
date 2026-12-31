@@ -177,6 +177,16 @@ TABLE_TESTS = {
     "a table with a type": "test.each<number>([2])(",
     "a type that holds a function": "it.each<[string, (core: Core) => unknown]>([2])(",
     "a table and a type on lines of their own": "test.each<\n  number\n>([\n  2,\n])(",
+    "a table that calls what a call returns": 'test.each([points(1)("bar")])(',
+    "a table that holds brackets in a string": 'test.each([")(", 2])(',
+    "a table in a template": "test.each`\n  points\n  ${2}\n`(",
+    "a title on a line of its own": "test.each([2])(\n  ",
+    "a space before the title's bracket": "test.each([2]) (",
+}
+UNREADABLE_TITLES = {
+    "a title in a variable": "test.each([2])(title, (points) => {",
+    "a table with no title": "test.each([2]);",
+    "a table that does not end": "test.each([2",
 }
 PY_TEST = "import unittest\n\n\nclass Score(unittest.TestCase):\n    def test_the_score_is_2(self):\n        self.assertEqual(score(), 2)\n"
 
@@ -709,6 +719,32 @@ class WhatCountsAsATest(unittest.TestCase):
                     check(deleted_file("ui/src/score.test.ts", text)),
                     ["The change deletes 1 test and changes no code: ui/src/score.test.ts"],
                 )
+
+    def test_the_words_of_a_test_in_a_string_or_a_comment_are_not_a_test(self):
+        for words in ('const words = "see test.each";', "// test.each([2])", 'const words = "test(";', "const each = test.each;"):
+            with self.subTest(words=words):
+                text = f"{words}\nexport function check() {{\n  expect(score()).toBe(2);\n}}\n"
+                self.assertEqual(
+                    check(CODE_CHANGE + new_file("ui/src/score.test.ts", text)),
+                    [UNTESTED, "ui/src/score.test.ts: does not count as a test change, because it has no test in it"],
+                )
+
+    def test_a_test_turned_into_a_comment_counts_as_deleted(self):
+        for comment in ("// test.each", "// test.each([2])(", '// test("the score is 2", () => {'):
+            with self.subTest(comment=comment):
+                gone = hunk(
+                    modified("ui/src/score.test.ts"),
+                    '-test("the score is 2", () => {',
+                    f"+{comment}",
+                    "   expect(score()).toBe(2);",
+                )
+                self.assertEqual(check(gone), ["The change deletes 1 test and changes no code: ui/src/score.test.ts"])
+
+    def test_a_table_test_whose_title_the_check_cannot_read_fails(self):
+        for spelling, opener in UNREADABLE_TITLES.items():
+            with self.subTest(spelling=spelling):
+                text = f'import {{ expect, test }} from "vitest";\n{opener}\n  expect(score()).toBe(points);\n}});\n'
+                self.assertEqual(check(new_file("ui/src/score.test.ts", text)), [f"ui/src/score.test.ts:2: {tdd_check.TITLE_RULE}"])
 
     def test_a_new_python_test_counts(self):
         self.assertEqual(check(CODE_CHANGE + new_file(".github/scripts/test_score.py", PY_TEST)), [])
