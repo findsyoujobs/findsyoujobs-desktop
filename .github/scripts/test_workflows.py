@@ -26,6 +26,8 @@ REQUIRED = {
     "Rust (ubuntu-22.04)",
     "Rust (macos-15)",
     "Rust (windows-latest)",
+    "Clippy (ubuntu-22.04)",
+    "Clippy (windows-latest)",
     "UI (ubuntu-22.04)",
     "UI (macos-15)",
     "Kani",
@@ -45,9 +47,10 @@ MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
 DEBIAN = "./.github/actions/debian-packages"
 REACH_JOB = "Each assertion in a changed Rust test runs"
+CLIPPY_JOB = "Clippy (${{ matrix.os }})"
 APP_JOB = "The macOS app"
 CACHE_JOB = "The dependencies that CI starts from (${{ matrix.os }})"
-SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", REACH_JOB: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
+SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", REACH_JOB: "rust", CLIPPY_JOB: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
 SLOW_STEPS = {
     MATRIX_JOBS[0]: {"No mutant in the changed Rust survives"},
     MATRIX_JOBS[1]: {"No mutant in the changed UI code survives"},
@@ -170,19 +173,19 @@ class Workflows(unittest.TestCase):
         names = set().union(*(check_names(block) for _, block in jobs()))
         self.assertEqual(sorted(REQUIRED - names), [])
 
-    def test_only_4_jobs_keep_a_build_output_and_no_job_keeps_a_tool(self):
+    def test_only_5_jobs_keep_a_build_output_and_no_job_keeps_a_tool(self):
         for workflow, block in jobs(include_runner_reset=True):
             self.assertNotIn("actions/cache", block, workflow)
             self.assertEqual(set(re.findall(r"^\s+cache: (.+)$", block, re.M)) - {"pnpm"}, set(), workflow)
         keep = [field(block, "name") for _, block in jobs(include_runner_reset=True) if RUST_CACHE in block]
-        self.assertEqual(sorted(keep), sorted([MATRIX_JOBS[0], REACH_JOB, APP_JOB, CACHE_JOB]))
+        self.assertEqual(sorted(keep), sorted([MATRIX_JOBS[0], REACH_JOB, CLIPPY_JOB, APP_JOB, CACHE_JOB]))
         for name in keep:
             self.assertIn("          cache-bin: false\n", dict(steps(job(name)))[RUST_CACHE], name)
 
     def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
         self.assertEqual(triggers("cache.yml"), "  push:\n    branches: [main]")
         self.assertEqual(matrix(job(CACHE_JOB)), matrix(job(MATRIX_JOBS[0])))
-        for name in (CACHE_JOB, MATRIX_JOBS[0], REACH_JOB):
+        for name in (CACHE_JOB, MATRIX_JOBS[0], REACH_JOB, CLIPPY_JOB):
             step = dict(steps(job(name)))[RUST_CACHE]
             self.assertIn("          shared-key: rust\n", step, name)
             self.assertEqual("          save-if: false\n" in step, name != CACHE_JOB, name)
@@ -205,6 +208,23 @@ class Workflows(unittest.TestCase):
         for event in EVENTS:
             self.assertEqual(running(REACH_JOB, event), [step for step, _ in steps(job(REACH_JOB))], event)
         self.assertIn('        run: python3 .github/scripts/reach_check.py rust "$BASE"\n', job(REACH_JOB))
+
+    def test_clippy_runs_once_on_each_system_and_beside_the_tests_on_all_but_macos(self):
+        lints = (
+            "cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings",
+            "cargo clippy -p findsyoujobs -- -D warnings",
+        )
+        in_its_own_job = set(matrix_os(job(CLIPPY_JOB)))
+        self.assertEqual(in_its_own_job, {"ubuntu-22.04", "windows-latest"})
+        self.assertNotIn("    needs:", job(CLIPPY_JOB))
+        for os_name, runner_os in (("ubuntu-22.04", "Linux"), ("windows-latest", "Windows"), ("macos-15", "macOS")):
+            for event in EVENTS:
+                ran = []
+                for name in (MATRIX_JOBS[0], CLIPPY_JOB):
+                    if os_name in matrix_os(job(name)):
+                        run = set(running(name, event, os_name=runner_os))
+                        ran += [lint for lint in lints for step, text in steps(job(name)) if step in run and f"        run: {lint}\n" in text]
+                self.assertEqual(sorted(ran), sorted(lints), f"{os_name} on {event}")
 
     def test_python_is_installed_on_linux_only_since_the_macos_installer_needs_sudo_that_mac_local_lacks(self):
         steps = [
@@ -254,7 +274,7 @@ class Workflows(unittest.TestCase):
         self.assertIn("          if-no-files-found: error\n", app["actions/upload-artifact@v7"])
 
     def test_a_job_with_a_matrix_has_no_condition_since_a_skipped_matrix_reports_no_name_per_os(self):
-        for name in MATRIX_JOBS:
+        for name in (*MATRIX_JOBS, CLIPPY_JOB):
             self.assertEqual(condition(job(name), 4), "true", name)
 
     def test_a_check_compares_with_the_main_that_the_change_was_merged_into(self):
@@ -303,7 +323,8 @@ class Workflows(unittest.TestCase):
         for name in MATRIX_JOBS:
             every = [step for step, _ in steps(job(name)) if step not in SLOW_STEPS[name]]
             for event in EVENTS:
-                self.assertEqual([step for step in running(name, event) if step not in SLOW_STEPS[name]], every, name)
+                ran = set().union(*(running(name, event, os_name=os_name) for os_name in ("Linux", "Windows", "macOS")))
+                self.assertEqual([step for step in every if step in ran], every, name)
 
     def test_a_job_that_the_change_cannot_affect_runs_no_step_after_it_reads_the_scope(self):
         for name, output in SCOPED_JOBS.items():
