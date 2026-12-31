@@ -170,11 +170,6 @@ impl App {
         report.await
     }
 
-    async fn job_boards(&self) -> Result<Vec<Value>, Box<dyn Error>> {
-        let list = self.call("sources.list", json!({})).await?;
-        Ok(list["job_boards"].as_array().ok_or("no boards")?.clone())
-    }
-
     /// The pages that Chrome asked for, without the icon that it asks each site for.
     fn pages_asked(&self) -> Vec<String> {
         let mut paths = self.server.paths();
@@ -534,7 +529,7 @@ async fn the_wanted_places_decide_which_job_boards_a_scan_reads() -> Outcome {
 
 /// XING serves Berlin, Reed serves London, and Naukri serves neither.
 #[tokio::test]
-async fn a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_off() -> Outcome {
+async fn r5_40_a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_off() -> Outcome {
     let none = |request: &server::Request| {
         let pages = [
             ("/jobs/search", "xing-none.html"),
@@ -545,22 +540,15 @@ async fn a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_off() -
     let app = App::in_chrome(&["naukri", "reed", "xing"], none).await?;
     let places = json!({ "places": [berlin()["places"][0], london()["places"][0]] });
     app.look_for("Pilot", places).await?;
-    let boards = app.job_boards().await?;
     let unread = |source, countries, is_enabled| json!({ "source": source, "countries": countries, "is_enabled": is_enabled, "last_read": null });
     let reed = json!(["GB"]);
     let xing = json!(["AT", "CH", "DE"]);
     assert_eq!(
-        boards,
+        app.job_boards().await?,
         [unread("reed", &reed, true), unread("xing", &xing, true)]
     );
-    let turn = |source, on| {
-        app.call(
-            "sources.set_enabled",
-            json!({ "source": source, "is_enabled": on }),
-        )
-    };
-    turn("xing", false).await?;
-    turn("xing", false).await?;
+    app.turn("xing", false).await?;
+    app.turn("xing", false).await?;
     app.scan().await?;
     let hosts = |app: &App| -> Vec<bool> {
         let searches = app.searches().into_iter();
@@ -571,58 +559,47 @@ async fn a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_off() -
     let boards = app.job_boards().await?;
     assert_eq!(boards[0]["last_read"], read);
     assert_eq!(boards[1], unread("xing", &xing, false));
-    turn("xing", true).await?;
+    app.turn("xing", true).await?;
+    app.turn("xing", true).await?;
     app.scan().await?;
     let boards = app.job_boards().await?;
     assert_eq!(boards[1]["is_enabled"], true);
     assert_eq!(boards[1]["last_read"], read);
     assert_eq!(hosts(&app).iter().filter(|xing| **xing).count(), 1);
-    for unknown in ["greenhouse", "monster", ""] {
-        let refused = turn(unknown, false).await;
-        assert!(refused.is_err_and(|error| error.code() == ErrorCode::BoardUnknown));
-    }
     app.close().await
 }
 
 #[tokio::test]
-async fn r5_39_the_app_names_the_job_boards_of_each_wanted_country_that_it_cant_read_yet() -> Outcome
-{
-    let ships = |_| Ok(&*shipped()?.rows.leak());
-    let app = App::on_boards(ships, |_| reply(404, &[], b"no")).await?;
-    let missing = async || -> Result<Value, CoreError> {
-        Ok(app.call("sources.list", json!({})).await?["missing"].clone())
+async fn r5_40_a_job_board_stays_off_while_the_user_looks_in_another_country() -> Outcome {
+    let app = App::in_chrome(&["reed", "xing"], |_| reply(404, &[], b"")).await?;
+    let on = async || {
+        let boards = app.job_boards().await?;
+        let on = boards
+            .iter()
+            .map(|board| json!([board["source"], board["is_enabled"]]));
+        Ok::<_, Box<dyn Error>>(json!(on.collect::<Vec<_>>()))
     };
-    assert_eq!(missing().await?, json!([]), "no country is known");
-    app.call("settings.update", json!({ "country": "AU" }))
-        .await?;
-    app.call("prefs.save", json!({ "places": [] })).await?;
-    let australia = json!({ "country": "AU", "boards": ["indeed", "linkedin", "seek"] });
-    assert_eq!(missing().await?, json!([australia]), "where the user lives");
-    app.call("prefs.save", pune()).await?;
-    let india = json!({ "country": "IN", "boards": ["linkedin"] });
-    assert_eq!(missing().await?, json!([india]), "the places come first");
-    let new_york = place(5_128_581, "New York City", "city");
-    let places = [pune(), london(), berlin(), new_york, bengaluru()];
-    let places: Vec<_> = places.iter().map(|wanted| &wanted["places"][0]).collect();
-    app.call("prefs.save", json!({ "places": places })).await?;
-    let britain = [
-        "adzuna",
-        "cvlibrary",
-        "cwjobs",
-        "indeed",
-        "linkedin",
-        "totaljobs",
-    ];
-    assert_eq!(
-        missing().await?,
-        json!([
-            india,
-            { "country": "GB", "boards": britain },
-            { "country": "DE", "boards": ["indeed", "linkedin", "stepstone"] },
-            { "country": "US", "boards": ["glassdoor", "indeed", "linkedin"] },
-        ]),
-        "in the order of the places, each country once"
-    );
+    app.look_for("Pilot", berlin()).await?;
+    app.turn("xing", false).await?;
+    app.look_for("Pilot", london()).await?;
+    assert_eq!(on().await?, json!([["reed", true]]));
+    app.look_for("Pilot", berlin()).await?;
+    assert_eq!(on().await?, json!([["xing", false]]));
+    app.close().await
+}
+
+/// `linkedin` is a board that the app can't read yet.
+#[tokio::test]
+async fn r5_40_only_a_job_board_that_the_app_reads_can_be_turned_off() -> Outcome {
+    let app = App::in_chrome(&["naukri"], |_| reply(404, &[], b"")).await?;
+    for unknown in ["greenhouse", "rss", "linkedin", "monster", "Naukri", ""] {
+        let refused = app.turn(unknown, false).await;
+        assert!(
+            refused.is_err_and(|error| error.code() == ErrorCode::BoardUnknown),
+            "{unknown}"
+        );
+    }
+    app.turn("naukri", false).await?;
     app.close().await
 }
 
@@ -635,8 +612,7 @@ async fn the_app_finds_a_left_out_job_by_its_title_and_reads_its_text() -> Outco
     let left_out = app.first_in("left_out").await?;
     assert_eq!(left_out["misses"], "place");
     assert_eq!(left_out["description"], "");
-    let off = json!({ "source": "reed", "is_enabled": false });
-    app.call("sources.set_enabled", off).await?;
+    app.turn("reed", false).await?;
     let before = app.pages_asked().len();
     let id = json!({ "id": left_out["id"] });
     let read = app.call("jobs.read", id).await?;

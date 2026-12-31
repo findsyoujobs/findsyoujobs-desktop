@@ -130,6 +130,30 @@ async fn each_change_that_another_action_takes_back_has_its_undo() -> Outcome {
     Ok(())
 }
 
+#[tokio::test]
+async fn r5_40_a_job_board_that_casey_turned_off_goes_on_again() -> Outcome {
+    let app = App::new().await?;
+    let is_on = async || {
+        let list = app.call("sources.list", json!({})).await?;
+        let mut boards = list["job_boards"].as_array().into_iter().flatten();
+        let board = boards.find(|board| board["source"] == "hackernews");
+        Ok::<_, Box<dyn std::error::Error>>(board.ok_or("no Hacker News")?["is_enabled"].clone())
+    };
+    let off = json!({ "source": "hackernews", "is_enabled": false });
+    let (chat, call) = changed(&app, "sources.set_enabled", off.clone()).await?;
+    assert_eq!(call["change"]["about"], json!(["hackernews"]), "{call}");
+    let fields = json!([{ "name": "is_enabled", "from": ["true"], "to": ["false"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    assert_eq!(is_on().await?, false);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(is_on().await?, true);
+
+    app.call("sources.set_enabled", off.clone()).await?;
+    let (_, call) = changed(&app, "sources.set_enabled", off).await?;
+    assert!(call["change"].is_null(), "it was off before: {call}");
+    Ok(())
+}
+
 /// With a resume in the store, a new route also starts the call that reads titles from it.
 #[tokio::test]
 async fn a_kind_of_work_goes_back_to_the_model_it_had() -> Outcome {
