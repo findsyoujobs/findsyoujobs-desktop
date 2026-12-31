@@ -194,7 +194,6 @@ async fn r5_40_the_undo_turns_on_a_job_board_that_serves_none_of_the_wanted_coun
     Ok(())
 }
 
-/// Each row says whether the user follows Remotive and whether it is on, before Casey's call and after it.
 /// Whether the user follows Remotive, and whether its switch is on.
 async fn remotive(app: &App) -> Outcome<[bool; 2]> {
     let list = app.call("sources.list", json!({})).await?;
@@ -326,9 +325,7 @@ async fn r5_40_a_turn_of_the_switch_while_caseys_step_runs_stays_after_the_undo(
             let was_followed = before[0];
             let moment = move |db: &Connection| {
                 let runs = "SELECT 1 FROM chat_messages WHERE role = 'tool' AND body LIKE '%\"outcome\":null%'";
-                let follows =
-                    "SELECT 1 FROM sources WHERE source = 'remotive' AND followed_at IS NOT NULL";
-                holds(db, runs) && (holds(db, follows) != was_followed) == has_changed
+                holds(db, runs) && (holds(db, FOLLOWS) != was_followed) == has_changed
             };
             turn_after(&app, moment, by_hand.clone())?;
             let (chat, message) = changed(&app, tool, json!({ link: REMOTIVE })).await?;
@@ -344,6 +341,99 @@ async fn r5_40_a_turn_of_the_switch_while_caseys_step_runs_stays_after_the_undo(
         }
     }
     assert!(lost.is_empty(), "{lost:#?}");
+    Ok(())
+}
+
+const FOLLOWS: &str = "SELECT 1 FROM sources WHERE source = 'remotive' AND followed_at IS NOT NULL";
+const IS_OFF: &str = "SELECT 1 FROM boards_off WHERE source = 'remotive'";
+
+#[tokio::test]
+async fn r5_40_a_turn_of_the_switch_after_the_press_on_undo_stays() -> Outcome {
+    let app = App::new().await?;
+    let mut lost = Vec::new();
+    let off = ("sources.set_enabled", turned("remotive", false));
+    let follow = (FOLLOW.0, json!({ FOLLOW.1: REMOTIVE }));
+    let unfollow = (UNFOLLOW.0, json!({ UNFOLLOW.1: REMOTIVE }));
+    for ((tool, args), before, by_hand, after) in [
+        (&follow, [false, false], vec![true], [false, true]),
+        (&follow, [false, false], vec![false, true], [false, true]),
+        (&unfollow, [true, true], vec![false], [true, false]),
+        (&unfollow, [true, false], vec![true], [true, true]),
+        (&off, [false, true], vec![false], [false, false]),
+    ] {
+        for is_between_its_steps in [false, true] {
+            start_at(&app, before).await?;
+            let (chat, message) = changed(&app, tool, args.clone()).await?;
+            let mut undone = pin!(undo(&app, &chat, &message));
+            if is_between_its_steps {
+                let kept = remotive(&app).await?;
+                let moment =
+                    move |db: &Connection| [holds(db, FOLLOWS), !holds(db, IS_OFF)] != kept;
+                turn_after(&app, moment, by_hand.clone())?;
+            } else {
+                let pressed = undone
+                    .as_mut()
+                    .poll(&mut Context::from_waker(Waker::noop()));
+                assert!(pressed.is_pending(), "the undo waits for the store");
+                for is_on in &by_hand {
+                    app.call("sources.set_enabled", turned("remotive", *is_on))
+                        .await?;
+                }
+            }
+            undone.await?;
+            app.ctx.store.before_commit(|_| ())?;
+            app.ctx.store.write(|_| Ok(())).await?;
+            let now = remotive(&app).await?;
+            if now != after {
+                let when = if is_between_its_steps {
+                    "a step of"
+                } else {
+                    "the press on"
+                };
+                lost.push(format!(
+                    "{by_hand:?} after {when} the undo of {tool} at {before:?}: {now:?}, not {after:?}"
+                ));
+            }
+        }
+    }
+    assert!(lost.is_empty(), "{lost:#?}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_40_changes_undone_from_the_newest_to_the_oldest_leave_the_board_as_it_was() -> Outcome {
+    let app = App::new().await?;
+    start_at(&app, [false, false]).await?;
+    let mut cards = Vec::new();
+    for (tool, args) in [
+        (FOLLOW.0, json!({ FOLLOW.1: REMOTIVE })),
+        (UNFOLLOW.0, json!({ UNFOLLOW.1: REMOTIVE })),
+        ("sources.set_enabled", turned("remotive", false)),
+    ] {
+        cards.push((remotive(&app).await?, changed(&app, tool, args).await?));
+    }
+    for (before, (chat, message)) in cards.iter().rev() {
+        undo(&app, chat, message).await?;
+        assert_eq!(remotive(&app).await?, *before, "{message}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r13_2_an_undo_that_the_store_did_not_take_in_changed_no_job_board() -> Outcome {
+    let app = App::new().await?;
+    start_at(&app, [false, false]).await?;
+    let (chat, message) = changed(&app, FOLLOW.0, json!({ FOLLOW.1: REMOTIVE })).await?;
+    app.ctx.store.before_commit(|db| {
+        let is_undone = holds(db, "SELECT 1 FROM chat_messages WHERE card_state = 'done'");
+        assert!(!is_undone, "the store stops before it commits the card");
+    })?;
+    let stopped = undo(&app, &chat, &message).await;
+    assert!(stopped.is_err(), "the store took the undo in");
+    app.ctx.store.before_commit(|_| ())?;
+    assert_eq!(remotive(&app).await?, [true, true]);
+    undo(&app, &chat, &message).await?;
+    assert_eq!(remotive(&app).await?, [false, false]);
     Ok(())
 }
 
