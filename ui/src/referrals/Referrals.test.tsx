@@ -195,6 +195,21 @@ test("an ask opens with the exact words that went out, what happened since, and 
   expect(within(screen.getByRole("region", { name: "People you never want asked" })).getByRole("listitem").textContent).toBe("Arun M. AI Engineer · Halcyon Labs");
 });
 
+test("a queued ask opens with the exact words that will go out, and the candidate stops it from there", async () => {
+  noon();
+  const { core, user } = await open(story());
+  await press(user, "Read the note, Rhea N.");
+  const dialog = within(screen.getByRole("dialog", { name: "Referral ask" }));
+  expect(dialog.queryByRole("region", { name: "The exact words that went out" })).toBeNull();
+  const words = within(dialog.getByRole("region", { name: "The exact words that will go out" }));
+  expect(words.getAllByRole("listitem")).toHaveLength(1);
+  expect(words.getByRole("blockquote").textContent).toBe(note);
+  expect(words.getByText(`not sent yet · ${note.length} of 200 characters`)).toBeTruthy();
+  expect(dialog.getByText("It has not gone out")).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Stop this ask" }));
+  await waitFor(() => expect(sent(core, "asks.stop")).toEqual([{ id: "ask-rhea" }]));
+});
+
 test("only the candidate takes back an invite that went out: the button opens the site's own list", async () => {
   const core = fakeCore();
   const jonas = person("Jonas B.", { standing: "invite_sent", asks: [ask({ text: "", state: "sent", sent_at: Date.now() - day, settled_at: Date.now() - day })] });
