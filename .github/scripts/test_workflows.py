@@ -1,17 +1,17 @@
-"""Tests for the workflows' runners and check names. Run: python3 -m unittest discover .github/scripts
+"""Tests for the workflows' machines and check names. Run: python3 -m unittest discover .github/scripts
 
-Each job reads its runner from a repository variable and falls back to the
-hosted label when the variable is unset, so deleting the variables returns CI
-to GitHub-hosted runners (.github/runners/README.md). Branch protection on
+Each job runs on a machine of GitHub. The repo is public, so on a machine of
+ours the code of any pull request could run there. Branch protection on
 `main` requires the checks by name, so the names stay fixed.
 """
 
 import glob
 import os
 import re
+import subprocess
+import tempfile
+import textwrap
 import unittest
-
-from reach_check import LANGUAGES
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REQUIRED = {
@@ -30,22 +30,21 @@ REQUIRED = {
     "UI (macos-15)",
     "Kani",
 }
-_FROM_VARIABLE = re.compile(r"""^\$\{\{ fromJSON\(vars\.(\w+) \|\| '"([\w.-]+)"'\) \}\}$""")
-_MATRIX_RUNNER = re.compile(r"""^\$\{\{ vars\.(\w+) \|\| '"([\w.-]+)"' \}\}$""")
-
-
-def variable_for(hosted: str) -> str:
-    return "RUNNER_" + re.sub(r"[-.]", "_", hosted).upper()
-
-
-RUNNER_RESET = "runner-reset.yml"
+GITHUBS_MACHINES = {"ubuntu-22.04", "ubuntu-latest", "macos-15", "macos-26", "windows-latest"}
 PUSHES = {"ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
 EVENTS = ("pull_request", "merge_group", "push")
+SYSTEMS = ("Linux", "macOS", "Windows")
 BRANCH_PUSH = "a push to a builder's branch"
+NEW_BRANCH = "the first push to a builder's branch"
+NEW_BUILD = "a push that makes build again"
+NO_COMMIT = "0" * 40
+SIGNED_SINCE = "f063ace41e9e4714091fa88ef3fce031600af497"
 SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
 DEBIAN = "./.github/actions/debian-packages"
+NEW_CHROME = "./.github/actions/newest-chrome"
+OLDEST_CHROME = "159.0.8154.107"
 REACH_JOB = "Each assertion in a changed Rust test runs"
 APP_JOB = "The macOS app"
 CACHE_JOB = "The dependencies that CI starts from (${{ matrix.os }})"
@@ -57,11 +56,9 @@ SLOW_STEPS = {
 }
 
 
-def jobs(include_runner_reset: bool = False) -> list[tuple[str, str]]:
+def jobs() -> list[tuple[str, str]]:
     found = []
     for path in sorted(glob.glob(os.path.join(REPO, ".github", "workflows", "*.yml"))):
-        if os.path.basename(path) == RUNNER_RESET and not include_runner_reset:
-            continue
         with open(path, encoding="utf-8") as handle:
             body = handle.read().split("\njobs:\n", 1)[1]
         for block in re.split(r"^  (?=[\w-]+:\s*$)", body, flags=re.M):
@@ -72,10 +69,6 @@ def jobs(include_runner_reset: bool = False) -> list[tuple[str, str]]:
 
 def field(block: str, name: str) -> str:
     return re.search(rf"^    {name}: (.+)$", block, re.M).group(1).strip()
-
-
-def matrix(block: str) -> list[tuple[str, str]]:
-    return re.findall(r"^\s+- os: (\S+)\n\s+runner: (.+)$", block, re.M)
 
 
 def workflows() -> dict[str, str]:
@@ -110,9 +103,11 @@ def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[
         },
         "merge_group": {"github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
         "push": {"github.event.before": "pushed-over", "github.ref": "refs/heads/build"},
-        BRANCH_PUSH: {"github.event.before": "0" * 40, "github.ref": "refs/heads/boards-8"},
+        BRANCH_PUSH: {"github.event.before": "pushed-over", "github.ref": "refs/heads/boards-8"},
+        NEW_BRANCH: {"github.event.before": NO_COMMIT, "github.event.created": True, "github.ref": "refs/heads/boards-8"},
+        NEW_BUILD: {"github.event.before": NO_COMMIT, "github.event.created": True, "github.ref": "refs/heads/build"},
     }[event]
-    fields |= {"github.event_name": "push" if event == BRANCH_PUSH else event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
+    fields |= {"github.event_name": event if event in EVENTS else "push", "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
     text = re.sub(r"^\$\{\{ | \}\}$", "", expression)
     if "env.SLOW" in text:
         slow = re.search(r"^  SLOW: (.+)$", workflows()["ci.yml"], re.M).group(1)
@@ -133,10 +128,8 @@ def running(name: str, event: str, **state) -> list[str]:
 
 
 def matrix_os(block: str) -> list[str]:
-    listed = re.search(r"^\s+os: \[(.+)\]$", block, re.M)
-    if listed:
-        return [name.strip() for name in listed.group(1).split(",")]
-    return [os_name for os_name, _ in matrix(block)]
+    listed = re.search(r"^        os: \[(.+)\]$", block, re.M)
+    return listed.group(1).split(", ") if listed else []
 
 
 def check_names(block: str) -> set[str]:
@@ -154,30 +147,22 @@ class Workflows(unittest.TestCase):
     def test_the_jobs_are_found(self):
         self.assertGreaterEqual(len(jobs()), 10)
 
-    def test_every_job_reads_its_runner_from_a_variable_that_defaults_to_the_hosted_label(self):
+    def test_every_job_runs_on_a_machine_of_github_and_none_on_a_machine_of_ours(self):
         for workflow, block in jobs():
-            runs_on = field(block, "runs-on")
-            if runs_on == "${{ fromJSON(matrix.runner) }}":
-                pairs = [(os_name, _MATRIX_RUNNER.match(runner)) for os_name, runner in matrix(block)]
-                self.assertTrue(pairs, f"{workflow}: {runs_on} with no matrix of os and runner")
-            else:
-                pairs = [(None, _FROM_VARIABLE.match(runs_on))]
-            for os_name, match in pairs:
-                self.assertIsNotNone(match, f"{workflow}: {runs_on} reads no variable with a hosted default")
-                variable, hosted = match.groups()
-                self.assertEqual(variable, variable_for(hosted), f"{workflow}: {runs_on}")
-                if os_name is not None:
-                    self.assertEqual(os_name, hosted, f"{workflow}: the job name must print the hosted label")
+            machine = field(block, "runs-on")
+            machines = matrix_os(block) if machine == "${{ matrix.os }}" else [machine]
+            self.assertTrue(machines, f"{workflow}: {machine} with no list of systems")
+            self.assertLessEqual(set(machines), GITHUBS_MACHINES, workflow)
 
     def test_the_checks_that_branch_protection_requires_keep_their_names(self):
         names = set().union(*(check_names(block) for _, block in jobs()))
         self.assertEqual(sorted(REQUIRED - names), [])
 
     def test_only_4_jobs_keep_a_build_output_and_no_job_keeps_a_tool(self):
-        for workflow, block in jobs(include_runner_reset=True):
+        for workflow, block in jobs():
             self.assertNotIn("actions/cache", block, workflow)
             self.assertEqual(set(re.findall(r"^\s+cache: (.+)$", block, re.M)) - {"pnpm"}, set(), workflow)
-        keep = [field(block, "name") for _, block in jobs(include_runner_reset=True) if RUST_CACHE in block]
+        keep = [field(block, "name") for _, block in jobs() if RUST_CACHE in block]
         self.assertEqual(sorted(keep), sorted([MATRIX_JOBS[0], REACH_JOB, APP_JOB, CACHE_JOB]))
         for name in keep:
             self.assertIn("          cache-bin: false\n", dict(steps(job(name)))[RUST_CACHE], name)
@@ -187,13 +172,13 @@ class Workflows(unittest.TestCase):
             (CACHE_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
             (MATRIX_JOBS[0], "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
             (REACH_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
-            (APP_JOB, "app-${{ hashFiles('Cargo.toml') }}"),
+            (APP_JOB, "app-${{ hashFiles('Cargo.toml', '.github/workflows/app.yml') }}"),
         ):
             self.assertIn(f"          shared-key: {key}\n", dict(steps(job(name)))[RUST_CACHE], name)
 
     def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
         self.assertEqual(triggers("cache.yml"), "  push:\n    branches: [main]")
-        self.assertEqual(matrix(job(CACHE_JOB)), matrix(job(MATRIX_JOBS[0])))
+        self.assertEqual(matrix_os(job(CACHE_JOB)), matrix_os(job(MATRIX_JOBS[0])))
         for name in (CACHE_JOB, MATRIX_JOBS[0], REACH_JOB):
             step = dict(steps(job(name)))[RUST_CACHE]
             self.assertEqual("          save-if: false\n" in step, name != CACHE_JOB, name)
@@ -210,6 +195,41 @@ class Workflows(unittest.TestCase):
         self.assertEqual(sorted(users), sorted([CACHE_JOB, *SCOPED_JOBS]))
         self.assertEqual(condition(dict(steps(job(CACHE_JOB)))[DEBIAN], 8), "runner.os == 'Linux'")
 
+    def test_a_job_that_runs_the_rust_tests_installs_the_newest_chrome_first(self):
+        for name, tests in ((MATRIX_JOBS[0], "run: cargo nextest run"), (REACH_JOB, "reach_check.py rust")):
+            order = [step for step, text in steps(job(name)) if step == NEW_CHROME or tests in text]
+            self.assertEqual(order[:1], [NEW_CHROME], name)
+            self.assertEqual(len(order), 2, name)
+
+    def test_a_chrome_that_leaves_out_a_row_of_a_form_fails_the_job(self):
+        with open(os.path.join(REPO, NEW_CHROME, "action.yml"), encoding="utf-8") as handle:
+            action = handle.read()
+        self.assertEqual(re.findall(r"\d+(?:\.\d+){3}", action), [OLDEST_CHROME])
+        check = textwrap.dedent(re.search(r"\n      run: \|\n( +version=.+)\Z", action, re.S).group(1))
+        answers = {
+            "159.0.8154.58": 1,
+            "159.0.8154.106": 1,
+            "99.0.9999.999": 1,
+            "": 1,
+            OLDEST_CHROME: 0,
+            "159.0.8154.1000": 0,
+            "160.0.8210.3": 0,
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            chrome = os.path.join(folder, "chrome")
+            for version, code in answers.items():
+                with open(chrome, "w", encoding="utf-8") as handle:
+                    handle.write(f"#!/bin/sh\necho 'Google Chrome {version} '\n")
+                os.chmod(chrome, 0o755)
+                ran = subprocess.run(
+                    ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", check],
+                    env={"PATH": os.defpath, "CHROME": chrome, "OLDEST": OLDEST_CHROME},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(ran.returncode, code, f"{version}: {ran.stdout}{ran.stderr}")
+                self.assertIn(f"Google Chrome {version}", ran.stdout)
+
     def test_the_reach_check_runs_beside_the_rust_job(self):
         self.assertNotIn("reach_check.py", job(MATRIX_JOBS[0]))
         self.assertNotIn("    needs:", job(REACH_JOB))
@@ -217,11 +237,11 @@ class Workflows(unittest.TestCase):
             self.assertEqual(running(REACH_JOB, event), [step for step, _ in steps(job(REACH_JOB))], event)
         self.assertIn('        run: python3 .github/scripts/reach_check.py rust "$BASE"\n', job(REACH_JOB))
 
-    def test_python_is_installed_on_linux_only_since_the_macos_installer_needs_sudo_that_mac_local_lacks(self):
+    def test_the_checks_that_need_python_run_on_linux_only(self):
         steps = [
             step
             for _, block in jobs()
-            if matrix(block)
+            if matrix_os(block)
             for step in re.split(r"^      - ", block, flags=re.M)[1:]
             if "actions/setup-python" in step or "reach_check.py" in step
         ]
@@ -235,17 +255,6 @@ class Workflows(unittest.TestCase):
         self.assertIn('"Kani Rust Verifier $KANI_VERSION (cargo plugin)"', kani)
         self.assertIn("cargo kani -p findsyoujobs-verify | tee kani.log", kani)
         self.assertIn("python3 .github/scripts/kani_proofs.py kani.log", kani)
-
-    def test_the_runner_reset_check_runs_on_the_runner_that_the_plant_ran_on(self):
-        blocks = [block for workflow, block in jobs(include_runner_reset=True) if workflow == RUNNER_RESET]
-        self.assertEqual(len(blocks), 2)
-        for block in blocks:
-            self.assertEqual(field(block, "runs-on"), '[self-hosted, "${{ matrix.runner }}"]')
-
-    def test_a_variable_name_follows_its_hosted_label(self):
-        self.assertEqual(variable_for("ubuntu-22.04"), "RUNNER_UBUNTU_22_04")
-        self.assertEqual(variable_for("macos-15"), "RUNNER_MACOS_15")
-        self.assertEqual(variable_for("ubuntu-latest"), "RUNNER_UBUNTU_LATEST")
 
     def test_every_workflow_with_a_required_check_runs_on_a_pull_request_and_in_the_merge_queue(self):
         required = {workflow for workflow, block in jobs() if check_names(block) & REQUIRED}
@@ -273,9 +282,72 @@ class Workflows(unittest.TestCase):
             self.assertEqual(running(name, BRANCH_PUSH), running(name, "push"), name)
         self.assertEqual(running("Kani", BRANCH_PUSH), [])
 
-    def test_a_branch_compares_with_build_since_its_first_push_has_no_commit_before_it(self):
+    def test_the_first_push_of_a_branch_compares_with_the_branch_it_left_since_it_has_no_commit_before_it(self):
         base = re.search(r"^  BASE: (.+)$", workflows()["ci.yml"], re.M).group(1)
-        self.assertEqual(evaluate(base, BRANCH_PUSH), "origin/build")
+        self.assertEqual([evaluate(base, event) for event in (BRANCH_PUSH, NEW_BRANCH, NEW_BUILD)], ["origin/build", "origin/build", "origin/main"])
+        self.assertEqual(evaluate(re.search(r"^  BASE: (.+)$", workflows()["repo.yml"], re.M).group(1), NEW_BUILD), "origin/main")
+
+    def test_a_check_on_a_push_reads_the_diff_since_the_branch_left_its_base(self):
+        for name in ("No comments outside the keep list", "Code changes carry tests"):
+            self.assertRegex(job(name), r'_check\.py "\$BASE\.\.\.HEAD"\n', name)
+
+    def test_the_commit_that_the_sign_off_check_starts_after_is_the_same_in_the_workflow_the_rules_table_and_here(self):
+        self.assertEqual(re.findall(r"SIGNED_SINCE: (.+)", workflows()["repo.yml"]), [SIGNED_SINCE])
+        rows = []
+        for path in glob.glob(os.path.join(REPO, "coding-agent", "**", "*.md"), recursive=True):
+            with open(path, encoding="utf-8") as handle:
+                rows += [line for line in handle if line.startswith("| Every commit carries a DCO sign-off")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(re.findall(r"[0-9a-f]{40}", rows[0]), [SIGNED_SINCE])
+
+    def test_every_commit_needs_a_sign_off_and_a_merge_commit_is_one(self):
+        text = dict(steps(job("Developer Certificate of Origin")))["Every commit is signed off"]
+        script = textwrap.dedent(text.split("        run: |\n", 1)[1])
+        tip = re.search(r"^          TIP: (.+)$", text, re.M).group(1)
+        with tempfile.TemporaryDirectory() as repo:
+            def git(*args: str) -> str:
+                done = subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@example.com", *args], cwd=repo, check=True, capture_output=True, text=True)
+                return done.stdout.strip()
+
+            def commit(message: str, *parents: str) -> str:
+                given = [word for parent in parents or (git("rev-parse", "HEAD"),) for word in ("-p", parent)]
+                git("reset", "-q", "--hard", git("commit-tree", "HEAD^{tree}", *given, "-m", message))
+                return git("rev-parse", "HEAD")
+
+            def checked(base: str, event: str = "push") -> tuple[int, str]:
+                env = {"PATH": os.environ["PATH"], "BASE": base, "TIP": evaluate(tip, event), "SIGNED_SINCE": old, "GITHUB_EVENT_NAME": event}
+                done = subprocess.run(["bash", "-e", "-c", script], cwd=repo, env=env, capture_output=True, text=True, check=False)
+                return done.returncode, done.stdout + done.stderr
+
+            sign = "\n\nSigned-off-by: A <a@example.com>"
+            git("init", "-q")
+            git("commit", "--allow-empty", "-m", "first")
+            first = git("rev-parse", "HEAD")
+            side = commit("side" + sign, first)
+            old = commit("an old merge with no sign-off", first, side)
+            main = commit("main" + sign)
+            work = commit("work" + sign, old)
+            self.assertEqual(checked(first), (0, ""))
+            code, said = checked(NO_COMMIT)
+            self.assertNotEqual(code, 0, said)
+            self.assertIn("Invalid revision range", said)
+            self.assertEqual(checked(work)[0], 0)
+
+            commit("GitHub's own merge of the pull request", main, work)
+            self.assertEqual(checked("HEAD^1", "pull_request"), (0, ""))
+            commit("GitHub's own merge of a pull request with no new commit", main, old)
+            code, said = checked("HEAD^1", "pull_request")
+            self.assertNotEqual(code, 0, said)
+            self.assertIn("no commit", said)
+
+            commit("a merge with a sign-off" + sign, work, main)
+            self.assertEqual(checked(work), (0, ""))
+            merge = commit("a merge with no sign-off", work, main)
+            self.assertEqual(checked(work), (1, f"Missing DCO sign-off: {merge}\n"))
+            commit("GitHub's own merge of the pull request", main, merge)
+            self.assertEqual(checked("HEAD^1", "pull_request"), (1, f"Missing DCO sign-off: {merge}\n"))
+            unsigned = commit("a commit with no sign-off", main)
+            self.assertEqual(checked(main), (1, f"Missing DCO sign-off: {unsigned}\n"))
 
     def test_a_check_compares_with_the_main_that_the_change_was_merged_into(self):
         for name in ("ci.yml", "repo.yml"):
@@ -326,13 +398,19 @@ class Workflows(unittest.TestCase):
         self.assertEqual(limits, ['{ period = "1m", terminate-after = 5 }'])
         runs = re.findall(r"^        run: (cargo (?:test|nextest) .+)$", job(MATRIX_JOBS[0]), re.M)
         self.assertEqual(runs, ["cargo nextest run --workspace", "cargo test --workspace --doc"])
-        self.assertEqual(LANGUAGES["rust"].command(REPO, ["crates/core/tests/mail/main.rs"], ""), ["cargo", "nextest", "run", "-p", "findsyoujobs-core"])
 
-    def test_every_other_step_of_the_builds_runs_on_every_event(self):
+    def test_the_rust_tests_write_to_the_fast_disk_of_a_windows_machine(self):
+        tests = next(text for _, text in steps(job(MATRIX_JOBS[0])) if "run: cargo nextest run" in text)
+        self.assertIn("          TMP: ${{ runner.temp }}\n", tests)
+
+    def test_every_other_step_of_the_builds_runs_on_every_event_on_the_systems_it_names(self):
         for name in MATRIX_JOBS:
-            every = [step for step, _ in steps(job(name)) if step not in SLOW_STEPS[name]]
-            for event in EVENTS:
-                self.assertEqual([step for step in running(name, event) if step not in SLOW_STEPS[name]], every, name)
+            for os_name in SYSTEMS:
+                named = {step: re.findall(r"runner\.os == '(\w+)'", condition(text, 8)) for step, text in steps(job(name))}
+                every = [step for step, systems in named.items() if step not in SLOW_STEPS[name] and os_name in (systems or SYSTEMS)]
+                for event in EVENTS:
+                    ran = [step for step in running(name, event, os_name=os_name) if step not in SLOW_STEPS[name]]
+                    self.assertEqual(ran, every, f"{name} on {event} on {os_name}")
 
     def test_a_job_that_the_change_cannot_affect_runs_no_step_after_it_reads_the_scope(self):
         for name, output in SCOPED_JOBS.items():

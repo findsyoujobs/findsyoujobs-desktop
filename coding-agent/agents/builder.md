@@ -11,7 +11,7 @@ You own a whole feature, and no other builder edits its files. Your brief names 
 5. Write the code. On the Mac, run only the lint and the tests of [Before a push](#before-a-push).
 6. Run pstack's `no-comments` on the diff.
 7. Prove the change in the real app with the project skill `verify-findsyoujobs`. Save a video, and a screenshot of each changed screen beside its canvas board, in 1 dated folder of the lab repo's `coding-agent/evidence/`. Applying code runs on a [live form][r7].
-8. Push each commit as it lands, to your own branch on the remote `public`. Give the branch a name with no slash, such as `boards-8`, because GitHub runs the full gate on those only. Merge `build` into it before each push. Keep 1 build folder, and run [`cargo clean --workspace`](#the-build) once the commit is pushed. Only a change that Grok passed enters `build`.
+8. Push each commit as it lands, to your own branch on the remote `public`. Give the branch a name with no slash, such as `boards-8`, because GitHub runs the full gate on those only. Merge `build` into it before each push. Sign a merge with `git merge --signoff`, and never use GitHub's "Update branch" button, because [the sign-off check](ci-and-merge.md#pull-requests) reads merge commits too. Keep 1 build folder, and run [`cargo clean --workspace`](#the-build) once the commit is pushed. Only a change that Grok passed enters `build`.
 9. Report the commit, the URL of its [run on GitHub](#before-a-push), the proof, what is unproven, each place where the brief and a doc differ, and each requirement with no source.
 
 Never edit a test to turn it green, special-case a fixture or hardcode an answer. Each counts as a failed task. If a test is wrong, leave it red and [report it][t14].
@@ -47,13 +47,13 @@ The full gate is GitHub's run of [`ci.yml`](../../.github/workflows/ci.yml) on y
 
 ## The build
 
-- **Start from the folder of another worktree.** A new worktree has no built dependencies. This copies the newest `target` folder beside it, and then removes our own crates from the copy:
+- **Start from the folder of another worktree.** A new worktree has no built dependencies. This copies the newest `target` folder beside it, and then removes our own crates from the copy, first the debug build and then the release build:
 
   ```sh
-  cp -Rc "$(ls -td ../*/target | head -1)" target && cargo clean --workspace
+  cp -Rc "$(ls -td ../*/target | head -1)" target && cargo clean --workspace && cargo clean --workspace --release
   ```
 
-  The copy shares its disk space with the original until a file changes. Never leave out the second command. Cargo compares the time of a file and not its content, so it can take the other worktree's code for yours.
+  The copy shares its disk space with the original until a file changes. Never leave out the 2 `cargo clean` commands. Cargo compares the time of a file and not its content, so it can run the other worktree's code as yours. `cargo clean --workspace` alone leaves the release build in place. For the same reason, 2 source trees never share 1 build folder, so point no `CARGO_TARGET_DIR` at another worktree's `target`.
 - **Clean our own crates.** `cargo clean --workspace` removes them and keeps the dependencies. In a full build that is 6.8 of 8.9 GB. Run a plain `cargo clean` only at the end of the work.
 - **Debug information.** A build keeps the file and the line of each function, so a panic's backtrace names them. It leaves out what only a debugger reads, such as the variables. For a debugger session, build with `CARGO_PROFILE_DEV_DEBUG=2`.
 

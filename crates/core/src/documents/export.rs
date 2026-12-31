@@ -141,7 +141,7 @@ impl From<BrowserError> for CoreError {
     fn from(error: BrowserError) -> Self {
         let code = match error {
             BrowserError::Missing { .. } => ErrorCode::BrowserMissing,
-            BrowserError::Deadline => ErrorCode::BrowserTimedOut,
+            BrowserError::Deadline | BrowserError::NoAnswer { .. } => ErrorCode::BrowserTimedOut,
             BrowserError::ProfileInUse
             | BrowserError::LaunchFailed { .. }
             | BrowserError::IdentityNotApplied { .. }

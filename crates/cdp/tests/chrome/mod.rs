@@ -11,10 +11,12 @@ use std::thread;
 use super::crash_handler::end_crash_handlers;
 use super::waits::{Failure, MINUTE};
 
+/// On Linux this is the program that `/usr/bin/google-chrome` starts. That script sends Chrome's log through
+/// `cat`, which a kill of the group ends too, so its log can end while a Chrome process still runs.
 pub const CHROME: &str = if cfg!(target_os = "macos") {
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 } else {
-    "/usr/bin/google-chrome"
+    "/opt/google/chrome/chrome"
 };
 
 pub struct Profile {

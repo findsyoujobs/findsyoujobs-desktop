@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, File};
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
@@ -6,6 +7,7 @@ use std::time::Duration;
 
 use findsyoujobs_core::browser::{BrowserError, Host, Jar, Page, Tab, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline};
+use findsyoujobs_core::error::{CoreError, ErrorCode};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -72,6 +74,62 @@ async fn a_close_waits_for_no_chrome_that_hangs_at_its_start() -> Outcome {
         () = host.close() => Ok(()),
         () = seconds => Ok(()),
     }
+}
+
+/// A machine that never started this Chrome reads it from the disk first, for up to 43.7 s.
+#[tokio::test]
+async fn a_chrome_that_answers_59_seconds_after_its_start_opens_the_tab() -> Outcome {
+    let data = TempDir::new()?;
+    let (slow, gate) = (data.path().join("slow"), data.path().join("gate"));
+    let made = Command::new("mkfifo").arg(&gate).status()?;
+    assert!(made.success(), "mkfifo: {made}");
+    let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
+    let chrome = chrome.ok_or("this computer has no Google Chrome")?;
+    let waits_at_the_gate = format!(
+        "#!/bin/sh\nread -r _ <'{}'\nexec '{}' \"$@\"\n",
+        gate.display(),
+        chrome.display()
+    );
+    write_program(&slow, &waits_at_the_gate)?;
+    let (clock, hands) = Clock::seam(0, 0);
+    let host = Host::new(vec![slow], data.path(), Arc::new(clock));
+    let mut waits = hands.waits();
+    let answers_late = async {
+        waits.changed().await?;
+        hands.run(Duration::from_secs(59));
+        let mut gate = File::options().read(true).write(true).open(&gate)?;
+        gate.write_all(b"\n")?;
+        Ok::<_, Failure>(gate)
+    };
+    let opened = async { tokio::join!(host.open(Jar::Profile), answers_late) };
+    let (tab, gate) = within(MINUTE, opened).await?;
+    let (tab, _gate) = (tab?, gate?);
+    assert_eq!(read(&tab, "1 + 1").await?, json!(2));
+    within(MINUTE, host.close()).await
+}
+
+#[tokio::test]
+async fn a_chrome_that_never_answers_fails_after_a_minute_and_the_error_says_so() -> Outcome {
+    let data = TempDir::new()?;
+    let silent = data.path().join("silent");
+    write_program(&silent, "#!/bin/sh\nexec tail -f /dev/null\n")?;
+    let (clock, hands) = Clock::seam(0, 0);
+    let host = Host::new(vec![silent], data.path(), Arc::new(clock));
+    let mut waits = hands.waits();
+    let a_minute_passes = async {
+        waits.changed().await?;
+        hands.run(Duration::from_mins(1));
+        Ok::<_, Failure>(())
+    };
+    let (refusal, passed) = tokio::join!(refused(host.open(Jar::Profile)), a_minute_passes);
+    passed?;
+    let refusal = refusal?;
+    assert_eq!(refusal, BrowserError::NoAnswer { waited_ms: 60_000 });
+    let said = "deadline: Chrome gave no answer in the 60 s since its start";
+    assert_eq!(refusal.to_string(), said);
+    let shown = CoreError::from(refusal);
+    assert_eq!(shown.code(), ErrorCode::BrowserTimedOut);
+    Ok(())
 }
 
 fn signal(name: &str, chrome: &str) -> Outcome {

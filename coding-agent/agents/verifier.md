@@ -15,4 +15,4 @@ Then write the verdict:
 The hooks in `.claude/hooks/` run only in Claude Code. [The rows on paid calls and on other agents' files][rules] bind you with no hook to stop you.
 
 [t3]: ../docs/test.md#3-what-keeps-a-test-honest
-[rules]: ../AGENTS.md#rules-and-what-enforces-them
+[rules]: ci-and-merge.md#rules-and-what-enforces-them
