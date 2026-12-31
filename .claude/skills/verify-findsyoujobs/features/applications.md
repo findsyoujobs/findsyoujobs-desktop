@@ -102,5 +102,5 @@ Nobody has driven these steps on a live form yet. The names come from the app's 
 - `fill` can't type in "Date you sent it". The field keeps today, so report another date as not driven.
 - A history item is 1 line in the snapshot. Wait for `listitem` or for "Saved", and read the words in the snapshot.
 - "Finish it yourself" and "Open posting" open the computer's own browser. Close the tab that your click opened, and no other.
-- "Seeking referral" shows only while it holds a card.
+- "Seeking referral" says "Nothing waiting on a referral." while it is empty.
 - The text for `qa.py wait --line` starts with the role. With the spaces and the "-" of the snapshot in front, it matches no line.

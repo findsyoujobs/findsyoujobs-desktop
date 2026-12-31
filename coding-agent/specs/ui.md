@@ -570,7 +570,7 @@ Applications is a board of every application by stage. Boards: `Apps`, `AppsDark
 1. **Header.** "Applications", "5 in progress" or "none yet", "Add application" (plus icon, primary, 38 px), and a 38 px "…" named "More: deleted applications, export".
 2. **Filter row.** A 240 by 36 px search with the placeholder "Search", named "Search applications by title or company". A "Priority" select ("All", "P0", "P1", "P2", "P3"). A "Found by" select ("Anyone", "You", "Casey", "Autopilot"). The switch "Hide rejected". The board draws it on by default. The app ships it off, because a card moved to Rejected seemed lost ([user walk of 2026-12-26][user-walk], M16). When it is on, a line reads "Rejected, not shown: 2". The switch "Show archived" shows once a card is archived.
 3. **The guesses strip.** A db icon tile, "**3 answers the app guessed** on forms it filled for you." and "Check the answers", which opens Questions to answer.
-4. **Columns,** 168 to 236 px wide with a gap of 14 px, so the 5 columns of today fit a window of 1024 px. "Seeking referral" shows only while it holds a card, until the Referrals screen is built. The header is the name (14 px, 700) and the count. The board draws a "‹ 2 more" pill for the columns scrolled out of view. The app has no pill yet. The columns scroll sideways, and their bar is quiet like every other ([section 3.3][s-motion]).
+4. **Columns,** 168 to 236 px wide with a gap of 14 px, so 5 of the 6 columns fit a window of 1024 px. The header is the name (14 px, 700) and the count. The board draws a "‹ 2 more" pill for the columns scrolled out of view. The app has no pill yet. The columns scroll sideways, and their bar is quiet like every other ([section 3.3][s-motion]).
 
 | Column | Its empty line |
 |---|---|

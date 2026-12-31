@@ -119,10 +119,10 @@ test("SRI-82: a rejected application stays in sight, and Hide rejected says how 
   expect(screen.getByText("Rejected, not shown: 1")).toBeTruthy();
 });
 
-test("a column that only a referral fills stays away while it is empty", async () => {
+test("Seeking referral shows while it is empty, and holds each application that waits for a referral", async () => {
   await launch(three());
   await screen.findByRole("region", { name: "Applied" });
-  expect(screen.queryByRole("region", { name: "Seeking referral" })).toBeNull();
+  expect(column("Seeking referral").getByText("Nothing waiting on a referral.")).toBeTruthy();
   cleanUp();
   await launch(fakeCore({ applications: [application("Staff Engineer", "Lumen Health", "seeking_referral")] }));
   await screen.findByRole("region", { name: "Seeking referral" });
