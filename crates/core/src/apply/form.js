@@ -226,10 +226,12 @@
     return "text";
   };
 
+  const isNoAnswer = (option) => option.value === "" || (option.index === 0 && /^\W*no answer\W*$/i.test(option.label));
+
   const isReactSelect = (input) => input.parentElement?.dataset.value !== undefined;
 
   const holds = (node, control, question) => {
-    if (control === "select") return node.value === "" ? "" : clean(node.selectedOptions[0]?.label);
+    if (control === "select") return [...node.selectedOptions].filter((option) => !isNoAnswer(option)).map((option) => clean(option.label)).join("\n");
     if (control === "file") {
       const names = [...node.files].map((file) => file.name);
       const chips = [...question.querySelectorAll("*")].filter((one) => one.childElementCount === 0 && /\.(pdf|docx?|txt)$/i.test(clean(one.textContent)));
@@ -246,7 +248,7 @@
   };
 
   const optionsOf = (node) =>
-    [...node.options].filter((option) => option.value !== "" && !option.disabled).map((option) => ({ label: clean(option.label), on: option.selected }));
+    [...node.options].filter((option) => !isNoAnswer(option) && !option.disabled).map((option) => ({ label: clean(option.label), on: option.selected }));
 
   const isOn = (node) => node.checked ?? node.getAttribute("aria-checked") === "true";
 

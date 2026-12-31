@@ -1285,6 +1285,8 @@ A card under the tables reads "7 more facts no form has asked for yet. Your citi
 
 **States.** Empty reads "No form has asked you anything yet" with "Open Applications". A failed save (`FactsError`) reads "That answer did not save: Macintosh HD has 0 bytes free" and "What you typed is still in the box below. Free some space and press Save again.", with "Save again", "Reveal the disk in Finder" and the code `disk_full · Macintosh HD · 0 bytes free · 11:18`.
 
+**Built today, what forms asked.** The section "What forms asked you" lists each question in the form's own words, and an application shows those of its own form. A question that takes any text has a text box and "Save". A question that takes 1 option has a list, and a pick saves at once. A question that takes several options has a check box for each, and "Save" keeps every ticked one ([R11.36][R11.36]). It waits for "Save", because 1 tick may be half of the answer.
+
 ### 4.14 The 2 add modals
 
 Both are 620 px dialogs (radius 18) with "Cancel" and a primary button. Boards: `AppAddJob`, `AppAddJobError`, `AppAddApp`, `AppAddAppDark`, `AppAddAppError`.
@@ -1578,6 +1580,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.1]: 11-applier.md#r11-1
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
+[R11.36]: 11-applier.md#r11-36
 [R11.45]: 11-applier.md#r11-45
 [R12.24]: 12-linkedin-plugin.md#r12-24
 [R12.26]: 12-linkedin-plugin.md#r12-26
