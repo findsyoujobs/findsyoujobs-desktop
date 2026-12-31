@@ -57,14 +57,13 @@ impl Part {
         if heading.has_any(&["education", "academic", "school", "degree"]) {
             return Some(Self::Degrees);
         }
-        let is_job = !heading.has_any(&["equal employment", "equal opportunity"])
-            && heading.has_any(&[
-                "work experience",
-                "employment",
-                "work history",
-                "employment history",
-                "professional experience",
-            ]);
+        let is_job = heading.has_any(&[
+            "work experience",
+            "work history",
+            "employment history",
+            "professional experience",
+        ]) || heading.has("employment")
+            && !heading.has_any(&EMPLOYMENT_THAT_IS_NO_PAST_JOB);
         is_job.then_some(Self::Jobs)
     }
 
@@ -73,8 +72,11 @@ impl Part {
         if is_about_high_school(key) {
             return None;
         }
-        let part = Self::named(&Said::new(&format!("{} {}", key.section, key.within)))?;
-        let number = |text: &String| text.split_whitespace().next_back()?.parse::<usize>().ok();
+        let part = match numbers_a_job(&key.section) {
+            true => Self::Jobs,
+            false => Self::named(&Said::new(&format!("{} {}", key.section, key.within)))?,
+        };
+        let number = |text: &String| Said::new(text).each().last()?.parse::<usize>().ok();
         let number = number(&key.within).or_else(|| number(&key.section));
         Some((
             part,
@@ -673,6 +675,18 @@ const REGION: [&str; 8] = [
     "state or province",
     "state province region",
 ];
+const EMPLOYMENT_THAT_IS_NO_PAST_JOB: [&str; 10] = [
+    "equal employment",
+    "employment application",
+    "application for employment",
+    "employment auth",
+    "employment desired",
+    "employment position",
+    "employment questions",
+    "employment sponsorship",
+    "employment status",
+    "us employment",
+];
 /// The app applies on the employer's own site, so that is where the candidate heard of the job.
 pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
 const CAREERS_PAGE: &str = "Company careers page";
@@ -809,6 +823,19 @@ impl Me {
         }
     }
 
+    pub fn own_contacts(&self) -> Vec<String> {
+        let facts = &self.facts;
+        let saved = [
+            &facts.phone,
+            &facts.email,
+            &facts.street,
+            &facts.postal_code,
+        ];
+        let on_resume = [&self.about.phone, &self.about.email];
+        let all = saved.into_iter().chain(on_resume.into_iter().flatten());
+        all.filter(|own| !own.is_empty()).cloned().collect()
+    }
+
     fn full_name(&self) -> Option<String> {
         let name = format!("{} {}", self.facts.first_name, self.facts.last_name);
         Some(name.trim().to_owned()).filter(|name| !name.is_empty())
@@ -833,12 +860,13 @@ impl Me {
     pub fn asked(&self, key: &FieldKey, field: &Field) -> String {
         let group = Said::new(&field.within);
         let is_part = is_part_of_date(field) && group != Said::new(&field.label);
-        let is_span = is_part && group.is_any(&["from", "to"]) && self.head(key).is_none();
+        let is_span = is_part && group.is_any(&["from", "to"]);
+        let is_unknown = self.head(key).is_none() && (is_span || Part::of(key).is_some());
         let under =
             |heading: &str| format!("{}: {}", heading.trim().trim_end_matches(':'), field.label);
-        let label = if is_part && !is_span {
+        let label = if is_part && !is_unknown {
             under(&field.within)
-        } else if is_span
+        } else if is_unknown
             || is_about_another(key)
             || is_about_high_school(key) && !names_high_school(&field.label)
         {
@@ -1388,9 +1416,10 @@ impl Me {
     pub fn asking(&self, key: &FieldKey, field: &Field, options: &[String]) -> Asking {
         let asked = self.asked(key, field);
         let (words, label) = self.question(&asked);
-        let nth = match asked == field.label {
-            true => field.twins,
-            false => 0,
+        let nth = match self.head(key) {
+            Some(_) => 0,
+            None if asked == field.label => field.twins,
+            None => u32::try_from(key.nth).unwrap_or(u32::MAX),
         };
         let options = match field.control {
             Control::Checkbox => YES_NO.map(str::to_owned).to_vec(),
@@ -2016,6 +2045,26 @@ pub(super) fn is_phone_code(field: &Field) -> bool {
     let label = Said::new(&field.label);
     let is_code = label.has("code") && label.has_any(&["country", "phone"]);
     is_code && label.is_only(&["code", "country", "phone", "region", "territory"])
+}
+
+fn numbers_a_job(heading: &str) -> bool {
+    let heading = Said::new(heading);
+    let words: Vec<&str> = heading.each().collect();
+    matches!(words[..], ["experience" | "employer", number] if number.parse::<usize>().is_ok())
+}
+
+pub(super) fn asks_of_another(key: &FieldKey) -> bool {
+    let is_of_job = Part::of(key).is_some_and(|(part, _)| part == Part::Jobs);
+    let label = Said::new(&key.label);
+    is_of_job
+        || is_about_another(key)
+        || label.has_any(&[
+            "employer",
+            "supervisor",
+            "reference",
+            "references",
+            "emergency",
+        ])
 }
 
 /// Whether a field is about someone else than the candidate. A heading such as "Referral" also stands
@@ -3202,6 +3251,7 @@ mod tests {
         for (section, signs) in [
             ("VOLUNTARY SELF-IDENTIFICATION OF DISABILITY", false),
             ("Apply for this position", true),
+            ("Employment Application", true),
         ] {
             for required in [true, false] {
                 let line = under(section, signs, required);
@@ -3355,8 +3405,12 @@ mod tests {
             let page = vec![signature(section, ""), placed(section, "", "Date")];
             assert_eq!(says_to_the_last(page), day, "{section}");
         }
-        let named = placed("CDL Driver Application", "Today's Date", "Date");
-        assert_eq!(says_to_the_last(vec![named]), day);
+        for named in [
+            placed("CDL Driver Application", "Today's Date", "Date"),
+            placed("COOK\u{2019}S EMPLOYMENT APPLICATION", "", "Today's Date"),
+        ] {
+            assert_eq!(says_to_the_last(vec![named]), day);
+        }
     }
 
     #[test]

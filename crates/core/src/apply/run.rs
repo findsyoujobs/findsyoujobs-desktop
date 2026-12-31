@@ -276,6 +276,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
     me.today = sheet.today().await?;
     let material = Material {
         facts: me.sheet(),
+        own_contacts: me.own_contacts(),
         resume: found.own,
         posting: format!(
             "Title: {}\nCompany: {}\nLocation: {}\n\n{}",
