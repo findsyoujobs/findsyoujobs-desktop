@@ -2,7 +2,7 @@ use findsyoujobs_people::{Fault, Found, Line, Meter, Outcome, Person, Why};
 use serde::Deserialize;
 
 use crate::SENT;
-use crate::human::{self, one_line};
+use crate::human::one_line;
 use crate::inbox;
 use crate::link::{Link, changed};
 use crate::router;
@@ -28,12 +28,12 @@ struct Chat {
     text: String,
 }
 
-fn settled(link: &mut Link, outcome: Outcome) -> Found {
-    let rest_ms = human::rest_between_sends(&mut link.rng);
+fn settled(link: &Link, outcome: Outcome) -> Found {
+    let rest_ms = link.rest_ms;
     Found::Settled { outcome, rest_ms }
 }
 
-fn not_sent(link: &mut Link, why: Why) -> Found {
+fn not_sent(link: &Link, why: Why) -> Found {
     settled(link, Outcome::NotSent { why })
 }
 

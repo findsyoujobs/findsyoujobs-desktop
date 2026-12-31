@@ -31,6 +31,7 @@ struct App {
     fails: u32,
     log: Vec<String>,
     acts: Vec<(&'static str, u64)>,
+    rests: Vec<u64>,
 }
 
 fn called(script: &str) -> (&str, &str) {
@@ -98,7 +99,13 @@ impl App {
                 })
             }
             Act::Click { find, path } => self.press("click", &find, path.len()),
-            Act::Send { meters, find, path } => {
+            Act::Send {
+                meters,
+                find,
+                path,
+                rest_ms,
+            } => {
+                self.rests.push(rest_ms);
                 if let Some((_, refusal)) =
                     self.refuses.as_ref().filter(|(of, _)| find.ends_with(of))
                 {
@@ -220,6 +227,10 @@ async fn an_invite_with_a_note_goes_out_by_its_last_click_and_is_settled_on_the_
     app.after
         .insert("Send", vec![("invited", json!(["someone", "Rhea-N"]))]);
     let ended = app.run(invite(Some(NOTE))).await?;
+    let Ok(Found::Settled { rest_ms, .. }) = ended else {
+        return Err(format!("{ended:?}").into());
+    };
+    assert_eq!(app.rests, [rest_ms, rest_ms], "1 run draws 1 rest");
     assert_eq!(outcome(ended)?, Outcome::Sent);
     let typed = format!("type {NOTE}");
     assert_eq!(

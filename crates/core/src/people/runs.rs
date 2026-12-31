@@ -17,7 +17,7 @@ use crate::runner::kinds::OpCtx;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1_000;
 const AFTER_SIGN_IN_MS: i64 = 20 * 60 * 1_000;
-const LONGEST_REST_MS: i64 = 15 * 60 * 1_000;
+const LONGEST_REST_MS: u64 = 15 * 60 * 1_000;
 const MOST_LOOKS: u32 = 3;
 const MOST_QUOTE: usize = 200;
 
@@ -199,9 +199,7 @@ fn settle(
         Outcome::NotSent { why } => store::not_sent(db, &ask.id, word(*why), now)?,
     }
     if fresh.state == AskState::Sending && ask.state == AskState::Queued {
-        let mut account = store::account(db)?;
-        account.next_send_at = now.saturating_add(i64::try_from(rest_ms).unwrap_or(i64::MAX));
-        store::set_account(db, &account)?;
+        site::rest(db, rest_ms, now)?;
     }
     Ok(())
 }
@@ -423,9 +421,7 @@ fn keep_fault(
         && ask.state == AskState::Queued
         && is_out(ask)?
     {
-        let mut account = store::account(db)?;
-        account.next_send_at = account.next_send_at.max(now + LONGEST_REST_MS);
-        store::set_account(db, &account)?;
+        site::rest(db, LONGEST_REST_MS, now)?;
     }
     Ok(())
 }
