@@ -959,7 +959,7 @@ test("the count of the sources not read opens the list of them, each with its re
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("after a scan Discover names the job boards that the app can't read yet, by country", async () => {
+test("R5.39: after a scan Discover names the job boards that the app can't read yet, by country", async () => {
   const core = full();
   const missing = [
     { country: "IN", boards: ["linkedin"] },

@@ -525,7 +525,8 @@ async fn the_wanted_places_decide_which_job_boards_a_scan_reads() -> Outcome {
 }
 
 #[tokio::test]
-async fn the_app_names_the_job_boards_of_each_wanted_country_that_it_cant_read_yet() -> Outcome {
+async fn r5_39_the_app_names_the_job_boards_of_each_wanted_country_that_it_cant_read_yet() -> Outcome
+{
     let ships = |_| Ok(&*shipped()?.rows.leak());
     let app = App::on_boards(ships, |_| reply(404, &[], b"no")).await?;
     let missing = async || -> Result<Value, CoreError> {
