@@ -179,11 +179,12 @@ const ADDS: [&str; 5] = [
     "add education",
 ];
 /// The buttons of a cookie banner, the ones that give away least first.
-const NO_COOKIES: [&str; 16] = [
+const NO_COOKIES: [&str; 17] = [
     "reject all",
     "reject",
     "decline all",
     "decline",
+    "decline all non necessary cookies",
     "deny",
     "only necessary",
     "necessary only",
@@ -668,5 +669,29 @@ mod tests {
         assert_eq!(shown().await?, [""; 0]);
         ctx.browser.close().await;
         Ok(())
+    }
+
+    #[test]
+    fn the_button_that_declines_ends_teamtailors_cookie_banner() {
+        let ends = |text: &&str| {
+            let button = Button {
+                text: (*text).to_owned(),
+                submits: false,
+                link: false,
+                outside: false,
+                off: false,
+                section: String::new(),
+                over: "This website uses cookies to ensure you get the best experience.".to_owned(),
+            };
+            button.ends_banner().is_some()
+        };
+        let buttons = [
+            "Cookie Policy",
+            "Accept all cookies",
+            "Decline all non-necessary cookies",
+            "Cookie preferences",
+        ];
+        let ended: Vec<&str> = buttons.into_iter().filter(ends).collect();
+        assert_eq!(ended, ["Decline all non-necessary cookies"]);
     }
 }
