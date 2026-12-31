@@ -1435,6 +1435,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "findsyoujobs-linkedin"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "findsyoujobs-mail"
 version = "0.1.0"
 dependencies = [
