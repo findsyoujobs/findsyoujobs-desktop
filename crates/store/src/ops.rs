@@ -26,6 +26,13 @@ macro_rules! filtered {
     };
 }
 
+macro_rules! unfinished_parent {
+    () => {
+        "(SELECT id FROM operations AS parent
+            WHERE parent.id = operations.parent_id AND parent.finished_at IS NULL)"
+    };
+}
+
 const ENQUEUE: &str = "INSERT INTO operations
     (id, kind, state, requested_by, job_id, application_id, contact_id, input, retry_of, created_at,
         batch_id, parent_id)
@@ -40,8 +47,11 @@ const NEXT: &str =
                 JOIN llm_calls AS c ON c.operation_id = b.id
                 WHERE b.batch_id = first.batch_id AND c.state = 'ok')), 1)
     ORDER BY o.requested_by IN ('user', 'agent') DESC, p.value, o.rowid LIMIT 1";
-const CLAIM: &str = "UPDATE operations SET state = 'running', started_at = ?2
-    WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input";
+const CLAIM: &str = concat!(
+    "UPDATE operations SET state = 'running', started_at = ?2
+    WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input, ",
+    unfinished_parent!()
+);
 const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?5,
     error_detail = ?6, finished_at = ?7, finished_running_ms = ?8, hold_id = NULL
     WHERE id = ?1 AND state = ?2 RETURNING id, kind, state";
@@ -50,6 +60,12 @@ const RECOVER: &str = "UPDATE operations SET state = 'interrupted', finished_at 
 const INPUT: &str = "SELECT input FROM operations WHERE id = ?1";
 const NOT_STARTED: &str = "SELECT id, state FROM operations
     WHERE kind = ?1 AND state IN ('queued', 'waiting') ORDER BY rowid";
+const NOT_STARTED_OF: &str = concat!(
+    "SELECT id, state FROM operations WHERE state IN ('queued', 'waiting')
+        AND (id = ?1 OR parent_id = ?1 AND ?1 = ",
+    unfinished_parent!(),
+    ") ORDER BY rowid"
+);
 const REQUESTED_BY: &str = "SELECT requested_by FROM operations WHERE id = ?1";
 const HURRY: &str = "UPDATE operations SET requested_by = ?2 WHERE id = ?1 AND finished_at IS NULL";
 const PASS_A_LIMIT: &str = "UPDATE operations SET state = 'queued', hold_id = NULL
@@ -78,8 +94,6 @@ const NEWEST: &str = "SELECT ifnull(max(rowid), 0) FROM operations";
 const WORK_OF: &str = "SELECT kind, state, count(*), error_code, max(error_detail),
         sum((SELECT sum(cost_usd) FROM llm_calls WHERE operation_id = operations.id))
     FROM operations WHERE parent_id = ?1 AND rowid > ?2 GROUP BY kind, state, error_code ORDER BY min(rowid)";
-const UNFINISHED_OF: &str =
-    "SELECT id FROM operations WHERE parent_id = ?1 AND finished_at IS NULL";
 const SET_RUNNING_MS: &str = "UPDATE app_clock SET running_ms = ?1";
 const RUNNING_MS: &str = "SELECT running_ms FROM app_clock";
 const GET: &str = concat!("SELECT ", columns!(), " FROM operations WHERE id = ?1");
@@ -101,6 +115,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     RECOVER,
     INPUT,
     NOT_STARTED,
+    NOT_STARTED_OF,
     REQUESTED_BY,
     HURRY,
     PASS_A_LIMIT,
@@ -113,7 +128,6 @@ pub(crate) const STATEMENTS: &[&str] = &[
     RESULT,
     NEWEST,
     WORK_OF,
-    UNFINISHED_OF,
     SET_RUNNING_MS,
     RUNNING_MS,
     GET,
@@ -240,6 +254,7 @@ pub struct Claimed {
     pub id: String,
     pub kind: String,
     pub input: Value,
+    pub turn: Option<String>,
 }
 
 /// The operations of 1 kind that a turn queued and that stand alike.
@@ -321,6 +336,7 @@ pub fn claim(db: &Connection, id: &str, now_ms: i64) -> Result<Claimed, StoreErr
             id: row.get(0)?,
             kind: row.get(1)?,
             input: row.get(2)?,
+            turn: row.get(3)?,
         })
     })?)
 }
@@ -382,13 +398,6 @@ pub fn work_of(db: &Connection, turn: &str, after: i64) -> Result<Vec<Work>, Sto
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// The ids of the operations that a turn queued and that have not ended.
-pub fn unfinished_of(db: &Connection, turn: &str) -> Result<Vec<String>, StoreError> {
-    let mut unfinished = db.prepare_cached(UNFINISHED_OF)?;
-    let ids = unfinished.query_map([turn], |row| row.get(0))?;
-    Ok(ids.collect::<Result<_, _>>()?)
-}
-
 /// Marks every `running` row `interrupted`. It runs before the app starts any operation, so each such
 /// row is of a run that ended with an app before this one.
 pub fn recover(db: &Connection, now_ms: i64, running_ms: i64) -> Result<(), StoreError> {
@@ -403,8 +412,20 @@ pub fn input(db: &Connection, id: &str) -> Result<Value, StoreError> {
 
 /// The operations of `kind` that are queued or wait on a hold, with which of both, the oldest first.
 pub fn not_started(db: &Connection, kind: &str) -> Result<Vec<(String, State)>, StoreError> {
-    let mut not_started = db.prepare(NOT_STARTED)?;
-    let rows = not_started.query_map([kind], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    ids_and_states(db, NOT_STARTED, kind)
+}
+
+pub fn not_started_of(db: &Connection, id: &str) -> Result<Vec<(String, State)>, StoreError> {
+    ids_and_states(db, NOT_STARTED_OF, id)
+}
+
+fn ids_and_states(
+    db: &Connection,
+    sql: &str,
+    of: &str,
+) -> Result<Vec<(String, State)>, StoreError> {
+    let mut found = db.prepare(sql)?;
+    let rows = found.query_map([of], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 

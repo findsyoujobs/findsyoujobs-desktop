@@ -163,6 +163,19 @@ pub struct SearchedBoard {
     pub last_read: Option<LastRead>,
 }
 
+impl SearchedBoard {
+    fn add_site(&mut self, other: Self) {
+        self.countries.extend(other.countries);
+        let read = self.last_read.take().into_iter().chain(other.last_read);
+        self.last_read = read.reduce(|one, other| LastRead {
+            at: one.at,
+            jobs: one.jobs + other.jobs,
+            not_wanted: one.not_wanted + other.not_wanted,
+            failure: one.failure.or(other.failure),
+        });
+    }
+}
+
 /// What the last finished scan got from 1 job board.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -355,11 +368,19 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
         in_list: in_list.get(source).copied().unwrap_or_default(),
         last_read: last_read(url),
     };
-    let in_chrome = boards::serving(&ctx, &search)
-        .map(|board| job_board(&board.name, &board.url, &board.countries));
+    let mut job_boards: Vec<SearchedBoard> = Vec::new();
+    for board in boards::serving(&ctx, &search) {
+        let on_site = job_board(&board.name, &board.url, &board.countries);
+        match job_boards
+            .last_mut()
+            .filter(|last| last.source == on_site.source)
+        {
+            Some(board) => board.add_site(on_site),
+            None => job_boards.push(on_site),
+        }
+    }
     let open = boards.iter().filter(|board| is_open_board(&board.source));
-    let open = open.map(|board| job_board(&board.source, &board.url, &[]));
-    let job_boards = in_chrome.chain(open).collect();
+    job_boards.extend(open.map(|board| job_board(&board.source, &board.url, &[])));
     let of_companies = boards.iter().map(|board| &board.source);
     let of_companies: HashSet<_> = of_companies.filter(|kind| !lists_newest(kind)).collect();
     let missing = search.countries().into_iter().map(|country| MissingBoards {
