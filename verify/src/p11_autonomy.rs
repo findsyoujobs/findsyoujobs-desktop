@@ -24,6 +24,7 @@ use std::mem::ManuallyDrop;
 use findsyoujobs_core::dispatch::{
     ActionSpec, Agent, AutonomyRule, Cost, Dispatcher, NoAutonomyRule, Reversibility, refusal,
 };
+use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_store::chats::Level;
 
 const MAX_ACTIONS: usize = 4;
@@ -87,12 +88,13 @@ fn p11_the_start_refuses_exactly_the_tables_with_an_unguarded_irreversible_actio
 
 fn any_agent() -> Agent {
     let pick: u8 = kani::any();
-    kani::assume(pick < 4);
+    kani::assume(pick < 5);
     match pick {
         0 => Agent::AtEveryLevel,
         1 => Agent::UnlessReadOnly,
         2 => Agent::StopsBeforeSending,
-        _ => Agent::Excluded("a reason"),
+        3 => Agent::Excluded("a reason"),
+        _ => Agent::Withheld(ErrorCode::NoClick, "a reason"),
     }
 }
 
@@ -126,8 +128,8 @@ fn p11_casey_sends_nothing_that_a_switch_or_a_level_stops() {
         "P11: a chat below Autopilot sends nothing"
     );
     assert!(
-        !(runs && matches!(called.agent, Agent::Excluded(_))),
-        "P11: an excluded action is refused"
+        !(runs && matches!(called.agent, Agent::Excluded(_) | Agent::Withheld(..))),
+        "P11: an excluded or a withheld action is refused"
     );
     assert!(
         !runs || refusal(&called, Level::Autopilot, |_| is_on).is_none(),
