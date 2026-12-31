@@ -32,6 +32,7 @@ The director's words from 2026-12-31: "One feature branch: go and build everythi
 The manager adopted the numbered items of [a study of 7 agent-team methods][adopt] on 2026-12-31.
 
 - **1 branch.** Verified work lives on the branch `build`. A builder owns a whole feature, and no other builder edits its files. Its worktree holds its unverified commits.
+- **3 builders at once.** At most 3 builders compile on the maintainer's Mac at the same time, beside the CI owner, who measures on GitHub. On 2026-12-31, 7 builders held 131 GB of build output and left 30 GB free, and tests missed their time limits at a load of 26 to 30. The maintainer: "clearing and having clean habit of clearing / uploading to github after work is done locally is good practice."
 - **Small issues.** The builder cuts its feature into Linear issues that each fit 1 fresh context and name what blocks them, and takes them in order ([item 1][adopt]).
 - **Grok checks twice, both times before the change enters `build`.** It first reads the builder's edge cases and failing tests against the spec rows, before the code is written. Its second check covers the finished change, its proof, and each changed screen's screenshot against its canvas board ([item 6][adopt]).
 - **1 commit per verdict.** A verdict names the commit it judged, and a later round checks only what changed since ([item 2][adopt]).
@@ -39,7 +40,7 @@ The manager adopted the numbered items of [a study of 7 agent-team methods][adop
 - **What blocks.** Only a High finding that names its spec row or canvas board blocks the entry to `build`, and a Medium or Low finding becomes a Linear issue. After 2 fix rounds on 1 change, the manager reads the case itself and decides ([item 4][adopt]).
 - **Proof for every change.** Each change that enters `build` has a video, and a screenshot of each changed screen, in the lab repo's evidence folder.
 - **`build` lands on `main`** in 1 pull request for each verified chunk, after CI passes on it and the manager made a real run in the installed app ([CI and merges](ci-and-merge.md#pull-requests)).
-- **The installed app.** The app in `~/Applications` is always the current `build`, on the real data. The manager drives it by real clicks, and does the real sends and signed-in runs. A QA copy of the app starts from a copy of the real data.
+- **The installed app.** The app in `~/Applications` is always the current `build`, on the real data. GitHub builds it, and [these commands install it](ci-and-merge.md#the-installed-app). The manager drives it by real clicks, and does the real sends and signed-in runs. A QA copy of the app starts from a copy of the real data.
 - **2 levels.** The team is the manager and its delegates, with no layer between ([item 6][adopt]). Merges, CI and long output go to a delegate, which reports back in a few lines.
 - **The real thing, in place.** No stand-in ships. A feature that needs the mailbox, LinkedIn or Casey uses it in the app, and the manager's own typing never replaces a step the app must do.
 - **A test that fails or hangs by chance is a defect.** Nobody reruns it for a pass. The same day, loop it until the cause shows, analyse it as [`problem-analysis.md`](problem-analysis.md) says, and fix the cause ([item 7][adopt]).

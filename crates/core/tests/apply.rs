@@ -57,6 +57,9 @@ const TO_SIGN: &str = "(enter your full name and today's date to confirm this)";
 const LIST_OPENS: Duration = Duration::from_secs(5);
 /// The app does nothing for this long before a test takes it to wait for what the page never does.
 const IDLE: Duration = Duration::from_secs(2);
+/// How long the app gives 1 act on the page, such as the typing of an answer. A slow computer needs a
+/// while for one, and the app is not idle meanwhile.
+const ACT: Duration = Duration::from_secs(12);
 const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
@@ -240,16 +243,18 @@ impl App {
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
     /// while, that clock passes `pause`, so that the app gives up what the page never does. With no
-    /// `pause` the test fails then.
+    /// `pause`, or in the middle of an act on the page, the test fails after a minute.
     async fn soon<T>(
         &self,
         pause: Option<Duration>,
         wait: impl Future<Output = Outcome<T>>,
     ) -> Outcome<T> {
-        let limit = pause.map_or(Duration::from_mins(1), |_| IDLE);
-        let (clock, limit) = (Clock::start(0), Deadline::lasting(limit));
+        let clock = Clock::start(0);
         let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
         loop {
+            let is_acting = waits.borrow().iter().min() == Some(&ACT);
+            let pause = pause.filter(|_| !is_acting);
+            let limit = Deadline::lasting(pause.map_or(Duration::from_mins(1), |_| IDLE));
             let step = async {
                 select! {
                     biased;
@@ -844,6 +849,19 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     assert!(sent.is_none(), "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
     assert_eq!(ended, ["failed", "field_not_filled", "Date"]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// Lever's question about pronouns has 10 boxes with 1 name, and "Custom" with none. The app fills a form
+/// only once it has read the page.
+#[tokio::test]
+async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_page() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/lever-pronouns.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    assert_eq!(form["runs"][0]["status"], "filling");
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }

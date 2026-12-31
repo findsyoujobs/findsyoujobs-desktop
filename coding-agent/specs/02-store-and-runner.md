@@ -118,7 +118,7 @@ The app keeps its data in 1 SQLite file that migrates itself, keeps secrets in t
 - A write transaction holds the writer thread for its whole length, so each transaction stays short: no network call and no LLM call inside 1. A step that writes many rows writes them in transactions of at most 10,000 rows, since each commit costs about 4 ms, and 10,000 rows took 36.3 ms with reads beside them ([reader run][ev-reader]). An import is the 1 exception: it runs alone on a clean install, in 1 transaction ([R2.25][R2.25]).
 - Each thread runs each job inside `catch_unwind`. After a panic it drops its connection, which rolls the open transaction back, opens it again with the same pragmas, and answers the caller `store_panicked` ([R2.40][R2.40]).
 - `Store::close` sends the reader thread its close and waits for the thread to end, then does the same for the writer. The writer's connection is then the last one, so SQLite checkpoints the `-wal` into the main file and deletes the `-wal` and the `-shm` ([R2.42][R2.42]). [Section 5.12][s5.12] lists the quit paths that call it.
-- Migrations: `crates/store/migrations/NNNN_name.sql`, embedded with `include_str!`, applied in order inside 1 transaction each, `PRAGMA user_version = NNNN` last.
+- Migrations: `crates/store/migrations/NNNN_name.sql`, embedded with `include_str!`, applied in order inside 1 transaction each, `PRAGMA user_version = NNNN` last. Only the last pending migration commits with `synchronous=FULL`, which writes the whole log to the disk. The ones before it commit with `synchronous=NORMAL` and don't wait. A power cut before the last commit leaves the store at the version of an earlier commit, and the next start migrates from there.
 - The UI never reads a table. It reads action outputs, whose Rust types generate `ui/src/api/types.ts` through step 1's codegen, and CI fails when the generated file differs ([spec 01 section 5.3][s01-types]).
 
 ### 5.2 Step 2's migrations
@@ -274,7 +274,7 @@ Later steps add columns to `settings` in their own migrations, 1 real column per
 
 The words the candidate sees in each state are in [section 5.9][s5.9].
 
-**What survives a kill.** Every commit runs with `fullfsync`, so a committed row survives a crash and a power cut. [P7][verify-p7]'s model kills the app after each moment below, and the SIGKILL test of [section 6][s6] kills a real process.
+**What survives a kill.** Every commit but those of the migrations ([section 5.1][s5.1]) runs with `fullfsync`, so a committed row survives a crash and a power cut. [P7][verify-p7]'s model kills the app after each moment below, and the SIGKILL test of [section 6][s6] kills a real process.
 
 | Moment | What commits, in 1 transaction | A kill right after it |
 |---|---|---|
@@ -623,6 +623,7 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 [s5.5]: #55-the-degraded-boot
 [s5.7]: #57-the-flight-recorder
 [s5.9]: #59-the-ui
+[s5.1]: #51-the-store
 [s5.10]: #510-caseys-questions-built-with-step-3
 [s5.12]: #512-sleep-and-the-apps-life
 [s6]: #6-tests
