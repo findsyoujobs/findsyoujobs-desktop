@@ -1383,6 +1383,7 @@
     "hands": "Vos touches et vos clics vont à cette page",
     "asked": "Casey vous le demande",
     "captcha_strip": "L'app n'a pas pu passer ce test.\nRésolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
+    "test_strip": "C'est un essai.\nVous ne pouvez pas prendre la main, car un clic de votre part pourrait envoyer la candidature.",
     "title": "Candidature en direct",
     "idle": "Rien n'est en cours de saisie.",
     "none": "Aucun formulaire n'est ouvert.",

@@ -1377,6 +1377,7 @@
     "hands": "Deine Tasten und Klicks gehen an diese Seite",
     "asked": "Casey fragt dich",
     "captcha_strip": "Die App kam hier nicht weiter.\nLöse es hier und gib die Seite zurück. Es wurde nichts gesendet.",
+    "test_strip": "Das ist ein Testlauf.\nDu kannst nicht übernehmen, weil ein Klick von dir die Bewerbung senden könnte.",
     "title": "Live-Bewerbung",
     "idle": "Gerade wird nichts ausgefüllt.",
     "none": "Kein Formular ist offen.",

@@ -1383,6 +1383,7 @@
     "hands": "Suas teclas e seus cliques vão para esta página",
     "asked": "Casey pediu",
     "captcha_strip": "O app não passou neste teste.\nResolva aqui e devolva o controle. Nada foi enviado.",
+    "test_strip": "Este é um teste.\nVocê não pode assumir o controle, porque um clique seu poderia enviar a candidatura.",
     "title": "Candidatura ao vivo",
     "idle": "Nada está sendo preenchido agora.",
     "none": "Nenhum formulário está aberto.",
