@@ -23,7 +23,7 @@ pstack's `poteto-mode` skill routes each task to a playbook. In Claude Code, rea
 |---|---|
 | The last merge of each build step | `maintain-verification-skill`, then `correct` with no argument |
 | A step whose code a P property covers ([`verify.md`](../docs/verify.md)) | `create-formal-verification-skill` for that property, and `maintain-formal-verification-skill` after a later change to its files |
-| The maintainer corrects an agent | `correct` on that mistake, in the same session. It adds or tightens a row of [the rules table](../AGENTS.md#rules-and-what-enforces-them) at the highest level that works, and proves the check fails on the real mistake. A ban needs the same mistake seen twice. An exception goes on its line with a reason |
+| The maintainer corrects an agent | `correct` on that mistake, in the same session. It adds or tightens a row of [the rules table](ci-and-merge.md#rules-and-what-enforces-them) at the highest level that works, and proves the check fails on the real mistake. A ban needs the same mistake seen twice. An exception goes on its line with a reason |
 | A measured number goes in a pull request | `benchmark-checklist` |
 
 pstack names 2 skills from `cursor-team-kit`, `deslop` and `control-ui`. That plugin has no Claude Code build, so these steps run without it.

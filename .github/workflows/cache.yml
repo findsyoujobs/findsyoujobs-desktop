@@ -39,7 +39,7 @@ jobs:
         id: rust
         with:
           cache-bin: false
-          shared-key: rust
+          shared-key: rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}
       - uses: ./.github/actions/debian-packages
         if: runner.os == 'Linux'
       - name: The Rust dependencies, as Clippy and the tests need them
