@@ -812,6 +812,7 @@
     "unknown_question": "O app não tem mais esta pergunta.",
     "needs_answer": "O formulário pergunta algo que só você pode responder.",
     "file_needed": "O formulário pede um arquivo que o app não tem.",
+    "name_needed": "O formulário pede que você assine, e o app não sabe o seu nome. Acrescente seu nome legal completo em Dados do candidato e envie de novo.",
     "account_needed": "O formulário exige uma conta, e o app ainda não entra nela.",
     "captcha_shown": "A página mostra um teste para pessoas. O app ainda não o resolve.",
     "email_code_needed": "A página pede um código do seu e-mail. O app ainda não o lê.",

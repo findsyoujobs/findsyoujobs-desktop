@@ -812,6 +812,7 @@
     "unknown_question": "L'app non ha più questa domanda.",
     "needs_answer": "Il modulo chiede una cosa a cui puoi rispondere solo tu.",
     "file_needed": "Il modulo chiede un file che l'app non ha.",
+    "name_needed": "Il modulo ti chiede di firmare e l'app non conosce il tuo nome. Aggiungi il tuo nome legale completo in Dati del candidato, poi invialo di nuovo.",
     "account_needed": "Il modulo richiede un account, e l'app non vi accede ancora.",
     "captcha_shown": "La pagina mostra una prova per persone. L'app non la risolve ancora.",
     "email_code_needed": "La pagina chiede un codice dalla tua email. L'app non lo legge ancora.",

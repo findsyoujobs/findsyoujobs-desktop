@@ -393,8 +393,7 @@ enum ToSign {
 impl ToSign {
     /// The words of the label ask for it, or the help text under a label that states something does.
     fn of(field: &Field, label: &Said) -> Option<Self> {
-        use Control::{LongText, Text, Typeahead};
-        if !matches!(field.control, Text | LongText | Typeahead) || is_private(label) {
+        if is_private(label) {
             return None;
         }
         if label.is_any(&DATE_SIGNED) {
@@ -430,7 +429,7 @@ impl Me {
         };
         let head = self.head(key);
         let line = head.is_none().then(|| ToSign::of(field, &asked)).flatten();
-        if let Some(signed) = line.and_then(|line| self.signed(field, options, line)) {
+        if let Some(signed) = line.and_then(|line| self.signed(field, line)) {
             return signed;
         }
         if let Some(answer) = self.learned.get(&self.question(&field.label).0) {
@@ -443,9 +442,6 @@ impl Me {
             if let Some(fill) = fitted(field, options, say) {
                 return Decision::Fill(fill, Source::Candidate);
             }
-            return missing(field);
-        }
-        if line.is_some() {
             return missing(field);
         }
         if let Some(permit) = self.permit(field, &label, options) {
@@ -478,23 +474,19 @@ impl Me {
         Some(name.trim().to_owned()).filter(|name| !name.is_empty())
     }
 
-    /// What goes on a line to sign, or `None` when the app does not know the name or the line is too
-    /// short for it.
-    fn signed(&self, field: &Field, options: &[String], line: ToSign) -> Option<Decision> {
-        let (answer, source) = match line {
-            ToSign::Date => (Answer::Day(self.today), Source::Rule),
-            ToSign::Name { is_dated } => {
-                let mut name = self.full_name()?;
-                if is_dated {
-                    name = format!("{name}, {}", dated_text(field, self.today)?);
-                }
-                (
-                    Answer::Say(name.clone(), Want::Named(name)),
-                    Source::Applicant,
-                )
-            }
+    /// What goes on a line to sign or in the date beside one, or `None` when the field takes no text.
+    fn signed(&self, field: &Field, line: ToSign) -> Option<Decision> {
+        let day = dated_text(field, self.today)?;
+        let ToSign::Name { is_dated } = line else {
+            return Some(Decision::Fill(Fill::Text(day), Source::Rule));
         };
-        fitted(field, options, answer).map(|fill| Decision::Fill(fill, source))
+        let text = match (self.full_name(), is_dated) {
+            (Some(name), true) => format!("{name}, {day}"),
+            (Some(name), false) => name,
+            (None, _) if field.required => return Some(Decision::NeedsName),
+            (None, _) => return Some(Decision::Leave),
+        };
+        Some(Decision::Fill(Fill::Text(text), Source::Applicant))
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -1951,6 +1943,23 @@ mod tests {
         ] {
             let told = told(ada(), label, old);
             assert_eq!(says(&told, &to_sign(label, true), &[]), signed, "{label}");
+        }
+    }
+
+    /// The app then stops when the page cuts the text, and no older answer goes in for it.
+    #[test]
+    fn a_line_to_sign_with_too_little_room_gets_no_other_answer() {
+        for (label, signed) in [
+            (CASSIA, "writes Ada Lovelace, 25 December 2026"),
+            (RUBRIK, "writes Ada Lovelace"),
+            ("Date", "writes 25 December 2026"),
+        ] {
+            let line = Field {
+                limit: Some(5),
+                ..to_sign(label, true)
+            };
+            let told = told(ada(), label, "24/12");
+            assert_eq!(says(&told, &line, &[]), signed, "{label}");
         }
     }
 
