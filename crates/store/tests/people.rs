@@ -175,6 +175,25 @@ fn a_sent_invite_has_no_words_when_no_note_was_counted_for_it() -> Outcome {
 }
 
 #[test]
+fn an_invite_that_settles_after_40_days_still_knows_that_its_note_went_out() -> Outcome {
+    let rig = Rig::new()?;
+    let contact = rig.find("rhea", 2)?;
+    rig.queue(&contact, AskKind::Invite, NOTE)?;
+    let ask = rig.only_ask()?;
+    people::sending(&rig.db, &ask.id, &["invites", "notes"], NOW)?;
+    let later = NOW + 40 * DAY;
+    people::spend(&rig.db, "profiles", None, later)?;
+    people::sent(&rig.db, &ask.id, later)?;
+    assert_eq!(rig.only_ask()?.text, NOTE);
+    people::spend(&rig.db, "profiles", None, later)?;
+    let kept: i64 = rig
+        .db
+        .query_row("SELECT count(*) FROM people_spends", [], |row| row.get(0))?;
+    assert_eq!(kept, 2, "a settled ask keeps its old counts");
+    Ok(())
+}
+
+#[test]
 fn a_person_the_candidate_never_wants_asked_gets_nothing_more() -> Outcome {
     let rig = Rig::new()?;
     let contact = rig.find("rhea", 2)?;
