@@ -11,6 +11,7 @@ use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status, StepKind};
 use tokio::select;
 use tokio::sync::oneshot;
 
+use super::captcha::{self, at_captcha};
 use super::code;
 use super::fill::{did, keep_picture};
 use super::form::{FieldKey, Sheet, Sight, Spot, parted};
@@ -722,8 +723,8 @@ async fn handed_back(form: &Submit, own: &Shown) -> Result<Back, CoreError> {
 }
 
 /// Reads what became of the form, after a click of the app or else once there is a `sign` of another press. It
-/// gives the last such sign too. A CAPTCHA is the candidate's to solve, and while they have the page only its own
-/// word ends the wait. What the page sends after a click of the app is the answer to that click.
+/// gives the last such sign too. [`at_captcha`] says whether the candidate solves a CAPTCHA, and while they have the
+/// page only its own word ends the wait. What the page sends after a click of the app is the answer to that click.
 async fn settled(
     form: &Submit,
     is_clicked: bool,
@@ -734,10 +735,11 @@ async fn settled(
         let read = read(form, is_clicked, sign, &mut own).await;
         let is_puzzle = matches!(read.verdict, Verdict::Wants(ErrorCode::CaptchaShown, _));
         let is_taken = form.sheet.tab.page().driver() != Driver::App;
-        if is_last || read.verdict.is_told() || !is_puzzle && !is_taken {
+        let is_left = is_puzzle && at_captcha(&form.run.core).await? == captcha::Next::Candidate;
+        if is_last || read.verdict.is_told() || !is_left && !is_taken {
             return Ok((read, sign));
         }
-        if is_puzzle {
+        if is_left {
             form.run.progress(0.9, "captcha");
             keep(form, StepKind::Puzzle).await;
         }

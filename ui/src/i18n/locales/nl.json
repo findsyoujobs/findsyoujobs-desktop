@@ -653,6 +653,8 @@
     "dark": "Donker",
     "submits": "Versturen op de automatische piloot",
     "submits_line": "Sollicitaties gaan zonder klik op jouw naam de deur uit.",
+    "waits": "Op mij wachten bij een CAPTCHA",
+    "waits_line": "Staat dit uit, dan stopt het formulier daar.",
     "country": "Je land",
     "pick_country": "Kies een land"
   },

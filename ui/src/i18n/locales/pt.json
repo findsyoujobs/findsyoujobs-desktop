@@ -659,6 +659,8 @@
     "dark": "Escuro",
     "submits": "Envio no piloto automático",
     "submits_line": "As candidaturas saem em seu nome, sem nenhum clique.",
+    "waits": "Esperar por mim em um CAPTCHA",
+    "waits_line": "Se estiver desativado, o formulário para aí.",
     "country": "Seu país",
     "pick_country": "Escolha um país"
   },

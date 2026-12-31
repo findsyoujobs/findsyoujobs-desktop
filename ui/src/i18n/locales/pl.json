@@ -665,6 +665,8 @@
     "dark": "Ciemny",
     "submits": "Wysyłanie na autopilocie",
     "submits_line": "Aplikacje wychodzą w twoim imieniu bez kliknięcia.",
+    "waits": "Czekanie na mnie przy CAPTCHA",
+    "waits_line": "Jeśli to wyłączysz, formularz się na tym zatrzyma.",
     "country": "Twój kraj",
     "pick_country": "Wybierz kraj"
   },

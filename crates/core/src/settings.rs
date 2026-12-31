@@ -102,6 +102,9 @@ pub struct Settings {
     pub autopilot_apply: bool,
     /// Whether the app fills each form and sends none, for a test run on an employer's live form.
     pub stops_before_submit: bool,
+    /// Whether a run waits for the user at a CAPTCHA. While it is false, the run ends there and the next
+    /// one goes on.
+    pub human_in_the_loop: bool,
 }
 
 /// The input of `settings.update`. A field it leaves out stays as it is.
@@ -186,6 +189,13 @@ pub struct SettingsPatch {
     )]
     #[cfg_attr(feature = "schema", schemars(with = "bool"))]
     pub stops_before_submit: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub human_in_the_loop: Option<bool>,
 }
 
 impl TryFrom<Row> for Settings {
@@ -204,6 +214,7 @@ impl TryFrom<Row> for Settings {
             extra_usage_allowed: row.extra_usage_allowed,
             autopilot_apply: row.autopilot_apply,
             stops_before_submit: row.stops_before_submit,
+            human_in_the_loop: row.human_in_the_loop,
         })
     }
 }
@@ -292,6 +303,7 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             extra_usage_allowed: patch.extra_usage_allowed.unwrap_or(old.extra_usage_allowed),
             autopilot_apply: patch.autopilot_apply.unwrap_or(old.autopilot_apply),
             stops_before_submit: patch.stops_before_submit.unwrap_or(old.stops_before_submit),
+            human_in_the_loop: patch.human_in_the_loop.unwrap_or(old.human_in_the_loop),
         };
         settings::set(db, &new)?;
         let checked = index.map_or(Ok(()), |index| search::check(db, index));

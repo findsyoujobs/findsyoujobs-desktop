@@ -653,6 +653,8 @@
     "dark": "Dunkel",
     "submits": "Absenden per Autopilot",
     "submits_line": "Bewerbungen gehen ohne Klick in deinem Namen raus.",
+    "waits": "Bei einem CAPTCHA auf mich warten",
+    "waits_line": "Ist das aus, bleibt das Formular dort stehen.",
     "country": "Dein Land",
     "pick_country": "Land wählen"
   },

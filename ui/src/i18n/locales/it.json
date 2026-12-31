@@ -659,6 +659,8 @@
     "dark": "Scuro",
     "submits": "Invio con pilota automatico",
     "submits_line": "Le candidature partono a tuo nome senza un clic.",
+    "waits": "Aspettarmi a un CAPTCHA",
+    "waits_line": "Se è disattivato, il modulo si ferma lì.",
     "country": "Il tuo paese",
     "pick_country": "Scegli un paese"
   },

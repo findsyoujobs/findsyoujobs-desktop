@@ -59,6 +59,7 @@ const labels = {
   language: "general.language",
   theme: "general.theme",
   extra_usage_allowed: "models.extra",
+  human_in_the_loop: "general.waits",
   scoring_cap: "models.at_once",
   spend_limit_day_usd: "usage.limit.day",
   spend_limit_month_usd: "usage.limit.month",
@@ -117,6 +118,7 @@ function valueOf({ t, settings: { language } }: Ready, name: Field | OwnLimit, w
     case "theme":
       return t(`general.${word as Theme}`);
     case "extra_usage_allowed":
+    case "human_in_the_loop":
     case "may_name_referrer":
     case "is_settled":
     case "is_enabled":

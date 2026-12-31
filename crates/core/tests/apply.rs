@@ -3158,6 +3158,34 @@ async fn r11_16_a_form_that_shows_a_captcha_after_the_press_never_goes_out_again
     app.closed().await
 }
 
+/// The page shows a CAPTCHA as it loads, and in a second run after the app's press. Nobody solves it.
+#[tokio::test]
+async fn r11_20_with_no_human_in_the_loop_a_captcha_ends_its_run_and_the_next_one_goes_on()
+-> Outcome {
+    let app = App::ready().await?;
+    let set = json!({ "human_in_the_loop": false });
+    app.call("settings.update", set).await?;
+    for (at_load, status, code) in [
+        ("sends();", "blocked", "captcha_shown"),
+        ("", "unconfirmed", "submit_unconfirmed"),
+    ] {
+        let form = rillet_by_hand(NAME, SHOWS_A_CAPTCHA, at_load);
+        let (employer, id) = application_on(&app, form, "").await?;
+        let plain = rillet_by_hand(NAME, &format!("{BY_FETCH} {THANKS}"), "");
+        let (next_employer, next) = application_on(&app, plain, "").await?;
+        for id in [&id, &next] {
+            app.start(id).await?;
+        }
+        let run = app.ended(&id).await?["runs"][0].clone();
+        assert_eq!([&run["status"], &run["code"]], [status, code], "{run:#}");
+        assert_eq!(asked_for(&employer, "/pressed"), 1, "{status}");
+        let run = app.ended(&next).await?["runs"][0].clone();
+        let ended = (&run["status"], forms_at(&next_employer));
+        assert_eq!(ended, (&json!("submitted"), 1), "{status}: {run:#}");
+    }
+    app.closed().await
+}
+
 /// The page marks the phone, which proves that the press did not send the form. Then it loses the resume, so the app
 /// stops before a second press.
 #[tokio::test]

@@ -653,6 +653,8 @@
     "dark": "深色",
     "submits": "自动提交",
     "submits_line": "无需点击，申请就会以你的名义发出。",
+    "waits": "遇到验证码时等我",
+    "waits_line": "关闭后，申请表会停在那里。",
     "country": "你的国家",
     "pick_country": "选择国家"
   },

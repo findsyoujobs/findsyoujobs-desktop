@@ -13,6 +13,7 @@ use tokio::sync::Mutex;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::ask::Material;
+use super::captcha::{self, at_captcha};
 use super::code;
 use super::fill::{Filler, Stop, did};
 use super::form::{Button, Sheet};
@@ -542,13 +543,15 @@ async fn through(
             };
             filler.run.core.store.write(keep).await?;
         }
-        let is_puzzle =
-            !stops && matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
+        let is_puzzle = matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
         if is_puzzle {
             filler.did(StepKind::Puzzle).await?;
         }
-        if is_puzzle || tries.is_theirs && !matches!(found, Ok(Press::Hands | Press::Code(_))) {
-            let step = if is_puzzle { "captcha" } else { "yours" };
+        let is_left =
+            is_puzzle && !stops && at_captcha(&filler.run.core).await? == captcha::Next::Candidate;
+        let is_apps = !is_puzzle && !matches!(found, Ok(Press::Hands | Press::Code(_)));
+        if is_left || tries.is_theirs && is_apps {
+            let step = if is_left { "captcha" } else { "yours" };
             filler.run.progress(0.3, step);
             found = Ok(Press::Hands);
         }
@@ -584,7 +587,7 @@ async fn through(
             let run = filler.run.core.store.read(move |db| apply::get(db, &id));
             tries.is_theirs = run.await?.is_some_and(|run| run.submitted_at.is_some());
             if is_by_hand {
-                tries.has_solved |= is_puzzle;
+                tries.has_solved |= is_left;
                 filler.adopt().await?;
             }
         }

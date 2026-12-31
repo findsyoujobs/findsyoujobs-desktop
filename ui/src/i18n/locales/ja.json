@@ -653,6 +653,8 @@
     "dark": "ダーク",
     "submits": "自動送信",
     "submits_line": "クリックなしで、応募があなたの名前で送られます。",
+    "waits": "CAPTCHAで自分を待つ",
+    "waits_line": "オフの場合、フォームはそこで止まります。",
     "country": "あなたの国",
     "pick_country": "国を選んでください"
   },

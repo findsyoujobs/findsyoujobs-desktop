@@ -1185,6 +1185,7 @@ Under the "JOB BOARDS" group come the counts "11 company board systems", "2 web 
 |---|---|---|
 | "Autopilot" | "Fill application forms" | Switch. Tooltip "Opens the posting in the app's own Chrome and fills every field it can from your facts." |
 | | "Submit on autopilot" | Switch. "Applications go out under your name with no click." |
+| | "Wait for me at a CAPTCHA" | Switch, on by default ([R11.20][R11.20]). "If this is off, the form stops there." |
 | | "Minimum score" | The score badge, its words ("Great fits only", "Good fits and better", "Weak fits included"), and a slider named "Minimum score, from targeted at 95 to broad at 50", from "Targeted · 95" to "Broad · 50" |
 | | "Applications in 24 hours" | A field "12" with "at most". "11 sent in the last 14 days." |
 | "The documents it sends" | "Tailor a resume for each job" | Switch. "3 checks block an invented number, a title above your level and jobs out of order." |
@@ -1651,6 +1652,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.21]: 11-applier.md#r11-21
 [R11.36]: 11-applier.md#r11-36
 [R11.16]: 11-applier.md#r11-16
+[R11.20]: 11-applier.md#r11-20
 [R11.46]: 11-applier.md#r11-46
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1

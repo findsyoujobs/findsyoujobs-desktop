@@ -653,6 +653,8 @@
     "dark": "Dark",
     "submits": "Submit on autopilot",
     "submits_line": "Applications go out under your name with no click.",
+    "waits": "Wait for me at a CAPTCHA",
+    "waits_line": "If this is off, the form stops there.",
     "country": "Your country",
     "pick_country": "Pick a country"
   },

@@ -210,6 +210,7 @@ test.each<[string, string, string[], string[], string]>([
   ["language", "The app's language", ["en"], ["de"], "Before: English. Now: Deutsch."],
   ["theme", "How it looks", ["system"], ["dark"], "Before: System. Now: Dark."],
   ["extra_usage_allowed", "Paid extra usage", ["false"], ["true"], "Before: Off. Now: On."],
+  ["human_in_the_loop", "Wait for me at a CAPTCHA", ["true"], ["false"], "Before: On. Now: Off."],
   ["spend_limit_day_usd", "Spend limit a day, in dollars", ["3.0"], [], "Before: $3.00. Now: none."],
   ["freshness_days", "Posted within", ["1"], ["7"], "Before: 24 hours. Now: 7 days."],
   ["pay_floor", "Lowest pay you would take", [], ["90000 EUR"], "Before: none. Now: €90,000."],

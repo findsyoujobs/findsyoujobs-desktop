@@ -4,12 +4,13 @@ use crate::StoreError;
 
 const GET: &str = "SELECT operations_retention_days, log_retention_days, language, theme, country,
     scoring_cap, spend_limit_month_usd, spend_limit_day_usd, extra_usage_allowed, autopilot_apply,
-    stops_before_submit
+    stops_before_submit, human_in_the_loop
     FROM settings";
 const SET: &str = "UPDATE settings
     SET operations_retention_days = ?1, log_retention_days = ?2, language = ?3, theme = ?4,
       country = ?5, scoring_cap = ?6, spend_limit_month_usd = ?7, spend_limit_day_usd = ?8,
-      extra_usage_allowed = ?9, autopilot_apply = ?10, stops_before_submit = ?11";
+      extra_usage_allowed = ?9, autopilot_apply = ?10, stops_before_submit = ?11,
+      human_in_the_loop = ?12";
 
 pub(crate) const STATEMENTS: &[&str] = &[GET, SET];
 
@@ -33,6 +34,8 @@ pub struct Settings {
     pub autopilot_apply: bool,
     /// Whether every run fills its form and stops before Submit.
     pub stops_before_submit: bool,
+    /// Whether a run waits for the candidate at a CAPTCHA.
+    pub human_in_the_loop: bool,
 }
 
 pub fn get(db: &Connection) -> Result<Settings, StoreError> {
@@ -49,6 +52,7 @@ pub fn get(db: &Connection) -> Result<Settings, StoreError> {
             extra_usage_allowed: row.get(8)?,
             autopilot_apply: row.get(9)?,
             stops_before_submit: row.get(10)?,
+            human_in_the_loop: row.get(11)?,
         })
     })?)
 }
@@ -68,6 +72,7 @@ pub fn set(db: &Connection, settings: &Settings) -> Result<(), StoreError> {
             settings.extra_usage_allowed,
             settings.autopilot_apply,
             settings.stops_before_submit,
+            settings.human_in_the_loop,
         ),
     )?;
     Ok(())

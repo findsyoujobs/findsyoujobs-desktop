@@ -296,7 +296,7 @@ test("a pick sends only the setting it changes, so a retention set elsewhere mea
   await core.answer("dispatch", { name: "settings.update", input: { log_retention_days: 7 } });
   await user.click(screen.getByRole("radio", { name: "Dark" }));
   await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
-  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, autopilot_apply: true, stops_before_submit: false });
+  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, autopilot_apply: true, stops_before_submit: false, human_in_the_loop: true });
 });
 
 test("a language whose words do not load is not saved, and the window says so in the old language", async () => {
@@ -423,6 +423,21 @@ test("R13.6: Submit on autopilot is on until the user turns it off in Applying, 
   await user.click(within(alert).getByRole("button", { name: "Save again" }));
   await vi.waitFor(() => expect(core.settings().autopilot_apply).toBe(false));
   expect(submits.checked).toBe(false);
+});
+
+test("R11.20: the app waits at a CAPTCHA until the user turns that off in Applying, and a save that fails names it", async () => {
+  const { core, user } = await launch();
+  await user.click(screen.getByRole("button", { name: "Applying" }));
+  const waits = await screen.findByRole<HTMLInputElement>("switch", { name: "Wait for me at a CAPTCHA If this is off, the form stops there." });
+  expect(waits.checked).toBe(true);
+  core.refusals.set("settings.update", refusal);
+  await user.click(waits);
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { name: "Wait for me at a CAPTCHA did not save" })).toBeTruthy();
+  core.refusals.clear();
+  await user.click(within(alert).getByRole("button", { name: "Save again" }));
+  await vi.waitFor(() => expect(core.settings().human_in_the_loop).toBe(false));
+  expect(waits.checked).toBe(false);
 });
 
 test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {

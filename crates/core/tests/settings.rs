@@ -45,6 +45,7 @@ fn row(operations: impl Into<Value>, logs: impl Into<Value>) -> Value {
         "extra_usage_allowed": false,
         "autopilot_apply": true,
         "stops_before_submit": false,
+        "human_in_the_loop": true,
     })
 }
 
@@ -61,6 +62,7 @@ fn arabic_and_dark() -> Value {
         "extra_usage_allowed": false,
         "autopilot_apply": true,
         "stops_before_submit": false,
+        "human_in_the_loop": true,
     })
 }
 
