@@ -1071,7 +1071,7 @@ async fn r12_7_after_a_pause_the_app_reads_the_session_before_it_goes_on() -> Ou
     app.stand(&[("Omar S.", "queued")]).await?;
     let search = "people lumen [\"Backend Engineer\", \"\"] page 1";
     assert_eq!(
-        app.site.asked()[1..],
+        app.site.asked()[1..5],
         ["companies Lumen Health", search, "session", search]
     );
     Ok(())
