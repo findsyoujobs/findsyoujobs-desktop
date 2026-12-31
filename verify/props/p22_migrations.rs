@@ -1,6 +1,6 @@
 //! P22: from every older schema with random rows, migration keeps every row and its backup, and a
-//! newer schema is refused. Each case draws up to 40 notes, an operation for each, 1 settings row,
-//! and an app that closed or was killed. It then runs every version of the app's own migrations and
+//! newer schema is refused. Each case has the 6 notes of `EDGES`, up to 40 drawn ones, an operation for
+//! each, 1 settings row, and an app that closed or was killed. It then runs every version of the app's own migrations and
 //! of 4 later ones.
 
 use std::collections::BTreeMap;
@@ -58,7 +58,29 @@ const MOVED: [(&str, &str, &str); 4] = [
 ];
 
 type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
+type Edge = (i64, &'static str, Option<f64>, Option<&'static [u8]>);
 type Rows = BTreeMap<String, Vec<Vec<Value>>>;
+
+/// The rows that a migration is most likely to lose or change. Drawn rows alone hold an empty file in 1 of
+/// 200 notes.
+const EDGES: [Edge; 6] = [
+    (i64::MIN, "", None, None),
+    (-1, " \t\r\n ", Some(-0.5), Some(b"")),
+    (0, "0", Some(0.0), Some(b"\0")),
+    (
+        1,
+        "\0after a zero",
+        Some(f64::MIN_POSITIVE),
+        Some(b"\xff\0"),
+    ),
+    (2, "'; DROP TABLE notes; --", Some(1e300), None),
+    (
+        i64::MAX,
+        "e\u{301} \u{202e}\u{1f1ee}\u{1f1f3}",
+        Some(-1e-300),
+        Some(b"1"),
+    ),
+];
 
 #[derive(Debug)]
 struct Drawn {
@@ -81,13 +103,18 @@ fn drawn() -> impl Strategy<Value = Drawn> {
         prop::option::of(prop::sample::select(vec![30, 90, 365])),
         prop::option::of(prop::sample::select(vec![7, 30, 90])),
     );
-    (any::<bool>(), notes, days).prop_map(|(killed, notes, days)| Drawn {
-        killed,
-        notes: notes
-            .into_iter()
-            .map(|(id, (body, weight, file))| (id, body, weight, file))
-            .collect(),
-        days,
+    (any::<bool>(), notes, days).prop_map(|(killed, mut notes, days)| {
+        for (id, body, weight, file) in EDGES {
+            notes.insert(id, (body.to_owned(), weight, file.map(<[u8]>::to_vec)));
+        }
+        Drawn {
+            killed,
+            notes: notes
+                .into_iter()
+                .map(|(id, (body, weight, file))| (id, body, weight, file))
+                .collect(),
+            days,
+        }
     })
 }
 
@@ -254,7 +281,7 @@ fn migrates(left: &Left, version: usize, schema: &[&str]) -> TestCaseResult {
 
 proptest! {
     #![proptest_config(ProptestConfig {
-        cases: ProptestConfig::default().cases / 16,
+        cases: ProptestConfig::default().cases / 64,
         rng_seed: RngSeed::Fixed(22),
         failure_persistence: None,
         ..ProptestConfig::default()
