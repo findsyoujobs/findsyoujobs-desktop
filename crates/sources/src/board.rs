@@ -54,11 +54,11 @@ pub static SOURCES: &[Source] = &[
     feed::SOURCE,
 ];
 
-/// Whether the source of this name lists the newest jobs of many companies. A job that leaves such a list can still
-/// be open, and the source gives its text no more.
+/// Whether the source of this name lists the newest jobs of many companies, as an open board and a job board in Chrome
+/// do. A job that leaves such a list can still be open, and the source gives its text no more.
 pub fn lists_newest(source: &str) -> bool {
-    let mut newest = SOURCES.iter().filter(|known| known.lists_newest);
-    newest.any(|known| known.name == source)
+    let mut whole = SOURCES.iter().filter(|known| !known.lists_newest);
+    !whole.any(|known| known.name == source)
 }
 
 #[derive(Debug)]
@@ -125,8 +125,34 @@ impl Listing {
         self.stopped_by.is_none()
     }
 
-    fn jobs(&self) -> usize {
+    /// How many jobs it has, those the app can't read too.
+    pub fn jobs(&self) -> usize {
         self.postings.len() + self.rejected.len()
+    }
+
+    /// The error of a board at `url` that listed jobs, when the app can't read 1 of them.
+    pub fn none_readable(&self, url: &str) -> Option<SourceError> {
+        let first = self.rejected.first();
+        first
+            .filter(|_| self.links.is_empty())
+            .map(|first| SourceError::NoneReadable {
+                url: url.to_string(),
+                listed: self.jobs(),
+                reason: first.reason.clone(),
+            })
+    }
+
+    /// Adds the jobs whose links it does not have.
+    pub(crate) fn add(&mut self, jobs: impl IntoIterator<Item = Result<Posting, Rejected>>) {
+        for job in jobs {
+            match job {
+                Ok(posting) if self.links.insert(posting.url.clone()) => {
+                    self.postings.push(posting)
+                }
+                Ok(_) => {}
+                Err(rejected) => self.rejected.push(rejected),
+            }
+        }
     }
 }
 
@@ -204,36 +230,22 @@ impl Board {
                 }
             }
         }
-        listing.stopped_by = match &listing.rejected[..] {
-            [first, ..] if listing.postings.is_empty() => Some(SourceError::NoneReadable {
+        let is_cut =
+            listing.jobs() < listing.total || self.source.listing_limit == Some(listing.read);
+        listing.stopped_by = listing.none_readable(&self.url).or_else(|| {
+            is_cut.then(|| SourceError::Incomplete {
                 url: self.url.clone(),
                 listed: listing.jobs(),
-                reason: first.reason.clone(),
-            }),
-            _ if listing.jobs() < listing.total
-                || self.source.listing_limit == Some(listing.read) =>
-            {
-                Some(SourceError::Incomplete {
-                    url: self.url.clone(),
-                    listed: listing.jobs(),
-                })
-            }
-            _ => None,
-        };
+            })
+        });
     }
 
     fn add(&self, listing: &mut Listing, page: Page) {
         let (known, listed) = (listing.jobs(), page.jobs.len());
         listing.read += listed;
-        for job in page.jobs {
-            match job.and_then(|posting| self.finish(posting)) {
-                Ok(posting) if listing.links.insert(posting.url.clone()) => {
-                    listing.postings.push(posting)
-                }
-                Ok(_) => {}
-                Err(rejected) => listing.rejected.push(rejected),
-            }
-        }
+        let (source, company) = (self.source.name, &self.address.company);
+        let finished = |posting| finish(posting, source, &self.url, company);
+        listing.add(page.jobs.into_iter().map(|job| job.and_then(finished)));
         let has_new = listing.jobs() > known;
         listing.is_at_end = match page.next {
             Some(_) => listed > 0 && !has_new,
@@ -285,38 +297,6 @@ impl Board {
         (self.source.read)(&self.address, &reply)
     }
 
-    fn finish(&self, posting: Posting) -> Result<Posting, Rejected> {
-        let link = posting.url.unwrap_or_default();
-        let title = plain(&posting.title);
-        if title.is_empty() {
-            return Err(Rejected {
-                job: link,
-                reason: "the title is empty".to_string(),
-            });
-        }
-        let url = canonical_url(&link).map_err(|broken| Rejected {
-            job: title.clone(),
-            reason: broken.to_string(),
-        })?;
-        let company = Some(posting.company.trim())
-            .filter(|name| !name.is_empty())
-            .unwrap_or(&self.address.company);
-        if company.is_empty() {
-            return Err(Rejected {
-                job: title,
-                reason: "the company is empty".to_string(),
-            });
-        }
-        Ok(with_workplace(Posting {
-            url: Some(url),
-            title,
-            company: company.to_string(),
-            source: self.source.name,
-            board_url: Some(self.url.clone()),
-            ..posting
-        }))
-    }
-
     fn closed(&self, broken: SourceError) -> SourceError {
         match broken {
             SourceError::Status {
@@ -327,6 +307,44 @@ impl Board {
             other => other,
         }
     }
+}
+
+/// The posting as every source gives it, or why the app can't read it. A job that names no company is of `company`.
+pub(crate) fn finish(
+    posting: Posting,
+    source: &'static str,
+    board_url: &str,
+    company: &str,
+) -> Result<Posting, Rejected> {
+    let link = posting.url.unwrap_or_default();
+    let title = plain(&posting.title);
+    if title.is_empty() {
+        return Err(Rejected {
+            job: link,
+            reason: "the title is empty".to_string(),
+        });
+    }
+    let url = canonical_url(&link).map_err(|broken| Rejected {
+        job: title.clone(),
+        reason: broken.to_string(),
+    })?;
+    let company = Some(posting.company.trim())
+        .filter(|name| !name.is_empty())
+        .unwrap_or(company);
+    if company.is_empty() {
+        return Err(Rejected {
+            job: title,
+            reason: "the company is empty".to_string(),
+        });
+    }
+    Ok(with_workplace(Posting {
+        url: Some(url),
+        title,
+        company: company.to_string(),
+        source,
+        board_url: Some(board_url.to_string()),
+        ..posting
+    }))
 }
 
 fn gone(posting: &Posting) -> SourceError {

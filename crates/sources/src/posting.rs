@@ -84,8 +84,10 @@ impl JobType {
 const JOB_TYPES: &[(&[&str], JobType)] = &[
     (&["fulltime"], JobType::FullTime),
     (&["full", "time"], JobType::FullTime),
+    (&["vollzeit"], JobType::FullTime),
     (&["parttime"], JobType::PartTime),
     (&["part", "time"], JobType::PartTime),
+    (&["teilzeit"], JobType::PartTime),
     (&["contract"], JobType::Contract),
     (&["contractor"], JobType::Contract),
     (&["freelance"], JobType::Contract),
