@@ -7,6 +7,7 @@ mod model;
 mod price;
 
 use std::error::Error;
+use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,11 +15,13 @@ use std::time::Duration;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
+use findsyoujobs_core::event::Event;
 use findsyoujobs_core::llm::Tools;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
+use findsyoujobs_store::ops::State;
 use findsyoujobs_store::{Store, StoreError};
 use model::{connect_to, streamed, streamed_after};
 use price::price;
@@ -289,7 +292,17 @@ impl App {
         Held { reached, go }
     }
 
-    /// The titles the model was asked about, in order.
+    /// The title of the job that an operation scores.
+    async fn scored_by(&self, operation: String) -> Result<String, StoreError> {
+        let title =
+            "SELECT title FROM operations JOIN jobs ON jobs.id = job_id WHERE operations.id = ?1";
+        let read = move |db: &findsyoujobs_store::Connection| {
+            Ok(db.query_row(title, [operation], |row| row.get(0))?)
+        };
+        self.ctx.store.read(read).await
+    }
+
+    /// The titles the model was asked about, in the order in which the calls came in.
     fn asked(&self) -> Vec<String> {
         self.fake.requests().iter().map(title).collect()
     }
@@ -933,6 +946,7 @@ async fn r6_26_a_press_while_a_run_goes_on_adds_its_jobs_after_those_of_the_firs
     app.keep_1("Older 30", 30).await?;
     app.keep_1("Older 40", 40).await?;
     let mut held = app.hold_4();
+    let mut events = app.ctx.events.subscribe();
     app.run(json!({}), 6).await?;
     held.reached().await?;
     let open = json!({ "shows_older": true });
@@ -943,11 +957,26 @@ async fn r6_26_a_press_while_a_run_goes_on_adds_its_jobs_after_those_of_the_firs
     assert_eq!(app.named(open).await?, 0);
     held.release()?;
     assert_eq!(app.settled().await?["ended"], Value::Null);
+    let mut started = Vec::new();
+    for event in iter::from_fn(|| events.try_recv().ok()) {
+        if let Event::OperationChanged {
+            id,
+            state: State::Running,
+            progress: None,
+            ..
+        } = event
+        {
+            started.push(app.scored_by(id).await?);
+        }
+    }
+    let in_order = [
+        "First 50", "A 1", "B 2", "C 3", "D 4", "E 5", "Older 30", "Older 40",
+    ];
+    assert_eq!(started, in_order, "the first set goes on before the second");
     let mut asked = app.asked();
-    assert_eq!(asked[5], "E 5", "the first set goes on before the second");
     asked.sort_unstable();
-    assert_eq!(asked.len(), 8);
-    assert_eq!(asked[6..], ["Older 30", "Older 40"]);
+    started.sort_unstable();
+    assert_eq!(asked, started, "1 call for each job");
     Ok(())
 }
 
