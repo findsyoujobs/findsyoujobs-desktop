@@ -64,6 +64,9 @@
       "download": "下载 Chrome",
       "check": "再检查一次",
       "waits": "找到 Chrome 后才会开始投递。",
+      "old": "Google Chrome {{version}} 对本应用来说太旧。",
+      "update": "本应用需要 {{needs}} 或更高版本。请更新 Chrome 或重新下载，然后再次检查。",
+      "waits_update": "Chrome 更新后，申请就会开始。",
       "without": "暂时不用 Chrome，继续",
       "failed": "Google Chrome 没有启动",
       "reinstall": "请你自己打开一次 Chrome。如果也打不开，请重新安装。"
@@ -972,6 +975,7 @@
     "unknown_document": "应用里已经没有这份简历。",
     "document_superseded": "新版本已取代这一版。",
     "browser_missing": "这台电脑上没有 Google Chrome。应用需要它。",
+    "browser_too_old": "这个 Google Chrome 对本应用来说太旧。请更新 Chrome，然后重试。",
     "browser_failed": "Google Chrome 已停止，或者无法打开或打印页面。",
     "browser_timed_out": "Google Chrome 打开或打印页面用时过长。",
     "page_closed": "应用已处理完此页面并将其关闭。",

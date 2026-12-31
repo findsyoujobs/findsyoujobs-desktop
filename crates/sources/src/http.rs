@@ -93,12 +93,18 @@ pub enum SourceError {
         url: String,
         listed: usize,
     },
-    /// Chrome, in which the app reads the board, did not start.
+    /// The app has no Chrome to read the board in.
     NoChrome {
-        /// Whether this computer has no Chrome.
-        is_missing: bool,
+        why: NoChrome,
         reason: String,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoChrome {
+    Missing,
+    TooOld,
+    NotStarted,
 }
 
 impl fmt::Display for SourceError {

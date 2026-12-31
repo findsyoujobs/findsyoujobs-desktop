@@ -15,7 +15,7 @@ import { fakeTracker } from "./tracker";
 
 type Sent = { name: string; input: unknown };
 
-export const chrome: InstalledChrome = { version: "143.0.7499.110", path: "/Applications/Google Chrome.app", found_at_start: true };
+export const chrome: InstalledChrome = { version: "143.0.7499.110", path: "/Applications/Google Chrome.app", found_at_start: true, needs: null };
 const info: AppInfo = { version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "release" };
 
 export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo>; resume?: Resume; applications?: Application[]; step?: Step; prefs?: Partial<Prefs> } = {}) {

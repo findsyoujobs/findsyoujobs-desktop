@@ -12,6 +12,7 @@ import { chrome, type FakeCore, fakeCore, fakeDisplay, hold, openPage } from "..
 const without = "Continue without Chrome for now";
 const looking = "Looking for it on this computer.";
 const broken = { code: "browser_failed", detail: "launch_failed: exit status: 3" };
+const old = { ...chrome, needs: "159.0.8154.107" };
 const kept = { settings: { country: "IN" }, prefs: { titles: ["Cook"] } };
 
 async function launch(core: FakeCore) {
@@ -153,6 +154,31 @@ test("a Chrome that does not start says so in place of missing, and Check again 
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("R9.9: a Chrome that is too old stops step 5, which names both versions, and an updated one is ready after Check again", async () => {
+  const core = fakeCore({ ...kept, step: "wanted" });
+  core.answers.set("browser.status", { chrome: old });
+  const user = await launch(core);
+  await heading("What you want");
+  await vi.waitFor(() => expect(card()[4]).toBe("5 | Google Chrome"));
+  await press(user, "Continue");
+
+  await heading("Google Chrome");
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toContain("Google Chrome 143.0.7499.110 is too old for the app.");
+  expect(alert.textContent).toContain("The app needs version 159.0.8154.107 or newer. Update Chrome or download it again, then check again.");
+  expect(within(alert).getByRole("button", { name: "Download Chrome" })).toBeTruthy();
+  expect(screen.getByText("Applications start once Chrome is updated.")).toBeTruthy();
+  expect(screen.queryByText("Ready")).toBeNull();
+  expect(button(without).disabled).toBe(false);
+
+  core.answers.set("browser.status", { chrome: { ...chrome, version: "159.0.8154.107" } });
+  await user.click(within(alert).getByRole("button", { name: "Check again" }));
+  await screen.findByText("Google Chrome 159.0.8154.107");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await press(user, "Continue");
+  await heading("Job-search mailbox");
+});
+
 test("an old answer never hides a Chrome that a later question found", async () => {
   const core = bare({ step: "chrome" });
   const answer = hold(core, "browser.status");
@@ -226,6 +252,10 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation in a
   core.answers.set("browser.status", { chrome: null });
   await emit(eventChannel, { type: "browser.status_changed" });
   await screen.findByRole("alert");
+  expect(await violations()).toEqual([]);
+  core.answers.set("browser.status", { chrome: old });
+  await emit(eventChannel, { type: "browser.status_changed" });
+  await screen.findByText(/159\.0\.8154\.107/);
   expect(await violations()).toEqual([]);
   core.refusals.set("browser.status", broken);
   await emit(eventChannel, { type: "browser.status_changed" });
