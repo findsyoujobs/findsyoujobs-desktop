@@ -99,6 +99,10 @@ impl Deadline {
     /// 1 answer of a mail server. A search through a full mailbox takes the longest.
     pub const MAIL_ANSWER: Self = Self(Duration::from_mins(1));
 
+    /// How long a sign-in at a mail provider waits for the candidate, who may have to find a password
+    /// or a phone first.
+    pub const MAIL_SIGN_IN: Self = Self(Duration::from_mins(10));
+
     /// From the moment an employer sends a code or a link by mail to its arrival.
     pub const MAIL_CODE: Self = Self(Duration::from_mins(3));
 

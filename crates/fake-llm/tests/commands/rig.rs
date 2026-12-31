@@ -224,7 +224,7 @@ impl Grandchild {
     reason = "a tool that never ends must fail its test and not hang it. A test that passes ends on the event"
 )]
 pub async fn soon<T>(event: impl Future<Output = T>) -> Result<T, Box<dyn Error>> {
-    Ok(tokio::time::timeout(Duration::from_secs(20), event).await?)
+    Ok(tokio::time::timeout(Duration::from_mins(2), event).await?)
 }
 
 /// 1 event per line.

@@ -3,7 +3,7 @@ use findsyoujobs_store::mail::{self as rows, Kind};
 use findsyoujobs_store::{Connection, StoreError, llm};
 use serde::Deserialize;
 
-use super::{answered, close, open, sign_in};
+use super::{answered, close, open};
 use crate::app::NoOutput;
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind as Work, Message, Request, Role, complete};
@@ -39,12 +39,8 @@ pub(crate) async fn run(run: OpCtx, input: Unsorted) -> Result<NoOutput, CoreErr
     let (true, Some((account, _)), Some(row)) = ctx.store.read(find).await? else {
         return Ok(NoOutput {});
     };
-    let mut mailbox = open(ctx, &sign_in(ctx, &account).await?).await?;
-    let is_same = answered(ctx, mailbox.examine(&row.folder)).await? == row.uid_validity;
-    let mail = match is_same {
-        true => answered(ctx, mailbox.mail(row.uid)).await?,
-        false => None,
-    };
+    let mut mailbox = open(ctx, &account).await?;
+    let mail = answered(ctx, mailbox.mail(&row.folder, &row.server_id)).await?;
     close(ctx, mailbox).await;
     let Some(mail) = mail else {
         return Ok(NoOutput {});

@@ -51,7 +51,7 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
 
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} models={models} wide={wide} set={open} applications={applications} track={track} />;
+      return <Discover shell={shell} store={discover} models={models} usage={usage} wide={wide} set={open} applications={applications} track={track} />;
     case "applications":
       return <Applications shell={shell} store={applications} models={models} applicant={applicant} watch={() => open("live")} />;
     case "live":
