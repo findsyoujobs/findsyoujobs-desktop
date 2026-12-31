@@ -42,6 +42,9 @@ pub(super) enum Part {
 
 impl Part {
     pub fn named(heading: &Said) -> Option<Self> {
+        if heading.count() > LONGEST_HEADING || heading.has("high school") {
+            return None;
+        }
         if heading.has_any(&["education", "academic", "school", "degree"]) {
             return Some(Self::Degrees);
         }
@@ -90,6 +93,8 @@ pub(super) enum Decision {
     AskModel,
     /// The candidate alone knows the answer.
     AskCandidate,
+    /// So does the candidate, and the app asks in its own words, so that the answer fits other forms.
+    AskOnce(Vec<String>, &'static [&'static str]),
     /// The form wants a file that the app does not have.
     NeedsFile,
 }
@@ -204,7 +209,7 @@ const SELF_ID: [&str; 17] = [
     "protected veteran",
     "age range",
 ];
-const PAY: [&str; 8] = [
+const PAY: [&str; 12] = [
     "salary",
     "ctc",
     "compensation",
@@ -213,7 +218,37 @@ const PAY: [&str; 8] = [
     "package",
     "salaries",
     "wage",
+    "hourly rate",
+    "daily rate",
+    "day rate",
+    "monthly rate",
 ];
+const NOTICE: [&str; 3] = ["notice period", "how much notice", "days notice"];
+const START: [&str; 13] = [
+    "start date",
+    "available to start",
+    "start work",
+    "can you start",
+    "could you start",
+    "available from",
+    "available to join",
+    "date available",
+    "date of availability",
+    "earliest start",
+    "earliest date",
+    "joining date",
+    "how soon",
+];
+/// What a form calls a currency when it does not write the code in capitals.
+const MONEY: [(&str, [&str; 4]); 4] = [
+    ("USD", ["$", "dollar", "dollars", "usd"]),
+    ("EUR", ["€", "euro", "euros", "eur"]),
+    ("GBP", ["£", "pound", "pounds", "gbp"]),
+    ("INR", ["₹", "rupee", "rupees", "inr"]),
+];
+const OTHER_DOLLARS: [&str; 5] = ["AUD", "CAD", "HKD", "NZD", "SGD"];
+/// Codes of currencies that a question in capitals holds as plain words.
+const NOT_MONEY: [&str; 3] = ["ALL", "TOP", "TRY"];
 const CONSENT: [&str; 14] = [
     "agree",
     "consent",
@@ -230,18 +265,83 @@ const CONSENT: [&str; 14] = [
     "authorize",
     "true and complete",
 ];
-const MARKETING: [&str; 11] = [
-    "marketing",
-    "newsletter",
-    "talent pool",
-    "talent community",
+/// What an employer offers beside the job: the question that the app asks the candidate once, and the
+/// words of a form for the offer.
+const OFFERS: [(&str, &[&str]); 4] = [
+    (
+        "May employers keep your details and contact you about their future jobs?",
+        &[
+            "talent pool",
+            "talent community",
+            "talent network",
+            "future opportunities",
+            "future job",
+            "future jobs",
+            "future openings",
+            "future positions",
+            "future roles",
+        ],
+    ),
+    (
+        "Do you want job alerts from employers?",
+        &["job alert", "job alerts"],
+    ),
+    (
+        "Do you want newsletters and marketing mail from employers?",
+        &[
+            "marketing",
+            "newsletter",
+            "newsletters",
+            "promotional",
+            "keep me informed",
+            "box to sign up",
+        ],
+    ),
+    (
+        "May employers send you text messages, such as SMS or WhatsApp?",
+        &["sms", "text message", "text messages", "whatsapp"],
+    ),
+];
+/// Words that ask whether an employer may do what it offers.
+const MAY: [&str; 18] = [
+    "agree",
+    "agreement",
+    "allow",
+    "consent",
+    "contact",
+    "contacted",
+    "email me",
     "job alerts",
-    "future opportunities",
-    "future openings",
-    "sms",
-    "text messages",
-    "promotional",
-    "keep me informed",
+    "keep",
+    "opt in",
+    "receive",
+    "retain",
+    "send",
+    "sign up",
+    "subscribe",
+    "talent community",
+    "talent network",
+    "talent pool",
+];
+/// Words that ask what the candidate did, and which no offer holds.
+const HAS_SKILL: [&str; 8] = [
+    "experience in",
+    "experience with",
+    "familiar with",
+    "have you",
+    "how many",
+    "proficient",
+    "worked with",
+    "years of",
+];
+const REFUSES: [&str; 7] = [
+    "do not wish",
+    "don t wish",
+    "do not want",
+    "don t want",
+    "do not contact",
+    "don t contact",
+    "opt out of receiving",
 ];
 const AGREE: &[&str] = &[
     "agree",
@@ -264,6 +364,33 @@ const SKILL: &[&str] = &[
     "worked with",
     "hands on",
 ];
+/// More words than this over a field are a question of their own, and not the heading of a section.
+const LONGEST_HEADING: usize = 10;
+/// Words of a field for the first or the last date of a job or a degree.
+const DATE: [&str; 21] = [
+    "actual",
+    "attended",
+    "completion",
+    "date",
+    "day",
+    "end",
+    "ended",
+    "expected",
+    "first",
+    "from",
+    "graduated",
+    "graduation",
+    "last",
+    "month",
+    "of",
+    "or",
+    "start",
+    "started",
+    "to",
+    "year",
+    "your",
+];
+const PHONE: [&str; 5] = ["phone", "mobile", "telephone", "contact number", "cell"];
 const SOURCES: &[&str] = &[
     "company website",
     "careers website",
@@ -297,7 +424,7 @@ impl Me {
         if field.control == Control::File {
             return self.file(field, &label);
         }
-        if let Some(answer) = self.learned.get(&self.question(&field.label).0) {
+        if let Some(answer) = self.learned.get(&self.question(&self.asked(key, field)).0) {
             let want = match answer.to_lowercase().as_str() {
                 "yes" => Want::Yes,
                 "no" => Want::No,
@@ -311,6 +438,9 @@ impl Me {
         }
         if let Some(permit) = self.permit(field, &label, options) {
             return permit;
+        }
+        if let Some(offer) = self.offer(field, &label, options) {
+            return offer;
         }
         if field.control == Control::Checkbox {
             let goes_on = self.head(key).map(|head| Span::of(head).is_open);
@@ -327,16 +457,66 @@ impl Me {
                 false => Decision::Leave,
             };
         }
-        let is_part = label.is_any(&["month", "day", "year"]) && !field.within.is_empty();
-        let asked = match is_part {
+        let asked = match is_part_of_date(field) {
             true => Said::new(&field.within),
             false => label.saying(&Said::new(&self.company), "this company"),
         };
-        let known = match self.head(key) {
-            Some(head) => self.entry(head, field, &label, options),
-            None => self.known(field, &asked, options),
+        if asked.has_any(&SECRETS) {
+            return missing(field);
+        }
+        let is_own_terms = asked.has_any(&PAY) || asked.has_any(&NOTICE);
+        let known = match Part::of(key) {
+            Some(_) if !is_own_terms => self
+                .head(key)
+                .and_then(|head| self.entry(head, field, &label, options)),
+            None if is_about_another(key) => None,
+            _ => self.known(field, &asked, options),
         };
         known.unwrap_or(Decision::AskModel)
+    }
+
+    /// The words of a question, with the date, the person or the entry of the resume that it is about.
+    pub fn asked(&self, key: &FieldKey, field: &Field) -> String {
+        let label = if is_part_of_date(field) {
+            format!("{}: {}", field.within, field.label)
+        } else if is_about_another(key) {
+            format!("{} {}: {}", key.section, key.within, field.label)
+        } else {
+            field.label.clone()
+        };
+        match self.head(key) {
+            Some(head) => format!("{label} ({head})"),
+            None => label,
+        }
+    }
+
+    /// What the candidate said of an offer of this kind. A required box is a consent, and no offer.
+    fn offer(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
+        let is_choice = [Want::Yes, Want::No]
+            .iter()
+            .all(|want| want.among(options).is_some());
+        let is_box = field.control == Control::Checkbox && !field.required;
+        let is_unread_menu = field.control == Control::Combobox && options.is_empty();
+        let (asked, names) = OFFERS.iter().find(|(_, names)| label.has_any(names))?;
+        if !(is_choice || is_box || is_unread_menu)
+            || label.has_any(&HAS_SKILL)
+            || !label.has_any(&MAY) && !label.is_any(names)
+        {
+            return None;
+        }
+        if label.has_any(&REFUSES) {
+            return Some(Decision::AskCandidate);
+        }
+        let given = self.learned.get(Said::new(asked).key());
+        let fill = match given.map(String::as_str) {
+            Some("Yes") => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
+            Some("No") => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
+            _ => None,
+        };
+        Some(match fill {
+            Some(fill) => Decision::Fill(fill, Source::Candidate),
+            None => Decision::AskOnce(vec![(*asked).to_owned()], &["Yes", "No"]),
+        })
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -399,6 +579,9 @@ impl Me {
             return found(Some(Answer::Say(String::new(), Want::Level(level))))
                 .filter(|_| !options.is_empty());
         }
+        if !label.is_only(&DATE) {
+            return None;
+        }
         if place.has_any(&["start", "from", "started", "first year"]) {
             return found(span.start.and_then(|when| dated(field, &place, when)));
         }
@@ -445,38 +628,36 @@ impl Me {
             })
         };
 
-        if label.has_any(&SECRETS) {
-            return Some(missing(field));
-        }
-        if label.has_any(&PAY) {
+        let is_pay_and_notice =
+            label.has_any(&NOTICE) && label.has_any(&["current expected", "current and expected"]);
+        if label.has_any(&PAY) || is_pay_and_notice {
             return self.pay(field, label, options);
         }
-        if label.has_any(&["notice period", "notice", "days notice"]) {
+        if label.has_any(&["when is your last", "what will be your official last"]) {
+            let last = match facts.notice.as_ref()? {
+                Notice::Serving { last_day } => day(last_day.as_ref()?)?,
+                _ => return None,
+            };
+            return give(Answer::Day(last), Source::Applicant);
+        }
+        if label.has_any(&NOTICE) {
             return Some(match self.days_left() {
                 None => missing(field),
                 Some(days) => self.notice(field, options, days),
             });
         }
-        if label.has_any(&[
-            "start date",
-            "available to start",
-            "start work",
-            "can you start",
-            "could you start",
-            "available from",
-            "date available",
-            "date of availability",
-            "earliest start",
-            "earliest date",
-            "how soon",
-        ]) {
+        if label.has_any(&START) && !label.has_any(&["month", "year"]) {
             return Some(match self.days_left() {
                 None => missing(field),
                 Some(days) => {
                     let start = later(self.today, days);
-                    match fitted(field, options, Answer::Day(start)) {
+                    let day = fitted(field, options, Answer::Day(start));
+                    match day.filter(|_| label.unit().is_none()) {
                         Some(fill) => Decision::Fill(fill, Source::Applicant),
-                        None => self.notice(field, options, days),
+                        None if is_choice || label.unit().is_some() => {
+                            self.notice(field, options, days)
+                        }
+                        None => Decision::AskModel,
                     }
                 }
             });
@@ -493,7 +674,7 @@ impl Me {
             });
         }
         if label.has_any(&["referred", "referral", "referrer", "who referred you"])
-            && !label.has_any(&["how did you hear", "hear about"])
+            && !label.has_any(&["how did you hear", "hear about", "referred to as"])
         {
             return yes_or_no(false, Source::Rule);
         }
@@ -552,7 +733,9 @@ impl Me {
                 "before",
             ])
             && label.has_any(&[
-                "us",
+                "for us",
+                "with us",
+                "by us",
                 "our company",
                 "here",
                 "subsidiary",
@@ -596,9 +779,6 @@ impl Me {
                 return yes_or_no(true, Source::Rule);
             }
         }
-        if is_choice && label.has_any(&MARKETING) && offers(&Want::No) {
-            return yes_or_no(false, Source::Rule);
-        }
         if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
             return give(say, Source::Rule);
@@ -635,7 +815,7 @@ impl Me {
                 None => missing(field),
             });
         }
-        if label.count() > 7 {
+        if label.count() > 7 || label.is_yes_or_no() {
             return None;
         }
         let full = own(&format!("{} {}", facts.first_name, facts.last_name));
@@ -670,7 +850,7 @@ impl Me {
         ]) {
             return (!field.required).then_some(Decision::Leave);
         }
-        if label.has_any(&["preferred name", "preferred first name", "nickname"]) {
+        if label.asks_for(&["preferred name", "preferred first name", "nickname"]) {
             return fact(own(&facts.preferred_name).or(own(&facts.first_name)));
         }
         if label.is_any(&[
@@ -692,45 +872,27 @@ impl Me {
         ]) {
             return fact(full);
         }
-        if label.has_any(&["email", "e mail", "email address"]) {
+        if label.asks_for(&["email", "e mail"]) {
             return fact(own(&facts.email));
         }
-        if label.has_any(&[
-            "phone",
-            "mobile",
-            "telephone",
-            "contact number",
-            "cell",
-            "phone number",
-        ]) {
-            if label.has_any(&["type", "device", "extension"]) {
-                return match label.has("extension") {
-                    true => Some(Decision::Leave),
-                    false => give(
-                        Answer::Say(
-                            "Mobile".to_owned(),
-                            Want::FirstOf(&["mobile", "cell", "cellular"]),
-                        ),
-                        Source::Rule,
-                    ),
-                };
-            }
+        if label.asks_for(&["phone extension", "phone number extension"]) {
+            return Some(Decision::Leave);
+        }
+        if label.asks_for(&["phone device type", "phone type", "phone number type"]) {
+            let mobile = Want::FirstOf(&["mobile", "cell", "cellular"]);
+            return give(Answer::Say("Mobile".to_owned(), mobile), Source::Rule);
+        }
+        if label.asks_for(&PHONE) {
             let national = self.national_phone().filter(|_| self.has_code_apart);
             return fact(national.or(own(&facts.phone)));
         }
-        if label.has("linkedin") {
+        if label.asks_for(&["linkedin"]) {
             return fact(own(&facts.linkedin));
         }
-        if label.has_any(&["github", "gitlab"]) {
+        if label.asks_for(&["github"]) {
             return fact(own(&facts.github));
         }
-        if label.has_any(&[
-            "website",
-            "portfolio",
-            "personal site",
-            "personal website",
-            "blog",
-        ]) {
+        if label.asks_for(&["website", "portfolio", "personal site", "blog"]) {
             return fact(own(&facts.website));
         }
         if label.has_any(&[
@@ -773,14 +935,7 @@ impl Me {
         ]) {
             return fact(Some(self.facts.street.clone()).filter(|street| !street.is_empty()));
         }
-        if label.has_any(&[
-            "postal code",
-            "zip",
-            "zip code",
-            "postcode",
-            "pin code",
-            "pincode",
-        ]) {
+        if label.asks_for(&["postal", "zip", "postcode", "pin code", "pincode"]) {
             return fact(Some(self.facts.postal_code.clone()).filter(|code| !code.is_empty()));
         }
         let country = place.map(|place| place.country);
@@ -917,28 +1072,39 @@ impl Me {
 
     fn notice(&self, field: &Field, options: &[String], days: u32) -> Decision {
         let label = Said::new(&field.label);
+        let unit = label.unit();
         let text = match days {
-            _ if field.kind == "number" || label.has_any(&["in days", "days"]) => days.to_string(),
-            0 => "Available immediately".to_owned(),
-            days => format!("{days} days"),
-        };
-        let as_months = options
-            .iter()
-            .any(|option| Said::new(option).has_any(&["month", "months"]));
-        let days = f64::from(days);
-        let amount = if as_months {
-            (days / 30.0).round()
-        } else {
-            days
+            _ if field.kind == "number" => days.div_ceil(unit.unwrap_or(1)).to_string(),
+            _ if unit == Some(1) => days.to_string(),
+            _ => self.notice_said(&label, days),
         };
         let at_once = Want::FirstOf(&["immediate", "immediately", "available now", "none"]);
         let want = match days {
-            0.0 if at_once.among(options).is_some() => at_once,
-            _ => Want::Number(amount),
+            0 if at_once.among(options).is_some() => at_once,
+            _ => Want::Days(days, unit.unwrap_or(1)),
         };
         match fitted(field, options, Answer::Say(text, want)) {
             Some(fill) => Decision::Fill(fill, Source::Applicant),
             None => Decision::AskModel,
+        }
+    }
+
+    /// The notice in words, with the date that a question asks for beside it.
+    fn notice_said(&self, label: &Said, days: u32) -> String {
+        if days == 0 {
+            return "Available immediately".to_owned();
+        }
+        let dated = |name: &str, [year, month, day]: [u32; 3]| {
+            format!("{days} days. {name}: {day} {} {year}", month_name(month))
+        };
+        match &self.facts.notice {
+            Some(Notice::Serving { .. }) if label.has("last working day") => {
+                dated("Last working day", later(self.today, days))
+            }
+            _ if label.has_any(&START) && label.has_any(&NOTICE) => {
+                dated("Earliest start date", later(self.today, days))
+            }
+            _ => format!("{days} days"),
         }
     }
 
@@ -950,42 +1116,144 @@ impl Me {
             "expectations",
             "desired",
             "target",
-            "requirement",
-            "requirements",
             "expect",
+            "expecting",
             "looking for",
-            "minimum",
-            "require",
-            "range",
-        ]);
-        let (pay, source) = if is_current && !is_wanted {
-            let pay = self.facts.current_pay.as_ref();
-            (
-                pay.map(|pay| (pay.amount, pay.currency.clone())),
-                Source::Applicant,
-            )
-        } else if is_wanted {
-            (self.floor.clone(), Source::Search)
-        } else {
-            return None;
+        ]) || !is_current
+            && label.has_any(&["requirement", "requirements", "minimum", "require", "range"]);
+        let current = self.facts.current_pay.as_ref();
+        let current = current.map(|pay| (pay.amount, pay.currency.clone()));
+        let examples = self.currencies_in(&format!("{} {}", field.label, field.format));
+        let named = match (&examples[..], &self.currencies_in(&options.join(" "))[..]) {
+            ([one], _) | ([], [one]) => Some(*one),
+            _ => None,
         };
-        let Some((amount, currency)) = pay else {
-            return Some(missing(field));
-        };
+        let asks_part =
+            label.has("variable pay") && !label.has_any(&["ctc", "fixed and variable pay"]);
+        if asks_part
+            || label.is_yes_or_no()
+            || label.has_any(&["hourly", "per hour", "daily", "per day", "day rate"])
+            || !is_current && !is_wanted
+        {
+            let mut saved = current.iter().chain(&self.floor);
+            let is_other = saved.any(|(_, own)| named.is_some_and(|named| named != own));
+            return is_other.then(|| missing(field));
+        }
+        let has_digits = |option: &String| option.contains(|c: char| c.is_ascii_digit());
+        let is_exact = field.kind == "number" || options.iter().any(has_digits);
         let in_lakhs =
             label.has_any(&["lpa", "lakh", "lakhs", "lacs"]) || field.format.contains("LPA");
-        let count = match in_lakhs {
-            true => tenths(amount / 10_000),
-            false => amount.to_string(),
+        let is_bare = is_exact || in_lakhs || label.has("numbers only");
+        let is_local = is_bare || label.has("local currency") && !label.has("your local currency");
+        let counts_in = named
+            .or(in_lakhs.then_some("INR"))
+            .or(self.local_currency().filter(|_| is_local));
+
+        let asks_notice = label.has_any(&NOTICE);
+        let facts = [is_current, is_wanted, asks_notice];
+        let is_in_parts = facts.into_iter().filter(|is_asked| *is_asked).count() > 1;
+        if is_in_parts && (is_exact || examples.len() > 1) {
+            return Some(missing(field));
+        }
+        let notice = match (asks_notice, self.days_left()) {
+            (true, None) => return Some(missing(field)),
+            (true, Some(days)) => Some(self.notice_said(label, days)),
+            (false, _) => None,
         };
-        let is_bare = field.kind == "number" || label.has("numbers only") || in_lakhs;
-        let text = match is_bare {
-            true => count,
-            false => format!("{currency} {}", grouped(amount)),
+        let mut pays = Vec::new();
+        let mut unknown = Vec::new();
+        for (name, is_asked, saved) in [
+            ("Current", is_current, current),
+            ("Expected", is_wanted, self.floor.clone()),
+        ] {
+            if !is_asked {
+                continue;
+            }
+            let is_fit = |(_, own): &(u32, String)| counts_in.is_none_or(|asked| asked == own);
+            let other = match (saved.filter(is_fit), counts_in) {
+                (Some((yearly, currency)), _) => {
+                    pays.push((name, yearly, currency));
+                    continue;
+                }
+                (None, Some(other)) => other,
+                (None, None) => return options.is_empty().then(|| missing(field)),
+            };
+            let asked = format!(
+                "What is your {} pay a year in {other}, before tax? Write the number alone.",
+                name.to_lowercase()
+            );
+            let given = self.learned.get(Said::new(&asked).key());
+            match given.and_then(|answer| number_alone(answer, other)) {
+                Some(yearly) => pays.push((name, yearly, other.to_owned())),
+                None => unknown.push(asked),
+            }
+        }
+        if !unknown.is_empty() {
+            return Some(match field.required {
+                true => Decision::AskOnce(unknown, &[]),
+                false => Decision::Leave,
+            });
+        }
+        let is_monthly = label.has_any(&["monthly", "per month", "a month"]);
+        let written = pays.into_iter().map(|(name, yearly, currency)| {
+            let amount = yearly / if is_monthly { 12 } else { 1 };
+            let text = match in_lakhs {
+                true => tenths(amount / 10_000),
+                false if is_bare => amount.to_string(),
+                false => format!("{currency} {}", grouped(amount)),
+            };
+            let unit = if in_lakhs { 100_000.0 } else { 1.0 };
+            (name, text, f64::from(amount) / unit)
+        });
+        let say = match (&written.collect::<Vec<_>>()[..], notice) {
+            ([(_, text, amount)], None) => Answer::Say(text.clone(), Want::Number(*amount)),
+            (written, notice) => {
+                let pays = written
+                    .iter()
+                    .map(|(name, text, _)| format!("{name}: {text}"));
+                let notice = notice.map(|notice| format!("Notice period: {notice}"));
+                let all = pays.chain(notice).collect::<Vec<_>>().join(". ");
+                Answer::Say(all.clone(), Want::Named(all))
+            }
         };
-        let shown = f64::from(amount) / if in_lakhs { 100_000.0 } else { 1.0 };
-        let fill = fitted(field, options, Answer::Say(text, Want::Number(shown)));
+        let source = match is_current {
+            true => Source::Applicant,
+            false => Source::Search,
+        };
+        let fill = fitted(field, options, say);
         Some(fill.map_or(Decision::AskModel, |fill| Decision::Fill(fill, source)))
+    }
+
+    fn local_currency(&self) -> Option<&'static str> {
+        self.place.as_ref().map(|place| place.country.currency)
+    }
+
+    /// The currencies that a text names. A question for 1 amount that names several gives examples.
+    fn currencies_in(&self, text: &str) -> Vec<&'static str> {
+        let words = text.split(|c: char| !c.is_alphanumeric());
+        let mut named: Vec<&'static str> = words
+            .filter(|word| !NOT_MONEY.contains(word))
+            .filter_map(|word| COUNTRIES.iter().find(|one| one.currency == word))
+            .map(|country| country.currency)
+            .collect();
+        if named.is_empty() {
+            let said = Said::new(text);
+            let is_us = text.contains("US$") || said.has_any(&["us dollar", "us dollars"]);
+            let local = self.local_currency().filter(|_| !is_us);
+            let calls = |name: &str| match name.is_ascii() && name != "$" {
+                true => said.has(name),
+                false => text.contains(name),
+            };
+            for (code, names) in MONEY {
+                if names.into_iter().any(calls) {
+                    let own = local.filter(|own| code == "USD" && OTHER_DOLLARS.contains(own));
+                    named.push(own.unwrap_or(code));
+                }
+            }
+        }
+        named.sort_unstable();
+        named.dedup();
+        named
     }
 
     fn phone_country(&self) -> Option<&'static Country> {
@@ -1109,9 +1377,6 @@ fn tick(field: &Field, label: &Said) -> Decision {
     if field.required {
         return Decision::Fill(Fill::Tick(true), Source::Rule);
     }
-    if label.has_any(&MARKETING) || !label.has_any(&CONSENT) {
-        return Decision::Leave;
-    }
     match label.has_any(&["certify", "attest", "declare", "true and complete"]) {
         true => Decision::Fill(Fill::Tick(true), Source::Rule),
         false => Decision::Leave,
@@ -1120,12 +1385,27 @@ fn tick(field: &Field, label: &Said) -> Decision {
 
 /// Whether a field asks for the country code of a phone number alone.
 pub(super) fn is_phone_code(field: &Field) -> bool {
-    Said::new(&field.label).is_any(&[
-        "country phone code",
-        "phone country code",
-        "country code",
-        "phone code",
-    ])
+    let label = Said::new(&field.label);
+    let is_code = label.has("code") && label.has_any(&["country", "phone"]);
+    is_code && label.is_only(&["code", "country", "phone", "region", "territory"])
+}
+
+/// Whether a field is about someone else than the candidate.
+fn is_about_another(key: &FieldKey) -> bool {
+    let heading = Said::new(&format!("{} {}", key.section, key.within));
+    heading.count() <= LONGEST_HEADING
+        && heading.has_any(&[
+            "reference",
+            "references",
+            "referee",
+            "referees",
+            "emergency",
+        ])
+}
+
+fn is_part_of_date(field: &Field) -> bool {
+    let is_part = Said::new(&field.label).is_any(&["month", "day", "year"]);
+    is_part && !field.within.is_empty()
 }
 
 fn has_phone_code(option: &str) -> bool {
@@ -1244,6 +1524,14 @@ fn tenths(count: u32) -> String {
     }
 }
 
+/// The amount that the candidate wrote as a number alone, such as "60,000" or "USD 60,000".
+fn number_alone(answer: &str, currency: &str) -> Option<u32> {
+    let bare = answer
+        .replace(currency, "")
+        .replace([',', ' ', '$', '€', '£', '₹'], "");
+    bare.parse().ok()
+}
+
 fn grouped(amount: u32) -> String {
     let digits = amount.to_string();
     let mut grouped = String::new();
@@ -1288,6 +1576,13 @@ pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
 }
 
 #[cfg(test)]
+mod facts_test;
+#[cfg(test)]
+mod offer_test;
+#[cfg(test)]
+mod pay_test;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::applicant::WorkRight;
@@ -1295,7 +1590,7 @@ mod tests {
     const YES_NO: [&str; 2] = ["Yes", "No"];
 
     /// A candidate who said `right` of Germany, for a job in the country `job`.
-    fn me(right: Option<RightToWork>, job: &str) -> Me {
+    pub fn me(right: Option<RightToWork>, job: &str) -> Me {
         let facts = Facts {
             work_rights: vec![WorkRight {
                 country: "DE".to_owned(),
@@ -1322,7 +1617,7 @@ mod tests {
         }
     }
 
-    fn field(label: &str, control: Control, required: bool) -> Field {
+    pub fn field(label: &str, control: Control, required: bool) -> Field {
         Field {
             section: String::new(),
             within: String::new(),
@@ -1344,10 +1639,10 @@ mod tests {
     }
 
     /// What `me` says to a field, as 1 word and the answer.
-    fn says(me: &Me, field: &Field, options: &[&str]) -> String {
+    pub fn says(me: &Me, field: &Field, options: &[&str]) -> String {
         let key = FieldKey {
-            section: String::new(),
-            within: String::new(),
+            section: field.section.clone(),
+            within: field.within.clone(),
             label: field.label.clone(),
             nth: 0,
         };
@@ -1360,6 +1655,7 @@ mod tests {
             Decision::Leave => "leaves it".to_owned(),
             Decision::AskModel => "asks a model".to_owned(),
             Decision::AskCandidate => "asks the candidate".to_owned(),
+            Decision::AskOnce(asked, _) => format!("asks once: {}", asked.join(" | ")),
             Decision::NeedsFile => "needs a file".to_owned(),
         }
     }

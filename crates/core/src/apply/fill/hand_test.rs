@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 
+use super::super::words::Want;
 use super::*;
 
 type Outcome = Result<(), serde_json::Error>;
@@ -148,6 +149,28 @@ fn r11_32_a_required_field_with_nothing_in_it_is_missing() -> Outcome {
         assert!(!is_missing(&field), "an optional {control}");
         (field.required, field.trap) = (true, true);
         assert!(!is_missing(&field), "a trap in a {control}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r11_32_a_menu_holds_an_answer_only_when_it_shows_that_and_nothing_more() -> Outcome {
+    let picked = |labels: &[&str]| Fill::Pick(labels.iter().map(|&one| one.to_owned()).collect());
+    let searched = |text: &str| Fill::Search(text.to_owned(), Want::Named(text.to_owned()));
+    for (shown, fill, is_held) in [
+        ("Go", picked(&["Go"]), true),
+        ("+91", picked(&["India +91"]), true),
+        ("Rust\nGo", picked(&["Go", "Rust"]), true),
+        ("Go\nRust", picked(&["Go"]), false),
+        ("Go", picked(&["Go", "Rust"]), false),
+        ("", picked(&["Go"]), false),
+        ("No", searched("No"), true),
+        ("No", searched("Yes"), false),
+        ("Go\nRust", searched("Go"), false),
+        ("", searched("Yes"), false),
+    ] {
+        let menu = field("combobox", shown, &json!([]))?;
+        assert_eq!(holds(&menu, &fill), is_held, "{shown:?} {fill:?}");
     }
     Ok(())
 }
