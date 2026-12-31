@@ -186,7 +186,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 
 | Test | Kind | Proves |
 |---|---|---|
-| The string check fails on a planted "linkedin" outside the crate, and the feature-off build holds no such string in its binary | CI | [R12.1][R12.1] |
+| [`site_name_check.py`](../../.github/scripts/site_name_check.py) fails on a planted "linkedin" outside the crate, in any case. The app built with the feature off holds neither the site's address nor the crate's name. The candidate's own profile link, which employers' forms ask for, is in every build | CI | [R12.1][R12.1] |
 | The protocol: request, progress, result, error, cancel; a panic in the module mid-request ends its operation and nothing else | Rust integration | [design section 19.4][linkedinplugin] |
 | Caps at free and 100% equal [R12.5][R12.5]'s table; each membership and risk change; overrides wiped by a membership change | Rust unit | [R12.5][R12.5] |
 | Charge and refund: a send that lands and then times out keeps its charge; a limit dialog refunds | Rust integration on fixture pages | [R12.6][R12.6] |

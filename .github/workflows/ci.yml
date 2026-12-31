@@ -68,6 +68,11 @@ jobs:
       - name: cargo test
         if: steps.scope.outputs.rust == 'true'
         run: cargo test --workspace --no-fail-fast
+      - name: The app built without the linkedin crate holds nothing of it
+        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
+        run: |
+          cargo build -p findsyoujobs --bin findsyoujobs --no-default-features
+          python3 .github/scripts/site_name_check.py target/debug/findsyoujobs
       - name: Each assertion in a changed Rust test runs
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         run: python3 .github/scripts/reach_check.py rust "$BASE"
