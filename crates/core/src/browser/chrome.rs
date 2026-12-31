@@ -273,10 +273,23 @@ impl Profile {
         flags: Vec<String>,
     ) -> Result<Running, BrowserError> {
         let chrome = self.installed()?;
-        let log = self.empty_log().map_err(|error| failed(&error))?;
-        let flags = self.flags().into_iter().chain(flags);
+        let flags: Vec<String> = self.flags().into_iter().chain(flags).collect();
+        let start = async || {
+            let log = self.empty_log().map_err(LaunchError::NotStarted)?;
+            launch(chrome, &flags, log).await
+        };
         let launch = async {
-            let Chrome { client, child } = launch(chrome, flags, log).await?;
+            let limit = Deadline::BROWSER_STANDS_STILL;
+            let started = match self.clock.within(limit, start()).await {
+                Ok(started) => started,
+                Err(TimedOut) => {
+                    eprintln!(
+                        "Chrome stood still at its start, so the app ended it and starts 1 more"
+                    );
+                    start().await
+                }
+            };
+            let Chrome { client, child } = started?;
             let refuse = SetDownloadBehavior::refuse(None);
             let refused = client.call(None, &refuse).await;
             refused.map_err(LaunchError::NoAnswer)?;

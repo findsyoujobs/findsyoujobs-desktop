@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
@@ -10,9 +10,12 @@ use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use serde_json::json;
 use tempfile::TempDir;
+use tokio::io::AsyncReadExt;
+use tokio::net::unix::pipe::{self, Receiver};
 
+use crate::chrome_log::Log;
 use crate::program::write_program;
-use crate::rig::{Outcome, Rig, act, read, refused};
+use crate::rig::{Outcome, Rig, act, chrome_itself, read, refused};
 use crate::waits::{Failure, MINUTE, within};
 
 const SET_COOKIE: &str = "document.cookie = 'who=asha; max-age=3600'";
@@ -76,60 +79,133 @@ async fn a_close_waits_for_no_chrome_that_hangs_at_its_start() -> Outcome {
     }
 }
 
-/// A machine that never started this Chrome reads it from the disk first, for up to 43.7 s.
-#[tokio::test]
-async fn a_chrome_that_answers_59_seconds_after_its_start_opens_the_tab() -> Outcome {
-    let data = TempDir::new()?;
-    let (slow, gate) = (data.path().join("slow"), data.path().join("gate"));
-    let made = Command::new("mkfifo").arg(&gate).status()?;
-    assert!(made.success(), "mkfifo: {made}");
-    let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
-    let chrome = chrome.ok_or("this computer has no Google Chrome")?;
-    let waits_at_the_gate = format!(
-        "#!/bin/sh\nread -r _ <'{}'\nexec '{}' \"$@\"\n",
-        gate.display(),
-        chrome.display()
-    );
-    write_program(&slow, &waits_at_the_gate)?;
-    let (clock, hands) = Clock::seam(0, 0);
-    let host = Host::new(vec![slow], data.path(), Arc::new(clock));
-    let mut waits = hands.waits();
-    let answers_late = async {
-        waits.changed().await?;
-        hands.run(Duration::from_secs(59));
-        let mut gate = File::options().read(true).write(true).open(&gate)?;
+/// A program that says that it started, and is Chrome once its test opens the gate.
+struct Gated {
+    starts: Receiver,
+    held_open: [File; 2],
+    gate: PathBuf,
+    log: Log,
+    data: TempDir,
+}
+
+impl Gated {
+    fn start(clock: Clock) -> Result<(Self, Host), Failure> {
+        let data = TempDir::new()?;
+        let [program, starts, gate] =
+            ["gated", "starts", "gate"].map(|name| data.path().join(name));
+        let made = Command::new("mkfifo").args([&starts, &gate]).status()?;
+        assert!(made.success(), "mkfifo: {made}");
+        let chrome = chrome_itself().into_iter().find(|chrome| chrome.is_file());
+        let chrome = chrome.ok_or("this computer has no Google Chrome")?;
+        let script = format!(
+            "#!/bin/sh\necho >'{}'\nread -r _ <'{}'\nexec '{}' \"$@\"\n",
+            starts.display(),
+            gate.display(),
+            chrome.display()
+        );
+        write_program(&program, &script)?;
+        let (log, writes) = Log::new(&data.path().join("chrome.log"))?;
+        let host = Host::new(vec![program], data.path(), Arc::new(clock));
+        let hears = File::options().read(true).write(true).open(&starts)?;
+        let gated = Self {
+            starts: pipe::OpenOptions::new().open_receiver(starts)?,
+            held_open: [writes, hears],
+            gate,
+            log,
+            data,
+        };
+        Ok((gated, host))
+    }
+
+    async fn has_started(&mut self) -> Outcome {
+        let mut line = [0];
+        within(MINUTE, self.starts.read_exact(&mut line)).await??;
+        Ok(())
+    }
+
+    fn has_started_again(&self) -> Result<bool, Failure> {
+        match self.starts.try_read(&mut [0]) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == ErrorKind::WouldBlock => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// The gate is open for as long as the test holds it.
+    fn open(&self) -> Result<File, Failure> {
+        let mut gate = File::options().read(true).write(true).open(&self.gate)?;
         gate.write_all(b"\n")?;
-        Ok::<_, Failure>(gate)
+        Ok(gate)
+    }
+
+    fn every_start_is_gone(self) -> Outcome {
+        drop(self.held_open);
+        self.log.wait_until_every_process_is_gone()?;
+        Ok(self.data.close()?)
+    }
+}
+
+/// 12,352 of the 12,417 Chromes that answered in 1 night on 1 Mac took under 15 s.
+#[tokio::test]
+async fn a_chrome_that_answers_14_seconds_after_its_start_is_the_only_one_and_opens_the_tab()
+-> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let (mut gated, host) = Gated::start(clock)?;
+    let answers_late = async {
+        gated.has_started().await?;
+        hands.run(Duration::from_secs(14));
+        gated.open()
     };
     let opened = async { tokio::join!(host.open(Jar::Profile), answers_late) };
     let (tab, gate) = within(MINUTE, opened).await?;
     let (tab, _gate) = (tab?, gate?);
     assert_eq!(read(&tab, "1 + 1").await?, json!(2));
-    within(MINUTE, host.close()).await
+    assert!(!gated.has_started_again()?);
+    within(MINUTE, host.close()).await?;
+    gated.every_start_is_gone()
+}
+
+/// The second start has a whole minute, because a Chrome took up to 44.3 s on a Mac with a busy disk.
+#[tokio::test]
+async fn a_chrome_that_stands_still_is_ended_after_15_seconds_and_a_second_one_opens_the_tab()
+-> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let (mut gated, host) = Gated::start(clock)?;
+    let the_second_answers_late = async {
+        gated.has_started().await?;
+        hands.run(Duration::from_secs(15));
+        gated.has_started().await?;
+        hands.run(Duration::from_secs(59));
+        gated.open()
+    };
+    let opened = async { tokio::join!(host.open(Jar::Profile), the_second_answers_late) };
+    let (tab, gate) = within(MINUTE, opened).await?;
+    let (tab, _gate) = (tab?, gate?);
+    assert_eq!(read(&tab, "1 + 1").await?, json!(2));
+    within(MINUTE, host.close()).await?;
+    gated.every_start_is_gone()
 }
 
 #[tokio::test]
-async fn a_chrome_that_never_answers_fails_after_a_minute_and_the_error_says_so() -> Outcome {
-    let data = TempDir::new()?;
-    let silent = data.path().join("silent");
-    write_program(&silent, "#!/bin/sh\nexec tail -f /dev/null\n")?;
+async fn a_chrome_that_stands_still_2_times_fails_after_75_seconds() -> Outcome {
     let (clock, hands) = Clock::seam(0, 0);
-    let host = Host::new(vec![silent], data.path(), Arc::new(clock));
-    let mut waits = hands.waits();
-    let a_minute_passes = async {
-        waits.changed().await?;
+    let (mut gated, host) = Gated::start(clock)?;
+    let both_stand_still = async {
+        gated.has_started().await?;
+        hands.run(Duration::from_secs(15));
+        gated.has_started().await?;
         hands.run(Duration::from_mins(1));
         Ok::<_, Failure>(())
     };
-    let (refusal, passed) = tokio::join!(refused(host.open(Jar::Profile)), a_minute_passes);
+    let (refusal, passed) = tokio::join!(refused(host.open(Jar::Profile)), both_stand_still);
     passed?;
     let refusal = refusal?;
-    assert_eq!(refusal, BrowserError::NoAnswer { waited_ms: 60_000 });
-    let said = "deadline: Chrome gave no answer in the 60 s since its start";
+    assert_eq!(refusal, BrowserError::NoAnswer { waited_ms: 75_000 });
+    let said = "deadline: Chrome gave no answer in the 75 s since its first start";
     assert_eq!(refusal.to_string(), said);
     let shown = CoreError::from(refusal);
     assert_eq!(shown.code(), ErrorCode::BrowserTimedOut);
-    Ok(())
+    gated.every_start_is_gone()
 }
 
 fn signal(name: &str, chrome: &str) -> Outcome {

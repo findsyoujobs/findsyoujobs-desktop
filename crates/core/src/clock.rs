@@ -50,10 +50,16 @@ impl Deadline {
     /// new to it for seconds before a kill reaches it.
     pub const CLI_END: Self = Self(Duration::from_secs(5));
 
-    /// From Chrome's start to its first answer. On 24 machines that had not started Chrome before, 1 Chrome
-    /// took 0.9 to 8.4 s, and 4 at once took up to 43.7 s.
+    /// From Chrome's start to its first answer, before the app ends it and starts 1 more. In 1 night on 1 Mac, 2 of
+    /// 12,482 starts stood still for good, and 12,352 of the 12,417 that answered took under 15 s.
+    /// <https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2027-01-01-chrome-start-stuck>
+    pub const BROWSER_STANDS_STILL: Self = Self(Duration::from_secs(15));
+
+    /// From Chrome's first start to its first answer: the 15 s of a Chrome that stands still, and a minute for the
+    /// next one. A Chrome took up to 44.3 s on a Mac with a busy disk. On 24 machines that had not started Chrome
+    /// before, 1 Chrome took 0.9 to 8.4 s, and 4 at once took up to 43.7 s.
     /// <https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52983508443>
-    pub const BROWSER_LAUNCH: Self = Self(Duration::from_mins(1));
+    pub const BROWSER_LAUNCH: Self = Self(Duration::from_secs(75));
 
     /// A new tab, or 1 read or act on a page.
     pub const PAGE_ACTION: Self = Self(Duration::from_secs(10));
