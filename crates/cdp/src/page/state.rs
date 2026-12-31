@@ -8,6 +8,9 @@ use tokio::sync::watch;
 use super::Driver;
 use crate::client::{Client, Event, SessionId};
 use crate::commands::browser::DownloadWillBegin;
+use crate::commands::network::{
+    LoadingFailed, LoadingFinished, RequestId, RequestWillBeSent, ResourceType,
+};
 use crate::commands::page::{
     DialogKind, Disposition, Enable, Frame, FrameDetached, FrameNavigated,
     FrameRequestedNavigation, FrameTree, GetFrameTree, HandleJavaScriptDialog,
@@ -58,6 +61,8 @@ pub(super) struct PageState {
     pub loaded: bool,
     /// The documents, of any frame, that asked the network for nothing for 500 ms.
     pub quiet: Vec<LoaderId>,
+    /// The requests that a document's scripts sent since the first file went in, and that still run.
+    pub sending: Vec<(LoaderId, RequestId)>,
     /// The frames that asked for a new document of their own, the newest last.
     pub asked: Vec<FrameId>,
     /// The app itself leaves the document, so a `beforeunload` dialog is accepted.
@@ -200,6 +205,14 @@ impl Listener {
             {
                 state.loaded = true;
             }
+        } else if let Some(sent) = event.parse::<RequestWillBeSent>()? {
+            if sent.kind != ResourceType::Other {
+                state.sending.push((sent.loader_id, sent.request_id));
+            }
+        } else if let Some(LoadingFinished { request_id }) = event.parse()? {
+            state.sending.retain(|(_, sent)| *sent != request_id);
+        } else if let Some(LoadingFailed { request_id }) = event.parse()? {
+            state.sending.retain(|(_, sent)| *sent != request_id);
         } else if let Some(opened) = event.parse::<JavaScriptDialogOpening>()? {
             return Ok(Answer::Dialog(session.clone(), state.answer(opened)));
         } else if event.method == "Inspector.targetCrashed" {
@@ -280,6 +293,12 @@ impl PageState {
             || event.method.starts_with("Page.")
             || event.method.starts_with("Target.")
             || event.method.starts_with("Browser.")
+            || event.method.starts_with("Network.loading")
+    }
+
+    pub fn is_sending(&self) -> bool {
+        let is_here = |loader: &LoaderId| self.documents.iter().any(|d| d.loader == *loader);
+        self.sending.iter().any(|(loader, _)| is_here(loader))
     }
 
     fn position(&self, session: &SessionId, frame: &FrameId) -> Option<usize> {
