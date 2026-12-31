@@ -848,7 +848,9 @@
     },
     "nudge_reply": "{{company}} a répondu à ta candidature.",
     "nudge_fit": "{{job}} te correspond très bien. Son score est de {{score}}.",
+    "nudge_fit_open": "Ouvrir l'offre",
     "nudge_new": "Nouvelles offres depuis hier : {{number}}",
+    "nudge_new_open": "Afficher les nouvelles offres",
     "face": {
       "open": "{{chat}}, ouverte",
       "working": "{{chat}}, au travail",

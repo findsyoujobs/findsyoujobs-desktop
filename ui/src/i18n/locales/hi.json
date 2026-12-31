@@ -844,7 +844,9 @@
     },
     "nudge_reply": "{{company}} ने आपके आवेदन का जवाब दिया।",
     "nudge_fit": "{{job}} आपके लिए बहुत अच्छा मेल है। इसका स्कोर {{score}} है।",
+    "nudge_fit_open": "नौकरी खोलें",
     "nudge_new": "कल से नई नौकरियाँ: {{number}}",
+    "nudge_new_open": "नई नौकरियाँ दिखाएँ",
     "face": {
       "open": "{{chat}}, खुली",
       "working": "{{chat}}, काम जारी",

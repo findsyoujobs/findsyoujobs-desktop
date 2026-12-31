@@ -844,7 +844,9 @@
     },
     "nudge_reply": "{{company}} 回复了你的申请。",
     "nudge_fit": "{{job}}非常适合你，评分为 {{score}}。",
+    "nudge_fit_open": "打开这个职位",
     "nudge_new": "昨天以来的新职位：{{number}}",
+    "nudge_new_open": "显示新职位",
     "face": {
       "open": "{{chat}}，已打开",
       "working": "{{chat}}，正在工作",

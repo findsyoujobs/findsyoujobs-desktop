@@ -844,7 +844,9 @@
     },
     "nudge_reply": "{{company}} hat auf deine Bewerbung geantwortet.",
     "nudge_fit": "{{job}} passt sehr gut. Die Bewertung ist {{score}}.",
+    "nudge_fit_open": "Die Stelle öffnen",
     "nudge_new": "Neue Stellen seit gestern: {{number}}",
+    "nudge_new_open": "Die neuen Stellen zeigen",
     "face": {
       "open": "{{chat}}, offen",
       "working": "{{chat}}, arbeitet",

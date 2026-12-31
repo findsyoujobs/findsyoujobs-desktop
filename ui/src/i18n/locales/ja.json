@@ -844,7 +844,9 @@
     },
     "nudge_reply": "{{company}}からあなたの応募に返信がありました。",
     "nudge_fit": "{{job}}はとてもよく合っています。スコアは{{score}}です。",
+    "nudge_fit_open": "求人を開く",
     "nudge_new": "昨日からの新しい求人：{{number}}",
+    "nudge_new_open": "新しい求人を表示",
     "face": {
       "open": "{{chat}}、表示中",
       "working": "{{chat}}、作業中",
