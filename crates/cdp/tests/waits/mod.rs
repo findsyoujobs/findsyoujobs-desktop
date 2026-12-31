@@ -9,6 +9,8 @@ pub type Failure = Box<dyn Error>;
 
 pub const MINUTE: Duration = Duration::from_secs(60);
 
+/// The end of `event`. An event that never comes is printed at once, because a rig that then fails to end Chrome
+/// hides the test's own error.
 #[allow(
     clippy::disallowed_methods,
     reason = "the wait is on the event, and an event that never comes fails the test instead of hanging it"
@@ -21,7 +23,11 @@ pub fn within<T>(
     let line = Location::caller();
     async move {
         let ended = timeout(limit, event).await;
-        ended.map_err(|_| format!("the event at {line} did not come within {limit:?}").into())
+        ended.map_err(|_| {
+            let late = format!("the event at {line} did not come within {limit:?}");
+            eprintln!("{late}");
+            late.into()
+        })
     }
 }
 

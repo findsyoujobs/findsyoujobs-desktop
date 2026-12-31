@@ -1,3 +1,4 @@
+use std::fmt::Debug;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -96,10 +97,10 @@ impl Rig {
     }
 
     pub async fn at(&self, jar: Jar, path: &str) -> Result<Tab, Failure> {
-        let tab = within(MINUTE, self.host()?.open(jar)).await??;
+        let tab = at_once(within(MINUTE, self.host()?.open(jar)).await?)?;
         let url = self.site.url(path);
         let load = |page: Page| async move { page.navigate(&url).await };
-        within(MINUTE, tab.run(Deadline::PAGE_LOAD, load)).await??;
+        at_once(within(MINUTE, tab.run(Deadline::PAGE_LOAD, load)).await?)?;
         Ok(tab)
     }
 
@@ -160,14 +161,18 @@ impl Drop for Rig {
     }
 }
 
-/// Runs `action` with the app's own deadline. An error is printed at once, because the rig's own
-/// failure to end Chrome would hide it.
+/// Prints the error of `done` now, because the rig's own failure to end Chrome would hide it.
+fn at_once<T, E: Debug>(done: Result<T, E>) -> Result<T, E> {
+    done.inspect_err(|error| eprintln!("the test met {error:?}"))
+}
+
+/// Runs `action` with the app's own deadline.
 pub async fn act<T, F>(tab: &Tab, action: impl FnOnce(Page) -> F) -> Result<T, Failure>
 where
     F: Future<Output = Result<T, PageError>>,
 {
     let done = within(MINUTE, tab.run(Deadline::PAGE_ACTION, action)).await?;
-    Ok(done.inspect_err(|error| eprintln!("the act failed: {error:?}"))?)
+    Ok(at_once(done)?)
 }
 
 pub async fn refused<T>(
