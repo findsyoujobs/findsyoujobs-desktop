@@ -276,6 +276,18 @@ class Workflows(unittest.TestCase):
         self.assertEqual(runs, ["cargo nextest run --workspace", "cargo test --workspace --doc"])
         self.assertEqual(LANGUAGES["rust"].command(REPO, ["crates/core/tests/mail/main.rs"], ""), ["cargo", "nextest", "run", "-p", "findsyoujobs-core"])
 
+    def test_each_ci_job_that_hangs_fails_within_the_hour(self):
+        for workflow, block in jobs():
+            if workflow == "ci.yml":
+                with self.subTest(field(block, "name")):
+                    self.assertRegex(block, r"(?m)^    timeout-minutes: ")
+                    for event in EVENTS:
+                        self.assertLessEqual(evaluate(field(block, "timeout-minutes"), event), 60, event)
+
+    def test_the_mutants_of_a_labelled_pull_request_get_more_time_than_the_rust_tests_alone(self):
+        limit = field(job(MATRIX_JOBS[0]), "timeout-minutes")
+        self.assertGreater(evaluate(limit, "pull_request", labels=("slow-checks",)), evaluate(limit, "pull_request"))
+
     def test_every_other_step_of_the_builds_runs_on_every_event(self):
         for name in MATRIX_JOBS:
             every = [step for step, _ in steps(job(name)) if step not in SLOW_STEPS[name]]

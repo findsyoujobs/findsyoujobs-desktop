@@ -21,6 +21,7 @@ env:
 jobs:
   rust:
     name: Rust (${{ matrix.os }})
+    timeout-minutes: ${{ contains(github.event.pull_request.labels.*.name, 'slow-checks') && 105 || 55 }}
     strategy:
       fail-fast: false
       matrix:
@@ -95,6 +96,7 @@ jobs:
 
   reach:
     name: Each assertion in a changed Rust test runs
+    timeout-minutes: 30
     runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"') }}
     steps:
       - uses: actions/checkout@v7
@@ -133,6 +135,7 @@ jobs:
 
   ui:
     name: UI (${{ matrix.os }})
+    timeout-minutes: 13
     strategy:
       fail-fast: false
       matrix:
@@ -206,6 +209,7 @@ jobs:
 
   kani:
     name: Kani
+    timeout-minutes: 10
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'slow-checks')
     runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"') }}
     env:

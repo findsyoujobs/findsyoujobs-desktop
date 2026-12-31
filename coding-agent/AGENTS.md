@@ -170,6 +170,7 @@ Specs cite these by name.
 | An agent's command leaves other agents' processes, files and git state alone. It kills no process by name, port or group, and it deletes or overwrites nothing outside its worktree, its scratch folder and its `mktemp -d` folders. The hook runs only in Claude Code | `.claude/hooks/own_checkout_only.py` |
 | A pull request adds at most 800 lines of hand-written product code. The pull request from `build` to `main` has no limit, by the director's order of 2026-12-31: "One feature branch: go and build everything in that feature branch, and then merge it directly to main." Test files don't count, product code loads no test file, a Rust file that is not a test adds no `#[path]` and no `include!`, and no pull request adds a symlink | `.github/scripts/size_check.py` |
 | A CI job skips its work only when the change can't affect it. A path that `scope.py` does not list runs every job | `.github/scripts/scope.py`, `.github/workflows/ci.yml` |
+| Each job in `ci.yml` has a time limit of about twice its longest green run, and at most 60 minutes unless the pull request has the label `slow-checks`. On 2026-12-31 a test that never ended held [a Rust job](https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52879722337/job/163705310003) for 92 minutes, until an agent cancelled it | `.github/scripts/test_workflows.py` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
 | Every commit carries a DCO sign-off | `.github/workflows/repo.yml` |
 
