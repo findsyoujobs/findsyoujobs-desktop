@@ -5,7 +5,7 @@ on:
     types: [opened, synchronize, reopened, labeled]
   merge_group:
   push:
-    branches: [main, build]
+    branches: [build]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
@@ -48,7 +48,7 @@ jobs:
         with:
           cache-bin: false
           shared-key: rust
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: false
       - name: Python for the crate lints check
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         uses: actions/setup-python@v7
