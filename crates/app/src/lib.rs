@@ -67,7 +67,6 @@ pub fn with_core<R: Runtime>(builder: Builder<R>, dispatcher: Dispatcher) -> Bui
         .setup(move |app| {
             tauri::async_runtime::spawn(forward_events(app.handle().clone(), events));
             navigation::open_windows(app)?;
-            instance::window_opened(app.handle());
             Ok(())
         })
 }
@@ -147,15 +146,17 @@ pub fn start<R: Runtime>(
 ) -> Result<(), Box<dyn Error>> {
     #[cfg(unix)]
     let signals = tauri::async_runtime::block_on(async { signals::listen() })?;
+    #[cfg(feature = "test-seams")]
+    let clock_start = seams::start(std::env::var_os(seams::CLOCK))?;
     let store = Arc::new(Store::open(data_folder)?);
     let held_ms = tauri::async_runtime::block_on(store.read(ops::running_ms))?;
     let clock = Clock::start(held_ms);
     #[cfg(feature = "test-seams")]
     let clock = seams::clock(
         clock,
-        std::env::var_os(seams::CLOCK),
+        clock_start,
         std::io::BufReader::new(std::io::stdin()),
-    )?;
+    );
     let ctx = Ctx {
         downloads: dirs::download_dir(),
         ..Ctx::new(data_folder.to_owned(), Arc::clone(&store), Arc::new(clock))?
