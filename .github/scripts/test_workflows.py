@@ -48,6 +48,7 @@ BRANCH_PUSH = "a push to a builder's branch"
 NEW_BRANCH = "the first push to a builder's branch"
 NEW_BUILD = "a push that makes build again"
 NO_COMMIT = "0" * 40
+SIGNED_SINCE = "f063ace41e9e4714091fa88ef3fce031600af497"
 SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
@@ -282,11 +283,19 @@ class Workflows(unittest.TestCase):
         for name in ("No comments outside the keep list", "Code changes carry tests"):
             self.assertRegex(job(name), r'_check\.py "\$BASE\.\.\.HEAD"\n', name)
 
+    def test_the_commit_that_the_sign_off_check_starts_after_is_the_same_in_the_workflow_the_rules_table_and_here(self):
+        self.assertEqual(re.findall(r"SIGNED_SINCE: (.+)", workflows()["repo.yml"]), [SIGNED_SINCE])
+        rows = []
+        for path in glob.glob(os.path.join(REPO, "coding-agent", "**", "*.md"), recursive=True):
+            with open(path, encoding="utf-8") as handle:
+                rows += [line for line in handle if line.startswith("| Every commit carries a DCO sign-off")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(re.findall(r"[0-9a-f]{40}", rows[0]), [SIGNED_SINCE])
+
     def test_every_commit_needs_a_sign_off_and_a_merge_commit_is_one(self):
         text = dict(steps(job("Developer Certificate of Origin")))["Every commit is signed off"]
         script = textwrap.dedent(text.split("        run: |\n", 1)[1])
         tip = re.search(r"^          TIP: (.+)$", text, re.M).group(1)
-        self.assertRegex(text, r"(?m)^          SIGNED_SINCE: [0-9a-f]{40}$")
         with tempfile.TemporaryDirectory() as repo:
             def git(*args: str) -> str:
                 done = subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@example.com", *args], cwd=repo, check=True, capture_output=True, text=True)
