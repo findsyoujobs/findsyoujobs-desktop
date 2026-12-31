@@ -174,6 +174,7 @@ impl SourceError {
                 | SourceError::Status { .. }
                 | SourceError::NotText { .. }
                 | SourceError::BadReply { .. }
+                | SourceError::NoChrome { .. }
         )
     }
 

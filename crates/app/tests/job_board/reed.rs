@@ -89,7 +89,7 @@ fn scans_at_ready() -> TauriPlugin<Wry> {
         .build()
 }
 
-/// The first job that a scan for a software engineer in London finds.
+/// The first job that a scan of Reed for a software engineer in London finds.
 async fn first_job(app: &AppHandle) -> Result<Value, Box<dyn Error + Send + Sync>> {
     let core = app.state::<Dispatcher>();
     let london = json!([{ "geonames_id": 2_643_743, "label": "London", "kind": "city" }]);
@@ -98,6 +98,13 @@ async fn first_job(app: &AppHandle) -> Result<Value, Box<dyn Error + Send + Sync
         json!({ "places": london }),
     ] {
         core.dispatch("prefs.save", wanted).await?;
+    }
+    let boards = core.dispatch("sources.list", json!({})).await?["job_boards"].take();
+    for board in boards.as_array().into_iter().flatten() {
+        let source = &board["source"];
+        let is_enabled = source == "reed";
+        let switch = json!({ "source": source, "is_enabled": is_enabled });
+        core.dispatch("sources.set_enabled", switch).await?;
     }
     let mut events = core.subscribe();
     let asked = core.dispatch("scan.run", json!({})).await?;

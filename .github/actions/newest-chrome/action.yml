@@ -22,12 +22,12 @@ runs:
       if: runner.os != 'Windows'
       shell: bash
       env:
-        CHROME: ${{ runner.os == 'macOS' && '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' || 'google-chrome' }}
+        CHROME: ${{ runner.os == 'macOS' && '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' || '/opt/google/chrome/chrome' }}
         OLDEST: 159.0.8154.107
       run: |
         version=$("$CHROME" --version)
-        echo "$version"
-        if ! printf '%s\n' "$OLDEST" "$(grep -oE '[0-9.]+' <<< "$version")" | sort -C -V; then
+        echo "$CHROME is $version"
+        if ! printf '%s\n' "$OLDEST" "$(grep -oE '[0-9][0-9.]+' <<< "$version" | head -n 1)" | sort -C -V; then
           echo "::error::This Chrome is older than $OLDEST, so a form that arrives in 2 parts can lose a row in it"
           exit 1
         fi
