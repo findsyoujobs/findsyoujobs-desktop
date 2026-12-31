@@ -100,6 +100,12 @@ test("the form that the app fills shows in the window, at the size of its room, 
   expect(core.reported).toEqual([]);
 });
 
+test("over the live view, Casey sees the application whose form it shows", async () => {
+  const { user } = await launch(page);
+  await user.click(screen.getByRole("button", { name: "Open Casey" }));
+  expect(await screen.findByText("Casey sees: Applications, Backend Engineer at Tideline")).toBeTruthy();
+});
+
 test("a view that opens before the form does shows the page as soon as there is 1", async () => {
   const { core } = await launch();
   expect(theFrame().getAttribute("aria-busy")).toBe("true");

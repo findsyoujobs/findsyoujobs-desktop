@@ -63,7 +63,7 @@ pub enum JobSort {
 }
 
 /// The input of `jobs.list`. A field it leaves out filters nothing.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct JobQuery {

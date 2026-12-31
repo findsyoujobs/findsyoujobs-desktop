@@ -129,7 +129,7 @@ The `send` module follows the rules the lab's sends taught ([design section 6.4]
 
 ### 5.3 The tables
 
-[`0043_people.sql`][people-sql] makes them:
+[`0044_people.sql`][people-sql] makes them:
 
 | Table | What a row is |
 |---|---|
@@ -250,7 +250,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
 | T12.1 | `crates/linkedin` behind its build feature, the message path, the `browser` path, both CI checks | Step 11 | The boundary tests pass |
-| T12.3 | Migration 0043 and the core's actions | T12.1 | Dispatcher tests for each action |
+| T12.3 | Migration 0044 and the core's actions | T12.1 | Dispatcher tests for each action |
 | T12.4 | Crate: `session`, `human`, `pacing`, `router`, and the pause rules in the core | T12.1 | The crate's unit tests pass |
 | T12.5 | Crate: `people` | T12.4 | Their fixture tests pass |
 | T12.6 | Crate: `send` with settle; the core's messages wiring | T12.4 | The settle tests pass |
@@ -321,7 +321,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [R12.21]: 12-linkedin-plugin.md#r12-21
 [people-messages]: ../../crates/people/src/message.rs
-[people-sql]: ../../crates/store/migrations/0043_people.sql
+[people-sql]: ../../crates/store/migrations/0044_people.sql
 [people-plan]: ../../crates/core/src/people/plan.rs
 [ui-47]: ui.md#47-referrals
 [ui-411]: ui.md#411-settings

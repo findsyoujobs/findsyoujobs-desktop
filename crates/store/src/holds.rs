@@ -36,6 +36,13 @@ const OF: &str = concat!(
     open!(),
     " AND id = (SELECT hold_id FROM operations WHERE id = ?1 AND state = 'waiting')"
 );
+const OF_CHAT: &str = concat!(
+    open!(),
+    " AND id = (SELECT hold_id FROM operations WHERE state = 'waiting' AND hold_id IS NOT NULL
+        AND (id = (SELECT turn_id FROM chats WHERE id = ?1) OR parent_id IN
+            (SELECT operation_id FROM chat_messages WHERE chat_id = ?1 AND role = 'tool'))
+        ORDER BY parent_id IS NULL DESC, rowid DESC LIMIT 1)"
+);
 const ADD: &str = "INSERT INTO llm_holds
     (id, provider, model, reason, detail, until_at, wait_ms, created_at)
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)";
@@ -63,8 +70,8 @@ const OF_WAITING: &str = "SELECT hold_id FROM operations
     ORDER BY rowid LIMIT 1";
 
 pub(crate) const STATEMENTS: &[&str] = &[
-    OPEN, OVER, AT, GET, OF, ADD, REPLACE, SET_PROBE, CLEAR, END_WAIT, FREE, FREE_ALL, FREE_1,
-    PARK, OF_WAITING,
+    OPEN, OVER, AT, GET, OF, OF_CHAT, ADD, REPLACE, SET_PROBE, CLEAR, END_WAIT, FREE, FREE_ALL,
+    FREE_1, PARK, OF_WAITING,
 ];
 
 /// Why calls to a model wait.
@@ -215,6 +222,11 @@ pub fn get(db: &Connection, id: &str) -> Result<Option<Hold>, StoreError> {
 /// The hold that 1 operation waits for.
 pub fn of(db: &Connection, operation_id: &str) -> Result<Option<Hold>, StoreError> {
     Ok(db.query_row(OF, [operation_id], hold).optional()?)
+}
+
+/// The hold that a chat's turn waits for, or else the newest work that its turns queued.
+pub fn of_chat(db: &Connection, chat_id: &str) -> Result<Option<Hold>, StoreError> {
+    Ok(db.query_row(OF_CHAT, [chat_id], hold).optional()?)
 }
 
 /// The hold that every unfinished operation of `kind` waits for.

@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { AppInfo, Language, Theme } from "../api/types";
 import type de from "../i18n/locales/de.json";
+import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 
 const refusal = { code: "action_panicked", detail: "settings.update panicked: the core broke" };
@@ -380,7 +381,25 @@ test.each<[string, (core: FakeCore) => unknown, string]>([
 
 test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
   await launch();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "Referrals", "My resume", "Usage$0.00 in 7 days", "Settings", "General", "AI models", "Job search", "Applicant details", "Referrals", "Mailbox", "About"]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "Referrals", "My resume", "Usage$0.00 in 7 days", "Settings", "General", "AI models", "Job search", "Applying", "Applicant details", "Referrals", "Mailbox", "About", ""]);
+});
+
+test("R13.6: Submit on autopilot is on until the user turns it off in Applying, and a save that fails names it", async () => {
+  const { core, user } = await launch();
+  await user.click(screen.getByRole("button", { name: "Applying" }));
+  const submits = await screen.findByRole<HTMLInputElement>("switch", { name: "Submit on autopilot Applications go out under your name with no click." });
+  expect(submits.checked).toBe(true);
+  expect(screen.getByRole("region", { name: "Autopilot" })).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  core.refusals.set("settings.update", refusal);
+  await user.click(submits);
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { name: "Submit on autopilot did not save" })).toBeTruthy();
+  expect(submits.checked).toBe(true);
+  core.refusals.clear();
+  await user.click(within(alert).getByRole("button", { name: "Save again" }));
+  await vi.waitFor(() => expect(core.settings().autopilot_apply).toBe(false));
+  expect(submits.checked).toBe(false);
 });
 
 test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {

@@ -176,12 +176,12 @@ function Refers({ shell, store, job }: Props) {
 }
 
 /** The applications, and the way to 1 of them. */
-export type Tracking = { applications: ApplicationsStore; track: (id: string) => void };
+export type Tracking = { applications: ApplicationsStore; track: (id: string) => void; ask: (job: string) => void };
 
 const written = { writing: "discover.applied.writing", ready: "discover.applied.ready", out_of_date: "discover.applied.ready", not_written: "discover.applied.not_written" } as const;
 
 /** The application of this job: how far its resume is, the way to it and the way back. */
-function Started({ shell, store, job, referrals, applications, track }: Props & { referrals: ReferralsStore } & Tracking) {
+function Started({ shell, store, job, referrals, applications, track }: Props & { referrals: ReferralsStore } & Omit<Tracking, "ask">) {
   const { t } = shell;
   const { list, moved } = useSyncExternalStore(applications.subscribe, applications.read);
   const { people } = useSyncExternalStore(referrals.subscribe, referrals.read);
@@ -224,7 +224,7 @@ function useReferral(shell: Ready, store: ReferralsStore, known: ModelsState): {
 }
 
 export function JobDetail(props: Props & Tracking & { models: ModelsStore; referrals: ReferralsStore; moved: boolean; failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void; starting: boolean }) {
-  const { shell, store, models, referrals, job, moved, failed, missing, set, starting, applications, track } = props;
+  const { shell, store, models, referrals, job, moved, failed, missing, set, starting, applications, track, ask } = props;
   const { t, settings } = shell;
   const known = useSyncExternalStore(models.subscribe, models.read);
   const { language } = settings;
@@ -271,6 +271,10 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
             {t("discover.open")}
           </button>
         )}
+        <button type="button" onClick={() => ask(job.id)} className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-accSoft px-3.5 text-13.5 font-bold text-accText">
+          <Icon name="spark" size={16} />
+          {t("casey.ask_about")}
+        </button>
         {job.trashed_at === null && !job.is_tracked && (
           <button type="button" onClick={() => store.trash(job.id)} className={quiet}>
             <Icon name="trash" size={16} />

@@ -62,7 +62,7 @@ The app defines every value below once, as a CSS custom property on `:root` for 
 | `winSh` | `0 24px 70px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05)` | `0 30px 80px rgba(0,0,0,.6),0 0 0 1px #3A3A3F` | The shadow of the Casey panel, dialogs and menus |
 | `cardSh` | `0 1px 2px rgba(0,0,0,.06),0 0 0 1px rgba(0,0,0,.03)` | `0 0 0 1px #2C2C30` | Cards and panels |
 | `bubble` | `#F2F2F4` | `#2E2E33` | Casey's messages |
-| `mine` | `#167A90` | `#1F8EA5` | The candidate's messages |
+| `mine` | `#167A90` | `#1B8096` | The candidate's messages |
 | `ring` | `#E5E5EA` | `#3A3A3F` | The score ring's track and a dashed empty box |
 | `ringStrong` | `#D1D1D6` | `#48484E` | Onboarding's step circles, radio circles, check boxes and the drop zone's dashed border |
 | `listBg` | `#F7F7F9` | `#1C1C1F` | Casey's face rail and chat list |
@@ -100,8 +100,8 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 | Step | Values |
 |---|---|
 | Size, in px | 28, 26, 24, 23, 22, 20, 19, 18, 17, 16, 15, 14.5, 14, 13.5, 13, 12.5, 12, 11.5, 11, 10.5 |
-| Line height | normal, 1, 1.2, 1.25, 1.3, 1.4, 1.45, 1.5, 1.55, 1.6 |
-| Letter spacing | title -0.02em, panel -0.01em, name 0.02em, figure 0.07em, label 0.08em, group 0.09em, paper 0.12em |
+| Line height | normal, 1, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6 |
+| Letter spacing | title -0.02em, panel -0.01em, name 0.02em, menu 0.06em, figure 0.07em, label 0.08em, group 0.09em, paper 0.12em |
 | Weight | normal 400, medium 500, semibold 600, bold 700, extrabold 800 |
 
 **The roles.** A text of the same role has the same type on every screen.
@@ -316,12 +316,13 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 
   | Work | Tokens in and out of 1 call | By the dearest listed model, at $8 and $40 a million | The screen says |
   |---|---|---|---|
+  | A score, in a plan of Casey's | 5,000 and 800 ([estimate][d-9.1]) | $0.072 | $0.08 |
   | A tailored resume, 1 to 3 calls | 6,000 and 3,000 ([estimate][d-9.1]) | $0.168 | $0.17 |
   | A page of a form | 15,244 and 1,417 ([measured on 1 form][d-9.1]) | $0.179 | $0.18 |
   | A mail | 1,000 and 100, an estimate from the 2,000 characters it sends | $0.012 | $0.02 |
   | The words of a referral ask, 1 to 3 calls | 4,000 and 300, an estimate from the resume and the first 6,000 characters of the posting | $0.044 | $0.05 |
 
-  A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. A score has no row, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). The screen says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
+  A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. Every other screen shows no likely cost for a score, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). A plan of Casey's names no jobs yet, so the core has no price for it. The screen of a run says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
 - A call that went beyond a used-up plan says "Your plan is used up, so this call was paid extra usage." and its dollars, in place of "Your plan covers the call."
 - "Check key" says "The check is 1 small call." and its cost. In Settings, "Test" says "Test makes 1 small call." and its cost, until its answer names the real cost.
 - While the app keeps a resume that no model was asked to read, each way to a first model says that the model will read it, and the cost. The form of a key, "Connect" and "Continue with Claude Code" say "When you connect a provider, its model reads your resume 1 time to suggest job titles." "Use for all work" and the row "Reading your resume" say "When you give a model your work, it reads your resume 1 time to suggest job titles." The form of a model on this computer says it too, because the test that finds its model also gives it the work.
@@ -848,6 +849,14 @@ Casey floats at the bottom right of every screen, the live view included. Dockin
 
 **The bubble.** A 64 px circle, 22 px from the right and the bottom, `accSoft`, with the shadow `0 8px 24px rgba(22,122,144,.28), 0 0 0 3px` in `bg`. Casey (wink, 46 px) sits inside. A badge of at least 20 px counts the unread chats, named "2 unread Casey chats" or "1 unread Casey chat" ([R13.16][R13.16]).
 
+**The nudge** ([13-chat-agent.md section 5.4][s13-ui]). A note of 272 px stands beside the bubble, on `win` with `winSh` and radius 14, in 13.5 px. A press opens what it tells about, and an x named "Hide this message" closes it. While the window is open, the note does not show.
+
+| News | Words | A press opens |
+|---|---|---|
+| A reply | "Halcyon Labs replied to your application." | Applications, with that application open |
+| A great fit | "AI Engineer at Halcyon Labs is a great fit. Its score is 91." | Discover, with that job open |
+| New jobs | "New jobs since yesterday: 12" | Discover, the tab "New" |
+
 **The panel.** A dialog named "Casey", 12 px from the top, the right and the bottom, radius 22, `win`, `winSh`. It is 452 px wide with the face rail, 600 px with the chat list, and 916 px expanded. At 1024 px the panel stays at 452 px and has no expand button.
 
 | Part | What it holds |
@@ -900,6 +909,16 @@ The Help chat's header reads "Help" and "Tours and how-to".
 | A code (`CaseyCode`, mail icon) | "Your turn: the code from Workday", "Workday sent a code to the email on your account. Type it below and I finish the form." | "Connect your mailbox" | |
 | Key refused (`CaseyFailed`, `bad`) | "Your Anthropic API key was refused", "The key was deleted or turned off at console.anthropic.com. Nothing was charged. Paste a new key, or answer with the Claude Max plan on this Mac." | "Paste a new key", "Use Claude Max instead", "Show details" | "Autopilot paused 3 runs. They go again once a key works." |
 | No model (`CaseyNoModel`, spark) | "Casey needs a model to answer", "No provider is set. Pick a model and this chat goes on, with what you typed kept." A note follows the card: "The app found the claude command on this Mac. Signing in takes about a minute." | "Pick a model", "Open Settings, AI providers" | "Jobs still get a keyword score. Scoring with a model, tailoring and applying wait for one." |
+
+**Built today.** 4 alerts are built: a spend limit, a refused key, any other hold of a provider, and no model. These parts differ from the boards, each by its row:
+
+- A spend limit holds the work that Casey queued, such as a run of scores, and never Casey's own answer. So the alert stays in the chat after the turn ended, until that work goes on.
+- The alert of a spend limit has no "Wait until midnight", because the work waits without a press. Its line says when the limit resets, and its foot says how much work waits ([R13.20][R13.20], [R13.24][R13.24]).
+- The alert of a refused key reads "OpenRouter refused this key.", as Settings does ([R13.21][R13.21]). Its buttons are "Paste a new key" and "Pick a model", which opens the menu of the models ([R13.22][R13.22]). Its title is `bad`, because `ink3` on `badSoft` has a contrast of 4.31 in light, and [R1.18][R1.18] asks for 4.5.
+- The alert of a missing model has no foot, because the app gives no keyword score ([R13.24][R13.24]). Its second button is "Open AI models", the name of that section in Settings ([R13.23][R13.23]).
+- The times, the counts and "Show older conversations" are `ink3` on `listBg`, where the boards draw `mute` with a contrast of 4.22 ([R1.18][R1.18]).
+
+2 more parts have no board. The nudge is 1. The other is the line "You stopped Casey.", in Casey's bubble, which ends a turn that the user stopped ([13-chat-agent.md section 5.1][s13-loop], item 5).
 
 **The composer** (radius 18) is named "Message Casey". Its placeholder reads "Ask Casey to do something…", "Casey is working. Type to add something.", "Type the answer, or open the live view" or "Type the code from Workday". It holds 2 chips and a 32 px round button.
 
@@ -1382,7 +1401,7 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | Settings names in other text | Text that names a Settings section uses the section's nav label. "Settings, Job discovery" becomes "Settings, Job search". "Settings, AI providers" becomes "Settings, AI models". "Settings, Data" becomes "Settings, Privacy and data". "Change in Your facts" and "in Job discovery" name "Applicant details" and "Job search". Casey's kicker "Setting changed, Job discovery" reads "Setting changed, Job search" | `DiscoverEmpty`, `Casey`, `CaseyNoModel`, `CaseyModel`, the Activity run pane, General's Indian forms row and Applicant details' expected CTC row use names the Settings nav doesn't have. The nav is the 1 place that draws the sections |
 | The autopilot card's second line | The 4 forms of the `Shell` board, listed in [section 4.1][s-shell] | The screen components draw other lines, such as "Applies at 75+ · next scan 9:00". The shell is the component that owns the sidebar |
 | Where the narrow layout starts | Below a window width of 1180 px, every screen uses its 1024 px layout | The canvas draws 1280 and 1024 only. At 1180 px the 216 px sidebar and the 380 px list leave too little for the detail pane |
-| Casey's footer with "Submit on autopilot" off | "Autopilot submits only when you press Apply now. Change it in Settings, Applying." | The canvas draws only the "on" line. The words come from onboarding's "No, only when I press Apply now" |
+| Casey's footer with "Submit on autopilot" off | "Submit on autopilot is off, so an application waits for your click. Change it in Settings, Applying." | The canvas draws only the "on" line. The app has no button named "Apply now" |
 | Casey's halo with Reduce Motion | The halo holds still at opacity 0.9 | The canvas stops every transition and the tour's pulse, and leaves the halo running. An endless pulse is the motion Reduce Motion asks to stop |
 | An offline banner | No banner. Each screen shows the failure where the work failed, such as Discover's error card and the inbox's "Offline" badge | The canvas draws the offline case as "The 11:00 scan failed: no internet" |
 | The focus ring | A visible 2 px `acc` ring with a 2 px offset on every control | The canvas draws no focus style, and [section 7][s-a11y] needs one |
@@ -1516,7 +1535,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 
 1. The candidate presses the Casey bubble, or "Ask Casey" on Job detail, which opens a chat about that job ([section 4.8][s-casey]).
 2. The candidate types in the composer, or presses a chip such as "Who can refer me?", then presses "Send".
-3. Casey works. The header reads "Casey · working for 6s", the work log grows, and "Stop Casey" replaces "Send".
+3. Casey works. The header reads "Casey · working for 6s", the work log grows, and "Stop Casey" replaces "Send". After a press on it, the chat reads "You stopped Casey."
 4. Before work that spends money, Casey shows its plan card and runs it. Each action shows as an action card with "Undo" or "Stop".
 5. A rule, such as "never apply to staffing agencies", saves as an action card "Rule saved, 10:12" and a rules card that names "Settings, Applying, Your rules".
 6. The model chip picks which model answers this chat. The autonomy chip picks "Autopilot", "No sending" or "Read only" for Casey alone.
@@ -1607,7 +1626,14 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R12.24]: 12-linkedin-plugin.md#r12-24
 [R12.26]: 12-linkedin-plugin.md#r12-26
 [R13.5]: 13-chat-agent.md#r13-5
+[s13-ui]: 13-chat-agent.md#54-the-ui
 [R13.16]: 13-chat-agent.md#r13-16
+[R13.20]: 13-chat-agent.md#r13-20
+[R13.21]: 13-chat-agent.md#r13-21
+[R13.22]: 13-chat-agent.md#r13-22
+[R13.23]: 13-chat-agent.md#r13-23
+[R13.24]: 13-chat-agent.md#r13-24
+[s13-loop]: 13-chat-agent.md#51-the-loop
 [s2-5.9]: 02-store-and-runner.md#59-the-ui
 [R3.20]: 03-llm.md#r3-20
 [R3.21]: 03-llm.md#r3-21

@@ -9,7 +9,8 @@ use serde_json::{Map, Value};
 use crate::dispatch::{ACTIONS, ActionSpec, Agent, Cost};
 
 fn all() -> impl Iterator<Item = &'static ActionSpec> {
-    let is_tool = |action: &&ActionSpec| !matches!(action.agent, Agent::Excluded(_));
+    let is_tool =
+        |action: &&ActionSpec| !matches!(action.agent, Agent::Excluded(_) | Agent::Withheld(..));
     ACTIONS.iter().filter(is_tool)
 }
 
