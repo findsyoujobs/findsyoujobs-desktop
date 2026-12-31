@@ -7,7 +7,8 @@
     "settings": "设置",
     "usage": "用量",
     "spent": "7 天内 {{spend}}",
-    "working": "进行中"
+    "working": "进行中",
+    "referrals": "内推"
   },
   "onboarding": {
     "title": "设置你的求职搜索。",
@@ -15,6 +16,7 @@
     "ready_skipped": "已完成 {{done}} / {{all}}，跳过 {{skipped}}。",
     "saved": "完成的每一步都会保存",
     "continue": "继续",
+    "skip": "跳过这一步",
     "continue_with": "用 {{name}} 继续",
     "number": "第 {{number}} 步，共 {{all}} 步",
     "here": "你在这一步",
@@ -25,7 +27,8 @@
       "resume": "你的简历",
       "wanted": "你想要的工作",
       "chrome": "Google Chrome",
-      "mailbox": "求职邮箱"
+      "mailbox": "求职邮箱",
+      "people": "{{site}}"
     },
     "failed": "这一步没有完成",
     "needs_country": "选择你的国家后才能继续。",
@@ -75,8 +78,13 @@
       "best_line": "应用会读取邮箱里的所有邮件，所以不要让个人邮件进来。",
       "make": "创建 Gmail 地址",
       "resume": "你的简历上是 {{address}}。请登录那个邮箱，这样到处都用同 1 个地址。",
-      "skip": "跳过这一步",
-      "skip_line": "跳过后，你需要自己输入登录验证码，并手动移动每份申请。"
+      "skip_line": "跳过后，你需要自己输入登录验证码，并手动移动每份申请。",
+      "skipped": "已跳过 · 登录验证码由你自己输入"
+    },
+    "people": {
+      "before": "内推请求",
+      "skip_line": "跳过后，申请会直接发出，不请求内推。",
+      "way_out": "你可以随时在设置中关闭内推。"
     }
   },
   "discover": {
@@ -304,6 +312,20 @@
       "ready": "它的简历已经写好。不会发送任何内容。",
       "not_written": "它还没有简历。不会发送任何内容。",
       "open": "去看看"
+    },
+    "referrer": {
+      "add": "添加内推人",
+      "sub": "公司里为你内推的人。应用只为这个职位保存此人。",
+      "name": "姓名",
+      "contact": "电子邮箱或电话",
+      "may_name": "对方说我可以使用其姓名",
+      "may_name_line": "不勾选时，询问是否有内推的表单会得到“否”。",
+      "title": "{{name}} 为你内推。",
+      "named": "此职位的表单询问时会得到这个姓名。",
+      "unnamed": "此职位的表单询问时会得到“否”，因为对方还没有同意你使用其姓名。",
+      "change": "更改",
+      "remove": "移除",
+      "failed": "内推人没有保存"
     }
   },
   "applications": {
@@ -357,7 +379,14 @@
       "free": "免费",
       "started": "你开始了这份申请",
       "resume_written": "应用写了一份针对职位的简历",
-      "resume_edited": "你修改了简历"
+      "resume_edited": "你修改了简历",
+      "replied": {
+        "yes": "{{name}} 答应内推",
+        "no": "{{name}} 拒绝内推",
+        "other": "{{name}} 回复了内推请求"
+      },
+      "answered": "对“{{question}}”的回答：{{answer}}",
+      "answered_line": "来自此职位的内推记录。{{company}} 的其他职位会得到“否”，直到有人答应内推。"
     },
     "by": {
       "user": "你",
@@ -594,7 +623,8 @@
     "applicant": "申请人信息",
     "job_search": "你的求职",
     "applying": "申请",
-    "mailbox": "邮箱"
+    "mailbox": "邮箱",
+    "asks": "内推"
   },
   "general": {
     "language": "应用语言",
@@ -725,7 +755,8 @@
       "apply": "填写申请",
       "chat": "Casey",
       "mail": "归类不明确的邮件",
-      "mail_check": "读取你的邮箱"
+      "mail_check": "读取你的邮箱",
+      "referral": "请求内推"
     },
     "provider_of": "{{work}},提供商",
     "model_of": "{{work}},模型",
@@ -825,6 +856,7 @@
     "on": "开",
     "undone": "已撤销",
     "was": "之前：{{from}}。现在：{{to}}。",
+    "membership": "你用于内推的账号方案",
     "logs_kept": "应用保留日志的天数",
     "activity_kept": "应用保留活动记录的天数",
     "actions_one": "{{number}} 个操作",
@@ -837,6 +869,7 @@
       "restored": "职位已恢复",
       "followed": "已关注公司",
       "unfollowed": "已取消关注公司",
+      "referrer": "内推人已更改",
       "board_on": "招聘网站已开启",
       "board_off": "招聘网站已关闭",
       "board_followed": "已关注招聘网站",
@@ -1024,7 +1057,14 @@
     "no_choose": "Casey 还不能在页面上选择选项。",
     "no_type": "Casey 还不能在页面上输入文字。",
     "no_upload": "Casey 还不能向页面上传文件。",
-    "element_expired": "Casey 还没来得及操作，页面就变了。"
+    "element_expired": "Casey 还没来得及操作，页面就变了。",
+    "people_off": "没有连接用于内推的账号，或请求内推已关闭。请在设置的“内推”中更改。",
+    "people_signed_out": "应用请求内推的网站已将你退出登录。请在“内推”页面重新登录。",
+    "people_checkpoint": "该网站需要确认是你本人。请在“内推”页面打开验证并自行完成。",
+    "people_paused": "网站显示了限制，因此内推请求已暂停。“内推”页面会说明暂停到何时。",
+    "person_gone": "此人的页面已不在该网站上。",
+    "site_changed": "网站显示了应用不认识的页面，因此应用在那里停下，没有再发送任何内容。",
+    "ask_is_out": "这个请求已经发出，应用无法停止它。"
   },
   "tailored": {
     "title": "针对职位的简历",
@@ -1238,6 +1278,7 @@
     "unopened": "申请表的状态没有打开",
     "step": {
       "queued": "即将开始。",
+      "chrome": "正在启动 Google Chrome。首次启动可能需要 1 分钟。",
       "resume": "应用正在准备你的简历。",
       "opening": "应用正在打开申请表。",
       "filling": "应用正在填写申请表。",
@@ -1271,7 +1312,8 @@
       "rule": "按应用的规则",
       "candidate": "你的回答",
       "model": "由你的 AI 模型给出",
-      "left_empty": "留空"
+      "left_empty": "留空",
+      "referral": "来自此职位的内推记录"
     },
     "pictures": "已填申请表的截图在",
     "failed": {
@@ -1413,5 +1455,383 @@
     "fits_none": "它不符合任何申请。",
     "attach": "关联到申请",
     "attach_name": "将“{{subject}}”关联到申请"
+  },
+  "referrals": {
+    "people_one": "{{number}} 人",
+    "people_other": "{{number}} 人",
+    "companies_one": "{{number}} 家公司",
+    "companies_other": "{{number}} 家公司",
+    "found_at": "{{companies}}的 {{people}}",
+    "asks_today_one": "今天发出 {{number}} 个请求",
+    "asks_today_other": "今天发出 {{number}} 个请求",
+    "asks_paused_one": "{{number}} 个请求已暂停",
+    "asks_paused_other": "{{number}} 个请求已暂停",
+    "replies_one": "{{number}} 条回复在等你",
+    "replies_other": "{{number}} 条回复在等你",
+    "nobody": "还没有人",
+    "today_at": "{{time}}",
+    "day_at": "{{day}} {{time}}",
+    "read_replies": "读取回复",
+    "reading": "正在读取回复",
+    "more": "更多：已归档的人、你永远不想请求的人",
+    "more_title": "应用不会打扰的人",
+    "archived": "已归档的人",
+    "archived_none": "还没有人。请求发出 60 天没有答复，应用就把这个人归档。",
+    "never": "你永远不想请求的人",
+    "never_none": "还没有人。请求的窗口里有相应的按钮。",
+    "unopened": "你的内推没有打开",
+    "account": {
+      "named": "{{site}} 上的 {{name}}",
+      "signed_out": "{{site}} 让你退出了登录",
+      "checkpoint": "{{site}} 想确认是你本人",
+      "to_continue": "{{site}} 恢复正常",
+      "paused": "{{site}} 暂停至 {{when}}",
+      "for_good": "{{site}} 永久限制了你的账号",
+      "read": "回复读取于 {{when}}",
+      "never_read": "还没有读取回复",
+      "last_read": "上次读取：{{when}}"
+    },
+    "membership": {
+      "free": "免费账号",
+      "premium": "Premium 账号",
+      "sales_navigator": "Sales Navigator 账号",
+      "recruiter_lite": "Recruiter Lite 账号"
+    },
+    "signal": {
+      "throttled": "要求放慢速度",
+      "limit": "有 1 种请求不能再发",
+      "restricted": "邀请受限"
+    },
+    "meter": {
+      "notes": "邀请附言",
+      "invites": "邀请",
+      "messages": "消息"
+    },
+    "span": {
+      "day": "今天 {{used}}/{{most}}",
+      "week": "本周 {{used}}/{{most}}",
+      "month": "本月 {{used}}/{{most}}"
+    },
+    "remaining": "剩 {{number}}",
+    "none_remain": "已用完",
+    "next_free": "下一个：{{when}}",
+    "limits": "这些限额从何而来",
+    "no_notes": "{{when}} 之前没有邀请附言可用。",
+    "no_notes_line": "你的账号每月有 {{number}} 个。在此之前，每个邀请都不带附言，对方接受后再发请求。",
+    "view": "内推视图",
+    "people_tab": "人员",
+    "asks_tab": "请求",
+    "search": "搜索人员",
+    "search_name": "按姓名或职位搜索人员",
+    "company": "公司",
+    "all": "全部 {{number}}",
+    "turn": {
+      "on_you": "等你处理",
+      "on_them": "等对方处理",
+      "finished": "已结束"
+    },
+    "goes_out": "发出时间：{{when}}",
+    "applies": {
+      "days_over": "{{when}} 投递，即首个请求后 {{days}}",
+      "reply": "{{when}} 投递，因为有人回复了",
+      "nobody_left": "{{when}} 投递，因为没有人可以再请求",
+      "no_wait": "{{when}} 投递。你选择了不等待",
+      "days_unasked": "{{when}} 投递，即你选择内推后 {{days}}"
+    },
+    "ended": {
+      "reply": "{{name}} 回复了，等待于 {{when}} 结束",
+      "over": "等待于 {{when}} 结束"
+    },
+    "apply_now": "立即投递",
+    "wait": {
+      "title_zero": "不等待",
+      "title_one": "等待 24 小时",
+      "title_other": "等待 {{number}} 天",
+      "during": "应用在等待期间写简历。有回复就提前结束等待。",
+      "at_once": "“立即投递”会马上发送申请。",
+      "for_good": "发出的内容无法收回。",
+      "tip": "表单会发给雇主",
+      "change": "在“设置”的“内推”中更改等待时间",
+      "keep": "继续等待"
+    },
+    "head": {
+      "person": "人员",
+      "years": "在职年数",
+      "connect": "你们的关系",
+      "why": "应用为什么选了这个人",
+      "ask": "请求",
+      "person_job": "人员和职位",
+      "state": "状态",
+      "out": "发出了什么",
+      "next": "下一步"
+    },
+    "not_known": "未知",
+    "years_tip": "{{site}} 只在本人的页面上显示，而应用不会为了看一个人而打开页面。",
+    "degree": {
+      "1": "1 度",
+      "2": "2 度",
+      "3": "3 度"
+    },
+    "degree_long": "{{degree}}人脉",
+    "why_role": {
+      "hiring_manager": "很可能是招聘经理。",
+      "peer": "做的就是这个职位的工作。",
+      "recruiter": "为这家公司招聘。",
+      "leadership": "在这家公司带团队。",
+      "other": "在这家公司工作。"
+    },
+    "why_near": {
+      "1": "已经是你的人脉，所以请求是一条消息，不占用邀请，也不占用附言。",
+      "2": "你们有共同人脉，所以排在前面。",
+      "3": "3 度人脉，所以更近的人排在前面。"
+    },
+    "standing": {
+      "found": "已找到",
+      "queued": "邀请排队中",
+      "paused": "已暂停",
+      "checking": "正在核对",
+      "invite_sent": "邀请已发送",
+      "message_sent": "消息已发送",
+      "no_reply": "还没有回复",
+      "accepted": "已接受",
+      "replied": "已回复，等你处理",
+      "referred": "已内推",
+      "declined": "已拒绝",
+      "not_confirmed": "未确认"
+    },
+    "message_queued": "消息排队中",
+    "step": {
+      "found": "没有请求。你设置的是每个职位 {{number}} 人。",
+      "too_late": "没有请求。等待已结束。",
+      "noted": "{{when}} 发邀请，请求写在附言里。",
+      "last_note": "它用掉本月最后一条附言。",
+      "bare": "{{when}} 发不带附言的邀请。对方接受后再发请求。",
+      "none_left": "{{when}} 发不带附言的邀请。附言已用完，所以对方接受后再发请求。",
+      "message": "{{when}} 发内推消息。",
+      "soon": "限额允许时就发出。",
+      "reading": "请求已写在附言里发出。应用每 6 小时查看一次回复。",
+      "checking": "应用正在 {{site}} 上查找它。",
+      "waiting": "应用每 6 小时查看一次答复。如果没有变化，将于 {{when}} 归档。",
+      "replied": "请你回复。应用不会替你回答任何人。",
+      "referred": "没有要做的事了。",
+      "declined": "对方拒绝了。应用不会再请求这个人。",
+      "not_confirmed": "应用在 {{site}} 上找了 3 次，什么也没找到。它从不把一个请求发两次。"
+    },
+    "held": {
+      "signed_out": "自 {{when}} 起暂停。你重新登录后约 20 分钟发出。",
+      "checkpoint": "暂停中，等你完成 {{site}} 的验证。",
+      "to_continue": "暂停中，等你按“继续发送”。",
+      "off": "暂停中，等你重新连接 {{site}}。",
+      "until": "暂停至 {{when}}。",
+      "for_good": "已暂停。{{site}} 永久限制了你的账号。",
+      "asks_off": "已暂停。设置中关闭了请求内推。"
+    },
+    "not_asked": {
+      "never": "你永远不想请求这个人。",
+      "stopped": "你停止了这个请求。",
+      "already_invited": "你自己已经邀请过这个人。",
+      "asks_for_email": "{{site}} 要求填写对方的邮箱地址，所以什么也没发出。",
+      "no_invite": "{{site}} 不提供邀请这个人的选项，所以什么也没发出。",
+      "already_connected": "你们已经是人脉，所以没有发邀请。",
+      "not_connected": "{{site}} 不接受发给这个人的消息，所以什么也没发出。",
+      "draft_in_the_way": "你有一条给这个人的消息还没发送。应用没有动它，也没有发送任何内容。",
+      "not_there": "它一直没有出现在 {{site}} 上，所以什么也没发出。"
+    },
+    "read": {
+      "note": "看附言",
+      "invite": "看邀请",
+      "message": "看消息",
+      "thread": "看对话",
+      "both": "两条都看"
+    },
+    "out": {
+      "noted": "一个邀请，请求写在附言里，{{number}}/{{most}} 个字符。",
+      "bare": "一个不带附言的邀请。对方接受后再发请求。"
+    },
+    "stop": "停止这个请求",
+    "find": "在 {{company}} 再找 10 个人",
+    "finding": "正在 {{company}} 找人",
+    "found_none": "应用在 {{company}} 没有找到人。",
+    "not_searched": "应用还没有在 {{company}} 找过人。",
+    "which": {
+      "title": "{{site}} 上的哪家公司是 {{company}}？",
+      "line": "应用只在你选择的公司里找人，并把你的答案用于 {{company}} 的所有职位。",
+      "none": "都不是"
+    },
+    "dialog": "内推请求",
+    "open_on": "在 {{site}} 上打开",
+    "words": "发出的原话",
+    "words_queued": "将要发出的原话",
+    "history": "发生了什么，从最早开始",
+    "card": {
+      "note": "邀请附言",
+      "bare": "不带附言的邀请",
+      "message": "消息",
+      "more": "对方接受后的更多说明",
+      "queued": "尚未发送",
+      "unsent": "没有发送",
+      "short": "{{number}}/{{most}} 个字符",
+      "long": "{{number}} 个字符",
+      "no_note": "没有附言。",
+      "notes_gone": "没有附言。到 {{when}} 为止，当月的 {{number}}/{{number}} 条已全部发出。",
+      "notes_taken": "没有附言。当月的 {{number}}/{{number}} 条都在它之前发出。",
+      "follows": "{{name}} 接受后，请求会以消息发出，没有 {{most}} 个字符的限制。",
+      "facts": "其中每个事实都在你的简历上。",
+      "last_note": "当月最后一条附言（{{number}}/{{number}}）。",
+      "pool": "开头的句子从一组句子中选出。写它时没有读取其他人的主页。"
+    },
+    "past": {
+      "found": "在 {{company}} 的人员搜索中找到",
+      "no_profile": "应用没有打开对方的页面。",
+      "noted": "邀请已发送，带附言",
+      "bare": "邀请已发送，不带附言",
+      "message": "消息已发送",
+      "read_back": "已在 {{site}} 上核对，{{when}}。",
+      "accepted": "对方接受了",
+      "from_inbox": "应用在你自己的页面上读到的。",
+      "replied": "对方回复：“{{quote}}”",
+      "their_words": "对方的原话，从对话中读到。应用没有写回复。",
+      "ended": "等待结束，申请继续进行"
+    },
+    "foot": {
+      "queued": "还没有发出",
+      "queued_line": "发出之前你都可以停止它。",
+      "replied": "回复由你来写",
+      "pending": "撤回要由你在 {{site}} 上操作",
+      "pending_line": "按钮会在你的浏览器中打开 {{site}} 的已发送邀请列表，由你自己按“撤回”。之后 {{site}} 最多 3 周不允许再邀请 {{name}}。",
+      "done": "这里没有要做的事了",
+      "referred": "对方答应了，申请继续进行。",
+      "nothing": "应用不会再为这个职位给这个人发任何内容。"
+    },
+    "withdraw": "在 {{site}} 上撤回",
+    "never_again": "不再请求这个人",
+    "off": {
+      "title": "{{site}} 未连接",
+      "line_zero": "申请照样发出，没有内推。",
+      "line_one": "申请照样发出，没有内推，也不等 24 小时。",
+      "line_other": "申请照样发出，没有内推，也不等 {{number}} 天。",
+      "does": "应用会用它做什么",
+      "finds": "在你申请的每家公司找 1 到 2 个人，例如团队里的工程师。",
+      "invites": "给每个人发一个邀请，附言里写内推请求。没有附言可用时，对方接受后再发请求。",
+      "waits_zero": "立刻投递，不等回复。",
+      "waits_one": "投递前最多等 24 小时回复，然后照样投递。",
+      "waits_other": "投递前最多等 {{number}} 天回复，然后照样投递。",
+      "never": "它从不做什么",
+      "posts": "发帖、点赞或评论。",
+      "messages": "就你所申请职位的内推以外的任何事给人发消息。",
+      "sends": "把你的 {{site}} 登录信息发到任何地方。它留在这台电脑上。",
+      "risk": "对你账号的风险。",
+      "risk_line": "{{site}} 的规则不允许这类工具。应用保持缓慢、像人一样的节奏，遇到任何警告都会停下，但 {{site}} 仍可能限制你的账号。"
+    },
+    "connect": "连接 {{site}}",
+    "sign_in": "登录 {{site}}",
+    "empty": {
+      "title": "还没有找到人",
+      "line": "在职位上按“带内推申请”就会开始第一个请求。"
+    },
+    "start": {
+      "button": "带内推申请",
+      "tip_one": "请 {{number}} 人内推，然后在 {{days}}内发送申请",
+      "tip_other": "请 {{number}} 人内推，然后在 {{days}}内发送申请",
+      "tip_at_once_one": "请 {{number}} 人内推，并立即发送申请",
+      "tip_at_once_other": "请 {{number}} 人内推，并立即发送申请",
+      "line": "它调用 AI 模型 1 到 3 次来写请求。"
+    },
+    "banner": {
+      "signed_out": "{{site}} 让你退出了登录，发现于 {{when}}。",
+      "waits_one": "你在别的设备上登录时会这样。什么也没丢：{{number}} 个请求在等待，申请仍会在等待后发出。",
+      "waits_other": "你在别的设备上登录时会这样。什么也没丢：{{number}} 个请求在等待，申请仍会在等待后发出。",
+      "goes_on": "申请继续发出。",
+      "checkpoint": "{{site}} 想确认是你本人，发现于 {{when}}。",
+      "checkpoint_line": "只有你能完成这项验证。内推请求在等待，申请继续发出。",
+      "open_check": "打开验证",
+      "to_continue": "验证之后 {{site}} 恢复正常。",
+      "to_continue_line": "你说可以，内推请求就继续。",
+      "continue": "继续发送",
+      "not_now": "现在不，让请求保持暂停",
+      "throttled": "{{site}} 要求应用放慢速度，{{when}}。",
+      "limit": "{{site}} 不再接受 1 种请求，发现于 {{when}}。",
+      "restricted": "{{site}} 限制了你的账号，发现于 {{when}}。",
+      "until": "应用在 {{site}} 上的一切操作暂停至 {{when}}。",
+      "until_invites": "邀请暂停至 {{when}}。",
+      "until_messages": "消息暂停至 {{when}}。",
+      "for_good": "{{site}} 没有说明何时结束，所以应用不再在那里做任何事。申请继续发出。",
+      "then": "之后应用每天最多发 {{number}} 个邀请。",
+      "details": "查看详情"
+    },
+    "sheet": {
+      "page": "{{site}} 自己的页面",
+      "line": "这是 {{site}} 自己的页面，在应用专用的 Chrome 中打开。你平时用的 Chrome 保持不变，应用也不会保存你的密码。",
+      "waiting": "正在等待 {{site}}",
+      "in": "已登录。",
+      "again_other": "{{number}} 个内推请求会以同样的慢节奏重新发出。",
+      "again_one": "{{number}} 个内推请求会以同样的慢节奏重新发出。",
+      "ready": "应用现在可以请求内推了。",
+      "failed": "你尚未登录",
+      "over": "15 分钟内没有人登录，所以应用关闭了页面。"
+    },
+    "settings": {
+      "account": "你的 {{site}}",
+      "off": "申请发出时不请求内推。",
+      "connected": "已连接为 {{name}}",
+      "disconnect": "断开连接",
+      "disconnect_tip": "忘记这台电脑上的 {{site}} 登录信息。没有发出的请求会等到你重新连接。",
+      "asks": "它请求什么",
+      "first": "投递前先请求内推",
+      "invite": "邀请里写什么",
+      "invite_line": "默认由邀请附言请求内推。",
+      "note": "邀请附言里写请求",
+      "bare": "不带附言的邀请，对方接受后再请求",
+      "people": "每个职位的人数",
+      "people_line": "它寻找团队里的人和离你近的人。",
+      "wait": "投递前的等待",
+      "wait_line": "职位上的“立即投递”会跳过等待。",
+      "no_wait": "不等待",
+      "membership": "你的 {{site}} 方案",
+      "membership_line": "应用自己的限额随它而定。",
+      "notes": "每月邀请附言",
+      "notes_line": "{{site}} 允许你的账号每月 {{number}} 个。用完之后，邀请不带附言，对方接受后再发请求。",
+      "used": "已用 {{used}}/{{most}}",
+      "risk": "对你账号的风险",
+      "back_off": "收到信号后退让",
+      "back_offs": {
+        "safest": "最安全",
+        "moderate": "适中",
+        "most_aggressive": "最激进"
+      },
+      "back_off_line": {
+        "safest": "限额降到触发信号时数量的 80%，再每月回升 10%。",
+        "moderate": "限额降到触发信号时数量的 90%，再每月回升 10%。",
+        "most_aggressive": "限额降到触发信号时的数量，再每月回升 10%。重复出现也不会延长暂停。"
+      },
+      "share": "使用限额的多少",
+      "share_line": "限额是应用对 {{site}} 能接受你这类账号多少操作的估计。",
+      "limits": "你自己的上限",
+      "limits_line": "超过应用的估计后，{{site}} 更可能限制你的账号。更换 {{site}} 套餐后，你自己的数字会被清除。",
+      "limit_in": {
+        "hour": "1 小时内的{{what}}",
+        "day": "1 天内的{{what}}",
+        "week": "1 周内的{{what}}",
+        "month": "1 个月内的{{what}}"
+      },
+      "estimate": "应用估计为 {{number}}。",
+      "own": "这是你自己的数字。清空后，应用的估计重新生效。",
+      "limit_wrong": "请输入 1 到 {{most}} 的整数。",
+      "none": "这个版本的应用没有可以请求内推的网站。"
+    },
+    "failed": {
+      "read": "没有读到回复",
+      "check": "检查没有开始",
+      "connect": "登录页没有打开",
+      "disconnect": "账号仍然连接着",
+      "resume": "请求仍然暂停",
+      "set": "你的选择没有保存",
+      "find": "搜索没有开始",
+      "stop": "请求没有停止",
+      "never": "你的选择没有保存",
+      "apply": "申请没有开始",
+      "start": "申请没有开始",
+      "link": "页面没有打开"
+    }
   }
 }

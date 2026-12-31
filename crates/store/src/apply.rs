@@ -180,6 +180,8 @@ pub enum Source {
     Posting,
     /// What the candidate looks for, such as the pay floor.
     Search,
+    /// Who refers the candidate for this job.
+    Referral,
     /// A rule of the app, such as the decline option of a question about gender.
     Rule,
     /// The candidate's answer to the same question on an earlier form.

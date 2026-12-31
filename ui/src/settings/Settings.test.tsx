@@ -381,7 +381,7 @@ test.each<[string, (core: FakeCore) => unknown, string]>([
 
 test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
   await launch();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "My resume", "Usage$0.00 in 7 days", "Settings", "General", "AI models", "Job search", "Applying", "Applicant details", "Mailbox", "About", ""]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "Referrals", "My resume", "Usage$0.00 in 7 days", "Settings", "General", "AI models", "Job search", "Applying", "Applicant details", "Referrals", "Mailbox", "About", ""]);
 });
 
 test("R13.6: Submit on autopilot is on until the user turns it off in Applying, and a save that fails names it", async () => {

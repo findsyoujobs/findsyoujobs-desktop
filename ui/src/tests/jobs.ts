@@ -70,6 +70,7 @@ export function job(more: Partial<Job> = {}): Job {
     scoring: null,
     score_error: null,
     price: key8,
+    referrer: null,
     ...more,
   };
 }

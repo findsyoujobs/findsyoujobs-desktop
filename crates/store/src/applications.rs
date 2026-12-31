@@ -174,6 +174,12 @@ pub enum EventKind {
     ResumeEdited,
     /// A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.
     FormTried,
+    /// A person whom the app asked for a referral wrote back. `replies` holds it, so no event is ever
+    /// stored for it.
+    PersonReplied,
+    /// The form that went out said who referred the candidate. `form_answers` holds it, so no event is
+    /// ever stored for it.
+    ReferralAnswered,
 }
 
 impl fmt::Display for Stage {

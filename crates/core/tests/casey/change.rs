@@ -1,5 +1,5 @@
 use std::pin::pin;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError, mpsc};
 use std::task::{Context, Waker};
 use std::{iter, mem};
 
@@ -69,6 +69,90 @@ async fn r13_2_a_changed_setting_names_its_old_value_and_the_user_puts_it_back()
             assert_eq!(&kept[name], value, "{name}");
         }
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r13_2_casey_changes_how_long_an_application_waits_and_the_user_puts_it_back() -> Outcome {
+    let app = App::new().await?;
+    let to = json!({ "wait_days": 3, "people_per_job": 2 });
+    let (chat, call) = changed(&app, "people.set", to).await?;
+    let fields = json!([{ "name": "wait_days", "from": ["2"], "to": ["3"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    let settings = async || {
+        let account = app.call("people.get", json!({})).await?;
+        Ok::<_, Box<dyn std::error::Error>>(account["settings"].clone())
+    };
+    assert_eq!(settings().await?["wait_days"], 3);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(settings().await?["wait_days"], 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_5_casey_changes_a_limit_set_by_hand_and_the_user_puts_the_old_number_back() -> Outcome
+{
+    let app = App::new().await?;
+    let own = async || {
+        let account = app.call("people.get", json!({})).await?;
+        let of = |all: &Value, part: &str, name: &str| {
+            let mut all = all.as_array().into_iter().flatten();
+            all.find(|one| one[part] == name).cloned()
+        };
+        let invites = of(&account["meters"], "meter", "invites").ok_or("no invites")?;
+        let day = of(&invites["windows"], "span", "day").ok_or("no day")?;
+        Ok::<_, Box<dyn std::error::Error>>(day["own"].clone())
+    };
+    let by_hand =
+        |most: u32| json!({ "limit": { "meter": "invites", "span": "day", "most": most } });
+    let (chat, call) = changed(&app, "people.set", by_hand(5)).await?;
+    let fields = json!([{ "name": "invites_day", "from": [], "to": ["5"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    assert_eq!(own().await?, 5);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(own().await?, json!(null));
+
+    app.call("people.set", by_hand(5)).await?;
+    let plan = json!({ "membership": "premium" });
+    let (chat, call) = changed(&app, "people.set", plan).await?;
+    let fields = json!([
+        { "name": "membership", "from": ["free"], "to": ["premium"] },
+        { "name": "invites_day", "from": ["5"], "to": [] },
+    ]);
+    assert_eq!(call["change"]["fields"], fields);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(own().await?, 5);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_26_casey_keeps_who_refers_the_user_and_the_user_puts_it_back() -> Outcome {
+    let app = App::new().await?;
+    let job = app.job("Data-engineer").await?;
+    let referrer = async || {
+        let job = app.call("jobs.get", json!({ "id": job })).await?;
+        Ok::<_, Box<dyn std::error::Error>>(job["referrer"].clone())
+    };
+    let mira = |may_name: bool| json!({ "name": "Mira K.", "contact": "", "may_name": may_name });
+    let to = json!({ "id": job, "referrer": mira(false) });
+    let (chat, call) = changed(&app, "jobs.set_referrer", to).await?;
+    let fields = json!([
+        { "name": "referrer_name", "from": [], "to": ["Mira K."] },
+        { "name": "referrer_contact", "from": [], "to": [""] },
+        { "name": "may_name_referrer", "from": [], "to": ["false"] },
+    ]);
+    assert_eq!(call["change"]["fields"], fields);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(referrer().await?, json!(null));
+
+    let to = json!({ "id": job, "referrer": mira(false) });
+    app.call("jobs.set_referrer", to).await?;
+    let to = json!({ "id": job, "referrer": mira(true) });
+    let (chat, call) = changed(&app, "jobs.set_referrer", to).await?;
+    let fields = json!([{ "name": "may_name_referrer", "from": ["false"], "to": ["true"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(referrer().await?, mira(false));
     Ok(())
 }
 
@@ -373,10 +457,14 @@ async fn r5_40_a_turn_of_the_switch_after_the_press_on_undo_stays() -> Outcome {
                     move |db: &Connection| [holds(db, FOLLOWS), !holds(db, IS_OFF)] != kept;
                 turn_after(&app, moment, by_hand.clone())?;
             } else {
+                let (release, released) = mpsc::channel::<()>();
+                let until_released = move |_: &_| while released.recv().is_ok() {};
+                app.ctx.store.before_commit(until_released)?;
                 let pressed = undone
                     .as_mut()
                     .poll(&mut Context::from_waker(Waker::noop()));
                 assert!(pressed.is_pending(), "the undo waits for the store");
+                drop(release);
                 for is_on in &by_hand {
                     app.call("sources.set_enabled", turned("remotive", *is_on))
                         .await?;

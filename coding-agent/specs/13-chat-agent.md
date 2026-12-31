@@ -97,6 +97,8 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 | `llm.routes.set`, `llm.routes.set_all` | `llm.routes.set` for each kind of work that changed |
 | `applications.archive`, `applications.remove` | `applications.restore` |
 | `jobs.trash`, `jobs.restore` | The other of the 2 |
+| `people.set` | The same action, with the old values. It takes 1 limit in a call, so each limit that the user had set by hand gets a call of its own. A change of the plan takes those numbers away ([R12.5][R12.5]) |
+| `jobs.set_referrer` | The same action, with the old values |
 | `jobs.apply` | `applications.remove`, when the application is new |
 | `sources.follow`, `sources.unfollow` | The other of the 2, then `sources.set_enabled` with the value from before the call, because a follow turns the board on. If the user turned that switch since, the call has the user's value ([R5.40][R5.40]) |
 | `sources.set_enabled` | The same action, with the old value ([R5.40][R5.40]) |
@@ -264,6 +266,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [R2.3]: 02-store-and-runner.md#r2-3
 [agents]: ../AGENTS.md#engineering-defaults
 [R1.3]: 01-skeleton.md#r1-3
+[R12.5]: 12-linkedin-plugin.md#r12-5
 [R13.1]: 13-chat-agent.md#r13-1
 [R13.10]: 13-chat-agent.md#r13-10
 [R13.11]: 13-chat-agent.md#r13-11

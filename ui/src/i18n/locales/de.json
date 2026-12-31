@@ -7,7 +7,8 @@
     "settings": "Einstellungen",
     "usage": "Verbrauch",
     "spent": "{{spend}} in 7 Tagen",
-    "working": "In Arbeit"
+    "working": "In Arbeit",
+    "referrals": "Empfehlungen"
   },
   "onboarding": {
     "title": "Richte deine Jobsuche ein.",
@@ -15,6 +16,7 @@
     "ready_skipped": "{{done}} von {{all}} fertig, {{skipped}} übersprungen.",
     "saved": "Jeder fertige Schritt ist gespeichert",
     "continue": "Weiter",
+    "skip": "Schritt überspringen",
     "continue_with": "Weiter mit {{name}}",
     "number": "Schritt {{number}} von {{all}}",
     "here": "Du bist hier",
@@ -25,7 +27,8 @@
       "resume": "Dein Lebenslauf",
       "wanted": "Was du suchst",
       "chrome": "Google Chrome",
-      "mailbox": "Postfach für die Jobsuche"
+      "mailbox": "Postfach für die Jobsuche",
+      "people": "{{site}}"
     },
     "failed": "Dieser Schritt wurde nicht abgeschlossen",
     "needs_country": "Wähle dein Land, um weiterzumachen.",
@@ -75,8 +78,13 @@
       "best_line": "Die App liest alle Mails im Postfach, also halte deine private Post heraus.",
       "make": "Gmail-Adresse anlegen",
       "resume": "In deinem Lebenslauf steht {{address}}. Melde dich bei diesem Postfach an, damit überall 1 Adresse gilt.",
-      "skip": "Schritt überspringen",
-      "skip_line": "Dann tippst du Anmeldecodes selbst ein und verschiebst jede Bewerbung von Hand."
+      "skip_line": "Dann tippst du Anmeldecodes selbst ein und verschiebst jede Bewerbung von Hand.",
+      "skipped": "Übersprungen · du tippst Anmeldecodes selbst ein"
+    },
+    "people": {
+      "before": "Bitten um Empfehlungen",
+      "skip_line": "Dann gehen Bewerbungen ohne Bitte um eine Empfehlung raus.",
+      "way_out": "Du kannst Empfehlungen jederzeit in den Einstellungen ausschalten."
     }
   },
   "discover": {
@@ -304,6 +312,20 @@
       "ready": "Der Lebenslauf ist fertig. Es wird nichts gesendet.",
       "not_written": "Es gibt noch keinen Lebenslauf dafür. Es wird nichts gesendet.",
       "open": "Ansehen"
+    },
+    "referrer": {
+      "add": "Empfehlende Person hinzufügen",
+      "sub": "Jemand in der Firma, der dich empfiehlt. Die App merkt sich die Person nur für diesen Job.",
+      "name": "Name",
+      "contact": "E-Mail oder Telefon",
+      "may_name": "Ich darf den Namen dieser Person nennen",
+      "may_name_line": "Ohne diesen Haken antwortet die App auf die Frage nach einer Empfehlung mit Nein.",
+      "title": "{{name}} empfiehlt dich.",
+      "named": "Ein Formular für diesen Job, das danach fragt, bekommt diesen Namen.",
+      "unnamed": "Ein Formular für diesen Job, das danach fragt, bekommt Nein, weil du den Namen noch nicht nennen darfst.",
+      "change": "Ändern",
+      "remove": "Entfernen",
+      "failed": "Die empfehlende Person ist nicht gespeichert"
     }
   },
   "applications": {
@@ -357,7 +379,14 @@
       "free": "Kostenlos",
       "started": "Du hast diese Bewerbung begonnen",
       "resume_written": "Die App hat einen angepassten Lebenslauf geschrieben",
-      "resume_edited": "Du hast den Lebenslauf bearbeitet"
+      "resume_edited": "Du hast den Lebenslauf bearbeitet",
+      "replied": {
+        "yes": "{{name}} hat Ja zu einer Empfehlung gesagt",
+        "no": "{{name}} hat Nein zu einer Empfehlung gesagt",
+        "other": "{{name}} hat zur Empfehlung zurückgeschrieben"
+      },
+      "answered": "„{{question}}“ beantwortet: {{answer}}",
+      "answered_line": "Aus den Empfehlungen zu diesem Job. Ein anderer Job bei {{company}} bekommt Nein, bis jemand dafür Ja sagt."
     },
     "by": {
       "user": "Du",
@@ -594,7 +623,8 @@
     "applicant": "Angaben für Bewerbungen",
     "job_search": "Deine Jobsuche",
     "applying": "Bewerben",
-    "mailbox": "Postfach"
+    "mailbox": "Postfach",
+    "asks": "Empfehlungen"
   },
   "general": {
     "language": "Sprache der App",
@@ -725,7 +755,8 @@
       "apply": "Bewerbungen ausfüllen",
       "chat": "Casey",
       "mail": "Unklare Mails einordnen",
-      "mail_check": "Dein Postfach lesen"
+      "mail_check": "Dein Postfach lesen",
+      "referral": "Um Empfehlungen bitten"
     },
     "provider_of": "{{work}}, Anbieter",
     "model_of": "{{work}}, Modell",
@@ -825,6 +856,7 @@
     "on": "An",
     "undone": "Rückgängig gemacht",
     "was": "Vorher: {{from}}. Jetzt: {{to}}.",
+    "membership": "Der Tarif deines Kontos für Empfehlungen",
     "logs_kept": "Tage, die die App ihre Protokolle behält",
     "activity_kept": "Tage, die die App ihre Aktivität behält",
     "actions_one": "{{number}} Aktion",
@@ -837,6 +869,7 @@
       "restored": "Job zurückgeholt",
       "followed": "Firma gefolgt",
       "unfollowed": "Firma nicht mehr gefolgt",
+      "referrer": "Empfehlende Person geändert",
       "board_on": "Jobbörse eingeschaltet",
       "board_off": "Jobbörse ausgeschaltet",
       "board_followed": "Jobbörse gefolgt",
@@ -1024,7 +1057,14 @@
     "no_choose": "Casey kann auf einer Seite noch nichts auswählen.",
     "no_type": "Casey kann auf einer Seite noch nichts eintippen.",
     "no_upload": "Casey kann auf eine Seite noch keine Datei hochladen.",
-    "element_expired": "Die Seite hat sich geändert, bevor Casey etwas tun konnte."
+    "element_expired": "Die Seite hat sich geändert, bevor Casey etwas tun konnte.",
+    "people_off": "Für Empfehlungen ist kein Konto verbunden, oder das Bitten ist aus. Ändere es in den Einstellungen unter Empfehlungen.",
+    "people_signed_out": "Die Seite, auf der die App um Empfehlungen bittet, hat dich abgemeldet. Melde dich unter Empfehlungen wieder an.",
+    "people_checkpoint": "Die Seite will prüfen, dass du es bist. Öffne die Prüfung unter Empfehlungen und mach sie selbst.",
+    "people_paused": "Die Bitten um Empfehlungen pausieren, weil die Seite eine Grenze gezeigt hat. Unter Empfehlungen steht, bis wann.",
+    "person_gone": "Die Seite dieser Person gibt es dort nicht mehr.",
+    "site_changed": "Die Seite hat etwas gezeigt, das die App nicht kennt. Sie hat dort aufgehört und nichts mehr gesendet.",
+    "ask_is_out": "Diese Bitte ist schon raus, die App kann sie nicht mehr stoppen."
   },
   "tailored": {
     "title": "Angepasster Lebenslauf",
@@ -1238,6 +1278,7 @@
     "unopened": "Der Stand des Formulars wurde nicht geöffnet",
     "step": {
       "queued": "Es geht gleich los.",
+      "chrome": "Google Chrome startet. Der erste Start kann eine Minute dauern.",
       "resume": "Die App bereitet deinen Lebenslauf vor.",
       "opening": "Die App öffnet das Formular.",
       "filling": "Die App füllt das Formular aus.",
@@ -1271,7 +1312,8 @@
       "rule": "Nach einer Regel der App",
       "candidate": "Deine Antwort",
       "model": "Von deinem KI-Modell",
-      "left_empty": "Leer gelassen"
+      "left_empty": "Leer gelassen",
+      "referral": "Aus den Empfehlungen zu diesem Job"
     },
     "pictures": "Bilder des ausgefüllten Formulars liegen in",
     "failed": {
@@ -1413,5 +1455,383 @@
     "fits_none": "Sie passt zu keiner Bewerbung.",
     "attach": "Einer Bewerbung zuordnen",
     "attach_name": "„{{subject}}“ einer Bewerbung zuordnen"
+  },
+  "referrals": {
+    "people_one": "{{number}} Person",
+    "people_other": "{{number}} Personen",
+    "companies_one": "{{number}} Unternehmen",
+    "companies_other": "{{number}} Unternehmen",
+    "found_at": "{{people}} bei {{companies}}",
+    "asks_today_one": "{{number}} Anfrage geht heute raus",
+    "asks_today_other": "{{number}} Anfragen gehen heute raus",
+    "asks_paused_one": "{{number}} Anfrage angehalten",
+    "asks_paused_other": "{{number}} Anfragen angehalten",
+    "replies_one": "{{number}} Antwort wartet auf dich",
+    "replies_other": "{{number}} Antworten warten auf dich",
+    "nobody": "noch niemand",
+    "today_at": "um {{time}}",
+    "day_at": "am {{day}} um {{time}}",
+    "read_replies": "Antworten lesen",
+    "reading": "Antworten werden gelesen",
+    "more": "Mehr: archivierte Personen und Personen, die du nie fragen willst",
+    "more_title": "Personen, die die App in Ruhe lässt",
+    "archived": "Archivierte Personen",
+    "archived_none": "Noch niemand. Die App archiviert eine Person 60 Tage nach einer Anfrage ohne Antwort.",
+    "never": "Personen, die du nie fragen willst",
+    "never_none": "Noch niemand. Das Fenster einer Anfrage hat dafür eine Schaltfläche.",
+    "unopened": "Deine Empfehlungen ließen sich nicht öffnen",
+    "account": {
+      "named": "{{name}} bei {{site}}",
+      "signed_out": "{{site}} hat dich abgemeldet",
+      "checkpoint": "{{site}} will prüfen, ob du es bist",
+      "to_continue": "{{site}} geht wieder",
+      "paused": "{{site}} angehalten bis {{when}}",
+      "for_good": "{{site}} schränkt dein Konto dauerhaft ein",
+      "read": "Antworten gelesen: {{when}}",
+      "never_read": "Antworten noch nicht gelesen",
+      "last_read": "zuletzt gelesen: {{when}}"
+    },
+    "membership": {
+      "free": "Kostenloses Konto",
+      "premium": "Premium-Konto",
+      "sales_navigator": "Sales-Navigator-Konto",
+      "recruiter_lite": "Recruiter-Lite-Konto"
+    },
+    "signal": {
+      "throttled": "bat um langsameres Tempo",
+      "limit": "1 Art von Anfrage geht nicht mehr",
+      "restricted": "Einladungen eingeschränkt"
+    },
+    "meter": {
+      "notes": "Einladungsnotizen",
+      "invites": "Einladungen",
+      "messages": "Nachrichten"
+    },
+    "span": {
+      "day": "{{used}} von {{most}} heute",
+      "week": "{{used}} von {{most}} diese Woche",
+      "month": "{{used}} von {{most}} diesen Monat"
+    },
+    "remaining": "{{number}} übrig",
+    "none_remain": "keine übrig",
+    "next_free": "nächste: {{when}}",
+    "limits": "Woher diese Grenzen kommen",
+    "no_notes": "Keine Einladungsnotiz übrig bis {{when}}.",
+    "no_notes_line": "Dein Konto hat {{number}} im Monat. Bis dahin geht jede Einladung ohne Notiz raus, und die Anfrage folgt nach der Annahme.",
+    "view": "Ansicht der Empfehlungen",
+    "people_tab": "Personen",
+    "asks_tab": "Anfragen",
+    "search": "Personen suchen",
+    "search_name": "Personen nach Name oder Rolle suchen",
+    "company": "Unternehmen",
+    "all": "Alle {{number}}",
+    "turn": {
+      "on_you": "Wartet auf dich",
+      "on_them": "Wartet auf andere",
+      "finished": "Abgeschlossen"
+    },
+    "goes_out": "Geht raus: {{when}}",
+    "applies": {
+      "days_over": "Bewirbt sich {{when}}, {{days}} nach der ersten Anfrage",
+      "reply": "Bewirbt sich {{when}}, weil jemand geantwortet hat",
+      "nobody_left": "Bewirbt sich {{when}}, weil niemand mehr zu fragen ist",
+      "no_wait": "Bewirbt sich {{when}}. Du wartest nicht",
+      "days_unasked": "Bewirbt sich {{when}}, {{days}} nachdem du eine Empfehlung gewählt hast"
+    },
+    "ended": {
+      "reply": "{{name}} hat geantwortet, darum endete die Wartezeit {{when}}",
+      "over": "Die Wartezeit endete {{when}}"
+    },
+    "apply_now": "Jetzt bewerben",
+    "wait": {
+      "title_zero": "Keine Wartezeit",
+      "title_one": "Die Wartezeit von 24 Stunden",
+      "title_other": "Die Wartezeit von {{number}} Tagen",
+      "during": "Die App schreibt den Lebenslauf in der Wartezeit. Eine Antwort beendet sie früher.",
+      "at_once": "„Jetzt bewerben“ sendet die Bewerbung sofort.",
+      "for_good": "Gesendetes lässt sich nicht zurückholen.",
+      "tip": "Das Formular geht an den Arbeitgeber",
+      "change": "Wartezeit ändern unter Einstellungen, Empfehlungen",
+      "keep": "Weiter warten"
+    },
+    "head": {
+      "person": "Person",
+      "years": "Jahre dort",
+      "connect": "Wie ihr verbunden seid",
+      "why": "Warum die App sie gewählt hat",
+      "ask": "Die Anfrage",
+      "person_job": "Person und Stelle",
+      "state": "Stand",
+      "out": "Was rausging",
+      "next": "Nächster Schritt"
+    },
+    "not_known": "Nicht bekannt",
+    "years_tip": "{{site}} zeigt es nur auf der eigenen Seite der Person, und die App öffnet keine Seite, um sich eine Person anzusehen.",
+    "degree": {
+      "1": "1.",
+      "2": "2.",
+      "3": "3."
+    },
+    "degree_long": "{{degree}} Grad",
+    "why_role": {
+      "hiring_manager": "Wahrscheinlich entscheidet die Person über die Stelle.",
+      "peer": "Hat dieselbe Arbeit wie in dieser Stelle.",
+      "recruiter": "Sucht Personal für das Unternehmen.",
+      "leadership": "Leitet ein Team im Unternehmen.",
+      "other": "Arbeitet im Unternehmen."
+    },
+    "why_near": {
+      "1": "Schon ein Kontakt, darum ist die Anfrage eine Nachricht. Sie kostet keine Einladung und keine Notiz.",
+      "2": "Ihr habt einen gemeinsamen Kontakt, darum kommt die Person früh dran.",
+      "3": "3. Grad, darum kommen nähere Personen zuerst."
+    },
+    "standing": {
+      "found": "Gefunden",
+      "queued": "Einladung geplant",
+      "paused": "Angehalten",
+      "checking": "Wird geprüft",
+      "invite_sent": "Einladung gesendet",
+      "message_sent": "Nachricht gesendet",
+      "no_reply": "Noch keine Antwort",
+      "accepted": "Angenommen",
+      "replied": "Antwort da, du bist dran",
+      "referred": "Empfohlen",
+      "declined": "Abgelehnt",
+      "not_confirmed": "Nicht bestätigt"
+    },
+    "message_queued": "Nachricht geplant",
+    "step": {
+      "found": "Nicht gefragt. {{number}} Personen je Stelle ist deine Einstellung.",
+      "too_late": "Nicht gefragt. Die Wartezeit ist vorbei.",
+      "noted": "Einladung {{when}}, die Anfrage steht in der Notiz.",
+      "last_note": "Sie nimmt die letzte Notiz diesen Monat.",
+      "bare": "Einladung ohne Notiz {{when}}. Die Anfrage folgt nach der Annahme.",
+      "none_left": "Einladung ohne Notiz {{when}}. Es ist keine Notiz übrig, also folgt die Anfrage nach der Annahme.",
+      "message": "Nachricht mit der Anfrage {{when}}.",
+      "soon": "Geht raus, sobald die Grenzen es erlauben.",
+      "reading": "Die Anfrage ging in der Notiz raus. Die App sieht alle 6 Stunden nach einer Antwort.",
+      "checking": "Die App sucht sie auf {{site}}.",
+      "waiting": "Die App sieht alle 6 Stunden nach einer Antwort. Wird archiviert, wenn sich nichts ändert: {{when}}.",
+      "replied": "Schreib zurück. Die App antwortet niemandem für dich.",
+      "referred": "Nichts mehr zu tun.",
+      "declined": "Die Person hat Nein gesagt. Die App fragt sie nie wieder.",
+      "not_confirmed": "Die App hat sie 3-mal auf {{site}} gesucht und nichts gefunden. Sie sendet eine Anfrage nie zweimal."
+    },
+    "held": {
+      "signed_out": "Angehalten seit {{when}}. Sie geht etwa 20 Minuten nach deiner neuen Anmeldung raus.",
+      "checkpoint": "Angehalten, bis du die Prüfung von {{site}} erledigst.",
+      "to_continue": "Angehalten, bis du „Weiter senden“ drückst.",
+      "off": "Angehalten, bis du {{site}} wieder verbindest.",
+      "until": "Angehalten bis {{when}}.",
+      "for_good": "Angehalten. {{site}} schränkt dein Konto dauerhaft ein.",
+      "asks_off": "Angehalten. Das Fragen nach Empfehlungen ist in den Einstellungen aus."
+    },
+    "not_asked": {
+      "never": "Du willst diese Person nie fragen.",
+      "stopped": "Du hast diese Anfrage gestoppt.",
+      "already_invited": "Du hattest die Person selbst eingeladen.",
+      "asks_for_email": "{{site}} verlangt die E-Mail-Adresse der Person, darum ging nichts raus.",
+      "no_invite": "{{site}} bietet keine Einladung an diese Person an, darum ging nichts raus.",
+      "already_connected": "Ihr seid schon verbunden, darum ging keine Einladung raus.",
+      "not_connected": "{{site}} nimmt keine Nachricht an diese Person an, darum ging nichts raus.",
+      "draft_in_the_way": "Eine Nachricht von dir an diese Person wartet ungesendet. Die App hat sie nicht angefasst und nichts gesendet.",
+      "not_there": "Sie erschien nie auf {{site}}, also ging nichts raus."
+    },
+    "read": {
+      "note": "Notiz lesen",
+      "invite": "Einladung lesen",
+      "message": "Nachricht lesen",
+      "thread": "Verlauf lesen",
+      "both": "Beide lesen"
+    },
+    "out": {
+      "noted": "Eine Einladung mit der Anfrage in der Notiz, {{number}} von {{most}} Zeichen.",
+      "bare": "Eine Einladung ohne Notiz. Die Anfrage geht nach der Annahme raus."
+    },
+    "stop": "Diese Anfrage stoppen",
+    "find": "10 weitere Personen bei {{company}} finden",
+    "finding": "Suche nach Personen bei {{company}} läuft",
+    "found_none": "Die App hat bei {{company}} niemanden gefunden.",
+    "not_searched": "Die App hat bei {{company}} noch nicht nach Personen gesucht.",
+    "which": {
+      "title": "Welches Unternehmen ist {{company}} auf {{site}}?",
+      "line": "Die App sucht nur bei dem Unternehmen nach Personen, das du auswählst. Sie behält deine Antwort für jede Stelle bei {{company}}.",
+      "none": "Keines davon"
+    },
+    "dialog": "Anfrage um eine Empfehlung",
+    "open_on": "Auf {{site}} öffnen",
+    "words": "Der genaue Wortlaut, der rausging",
+    "words_queued": "Der genaue Wortlaut, der rausgeht",
+    "history": "Was passiert ist, Ältestes zuerst",
+    "card": {
+      "note": "Einladungsnotiz",
+      "bare": "Einladung ohne Notiz",
+      "message": "Nachricht",
+      "more": "Mehr Einzelheiten nach der Annahme",
+      "queued": "noch nicht gesendet",
+      "unsent": "nicht gesendet",
+      "short": "{{number}} von {{most}} Zeichen",
+      "long": "{{number}} Zeichen",
+      "no_note": "Keine Notiz.",
+      "notes_gone": "Keine Notiz. {{number}} von {{number}} des Monats waren schon raus ({{when}}).",
+      "notes_taken": "Keine Notiz. {{number}} von {{number}} des Monats gehen vorher raus.",
+      "follows": "Die Anfrage geht als Nachricht raus, sobald {{name}} annimmt, ohne die Grenze von {{most}} Zeichen.",
+      "facts": "Jede Angabe darin steht in deinem Lebenslauf.",
+      "last_note": "Die letzte Notiz des Monats, {{number}} von {{number}}.",
+      "pool": "Der erste Satz kommt aus einer Sammlung. Dafür wurde kein anderes Profil gelesen."
+    },
+    "past": {
+      "found": "In der Personensuche bei {{company}} gefunden",
+      "no_profile": "Die App hat die Seite der Person nicht geöffnet.",
+      "noted": "Einladung mit der Notiz gesendet",
+      "bare": "Einladung ohne Notiz gesendet",
+      "message": "Nachricht gesendet",
+      "read_back": "Auf {{site}} nachgelesen, {{when}}.",
+      "accepted": "Die Person hat angenommen",
+      "from_inbox": "Die App hat es auf deiner eigenen Seite gelesen.",
+      "replied": "Die Antwort: „{{quote}}“",
+      "their_words": "Der Wortlaut der Person, im Verlauf gelesen. Die App hat nicht geantwortet.",
+      "ended": "Die Wartezeit endete, und die Bewerbung ging weiter"
+    },
+    "foot": {
+      "queued": "Sie ist noch nicht raus",
+      "queued_line": "Du kannst sie stoppen, bis sie rausgeht.",
+      "replied": "Die Antwort schreibst du",
+      "pending": "Zurückziehen kannst nur du, auf {{site}}",
+      "pending_line": "Die Schaltfläche öffnet in deinem Browser die Liste der gesendeten Einladungen von {{site}}. Dort drückst du selbst auf Zurückziehen. {{site}} sperrt dann eine neue Einladung an {{name}} für bis zu 3 Wochen.",
+      "done": "Hier ist nichts mehr zu tun",
+      "referred": "Die Person hat Ja gesagt, und die Bewerbung ging weiter.",
+      "nothing": "Die App sendet dieser Person für diese Stelle nichts mehr."
+    },
+    "withdraw": "Auf {{site}} zurückziehen",
+    "never_again": "Diese Person nie wieder fragen",
+    "off": {
+      "title": "{{site}} ist nicht verbunden",
+      "line_zero": "Bewerbungen gehen trotzdem raus, ohne Empfehlung.",
+      "line_one": "Bewerbungen gehen trotzdem raus, ohne Empfehlung und ohne 24 Stunden Wartezeit.",
+      "line_other": "Bewerbungen gehen trotzdem raus, ohne Empfehlung und ohne {{number}} Tage Wartezeit.",
+      "does": "Was die App damit macht",
+      "finds": "Findet 1 oder 2 Personen in jedem Unternehmen, bei dem du dich bewirbst, zum Beispiel aus dem Team.",
+      "invites": "Sendet jeder eine Einladung mit der Bitte um eine Empfehlung in der Notiz. Ist keine Notiz übrig, folgt die Bitte nach der Annahme.",
+      "waits_zero": "Bewirbt sich sofort und wartet auf keine Antwort.",
+      "waits_one": "Wartet bis zu 24 Stunden auf eine Antwort und bewirbt sich dann auf jeden Fall.",
+      "waits_other": "Wartet bis zu {{number}} Tage auf eine Antwort und bewirbt sich dann auf jeden Fall.",
+      "never": "Was sie nie macht",
+      "posts": "Etwas posten, liken oder kommentieren.",
+      "messages": "Jemandem aus einem anderen Grund schreiben als wegen einer Empfehlung für eine Stelle, auf die du dich bewirbst.",
+      "sends": "Deine Anmeldung bei {{site}} irgendwohin senden. Sie bleibt auf diesem Computer.",
+      "risk": "Das Risiko für dein Konto.",
+      "risk_line": "Die Regeln von {{site}} erlauben Werkzeuge wie dieses nicht. Die App arbeitet langsam wie ein Mensch und hält bei jeder Warnung an, aber {{site}} könnte dein Konto trotzdem einschränken."
+    },
+    "connect": "{{site}} verbinden",
+    "sign_in": "Bei {{site}} anmelden",
+    "empty": {
+      "title": "Noch niemand gefunden",
+      "line": "„Mit Empfehlung bewerben“ bei einer Stelle startet die erste Anfrage."
+    },
+    "start": {
+      "button": "Mit Empfehlung bewerben",
+      "tip_one": "Bittet {{number}} Person um eine Empfehlung und sendet die Bewerbung innerhalb von {{days}}",
+      "tip_other": "Bittet {{number}} Personen um eine Empfehlung und sendet die Bewerbung innerhalb von {{days}}",
+      "tip_at_once_one": "Bittet {{number}} Person um eine Empfehlung und sendet die Bewerbung sofort",
+      "tip_at_once_other": "Bittet {{number}} Personen um eine Empfehlung und sendet die Bewerbung sofort",
+      "line": "Die Anfragen schreibt sie mit 1 bis 3 Aufrufen des KI-Modells."
+    },
+    "banner": {
+      "signed_out": "{{site}} hat dich abgemeldet, bemerkt: {{when}}.",
+      "waits_one": "Das passiert, wenn du dich auf einem anderen Gerät anmeldest. Nichts ist verloren: {{number}} Anfrage wartet, und Bewerbungen gehen weiter nach ihrer Wartezeit raus.",
+      "waits_other": "Das passiert, wenn du dich auf einem anderen Gerät anmeldest. Nichts ist verloren: {{number}} Anfragen warten, und Bewerbungen gehen weiter nach ihrer Wartezeit raus.",
+      "goes_on": "Bewerbungen gehen weiter raus.",
+      "checkpoint": "{{site}} will prüfen, ob du es bist, bemerkt: {{when}}.",
+      "checkpoint_line": "Diese Prüfung kannst nur du machen. Anfragen warten, und Bewerbungen gehen weiter raus.",
+      "open_check": "Prüfung öffnen",
+      "to_continue": "{{site}} geht nach der Prüfung wieder.",
+      "to_continue_line": "Die Anfragen gehen weiter, sobald du es sagst.",
+      "continue": "Weiter senden",
+      "not_now": "Nicht jetzt, die Anfragen bleiben angehalten",
+      "throttled": "{{site}} bat die App um langsameres Tempo: {{when}}.",
+      "limit": "{{site}} nimmt 1 Art von Anfrage nicht mehr an, bemerkt: {{when}}.",
+      "restricted": "{{site}} hat dein Konto eingeschränkt, bemerkt: {{when}}.",
+      "until": "Alles, was die App auf {{site}} macht, ist angehalten bis {{when}}.",
+      "until_invites": "Einladungen sind angehalten bis {{when}}.",
+      "until_messages": "Nachrichten sind angehalten bis {{when}}.",
+      "for_good": "{{site}} nennt kein Ende, darum macht die App dort nichts mehr. Bewerbungen gehen weiter raus.",
+      "then": "Danach sendet die App höchstens {{number}} Einladungen am Tag.",
+      "details": "Einzelheiten zeigen"
+    },
+    "sheet": {
+      "page": "Die Seite von {{site}}",
+      "line": "Das ist die Seite von {{site}} selbst, im eigenen Chrome der App. Dein normales Chrome bleibt, wie es ist, und die App behält dein Passwort nicht.",
+      "waiting": "Warten auf {{site}}",
+      "in": "Angemeldet.",
+      "again_one": "{{number}} Bitte um eine Empfehlung geht wieder raus, im selben ruhigen Tempo.",
+      "again_other": "{{number}} Bitten um eine Empfehlung gehen wieder raus, im selben ruhigen Tempo.",
+      "ready": "Die App kann jetzt um Empfehlungen bitten.",
+      "failed": "Du bist nicht angemeldet",
+      "over": "15 Minuten lang hat sich niemand angemeldet, darum hat die App die Seite geschlossen."
+    },
+    "settings": {
+      "account": "Dein {{site}}",
+      "off": "Bewerbungen gehen ohne Bitte um eine Empfehlung raus.",
+      "connected": "Verbunden als {{name}}",
+      "disconnect": "Trennen",
+      "disconnect_tip": "Vergisst deine Anmeldung bei {{site}} auf diesem Computer. Nicht gesendete Anfragen warten, bis du wieder verbindest.",
+      "asks": "Was die App fragt",
+      "first": "Vor der Bewerbung um eine Empfehlung bitten",
+      "invite": "Was in der Einladung steht",
+      "invite_line": "Standardmäßig bittet die Einladungsnotiz um die Empfehlung.",
+      "note": "Die Anfrage steht in der Einladungsnotiz",
+      "bare": "Eine Einladung ohne Notiz, die Anfrage nach der Annahme",
+      "people": "Personen je Stelle",
+      "people_line": "Sie sucht Personen im Team und Personen in deiner Nähe.",
+      "wait": "Vor der Bewerbung warten",
+      "wait_line": "„Jetzt bewerben“ bei einer Stelle überspringt die Wartezeit.",
+      "no_wait": "Nicht warten",
+      "membership": "Dein Tarif bei {{site}}",
+      "membership_line": "Die eigenen Grenzen der App richten sich danach.",
+      "notes": "Einladungsnotizen im Monat",
+      "notes_line": "{{site}} erlaubt deinem Konto {{number}} im Monat. Danach geht eine Einladung ohne Notiz raus, und die Anfrage folgt nach der Annahme.",
+      "used": "{{used}} von {{most}} benutzt",
+      "risk": "Das Risiko für dein Konto",
+      "back_off": "Nach einem Warnzeichen zurücknehmen",
+      "back_offs": {
+        "safest": "Am sichersten",
+        "moderate": "Mittel",
+        "most_aggressive": "Am forschesten"
+      },
+      "back_off_line": {
+        "safest": "Eine Grenze sinkt auf 80 % der Zahl, die das Warnzeichen auslöste, und steigt um 10 % im Monat zurück.",
+        "moderate": "Eine Grenze sinkt auf 90 % der Zahl, die das Warnzeichen auslöste, und steigt um 10 % im Monat zurück.",
+        "most_aggressive": "Eine Grenze sinkt auf die Zahl, die das Warnzeichen auslöste, und steigt um 10 % im Monat zurück. Eine Wiederholung verlängert die Pause nicht."
+      },
+      "share": "Wie viel von den Grenzen genutzt wird",
+      "share_line": "Die Grenzen sind die Schätzung der App, was {{site}} von einem Konto wie deinem annimmt.",
+      "limits": "Deine eigenen Grenzen",
+      "limits_line": "Über der Schätzung der App schränkt {{site}} dein Konto eher ein. Wenn du deinen {{site}}-Tarif änderst, fallen deine eigenen Zahlen weg.",
+      "limit_in": {
+        "hour": "{{what}} in 1 Stunde",
+        "day": "{{what}} an 1 Tag",
+        "week": "{{what}} in 1 Woche",
+        "month": "{{what}} in 1 Monat"
+      },
+      "estimate": "Die App schätzt {{number}}.",
+      "own": "Deine eigene Zahl. Leere das Feld, dann gilt wieder die Schätzung der App.",
+      "limit_wrong": "Gib eine ganze Zahl von 1 bis {{most}} ein.",
+      "none": "Diese Version der App hat keine Website, auf der sie fragen kann."
+    },
+    "failed": {
+      "read": "Die Antworten wurden nicht gelesen",
+      "check": "Die Prüfung hat nicht begonnen",
+      "connect": "Die Anmeldung ließ sich nicht öffnen",
+      "disconnect": "Das Konto ist noch verbunden",
+      "resume": "Die Anfragen sind noch angehalten",
+      "set": "Deine Auswahl wurde nicht gespeichert",
+      "find": "Die Suche hat nicht begonnen",
+      "stop": "Die Anfrage wurde nicht gestoppt",
+      "never": "Deine Auswahl wurde nicht gespeichert",
+      "apply": "Die Bewerbung hat nicht begonnen",
+      "start": "Die Bewerbung hat nicht begonnen",
+      "link": "Die Seite ließ sich nicht öffnen"
+    }
   }
 }
