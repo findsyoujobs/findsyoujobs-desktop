@@ -1,10 +1,11 @@
-//! The app dies between the read of a board and the save of its jobs. The test starts itself again
-//! as a child that scans, and the child aborts inside the transaction that keeps the first jobs.
+//! The app dies between the read of a board and the save of its jobs, or right after the user turned a board off.
+//! Each test starts itself again as a child that does that and aborts.
 
 use std::process::Command;
 use std::{env, process};
 
 use super::*;
+use crate::newest::{REMOTIVE, remotive};
 
 const FOLDER: &str = "FINDSYOUJOBS_SCAN_CRASH_FOLDER";
 
@@ -56,15 +57,21 @@ fn a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_start_g
     if let Some(folder) = env::var_os(FOLDER) {
         return scan_and_die(Path::new(&folder));
     }
+    let test = "a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_start_gets_every_job";
+    after_the_crash(left_by(test)?)
+}
+
+/// The data folder of a child that ran this test and aborted.
+fn left_by(test: &str) -> Result<TempDir, Box<dyn Error>> {
     let folder = TempDir::new()?;
-    let test = "crash::a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_start_gets_every_job";
     let child = Command::new(env::current_exe()?)
-        .args(["--exact", test])
+        .args(["--exact", &format!("crash::{test}")])
         .env(FOLDER, folder.path())
         .output()?;
-    assert!(!child.status.success());
-    assert_eq!(child.status.code(), ABORTED, "the child aborted");
-    after_the_crash(folder)
+    let said = String::from_utf8_lossy(&child.stdout);
+    assert!(!child.status.success(), "{said}");
+    assert_eq!(child.status.code(), ABORTED, "{said}");
+    Ok(folder)
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -85,5 +92,35 @@ async fn after_the_crash(folder: TempDir) -> Outcome {
         "none is from the scan that died"
     );
     assert_eq!(app.titles(json!({})).await?, ["Engineer", "Designer"]);
+    Ok(())
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn turn_off_and_die(folder: &Path) -> Outcome {
+    let (ctx, _seam) = core(folder, Network::default(), NOW)?;
+    keep_boards(&ctx, &[REMOTIVE]).await?;
+    let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
+    let off = json!({ "source": "remotive", "is_enabled": false });
+    dispatcher.dispatch("sources.set_enabled", off).await?;
+    process::abort()
+}
+
+#[test]
+fn r5_40_a_board_stays_off_when_the_app_dies_before_the_next_scan() -> Outcome {
+    if let Some(folder) = env::var_os(FOLDER) {
+        return turn_off_and_die(Path::new(&folder));
+    }
+    let test = "r5_40_a_board_stays_off_when_the_app_dies_before_the_next_scan";
+    after_the_switch(left_by(test)?)
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn after_the_switch(folder: TempDir) -> Outcome {
+    let boards = Boards::default();
+    let server = boards.serve().await?;
+    let app = App::on(folder, boards, server, NOW + DAY).await?;
+    assert_eq!(app.job_boards().await?, [remotive(false, &Value::Null)]);
+    app.scan().await?;
+    assert_eq!(app.server.paths(), Vec::<String>::new());
     Ok(())
 }

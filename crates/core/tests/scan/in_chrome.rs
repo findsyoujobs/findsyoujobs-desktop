@@ -5,6 +5,7 @@ use std::sync::atomic::{self, AtomicBool, AtomicUsize};
 use findsyoujobs_core::browser::Screen;
 use findsyoujobs_core::clock::Deadline;
 use findsyoujobs_sources::job_boards::{JobBoard, shipped};
+use findsyoujobs_store::{MIGRATIONS, jobs, sources};
 
 use super::*;
 use crate::left_out::{berlin, place, pune};
@@ -85,6 +86,15 @@ fn recorded(request: &server::Request, pages: &[(&str, &str)]) -> Answer {
     reply(200, &kind, page.as_bytes())
 }
 
+/// XING, whose search for a software engineer in Berlin has 1 page of results.
+fn xing(request: &server::Request) -> Answer {
+    let list = match request.path.ends_with("&page=1") {
+        true => "xing.html",
+        false => "xing-none.html",
+    };
+    recorded(request, &[&[("/jobs/search", list)], XING].concat())
+}
+
 fn on_this_machine(text: &str, port: &str) -> String {
     let on_port =
         |text: String, (site, here): &(&str, &str)| text.replace(site, &format!("{here}:{port}"));
@@ -114,15 +124,15 @@ impl App {
         names: &[&str],
         respond: impl Fn(&server::Request) -> Answer + Send + Sync + 'static,
     ) -> Result<Self, Box<dyn Error>> {
-        Self::on_boards(|port| rows(names, port), respond).await
+        Self::on_boards(TempDir::new()?, |port| rows(names, port), respond).await
     }
 
     async fn on_boards(
+        folder: TempDir,
         rows: impl FnOnce(u16) -> Result<&'static [JobBoard], Box<dyn Error>>,
         respond: impl Fn(&server::Request) -> Answer + Send + Sync + 'static,
     ) -> Result<Self, Box<dyn Error>> {
         let server = Server::plain(respond).await?;
-        let folder = TempDir::new()?;
         let (mut ctx, seam) = core(folder.path(), server.network(), RECORDED)?;
         keep_boards(&ctx, &[]).await?;
         ctx.job_boards = rows(server.address.port())?;
@@ -250,16 +260,7 @@ async fn a_scan_reads_each_result_on_the_job_board_of_the_german_state() -> Outc
 
 #[tokio::test]
 async fn a_scan_reads_a_job_that_opens_in_a_tab_of_its_own() -> Outcome {
-    let app = App::in_chrome(&["xing"], |request| {
-        let is_first = request.path.ends_with("&page=1");
-        let list = if is_first {
-            "xing.html"
-        } else {
-            "xing-none.html"
-        };
-        recorded(request, &[&[("/jobs/search", list)], XING].concat())
-    })
-    .await?;
+    let app = App::in_chrome(&["xing"], xing).await?;
     app.look_for("Software Engineer", berlin()).await?;
     let report = app.report().await?;
     assert_eq!(report["fetched"], 3);
@@ -412,11 +413,7 @@ async fn a_job_board_that_refuses_the_app_leaves_the_others_read() -> Outcome {
 async fn a_board_that_refuses_a_headless_chrome_is_read_in_the_users_own() -> Outcome {
     let app = App::in_chrome(&["xing", "reed"], |request| {
         if request.host.starts_with("xing") {
-            let list = match request.path.ends_with("&page=1") {
-                true => "xing.html",
-                false => "xing-none.html",
-            };
-            return recorded(request, &[&[("/jobs/search", list)], XING].concat());
+            return xing(request);
         }
         if is_headless(request) {
             return reply(403, &[], b"no");
@@ -601,6 +598,137 @@ async fn r5_40_only_a_job_board_that_the_app_reads_can_be_turned_off() -> Outcom
     }
     app.turn("naukri", false).await?;
     app.close().await
+}
+
+#[tokio::test]
+async fn r5_39_the_app_names_the_job_boards_of_each_wanted_country_that_it_cant_read_yet() -> Outcome
+{
+    let ships = |_| Ok(&*shipped()?.rows.leak());
+    let app = App::on_boards(TempDir::new()?, ships, |_| reply(404, &[], b"no")).await?;
+    let missing = async || -> Result<Value, CoreError> {
+        Ok(app.call("sources.list", json!({})).await?["missing"].clone())
+    };
+    assert_eq!(missing().await?, json!([]), "no country is known");
+    app.call("settings.update", json!({ "country": "AU" }))
+        .await?;
+    app.call("prefs.save", json!({ "places": [] })).await?;
+    let australia = json!({ "country": "AU", "boards": ["indeed", "linkedin", "seek"] });
+    assert_eq!(missing().await?, json!([australia]), "where the user lives");
+    app.call("prefs.save", pune()).await?;
+    let india = json!({ "country": "IN", "boards": ["linkedin"] });
+    assert_eq!(missing().await?, json!([india]), "the places come first");
+    let new_york = place(5_128_581, "New York City", "city");
+    let places = [pune(), london(), berlin(), new_york, bengaluru()];
+    let places: Vec<_> = places.iter().map(|wanted| &wanted["places"][0]).collect();
+    app.call("prefs.save", json!({ "places": places })).await?;
+    let britain = [
+        "adzuna",
+        "cvlibrary",
+        "cwjobs",
+        "indeed",
+        "linkedin",
+        "totaljobs",
+    ];
+    assert_eq!(
+        missing().await?,
+        json!([
+            india,
+            { "country": "GB", "boards": britain },
+            { "country": "DE", "boards": ["indeed", "linkedin", "stepstone"] },
+            { "country": "US", "boards": ["glassdoor", "indeed", "linkedin"] },
+        ]),
+        "in the order of the places, each country once"
+    );
+    app.close().await
+}
+
+#[tokio::test]
+async fn r5_40_the_jobs_of_a_board_in_chrome_stay_open_while_it_is_off() -> Outcome {
+    let app = App::in_chrome(&["xing"], xing).await?;
+    app.look_for("Software Engineer", berlin()).await?;
+    app.scan().await?;
+    let (jobs, asked) = (app.whole("all").await?, app.pages_asked().len());
+    assert_eq!(jobs.len(), 2);
+    app.turn("xing", false).await?;
+    app.seam.move_wall(2 * DAY);
+    assert_eq!(last(&app.scan().await?, "state"), "succeeded");
+    assert_eq!(app.pages_asked().len(), asked);
+    assert_eq!(app.whole("all").await?, jobs);
+    assert_eq!(app.whole("closed").await?, Vec::<Value>::new());
+    app.close().await
+}
+
+#[tokio::test]
+async fn r5_40_a_scan_that_runs_keeps_a_board_in_chrome_that_the_user_turns_off() -> Outcome {
+    let bell = Arc::new(Notify::new());
+    let rung = bell.clone();
+    let app = App::in_chrome(&["xing"], move |request| match xing(request) {
+        Answer::Whole(page) if request.path.ends_with("&page=1") => {
+            Answer::After(rung.clone(), page)
+        }
+        answer => answer,
+    })
+    .await?;
+    app.look_for("Software Engineer", berlin()).await?;
+    let mut seen = app.server.seen.subscribe();
+    let is_search = |page: &server::Request| page.path.ends_with("&page=1");
+    let (events, turned) = tokio::join!(app.scan(), async {
+        seen.wait_for(|seen| seen.iter().any(is_search)).await?;
+        app.turn("xing", false).await?;
+        bell.notify_one();
+        Ok::<_, Box<dyn Error>>(())
+    });
+    turned?;
+    assert_eq!(last(&events?, "state"), "succeeded");
+    assert_eq!(app.whole("all").await?.len(), 2);
+    let asked = app.pages_asked().len();
+    app.scan().await?;
+    assert_eq!(app.pages_asked().len(), asked);
+    app.close().await
+}
+
+/// The store of the last version that had no switch holds a job of XING. The user turns XING off after the update.
+#[tokio::test]
+async fn r5_40_an_update_keeps_the_jobs_of_a_board_and_the_next_one_keeps_it_off() -> Outcome {
+    let folder = TempDir::new()?;
+    let mut versions = MIGRATIONS.iter();
+    let switch = versions.position(|version| version.contains("boards_off"));
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..switch.ok_or("no switch")?])?;
+    let keep = |db: &findsyoujobs_store::Connection| {
+        Ok(db.execute(
+            "INSERT INTO jobs (id, canonical_url, title, company, location_text, description, source, board_url,
+                origin, ingested_at, feed_since)
+            VALUES ('1', 'https://www.xing.com/jobs/berlin-software-engineer-1', 'Software Engineer', 'Korsch AG',
+                'Berlin', ?1, 'xing', 'https://www.xing.com/jobs', 'scan', ?2, ?2)",
+            (DUTIES, RECORDED - DAY),
+        )?)
+    };
+    old.write(keep).await?;
+    old.close()?;
+
+    let app = App::on_boards(folder, |port| rows(&["xing"], port), xing).await?;
+    app.look_for("Software Engineer", berlin()).await?;
+    let jobs = app.whole("all").await?;
+    assert_eq!(jobs[0]["company"], "Korsch AG");
+    assert_eq!(app.job_boards().await?[0]["is_enabled"], true);
+    app.turn("xing", false).await?;
+    app.scan().await?;
+    assert_eq!(app.whole("all").await?, jobs);
+    assert_eq!(app.pages_asked(), Vec::<String>::new());
+    app.close().await?;
+    app.ctx.store.close()?;
+
+    let next = [
+        MIGRATIONS,
+        &["CREATE TABLE of_the_next_version (id INTEGER)"],
+    ]
+    .concat();
+    let next = Store::open_with(app.folder.path(), &next)?;
+    let kept = |db: &_| Ok((sources::turned_off(db)?, jobs::open_titles(db)?));
+    let (off, titles) = next.read(kept).await?;
+    assert_eq!(Vec::from_iter(off), ["xing"]);
+    assert_eq!(titles, ["Software Engineer"]);
+    Ok(next.close()?)
 }
 
 #[tokio::test]
@@ -792,7 +920,7 @@ async fn a_board_with_a_pace_gives_its_next_job_only_after_a_pause() -> Outcome 
         rows[0].seconds_a_job = Some(7);
         Ok(&*rows.leak())
     };
-    let app = App::on_boards(paced, |request| recorded(request, INDEED)).await?;
+    let app = App::on_boards(TempDir::new()?, paced, |request| recorded(request, INDEED)).await?;
     app.look_for("Software Engineer", bengaluru()).await?;
     let clicks = |seen: &[server::Request]| {
         let is_click = |request: &&server::Request| request.path.starts_with("/rc/clk");

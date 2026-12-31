@@ -4,7 +4,7 @@
 use super::*;
 use crate::left_out::{berlin, pune};
 
-const REMOTIVE: &str = "https://remotive.com";
+pub const REMOTIVE: &str = "https://remotive.com";
 const REMOTIVE_API: &str = "remotive.com/api/remote-jobs";
 const JOBICY: &str = "https://jobicy.com/?feed=job_feed";
 const JOBICY_FEED: &str = "jobicy.com/?feed=job_feed";
@@ -144,7 +144,7 @@ async fn a_feed_that_the_user_follows_by_its_address_brings_its_jobs_into_the_li
     Ok(())
 }
 
-fn remotive(is_enabled: bool, last_read: &Value) -> Value {
+pub fn remotive(is_enabled: bool, last_read: &Value) -> Value {
     json!({ "source": "remotive", "countries": [], "is_enabled": is_enabled, "last_read": last_read })
 }
 
@@ -204,6 +204,30 @@ async fn r5_40_a_scan_that_runs_keeps_a_board_that_the_user_turns_off() -> Outco
     assert_eq!(app.titles(json!({})).await?, ["Pilot"]);
     app.scan().await?;
     assert_eq!(app.server.paths().len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_40_a_scan_with_each_job_board_off_reads_the_companies_and_then_nothing() -> Outcome {
+    let boards = Boards::default();
+    boards.set(REMOTIVE_API, list(&[job(1, "Pilot", "Initech", "India")]));
+    let baker = greenhouse_job(2, "Baker", "Pune", "2026-12-20T00:00:00Z");
+    boards.list(GREENHOUSE_API, &[baker]);
+    let app = App::with_registry(boards, &[REMOTIVE]).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.turn("remotive", false).await?;
+    app.scan().await?;
+    assert_eq!(app.titles(json!({})).await?, ["Baker"]);
+    let asked = app.server.paths().len();
+
+    app.call("sources.unfollow", json!({ "url": GREENHOUSE }))
+        .await?;
+    assert_eq!(last(&app.scan().await?, "state"), "succeeded");
+    assert_eq!(app.server.paths().len(), asked);
+    let last_scan = &app.call("sources.list", json!({})).await?["last_scan"];
+    let said = ["read", "unread", "read_none"].map(|field| last_scan[field].clone());
+    assert_eq!(said, [json!(0), json!([]), json!(false)]);
+    assert_eq!(app.titles(json!({})).await?, ["Baker"]);
     Ok(())
 }
 
