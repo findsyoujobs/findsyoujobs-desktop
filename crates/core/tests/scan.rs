@@ -24,6 +24,7 @@ mod pages;
 mod preferences;
 #[path = "common/price.rs"]
 mod price;
+#[cfg(unix)]
 #[path = "../../cdp/tests/program/mod.rs"]
 mod program;
 #[path = "scan/refresh.rs"]
