@@ -121,7 +121,7 @@ async fn after_the_switch(folder: TempDir) -> Outcome {
     let boards = Boards::default();
     let server = boards.serve().await?;
     let app = App::on(folder, boards, server, NOW + DAY).await?;
-    assert_eq!(app.job_boards().await?, [remotive(false, &Value::Null)]);
+    assert_eq!(app.job_boards().await?, [remotive(false, 0, &Value::Null)]);
     app.scan().await?;
     assert_eq!(app.server.paths(), Vec::<String>::new());
     Ok(())

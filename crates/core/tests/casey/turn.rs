@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use super::model::{connect_to, streamed, streamed_after};
+use super::plan::{cards, plans, step};
 use super::{App, NOW, Outcome, calls, code, job, says, shown, within};
 
 /// The chat as the model reads it in 1 request, without the system text.
@@ -333,7 +334,7 @@ async fn a_stop_before_the_first_step_leaves_a_line_that_the_user_stopped_casey(
     Ok(())
 }
 
-/// Casey's call that scores 1 job, which waits because the user's limit for a day is $0.
+/// Casey's plan to score 1 job and then to count the jobs. The score waits, because the user's limit for a day is $0.
 async fn scores_at_the_limit(app: &App) -> Outcome<String> {
     app.application("An older job").await?;
     let long = ScannedJob {
@@ -346,7 +347,8 @@ async fn scores_at_the_limit(app: &App) -> Outcome<String> {
         .await?;
     let list = app.call("jobs.list", json!({})).await?;
     let of_1 = json!({ "jobs": [job], "price": list["price"] });
-    Ok(calls("I score it.", "scoring.run", of_1))
+    let plan = [("Score the job", "scoring.run"), ("Count", "jobs.list")];
+    Ok(plans("I score it.", &plan, of_1))
 }
 
 async fn waiting(app: &App) -> Outcome<Value> {
@@ -366,8 +368,20 @@ async fn a_stop_while_casey_waits_for_credits_says_so_and_stops_the_work_that_wa
         .await?;
     assert_eq!(waiting(&app).await?, 2, "the turn and its score");
     let stopped = stop(&app, &chat).await?;
-    let shown = shown(&stopped);
-    assert_eq!(shown.last(), Some(&line("casey", "", "turn_stopped")));
+    assert_eq!(
+        shown(&stopped)[1..],
+        [
+            line("tool", "I score it.", "stopped"),
+            line("casey", "", "turn_stopped"),
+        ]
+    );
+    assert_eq!(
+        cards(&stopped),
+        [[
+            step("Score the job", "scoring.run", "stopped"),
+            step("Count", "jobs.list", "todo"),
+        ]]
+    );
     assert_eq!(waiting(&app).await?, 0);
     Ok(())
 }

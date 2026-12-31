@@ -228,9 +228,12 @@ impl Answering {
         let end = move |db: &Connection, _: &str| {
             let (step, plan) = &ids;
             if let Some(plan) = plan {
-                chats::rewrite(db, plan, "", card.as_ref())?;
+                chats::set_card(db, plan, card.as_ref())?;
             }
-            chats::rewrite(db, step, &body, changed.as_ref())
+            if changed.is_some() {
+                chats::set_card(db, step, changed.as_ref())?;
+            }
+            chats::set_body(db, step, &body)
         };
         changing(&self.run.core, &self.chat_id, end).await?;
         Ok(stopped)
@@ -253,7 +256,7 @@ impl Answering {
             };
             let plan = match (shown, &card) {
                 (Some(id), _) => {
-                    chats::rewrite(db, &id, "", card.as_ref())?;
+                    chats::set_card(db, &id, card.as_ref())?;
                     Some(id)
                 }
                 (None, Some((card, _))) => {

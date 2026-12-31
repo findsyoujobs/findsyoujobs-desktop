@@ -10,10 +10,41 @@ use crate::client::Client;
 use crate::commands::target::SetDiscoverTargets;
 use crate::error::CdpError;
 
-/// A running Chrome. Dropping it kills Chrome.
+/// A Chrome that answered.
 pub struct Chrome {
     pub client: Client,
-    pub child: Child,
+    pub child: Process,
+}
+
+/// Chrome's own process, which leads the process group of its helpers. Dropping it kills them all.
+///
+/// A helper ends by itself once Chrome is gone, but on a busy Mac that took minutes.
+pub struct Process(Child);
+
+impl Process {
+    /// Returns once Chrome's own process is gone.
+    pub async fn wait(&mut self) -> io::Result<ExitStatus> {
+        self.0.wait().await
+    }
+
+    /// Kills Chrome and its helpers, and does not wait for their end.
+    pub fn start_kill(&mut self) -> io::Result<()> {
+        pipe::kill(&mut self.0)
+    }
+
+    /// Kills Chrome and its helpers, and returns once Chrome's own process is gone.
+    pub async fn kill(&mut self) -> io::Result<()> {
+        self.start_kill()?;
+        self.wait().await.map(drop)
+    }
+}
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        if let Err(error) = self.start_kill() {
+            eprintln!("Chrome or a helper of it may still run: {error}");
+        }
+    }
 }
 
 /// Why Chrome did not start.
@@ -44,7 +75,7 @@ impl std::error::Error for LaunchError {}
 /// On Windows it fails with [`LaunchError::NotStarted`], because the app has no pipe there yet.
 ///
 /// It ends when Chrome answers or exits, so the caller bounds it with a deadline of its own. Dropping
-/// it at that deadline kills Chrome.
+/// it at that deadline kills Chrome and its helpers.
 ///
 /// `stderr` receives what the shell and every Chrome process log. Launches take turns, because macOS
 /// makes a pipe first and hides it from child processes after. A Chrome that started in between would
@@ -78,15 +109,21 @@ mod pipe {
     use tokio::io::{Empty, Sink};
     use tokio::process::Child;
 
+    use super::Process;
+
     pub(super) fn spawn(
         _chrome: &Path,
         _flags: impl IntoIterator<Item = impl AsRef<OsStr>>,
         _stderr: Stdio,
-    ) -> io::Result<(Child, Empty, Sink)> {
+    ) -> io::Result<(Process, Empty, Sink)> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "the app has no pipe to Chrome on Windows yet, by the step 9 plan's P9.1b",
         ))
+    }
+
+    pub(super) fn kill(chrome: &mut Child) -> io::Result<()> {
+        chrome.start_kill()
     }
 }
 
@@ -98,8 +135,13 @@ mod pipe {
     use std::process::Stdio;
     use std::sync::{Mutex, PoisonError};
 
+    use nix::errno::Errno;
+    use nix::sys::signal::{Signal, killpg};
+    use nix::unistd::Pid;
     use tokio::net::unix::pipe::{Receiver, Sender};
     use tokio::process::{Child, Command};
+
+    use super::Process;
 
     const HAND_OVER_THE_PIPE: &str = r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#;
 
@@ -109,11 +151,11 @@ mod pipe {
         chrome: &Path,
         flags: impl IntoIterator<Item = impl AsRef<OsStr>>,
         stderr: Stdio,
-    ) -> io::Result<(Child, Receiver, Sender)> {
+    ) -> io::Result<(Process, Receiver, Sender)> {
         let _my_turn = LAUNCH.lock().unwrap_or_else(PoisonError::into_inner);
         let (chrome_reads, app_writes) = io::pipe()?;
         let (app_reads, chrome_writes) = io::pipe()?;
-        let child = Command::new("/bin/sh")
+        let chrome = Command::new("/bin/sh")
             .args(["-c", HAND_OVER_THE_PIPE])
             .arg(chrome)
             .arg("--remote-debugging-pipe")
@@ -121,12 +163,25 @@ mod pipe {
             .stdin(chrome_reads)
             .stdout(chrome_writes)
             .stderr(stderr)
-            .kill_on_drop(true)
+            .process_group(0)
             .spawn()?;
         Ok((
-            child,
+            Process(chrome),
             Receiver::from_owned_fd(app_reads.into())?,
             Sender::from_owned_fd(app_writes.into())?,
         ))
+    }
+
+    /// `killpg` gives ESRCH for a group with no process, and on macOS EPERM for a group whose processes have
+    /// all ended.
+    pub(super) fn kill(chrome: &mut Child) -> io::Result<()> {
+        let Some(leader) = chrome.id() else {
+            return Ok(());
+        };
+        let group = Pid::from_raw(i32::try_from(leader).map_err(io::Error::other)?);
+        match killpg(group, Signal::SIGKILL) {
+            Ok(()) | Err(Errno::ESRCH | Errno::EPERM) => Ok(()),
+            Err(error) => Err(error.into()),
+        }
     }
 }

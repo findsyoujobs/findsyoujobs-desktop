@@ -24,6 +24,10 @@ async function launch(nudge: Nudge | null, kept: Parameters<typeof fakeCore>[0] 
   return { core, user: userEvent.setup() };
 }
 
+function lines({ children }: HTMLElement): (string | null)[] {
+  return [...children].map(({ textContent }) => textContent);
+}
+
 afterEach(() => {
   clearMocks();
   vi.unstubAllGlobals();
@@ -31,7 +35,8 @@ afterEach(() => {
 
 test("R13.13: a reply is a note beside the bubble, and a press opens its application", async () => {
   const { user } = await launch(reply, { applications: [application("Data Engineer", "Kelpie Pay", "interviewing")] });
-  const note = await screen.findByRole("button", { name: "Kelpie Pay replied to your application." });
+  const note = await screen.findByRole("button", { name: /^Kelpie Pay replied to your application\./ });
+  expect(lines(note)).toEqual(["Kelpie Pay replied to your application.", "Open the application"]);
   expect(await violations()).toEqual([]);
   await user.click(note);
   expect((await screen.findByRole("heading", { name: "Applications" })).tagName).toBe("H1");
@@ -39,24 +44,38 @@ test("R13.13: a reply is a note beside the bubble, and a press opens its applica
   expect(screen.queryByRole("button", { name: /replied to your application/ })).toBeNull();
 });
 
+test("ui.md section 4.8: the note is 272 px wide and 14 px from the bubble, their lower edges are level, and its corner beside Casey is the sharp one", async () => {
+  await launch(reply);
+  const note = (await screen.findByRole("button", { name: /^Kelpie Pay replied to your application\./ })).parentElement;
+  const bubble = screen.getByRole("button", { name: "Open Casey" });
+  const shape = (element: Element | null | undefined, of: RegExp): string[] => [...(element?.classList ?? [])].filter((style) => of.test(style));
+  expect(shape(note, /^(absolute|relative|fixed|start|end|top|bottom|w|m[xytbse]?|rounded)\b/)).toEqual(["absolute", "end-[78px]", "bottom-0", "w-[272px]", "rounded-[18px]", "rounded-ee-[6px]"]);
+  expect(note?.parentElement?.closest(".absolute, .relative, .fixed"), "the note is placed from the bubble's own corner").toBe(bubble.parentElement);
+  expect(shape(bubble.firstElementChild, /^size\b/), "78 px from the corner is 14 px from a bubble of 64 px").toEqual(["size-16"]);
+});
+
 test("R13.13: a great fit opens the job, and new jobs open their tab", async () => {
   const first = await launch(fit);
   first.core.answers.set("jobs.get", job({ id: "2", title: "Data Engineer" }));
   await first.user.click(screen.getByRole("button", { name: /^My resume/ }));
-  await first.user.click(await screen.findByRole("button", { name: "Data Engineer at Kelpie Pay is a great fit. Its score is 91." }));
+  const best = await screen.findByRole("button", { name: /^Data Engineer at Kelpie Pay is a great fit\./ });
+  expect(lines(best)).toEqual(["Data Engineer at Kelpie Pay is a great fit. Its score is 91.", "Open the job"]);
+  await first.user.click(best);
   await waitFor(() => expect(first.core.sent).toContainEqual({ name: "jobs.get", input: { id: "2" } }));
   expect(await screen.findByRole("heading", { name: "Discover" })).toBeTruthy();
 
   first.core.answers.set("jobs.list", jobList([row("1", "AI Engineer", { is_new: true })]));
   first.core.answers.set("nudges.next", { nudge: fresh });
   await emit(eventChannel, { type: "operation.changed", id: "scan-1", kind: "scan", state: "succeeded", progress: null, progress_note: null, error_code: null });
-  await first.user.click(await screen.findByRole("button", { name: "New jobs since yesterday: 1,204" }));
+  const news = await screen.findByRole("button", { name: /^New jobs since yesterday/ });
+  expect(lines(news)).toEqual(["New jobs since yesterday: 1,204", "Show the new jobs"]);
+  await first.user.click(news);
   await waitFor(() => expect(first.core.sent.filter(({ name }) => name === "jobs.list").at(-1)?.input).toMatchObject({ tab: "new" }));
 });
 
 test("R13.13: the x closes the note, and an open window covers it", async () => {
   const { user } = await launch(fresh);
-  const name = "New jobs since yesterday: 1,204";
+  const name = /^New jobs since yesterday: 1,204/;
   await screen.findByRole("button", { name });
   await user.click(screen.getByRole("button", { name: "Open Casey" }));
   await screen.findByRole("dialog", { name: "Casey" });

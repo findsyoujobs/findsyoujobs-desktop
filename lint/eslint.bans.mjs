@@ -1,4 +1,4 @@
-const table = "coding-agent/AGENTS.md, the rule table";
+const table = "coding-agent/agents/ci-and-merge.md, the rules table";
 const effect = `ban B3: an effect that syncs state is the old app's ca3607e mistake. Derive the value while rendering, act in the event's handler, or read the store's hook (${table})`;
 const timer = `ban B2: a timer hides a race. Wait on the event or the condition. A deliberate pace calls the pacing function only (${table})`;
 const swallow = `ban B1: this catch never reads its error, so the failure is silent. Bind the error, then rethrow it or show it (${table})`;

@@ -10,7 +10,7 @@ use std::net::{TcpListener, TcpStream};
 use std::process::{self, Command};
 use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use std::{env, thread};
 
 use findsyoujobs::with_core;
@@ -18,7 +18,7 @@ use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_store::Store;
 use listed::has_listed;
-use real_window::{Screen, keep_out_of_the_dock, unseen_context};
+use real_window::{HANG, Screen, keep_out_of_the_dock, unseen_context};
 use tauri::plugin;
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Builder, Manager, Url, Wry};
@@ -28,7 +28,6 @@ type Outcome = Result<(), Box<dyn Error>>;
 
 const CHILD: &str = "FINDSYOUJOBS_LEAVE_TEST_CHILD";
 const TEST: &str = "r1_9_the_real_window_stays_on_its_page_and_hands_the_link_to_the_browser";
-const WAIT: Duration = Duration::from_secs(60);
 /// WebView2 may send a page's GET while the app still decides, so a refused page can be requested.
 /// <https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2navigationstartingeventargs#get_cancel>
 /// It also ends a refused navigation with `NavigationCompleted`, so the page the window stayed on
@@ -38,7 +37,7 @@ const WEBVIEW2: bool = cfg!(windows);
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the wait is on the event, and a window that never answers fails the test after 1 minute instead of hanging it"
+    reason = "the wait is on the event, and a window that never answers fails the test after `HANG` instead of hanging it"
 )]
 fn arrived(events: &mpsc::Receiver<Seen>, until: Instant) -> Result<Seen, RecvTimeoutError> {
     events.recv_timeout(until.saturating_duration_since(Instant::now()))
@@ -121,7 +120,7 @@ fn try_to_leave(app: &AppHandle, own: &Url, outside: &Url, seen: &mpsc::Receiver
     let start = own.join("index.html?language=en&theme=system")?;
     let stayed = Seen::Loaded(start.to_string());
     let next = |tried: &str, wanted: Seen| {
-        let until = Instant::now() + WAIT;
+        let until = Instant::now() + HANG;
         loop {
             match arrived(seen, until) {
                 Ok(seen) if seen == wanted => return Ok(()),

@@ -7,7 +7,7 @@ import unittest
 from rules_check import check
 
 TABLE = (
-    "# AGENTS.md\n\n## Rules and what enforces them\n\n"
+    "# CI and merges\n\n## Rules and what enforces them\n\n"
     "| Rule | Enforced by |\n|---|---|\n"
     "| A code change carries a test | `.github/scripts/tdd_check.py` |\n"
     "| Ban B2: no timer as a wait | `clippy.toml`, `lint/eslint.bans.mjs` |\n\n"
@@ -22,7 +22,7 @@ class RulesCheck(unittest.TestCase):
         self.root = self.dir.name
         for name in (".github/scripts/tdd_check.py", "clippy.toml", "lint/eslint.bans.mjs"):
             self.write(name, "x\n")
-        self.write("coding-agent/AGENTS.md", TABLE)
+        self.write("coding-agent/agents/ci-and-merge.md", TABLE)
 
     def write(self, name, text):
         path = os.path.join(self.root, name)
@@ -38,7 +38,7 @@ class RulesCheck(unittest.TestCase):
         self.assertEqual(check(self.root), ["Rule 'Ban B2: no timer as a wait' names `clippy.toml`, which doesn't exist"])
 
     def test_a_rule_with_no_enforcer_fails(self):
-        self.write("coding-agent/AGENTS.md", TABLE.replace("| `.github/scripts/tdd_check.py` |", "| Judgment |"))
+        self.write("coding-agent/agents/ci-and-merge.md", TABLE.replace("| `.github/scripts/tdd_check.py` |", "| Judgment |"))
         self.assertEqual(
             check(self.root),
             [
@@ -53,7 +53,7 @@ class RulesCheck(unittest.TestCase):
         self.assertEqual(check(self.root), ["`.claude/hooks/new_gate.py` enforces no rule in the table"])
 
     def test_a_missing_table_fails_loud(self):
-        self.write("coding-agent/AGENTS.md", "# AGENTS.md\n")
+        self.write("coding-agent/agents/ci-and-merge.md", "# CI and merges\n")
         with self.assertRaises(ValueError):
             check(self.root)
 
