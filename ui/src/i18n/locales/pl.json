@@ -6,7 +6,8 @@
     "resume": "Moje CV",
     "settings": "Ustawienia",
     "usage": "Zużycie",
-    "spent": "{{spend}} w 7 dni"
+    "spent": "{{spend}} w 7 dni",
+    "working": "W toku"
   },
   "onboarding": {
     "title": "Przygotuj swoje szukanie pracy.",
@@ -17,12 +18,14 @@
     "continue_with": "Dalej z {{name}}",
     "number": "Krok {{number}} z {{all}}",
     "here": "Jesteś tutaj",
+    "optional": "Opcjonalnie",
     "step": {
       "language": "Język i kraj",
       "model": "Model AI",
       "resume": "Twoje CV",
       "wanted": "Czego szukasz",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Skrzynka do szukania pracy"
     },
     "failed": "Ten krok nie został ukończony",
     "needs_country": "Wybierz swój kraj, aby przejść dalej.",
@@ -68,6 +71,16 @@
       "without": "Na razie dalej bez Chrome",
       "failed": "Google Chrome się nie uruchomił",
       "reinstall": "Otwórz raz Chrome samodzielnie. Jeśli też się nie otworzy, zainstaluj go ponownie."
+    },
+    "mailbox": {
+      "before": "Kody logowania, potwierdzenia i odpowiedzi",
+      "line": "Aplikacja wpisuje za Ciebie kody logowania, potwierdza każde zgłoszenie na podstawie potwierdzenia odbioru i przenosi je, gdy pracodawca odpowie. Jeśli pominiesz ten krok, każde zgłoszenie pozostanie „Niepotwierdzone”, dopóki go nie oznaczysz.",
+      "best": "Najlepiej: nowy adres tylko do szukania pracy.",
+      "best_line": "Aplikacja czyta całą pocztę w skrzynce, więc nie trzymaj w niej prywatnych wiadomości.",
+      "make": "Utwórz adres Gmail",
+      "resume": "W Twoim CV jest {{address}}. Zaloguj się do tej skrzynki, aby wszędzie używać 1 adresu.",
+      "skip": "Pomiń ten krok",
+      "skip_line": "Wtedy wpisujesz kody logowania samodzielnie i ręcznie przenosisz każde zgłoszenie."
     }
   },
   "discover": {
@@ -415,6 +428,26 @@
       "remove": "Nie udało się usunąć",
       "archive": "Nie udało się zarchiwizować",
       "restore": "Nie udało się przywrócić"
+    },
+    "needs": {
+      "count": "Potrzebuje cię: {{number}}",
+      "is": {
+        "questions": "Formularz o coś pyta",
+        "answered": "Wszystko z odpowiedzią, jeszcze nie wysłano",
+        "captcha": "Zatrzymano na CAPTCHA",
+        "email_code": "Strona chce kodu z e-maila",
+        "account": "Strona chce konta",
+        "file": "Strona chce innego pliku",
+        "closed": "Ogłoszenie zamknięto",
+        "unconfirmed": "Czy to wysłano?",
+        "not_sent": "Nie wysłano",
+        "stopped": "Zatrzymano",
+        "filling": "Aplikowanie…"
+      },
+      "answer": "Pytania bez odpowiedzi: {{number}}",
+      "send": "Wyślij teraz",
+      "finish": "Dokończ samodzielnie",
+      "tell": "Powiedz aplikacji"
     }
   },
   "resume": {
@@ -914,24 +947,27 @@
     "gate_failed": "Odpowiedzi modelu AI nie przeszły sprawdzenia z Twoim CV, więc aplikacja nie zachowała żadnej.",
     "unknown_document": "Aplikacja nie ma już tego CV.",
     "document_superseded": "Nowsza wersja zajęła miejsce tej.",
-    "browser_missing": "Na tym komputerze nie ma Google Chrome. Aplikacja potrzebuje go do utworzenia pliku PDF.",
-    "browser_failed": "Google Chrome nie zdołał utworzyć pliku PDF.",
-    "browser_timed_out": "Google Chrome zbyt długo tworzył plik PDF.",
+    "browser_missing": "Na tym komputerze nie ma Google Chrome. Aplikacja go potrzebuje.",
+    "browser_failed": "Przeglądarka Google Chrome przestała działać albo nie mogła otworzyć lub wydrukować strony.",
+    "browser_timed_out": "Przeglądarka Google Chrome zbyt długo otwierała lub drukowała stronę.",
     "page_closed": "Aplikacja skończyła pracę z tą stroną i ją zamknęła.",
     "file_not_written": "Aplikacja nie mogła zapisać pliku w folderze Pobrane.",
     "paused": "Dostawca AI wciąż zawodził, więc aplikacja wstrzymała wywołania.",
     "unknown_question": "Aplikacja nie ma już tego pytania.",
     "needs_answer": "Formularz pyta o coś, na co tylko Ty możesz odpowiedzieć.",
+    "answer_not_offered": "Lista w formularzu nie ma tej odpowiedzi. Podaj inną.",
     "file_needed": "Formularz chce pliku, którego aplikacja nie ma.",
     "account_needed": "Formularz wymaga konta, a aplikacja jeszcze się tam nie loguje.",
     "captcha_shown": "Strona pokazuje zagadkę sprawdzającą, czy to człowiek. Aplikacja jeszcze jej nie rozwiązuje.",
-    "email_code_needed": "Strona chce kodu z Twojej poczty. Aplikacja jeszcze go nie czyta.",
+    "email_code_needed": "Strona chce kodu z Twojej poczty i go nie dostała.",
     "form_not_found": "Aplikacja nie znalazła formularza na stronie.",
     "form_stuck": "Formularz nie przeszedł do następnej strony.",
+    "banner_stays": "Baner z ciasteczkami został na stronie po tym, jak aplikacja nacisnęła jego przycisk.",
     "field_not_filled": "Pole formularza nie zachowało odpowiedzi.",
     "submit_refused": "Strona nie przyjęła zgłoszenia.",
     "submit_unconfirmed": "Aplikacja nacisnęła Wyślij i nie wie, czy zgłoszenie poszło.",
     "already_sent": "To zgłoszenie już poszło albo mogło pójść.",
+    "form_on_its_way": "Aplikacja pracuje teraz nad tym formularzem. Najpierw ją zatrzymaj, a potem dokończ go samodzielnie.",
     "application_rejected": "To zgłoszenie stoi w Odrzucona, więc program go nie wysyła. Najpierw przenieś je do W kolejce.",
     "no_link": "Aplikacja nie ma linku do tego ogłoszenia.",
     "resume_not_written": "To zgłoszenie nie ma jeszcze CV. Najpierw je napisz.",
@@ -940,8 +976,9 @@
     "no_mailbox": "Żadna skrzynka nie jest gotowa. Połącz jedną i wybierz, co aplikacja może czytać.",
     "mail_refused": "Serwer poczty odrzucił adres lub hasło aplikacji.",
     "mail_denied": "Nie pozwolono aplikacji czytać poczty, więc żadna skrzynka nie jest połączona.",
+    "mail_app_refused": "Dostawca poczty odrzucił tę kopię aplikacji, a nie Twoje konto. Połącz skrzynkę w inny sposób albo spróbuj ponownie po aktualizacji aplikacji.",
     "mail_unregistered": "Ta wersja aplikacji nie może jeszcze zalogować się u tego dostawcy. Wybierz inny sposób połączenia skrzynki.",
-    "mail_unreachable": "Aplikacja nie mogła połączyć się z serwerem poczty. Sprawdź jego nazwę, port i swoją sieć.",
+    "mail_unreachable": "Aplikacja nie mogła połączyć się z serwerem poczty. Sprawdź swoją sieć oraz nazwę i port serwera, jeśli je wpisano.",
     "mail_unreadable": "Aplikacja nie mogła odczytać tego, co wysłał serwer poczty.",
     "mail_timeout": "Wiadomość z kodem lub linkiem nie przyszła na czas.",
     "mail_unparseable": "Odpowiedź modelu AI o tej wiadomości nie miała formy, którą aplikacja potrafi odczytać.",
@@ -1158,7 +1195,8 @@
     "unopened": "Twoje dane się nie otworzyły",
     "unsaved": "Twoje dane się nie zapisały",
     "refused": "Nie zapisano.",
-    "unanswered": "Twoja odpowiedź się nie zapisała"
+    "unanswered": "Twoja odpowiedź się nie zapisała",
+    "sends": "Zapisanie odpowiedzi wysyła też Twoją aplikację do: {{companies}}."
   },
   "sending": {
     "title": "Formularz pracodawcy",
@@ -1171,7 +1209,9 @@
       "resume": "Aplikacja przygotowuje Twoje CV.",
       "opening": "Aplikacja otwiera formularz.",
       "filling": "Aplikacja wypełnia formularz.",
-      "sending": "Aplikacja nacisnęła Wyślij i czyta, co mówi strona."
+      "captcha": "Obrazkowa CAPTCHA zatrzymała formularz. Rozwiąż ją w podglądzie na żywo, a aplikacja dokończy.",
+      "sending": "Aplikacja nacisnęła Wyślij i czyta, co mówi strona.",
+      "code": "Formularz czeka na kod z Twojej poczty."
     },
     "status": {
       "filling": "Aplikacja wypełnia formularz.",
@@ -1205,7 +1245,8 @@
     "failed": {
       "start": "Aplikacja nie zaczęła formularza",
       "stop": "Aplikacja się nie zatrzymała",
-      "settle": "Twoja odpowiedź się nie zapisała"
+      "settle": "Twoja odpowiedź się nie zapisała",
+      "code": "Kod nie dotarł do formularza"
     },
     "review": {
       "title": "Wysłać to zgłoszenie?",
@@ -1216,12 +1257,56 @@
       "waits": "CV nie jest jeszcze gotowe. Program najpierw na nie poczeka.",
       "send": "Wyślij do {{company}}"
     },
-    "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI."
+    "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI.",
+    "sent_myself": "Wysłano to samodzielnie",
+    "goes_on": "Po ostatniej aplikacja sama wypełni i wyśle formularz.",
+    "yours": "Kończysz ten formularz samodzielnie, więc żadna odpowiedź go nie wyśle."
+  },
+  "code": {
+    "waiting": "Czeka na kod",
+    "reading": "Czeka na kod.",
+    "sent": "Wysłano na adres {{email}} (godz. {{time}}). Aplikacja przestanie czekać o {{until}}.",
+    "none": "Aplikacja nie dostała kodu z Twojej skrzynki.",
+    "connect": "Połącz swoją skrzynkę",
+    "title": "Twoja kolej: kod od {{company}}",
+    "line": "{{company}} wysyła kod na adres {{email}} (godz. {{time}}). Wpisz go poniżej, a aplikacja dokończy formularz.",
+    "refused": "Strona nie przyjęła ostatniego kodu:",
+    "type": "Wpisz kod od {{company}}",
+    "send": "Wyślij kod",
+    "meanwhile": "Do {{company}} nic jeszcze nie wysłano. Aplikacja trzyma stronę otwartą do {{time}}."
   },
   "live": {
     "open": "Otwórz podgląd na żywo",
     "page": "Strona, nad którą pracuje aplikacja",
-    "failed": "Strona się nie pokazała"
+    "failed": "Strona się nie pokazała",
+    "watching": "Oglądasz",
+    "opening": "Otwieranie strony",
+    "stop": "Zatrzymaj tę aplikację",
+    "stop_tip": "Zamyka formularz bez wysyłania",
+    "frame": "Na żywo, klatki na sekundę: {{number}}",
+    "frames": "Na żywo, klatki na sekundę: {{number}}",
+    "typing": "Autopilot pisze.",
+    "answer": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
+    "answers": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
+    "form": "Otwieranie formularza.",
+    "queued": "W kolejce do autopilota.",
+    "turn": "Autopilot wypełnia 1 formularz naraz.",
+    "take": "Przejmij stronę",
+    "take_tip": "Piszesz na stronie samodzielnie. Autopilot czeka.",
+    "hand_back": "Oddaj stronę",
+    "hand_back_tip": "Oddaje stronę autopilotowi",
+    "taken": "Ty sterujesz",
+    "taken_strip": "Ty sterujesz.\nAutopilot zatrzymał się po bieżącym polu i zachowa to, co wpiszesz.",
+    "by_hand": "Ty piszesz",
+    "hands": "Twoje klawisze i kliknięcia trafiają na tę stronę",
+    "asked": "Casey prosi",
+    "captcha_strip": "Aplikacja nie przeszła tej próby.\nRozwiąż ją tutaj i oddaj stronę. Nic nie zostało wysłane.",
+    "title": "Aplikacja na żywo",
+    "idle": "Teraz nic nie jest wypełniane.",
+    "none": "Żaden formularz nie jest otwarty.",
+    "queue": "Otwórz kolejkę",
+    "nothing": "Nie ma nic do pokazania.",
+    "application": "Otwórz aplikację"
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",
@@ -1235,23 +1320,35 @@
       "leaves": "Co opuszcza ten komputer",
       "leaves_text": "Tylko połączenie z dostawcą poczty. Jeśli pozwolisz też AI rozpoznawać niejasne wiadomości, nadawca, temat i pierwsze 2000 znaków takiej wiadomości trafią do Twojego dostawcy AI.",
       "stops": "Jak to zatrzymać",
-      "stops_text": "Wyłącz, a aplikacja od razu przestanie czytać. Rozłączenie usuwa hasło i wszystkie wiadomości, które aplikacja zachowała.",
+      "stops_text": "Wyłącz, a aplikacja od razu przestanie czytać. Wylogowanie usuwa hasło lub logowanie i wszystkie wiadomości, które aplikacja zachowała.",
       "which": "Która skrzynka",
       "which_text": "Najlepszy jest nowy adres tylko do szukania pracy. Jeśli połączysz inną skrzynkę, wybierz 1 folder lub etykietę, którą aplikacja może czytać."
     },
     "turn_on": "Pozwól aplikacji czytać moją pocztę",
     "form": {
-      "title": "Twoja skrzynka, z hasłem aplikacji",
+      "title": "Inna skrzynka, z hasłem aplikacji",
       "address": "Adres e-mail",
       "host": "Serwer IMAP",
       "port": "Port",
       "password": "Hasło aplikacji",
-      "password_note": "To nie jest Twoje zwykłe hasło. Tworzy je dla Ciebie dostawca poczty.",
-      "how": "Jak utworzyć je dla Gmaila",
+      "password_note": "To nie jest Twoje zwykłe hasło.",
+      "how": "Jak je utworzyć",
       "connect": "Połącz i sprawdź",
       "connecting": "Łączenie…",
       "unconnected": "Skrzynka się nie połączyła"
     },
+    "sign_in": "Zaloguj się przez {{provider}}",
+    "other": "Inna skrzynka",
+    "instead": "Użyj jednak Google lub Microsoft",
+    "at": "Ten adres jest w {{provider}}. Zaloguj się tam, a hasło aplikacji nie będzie potrzebne.",
+    "by_password": "Użyj jednak hasła aplikacji",
+    "differs": "W Twoim CV jest {{address}}. Wpisz ten adres do CV albo zaloguj się do tamtej skrzynki.",
+    "differs_gmail": "W Twoim CV jest {{address}}. Wpisz ten adres do CV albo zaloguj się do tamtego konta Gmail.",
+    "waiting": "Czekam na Google",
+    "waiting_line": "Strona logowania Google otworzyła się w Twojej przeglądarce. Wybierz tam skrzynkę do szukania pracy i zezwól na czytanie poczty. Aplikacja nigdy nie wysyła poczty.",
+    "connected": "Twoja skrzynka jest połączona",
+    "goodbye": "Możesz zamknąć tę kartę i wrócić do Finds you jobs.",
+    "signed_out": "Google wylogowało aplikację. Zaloguj się ponownie, a aplikacja przeczyta pominiętą pocztę.",
     "yours": "Twoja skrzynka",
     "last_read": "Ostatni odczyt: {{time}}.",
     "never_read": "Jeszcze nie odczytana.",
@@ -1263,8 +1360,8 @@
     },
     "check_now": "Sprawdź teraz",
     "reconnect": "Połącz ponownie",
-    "disconnect": "Rozłącz",
-    "disconnect_line": "Usuwa hasło i wszystkie wiadomości, które aplikacja zachowała. Twoje zgłoszenia zostają tam, gdzie są.",
+    "sign_out": "Wyloguj się",
+    "sign_out_line": "Usuwa hasło lub logowanie i wszystkie wiadomości, które aplikacja zachowała. Twoje zgłoszenia zostają tam, gdzie są.",
     "not_read": "Aplikacja nie mogła odczytać Twojej skrzynki",
     "reads": "Co czyta",
     "reads_line": "Przy całej poczcie aplikacja znajduje każde potwierdzenie, z jakiegokolwiek adresu przyjdzie.",

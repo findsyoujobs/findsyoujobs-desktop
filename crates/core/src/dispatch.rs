@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::task::Poll;
 
 use findsyoujobs_sources::http::Http;
+use findsyoujobs_sources::job_boards::{self, JobBoard};
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Store, settings as switches};
@@ -149,6 +150,7 @@ pub struct ActionSpec {
 }
 
 const CHAT_ITSELF: Agent = Agent::Excluded("a chat that writes in chats would never end");
+const USERS_HANDS: Agent = Agent::Excluded("only the user takes the page and acts on it by hand");
 
 /// Every action the app has, sorted by name.
 pub static ACTIONS: &[ActionSpec] = &[
@@ -193,7 +195,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "applicant.answer",
-        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it",
+        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it, and each form that waited for it alone goes out. `sends` names their employers",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -201,7 +203,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<applicant::AnswerQuestion>,
         #[cfg(feature = "schema")]
-        output_schema: output_schema::<applicant::Applicant>,
+        output_schema: output_schema::<applicant::Answered>,
         call: |ctx, input| json_call(ctx, input, applicant::answer),
     },
     ActionSpec {
@@ -335,6 +337,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, applications::update),
     },
     ActionSpec {
+        name: "apply.code",
+        description: "Gives the form of 1 application the code that the employer's site mailed to the user. The app types it on the open page and sends the form. It refuses a code when no form waits for one, or when its length is wrong",
+        cost: Cost::Application,
+        reversibility: Reversibility::Irreversible,
+        autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<apply::TypedCode>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::answer),
+    },
+    ActionSpec {
         name: "apply.get",
         description: "Where the form of 1 application stands: every try, what the newest one put in each field, and what became of it",
         cost: Cost::Free,
@@ -374,6 +389,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::start),
     },
     ActionSpec {
+        name: "apply.take_over",
+        description: "Leaves the form of 1 application to the user, who finishes it by hand. No answer sends it any more, until apply.start does",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::take_over),
+    },
+    ActionSpec {
         name: "browser.choose",
         description: "Takes 1 option of a list, a group or a box on the page. When no option has these words, the error names those there are",
         cost: Cost::Free,
@@ -400,6 +428,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, page::click),
     },
     ActionSpec {
+        name: "browser.hand_back",
+        description: "Gives a live page back to the app after `browser.take_control`. The app reads what the user left and goes on",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: USERS_HANDS,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<live::DrivePage>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::hand_back),
+    },
+    ActionSpec {
         name: "browser.hide",
         description: "Ends the pictures of the live page on screen. The run on it goes on",
         cost: Cost::Free,
@@ -411,6 +452,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, live::hide_page),
+    },
+    ActionSpec {
+        name: "browser.input",
+        description: "Sends the user's own mouse and keys to a live page, after `browser.take_control`",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: USERS_HANDS,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<live::PageInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::input),
     },
     ActionSpec {
         name: "browser.navigate",
@@ -440,7 +494,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "browser.pages",
-        description: "The pages that runs work on now, each with its application and its address",
+        description: "The pages that runs work on now, each with its application, its address and how far its form is",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -489,6 +543,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<browser::BrowserStatus>,
         call: |ctx, input| json_call(ctx, input, browser::status),
+    },
+    ActionSpec {
+        name: "browser.take_control",
+        description: "Gives a live page to the user. The app stops at its next input and waits for `browser.hand_back`",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: USERS_HANDS,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<live::DrivePage>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::take_control),
     },
     ActionSpec {
         name: "browser.type",
@@ -1479,6 +1546,10 @@ pub struct Ctx {
     pub browser: Arc<Host>,
     /// The pages that runs work on, for the candidate to watch.
     pub live: Arc<Live>,
+    /// The mailed codes that forms wait for.
+    pub codes: Arc<apply::Codes>,
+    /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
+    pub job_boards: &'static [JobBoard],
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
@@ -1496,6 +1567,8 @@ impl Ctx {
             events.clone(),
         );
         let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
+        let job_boards = job_boards::shipped()
+            .map_err(|broken| CoreError::new(ErrorCode::InvalidOutput, broken.to_string()))?;
         Ok(Self {
             live: Arc::new(Live::new(Arc::clone(&clock), events.clone())),
             caller: Caller::User,
@@ -1510,6 +1583,8 @@ impl Ctx {
             runner: Arc::new(runner),
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
+            codes: Arc::default(),
+            job_boards: job_boards.leak(),
             mail: Arc::default(),
             schedule: Arc::default(),
             downloads: None,

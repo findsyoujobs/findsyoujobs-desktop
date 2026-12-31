@@ -25,6 +25,7 @@ const sameInEnglish = {
   "general.system": ["de"],
   "mailbox.form.port": ["de", "fr", "pl"],
   "models.details": ["de", "nl"],
+  "onboarding.optional": ["de"],
   "models.name.agy": codes,
   "models.name.claude": codes,
   "models.name.grok": codes,

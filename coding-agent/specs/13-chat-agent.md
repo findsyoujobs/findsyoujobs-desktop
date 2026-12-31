@@ -31,7 +31,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | # | Requirement | Label, source |
 |---|---|---|
 | <a id="r13-1"></a>R13.1 | Casey's tools are the dispatcher's actions, each with the description, schemas, cost class and reversibility it already declares (step 1 [R1.3][R1.3]); nothing else | Requirement, [design section 13.1][chatagent-1] |
-| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions. Also excluded, from the build: the mailbox's connect, sign-in, on and off, which mail the app may read, what a screen reports about itself (`app.ready`, `mail.seen`, `onboarding.complete`, `browser.show`, `browser.hide`), and `chats.*` ([section 5.3](#53-actions)). Casey can't turn "Submit on autopilot" on or off with `settings.update`, because Casey would then lift its own limit | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
+| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions. Also excluded, from the build: the mailbox's connect, sign-in, on and off, which mail the app may read, what a screen reports about itself (`app.ready`, `mail.seen`, `onboarding.complete`, `browser.show`, `browser.hide`), the user's own hands on a live page (`browser.take_control`, `browser.input`, `browser.hand_back`), and `chats.*` ([section 5.3](#53-actions)). Casey can't turn "Submit on autopilot" on or off with `settings.update`, because Casey would then lift its own limit | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
 | <a id="r13-3"></a>R13.3 | The model replies with 1 JSON object per turn step: a message, or a message and 1 tool call. Every engine (HTTP and CLI) runs it through `llm::complete` | Requirement, old app D89 |
 | <a id="r13-4"></a>R13.4 | A turn makes at most 8 tool calls; the prompt carries the last 40 messages and at most 6,000 characters of each tool result. The long lists and texts of a result end early, and its short fields stay, such as the price of a score | Requirement, old app `agent.py` |
 | <a id="r13-5"></a>R13.5 | Before a plan that spends (any cost class but Free), Casey shows the plan card with each step and its cost. The plan then runs at once and the card reports each step as it finishes: there is no Start button (maintainer, 2026-12-14, the screen review) | Requirement, [design section 13.1][chatagent-4], [`ui.md` section 4.8][ui-4.8] |
@@ -60,7 +60,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 3. A call goes through `dispatch::call` with a `Ctx` whose caller is `Caller::Agent(Turn { operation_id, level })`. The result, or the coded error, goes back into the next prompt in at most 6,000 characters. Its long lists and texts end early, and each says so.
 4. When the call queued work, the turn waits until none of it is queued or runs, and the model reads how it ended. Work that waits for a hold can wait for days, so the turn goes on without it.
 5. Stop at a reply with no call, at 8 calls, on cancel, or when the switch or the level refused a call ([R13.6][R13.6], [R13.18][R13.18]). A cancel also stops the work that the turn queued. The chat then holds a message with the code that says why.
-6. At No sending, `apply.start` queues a run that only fills the form. It stops at the button that would send, with the code `no_sending`, and the turn ends there. The row of the run says that it sends nothing, so the database refuses the click even if the run tried it, and a restart starts the run again as it was.
+6. At No sending, `apply.start` queues a run that only fills the form. It stops at the button that would send, with the code `no_sending`, and the turn ends there. The row of the run says that it sends nothing, so the database refuses the click even if the run tried it, and a restart starts the run again as it was. If the candidate takes the page of that run and presses Submit by hand ([R9.5][R9.5]), the app settles their submit.
 
 The whole turn is 1 operation of kind `chat`. It has a lane of its own, `chat`, with a cap of 4. In `ai_requests` 4 turns that wait for their own tailors would hold every slot that the tailors need. Each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn. A message that the user sends while a turn runs joins that turn, which reads it at its next step.
 
@@ -87,13 +87,13 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 
 ### 5.2 The tables
 
-Migration 0034 adds the switch, migration 0035 creates `chats` and `chat_messages`, migration 0036 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6), and migration 0037 creates `nudges`. Each lands with its first writer ([R2.3][R2.3]).
+Migration 0036 adds the switch, migration 0037 creates `chats` and `chat_messages`, migration 0038 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6), and migration 0042 creates `nudges`. Each lands with its first writer ([R2.3][R2.3]).
 
 ```sql
--- 0034
+-- 0036
 ALTER TABLE settings ADD COLUMN autopilot_apply INTEGER NOT NULL DEFAULT 1 CHECK (autopilot_apply IN (0, 1));
 
--- 0035
+-- 0037
 CREATE TABLE chats (
   id         TEXT PRIMARY KEY,
   title      TEXT NOT NULL,                 -- '' until the user writes or names it
@@ -121,10 +121,10 @@ CREATE TABLE chat_messages (
 
 CREATE INDEX ix_operations_parent ON operations (parent_id);   -- what a turn queued
 
--- 0036
+-- 0038
 ALTER TABLE apply_runs ADD COLUMN sends INTEGER NOT NULL DEFAULT 1 CHECK (sends IN (0, 1));
 
--- 0037
+-- 0042
 CREATE TABLE nudges (
   kind     TEXT NOT NULL CHECK (kind IN ('reply', 'great_fit', 'new_jobs')),
   key      TEXT NOT NULL,                   -- the mail, the job, or the time of a count of new jobs
@@ -215,7 +215,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
 | T13.1 | The chat prompt carried per [Q-PROMPTS][q-prompts]. The questions this step needed are answered: Q-VOICE and Q-RESEARCH ([design section 18.1][s18.1], [R7.25][r7-25-13]) | Step 12 | Provenance lines committed |
-| T13.2 | Migrations 0034 and 0035; the agent flags on every action; the loop with the fake engine | T13.1 | The loop and tool-list tests pass |
+| T13.2 | Migrations 0036 and 0037; the agent flags on every action; the loop with the fake engine | T13.1 | The loop and tool-list tests pass |
 | T13.3 | Plan cards, action cards, the autonomy path | T13.2 | Their tests pass |
 | T13.4 | The browser tools and their OK rules | T13.2 | Their tests pass |
 | T13.5 | The Casey bubble, window, chat list, cards, nudges; 13 languages | T13.3, T13.4 | Screenshots, axe clean |
@@ -269,3 +269,4 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [r7-25-13]: 07-tailoring.md#r7-25
 [R13.18]: #r13-18
 [s02-chats]: 02-store-and-runner.md#510-caseys-questions-built-with-step-3
+[R9.5]: 09-browser.md#r9-5

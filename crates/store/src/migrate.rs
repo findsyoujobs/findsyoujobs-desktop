@@ -37,10 +37,15 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0031_onboarding_steps.sql"),
     include_str!("../migrations/0032_mail_cursors.sql"),
     include_str!("../migrations/0033_mail_providers.sql"),
-    include_str!("../migrations/0034_autopilot.sql"),
-    include_str!("../migrations/0035_chats.sql"),
-    include_str!("../migrations/0036_apply_sends.sql"),
-    include_str!("../migrations/0037_nudges.sql"),
+    include_str!("../migrations/0034_open_boards.sql"),
+    include_str!("../migrations/0035_we_work_remotely.sql"),
+    include_str!("../migrations/0036_autopilot.sql"),
+    include_str!("../migrations/0037_chats.sql"),
+    include_str!("../migrations/0038_apply_sends.sql"),
+    include_str!("../migrations/0039_run_questions.sql"),
+    include_str!("../migrations/0040_refused_answers.sql"),
+    include_str!("../migrations/0041_own_questions.sql"),
+    include_str!("../migrations/0042_nudges.sql"),
 ];
 
 pub(crate) fn migrate(db: &mut Connection, from: u32, pending: &[&str]) -> Result<(), StoreError> {

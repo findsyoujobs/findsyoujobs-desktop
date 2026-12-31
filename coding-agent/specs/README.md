@@ -1,6 +1,6 @@
 # Specs: the build, 1 step at a time
 
-The build runs as 16 steps ([design section 20][s20]). Steps 1 to 13 are v0.1.0, and steps 14 to 16 are v0.1.1. Steps 1 to 14 each have 1 spec here, and steps 15 and 16 have none yet. The specs build the stack of [ADR 0001][adr1]: a Rust core in a Tauri 2 app, driving headless Chrome over CDP. A spec says what the step ships, what the old app teaches about it, the requirements, the design, the tests that prove it, and the task list. When a step starts, the coordinator writes its plan from the spec, and each pull request in the plan becomes 1 Linear issue ([build flow][build-flow]).
+The build runs as 16 steps ([design section 20][s20]). Steps 1 to 13 are v0.1.0, and steps 14 to 16 are v0.1.1. Steps 1 to 14 each have 1 spec here, and steps 15 and 16 have none yet. The specs build the stack of [ADR 0001][adr1]: a Rust core in a Tauri 2 app, driving headless Chrome over CDP. A spec says what the step ships, what the old app teaches about it, the requirements, the design, the tests that prove it, and the task list. When a step starts, the manager writes its plan from the spec and cuts each feature into Linear issues ([build flow][build-flow]).
 
 | Step | Spec | Ends with something a user can run |
 |---|---|---|

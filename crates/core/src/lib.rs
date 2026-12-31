@@ -3,6 +3,7 @@ pub mod app;
 pub mod applicant;
 pub mod applications;
 pub mod apply;
+mod boards;
 pub mod browser;
 pub mod clock;
 pub mod countries;
@@ -51,5 +52,7 @@ pub fn identity() -> Identity {
 pub mod seams {
     pub const CHROME: &str = "FINDSYOUJOBS_CHROME";
     pub const CLOCK: &str = "FINDSYOUJOBS_CLOCK";
+    pub const GOOGLE: &str = "FINDSYOUJOBS_GOOGLE";
+    pub const LINKS: &str = "FINDSYOUJOBS_LINKS";
     pub const MAIL_AUTHORITY: &str = "FINDSYOUJOBS_MAIL_AUTHORITY";
 }

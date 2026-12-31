@@ -118,6 +118,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "apply.code",
+                Cost::Application,
+                Reversibility::Irreversible,
+                false
+            ),
             ("apply.get", Cost::Free, Reversibility::Read, true),
             (
                 "apply.settle",
@@ -132,6 +138,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 false
             ),
             (
+                "apply.take_over",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "browser.choose",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -143,7 +155,19 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "browser.hand_back",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("browser.hide", Cost::Free, Reversibility::Read, true),
+            (
+                "browser.input",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             (
                 "browser.navigate",
                 Cost::Free,
@@ -155,6 +179,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("browser.read_text", Cost::Free, Reversibility::Read, true),
             ("browser.show", Cost::Free, Reversibility::Read, true),
             ("browser.status", Cost::Free, Reversibility::Read, true),
+            (
+                "browser.take_control",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             (
                 "browser.type",
                 Cost::Free,
@@ -561,8 +591,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at)
                 VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0),
                     ('event-2', 'application-2', 'started', 'queued', 'user', 0);
-                INSERT INTO questions (key, label, options, application_id, asked_at)
-                VALUES ('your tax id', 'Your tax ID', '[]', 'application-1', 0);
+                INSERT INTO questions (key, label, options, asked_at)
+                VALUES ('your tax id', 'Your tax ID', '[]', 0);
                 INSERT INTO apply_runs (id, application_id, operation_id, status, code, source_url,
                     started_at, ended_at)
                 VALUES ('run-1', 'application-1', 'operation-0', 'unconfirmed', 'submit_unconfirmed',
@@ -621,7 +651,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "notice": { "type": "working", "days": 30 },
                 "current_pay": null,
             }),
-            "apply.get" | "apply.start" => json!({ "id": "application-1" }),
+            "apply.get" | "apply.start" | "apply.take_over" => json!({ "id": "application-1" }),
+            "apply.code" => json!({ "id": "application-1", "code": "hQ7rTz2M" }),
             "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
             "applications.archive" | "applications.get" => json!({ "id": "application-1" }),
             "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
@@ -631,6 +662,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "browser.click" => json!({ "id": "a-1" }),
             "browser.navigate" => json!({ "url": "https://a.b/c" }),
             "browser.show" => json!({ "page": 1, "width": 756, "height": 469 }),
+            "browser.input" => json!({ "page": 1, "events": [] }),
+            "browser.hand_back" | "browser.take_control" => json!({ "page": 1 }),
             "browser.type" => json!({ "id": "a-1", "text": "a text" }),
             "browser.upload" => json!({ "id": "a-1", "document_id": "resume" }),
             "chats.delete" => json!({ "id": "chat-1" }),
@@ -668,7 +701,9 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "address": "asha@example.com", "host": "localhost", "port": 1, "password": "a-password",
             }),
             "mail.seen" => json!({ "id": "application-1" }),
-            "mail.sign_in" => json!({ "provider": "microsoft", "goodbye": "Go back." }),
+            "mail.sign_in" => {
+                json!({ "provider": "microsoft", "goodbye": { "connected": "", "failed": "", "reasons": [], "back": "" } })
+            }
             "onboarding.complete" => json!({ "step": "language" }),
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
@@ -688,7 +723,13 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             assert_eq!(no_kind_ships_yet, Err(ErrorCode::UnknownKind));
             continue;
         }
-        if action.name == "browser.show" {
+        let on_a_page = [
+            "browser.hand_back",
+            "browser.input",
+            "browser.show",
+            "browser.take_control",
+        ];
+        if on_a_page.contains(&action.name) {
             let no_run_is_on = answer.map_err(|error| error.code());
             assert_eq!(no_run_is_on, Err(ErrorCode::PageClosed));
             continue;
@@ -696,6 +737,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         if action.name == "documents.export_pdf" {
             let starts_no_chrome = answer.map_err(|error| error.code());
             assert_eq!(starts_no_chrome, Err(ErrorCode::UnknownDocument));
+            continue;
+        }
+        if action.name == "apply.code" {
+            let no_form_waits = answer.map_err(|error| error.code());
+            assert_eq!(no_form_waits, Err(ErrorCode::InvalidInput));
             continue;
         }
         let is_for_the_window = ["browser.hide", "browser.pages", "browser.status"];

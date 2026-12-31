@@ -1,29 +1,32 @@
 //! The `apply` operation, from a queued application to a settled one.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use findsyoujobs_docs::about;
-use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
+use findsyoujobs_store::applicant::Question;
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::{applicant, applications, documents, resume};
 use tokio::select;
+use tokio::sync::Mutex;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::ask::Material;
+use super::code;
 use super::fill::{Filler, Stop};
 use super::form::{Button, Sheet};
 use super::rules::Me;
-use super::submit::{self, Clicked, Shown, keep_end};
+use super::submit::{Clicked, Shown, Submit, keep_end, settle};
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
 use crate::browser::{BrowserError, Jar, Node, PageError, Watched};
 use crate::clock::Deadline;
-use crate::countries::COUNTRIES;
+use crate::countries::{COUNTRIES, Country};
 use crate::documents as writing;
 use crate::error::{CoreError, ErrorCode};
-use crate::places::{self, Located};
+use crate::places::{Index, Located, index};
 use crate::prefs;
 use crate::runner::kinds::OpCtx;
 
@@ -67,38 +70,32 @@ struct Found {
     /// The candidate's own resume, which the tailored one is a choice of.
     own: String,
     facts: Facts,
-    learned: Vec<(String, String)>,
+    learned: Vec<Question>,
     applied_to: Vec<String>,
 }
 
+/// Locked while a form of the run settles.
+pub(super) type Settling = Arc<Mutex<()>>;
+
 pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
-    let started = Arc::new(OnceLock::new());
-    let (cancel, core) = (run.cancel.clone(), run.core.clone());
+    let settling = Settling::default();
+    let cancel = run.cancel.clone();
     let ended = select! {
         biased;
         () = cancel.cancelled() => None,
-        ended = whole(run, input, &started) => Some(ended),
+        ended = whole(run, input, &settling) => Some(ended),
     };
     if let Some(ended) = ended {
         return ended;
     }
-    if let Some(id) = started.get().cloned() {
-        let now = core.clock.now();
-        core.store
-            .write(move |db| apply::cancelled(db, &id, now))
-            .await?;
-    }
+    drop(settling.lock().await);
     Err(CoreError::new(
         ErrorCode::Cancelled,
         "the run was cancelled",
     ))
 }
 
-async fn whole(
-    run: OpCtx,
-    input: ApplyTo,
-    started: &OnceLock<String>,
-) -> Result<NoOutput, CoreError> {
+async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutput, CoreError> {
     let id = input.application_id;
     run.progress(0.0, "resume");
     let found = found(&run, &id).await?;
@@ -109,8 +106,8 @@ async fn whole(
     let start =
         move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
     let run_id = ctx.store.write(start).await?;
-    started.get_or_init(|| run_id.clone());
-    let end = match sent(run, &run_id, id, sends, found).await {
+    let sent = async { through(opened(run, &run_id, id, found).await?, sends, settling).await };
+    let end = match sent.await {
         Ok(end) => end,
         Err(stop) => {
             let end = End {
@@ -181,11 +178,9 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         ) else {
             return missing("its job, its resume or its link is gone");
         };
-        let questions = applicant::questions(db)?.into_iter();
-        let learned = questions.filter_map(|question| Some((question.key, question.answer?)));
         Ok(Ok((
             (job, document, own, link),
-            (learned.collect(), apply::applied_to(db, &id)?),
+            (applicant::questions(db)?, apply::applied_to(db, &id)?),
             applicant::facts(db)?,
         )))
     };
@@ -206,43 +201,59 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
     })
 }
 
-async fn place_of(job: &Job, facts: &Facts) -> Result<Option<Located>, CoreError> {
-    let posted = places::index().await?.locate(&job.location_text);
+/// Where a form's location field says the candidate is, and who says so: the posting, or the candidate
+/// when they live in the country or the region that it names. No one does for a place that the app can't tell. Then the
+/// country that the posting names.
+fn place_of(
+    job: &Job,
+    facts: &Facts,
+    places: &Index,
+) -> (Option<Located>, Source, Option<&'static Country>) {
     let home = COUNTRIES
         .iter()
         .find(|country| country.code == facts.country);
     let own = |text: &String| (!text.is_empty()).then(|| text.clone());
-    Ok(posted.or_else(|| {
-        home.map(|country| Located {
-            city: own(&facts.city),
-            region: own(&facts.region),
-            country,
-        })
-    }))
+    let home = home.map(|country| Located {
+        city: own(&facts.city),
+        region: own(&facts.region),
+        country,
+    });
+    let text = &job.location_text;
+    if places.is_unclear(text) {
+        return (None, Source::Posting, None);
+    }
+    let is_around = |home: &Located| places.names_only_around(text, home);
+    let posted = places.locate(text);
+    let job_in = posted.as_ref().map(|posted| posted.country);
+    match posted.filter(|_| !home.as_ref().is_some_and(is_around)) {
+        Some(posted) => (Some(posted), Source::Posting, job_in),
+        None => (home, Source::Applicant, job_in),
+    }
 }
 
-async fn sent(
-    run: OpCtx,
-    run_id: &str,
-    application: String,
-    sends: bool,
-    found: Found,
-) -> Result<End, Stop> {
+async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Filler, Stop> {
     let ctx = run.core.clone();
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
-    let facts = found.facts.or(Facts::of_resume(&person));
+    let places = index().await?;
+    let facts = found.facts.or(Facts::of_resume(&person, places));
+    let (place, place_from, job_in) = place_of(&found.job, &facts, places);
     let pdf = writing::printed(&ctx, &found.tailored, "Resume").await?;
     let name = format!("{} {} Resume", facts.first_name, facts.last_name);
     let resume = writing::keep(folder.clone(), &name, "pdf", pdf).await?;
     let prefs = prefs::get(ctx.clone(), NoInput {}).await?;
     let mut me = Me {
-        place: place_of(&found.job, &facts).await?,
+        place,
+        place_from,
+        job_in,
+        places,
         facts,
         about: person,
+        job_types: prefs.narrowed_types(),
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
-        learned: found.learned.into_iter().collect(),
+        learned: found.learned,
         company: found.job.company.clone(),
+        job_text: found.job.location_text.clone(),
         applied_to: found.applied_to,
         today: [1970, 1, 1],
         resume,
@@ -259,7 +270,7 @@ async fn sent(
         }
         loaded => loaded?,
     }
-    let live = ctx.live.watch(application.clone(), sheet.tab.page());
+    let live = ctx.live.watch(id.clone(), sheet.tab.page());
     run.progress(0.1, "opening");
     let sheet = Arc::new(to_the_form(sheet, &live).await?);
     me.today = sheet.today().await?;
@@ -274,18 +285,18 @@ async fn sent(
             found.job.description.trim()
         ),
     };
-    let ids = (run_id.to_owned(), application);
-    through(Filler::new(run, ids, folder, sheet, me, material), sends).await
+    let ids = (run_id.to_owned(), id);
+    Ok(Filler::new(run, ids, folder, sheet, me, material, live))
 }
 
 /// What stops the app on a page, whatever fields it has.
-async fn stopped(sheet: &Sheet) -> Result<Vec<String>, Stop> {
+async fn stopped(sheet: &Sheet, has_solved: bool) -> Result<Vec<String>, Stop> {
     let sights = sheet.sights().await?;
     if sights.iter().any(|sight| sight.passwords > 0) {
         let detail = "the form is behind an account";
         return Err(Stop::new(Status::Blocked, ErrorCode::AccountNeeded, detail));
     }
-    if sights.iter().any(|sight| sight.challenge) {
+    if !has_solved && sights.iter().any(|sight| sight.challenge) {
         let detail = "the page shows a CAPTCHA";
         return Err(Stop::new(Status::Blocked, ErrorCode::CaptchaShown, detail));
     }
@@ -297,7 +308,7 @@ async fn to_the_form(mut sheet: Sheet, live: &Watched) -> Result<Sheet, Stop> {
     let not_found = |detail: &str| Err(Stop::new(Status::Failed, ErrorCode::FormNotFound, detail));
     for _ in 0..MOST_PAGES {
         sheet.end_banner().await?;
-        let marks = stopped(&sheet).await?;
+        let marks = stopped(&sheet, true).await?;
         let spots = sheet.seen_fields().await?;
         let asks_contact = spots.iter().any(|spot| {
             let label = Said::new(&spot.field.label);
@@ -306,6 +317,7 @@ async fn to_the_form(mut sheet: Sheet, live: &Watched) -> Result<Sheet, Stop> {
         if !spots.is_empty() && asks_contact || spots.len() >= FEWEST_FIELDS {
             return Ok(sheet);
         }
+        stopped(&sheet, false).await?;
         let sights = sheet.sights().await?;
         let lines = sights
             .iter()
@@ -352,16 +364,30 @@ fn onward(buttons: Vec<(Node, Button)>) -> Option<(Node, Button)> {
     ranked.min_by_key(|(rank, _)| *rank).map(|(_, both)| both)
 }
 
-/// Fills page after page, sends the form once, and settles it. When it does not `sends`, it stops at
-/// the button that would.
-async fn through(mut filler: Filler, sends: bool) -> Result<End, Stop> {
-    let stuck = |detail: &str| Stop::new(Status::Failed, ErrorCode::FormStuck, detail);
+fn stuck(detail: &str) -> Stop {
+    Stop::new(Status::Failed, ErrorCode::FormStuck, detail)
+}
+
+#[derive(Default)]
+struct Tries {
+    clicks: u8,
+    idle: u8,
+    /// A CAPTCHA that the candidate solved can stay on the page.
+    has_solved: bool,
+    before: Shown,
+    /// Before the press that may have made the site mail a code.
+    pressed_at: i64,
+}
+
+/// Fills page after page up to the button that sends the form. When the run does not `sends`, it stops
+/// there.
+async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> Result<Node, Stop> {
     let sheet = Arc::clone(&filler.sheet);
-    let (mut clicks, mut idle, mut blocked) = (0, 0, 0);
     for _ in 0..MOST_PAGES {
         filler.run.progress(0.3, "filling");
+        tries.before = Shown::before(&sheet).await?;
         filler.fill_page().await?;
-        let marks = stopped(&sheet).await?;
+        let marks = stopped(&sheet, tries.has_solved).await?;
         let Some((node, button)) = onward(sheet.buttons().await?) else {
             return Err(stuck("the form has no button to send it or to go on"));
         };
@@ -375,19 +401,19 @@ async fn through(mut filler: Filler, sends: bool) -> Result<End, Stop> {
             let is_new = sheet.changed(&marks, Deadline::FORM_SHOWS).await?.is_some();
             let errors = Shown::read(&sheet).await?.errors;
             if errors.is_empty() && is_new {
-                idle = 0;
+                (tries.idle, tries.has_solved) = (0, false);
                 filler.turn();
                 continue;
             }
-            idle += 1;
-            if idle == MOST_IDLE {
+            tries.idle += 1;
+            if tries.idle > MOST_IDLE || tries.idle == MOST_IDLE && errors.is_empty() {
                 return Err(stuck(&format!("\"{}\" opens no next page", button.text)));
             }
-            filler.put_right(errors);
+            filler.put_right(errors, tries.idle == MOST_IDLE);
             continue;
         }
         let refused = sheet.refusals().await?;
-        if clicks == MOST_CLICKS {
+        if tries.clicks == MOST_CLICKS {
             let detail = format!("the form still refuses after {MOST_CLICKS} tries");
             return Err(Stop::new(
                 Status::NotSubmitted,
@@ -396,8 +422,8 @@ async fn through(mut filler: Filler, sends: bool) -> Result<End, Stop> {
             ));
         }
         if !refused.is_empty() {
-            clicks += 1;
-            filler.put_right(refused);
+            tries.clicks += 1;
+            filler.put_right(refused, tries.clicks == MOST_CLICKS);
             continue;
         }
         filler.picture().await?;
@@ -405,17 +431,63 @@ async fn through(mut filler: Filler, sends: bool) -> Result<End, Stop> {
             let detail = "the form is filled up to the button that sends it";
             return Err(Stop::new(Status::Cancelled, ErrorCode::NoSending, detail));
         }
-        let before = Shown::before(&sheet).await?;
-        let run = filler.run.clone();
-        let told = move || run.progress(0.9, "sending");
-        let ctx = filler.run.core.clone();
-        let sheet = Arc::clone(&sheet);
-        match submit::press(ctx, sheet, filler.run_id.clone(), node, before, told).await? {
-            Clicked::Ended(end) => return Ok(end),
-            Clicked::Wrong(fields) => {
-                clicks += 1;
-                filler.put_right(fields);
+        tries.before = Shown::before(&sheet).await?;
+        return Ok(node);
+    }
+    Err(stuck("the form has too many pages"))
+}
+
+/// Fills each page, sends the form once, and settles it. The candidate can take the page meanwhile.
+async fn through(mut filler: Filler, sends: bool, settling: &Settling) -> Result<End, Stop> {
+    let (mut tries, mut blocked) = (Tries::default(), 0);
+    let page = filler.sheet.tab.page().clone();
+    loop {
+        let found = select! {
+            biased;
+            taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
+            node = to_the_button(&mut filler, sends, &mut tries) => node.map(Some),
+        };
+        let is_puzzle = matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
+        if is_puzzle {
+            filler.run.progress(0.3, "captcha");
+        }
+        let button = if is_puzzle { None } else { found? };
+        let is_by_hand = button.is_none();
+        if !(is_by_hand && tries.before.wants_code) {
+            tries.pressed_at = filler.run.core.clock.now();
+        }
+        let form = Submit {
+            run: filler.run.clone(),
+            run_id: filler.run_id.clone(),
+            sheet: Arc::clone(&filler.sheet),
+            before: tries.before.clone(),
+            settling: Arc::clone(settling),
+        };
+        let clicked = settle(form, button).await?;
+        if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {
+            tries.before = Shown::before(&filler.sheet).await?;
+            if is_by_hand {
+                tries.has_solved |= is_puzzle;
+                filler.adopt().await?;
             }
+        }
+        match clicked {
+            Clicked::Ended(end) => return Ok(end),
+            Clicked::Open(fields) => {
+                tries.clicks += u8::from(!is_by_hand);
+                filler.put_right(fields, tries.clicks == MOST_CLICKS);
+            }
+            Clicked::Code(refused) => {
+                select! {
+                    biased;
+                    taken = page.taken() => {
+                        taken.map_err(BrowserError::from)?;
+                        filler.run.progress(0.3, "filling");
+                    }
+                    entered = code::enter(&filler, refused, tries.pressed_at) => entered?,
+                }
+            }
+            Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}
             Clicked::Not(error) => {
                 blocked += 1;
                 if blocked == MOST_IDLE {
@@ -424,5 +496,4 @@ async fn through(mut filler: Filler, sends: bool) -> Result<End, Stop> {
             }
         }
     }
-    Err(stuck("the form has too many pages"))
 }

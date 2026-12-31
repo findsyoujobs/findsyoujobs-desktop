@@ -1,18 +1,24 @@
 //! Applicant details: what forms ask that the resume does not say
 //! (`coding-agent/specs/11-applier.md`, R11.1). The app never guesses a fact that is missing here.
 
+use std::sync::{Arc, OnceLock};
+
 use findsyoujobs_docs::{About, about};
 use findsyoujobs_store::applicant::{self, Question};
-use findsyoujobs_store::{Connection, StoreError, resume};
+use findsyoujobs_store::apply::Kind;
+use findsyoujobs_store::chats::Level;
+use findsyoujobs_store::{Connection, StoreError, resume, settings as switches};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::app::NoInput;
+use crate::apply;
 use crate::countries;
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
+use crate::places::{self, Index};
 use crate::prefs::PayFloor;
 use crate::settings::stored;
 
@@ -109,7 +115,7 @@ pub struct Applicant {
     pub facts: Facts,
     /// What the resume says. A form gets it where `facts` says nothing.
     pub from_resume: Facts,
-    /// What forms asked that only the candidate can answer, the ones with no answer first.
+    /// What forms asked that only the candidate can answer, those of the newest form first.
     pub questions: Vec<FormQuestion>,
 }
 
@@ -119,11 +125,21 @@ pub struct FormQuestion {
     pub key: String,
     /// The words of the form.
     pub label: String,
-    /// The answers the form offers, or empty when it takes any text.
+    pub kind: Kind,
+    /// The answers the form offers, or empty when it takes any of its kind.
     pub options: Vec<String>,
     pub answer: Option<String>,
-    /// The application that waits for it.
-    pub application_id: Option<String>,
+    /// The employers whose waiting form the app sends by itself when the user saves an answer here.
+    pub sends: Vec<String>,
+}
+
+/// The output of `applicant.answer`.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Answered {
+    pub applicant: Applicant,
+    /// The employers whose form the app sends because of this answer, as of the write that kept it.
+    pub sends: Vec<String>,
 }
 
 /// The input of `applicant.answer`.
@@ -137,7 +153,10 @@ pub struct AnswerQuestion {
 
 impl Facts {
     /// What the resume says of the person.
-    pub(crate) fn of_resume(about: &About) -> Self {
+    pub(crate) fn of_resume(about: &About, places: &Index) -> Self {
+        let home = about.rest.iter().find_map(|line| places.home(line));
+        let country = home.as_ref().map(|home| home.country.code.to_owned());
+        let (city, region) = home.map_or((None, None), |home| (home.city, home.region));
         let link = |host: &str| {
             let of = about.links.iter().find(|link| link.contains(host));
             of.map(|link| with_scheme(link)).unwrap_or_default()
@@ -159,14 +178,33 @@ impl Facts {
                 .find(is_own)
                 .map(|link| with_scheme(link))
                 .unwrap_or_default(),
+            city: city.unwrap_or_default(),
+            region: region.unwrap_or_default(),
+            country: country.unwrap_or_default(),
             ..Self::default()
         }
     }
 
-    /// These facts, with what `other` says where they say nothing.
+    /// These facts, with what `other` says where they say nothing. The city, the region and the country come from
+    /// `other` together, and only when they are the same place.
     pub(crate) fn or(self, other: Self) -> Self {
         let or = |own: String, other: String| if own.is_empty() { other } else { own };
+        let homes = [
+            (&self.city, &other.city),
+            (&self.region, &other.region),
+            (&self.country, &other.country),
+        ];
+        let is_1_home = homes
+            .iter()
+            .all(|(own, other)| own.is_empty() || own == other);
+        let (city, region, country) = match is_1_home {
+            true => (other.city, other.region, other.country),
+            false => (self.city, self.region, self.country),
+        };
         Self {
+            city,
+            region,
+            country,
             first_name: or(self.first_name, other.first_name),
             last_name: or(self.last_name, other.last_name),
             email: or(self.email, other.email),
@@ -316,27 +354,39 @@ pub(crate) fn saved(facts: Option<serde_json::Value>) -> Result<Facts, CoreError
 }
 
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
-    let read = |db: &_| Ok((read(db)?, applicant::questions(db)?));
+    let read = |db: &_| {
+        let questions = applicant::questions(db)?.into_iter().map(|question| {
+            let sends = apply::sends(db, &question.key, None)?;
+            Ok((question, sends))
+        });
+        Ok((
+            read(db)?,
+            questions.collect::<Result<Vec<_>, StoreError>>()?,
+        ))
+    };
     let ((facts, about), questions) = ctx.store.read(read).await?;
+    let places = places::index().await?;
+    let of_resume = about.map(|about| Facts::of_resume(&about, places));
     Ok(Applicant {
         facts: saved(facts)?,
-        from_resume: about.map_or(Facts::default(), |about| Facts::of_resume(&about)),
+        from_resume: of_resume.unwrap_or_default(),
         questions: questions
             .into_iter()
-            .map(FormQuestion::of)
-            .collect::<Result<_, _>>()?,
+            .map(|(question, sends)| FormQuestion::of(question, sends))
+            .collect(),
     })
 }
 
 impl FormQuestion {
-    fn of(question: Question) -> Result<Self, CoreError> {
-        Ok(Self {
+    pub(crate) fn of(question: Question, sends: Vec<String>) -> Self {
+        Self {
             key: question.key,
-            label: question.label,
-            options: stored("options", question.options)?,
+            label: question.asking.label,
+            kind: question.asking.kind,
+            options: question.asking.options,
             answer: question.answer,
-            application_id: question.application_id,
-        })
+            sends,
+        }
     }
 }
 
@@ -349,17 +399,73 @@ pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
     get(ctx, NoInput {}).await
 }
 
-/// Keeps the candidate's answer to a question of a form. Every later form that asks the same gets it.
-pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Applicant, CoreError> {
+/// Keeps the candidate's answer to a question of a form, and in the same write queues every form that
+/// waited for this answer alone. Every later form that asks the same gets it. An answer that Casey
+/// brings sends a form only when Casey may apply by itself (R13.6, R13.18).
+pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreError> {
     let answer = input.answer.trim().to_owned();
     if answer.is_empty() || answer.chars().count() > LONGEST_ANSWER {
         let detail = format!("an answer has 1 to {LONGEST_ANSWER} characters");
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
-    let (key, now) = (input.key.clone(), ctx.clock.now());
-    let keep = move |db: &_| applicant::answer(db, &key, &answer, now);
-    if !ctx.store.write(keep).await? {
+    let key = input.key.clone();
+    if !ctx
+        .store
+        .read(move |db| applicant::is_asked(db, &key))
+        .await?
+    {
         return Err(CoreError::new(ErrorCode::UnknownQuestion, input.key));
     }
-    get(ctx, NoInput {}).await
+    let may_send = match &ctx.caller {
+        Caller::User => true,
+        Caller::Agent(turn) => {
+            turn.level == Level::Autopilot && ctx.store.read(switches::get).await?.autopilot_apply
+        }
+    };
+    let now = ctx.clock.now();
+    let sends = Arc::new(OnceLock::new());
+    let told = Arc::clone(&sends);
+    let keep = move |db: &_| {
+        applicant::answer(db, &input.key, &answer, now)?;
+        let (companies, forms) = apply::answered(db, &input.key, may_send)?;
+        told.get_or_init(|| companies);
+        Ok(forms)
+    };
+    ctx.runner
+        .submit_batch(apply::KIND, &ctx.caller, keep)
+        .await?;
+    Ok(Answered {
+        applicant: get(ctx, NoInput {}).await?,
+        sends: sends.get().cloned().unwrap_or_default(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_home_comes_whole_from_the_resume_or_from_what_the_candidate_saved() {
+        let home = |city: &str, region: &str, country: &str| Facts {
+            city: city.to_owned(),
+            region: region.to_owned(),
+            country: country.to_owned(),
+            ..Facts::default()
+        };
+        let resume = home("Pune", "Maharashtra", "IN");
+        for (own, whole) in [
+            (home("", "", ""), &resume),
+            (home("", "", "IN"), &resume),
+            (home("Pune", "", ""), &resume),
+            (home("Mumbai", "", "IN"), &home("Mumbai", "", "IN")),
+            (home("", "", "US"), &home("", "", "US")),
+            (home("", "Karnataka", ""), &home("", "Karnataka", "")),
+        ] {
+            assert_eq!(json!(own.or(resume.clone())), json!(whole));
+        }
+        let own = home("Mumbai", "", "IN");
+        assert_eq!(json!(own.clone().or(Facts::default())), json!(own));
+    }
 }

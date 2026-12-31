@@ -9,7 +9,7 @@ use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{DueAt, StoreError, llm};
+use crate::{DueAt, StoreError, apply, llm};
 
 macro_rules! columns {
     () => {
@@ -326,7 +326,8 @@ pub fn claim(db: &Connection, id: &str, now_ms: i64) -> Result<Claimed, StoreErr
 }
 
 /// Gives an operation in the state `from` its final state, and keeps the app's running time. A row
-/// in any other state is an error, so no end is written over another.
+/// in any other state is an error, so no end is written over another. A form whose operation is
+/// cancelled ends with it.
 pub fn end(
     db: &Connection,
     id: &str,
@@ -351,6 +352,9 @@ pub fn end(
         running_ms,
     );
     let ended = db.query_row(END, row, moved)?;
+    if state == State::Cancelled {
+        apply::cancelled(db, id, now_ms)?;
+    }
     db.execute(SET_RUNNING_MS, [running_ms])?;
     llm::forget_answers(db)?;
     Ok(ended)

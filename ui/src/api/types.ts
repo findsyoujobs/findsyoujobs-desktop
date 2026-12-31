@@ -61,9 +61,57 @@ export type RightToWork =
    */
   | "sponsorship_now";
 /**
+ * How a field takes its answer. Each but the 2 choices is the type of an HTML input.
+ */
+export type AnswerKind =
+  "text" | "number" | "date" | "month" | "week" | "time" | "datetime-local" | "choice" | "choices";
+/**
  * The column an application sits in.
  */
 export type ApplicationStage = "queued" | "seeking_referral" | "applied" | "interviewing" | "offer" | "rejected";
+/**
+ * Where the form of an application stands that is not sent yet. Each name but `filling` and
+ * `stopped` waits for the candidate.
+ */
+export type FormState =
+  | "captcha"
+  | "not_sent"
+  /**
+   * The app fills it, or is about to.
+   */
+  | "filling"
+  /**
+   * It asked what only the candidate can answer.
+   */
+  | "questions"
+  /**
+   * The candidate answered every question of it, and it is not sent yet.
+   */
+  | "answered"
+  /**
+   * The page wants a code that it sent by mail.
+   */
+  | "email_code"
+  /**
+   * The page wants an account.
+   */
+  | "account"
+  /**
+   * The page wants a file that the app does not have.
+   */
+  | "file"
+  /**
+   * The posting closed before the form went out.
+   */
+  | "closed"
+  /**
+   * The app sent it and cannot tell whether it arrived.
+   */
+  | "unconfirmed"
+  /**
+   * The candidate stopped it.
+   */
+  | "stopped";
 /**
  * What a mail says about an application.
  */
@@ -87,70 +135,6 @@ export type ResumeState =
    * The writing failed or was stopped, and there is none.
    */
   | "not_written";
-/**
- * What an event in an application's history records.
- */
-export type ApplicationEventKind =
-  | "logged"
-  | "stage_change"
-  | "notes"
-  | "resume_edited"
-  /**
-   * The candidate started it from a job the app found.
-   */
-  | "started"
-  /**
-   * The app wrote a tailored resume.
-   */
-  | "resume_written";
-/**
- * Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
- */
-export type RequestedBy = "user" | "agent" | "schedule" | "app";
-/**
- * Who found out what a mail says.
- */
-export type SortedBy = "rule" | "model";
-/**
- * Where an answer in a form came from.
- */
-export type AnswerSource =
-  | "resume"
-  | "posting"
-  | "model"
-  | "left_empty"
-  /**
-   * The candidate's applicant details.
-   */
-  | "applicant"
-  /**
-   * What the candidate looks for, such as the pay floor.
-   */
-  | "search"
-  /**
-   * A rule of the app, such as the decline option of a question about gender.
-   */
-  | "rule"
-  /**
-   * The candidate's answer to the same question on an earlier form.
-   */
-  | "candidate";
-/**
- * What became of an answer.
- */
-export type AnswerState =
-  | "planned"
-  | "empty"
-  | "failed"
-  /**
-   * The page holds it, as the app read back.
-   */
-  | "filled";
-/**
- * Where an operation is, from the queue to its end.
- */
-export type OperationState =
-  "queued" | "running" | "waiting" | "unconfirmed" | "succeeded" | "failed" | "cancelled" | "interrupted";
 /**
  * A provider, whose rows of the error tables sort its replies.
  */
@@ -319,16 +303,19 @@ export type ErrorCode =
   | "unknown_application"
   | "unknown_question"
   | "needs_answer"
+  | "answer_not_offered"
   | "file_needed"
   | "account_needed"
   | "captcha_shown"
   | "email_code_needed"
   | "form_not_found"
   | "form_stuck"
+  | "banner_stays"
   | "field_not_filled"
   | "submit_refused"
   | "submit_unconfirmed"
   | "already_sent"
+  | "form_on_its_way"
   | "application_rejected"
   | "no_link"
   | "resume_not_written"
@@ -337,6 +324,7 @@ export type ErrorCode =
   | "no_mailbox"
   | "mail_refused"
   | "mail_denied"
+  | "mail_app_refused"
   | "mail_unregistered"
   | "mail_unreachable"
   | "mail_unreadable"
@@ -356,16 +344,6 @@ export type ErrorCode =
   | "no_page"
   | "element_expired";
 /**
- * Who says what became of a submit.
- */
-export type ApplyEvidence =
-  | "page"
-  | "user"
-  /**
-   * A mail of the employer that moved the application after the click.
-   */
-  | "mail";
-/**
  * Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the
  * form went out or may have, and an application has 1 such run at most.
  */
@@ -376,7 +354,7 @@ export type ApplyStatus =
   | "cancelled"
   | "interrupted"
   /**
-   * The app is past the submit click and reads what the page answers.
+   * The app is past the submit click, or the candidate has the page, so the form may be out.
    */
   | "submitting"
   /**
@@ -399,6 +377,132 @@ export type ApplyStatus =
    * The page wants what the app does not do, such as an account. Nothing was sent.
    */
   | "blocked";
+/**
+ * What an event in an application's history records.
+ */
+export type ApplicationEventKind =
+  | "logged"
+  | "stage_change"
+  | "notes"
+  | "resume_edited"
+  /**
+   * The candidate started it from a job the app found.
+   */
+  | "started"
+  /**
+   * The app wrote a tailored resume.
+   */
+  | "resume_written"
+  /**
+   * A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.
+   */
+  | "form_tried";
+/**
+ * Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
+ */
+export type RequestedBy = "user" | "agent" | "schedule" | "app";
+/**
+ * Who found out what a mail says.
+ */
+export type SortedBy = "rule" | "model";
+/**
+ * Where an answer in a form came from.
+ */
+export type AnswerSource =
+  | "resume"
+  | "posting"
+  | "model"
+  | "left_empty"
+  /**
+   * The candidate's applicant details.
+   */
+  | "applicant"
+  /**
+   * What the candidate looks for, such as the pay floor.
+   */
+  | "search"
+  /**
+   * A rule of the app, such as the decline option of a question about gender.
+   */
+  | "rule"
+  /**
+   * The candidate's answer to the same question on an earlier form.
+   */
+  | "candidate";
+/**
+ * What became of an answer.
+ */
+export type AnswerState =
+  | "planned"
+  | "empty"
+  | "failed"
+  /**
+   * The page holds it, as the app read back.
+   */
+  | "filled";
+/**
+ * What the connected mailbox does for a code.
+ */
+export type CodeMailbox =
+  /**
+   * The app may read no mailbox.
+   */
+  | "off"
+  /**
+   * The app looks for the code there now.
+   */
+  | "reading"
+  /**
+   * The mailbox gave no code that the page took, so the app asks the candidate.
+   */
+  | "passed";
+/**
+ * Where an operation is, from the queue to its end.
+ */
+export type OperationState =
+  "queued" | "running" | "waiting" | "unconfirmed" | "succeeded" | "failed" | "cancelled" | "interrupted";
+/**
+ * Who says what became of a submit.
+ */
+export type ApplyEvidence =
+  | "page"
+  | "user"
+  /**
+   * A mail of the employer that moved the application after the click.
+   */
+  | "mail";
+/**
+ * What the candidate's hand does on the page. `x` and `y` go from 0 to 1 across what the page shows.
+ */
+export type Hand =
+  | {
+      action: MouseAction;
+      /**
+       * Whether the left button is down. No other button goes to the page.
+       */
+      held: boolean;
+      type: "mouse";
+      /**
+       * How many pixels down the wheel turns.
+       */
+      wheel: number;
+      x: number;
+      y: number;
+    }
+  | {
+      code: string;
+      down: boolean;
+      key: string;
+      key_code: number;
+      /**
+       * Presses or lifts a key, by its names in the browser's own events.
+       */
+      type: "key";
+    };
+/**
+ * What the mouse does.
+ */
+export type MouseAction = "mouseMoved" | "mousePressed" | "mouseReleased" | "mouseWheel";
 /**
  * Which action an element takes.
  */
@@ -692,6 +796,10 @@ export type Step =
    */
   | "chrome"
   /**
+   * The mailbox of the job search, which the user may skip.
+   */
+  | "mailbox"
+  /**
    * The user finished, and sees onboarding no more.
    */
   | "done";
@@ -880,7 +988,7 @@ export interface Contract {
     };
     "applicant.answer": {
       input: AnswerQuestion;
-      output: Applicant;
+      output: Answered;
     };
     "applicant.get": {
       input: NoInput;
@@ -922,6 +1030,10 @@ export interface Contract {
       input: ApplicationNotes;
       output: Application;
     };
+    "apply.code": {
+      input: TypedCode;
+      output: ApplicationForm;
+    };
     "apply.get": {
       input: ApplicationInput;
       output: ApplicationForm;
@@ -934,6 +1046,10 @@ export interface Contract {
       input: ApplicationInput;
       output: ApplicationForm;
     };
+    "apply.take_over": {
+      input: ApplicationInput;
+      output: ApplicationForm;
+    };
     "browser.choose": {
       input: Choose;
       output: NoOutput;
@@ -942,8 +1058,16 @@ export interface Contract {
       input: ElementInput;
       output: PageNow;
     };
+    "browser.hand_back": {
+      input: DrivePage;
+      output: NoOutput;
+    };
     "browser.hide": {
       input: NoInput;
+      output: NoOutput;
+    };
+    "browser.input": {
+      input: PageInput;
       output: NoOutput;
     };
     "browser.navigate": {
@@ -969,6 +1093,10 @@ export interface Contract {
     "browser.status": {
       input: NoInput;
       output: BrowserStatus;
+    };
+    "browser.take_control": {
+      input: DrivePage;
+      output: NoOutput;
     };
     "browser.type": {
       input: TypeText;
@@ -1301,6 +1429,16 @@ export interface AnswerQuestion {
   key: string;
 }
 /**
+ * The output of `applicant.answer`.
+ */
+export interface Answered {
+  applicant: Applicant;
+  /**
+   * The employers whose form the app sends because of this answer, as of the write that kept it.
+   */
+  sends: string[];
+}
+/**
  * The output of `applicant.get`.
  */
 export interface Applicant {
@@ -1310,7 +1448,7 @@ export interface Applicant {
    */
   from_resume: Facts;
   /**
-   * What forms asked that only the candidate can answer, the ones with no answer first.
+   * What forms asked that only the candidate can answer, those of the newest form first.
    */
   questions: FormQuestion[];
 }
@@ -1372,19 +1510,20 @@ export interface WorkRight {
 }
 export interface FormQuestion {
   answer: string | null;
-  /**
-   * The application that waits for it.
-   */
-  application_id: string | null;
   key: string;
+  kind: AnswerKind;
   /**
    * The words of the form.
    */
   label: string;
   /**
-   * The answers the form offers, or empty when it takes any text.
+   * The answers the form offers, or empty when it takes any of its kind.
    */
   options: string[];
+  /**
+   * The employers whose waiting form the app sends by itself when the user saves an answer here.
+   */
+  sends: string[];
 }
 /**
  * The input of `applications.add_manual`: an application the candidate sent outside the app. It
@@ -1436,6 +1575,10 @@ export interface ApplicationCard {
   applied_at: number | null;
   company: string;
   /**
+   * Where its form stands and what that needs, or null when the form needs nothing.
+   */
+  form: FormState | null;
+  /**
    * Whether a mail came that the candidate did not see yet.
    */
   has_new_mail: boolean;
@@ -1453,6 +1596,10 @@ export interface ApplicationCard {
    * What the newest mail says that is about this application and no other.
    */
   news: ApplicationNews | null;
+  /**
+   * How many questions its form waits for.
+   */
+  open_questions: number;
   origin: ApplicationOrigin;
   /**
    * Where its tailored resume stands, or null when nobody asked for one.
@@ -1468,6 +1615,10 @@ export interface ApplicationCard {
    */
   stage_since: number;
   title: string;
+  /**
+   * What stops the model calls for its form now, or null when nothing does.
+   */
+  waits_for: Hold | null;
 }
 /**
  * What a mail said of an application.
@@ -1481,10 +1632,40 @@ export interface ApplicationNews {
   received_at: number;
 }
 /**
+ * Why calls wait, and for how long.
+ */
+export interface Hold {
+  /**
+   * The provider's own words, for a screen's code line.
+   */
+  detail: string;
+  /**
+   * The 1 model it holds, or null for all of the provider's.
+   */
+  model: string | null;
+  /**
+   * Null for a spend limit, which holds every provider that costs money.
+   */
+  provider: Provider | null;
+  reason: HoldReason;
+  /**
+   * When the app tries again by itself, in milliseconds since 1970, UTC. Null waits for the user.
+   */
+  until: number | null;
+  /**
+   * How many runs wait for its end.
+   */
+  waiting: number;
+}
+/**
  * 1 change in an application's history. A change of the notes names no stage.
  */
 export interface ApplicationEvent {
   at: number;
+  /**
+   * How the try ended, of a `form_tried`.
+   */
+  form: TriedForm | null;
   from_stage: ApplicationStage | null;
   kind: ApplicationEventKind;
   made_by: RequestedBy;
@@ -1493,6 +1674,17 @@ export interface ApplicationEvent {
    */
   mail: CausingMail | null;
   to_stage: ApplicationStage | null;
+}
+/**
+ * How 1 try to send a form ended.
+ */
+export interface TriedForm {
+  code: ErrorCode | null;
+  /**
+   * The page's own words for it.
+   */
+  evidence: string;
+  status: ApplyStatus;
 }
 /**
  * The mail behind a change.
@@ -1567,6 +1759,16 @@ export interface ApplicationNotes {
   notes: string;
 }
 /**
+ * The input of `apply.code`. It has no `Debug`, because it holds the code.
+ */
+export interface TypedCode {
+  code: string;
+  /**
+   * The application whose form waits for the code.
+   */
+  id: string;
+}
+/**
  * Where the sending of 1 application stands.
  */
 export interface ApplicationForm {
@@ -1576,9 +1778,21 @@ export interface ApplicationForm {
   answers: FormAnswer[];
   application_id: string;
   /**
+   * The mailed code that the form waits for now. The run goes on once `apply.code` brings it.
+   */
+  code: CodeWanted | null;
+  /**
    * The operation that fills the form now.
    */
   going: Writing | null;
+  /**
+   * Whether the user went to finish it by hand. Then no answer sends it.
+   */
+  is_taken_over: boolean;
+  /**
+   * What the newest try asked the candidate, in the form's order.
+   */
+  questions: AskedQuestion[];
   /**
    * Why the app can't fill the form now, or null when it can.
    */
@@ -1599,6 +1813,36 @@ export interface FormAnswer {
   source: AnswerSource;
   state: AnswerState;
 }
+/**
+ * A code that a form waits for. A time is in milliseconds since 1970, UTC.
+ */
+export interface CodeWanted {
+  /**
+   * When the app stops waiting in this way.
+   */
+  gives_up_at: number;
+  /**
+   * How many characters it has.
+   */
+  length: number;
+  /**
+   * Why the mailbox gave no code, or null when nothing went wrong there.
+   */
+  mail_error: ErrorCode | null;
+  mailbox: CodeMailbox;
+  /**
+   * When the app last sent the form, or last gave the page to the candidate who sent it.
+   */
+  pressed_at: number;
+  /**
+   * What the page says of the code that it did not take, or null before the first one.
+   */
+  refused: string | null;
+  /**
+   * The address that the site mailed it to.
+   */
+  sent_to: string;
+}
 export interface Writing {
   /**
    * `operations.cancel` stops it.
@@ -1611,30 +1855,39 @@ export interface Writing {
   waits_for: Hold | null;
 }
 /**
- * Why calls wait, and for how long.
+ * 1 question that a form waits for.
  */
-export interface Hold {
+export interface AskedQuestion {
+  answer: string | null;
   /**
-   * The provider's own words, for a screen's code line.
+   * Whether the form still waits for an answer that it did not refuse.
    */
-  detail: string;
+  is_open: boolean;
+  key: string;
+  kind: AnswerKind;
   /**
-   * The 1 model it holds, or null for all of the provider's.
+   * The words of the form.
    */
-  model: string | null;
+  label: string;
   /**
-   * Null for a spend limit, which holds every provider that costs money.
+   * The answers the form offers, or empty when it takes any of its kind.
    */
-  provider: Provider | null;
-  reason: HoldReason;
+  options: string[];
   /**
-   * When the app tries again by itself, in milliseconds since 1970, UTC. Null waits for the user.
+   * The answer that the form did not take, or null when it had none.
    */
-  until: number | null;
+  refused: RefusedAnswer | null;
   /**
-   * How many runs wait for its end.
+   * The employers whose waiting form the app sends by itself when the user saves an answer here.
    */
-  waiting: number;
+  sends: string[];
+}
+export interface RefusedAnswer {
+  answer: string;
+  /**
+   * The form's own words for it, or empty when it said nothing.
+   */
+  error: string;
 }
 /**
  * 1 try to fill and send a form. A time is in milliseconds since 1970, UTC.
@@ -1714,6 +1967,19 @@ export interface PageNow {
   url: string;
 }
 /**
+ * The input of `browser.take_control` and `browser.hand_back`.
+ */
+export interface DrivePage {
+  page: number;
+}
+/**
+ * The input of `browser.input`.
+ */
+export interface PageInput {
+  events: Hand[];
+  page: number;
+}
+/**
  * The input of `browser.navigate`.
  */
 export interface Navigate {
@@ -1766,10 +2032,39 @@ export interface LivePages {
  */
 export interface LivePage {
   /**
+   * How far the form is, or null while the app has not read it yet.
+   */
+  answers: Answers | null;
+  /**
    * The application whose form it holds.
    */
   application_id: string;
+  /**
+   * How many pictures of it the window got in the last second. A page that stands still sends none.
+   */
+  frames_a_second: number;
   id: number;
+  /**
+   * Whether the candidate drives it now, and not the app.
+   */
+  is_taken: boolean;
+  /**
+   * Its address.
+   */
+  url: string;
+}
+/**
+ * How many answers a form has got and still wants.
+ */
+export interface Answers {
+  /**
+   * On every page of the form so far.
+   */
+  filled: number;
+  /**
+   * On the page that the app fills now.
+   */
+  left: number;
 }
 /**
  * The words of the page.
@@ -2918,16 +3213,41 @@ export interface SignInMailbox {
    * The mailbox that the provider's page offers first.
    */
   address?: string | null;
-  /**
-   * What the user's browser shows once they answered, in their language.
-   */
-  goodbye: string;
+  goodbye: Goodbye;
   provider: SignInAt;
   /**
    * What the app may read. Without it, the app signs in and reads nothing until
    * `mail.settings.set` names it.
    */
   reads?: PickedScope | null;
+}
+/**
+ * What the user's browser shows once the sign-in ended, in their language.
+ */
+export interface Goodbye {
+  /**
+   * What the user can do now.
+   */
+  back: string;
+  /**
+   * The title once the mailbox is connected.
+   */
+  connected: string;
+  /**
+   * The title when it is not.
+   */
+  failed: string;
+  /**
+   * What each error code means.
+   */
+  reasons: ErrorWords[];
+}
+/**
+ * What an error code means, in the user's language.
+ */
+export interface ErrorWords {
+  code: ErrorCode;
+  words: string;
 }
 /**
  * The newest mails that the app kept, at most 200.
@@ -3429,7 +3749,7 @@ export interface UnreadBoard {
  */
 export interface FollowedSource {
   /**
-   * The company's name, or null until the app has 1 of its jobs.
+   * The company's name, or null until the app has 1 of its jobs, and for a board of many companies.
    */
   company: string | null;
   /**
@@ -3572,7 +3892,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -3632,6 +3952,10 @@ function readList<T>(value: unknown, at: string, fail: Fail, readItem: (item: un
   return Array.isArray(value) ? value.map((item: unknown, index) => readItem(item, `${at}[${index}]`)) : fail(at, "a list");
 }
 
+export function readAnswerKind(value: unknown, at: string, fail: Fail): AnswerKind {
+  return readOneOf(value, at, fail, ["text", "number", "date", "month", "week", "time", "datetime-local", "choice", "choices"]);
+}
+
 export function readAnswerQuestion(value: unknown, at: string, fail: Fail): AnswerQuestion {
   const fields = readFields(value, at, fail, ["answer", "key"]);
   return {
@@ -3646,6 +3970,22 @@ export function readAnswerSource(value: unknown, at: string, fail: Fail): Answer
 
 export function readAnswerState(value: unknown, at: string, fail: Fail): AnswerState {
   return readOneOf(value, at, fail, ["planned", "empty", "failed", "filled"]);
+}
+
+export function readAnswered(value: unknown, at: string, fail: Fail): Answered {
+  const fields = readFields(value, at, fail, ["applicant", "sends"]);
+  return {
+    "applicant": readApplicant(fields["applicant"], child(at, "applicant"), fail),
+    "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readString(item, at, fail)),
+  };
+}
+
+export function readAnswers(value: unknown, at: string, fail: Fail): Answers {
+  const fields = readFields(value, at, fail, ["filled", "left"]);
+  return {
+    "filled": readInteger(fields["filled"], child(at, "filled"), fail, 0, 4294967295),
+    "left": readInteger(fields["left"], child(at, "left"), fail, 0, 4294967295),
+  };
 }
 
 export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
@@ -3681,29 +4021,33 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "has_new_mail", "id", "is_archived", "is_sent", "job_id", "news", "origin", "resume", "score", "stage", "stage_since", "title"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "job_id", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
+    "form": (fields["form"] === null ? null : readFormState(fields["form"], child(at, "form"), fail)),
     "has_new_mail": readBoolean(fields["has_new_mail"], child(at, "has_new_mail"), fail),
     "id": readString(fields["id"], child(at, "id"), fail),
     "is_archived": readBoolean(fields["is_archived"], child(at, "is_archived"), fail),
     "is_sent": readBoolean(fields["is_sent"], child(at, "is_sent"), fail),
     "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
     "news": (fields["news"] === null ? null : readApplicationNews(fields["news"], child(at, "news"), fail)),
+    "open_questions": readInteger(fields["open_questions"], child(at, "open_questions"), fail, 0, 4294967295),
     "origin": readApplicationOrigin(fields["origin"], child(at, "origin"), fail),
     "resume": (fields["resume"] === null ? null : readResumeState(fields["resume"], child(at, "resume"), fail)),
     "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
     "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
     "stage_since": readInteger(fields["stage_since"], child(at, "stage_since"), fail, -9007199254740991, 9007199254740991),
     "title": readString(fields["title"], child(at, "title"), fail),
+    "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
   };
 }
 
 export function readApplicationEvent(value: unknown, at: string, fail: Fail): ApplicationEvent {
-  const fields = readFields(value, at, fail, ["at", "from_stage", "kind", "made_by", "mail", "to_stage"]);
+  const fields = readFields(value, at, fail, ["at", "form", "from_stage", "kind", "made_by", "mail", "to_stage"]);
   return {
     "at": readInteger(fields["at"], child(at, "at"), fail, -9007199254740991, 9007199254740991),
+    "form": (fields["form"] === null ? null : readTriedForm(fields["form"], child(at, "form"), fail)),
     "from_stage": (fields["from_stage"] === null ? null : readApplicationStage(fields["from_stage"], child(at, "from_stage"), fail)),
     "kind": readApplicationEventKind(fields["kind"], child(at, "kind"), fail),
     "made_by": readRequestedBy(fields["made_by"], child(at, "made_by"), fail),
@@ -3713,15 +4057,18 @@ export function readApplicationEvent(value: unknown, at: string, fail: Fail): Ap
 }
 
 export function readApplicationEventKind(value: unknown, at: string, fail: Fail): ApplicationEventKind {
-  return readOneOf(value, at, fail, ["logged", "stage_change", "notes", "resume_edited", "started", "resume_written"]);
+  return readOneOf(value, at, fail, ["logged", "stage_change", "notes", "resume_edited", "started", "resume_written", "form_tried"]);
 }
 
 export function readApplicationForm(value: unknown, at: string, fail: Fail): ApplicationForm {
-  const fields = readFields(value, at, fail, ["answers", "application_id", "going", "refused", "runs"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "code", "going", "is_taken_over", "questions", "refused", "runs"]);
   return {
     "answers": readList(fields["answers"], child(at, "answers"), fail, (item, at) => readFormAnswer(item, at, fail)),
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "code": (fields["code"] === null ? null : readCodeWanted(fields["code"], child(at, "code"), fail)),
     "going": (fields["going"] === null ? null : readWriting(fields["going"], child(at, "going"), fail)),
+    "is_taken_over": readBoolean(fields["is_taken_over"], child(at, "is_taken_over"), fail),
+    "questions": readList(fields["questions"], child(at, "questions"), fail, (item, at) => readAskedQuestion(item, at, fail)),
     "refused": (fields["refused"] === null ? null : readErrorCode(fields["refused"], child(at, "refused"), fail)),
     "runs": readList(fields["runs"], child(at, "runs"), fail, (item, at) => readFormRun(item, at, fail)),
   };
@@ -3783,6 +4130,20 @@ export function readApplyEvidence(value: unknown, at: string, fail: Fail): Apply
 
 export function readApplyStatus(value: unknown, at: string, fail: Fail): ApplyStatus {
   return readOneOf(value, at, fail, ["filling", "submitted", "failed", "cancelled", "interrupted", "submitting", "already_applied", "not_submitted", "unconfirmed", "waiting_for_user", "blocked"]);
+}
+
+export function readAskedQuestion(value: unknown, at: string, fail: Fail): AskedQuestion {
+  const fields = readFields(value, at, fail, ["answer", "is_open", "key", "kind", "label", "options", "refused", "sends"]);
+  return {
+    "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
+    "is_open": readBoolean(fields["is_open"], child(at, "is_open"), fail),
+    "key": readString(fields["key"], child(at, "key"), fail),
+    "kind": readAnswerKind(fields["kind"], child(at, "kind"), fail),
+    "label": readString(fields["label"], child(at, "label"), fail),
+    "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
+    "refused": (fields["refused"] === null ? null : readRefusedAnswer(fields["refused"], child(at, "refused"), fail)),
+    "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readString(item, at, fail)),
+  };
 }
 
 export function readAt(value: unknown, at: string, fail: Fail): At {
@@ -3981,6 +4342,23 @@ export function readChoose(value: unknown, at: string, fail: Fail): Choose {
   };
 }
 
+export function readCodeMailbox(value: unknown, at: string, fail: Fail): CodeMailbox {
+  return readOneOf(value, at, fail, ["off", "reading", "passed"]);
+}
+
+export function readCodeWanted(value: unknown, at: string, fail: Fail): CodeWanted {
+  const fields = readFields(value, at, fail, ["gives_up_at", "length", "mail_error", "mailbox", "pressed_at", "refused", "sent_to"]);
+  return {
+    "gives_up_at": readInteger(fields["gives_up_at"], child(at, "gives_up_at"), fail, 0, 9007199254740991),
+    "length": readInteger(fields["length"], child(at, "length"), fail, 0, 4294967295),
+    "mail_error": (fields["mail_error"] === null ? null : readErrorCode(fields["mail_error"], child(at, "mail_error"), fail)),
+    "mailbox": readCodeMailbox(fields["mailbox"], child(at, "mailbox"), fail),
+    "pressed_at": readInteger(fields["pressed_at"], child(at, "pressed_at"), fail, 0, 9007199254740991),
+    "refused": (fields["refused"] === null ? null : readString(fields["refused"], child(at, "refused"), fail)),
+    "sent_to": readString(fields["sent_to"], child(at, "sent_to"), fail),
+  };
+}
+
 export function readColumn(value: unknown, at: string, fail: Fail): Column {
   const fields = readFields(value, at, fail, ["spend_usd", "starts_on"]);
   return {
@@ -4051,6 +4429,13 @@ export function readDocumentInput(value: unknown, at: string, fail: Fail): Docum
   };
 }
 
+export function readDrivePage(value: unknown, at: string, fail: Fail): DrivePage {
+  const fields = readFields(value, at, fail, ["page"]);
+  return {
+    "page": readInteger(fields["page"], child(at, "page"), fail, 0, 4294967295),
+  };
+}
+
 export function readDuplicate(value: unknown, at: string, fail: Fail): Duplicate {
   const fields = readFields(value, at, fail, ["company", "found_at", "id", "is_tracked", "same_percent", "source"]);
   return {
@@ -4106,7 +4491,15 @@ export function readEmptyTitle(value: unknown, at: string, fail: Fail): EmptyTit
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"]);
+}
+
+export function readErrorWords(value: unknown, at: string, fail: Fail): ErrorWords {
+  const fields = readFields(value, at, fail, ["code", "words"]);
+  return {
+    "code": readErrorCode(fields["code"], child(at, "code"), fail),
+    "words": readString(fields["words"], child(at, "words"), fail),
+  };
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -4270,13 +4663,14 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
 }
 
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
-  const fields = readFields(value, at, fail, ["answer", "application_id", "key", "label", "options"]);
+  const fields = readFields(value, at, fail, ["answer", "key", "kind", "label", "options", "sends"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
-    "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
     "key": readString(fields["key"], child(at, "key"), fail),
+    "kind": readAnswerKind(fields["kind"], child(at, "kind"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
+    "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 
@@ -4297,6 +4691,10 @@ export function readFormRun(value: unknown, at: string, fail: Fail): FormRun {
   };
 }
 
+export function readFormState(value: unknown, at: string, fail: Fail): FormState {
+  return readOneOf(value, at, fail, ["captcha", "not_sent", "filling", "questions", "answered", "email_code", "account", "file", "closed", "unconfirmed", "stopped"]);
+}
+
 export function readFromResume(value: unknown, at: string, fail: Fail): FromResume {
   const fields = readFields(value, at, fail, ["is_old", "titles"]);
   return {
@@ -4311,6 +4709,44 @@ export function readGenerate(value: unknown, at: string, fail: Fail): Generate {
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
     ...(fields["guidance"] === undefined ? {} : { "guidance": readString(fields["guidance"], child(at, "guidance"), fail) }),
   };
+}
+
+export function readGoodbye(value: unknown, at: string, fail: Fail): Goodbye {
+  const fields = readFields(value, at, fail, ["back", "connected", "failed", "reasons"]);
+  return {
+    "back": readString(fields["back"], child(at, "back"), fail),
+    "connected": readString(fields["connected"], child(at, "connected"), fail),
+    "failed": readString(fields["failed"], child(at, "failed"), fail),
+    "reasons": readList(fields["reasons"], child(at, "reasons"), fail, (item, at) => readErrorWords(item, at, fail)),
+  };
+}
+
+export function readHand(value: unknown, at: string, fail: Fail): Hand {
+  switch (readTag(value, at, fail)) {
+    case "mouse": {
+  const fields = readFields(value, at, fail, ["action", "held", "type", "wheel", "x", "y"]);
+    return {
+      "action": readMouseAction(fields["action"], child(at, "action"), fail),
+      "held": readBoolean(fields["held"], child(at, "held"), fail),
+      "type": "mouse",
+      "wheel": readNumber(fields["wheel"], child(at, "wheel"), fail),
+      "x": readNumber(fields["x"], child(at, "x"), fail),
+      "y": readNumber(fields["y"], child(at, "y"), fail),
+    };
+    }
+    case "key": {
+  const fields = readFields(value, at, fail, ["code", "down", "key", "key_code", "type"]);
+    return {
+      "code": readString(fields["code"], child(at, "code"), fail),
+      "down": readBoolean(fields["down"], child(at, "down"), fail),
+      "key": readString(fields["key"], child(at, "key"), fail),
+      "key_code": readInteger(fields["key_code"], child(at, "key_code"), fail, 0, 255),
+      "type": "key",
+    };
+    }
+    default:
+      return fail(child(at, "type"), "one of \"mouse\", \"key\"");
+  }
 }
 
 export function readHold(value: unknown, at: string, fail: Fail): Hold {
@@ -4593,10 +5029,14 @@ export function readListedCountry(value: unknown, at: string, fail: Fail): Liste
 }
 
 export function readLivePage(value: unknown, at: string, fail: Fail): LivePage {
-  const fields = readFields(value, at, fail, ["application_id", "id"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "url"]);
   return {
+    "answers": (fields["answers"] === null ? null : readAnswers(fields["answers"], child(at, "answers"), fail)),
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "frames_a_second": readInteger(fields["frames_a_second"], child(at, "frames_a_second"), fail, 0, 4294967295),
     "id": readInteger(fields["id"], child(at, "id"), fail, 0, 4294967295),
+    "is_taken": readBoolean(fields["is_taken"], child(at, "is_taken"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
   };
 }
 
@@ -4746,6 +5186,10 @@ export function readModels(value: unknown, at: string, fail: Fail): Models {
 
 export function readMood(value: unknown, at: string, fail: Fail): Mood {
   return readOneOf(value, at, fail, ["happy", "joy", "think", "calm"]);
+}
+
+export function readMouseAction(value: unknown, at: string, fail: Fail): MouseAction {
+  return readOneOf(value, at, fail, ["mouseMoved", "mousePressed", "mouseReleased", "mouseWheel"]);
 }
 
 export function readMoveApplication(value: unknown, at: string, fail: Fail): MoveApplication {
@@ -4899,6 +5343,14 @@ export function readPageElements(value: unknown, at: string, fail: Fail): PageEl
   };
 }
 
+export function readPageInput(value: unknown, at: string, fail: Fail): PageInput {
+  const fields = readFields(value, at, fail, ["events", "page"]);
+  return {
+    "events": readList(fields["events"], child(at, "events"), fail, (item, at) => readHand(item, at, fail)),
+    "page": readInteger(fields["page"], child(at, "page"), fail, 0, 4294967295),
+  };
+}
+
 export function readPageNow(value: unknown, at: string, fail: Fail): PageNow {
   const fields = readFields(value, at, fail, ["has_changed", "title", "url"]);
   return {
@@ -5038,6 +5490,14 @@ export function readReason(value: unknown, at: string, fail: Fail): Reason {
 
 export function readReasonKind(value: unknown, at: string, fail: Fail): ReasonKind {
   return readOneOf(value, at, fail, ["fit", "gap"]);
+}
+
+export function readRefusedAnswer(value: unknown, at: string, fail: Fail): RefusedAnswer {
+  const fields = readFields(value, at, fail, ["answer", "error"]);
+  return {
+    "answer": readString(fields["answer"], child(at, "answer"), fail),
+    "error": readString(fields["error"], child(at, "error"), fail),
+  };
 }
 
 export function readRenameChat(value: unknown, at: string, fail: Fail): RenameChat {
@@ -5276,7 +5736,7 @@ export function readSignInMailbox(value: unknown, at: string, fail: Fail): SignI
   const fields = readFields(value, at, fail, ["address", "goodbye", "provider", "reads"]);
   return {
     ...(fields["address"] === undefined ? {} : { "address": (fields["address"] === null ? null : readString(fields["address"], child(at, "address"), fail)) }),
-    "goodbye": readString(fields["goodbye"], child(at, "goodbye"), fail),
+    "goodbye": readGoodbye(fields["goodbye"], child(at, "goodbye"), fail),
     "provider": readSignInAt(fields["provider"], child(at, "provider"), fail),
     ...(fields["reads"] === undefined ? {} : { "reads": (fields["reads"] === null ? null : readPickedScope(fields["reads"], child(at, "reads"), fail)) }),
   };
@@ -5301,7 +5761,7 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
 }
 
 export function readStep(value: unknown, at: string, fail: Fail): Step {
-  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "done"]);
+  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "mailbox", "done"]);
 }
 
 export function readStepState(value: unknown, at: string, fail: Fail): StepState {
@@ -5398,6 +5858,15 @@ export function readTodaysNudge(value: unknown, at: string, fail: Fail): TodaysN
   };
 }
 
+export function readTriedForm(value: unknown, at: string, fail: Fail): TriedForm {
+  const fields = readFields(value, at, fail, ["code", "evidence", "status"]);
+  return {
+    "code": (fields["code"] === null ? null : readErrorCode(fields["code"], child(at, "code"), fail)),
+    "evidence": readString(fields["evidence"], child(at, "evidence"), fail),
+    "status": readApplyStatus(fields["status"], child(at, "status"), fail),
+  };
+}
+
 export function readTypeText(value: unknown, at: string, fail: Fail): TypeText {
   const fields = readFields(value, at, fail, ["id", "text"]);
   return {
@@ -5410,6 +5879,14 @@ export function readTyped(value: unknown, at: string, fail: Fail): Typed {
   const fields = readFields(value, at, fail, ["text"]);
   return {
     "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
+export function readTypedCode(value: unknown, at: string, fail: Fail): TypedCode {
+  const fields = readFields(value, at, fail, ["code", "id"]);
+  return {
+    "code": readString(fields["code"], child(at, "code"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
   };
 }
 
@@ -5528,7 +6005,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
-  "applicant.answer": (value, fail) => readApplicant(value, "", fail),
+  "applicant.answer": (value, fail) => readAnswered(value, "", fail),
   "applicant.get": (value, fail) => readApplicant(value, "", fail),
   "applicant.save": (value, fail) => readApplicant(value, "", fail),
   "applications.add_manual": (value, fail) => readApplication(value, "", fail),
@@ -5539,18 +6016,23 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "applications.remove": (value, fail) => readNoOutput(value, "", fail),
   "applications.restore": (value, fail) => readApplication(value, "", fail),
   "applications.update": (value, fail) => readApplication(value, "", fail),
+  "apply.code": (value, fail) => readApplicationForm(value, "", fail),
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),
+  "apply.take_over": (value, fail) => readApplicationForm(value, "", fail),
   "browser.choose": (value, fail) => readNoOutput(value, "", fail),
   "browser.click": (value, fail) => readPageNow(value, "", fail),
+  "browser.hand_back": (value, fail) => readNoOutput(value, "", fail),
   "browser.hide": (value, fail) => readNoOutput(value, "", fail),
+  "browser.input": (value, fail) => readNoOutput(value, "", fail),
   "browser.navigate": (value, fail) => readPageNow(value, "", fail),
   "browser.observe": (value, fail) => readPageElements(value, "", fail),
   "browser.pages": (value, fail) => readLivePages(value, "", fail),
   "browser.read_text": (value, fail) => readPageText(value, "", fail),
   "browser.show": (value, fail) => readNoOutput(value, "", fail),
   "browser.status": (value, fail) => readBrowserStatus(value, "", fail),
+  "browser.take_control": (value, fail) => readNoOutput(value, "", fail),
   "browser.type": (value, fail) => readNoOutput(value, "", fail),
   "browser.upload": (value, fail) => readNoOutput(value, "", fail),
   "chats.delete": (value, fail) => readNoOutput(value, "", fail),

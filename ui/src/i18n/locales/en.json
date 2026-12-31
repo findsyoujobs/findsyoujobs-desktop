@@ -6,7 +6,8 @@
     "resume": "My resume",
     "settings": "Settings",
     "usage": "Usage",
-    "spent": "{{spend}} in 7 days"
+    "spent": "{{spend}} in 7 days",
+    "working": "Working"
   },
   "onboarding": {
     "title": "Set up your job search.",
@@ -17,12 +18,14 @@
     "continue_with": "Continue with {{name}}",
     "number": "Step {{number}} of {{all}}",
     "here": "You are here",
+    "optional": "Optional",
     "step": {
       "language": "Language and country",
       "model": "AI model",
       "resume": "Your resume",
       "wanted": "What you want",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Job-search mailbox"
     },
     "failed": "This step did not finish",
     "needs_country": "Pick your country to go on.",
@@ -64,6 +67,16 @@
       "without": "Continue without Chrome for now",
       "failed": "Google Chrome did not start",
       "reinstall": "Open Chrome once yourself. If it does not open either, install it again."
+    },
+    "mailbox": {
+      "before": "Sign-in codes, receipts and replies",
+      "line": "The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. If you skip this step, each application stays Not confirmed until you mark it.",
+      "best": "Best: a new address only for your job search.",
+      "best_line": "The app reads all mail in the mailbox, so keep your personal mail out of it.",
+      "make": "Make a Gmail address",
+      "resume": "Your resume shows {{address}}. Sign in to that mailbox, so 1 address is used everywhere.",
+      "skip": "Skip this step",
+      "skip_line": "Skip, and you type sign-in codes yourself and move each application by hand."
     }
   },
   "discover": {
@@ -411,6 +424,26 @@
       "remove": "The application did not go away",
       "archive": "The application was not archived",
       "restore": "The application did not come back"
+    },
+    "needs": {
+      "count": "Needs you: {{number}}",
+      "is": {
+        "questions": "It asks you something",
+        "answered": "All answered, not sent yet",
+        "captcha": "Stopped at a CAPTCHA",
+        "email_code": "It wants an email code",
+        "account": "It wants an account",
+        "file": "It wants another file",
+        "closed": "The posting closed",
+        "unconfirmed": "Was it sent?",
+        "not_sent": "Not sent",
+        "stopped": "Stopped",
+        "filling": "Applying…"
+      },
+      "answer": "Questions to answer: {{number}}",
+      "send": "Send it now",
+      "finish": "Finish it yourself",
+      "tell": "Tell the app"
     }
   },
   "resume": {
@@ -906,24 +939,27 @@
     "gate_failed": "The AI model's answers did not pass the check against your resume, so the app kept none of them.",
     "unknown_document": "The app no longer has this resume.",
     "document_superseded": "A newer version took the place of this one.",
-    "browser_missing": "Google Chrome is not on this computer. The app needs it to make a PDF.",
-    "browser_failed": "Google Chrome could not make the PDF.",
-    "browser_timed_out": "Google Chrome took too long to make the PDF.",
+    "browser_missing": "Google Chrome is not on this computer. The app needs it.",
+    "browser_failed": "Google Chrome stopped, or it could not open or print the page.",
+    "browser_timed_out": "Google Chrome took too long to open or print the page.",
     "page_closed": "The app is done with this page and closed it.",
     "file_not_written": "The app could not write the file to your Downloads folder.",
     "paused": "The AI provider kept failing, so the app paused its calls.",
     "unknown_question": "The app no longer has this question.",
     "needs_answer": "The form asks something that only you can answer.",
+    "answer_not_offered": "The form's list does not offer this answer. Give another one.",
     "file_needed": "The form wants a file that the app does not have.",
     "account_needed": "The form is behind an account, and the app does not sign in there yet.",
     "captcha_shown": "The page shows a puzzle that checks for a person. The app does not solve it yet.",
-    "email_code_needed": "The page wants a code from your email. The app does not read it yet.",
+    "email_code_needed": "The page wants a code from your email, and it did not get one.",
     "form_not_found": "The app found no application form on the page.",
     "form_stuck": "The form did not go on to its next page.",
+    "banner_stays": "A cookie banner stayed on the page after the app had pressed its button.",
     "field_not_filled": "A field of the form did not keep the answer.",
     "submit_refused": "The page did not take the application.",
     "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
     "already_sent": "This application went out already, or may have.",
+    "form_on_its_way": "The app is on this form now. Stop it first, then finish the form yourself.",
     "application_rejected": "This application stands in Rejected, so the app does not send it. Move it to Queued first.",
     "no_link": "The app has no link to this posting.",
     "resume_not_written": "This application has no resume yet. Write it first.",
@@ -932,8 +968,9 @@
     "no_mailbox": "No mailbox is ready to read. Connect one and pick what the app may read.",
     "mail_refused": "The mail server refused the address or the app password.",
     "mail_denied": "You did not let the app read your mail, so no mailbox is connected.",
+    "mail_app_refused": "The mail provider refused this copy of the app, not your account. Connect a mailbox another way, or try again after an update of the app.",
     "mail_unregistered": "This version of the app can't sign in with this provider yet. Pick another way to connect a mailbox.",
-    "mail_unreachable": "The app could not reach the mail server. Check its name and port, and your network.",
+    "mail_unreachable": "The app could not reach the mail server. Check your network, and the server's name and port if you typed them.",
     "mail_unreadable": "The app could not read what the mail server sent.",
     "mail_timeout": "No mail with a code or link came in time.",
     "mail_unparseable": "The AI model's answer about this mail was not in the form the app can read.",
@@ -1150,7 +1187,8 @@
     "unopened": "Your applicant details did not open",
     "unsaved": "Your applicant details did not save",
     "refused": "Not saved.",
-    "unanswered": "Your answer did not save"
+    "unanswered": "Your answer did not save",
+    "sends": "Saving an answer also sends your application to {{companies}}."
   },
   "sending": {
     "title": "The employer's form",
@@ -1163,7 +1201,9 @@
       "resume": "The app gets your resume ready.",
       "opening": "The app opens the form.",
       "filling": "The app fills the form.",
-      "sending": "The app pressed submit and reads what the page says."
+      "captcha": "An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.",
+      "sending": "The app pressed submit and reads what the page says.",
+      "code": "The form waits for a code from your email."
     },
     "status": {
       "filling": "The app fills the form.",
@@ -1197,7 +1237,8 @@
     "failed": {
       "start": "The app did not start on the form",
       "stop": "The app did not stop",
-      "settle": "Your answer did not save"
+      "settle": "Your answer did not save",
+      "code": "The code did not reach the form"
     },
     "review": {
       "title": "Send this application?",
@@ -1208,12 +1249,56 @@
       "waits": "The resume is not done yet. The app waits for it first.",
       "send": "Send to {{company}}"
     },
-    "calls": "The app can call your AI model for some answers."
+    "calls": "The app can call your AI model for some answers.",
+    "sent_myself": "I sent it myself",
+    "goes_on": "After the last one, the app fills in and sends the form by itself.",
+    "yours": "You finish this form yourself, so no answer sends it."
+  },
+  "code": {
+    "waiting": "Waiting for a code",
+    "reading": "Waiting for a code.",
+    "sent": "Sent to {{email}} at {{time}}. The app gives up at {{until}}.",
+    "none": "The app got no code from your mailbox.",
+    "connect": "Connect your mailbox",
+    "title": "Your turn: the code from {{company}}",
+    "line": "{{company}} sent a code to {{email}} at {{time}}. Type it below and the app finishes the form.",
+    "refused": "The page did not take the last code:",
+    "type": "Type the code from {{company}}",
+    "send": "Send the code",
+    "meanwhile": "Nothing was sent to {{company}} yet. The app keeps the page open until {{time}}."
   },
   "live": {
     "open": "Open live view",
     "page": "The page the app is working on",
-    "failed": "The page did not show"
+    "failed": "The page did not show",
+    "watching": "Watching",
+    "opening": "Opening the page",
+    "stop": "Stop this application",
+    "stop_tip": "Close the form and leave it unsent",
+    "frame": "Live, {{number}} frame a second",
+    "frames": "Live, {{number}} frames a second",
+    "typing": "Autopilot is typing.",
+    "answer": "{{number}} answer in, {{left}} to go on this page.",
+    "answers": "{{number}} answers in, {{left}} to go on this page.",
+    "form": "Opening the form.",
+    "queued": "Queued for autopilot.",
+    "turn": "Autopilot fills 1 form at a time.",
+    "take": "Take control",
+    "take_tip": "Type into the page yourself. Autopilot waits.",
+    "hand_back": "Hand back",
+    "hand_back_tip": "Give the page back to autopilot",
+    "taken": "You have control",
+    "taken_strip": "You have control.\nAutopilot stopped after the field it was on and kept what you type.",
+    "by_hand": "You are typing",
+    "hands": "Your keys and clicks go to this page",
+    "asked": "Casey asked",
+    "captcha_strip": "The app could not pass this one.\nSolve it here and hand back. Nothing has been sent.",
+    "title": "Live application",
+    "idle": "Nothing is being filled right now.",
+    "none": "No form is open.",
+    "queue": "Open the queue",
+    "nothing": "Nothing to show.",
+    "application": "Open the application"
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",
@@ -1227,23 +1312,35 @@
       "leaves": "What leaves this computer",
       "leaves_text": "Only the connection to your mail provider. If you also let AI sort unclear mail, the sender, the subject and the first 2,000 characters of such a mail go to your AI provider.",
       "stops": "How to stop it",
-      "stops_text": "Turn it off, and the app stops reading at once. Disconnect deletes the password and every mail the app kept.",
+      "stops_text": "Turn it off, and the app stops reading at once. Sign out deletes the password or sign-in, and every mail the app kept.",
       "which": "Which mailbox",
       "which_text": "A new address only for your job search works best. If you connect another mailbox, pick 1 folder or label for the app to read."
     },
     "turn_on": "Let the app read my mail",
     "form": {
-      "title": "Your mailbox, with an app password",
+      "title": "Other mailbox, with an app password",
       "address": "Email address",
       "host": "IMAP server",
       "port": "Port",
       "password": "App password",
-      "password_note": "This is not your normal password. Your mail provider makes one for you.",
-      "how": "How to make one for Gmail",
+      "password_note": "Not your normal password.",
+      "how": "How to make one",
       "connect": "Connect and check",
       "connecting": "Connecting…",
       "unconnected": "The mailbox did not connect"
     },
+    "sign_in": "Sign in with {{provider}}",
+    "other": "Other mailbox",
+    "instead": "Use Google or Microsoft instead",
+    "at": "This address is at {{provider}}. Sign in there, and you need no app password.",
+    "by_password": "Use an app password instead",
+    "differs": "Your resume says {{address}}. Put this address on your resume, or sign in to that mailbox instead.",
+    "differs_gmail": "Your resume says {{address}}. Put this address on your resume, or sign in to that Gmail instead.",
+    "waiting": "Waiting for Google",
+    "waiting_line": "Google's sign-in page opened in your browser. Pick your job-search mailbox there, and allow reading mail. The app never sends mail.",
+    "connected": "Your mailbox is connected",
+    "goodbye": "You can close this tab and go back to Finds you jobs.",
+    "signed_out": "Google signed the app out. Sign in again, and the app reads the mail it missed.",
     "yours": "Your mailbox",
     "last_read": "Last read {{time}}.",
     "never_read": "Not read yet.",
@@ -1255,8 +1352,8 @@
     },
     "check_now": "Check now",
     "reconnect": "Reconnect",
-    "disconnect": "Disconnect",
-    "disconnect_line": "Deletes the password and every mail the app kept. Your applications stay where they are.",
+    "sign_out": "Sign out",
+    "sign_out_line": "Deletes the password or sign-in, and every mail the app kept. Your applications stay where they are.",
     "not_read": "The app could not read your mailbox",
     "reads": "What it reads",
     "reads_line": "With all mail, the app finds every receipt, whatever address it comes from.",
