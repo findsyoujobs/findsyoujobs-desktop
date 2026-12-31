@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use rusqlite::{Connection, Row};
@@ -80,7 +80,7 @@ pub fn set_enabled(db: &Connection, source: &str, is_enabled: bool) -> Result<()
 }
 
 /// The job boards of many companies that the candidate turned off.
-pub fn turned_off(db: &Connection) -> Result<HashSet<String>, StoreError> {
+pub fn turned_off(db: &Connection) -> Result<BTreeSet<String>, StoreError> {
     let mut query = db.prepare(TURNED_OFF)?;
     let read = query.query_map([], |row| row.get(0))?;
     Ok(read.collect::<Result<_, _>>()?)
