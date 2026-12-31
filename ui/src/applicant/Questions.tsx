@@ -30,7 +30,7 @@ function Several({ t, store, labelledBy, question: { key, options, answer } }: P
             required={ticked.length === 0}
             checked={ticked.includes(option)}
             onChange={({ target }) => tick(target.checked ? [...ticked, option] : ticked.filter((one) => one !== option))}
-            className="mt-px size-4 shrink-0 accent-acc"
+            className="relative mt-px size-4 shrink-0 appearance-none rounded-[5px] border-[1.5px] border-ringStrong bg-panel before:absolute before:inset-0 before:m-auto before:h-[9px] before:w-[5px] before:-translate-y-px before:rotate-45 before:border-r-2 before:border-b-2 before:border-white not-checked:before:hidden checked:border-acc checked:bg-acc"
           />
           <span dir="auto" className="wrap-anywhere">
             {option}
