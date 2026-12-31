@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard};
 
 use super::folder_of;
-use super::form::{Button, Control, Sheet, Spot};
+use super::form::{Button, Control, Picked, Sheet, Spot};
 use super::words::Said;
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::Facts;
@@ -22,6 +22,7 @@ use crate::dispatch::{Caller, Ctx, Turn};
 use crate::documents as writing;
 use crate::error::{CoreError, ErrorCode};
 use crate::link::ExternalLink;
+use crate::places::index;
 
 /// Names the user's own resume where an upload takes a document's id.
 const RESUME: &str = "resume";
@@ -442,9 +443,11 @@ pub async fn choose(ctx: Ctx, input: Choose) -> Result<NoOutput, CoreError> {
                     _ => &label,
                 };
                 match sheet.pick(spot, typed, is_it).await? {
-                    Some(_) if spot.field.multiple => sheet.finish(spot).await,
-                    Some(_) => Ok(()),
-                    None => Err(missing(offers.get().cloned().unwrap_or_default())),
+                    Picked::Option(_) if spot.field.multiple => sheet.finish(spot).await,
+                    Picked::Option(_) => Ok(()),
+                    Picked::NotOffered | Picked::Lost => {
+                        Err(missing(offers.get().cloned().unwrap_or_default()))
+                    }
                 }
             }
         }
@@ -473,7 +476,7 @@ pub async fn upload(ctx: Ctx, input: Upload) -> Result<NoOutput, CoreError> {
         first_name,
         last_name,
         ..
-    } = Facts::of_resume(&about(&markdown));
+    } = Facts::of_resume(&about(&markdown), index().await?);
     let pdf = writing::printed(&ctx, &markdown, "Resume").await?;
     let folder = folder_of(&ctx, &turn_of(&ctx)?.operation_id).join(&input.id);
     let name = format!("{first_name} {last_name} Resume");

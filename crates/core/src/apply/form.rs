@@ -827,7 +827,7 @@ mod banner_tests {
 }
 
 #[cfg(test)]
-mod tests {
+mod casey_tests {
     use super::Button;
 
     fn button(text: &str, submits: bool) -> Button {
