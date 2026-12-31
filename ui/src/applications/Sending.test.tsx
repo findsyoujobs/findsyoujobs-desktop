@@ -353,6 +353,20 @@ test("an answer that did not save says so and saves again", async () => {
   expect(sent(core, "applicant.answer")).toHaveLength(2);
 });
 
+test.each([
+  ["notice_unclear", "soon", "The app could not read this as a number of days, such as 30, or as a date, such as 2027-01-31."],
+  ["pay_unclear", "$60000", "The app could not read this as 1 yearly amount in the currency of the question, such as 2450000."],
+] as const)("an answer that the app cannot read stays in its field beside the reason (%s)", async (code, typed, reason) => {
+  const { core, user, form } = await launch(waiting(question()));
+  core.refusals.set("applicant.answer", { code, detail: "unclear" });
+  const field = form.getByRole<HTMLTextAreaElement>("textbox");
+  await user.type(field, typed);
+  await user.click(form.getByRole("button", { name: "Save, What is your driving licence number?" }));
+  expect(await form.findByText(reason)).toBeTruthy();
+  expect(field.value).toBe(typed);
+  expect(form.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
 test("an answer that the form's list does not offer shows beside the question that asks for another one", async () => {
   const asks = "Location (City) (United States)";
   const { core, user, form } = await launch({

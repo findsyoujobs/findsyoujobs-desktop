@@ -345,10 +345,11 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
     let skill = skill.ok_or("Casey never asked about embeddings")?;
     assert_eq!(skill["options"], json!(["Yes", "No"]));
     for question in &asked {
-        let answer = if question["label"] == SKILL {
-            "No"
-        } else {
-            "30"
+        let label = question["label"].as_str().unwrap_or_default();
+        let answer = match label {
+            SKILL => "No",
+            _ if label.contains(" pay ") => "90000",
+            _ => "30",
         };
         let input = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", input).await?;
@@ -1223,10 +1224,10 @@ async fn asked(app: &App, words: &str) -> Outcome<Option<Value>> {
     Ok(open.rfind(is_it))
 }
 
-async fn answer_is_refused(app: &App, key: &Value, answer: &str) -> Outcome<bool> {
+async fn refusal_of(app: &App, key: &Value, answer: &str) -> Option<ErrorCode> {
     let said = json!({ "key": key, "answer": answer });
-    let refused = app.call("applicant.answer", said).await;
-    Ok(refused.is_err_and(|error| error.code() == ErrorCode::InvalidInput))
+    let refused = app.call("applicant.answer", said).await.err()?;
+    Some(refused.code())
 }
 
 /// DoorDash's form asks for the right to work in the United States, for sponsorship now and for sponsorship
@@ -1251,7 +1252,8 @@ async fn r11_46_the_right_to_work_is_asked_once_and_fills_the_next_form_in_other
         assert_eq!(asked(&app, words).await?, None);
     }
     let question = asked(&app, own).await?.ok_or("the app did not ask")?;
-    assert!(answer_is_refused(&app, &question["key"], "Yes").await?);
+    let refusal = refusal_of(&app, &question["key"], "Yes").await;
+    assert_eq!(refusal, Some(ErrorCode::InvalidInput));
     assert!(asked(&app, own).await?.is_some());
 
     let answer = json!({ "key": question["key"], "answer": question["options"][0] });
@@ -1278,7 +1280,13 @@ async fn r11_46_a_notice_that_the_candidate_takes_out_of_their_details_is_asked_
     app.applied(&id).await?;
     let question = asked(&app, own).await?.ok_or("the app did not ask")?;
     let key = &question["key"];
-    assert!(answer_is_refused(&app, key, "soon").await?);
+    let refusal = refusal_of(&app, key, "soon").await;
+    assert_eq!(refusal, Some(ErrorCode::NoticeUnclear));
+    let pay = asked(&app, "What is your expected pay a year in INR").await?;
+    let pay = &pay.ok_or("the app did not ask for the pay")?["key"];
+    let refusal = refusal_of(&app, pay, "$60000").await;
+    assert_eq!(refusal, Some(ErrorCode::PayUnclear));
+    assert_eq!(refusal_of(&app, pay, "24.5 LPA").await, None);
 
     let answer = json!({ "key": key, "answer": "0" });
     let mut kept = app.call("applicant.answer", answer).await?["applicant"].take();
@@ -1288,9 +1296,14 @@ async fn r11_46_a_notice_that_the_candidate_takes_out_of_their_details_is_asked_
 
     kept["facts"]["notice"] = Value::Null;
     app.call("applicant.save", kept["facts"].take()).await?;
-    app.applied(&id).await?;
-    let again = asked(&app, own).await?.ok_or("the app did not ask again")?;
-    assert_eq!(&again["key"], key);
+    let form = app.applied(&id).await?;
+    let mut open = form["questions"].as_array().into_iter().flatten();
+    let again = open.find(|one| one["key"] == *key);
+    let again = again.ok_or("the app did not ask again")?;
+    assert_eq!(
+        [&again["is_open"], &again["refused"]],
+        [&json!(true), &Value::Null]
+    );
     app.closed().await
 }
 

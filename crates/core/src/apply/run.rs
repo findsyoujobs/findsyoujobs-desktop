@@ -21,7 +21,7 @@ use super::submit::{Clicked, Shown, Submit, keep_end, settle};
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
-use crate::applicant::{Facts, saved_or_from_answers};
+use crate::applicant::{Facts, saved};
 use crate::browser::{BrowserError, Jar, Node, PageError, Watched};
 use crate::clock::Deadline;
 use crate::countries::{COUNTRIES, Country};
@@ -180,12 +180,11 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         ) else {
             return missing("its job, its resume or its link is gone");
         };
-        let learned = applicant::questions(db)?;
         Ok(Ok((
             (job, document, own, link),
             (
-                saved_or_from_answers(db, &learned)?,
-                learned,
+                saved(db)?,
+                applicant::questions(db)?,
                 apply::applied_to(db, &id)?,
                 people::referred_by(db, &id)?,
             ),

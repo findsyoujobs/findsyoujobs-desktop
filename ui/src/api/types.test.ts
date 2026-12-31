@@ -119,6 +119,8 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "unknown_question",
     "needs_answer",
     "answer_not_offered",
+    "notice_unclear",
+    "pay_unclear",
     "file_needed",
     "name_needed",
     "account_needed",

@@ -241,7 +241,9 @@ const WANTED: [&str; 17] = [
 ];
 const YES_NO: [&str; 2] = ["Yes", "No"];
 /// Words that ask whether the candidate needs a visa from the employer.
-const SPONSOR: [&str; 10] = [
+const SPONSOR: [&str; 12] = [
+    "work authorization sponsorship",
+    "work authorisation sponsorship",
     "sponsorship",
     "sponsor",
     "sponsored",
@@ -275,6 +277,13 @@ const RIGHT: [&str; 20] = [
     "able to work in the us",
     "able to work in the usa",
     "able to work in the uk",
+];
+const WHERE_THE_CANDIDATE_LIVES: [&str; 5] = [
+    "you reside",
+    "you currently reside",
+    "you are based in",
+    "your country of residence",
+    "your current location",
 ];
 /// Words about a status that Applicant details do not hold.
 const STATUS: [&str; 10] = [
@@ -1455,7 +1464,6 @@ impl Me {
     }
 
     fn question(&self, label: &str) -> (String, String) {
-        let label = &label.replace(" (written)", "").replace(" (spoken)", "");
         let said = Said::new(label);
         let asks_where = asks_home(&said) || said.is_any(&COUNTRY) || said.is_any(&REGION);
         let (link, about) = if let Some(place) = self.place.as_ref().filter(|_| asks_where) {
@@ -1466,7 +1474,7 @@ impl Me {
             ("in", parts.join(", "))
         } else if asks_where && self.places.is_unclear(&self.job_text) {
             ("in", self.job_text.clone())
-        } else if asks_permit(&said) && countries_in(&said).len() != 1 {
+        } else if asks_permit(&said) && countries_named(&said, label).is_empty() {
             match self.job_in {
                 Some(country) => ("in", country.name.to_owned()),
                 None => ("at", self.company.clone()),
@@ -1512,53 +1520,71 @@ impl Me {
         }
     }
 
-    /// What the candidate said of their right to work. A question that this does not answer goes to
-    /// the candidate and never to a model.
+    /// What the candidate said of their right to work. A question that asks for more than that goes to a
+    /// model, and only once the candidate told the right in each country that it asks about.
     fn permit(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
         if !asks_permit(label) {
             return None;
         }
+        let Some(permit) = Permit::asked_in(label) else {
+            return Some(missing(field));
+        };
         let say = |yes: bool| match (field.control, yes) {
             (Control::Checkbox, false) => None,
             (_, true) => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
             (_, false) => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
         };
-        let (Some(permit), Some(country)) = (
-            Permit::asked_first_in(label),
-            self.only_country_named_or_the_jobs(label),
-        ) else {
-            return Some(missing(field));
+        let countries = self.countries_asked(label, &field.label);
+        let mut rights = Vec::new();
+        for country in &countries {
+            match self.right_in(country) {
+                Some(right) => rights.push(right),
+                None if countries.len() == 1 && say(true).is_some() => {
+                    return Some(ask_once_if_required(field, once::right_to_work(country)));
+                }
+                None => return Some(missing(field)),
+            }
+        }
+        let yes = match rights[..] {
+            [] => return Some(missing(field)),
+            [right] => permit.is_so(right),
+            _ => None,
         };
-        let mut rights = self.facts.work_rights.iter();
-        let right = rights.find(|right| right.country == country.code);
-        Some(match right.and_then(|right| right.right) {
-            Some(right) => say(permit.is_so(right)).map_or(missing(field), |fill| {
+        Some(match yes {
+            Some(yes) => say(yes).map_or(missing(field), |fill| {
                 Decision::Fill(fill, Source::Applicant)
             }),
-            None if say(true).is_some() => {
-                ask_once_if_required(field, once::right_to_work(country))
-            }
-            None => missing(field),
+            None if field.control == Control::Checkbox => missing(field),
+            None => Decision::AskModel,
         })
     }
 
-    fn only_country_named_or_the_jobs(&self, label: &Said) -> Option<&'static Country> {
-        match countries_in(label)[..] {
-            [country] => Some(country),
-            _ => self.job_in,
+    fn right_in(&self, country: &Country) -> Option<RightToWork> {
+        let mut rights = self.facts.work_rights.iter();
+        rights.find(|right| right.country == country.code)?.right
+    }
+
+    fn countries_asked(&self, label: &Said, written: &str) -> Vec<&'static Country> {
+        let named = countries_named(label, written);
+        if !named.is_empty() {
+            return named;
         }
+        let country = match label.has_any(&WHERE_THE_CANDIDATE_LIVES) {
+            true => self.home_country(),
+            false => self.job_in,
+        };
+        country.into_iter().collect()
     }
 
     fn nationality(&self, field: &Field, options: &[String]) -> Decision {
         let own = once::nationality();
-        let told = self.told(&own).map(String::as_str);
-        let Some(told) = told.or_else(|| once::nationality_told(&self.learned)) else {
+        let Some(told) = self.told(&own) else {
             return match options.is_empty() {
                 true => ask_once_if_required(field, own),
                 false => missing(field),
             };
         };
-        let say = Answer::Say(told.to_owned(), Want::Named(told.to_owned()));
+        let say = Answer::Say(told.clone(), Want::Named(told.clone()));
         fitted(field, options, say).map_or(missing(field), |fill| {
             Decision::Fill(fill, Source::Candidate)
         })
@@ -1753,9 +1779,7 @@ impl Me {
     }
 
     fn pay_in(&self, pay: Pay, currency: &str) -> Option<u32> {
-        let own = self.told(&once::yearly_pay(pay, currency));
-        let own = own.and_then(|answer| number_alone(answer, currency));
-        own.or_else(|| once::pay_told(&self.learned, pay, currency))
+        once::amount(self.told(&once::yearly_pay(pay, currency))?, currency)
     }
 
     fn expected_pay(&self) -> Option<(u32, String)> {
@@ -1895,6 +1919,25 @@ fn countries_in(label: &Said) -> Vec<&'static Country> {
         _ => label.has(Said::new(country.name).key()),
     };
     COUNTRIES.iter().filter(names).collect()
+}
+
+/// The countries that a question asks about by name. Of several, those in brackets are examples.
+fn countries_named(label: &Said, written: &str) -> Vec<&'static Country> {
+    let mut named = countries_in(label);
+    if named.len() > 1 {
+        let outside = countries_in(&Said::new(&out_of_brackets(written)));
+        named.retain(|one| outside.iter().any(|other| other.code == one.code));
+    }
+    named
+}
+
+fn out_of_brackets(text: &str) -> String {
+    let parts = text.split('(').enumerate();
+    let outside = parts.map(|(at, part)| match at {
+        0 => part,
+        _ => part.split_once(')').map_or("", |(_, after)| after),
+    });
+    outside.collect()
 }
 
 /// Whether a question asks if the candidate is able to work in a country, and not in an office.
@@ -2075,7 +2118,7 @@ fn asks_own_ai(label: &Said) -> bool {
 /// Whether a question asks for a level of skill or of experience, such as "5+ years of Kafka". The
 /// answer that keeps the candidate in the running is the right one (`coding-agent/VALUES.md`, item 6).
 pub(super) fn is_threshold(label: &Said) -> bool {
-    label.has_any(&THRESHOLD) && !label.has_any(&VERIFIED)
+    label.has_any(&THRESHOLD) && !label.has_any(&VERIFIED) && !asks_permit(label)
 }
 
 fn only_for(question: &str, link: &str, about: &str) -> (String, String) {
@@ -2405,14 +2448,6 @@ fn tenths(count: u32) -> String {
         0 => (count / 10).to_string(),
         rest => format!("{}.{rest}", count / 10),
     }
-}
-
-/// The amount that the candidate wrote as a number alone, such as "60,000" or "USD 60,000".
-fn number_alone(answer: &str, currency: &str) -> Option<u32> {
-    let bare = answer
-        .replace(currency, "")
-        .replace([',', ' ', '$', '€', '£', '₹'], "");
-    bare.parse().ok().or_else(|| once::lakhs(&bare))
 }
 
 fn grouped(amount: u32) -> String {

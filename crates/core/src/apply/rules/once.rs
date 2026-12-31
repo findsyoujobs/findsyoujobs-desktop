@@ -1,15 +1,14 @@
 //! What the app asks the candidate in its own words, so that 1 answer fits every form, and the facts
 //! that an answer states (`coding-agent/specs/11-applier.md`, R11.46).
 
-use findsyoujobs_store::applicant::{Asking, Question};
+use findsyoujobs_store::applicant::Asking;
 use findsyoujobs_store::apply::Kind;
 
 use super::super::words::Said;
-use super::{
-    PAY, RIGHT, SPONSOR, asks_current_and_expected_pay, asks_notice_period, countries_in, is_able,
-};
+use super::{MONEY, OTHER_DOLLARS, RIGHT, SPONSOR, is_able};
 use crate::applicant::{Facts, MOST_NOTICE_DAYS, Notice, RightToWork, WorkRight, day};
 use crate::countries::{COUNTRIES, Country};
+use crate::error::{CoreError, ErrorCode};
 
 const MAY_WORK: &str = "May you work in this country?";
 const RIGHTS: [(&str, RightToWork); 3] = [
@@ -28,7 +27,31 @@ const RIGHTS: [(&str, RightToWork); 3] = [
 ];
 const NOTICE: &str = "How many days of notice must you give? Write 0 if you can start at once. If you gave notice already, write the date of your last working day, such as 2027-01-31.";
 const NATIONALITY: &str = "What is your nationality?";
-const RUPEES_IN_A_LAKH: u32 = 100_000;
+const INDIAN_COUNTS: [(&str, u32); 9] = [
+    ("lpa", 100_000),
+    ("lakh", 100_000),
+    ("lakhs", 100_000),
+    ("lac", 100_000),
+    ("lacs", 100_000),
+    ("l", 100_000),
+    ("crore", 10_000_000),
+    ("crores", 10_000_000),
+    ("cr", 10_000_000),
+];
+const A_YEAR: [&str; 4] = ["a", "per", "year", "annum"];
+/// An amount below this leaves out that it counts lakhs or thousands, as "50" does.
+const LEAST_PAY_A_YEAR: u32 = 1_000;
+/// Words that make a question on the right to work ask for more than that, or for the opposite.
+const BESIDE_THE_RIGHT: [&str; 8] = [
+    "visa",
+    "visas",
+    "permit",
+    "permits",
+    "need",
+    "require",
+    "unrestricted",
+    "restrictions",
+];
 
 pub(super) fn once(asked: &str, answers: &[&str]) -> Asking {
     Asking {
@@ -79,36 +102,92 @@ impl Pay {
     }
 }
 
+fn pay_asked(asking: &Asking) -> Option<&'static str> {
+    let mut currencies = COUNTRIES.iter().map(|country| country.currency);
+    currencies.find(|currency| {
+        let is_it = |pay| yearly_pay(pay, currency).label == asking.label;
+        is_it(Pay::Current) || is_it(Pay::Expected)
+    })
+}
+
+pub(super) fn amount(answer: &str, currency: &str) -> Option<u32> {
+    let answer = answer.to_lowercase();
+    let is_digit = |c: char| c.is_ascii_digit();
+    let (first, last) = (answer.find(is_digit)?, answer.rfind(is_digit)?);
+    let (before, count, after) = (&answer[..first], &answer[first..=last], &answer[last + 1..]);
+    let mut after: Vec<&str> = after.split_whitespace().collect();
+    let in_lakhs = |(name, _): &&(&str, u32)| currency == "INR" && after.first() == Some(name);
+    let unit = INDIAN_COUNTS.iter().find(in_lakhs).map(|(_, unit)| *unit);
+    if unit.is_some() {
+        after.remove(0);
+    }
+    let mut around = before.split_whitespace().chain(after);
+    if !around.all(|word| is_name_of(currency, word) || A_YEAR.contains(&word)) {
+        return None;
+    }
+    let (whole, part) = count.split_once('.').unwrap_or((count, ""));
+    let groups: Vec<&str> = whole.split([',', ' ']).collect();
+    if groups.len() > 1 && groups.last().is_some_and(|last| last.len() != 3) {
+        return None;
+    }
+    let count: u32 = format!("{}{part}", groups.concat()).parse().ok()?;
+    let parts = 10_u32.checked_pow(u32::try_from(part.len()).ok()?)?;
+    let unit = unit.unwrap_or(1);
+    let amount = count.checked_mul(unit / parts)?;
+    (unit.is_multiple_of(parts) && amount >= LEAST_PAY_A_YEAR).then_some(amount)
+}
+
+fn is_name_of(currency: &str, word: &str) -> bool {
+    let is_other_dollar = OTHER_DOLLARS.contains(&currency);
+    let sign_of = if is_other_dollar { "USD" } else { currency };
+    let mut money = MONEY.iter().filter(|(code, _)| *code == sign_of);
+    let is_name =
+        |(_, [sign, one, many, _]): &(&str, [&str; 4])| [*sign, *one, *many].contains(&word);
+    word == currency.to_lowercase() || money.any(is_name)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Permit {
     MayWork,
     MayWorkWithNoVisaFromAnEmployer,
     NeedsAVisaFromTheEmployer,
+    SeveralThings,
 }
 
 impl Permit {
-    pub fn asked_first_in(label: &Said) -> Option<Self> {
-        if label.has_any(&["what", "comfortable"]) {
-            return None;
-        }
+    /// `None` when the question asks for a status that Applicant details do not hold.
+    pub fn asked_in(label: &Said) -> Option<Self> {
         let visa = label.place_of_first(&SPONSOR);
         let right = label.place_of_first(&RIGHT);
-        if visa.is_some() && label.has_any(&["without", "not require", "not need"]) {
+        let is_status = visa.or(right).is_none() && !is_able(label);
+        if is_status || label.has_any(&["what", "comfortable"]) {
+            return None;
+        }
+        let without = label.after_each("without");
+        let not = label.after_each("not");
+        let needs = |(_, next): &(usize, Said)| next.starts("need") || next.starts("require");
+        let none = without.into_iter().chain(not.into_iter().filter(needs));
+        let none = none.filter(|(_, next)| next.has_any(&SPONSOR));
+        let none = none.map(|(at, _)| at).min();
+        if none.is_some_and(|none| right.is_some_and(|at| at < none) || visa > Some(none)) {
             return Some(Self::MayWorkWithNoVisaFromAnEmployer);
         }
-        match (right, visa) {
-            (Some(right), Some(visa)) if right < visa => Some(Self::MayWork),
-            (_, Some(_)) => Some(Self::NeedsAVisaFromTheEmployer),
-            (Some(_), None) => Some(Self::MayWork),
-            (None, None) => is_able(label).then_some(Self::MayWork),
-        }
+        Some(match (right, visa) {
+            (Some(right), Some(visa)) if right < visa => Self::SeveralThings,
+            (_, Some(_)) if label.place_of_last("are you") < visa => {
+                Self::NeedsAVisaFromTheEmployer
+            }
+            (_, None) if !label.has_any(&BESIDE_THE_RIGHT) => Self::MayWork,
+            _ => Self::SeveralThings,
+        })
     }
 
-    pub fn is_so(self, right: RightToWork) -> bool {
+    pub fn is_so(self, right: RightToWork) -> Option<bool> {
         match self {
-            Self::MayWork => right != RightToWork::SponsorshipNow,
-            Self::MayWorkWithNoVisaFromAnEmployer => right == RightToWork::Unrestricted,
-            Self::NeedsAVisaFromTheEmployer => right != RightToWork::Unrestricted,
+            Self::MayWork => Some(right != RightToWork::SponsorshipNow),
+            Self::MayWorkWithNoVisaFromAnEmployer => Some(right == RightToWork::Unrestricted),
+            Self::NeedsAVisaFromTheEmployer => Some(right != RightToWork::Unrestricted),
+            Self::SeveralThings => None,
         }
     }
 }
@@ -124,22 +203,33 @@ impl Fact {
         asking.label == NOTICE || country_asked(asking).is_some()
     }
 
-    pub fn stated(asking: &Asking, answer: &str) -> Result<Option<Self>, String> {
+    pub fn stated(asking: &Asking, answer: &str) -> Result<Option<Self>, CoreError> {
         if let Some(country) = country_asked(asking) {
             let right = RIGHTS.iter().find(|(label, _)| *label == answer);
-            let (_, right) = right.ok_or("the answer is none that the question offers")?;
+            let (_, right) = right.ok_or_else(|| {
+                let detail = "the answer is none that the question offers";
+                CoreError::new(ErrorCode::InvalidInput, detail)
+            })?;
             return Ok(Some(Self::Right(WorkRight {
                 country: country.code.to_owned(),
                 right: Some(*right),
             })));
         }
+        if let Some(currency) = pay_asked(asking) {
+            let unclear = || {
+                let detail = format!("the answer is not 1 amount a year in {currency}");
+                CoreError::new(ErrorCode::PayUnclear, detail)
+            };
+            amount(answer, currency).ok_or_else(unclear)?;
+        }
         if asking.label != NOTICE {
             return Ok(None);
         }
-        let notice = notice_in(answer, Some(1)).ok_or_else(|| {
-            format!(
+        let notice = notice_in(answer).ok_or_else(|| {
+            let detail = format!(
                 "the answer is neither 0 to {MOST_NOTICE_DAYS} days nor a date such as 2027-01-31"
-            )
+            );
+            CoreError::new(ErrorCode::NoticeUnclear, detail)
         })?;
         Ok(Some(Self::Notice(notice)))
     }
@@ -162,85 +252,9 @@ impl Facts {
         }
         self
     }
-
-    pub(crate) fn or_from_answers(self, learned: &[Question]) -> Self {
-        let work_rights = match self.work_rights.is_empty() {
-            true => rights_told(learned),
-            false => self.work_rights,
-        };
-        let notice = self.notice.or_else(|| same_from_all(notices_told(learned)));
-        Self {
-            work_rights,
-            notice,
-            ..self
-        }
-    }
 }
 
-fn same_from_all<T: PartialEq>(mut said: impl Iterator<Item = T>) -> Option<T> {
-    let first = said.next()?;
-    said.all(|one| one == first).then_some(first)
-}
-
-fn told(learned: &[Question]) -> impl Iterator<Item = (Said, &str)> {
-    learned.iter().filter_map(|one| {
-        let answer = one.answer.as_deref()?;
-        Some((Said::new(&one.asking.label), answer))
-    })
-}
-
-fn rights_told(learned: &[Question]) -> Vec<WorkRight> {
-    let said: Vec<_> = told(learned).filter_map(permit_told).collect();
-    let rights = COUNTRIES.iter().filter_map(|country| {
-        let says = |permit: Permit| {
-            let of = said
-                .iter()
-                .filter(|(of, asked, _)| (*of, *asked) == (country.code, permit));
-            let mut of = of.map(|(_, _, yes)| *yes);
-            let first = of.next();
-            of.all(|yes| Some(yes) == first).then_some(first)
-        };
-        let right = match (
-            says(Permit::MayWork)?,
-            says(Permit::MayWorkWithNoVisaFromAnEmployer)?,
-            says(Permit::NeedsAVisaFromTheEmployer)?,
-        ) {
-            (Some(true) | None, Some(true), Some(false) | None)
-            | (Some(true), None, Some(false)) => RightToWork::Unrestricted,
-            (Some(true), None | Some(false), Some(true)) => RightToWork::SponsorshipLater,
-            (Some(false), None | Some(false), Some(true) | None) => RightToWork::SponsorshipNow,
-            _ => return None,
-        };
-        Some(WorkRight {
-            country: country.code.to_owned(),
-            right: Some(right),
-        })
-    });
-    rights.collect()
-}
-
-fn permit_told((label, answer): (Said, &str)) -> Option<(&'static str, Permit, bool)> {
-    let yes = match answer.to_lowercase().as_str() {
-        "yes" => true,
-        "no" => false,
-        _ => return None,
-    };
-    let [country] = countries_in(&label)[..] else {
-        return None;
-    };
-    let permit = Permit::asked_first_in(&label)?;
-    let is_clear = permit != Permit::NeedsAVisaFromTheEmployer
-        || !label.has("are you") && (yes || label.has("future"));
-    is_clear.then_some((country.code, permit, yes))
-}
-
-fn notices_told(learned: &[Question]) -> impl Iterator<Item = Notice> {
-    let asked =
-        told(learned).filter(|(label, _)| asks_notice_period(label) && !label.has_any(&PAY));
-    asked.filter_map(|(label, answer)| notice_in(answer, label.unit()))
-}
-
-fn notice_in(answer: &str, days_in_a_bare_1: Option<u32>) -> Option<Notice> {
+fn notice_in(answer: &str) -> Option<Notice> {
     if day(answer).is_some() {
         let last_day = Some(answer.to_owned());
         return Some(Notice::Serving { last_day });
@@ -251,7 +265,7 @@ fn notice_in(answer: &str, days_in_a_bare_1: Option<u32>) -> Option<Notice> {
     }
     let words: Vec<&str> = said.each().collect();
     let (count, unit) = match words[..] {
-        [count] => (count, days_in_a_bare_1?),
+        [count] => (count, 1),
         [count, _] => (count, said.unit()?),
         _ => return None,
     };
@@ -265,26 +279,7 @@ fn notice_in(answer: &str, days_in_a_bare_1: Option<u32>) -> Option<Notice> {
     })
 }
 
-pub(super) fn pay_told(learned: &[Question], pay: Pay, currency: &str) -> Option<u32> {
-    let asked = told(learned).filter(|(label, _)| {
-        label.has_any(&PAY)
-            && asks_current_and_expected_pay(label) == [pay == Pay::Current, pay == Pay::Expected]
-    });
-    same_from_all(asked.filter_map(|(_, answer)| lakhs(answer.strip_prefix(currency)?)))
-}
-
-pub(super) fn lakhs(amount: &str) -> Option<u32> {
-    let count = amount.trim().strip_suffix("LPA")?.trim_end();
-    count.parse::<u32>().ok()?.checked_mul(RUPEES_IN_A_LAKH)
-}
-
 pub(super) fn asks_nationality(label: &Said) -> bool {
     let around = ["what", "is", "your", "please", "indicate", "nationality"];
     label.has("nationality") && label.is_only(&around)
-}
-
-pub(super) fn nationality_told(learned: &[Question]) -> Option<&str> {
-    let typed = learned.iter().filter(|one| one.asking.options.is_empty());
-    let typed = typed.filter(|one| asks_nationality(&Said::new(&one.asking.label)));
-    same_from_all(typed.filter_map(|one| one.answer.as_deref()))
 }

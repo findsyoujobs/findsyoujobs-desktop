@@ -355,18 +355,14 @@ fn with_scheme(link: &str) -> String {
     }
 }
 
-pub(crate) fn saved_or_from_answers(
-    db: &Connection,
-    learned: &[Question],
-) -> Result<Facts, StoreError> {
-    let saved: Option<Facts> = applicant::facts(db)?;
-    Ok(saved.unwrap_or_default().or_from_answers(learned))
+pub(crate) fn saved(db: &Connection) -> Result<Facts, StoreError> {
+    Ok(applicant::facts(db)?.unwrap_or_default())
 }
 
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
     let read = |db: &_| {
         let questions = applicant::questions(db)?;
-        let facts = saved_or_from_answers(db, &questions)?;
+        let facts = saved(db)?;
         let resume = resume::get(db)?;
         let is_shown = |one: &Question| one.answer.is_none() || !Fact::is_asked_by(&one.asking);
         let questions = questions.into_iter().filter(is_shown).map(|question| {
@@ -414,8 +410,8 @@ pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
 
 /// Keeps the candidate's answer to a question of a form, and in the same write queues every form that
 /// waited for this answer alone. Every later form that asks the same gets it. A fact that the answer
-/// states goes into Applicant details. An answer that Casey
-/// brings sends a form only when Casey may apply by itself (R13.6, R13.18).
+/// states goes into Applicant details. An answer that Casey brings sends a form only when Casey may
+/// apply by itself (R13.6, R13.18).
 pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreError> {
     let answer = input.answer.trim().to_owned();
     if answer.is_empty() || answer.chars().count() > LONGEST_ANSWER {
@@ -428,8 +424,7 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreErr
         .read(move |db| applicant::asked(db, &key))
         .await?
         .ok_or_else(|| CoreError::new(ErrorCode::UnknownQuestion, input.key.clone()))?;
-    let fact = Fact::stated(&asked.asking, &answer)
-        .map_err(|detail| CoreError::new(ErrorCode::InvalidInput, detail))?;
+    let fact = Fact::stated(&asked.asking, &answer)?;
     let may_send = match &ctx.caller {
         Caller::User => true,
         Caller::Agent(turn) => {
@@ -441,8 +436,7 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreErr
     let told = Arc::clone(&sends);
     let keep = move |db: &_| {
         if let Some(fact) = fact {
-            let known = saved_or_from_answers(db, &applicant::questions(db)?)?;
-            applicant::save(db, &serde_json::json!(known.with(fact)))?;
+            applicant::save(db, &serde_json::json!(saved(db)?.with(fact)))?;
         }
         applicant::answer(db, &input.key, &answer, now)?;
         let (companies, forms) = apply::answered(db, &input.key, may_send)?;

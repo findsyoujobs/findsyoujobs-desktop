@@ -137,6 +137,22 @@ impl Said {
         phrases.iter().filter_map(at).min()
     }
 
+    pub fn place_of_last(&self, phrase: &str) -> Option<usize> {
+        self.0.rfind(&format!(" {phrase} "))
+    }
+
+    /// Each place of `word`, with the few words after it.
+    pub fn after_each(&self, word: &str) -> Vec<(usize, Self)> {
+        let word = format!(" {word} ");
+        let next = |at| {
+            let after = self.0.split_at(at).1.split_whitespace().skip(1);
+            let after: Vec<&str> = after.take(5).collect();
+            (at, Self(format!(" {} ", after.join(" "))))
+        };
+        let places = self.0.match_indices(&word).map(|(at, _)| at);
+        places.map(next).collect()
+    }
+
     pub fn is(&self, phrase: &str) -> bool {
         self.0.trim() == phrase
     }
