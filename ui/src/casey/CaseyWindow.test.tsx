@@ -438,11 +438,17 @@ async function refused(...chats: Parameters<FakeCore["chats"]["keep"]>): Promise
   return core;
 }
 
-test("ui.md section 4.8: a key that the provider refused stops Casey, and the window says it once and leads to a new key or another model", async () => {
+/** The words of each button of an alert. */
+function ways(alert: Awaited<ReturnType<typeof openWindow>>["casey"]): string[] {
+  return alert.getAllByRole("button").map(({ textContent }) => textContent ?? "");
+}
+
+test("R13.21, R13.22: a key that the provider refused stops Casey, and the window says it once and leads to a new key or another model", async () => {
   const failed = chat("Today", {}, [message("Score them."), message("", { role: "casey", error_code: "auth_failed" })]);
   const { user, casey } = await openWindow(await refused(failed), false);
   const alert = within(await casey.findByRole("alert"));
   expect(alert.getByRole("heading").textContent).toBe("OpenAI refused this key.");
+  expect(ways(alert)).toEqual(["Paste a new key", "Pick a model"]);
   expect(casey.getByText("Casey · stopped, the key was refused")).toBeTruthy();
   expect(said(casey)).toEqual(["Score them."]);
   await user.click(alert.getByRole("button", { name: "Pick a model" }));
@@ -461,11 +467,13 @@ test("a turn that runs after a refused key shows as working, since the app does 
   expect(said(casey)).toEqual(["Score them.", "The AI provider refused your key or sign-in.", "Try again."]);
 });
 
-test("ui.md section 4.8: with no model, Casey says what it needs, sends nothing and keeps what the user typed", async () => {
+test("R13.23, R13.24: with no model, Casey says what it needs, sends nothing and keeps what the user typed", async () => {
   const core = fakeCore();
   const { user, casey } = await openWindow(core, false);
   const alert = within(await casey.findByRole("alert"));
   expect(alert.getByRole("heading", { name: "Casey needs a model to answer" })).toBeTruthy();
+  expect(ways(alert)).toEqual(["Pick a model", "Open AI models"]);
+  expect(casey.queryByText(/keyword/)).toBeNull();
   expect(casey.getByText("Casey · no model set")).toBeTruthy();
   expect(casey.getByText("Autopilot submits once every field is filled and read back. It waits for a model. Change it in Settings, Applying.")).toBeTruthy();
   await user.type(box(casey), "Find jobs in Pune.{Enter}");
@@ -485,10 +493,12 @@ test.each<[string, FakeCore, string, string, string, string]>([
   ["a spend limit", waiting("spend_limit_day", null), "Casey · paused, the spend limit is reached", "Your daily spend limit is reached.", "Raise the limit", "Your limits"],
   ["a refused key", waiting("auth_failed", "openai"), "Casey · stopped, the key was refused", "The AI provider refused your key or sign-in.", "Open AI models", "Providers"],
   ["an empty account", waiting("credits_out", "openai"), "Casey · paused", "Your credits at the AI provider ran out.", "Open AI models", "Providers"],
-])("ui.md section 4.8: a turn that %s stops says so, and leads to the place that ends it", async (_what, core, line, title, button, place) => {
+])("R13.20, R13.24: a turn that %s stops says so, and leads to the place that ends it", async (_what, core, line, title, button, place) => {
   const { user, casey } = await openWindow(core);
   const alert = within(await casey.findByRole("alert"));
   expect(alert.getByRole("heading").textContent).toBe(title);
+  expect(ways(alert)).toEqual([button]);
+  expect(casey.queryByText(/keyword/)).toBeNull();
   expect(casey.getByText(line)).toBeTruthy();
   expect(casey.getByRole("button", { name: "Stop Casey" })).toBeTruthy();
   await user.click(alert.getByRole("button", { name: button }));

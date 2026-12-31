@@ -878,13 +878,15 @@ The Help chat's header reads "Help" and "Tours and how-to".
 | Key refused (`CaseyFailed`, `bad`) | "Your Anthropic API key was refused", "The key was deleted or turned off at console.anthropic.com. Nothing was charged. Paste a new key, or answer with the Claude Max plan on this Mac." | "Paste a new key", "Use Claude Max instead", "Show details" | "Autopilot paused 3 runs. They go again once a key works." |
 | No model (`CaseyNoModel`, spark) | "Casey needs a model to answer", "No provider is set. Pick a model and this chat goes on, with what you typed kept." A note follows the card: "The app found the claude command on this Mac. Signing in takes about a minute." | "Pick a model", "Open Settings, AI providers" | "Jobs still get a keyword score. Scoring with a model, tailoring and applying wait for one." |
 
-**Built today.** 4 alerts are built: a spend limit, a refused key, any other hold of a provider, and no model. These parts differ from the boards (Decisions taken by the agent):
+**Built today.** 4 alerts are built: a spend limit, a refused key, any other hold of a provider, and no model. These parts differ from the boards, each by its row:
 
 - A spend limit holds the work that Casey queued, such as a run of scores, and never Casey's own answer. So the alert stays in the chat after the turn ended, until that work goes on.
-- The alert of a spend limit has no "Wait until midnight", because the work waits without a press. Its line says when the limit resets, and its foot says how much work waits.
-- The alert of a refused key reads "OpenRouter refused this key.", as Settings does. Its buttons are "Paste a new key" and "Pick a model", which opens the menu of the models. Its title is `bad`, because `ink3` on `badSoft` has a contrast of 4.31 in light, and [R1.18][R1.18] asks for 4.5.
-- The alert of a missing model has no foot, because the app gives no keyword score. Its second button is "Open AI models", the name of that section in Settings.
-- The times, the counts and "Show older conversations" are `ink3` on `listBg`, where the boards draw `mute` with a contrast of 4.22.
+- The alert of a spend limit has no "Wait until midnight", because the work waits without a press. Its line says when the limit resets, and its foot says how much work waits ([R13.20][R13.20], [R13.24][R13.24]).
+- The alert of a refused key reads "OpenRouter refused this key.", as Settings does ([R13.21][R13.21]). Its buttons are "Paste a new key" and "Pick a model", which opens the menu of the models ([R13.22][R13.22]). Its title is `bad`, because `ink3` on `badSoft` has a contrast of 4.31 in light, and [R1.18][R1.18] asks for 4.5.
+- The alert of a missing model has no foot, because the app gives no keyword score ([R13.24][R13.24]). Its second button is "Open AI models", the name of that section in Settings ([R13.23][R13.23]).
+- The times, the counts and "Show older conversations" are `ink3` on `listBg`, where the boards draw `mute` with a contrast of 4.22 ([R1.18][R1.18]).
+
+2 more parts have no board. The nudge is 1. The other is the line "You stopped Casey.", in Casey's bubble, which ends a turn that the user stopped ([13-chat-agent.md section 5.1][s13-loop], item 5).
 
 **The composer** (radius 18) is named "Message Casey". Its placeholder reads "Ask Casey to do something…", "Casey is working. Type to add something.", "Type the answer, or open the live view" or "Type the code from Workday". It holds 2 chips and a 32 px round button.
 
@@ -1568,6 +1570,12 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R13.5]: 13-chat-agent.md#r13-5
 [s13-ui]: 13-chat-agent.md#54-the-ui
 [R13.16]: 13-chat-agent.md#r13-16
+[R13.20]: 13-chat-agent.md#r13-20
+[R13.21]: 13-chat-agent.md#r13-21
+[R13.22]: 13-chat-agent.md#r13-22
+[R13.23]: 13-chat-agent.md#r13-23
+[R13.24]: 13-chat-agent.md#r13-24
+[s13-loop]: 13-chat-agent.md#51-the-loop
 [s2-5.9]: 02-store-and-runner.md#59-the-ui
 [R3.20]: 03-llm.md#r3-20
 [R3.21]: 03-llm.md#r3-21
