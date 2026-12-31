@@ -323,6 +323,17 @@ const MAY: [&str; 18] = [
     "talent network",
     "talent pool",
 ];
+/// Words that ask what the candidate did, and which no offer holds.
+const HAS_SKILL: [&str; 8] = [
+    "experience in",
+    "experience with",
+    "familiar with",
+    "have you",
+    "how many",
+    "proficient",
+    "worked with",
+    "years of",
+];
 const REFUSES: [&str; 7] = [
     "do not wish",
     "don t wish",
@@ -488,7 +499,7 @@ impl Me {
         let is_unread_menu = field.control == Control::Combobox && options.is_empty();
         let (asked, names) = OFFERS.iter().find(|(_, names)| label.has_any(names))?;
         if !(is_choice || is_box || is_unread_menu)
-            || label.has_any(SKILL)
+            || label.has_any(&HAS_SKILL)
             || !label.has_any(&MAY) && !label.is_any(names)
         {
             return None;

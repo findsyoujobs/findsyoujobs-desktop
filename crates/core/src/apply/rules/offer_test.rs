@@ -51,6 +51,12 @@ fn r11_44_an_offer_goes_to_the_candidate_once_for_its_kind() {
         ),
         (
             FUTURE,
+            "Yes, Veeva Systems can contact me about future job opportunities for up to 2 years Privacy policy",
+            Control::Checkbox,
+            &[],
+        ),
+        (
+            FUTURE,
             "By checking this box, I agree to allow Braze to retain my data for future opportunities for employment for up to 1460 days",
             Control::Checkbox,
             &[],
@@ -91,6 +97,12 @@ fn r11_44_an_offer_goes_to_the_candidate_once_for_its_kind() {
             Control::Combobox,
             YES_NO,
         ),
+        (
+            TEXTS,
+            "I agree that Visa may reach out to me via SMS regarding my application and candidate experience. Message and data rates may apply. I can opt-out at any time.",
+            Control::Combobox,
+            YES_NO,
+        ),
         (TEXTS, "WhatsApp", Control::Radio, &consents),
     ] {
         let offer = field(label, control, false);
@@ -124,6 +136,13 @@ fn r11_44_a_question_that_only_sounds_like_an_offer_is_none() {
         ),
         (
             "Do you have experience in product marketing?",
+            Control::Radio,
+            true,
+            YES_NO,
+            "asks a model",
+        ),
+        (
+            "Do you have experience with tools that send marketing mail?",
             Control::Radio,
             true,
             YES_NO,
