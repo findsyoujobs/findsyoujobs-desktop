@@ -24,6 +24,7 @@ Rules that follow:
 - **Thin briefs.** "Do not generate prompts from other prompts." A brief gives the task, and names the spec rows, the `VALUES.md` item and the canvas screenshot paths. It restates no requirement.
 - **Screen by screen.** "You have to specifically give the screenshot of every single screen and then tell the code to generate exactly that."
 - **Before acting on a rule, find its line** in 1 of the 4 sources. A rule with no line is the manager's own assumption, and the manager says so.
+- **Try to prove yourself wrong.** Before you write a cause or a reason, write what would show the Hypothesis wrong, and look for that. A failure report names the exact step, the output and the proof, and gives no excuse. The director, 2026-12-31: "Question your hypothesis in terms of: Could my hypothesis be wrong?... Did you really try?" "If you failed in something, it should be pretty concrete and should have proof".
 
 ## The loop
 
@@ -34,12 +35,13 @@ The manager adopted the numbered items of [a study of 7 agent-team methods][adop
 - **1 branch.** Verified work lives on the branch `build`. A builder owns a whole feature, and no other builder edits its files. Its worktree holds its unverified commits.
 - **3 builders at once.** The slot tool lets 3 commands compile or test on the maintainer's Mac at the same time, and a 4th waits. Every builder and the CI owner put it before each such command ([how](builder.md#before-a-push)). On 2026-12-31, 7 builders held 131 GB of build output and left 30 GB free, and tests missed their time limits at a load of 26 to 30. The maintainer: "clearing and having clean habit of clearing / uploading to github after work is done locally is good practice."
 - **Small issues.** The builder cuts its feature into Linear issues that each fit 1 fresh context and name what blocks them, and takes them in order ([item 1][adopt]).
-- **Grok checks twice, both times before the change enters `build`.** It first reads the builder's edge cases and failing tests against the spec rows, before the code is written. Its second check covers the finished change, its proof, and each changed screen's screenshot against its canvas board ([item 6][adopt]).
+- **The verifier checks twice, both times before the change enters `build`.** It first reads the builder's edge cases and failing tests against the spec rows, before the code is written. Its second check uses the finished change in the app that GitHub built, and reads the diff after that ([`verifier.md`](verifier.md), [item 6][adopt]).
+- **Who verifies.** Codex, until its limit is used up, then Gemini. If Gemini is not reliable, a fresh Claude agent on the subscription does it. This is the director's order of 2026-12-31. A verdict names its model.
 - **1 commit per verdict.** A verdict names the commit it judged, and a later round checks only what changed since ([item 2][adopt]).
 - **The verifier's brief** gives it 1 prepared diff file and the spec path ([item 3][adopt]).
 - **What blocks.** Only a High finding that names its spec row or canvas board blocks the entry to `build`, and a Medium or Low finding becomes a Linear issue. After 2 fix rounds on 1 change, the manager reads the case itself and decides ([item 4][adopt]).
 - **Proof for every change.** Each change that enters `build` has a video, and a screenshot of each changed screen, in the lab repo's evidence folder.
-- **`build` lands on `main`** in 1 pull request for each verified chunk, after CI passes on it and the manager made a real run in the installed app ([CI and merges](ci-and-merge.md#pull-requests)).
+- **`build` lands on `main` after every verified branch**, in 1 pull request each time ([CI and merges](ci-and-merge.md#pull-requests)). The director, 2026-12-31: "Can you please keep merging to main and not just build completely". The manager makes a real run in the installed app while CI runs, and a High in it stops the merge.
 - **The installed app.** The app in `~/Applications` is always the current `build`, on the real data. GitHub builds it, and [these commands install it](ci-and-merge.md#the-installed-app). The manager drives it by real clicks, and does the real sends and signed-in runs. A QA copy of the app starts from a copy of the real data.
 - **2 levels.** The team is the manager and its delegates, with no layer between ([item 6][adopt]). Merges, CI and long output go to a delegate, which reports back in a few lines.
 - **The real thing, in place.** No stand-in ships. A feature that needs the mailbox, LinkedIn or Casey uses it in the app, and the manager's own typing never replaces a step the app must do.

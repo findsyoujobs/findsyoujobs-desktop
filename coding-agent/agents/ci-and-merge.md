@@ -81,7 +81,7 @@ The last line prints the commit that the app was built from.
 
 ## Pull requests
 
-`build` goes to `main` in 1 pull request for each verified chunk, after CI passes and the manager made a real run in the installed app. The queue squashes it. After a merge GitHub deletes the pull request's branch, so the ruleset ["build stays"][stays] refuses to delete `build`. It refuses a force push to `build` too.
+`build` goes to `main` in 1 pull request for each verified branch, after CI passes. The manager makes a real run in the installed app while CI runs, and a High in it stops the merge. The queue squashes it. After a merge GitHub deletes the pull request's branch, so the ruleset ["build stays"][stays] refuses to delete `build`. It refuses a force push to `build` too.
 
 1. Name each Linear issue it closes in the body, with `Closes`.
 2. After the squash lands, check that its tree equals the tree of the commit you merged.
