@@ -26,14 +26,18 @@ A binary file has no lines. git also calls a file binary when it holds a NUL byt
 or .gitattributes says so, which would hide code, so the check fails on such a
 file unless _BINARY names its ending.
 
-No label, title, body or branch name changes what this does.
+The pull request from this repository's `build` to its `main` has no limit,
+because it lands changes that were each verified before they entered `build`. The
+checks for hidden code still hold there. No label, title, body or other branch
+name changes what this does.
 
-Run in CI: python3 .github/scripts/size_check.py <git range>
+Run in CI: python3 .github/scripts/size_check.py <git range> <event json path>
 """
 
 from __future__ import annotations
 
 import ast
+import json
 import os
 import posixpath
 import re
@@ -239,6 +243,12 @@ def added_lines(numstat: str) -> dict[str, int | None]:
     return added
 
 
+def lands_build(event: dict) -> bool:
+    head, base = (event["pull_request"][end] for end in ("head", "base"))
+    names = (head["ref"], base["ref"])
+    return names == ("build", "main") and head["repo"] is not None and head["repo"]["full_name"] == base["repo"]["full_name"]
+
+
 def main() -> int:
     command = ["git", "diff", "--numstat", "--find-renames", "--diff-filter=d", "-z", sys.argv[1]]
     numstat = subprocess.run(command, check=True, stdout=subprocess.PIPE).stdout.decode("utf-8")
@@ -256,6 +266,11 @@ def main() -> int:
     print(f"The pull request adds {total} lines of product code, and the limit is {LIMIT}")
     if total <= LIMIT:
         return 1 if loads else 0
+    if len(sys.argv) > 2:
+        with open(sys.argv[2], encoding="utf-8") as handle:
+            if lands_build(json.load(handle)):
+                print("It lands `build` on `main`, so it has no limit")
+                return 1 if loads else 0
     for path in sorted(added, key=added.__getitem__, reverse=True)[:3]:
         print(f"  {path}: {added[path]}")
     print("Test files don't count, but a Rust `mod tests` inside a source file does, because the check reads a file's path")

@@ -83,7 +83,7 @@ jobs:
           fetch-depth: 0
       - name: The change adds no more lines of code than the limit in size_check.py
         if: github.event_name != 'merge_group'
-        run: python3 .github/scripts/size_check.py "$BASE..HEAD"
+        run: python3 .github/scripts/size_check.py "$BASE..HEAD" "$GITHUB_EVENT_PATH"
 
   license:
     name: License record
