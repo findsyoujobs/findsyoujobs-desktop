@@ -280,6 +280,41 @@ async fn a_form_taken_over_is_the_apps_again_when_the_candidate_sends_it_and_not
     Ok(())
 }
 
+/// Casey in a chat of this level.
+fn casey(app: &Opened, level: Level) -> Ctx {
+    let turn = Turn {
+        operation_id: "a-turn".to_owned(),
+        level,
+        page: OpenPage::default(),
+    };
+    Ctx {
+        caller: Caller::Agent(turn),
+        ..app.ctx.clone()
+    }
+}
+
+#[tokio::test]
+async fn a_form_that_is_sent_ends_the_wait_for_a_referral_and_one_that_is_only_filled_does_not()
+-> Outcome {
+    for (level, stage, sends, by) in [
+        (None, "queued", true, "user"),
+        (Some(Level::Autopilot), "queued", true, "agent"),
+        (Some(Level::NoSending), "seeking_referral", false, "agent"),
+    ] {
+        let app = Opened::queued().await?;
+        app.write(|db, id| {
+            applications::change_stage(db, id, Stage::SeekingReferral, RequestedBy::User, 5)
+        })
+        .await?;
+        let caller = level.map_or(app.ctx.clone(), |level| casey(&app, level));
+        call(ACTIONS, caller, "apply.start", json!({ "id": app.id })).await?;
+        let application = app.application().await?;
+        assert_eq!(application["card"]["stage"], stage, "{level:?}");
+        assert_eq!(app.next_run().await?, (sends, by.to_owned()), "{level:?}");
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_restart_sends_the_answered_form_whose_run_the_end_of_the_app_cut_off() -> Outcome {
     let app = Opened::queued().await?;
@@ -307,17 +342,8 @@ async fn r13_18_an_answer_from_casey_sends_a_form_only_when_casey_may_apply() ->
         let keys = app.asked(&app.id, vec![(non_compete()?, None)]).await?;
         let switch = json!({ "autopilot_apply": is_on });
         app.dispatcher.dispatch("settings.update", switch).await?;
-        let turn = Turn {
-            operation_id: "a-turn".to_owned(),
-            level,
-            page: OpenPage::default(),
-        };
-        let casey = Ctx {
-            caller: Caller::Agent(turn),
-            ..app.ctx.clone()
-        };
         let input = json!({ "key": keys[0], "answer": "No" });
-        let saved = call(ACTIONS, casey, "applicant.answer", input).await?;
+        let saved = call(ACTIONS, casey(&app, level), "applicant.answer", input).await?;
         let named = match sends {
             true => json!(["Kelpie Pay"]),
             false => json!([]),

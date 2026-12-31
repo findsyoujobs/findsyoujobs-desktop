@@ -9,6 +9,7 @@ use std::error::Error;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -20,8 +21,8 @@ use findsyoujobs_people::{
     Act, Ask, Budget, Card, Company, Fault, Found, FromModule, Line, Meter, ModuleEnd,
     Outcome as Ended, Person, Request, Talk, ToModule, Why, Window,
 };
-use findsyoujobs_store::Store;
 use findsyoujobs_store::jobs::{self, ManualJob};
+use findsyoujobs_store::{Connection, Store};
 use model::{connect_to, streamed};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -267,10 +268,13 @@ impl App {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let site = Site::new();
+        let clock = Arc::new(clock);
+        let no_chrome = Host::new(Vec::new(), folder.path(), Arc::clone(&clock));
         let ctx = Ctx {
+            browser: Arc::new(no_chrome),
             secrets: Secrets::in_memory()?,
             people: Some(site.module()),
-            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
+            ..Ctx::new(folder.path().to_owned(), store, clock)?
         };
         tokio::spawn(dispatch_loop(ctx.clone()));
         tokio::spawn(people::watch(ctx.clone()));
@@ -328,10 +332,10 @@ impl App {
         Ok(error.ok_or("the action went through")?.code())
     }
 
-    /// A job at Lumen Health. It has no link, so the app starts no form for it.
-    async fn job(&self, title: &str) -> Outcome<Value> {
+    /// A job at Lumen Health. The app starts no form for one with no link.
+    async fn job(&self, title: &str, link: Option<&str>) -> Outcome<Value> {
         let job = ManualJob {
-            canonical_url: None,
+            canonical_url: link.map(str::to_owned),
             content_hash: Some(title.to_owned()),
             fingerprint: None,
             title: title.to_owned(),
@@ -352,7 +356,11 @@ impl App {
     }
 
     async fn start_for(&self, title: &str) -> Outcome<Value> {
-        let job = self.job(title).await?;
+        self.start_linked(title, None).await
+    }
+
+    async fn start_linked(&self, title: &str, link: Option<&str>) -> Outcome<Value> {
+        let job = self.job(title, link).await?;
         let started = self.call("referrals.start", json!({ "id": job })).await?;
         assert_eq!(started["card"]["stage"], "seeking_referral");
         Ok(started["card"]["id"].clone())
@@ -408,6 +416,18 @@ impl App {
             })
             .await?;
         Ok(job(&list))
+    }
+
+    /// Whether each run of a form sends it, and who asked for it.
+    async fn forms(&self) -> Outcome<Vec<(bool, String)>> {
+        let read = |db: &Connection| {
+            let runs =
+                "SELECT input ->> 'sends', requested_by FROM operations WHERE kind = 'apply'";
+            let mut runs = db.prepare(runs)?;
+            let runs = runs.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            Ok(runs.collect::<Result<_, _>>()?)
+        };
+        Ok(self.ctx.store.read(read).await?)
     }
 
     fn ask_of<'a>(&self, job: &'a Value, name: &str) -> Outcome<&'a Value> {
@@ -812,7 +832,7 @@ async fn the_candidate_can_stop_an_ask_and_never_ask_a_person() -> Outcome {
 #[tokio::test]
 async fn r12_3_with_no_account_or_no_wish_to_ask_no_referral_starts() -> Outcome {
     let app = App::new().await?;
-    let job = app.job("Backend Engineer").await?;
+    let job = app.job("Backend Engineer", None).await?;
     let start = || app.refused("referrals.start", json!({ "id": job }));
     assert_eq!(start().await?, ErrorCode::PeopleOff);
     assert_eq!(
@@ -983,6 +1003,32 @@ async fn a_question_that_nobody_answers_holds_the_application_no_longer_than_its
     })
     .await?;
     assert_eq!(app.site.times("companies"), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_end_of_a_wait_sends_the_form_unless_the_candidate_finishes_it_by_hand() -> Outcome {
+    for (by_hand, forms) in [(false, vec![(true, "app".to_owned())]), (true, Vec::new())] {
+        let app = App::connected().await?;
+        app.site.on("companies", companies(THREE));
+        let link = Some("https://jobs.example/form");
+        let id = app.start_linked("Backend Engineer", link).await?;
+        app.until("referrals.list", |list| {
+            !offered(&list["jobs"][0]).is_empty()
+        })
+        .await?;
+        if by_hand {
+            let form = app.call("apply.take_over", json!({ "id": id })).await?;
+            assert_eq!(form["is_taken_over"], true);
+        }
+        assert_eq!(app.forms().await?, []);
+        app.seam.run(DAY * 2);
+        app.until("referrals.list", |list| {
+            list["jobs"][0]["stage"] == "queued"
+        })
+        .await?;
+        assert_eq!(app.forms().await?, forms, "by hand: {by_hand}");
+    }
     Ok(())
 }
 
