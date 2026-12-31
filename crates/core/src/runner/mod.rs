@@ -204,15 +204,7 @@ impl Runner {
 
     /// Every operation that was told to stop, up to its end in the store.
     pub(crate) fn told_to_stop(&self) -> HashSet<OperationId> {
-        let now = self.news.now.borrow();
-        let was_told = |run: &Running| {
-            let last_words = run.last_words.as_ref();
-            run.cancel.is_cancelled()
-                || last_words.is_some_and(|last_words| last_words.a_stop_waits)
-        };
-        let runs = now.running.iter().filter(|(_, run)| was_told(run));
-        let runs = runs.map(|(id, _)| id);
-        runs.chain(&now.stopped).cloned().collect()
+        self.news.told_to_stop()
     }
 
     pub(crate) async fn end_what_waits(&self, id: &str) -> Result<(), StoreError> {
@@ -517,6 +509,18 @@ impl News {
         runs
     }
 
+    fn told_to_stop(&self) -> HashSet<OperationId> {
+        let now = self.now.borrow();
+        let was_told = |run: &Running| {
+            let last_words = run.last_words.as_ref();
+            run.cancel.is_cancelled()
+                || last_words.is_some_and(|last_words| last_words.a_stop_waits)
+        };
+        let runs = now.running.iter().filter(|(_, run)| was_told(run));
+        let runs = runs.map(|(id, _)| id);
+        runs.chain(&now.stopped).cloned().collect()
+    }
+
     fn forget_the_stop_of(&self, id: &str) {
         self.now.send_modify(|now| {
             now.stopped.remove(id);
@@ -715,12 +719,15 @@ pub async fn get(ctx: Ctx, input: OperationInput) -> Result<Operation, CoreError
 mod tests {
     use super::*;
 
-    fn a_turn_runs() -> (News, CancellationToken) {
-        let news = News {
+    fn news() -> News {
+        News {
             events: broadcast::channel(8).0,
             wake: Notify::new(),
             now: watch::Sender::default(),
-        };
+        }
+    }
+
+    fn starts_a_turn(news: &News) -> CancellationToken {
         let turn = Claimed {
             id: "turn".to_owned(),
             kind: "chat".to_owned(),
@@ -729,7 +736,22 @@ mod tests {
         };
         let cancel = CancellationToken::new();
         news.started(&turn, cancel.clone());
+        cancel
+    }
+
+    fn a_turn_runs() -> (News, CancellationToken) {
+        let news = news();
+        let cancel = starts_a_turn(&news);
         (news, cancel)
+    }
+
+    #[test]
+    fn a_turn_that_started_stopped_counts_as_told_after_the_write_of_its_stop() {
+        let news = news();
+        assert!(!news.stop("turn"));
+        assert!(starts_a_turn(&news).is_cancelled());
+        news.forget_the_stop_of("turn");
+        assert_eq!(news.told_to_stop(), HashSet::from(["turn".to_owned()]));
     }
 
     #[test]

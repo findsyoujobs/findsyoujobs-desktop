@@ -573,19 +573,28 @@ async fn a_stop_after_the_saved_answer_and_before_the_turn_s_end_changes_nothing
 type GoesOn = oneshot::Sender<()>;
 
 async fn scored_while_casey_answers(app: &App) -> Outcome<(Asked, [GoesOn; 2])> {
+    let (answer, answers, goes_on) = Reply::stream().hold();
+    let answer = streamed_after(answer, &says("It waits for your limit."));
+    let (asked, score) = scored_while(app, answer, answers).await?;
+    Ok((asked, [goes_on, score]))
+}
+
+/// Casey's score runs, and Casey waits for `answer`.
+async fn scored_while(
+    app: &App,
+    answer: Reply,
+    answers: oneshot::Receiver<()>,
+) -> Outcome<(Asked, GoesOn)> {
     let chat = app.chat().await?;
-    let (answer, answers, answer_goes_on) = Reply::stream().hold();
-    let (scored, scoring, score_goes_on) = Reply::stream().hold();
+    let (scored, scoring, score) = Reply::stream().hold();
     app.fake.script(streamed(&scores_at_the_limit(app).await?));
-    app.fake
-        .script(streamed_after(answer, &says("It waits for your limit.")));
+    app.fake.script(answer);
     app.fake.script(scored);
     app.send(&chat, "Score the job").await?;
     came(answers).await?;
     limit(app, 3.0).await?;
     came(scoring).await?;
-    let asked = Asked::of(app, chat).await?;
-    Ok((asked, [answer_goes_on, score_goes_on]))
+    Ok((Asked::of(app, chat).await?, score))
 }
 
 async fn held_in_the_answer(app: &App, answer: GoesOn) -> Outcome<Held> {
@@ -827,13 +836,19 @@ async fn a_stop_after_a_message_stops_the_turn_that_would_read_it() -> Outcome {
     app.send(&chat, "Score the job").await?;
     came(reached).await?;
     let asked = Asked::of(&app, chat).await?;
-    let store = Held::at(&app, ANY)?;
-    let stop = async {
-        let stopped = asked.stop(&app).await;
-        drop(store);
-        stopped
+    let mut store = Held::at(&app, ANY)?;
+    let sent = async {
+        store.reached().await?;
+        let stop = async {
+            let stopped = asked.stop(&app).await;
+            drop(store);
+            stopped
+        };
+        sent_meanwhile(&app, &asked, stop).await?
     };
-    sent_meanwhile(&app, &asked, stop).await??;
+    let (written, sent) = tokio::join!(app.ctx.store.write(|_| Ok(())), sent);
+    written?;
+    sent?;
     app.until_idle().await?;
     let lines = [
         line("user", "Score the job", ""),
@@ -891,6 +906,21 @@ async fn a_stop_as_the_turn_starts_to_wait_for_credits_stops_the_score() -> Outc
     let asked = Asked::of(&app, chat).await?;
     asked.stop(&app).await?;
     drop(held);
+    asked.ends_with_its_stop(&app).await
+}
+
+#[tokio::test]
+async fn a_stop_while_casey_waits_for_credits_stops_a_score_that_runs() -> Outcome {
+    let app = App::new().await?;
+    let (no_credits, answers, goes_on) = refused(402).hold();
+    let (asked, _score) = scored_while(&app, no_credits, answers).await?;
+    goes_on.send(()).map_err(|()| "the server left")?;
+    app.until(&asked.chat, |chat| {
+        chat["card"]["turn"]["state"] == "waiting"
+    })
+    .await?;
+    assert_eq!(score(&app).await?, "running");
+    asked.stop(&app).await?;
     asked.ends_with_its_stop(&app).await
 }
 
