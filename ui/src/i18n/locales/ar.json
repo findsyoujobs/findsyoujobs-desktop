@@ -864,7 +864,9 @@
       "board_on": "تم تشغيل موقع الوظائف",
       "board_off": "تم إيقاف موقع الوظائف",
       "board_followed": "تتابع موقع الوظائف",
-      "board_unfollowed": "لم تعد تتابع موقع الوظائف"
+      "board_unfollowed": "لم تعد تتابع موقع الوظائف",
+      "feed_followed": "تتابع خلاصة RSS",
+      "feed_unfollowed": "لم تعد تتابع خلاصة RSS"
     },
     "plan": {
       "title": "هذه خطتي",

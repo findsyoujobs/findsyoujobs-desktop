@@ -846,7 +846,9 @@
       "board_on": "Bacheca di lavoro attivata",
       "board_off": "Bacheca di lavoro disattivata",
       "board_followed": "Bacheca di lavoro seguita",
-      "board_unfollowed": "Bacheca di lavoro non più seguita"
+      "board_unfollowed": "Bacheca di lavoro non più seguita",
+      "feed_followed": "Feed seguito",
+      "feed_unfollowed": "Feed non più seguito"
     },
     "plan": {
       "title": "Ecco il mio piano",

@@ -840,7 +840,9 @@
       "board_on": "Vacaturesite aangezet",
       "board_off": "Vacaturesite uitgezet",
       "board_followed": "Vacaturesite gevolgd",
-      "board_unfollowed": "Vacaturesite niet meer gevolgd"
+      "board_unfollowed": "Vacaturesite niet meer gevolgd",
+      "feed_followed": "Feed gevolgd",
+      "feed_unfollowed": "Feed niet meer gevolgd"
     },
     "plan": {
       "title": "Dit is mijn plan",

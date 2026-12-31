@@ -1,6 +1,6 @@
 //! What a tool of Casey's changed, and how the user puts it back (R13.2).
 
-use findsyoujobs_sources::board::{Board, is_open_board};
+use findsyoujobs_sources::board::{Board, is_open_board, lists_newest};
 use findsyoujobs_store::chats::{self, CardState, Message};
 use findsyoujobs_store::{Connection, StoreError, sources};
 #[cfg(feature = "schema")]
@@ -33,6 +33,30 @@ impl Change {
     pub(super) fn board_steps(&self) -> Result<Option<Vec<BoardStep>>, CoreError> {
         let steps = self.undo.iter().map(|call| BoardStep::of(call).transpose());
         steps.collect::<Option<Result<_, _>>>().transpose()
+    }
+}
+
+/// What a change of a source is of.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum SourceKind {
+    Company,
+    Feed,
+    JobBoard,
+}
+
+impl SourceKind {
+    pub(super) fn of(steps: &[BoardStep]) -> Self {
+        let followed = steps.iter().find_map(|step| match step {
+            BoardStep::Follow(board) | BoardStep::Unfollow(board) => Some(board.source.name),
+            BoardStep::Turn(_) => None,
+        });
+        match followed {
+            Some(source) if !lists_newest(source) => Self::Company,
+            Some(source) if !is_open_board(source) => Self::Feed,
+            _ => Self::JobBoard,
+        }
     }
 }
 
