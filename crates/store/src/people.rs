@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ops::named;
+use crate::ops::{State, named};
 use crate::{StoreError, new_id};
 
 macro_rules! ask {
@@ -59,8 +59,8 @@ const END: &str =
     "UPDATE referrals SET ended_at = ?2 WHERE application_id = ?1 AND ended_at IS NULL";
 const REFERRALS: &str = "SELECT r.application_id, job.id AS job_id, job.title, job.company,
         job.location_text, job.score, a.stage, r.wanted_at, r.next_page, r.searched_at, r.experience,
-        r.employer, r.detail, r.ended_at,
-        EXISTS (SELECT 1 FROM documents WHERE application_id = a.id) AS has_resume
+        r.employer, r.detail, r.ended_at, a.archived_at IS NOT NULL AS is_archived,
+        job.closed_at IS NOT NULL AS is_closed
     FROM referrals AS r JOIN applications AS a ON a.id = r.application_id
     JOIN jobs AS job ON job.id = a.job_id
     WHERE a.removed_at IS NULL
@@ -97,6 +97,8 @@ const STOP_OF: &str = "UPDATE asks SET state = 'cancelled', settled_at = ?2
     WHERE contact_id = ?1 AND state = 'queued'";
 const STOP_OF_APPLICATION: &str = "UPDATE asks SET state = 'cancelled', settled_at = ?2
     WHERE application_id = ?1 AND state = 'queued'";
+const TRIES: &str = "SELECT application_id, state, finished_at, error_code, max(rowid)
+    FROM operations WHERE kind = ?1 AND application_id IS NOT NULL GROUP BY application_id";
 const NEVER: &str = "UPDATE contacts SET never_at = ?2 WHERE id = ?1 AND never_at IS NULL";
 const ACCEPTED: &str = "UPDATE contacts SET accepted_at = ?2, degree = 1
     WHERE handle = ?1 COLLATE NOCASE AND accepted_at IS NULL
@@ -141,6 +143,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     STOP,
     STOP_OF,
     STOP_OF_APPLICATION,
+    TRIES,
     NEVER,
     ACCEPTED,
     ARCHIVE,
@@ -373,7 +376,19 @@ pub struct Referral {
     pub pitch: Option<Pitch>,
     /// When the wait ended and the application went on.
     pub ended_at: Option<i64>,
-    pub has_resume: bool,
+    /// Whether the candidate put the application away.
+    pub is_archived: bool,
+    /// Whether the board closed the posting.
+    pub is_closed: bool,
+}
+
+/// The last operation of 1 kind for an application.
+#[derive(Clone, Debug)]
+pub struct Try {
+    pub application_id: String,
+    pub state: State,
+    pub ended_at: Option<i64>,
+    pub error_code: Option<String>,
 }
 
 /// A person the app found for an application.
@@ -573,11 +588,29 @@ pub fn set_pitch(db: &Connection, application_id: &str, pitch: &Pitch) -> Result
     Ok(())
 }
 
-/// Ends the wait of an application. The asks that did not go out never do.
+/// Ends the wait of an application. The asks that are queued still go out.
 pub fn end(db: &Connection, application_id: &str, now: i64) -> Result<(), StoreError> {
-    db.execute(STOP_OF_APPLICATION, (application_id, now))?;
     db.execute(END, (application_id, now))?;
     Ok(())
+}
+
+/// Stops every ask for an application that has not gone out.
+pub fn stop_all(db: &Connection, application_id: &str, now: i64) -> Result<usize, StoreError> {
+    Ok(db.execute(STOP_OF_APPLICATION, (application_id, now))?)
+}
+
+/// The last operation of `kind` for each application that had one.
+pub fn tries(db: &Connection, kind: &str) -> Result<Vec<Try>, StoreError> {
+    let mut query = db.prepare(TRIES)?;
+    let rows = query.query_map([kind], |row| {
+        Ok(Try {
+            application_id: row.get(0)?,
+            state: row.get(1)?,
+            ended_at: row.get(2)?,
+            error_code: row.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// Every application that waits or waited for a referral, the best-scored job first.
@@ -610,7 +643,8 @@ fn referral(row: &Row<'_>) -> rusqlite::Result<Referral> {
         searched_at: row.get("searched_at")?,
         pitch,
         ended_at: row.get("ended_at")?,
-        has_resume: row.get("has_resume")?,
+        is_archived: row.get("is_archived")?,
+        is_closed: row.get("is_closed")?,
     })
 }
 

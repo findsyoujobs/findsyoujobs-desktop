@@ -2,10 +2,11 @@ use std::error::Error;
 
 use findsyoujobs_store::applications;
 use findsyoujobs_store::jobs::{self, ManualJob};
-use findsyoujobs_store::ops::RequestedBy;
+use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
 use findsyoujobs_store::people::{self, Answer, Ask, AskKind, AskState, Found, Role};
 use findsyoujobs_store::{MIGRATIONS, add_functions};
 use rusqlite::Connection;
+use serde_json::Value;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -163,7 +164,7 @@ fn a_person_the_candidate_never_wants_asked_gets_nothing_more() -> Outcome {
 }
 
 #[test]
-fn the_end_of_a_wait_stops_what_did_not_go_out() -> Outcome {
+fn an_ask_outlives_the_wait_and_a_stop_ends_only_what_did_not_go_out() -> Outcome {
     let rig = Rig::new()?;
     for (handle, goes_out) in [("rhea", true), ("dev", false)] {
         let contact = rig.find(handle, 2)?;
@@ -174,9 +175,12 @@ fn the_end_of_a_wait_stops_what_did_not_go_out() -> Outcome {
             people::sent(&rig.db, &ask.id, NOW)?;
         }
     }
+    let states =
+        || -> Outcome<Vec<_>> { Ok(people::asks(&rig.db)?.iter().map(|ask| ask.state).collect()) };
     people::end(&rig.db, &rig.application, NOW + DAY)?;
-    let states: Vec<_> = people::asks(&rig.db)?.iter().map(|ask| ask.state).collect();
-    assert_eq!(states, [AskState::Sent, AskState::Cancelled]);
+    assert_eq!(states()?, [AskState::Sent, AskState::Queued]);
+    assert_eq!(people::stop_all(&rig.db, &rig.application, NOW + DAY)?, 1);
+    assert_eq!(states()?, [AskState::Sent, AskState::Cancelled]);
     let [referral] = &people::referrals(&rig.db)?[..] else {
         return Err("not 1 referral".into());
     };
@@ -281,5 +285,53 @@ fn the_same_search_again_finds_nobody_new() -> Outcome {
     assert!(headlines.contains(&"Principal Engineer at Kelpie Pay".to_owned()));
     let referrals = people::referrals(&rig.db)?;
     assert_eq!(referrals[0].next_page, 3);
+    Ok(())
+}
+
+#[test]
+fn the_last_operation_of_a_kind_says_when_an_application_was_tried() -> Outcome {
+    let rig = Rig::new()?;
+    let operation = |id: &str, state: State| -> Outcome {
+        ops::enqueue(
+            &rig.db,
+            &ops::New {
+                id: id.to_owned(),
+                kind: "people_find".to_owned(),
+                subject: Subject {
+                    application_id: Some(rig.application.clone()),
+                    ..Subject::default()
+                },
+                requested_by: RequestedBy::App,
+                input: Value::Null,
+                batch_id: None,
+                retry_of: None,
+                created_at: NOW,
+            },
+        )?;
+        if state == State::Failed {
+            ops::claim(&rig.db, id, NOW)?;
+            let end = ops::End::Failed {
+                code: "network".to_owned(),
+                detail: String::new(),
+            };
+            ops::end(&rig.db, id, State::Running, &end, NOW + 5, 5)?;
+        }
+        Ok(())
+    };
+    assert!(people::tries(&rig.db, "people_find")?.is_empty());
+    operation("a", State::Failed)?;
+    let [failed] = &people::tries(&rig.db, "people_find")?[..] else {
+        return Err("not 1 try".into());
+    };
+    assert_eq!(
+        (failed.state, failed.ended_at),
+        (State::Failed, Some(NOW + 5))
+    );
+    assert_eq!(failed.error_code.as_deref(), Some("network"));
+    operation("b", State::Queued)?;
+    let [queued] = &people::tries(&rig.db, "people_find")?[..] else {
+        return Err("not 1 try".into());
+    };
+    assert_eq!((queued.state, queued.ended_at), (State::Queued, None));
     Ok(())
 }
