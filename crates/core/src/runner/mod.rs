@@ -197,7 +197,7 @@ impl Runner {
         }
         let stop = Stop {
             news: Arc::clone(&self.news),
-            id: id.to_owned(),
+            stopped: Stopped::One(id.to_owned()),
         };
         Ok(self.end_what_waits_then(id, move || drop(stop)).await?)
     }
@@ -218,7 +218,7 @@ impl Runner {
     ) -> Result<(), StoreError> {
         let id = id.to_owned();
         let waits = move |db: &Connection| ops::not_started_of(db, &id);
-        self.cancel_each(waits, |_| then()).await
+        self.cancel_each(waits, then).await
     }
 
     pub(crate) fn last_words_of(&self, turn: &str) -> Option<LastWords> {
@@ -233,21 +233,22 @@ impl Runner {
     pub async fn cancel_queued(&self, kind: &str) -> Result<(), CoreError> {
         let kind = kind.to_owned();
         let queued = move |db: &Connection| ops::not_started(db, &kind);
-        Ok(self.cancel_each(queued, |_| ()).await?)
+        Ok(self.cancel_each(queued, || ()).await?)
     }
 
-    /// Stops every operation of `kind` that is queued or waits for a hold, and tells the running ones to stop.
+    /// Tells every running operation of `kind` to stop, also one that the store starts meanwhile, and
+    /// stops each one that is queued or waits for a hold.
     pub async fn cancel_all(&self, kind: &str) -> Result<(), CoreError> {
-        let (queued, kind) = (kind.to_owned(), kind.to_owned());
-        let queued = move |db: &Connection| ops::not_started(db, &queued);
-        let running = move |news: &News| news.cancel_running(&kind);
-        Ok(self.cancel_each(queued, running).await?)
+        let stop = self.news.stop_all(kind);
+        let kind = kind.to_owned();
+        let queued = move |db: &Connection| ops::not_started(db, &kind);
+        Ok(self.cancel_each(queued, move || drop(stop)).await?)
     }
 
     async fn cancel_each(
         &self,
         waits: impl FnOnce(&Connection) -> Result<Vec<(String, State)>, StoreError> + Send + 'static,
-        then: impl FnOnce(&News) + Send + 'static,
+        then: impl FnOnce() + Send + 'static,
     ) -> Result<(), StoreError> {
         let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
         let news = Arc::clone(&self.news);
@@ -264,7 +265,7 @@ impl Runner {
                     for ended in ended {
                         news.ended(ended, None);
                     }
-                    then(&news);
+                    then();
                 },
             )
             .await?;
@@ -366,12 +367,27 @@ impl Runner {
 
 struct Stop {
     news: Arc<News>,
-    id: OperationId,
+    stopped: Stopped,
 }
 
 impl Drop for Stop {
     fn drop(&mut self) {
-        self.news.forget_the_stop_of(&self.id);
+        self.news.forget(&self.stopped);
+    }
+}
+
+#[derive(Clone, PartialEq)]
+enum Stopped {
+    One(OperationId),
+    All(String),
+}
+
+impl Stopped {
+    fn reaches(&self, id: &str, kind: &str, turn: Option<&str>) -> bool {
+        match self {
+            Self::One(stopped) => stopped == id || turn == Some(stopped.as_str()),
+            Self::All(stopped) => stopped == kind,
+        }
     }
 }
 
@@ -404,7 +420,7 @@ struct News {
 #[derive(Default)]
 struct Now {
     running: HashMap<OperationId, Running>,
-    stopped: HashSet<OperationId>,
+    stopped: Vec<Stopped>,
 }
 
 struct Running {
@@ -427,13 +443,17 @@ impl Now {
             last_words.a_stop_waits = true;
             return runs;
         }
-        self.stopped.insert(id.to_owned());
-        for (each, run) in &self.running {
-            if each == id || run.turn.as_deref() == Some(id) {
+        self.tell(Stopped::One(id.to_owned()));
+        runs
+    }
+
+    fn tell(&mut self, stopped: Stopped) {
+        for (id, run) in &self.running {
+            if stopped.reaches(id, &run.kind, run.turn.as_deref()) {
                 run.cancel.cancel();
             }
         }
-        runs
+        self.stopped.push(stopped);
     }
 }
 
@@ -453,8 +473,11 @@ impl News {
 
     fn started(&self, run: &Claimed, cancel: CancellationToken) {
         self.now.send_modify(|now| {
-            let is_stopped = |id: &OperationId| now.stopped.contains(id);
-            if is_stopped(&run.id) || run.turn.as_ref().is_some_and(is_stopped) {
+            let reaches = |stopped: &Stopped| {
+                let turn = run.turn.as_deref();
+                stopped.reaches(&run.id, &run.kind, turn)
+            };
+            if now.stopped.iter().any(reaches) {
                 cancel.cancel();
             }
             let started = Running {
@@ -484,7 +507,8 @@ impl News {
     fn ended(&self, ended: &Moved, error_code: Option<ErrorCode>) {
         self.now.send_modify(|now| {
             now.running.remove(&ended.id);
-            now.stopped.remove(&ended.id);
+            now.stopped
+                .retain(|stopped| !matches!(stopped, Stopped::One(id) if *id == ended.id));
             if ended.state != State::Waiting {
                 let of_turn = |run: &&mut Running| run.turn.as_ref() == Some(&ended.id);
                 for run in now.running.values_mut().filter(of_turn) {
@@ -518,12 +542,27 @@ impl News {
         };
         let runs = now.running.iter().filter(|(_, run)| was_told(run));
         let runs = runs.map(|(id, _)| id);
-        runs.chain(&now.stopped).cloned().collect()
+        let ahead_of_a_claim = now.stopped.iter().filter_map(|stopped| match stopped {
+            Stopped::One(id) => Some(id),
+            Stopped::All(_) => None,
+        });
+        runs.chain(ahead_of_a_claim).cloned().collect()
     }
 
-    fn forget_the_stop_of(&self, id: &str) {
+    fn stop_all(self: &Arc<Self>, kind: &str) -> Stop {
+        let stopped = Stopped::All(kind.to_owned());
+        self.now.send_modify(|now| now.tell(stopped.clone()));
+        Stop {
+            news: Arc::clone(self),
+            stopped,
+        }
+    }
+
+    fn forget(&self, stopped: &Stopped) {
         self.now.send_modify(|now| {
-            now.stopped.remove(id);
+            if let Some(at) = now.stopped.iter().position(|each| each == stopped) {
+                now.stopped.swap_remove(at);
+            }
         });
     }
 
@@ -550,13 +589,6 @@ impl News {
                 now.stop(turn);
             }
         });
-    }
-
-    fn cancel_running(&self, kind: &str) {
-        let now = self.now.borrow();
-        for run in now.running.values().filter(|run| run.kind == kind) {
-            run.cancel.cancel();
-        }
     }
 
     fn progress_of(&self, id: &str) -> Option<Progress> {
@@ -750,7 +782,7 @@ mod tests {
         let news = news();
         assert!(!news.stop("turn"));
         assert!(starts_a_turn(&news).is_cancelled());
-        news.forget_the_stop_of("turn");
+        news.forget(&Stopped::One("turn".to_owned()));
         assert_eq!(news.told_to_stop(), HashSet::from(["turn".to_owned()]));
     }
 
