@@ -601,8 +601,8 @@ fn a_form_the_candidate_took_over_or_stopped_goes_on_by_no_answer_and_no_restart
         assert_eq!(resumes(&db)?, 0, "the question is open");
         say(&db, "licence", "MH12", 5)?;
         assert_eq!(resumes(&db)?, usize::from(is_resumed), "{state}");
-        let is_answered = is_answered(&db, &application)?;
-        assert_eq!(is_answered, state != "cancelled");
+        let goes_on = is_answered(&db, &application)?;
+        assert_eq!(goes_on, state != "cancelled");
         assert!(!apply::is_taken_over(&db, &application)?);
         apply::take_over(&db, &application, Some(6))?;
         assert!(apply::is_taken_over(&db, &application)?);
@@ -610,7 +610,7 @@ fn a_form_the_candidate_took_over_or_stopped_goes_on_by_no_answer_and_no_restart
         assert!(sent_by(&db, "licence")?.is_empty());
         assert_eq!(resumes(&db)?, 0);
         apply::take_over(&db, &application, None)?;
-        assert_eq!(is_answered(&db, &application)?, is_answered);
+        assert_eq!(is_answered(&db, &application)?, goes_on);
     }
     Ok(())
 }
