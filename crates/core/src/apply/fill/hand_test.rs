@@ -253,7 +253,6 @@ fn r11_36_an_answer_that_the_list_lacks_is_asked_again_on_an_optional_field_too(
     }
 }
 
-/// A list that offers nothing at first and has the answer on the next try.
 #[test]
 fn r11_36_an_answer_that_a_late_list_took_is_not_asked_again() {
     for required in [true, false] {
