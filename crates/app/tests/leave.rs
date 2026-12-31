@@ -16,7 +16,7 @@ use findsyoujobs::with_core;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_store::Store;
-use real_window::{Screen, keep_out_of_the_dock, unseen_context};
+use real_window::{Screen, has_listed, keep_out_of_the_dock, unseen_context};
 use tauri::plugin;
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Builder, Manager, Url, Wry};
@@ -52,6 +52,9 @@ enum Seen {
 fn main() -> Outcome {
     if env::var_os(CHILD).is_some() {
         return app();
+    }
+    if has_listed(TEST) {
+        return Ok(());
     }
     let screen = Screen::start()?;
     let status = Command::new(env::current_exe()?)

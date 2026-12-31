@@ -13,6 +13,9 @@ use nix::sys::signal::{Signal, killpg};
 use nix::unistd::Pid;
 use serde::{Deserialize, Serialize};
 
+#[cfg(unix)]
+use super::tools::is_nobody_left;
+
 /// The system gives the number of a process that ended to a new one, so only the number and the moment of
 /// the start together prove which process it is.
 #[derive(PartialEq, Serialize, Deserialize)]
@@ -101,10 +104,25 @@ async fn end(record: &Path) -> io::Result<()> {
     if let Some(program) = program
         && running(program.id).await?.as_ref() == Some(&program)
     {
-        let group = i32::try_from(program.id).map_err(io::Error::other)?;
-        killpg(Pid::from_raw(group), Signal::SIGKILL)?;
+        end_group(program.id)?;
     }
     remove(record)
+}
+
+#[cfg(unix)]
+fn end_group(group: u32) -> io::Result<()> {
+    let group = i32::try_from(group).map_err(io::Error::other)?;
+    let killed = killpg(Pid::from_raw(group), Signal::SIGKILL);
+    unless_gone(killed.map_err(io::Error::from)).map(|_| ())
+}
+
+/// A program can end at any moment, so the app can find it and then ask something of nobody.
+#[cfg(unix)]
+fn unless_gone<T>(asked: io::Result<T>) -> io::Result<Option<T>> {
+    match asked {
+        Err(error) if error.kind() == io::ErrorKind::NotFound || is_nobody_left(&error) => Ok(None),
+        asked => asked.map(Some),
+    }
 }
 
 /// The process with this number, or `None` when there is none.
@@ -119,9 +137,8 @@ async fn running(id: u32) -> io::Result<Option<Program>> {
 /// the program can hold a space and a bracket, so the fields are counted after its last bracket.
 #[cfg(target_os = "linux")]
 async fn running(id: u32) -> io::Result<Option<Program>> {
-    let stat = match fs::read_to_string(format!("/proc/{id}/stat")) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        stat => stat?,
+    let Some(stat) = unless_gone(fs::read_to_string(format!("/proc/{id}/stat")))? else {
+        return Ok(None);
     };
     let computer = fs::read_to_string("/proc/sys/kernel/random/boot_id")?;
     let ticks = stat
@@ -135,4 +152,56 @@ async fn running(id: u32) -> io::Result<Option<Program>> {
 #[cfg(windows)]
 async fn running(_id: u32) -> io::Result<Option<Program>> {
     Ok(None)
+}
+
+#[cfg(unix)]
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+    use std::os::unix::process::CommandExt;
+    use std::process::{Child, Command};
+
+    use super::*;
+
+    type Outcome = Result<(), Box<dyn Error>>;
+
+    fn group_that_ends() -> io::Result<Child> {
+        let mut shell = Command::new("/bin/sh");
+        shell.args(["-c", ":"]).process_group(0).spawn()
+    }
+
+    fn ended(group: u32) -> Result<(), String> {
+        end_group(group).map_err(|error| error.to_string())
+    }
+
+    /// The shell beside the program ends the group too, so it can end after the app found it.
+    #[test]
+    fn r3_4_a_group_that_ended_since_the_app_found_it_is_no_failure() -> Outcome {
+        let mut program = group_that_ends()?;
+        program.wait()?;
+        assert_eq!(ended(program.id()), Ok(()));
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn r3_4_a_group_that_ended_and_that_no_parent_read_yet_is_no_failure() -> Outcome {
+        let mut program = group_that_ends()?;
+        super::super::group::end(program.id(), || {}).await?;
+        assert_eq!(ended(program.id()), Ok(()));
+        program.wait()?;
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn r3_4_a_program_that_ended_while_the_app_read_its_start_is_gone() -> Outcome {
+        let mut program = group_that_ends()?;
+        let stat = fs::File::open(format!("/proc/{}/stat", program.id()))?;
+        program.wait()?;
+        let read = io::read_to_string(stat);
+        assert!(read.is_err(), "{read:?}");
+        assert_eq!(unless_gone(read)?, None);
+        Ok(())
+    }
 }
