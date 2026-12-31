@@ -1,20 +1,26 @@
 //! The chats of the window: the list, the messages, and what the user does to them
 //! (`coding-agent/specs/13-chat-agent.md` section 5.3).
 
-use findsyoujobs_store::chats::{self as rows, Level, Role};
-use findsyoujobs_store::ops::State;
-use findsyoujobs_store::{Connection, StoreError, jobs};
+use findsyoujobs_store::chats::{self as rows, Level, New, Role};
+use findsyoujobs_store::ops::{RequestedBy, State};
+use findsyoujobs_store::{Connection, StoreError, holds, jobs, llm};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
+use super::step::{Outcome, Ran};
+use super::turn;
 use crate::app::NoOutput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
+use crate::llm::Kind;
+use crate::llm::holds::Hold;
 use crate::settings::known;
 
 const PAGE: u8 = 30;
+const LONGEST_TEXT: usize = 20_000;
 const LONGEST_TITLE: usize = 60;
 #[cfg(feature = "schema")]
 const MOST: i64 = (1 << 53) - 1;
@@ -99,6 +105,8 @@ pub struct ChatTurn {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Chat {
     pub card: ChatCard,
+    /// What the turn waits for before it goes on, or null.
+    pub waits_for: Option<Hold>,
     pub messages: Vec<ChatMessage>,
 }
 
@@ -111,10 +119,31 @@ pub struct ChatMessage {
     pub role: Role,
     /// What the user or Casey says, or empty when `error_code` says it.
     pub text: String,
+    /// The tool that Casey called, for a `tool` message.
+    pub step: Option<ChatStep>,
     /// Why Casey stopped.
     pub error_code: Option<ErrorCode>,
     #[cfg_attr(feature = "schema", schemars(range(min = 0, max = MOST)))]
     pub created_at: i64,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct ChatStep {
+    pub tool: String,
+    pub state: StepState,
+    pub error_code: Option<ErrorCode>,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum StepState {
+    Running,
+    Done,
+    Failed,
+    /// The turn ended before the tool did.
+    Stopped,
 }
 
 /// The input of `chats.new`.
@@ -150,6 +179,27 @@ pub struct RenameChat {
 pub struct ChatLevel {
     pub id: String,
     pub level: Level,
+}
+
+/// The input of `chats.send`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ChatSend {
+    pub id: String,
+    pub text: String,
+    /// What the user looks at, or null when the screen says nothing of use.
+    pub sees: Option<Sees>,
+}
+
+/// The screen the user is on, and what is open on it.
+#[derive(Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Sees {
+    pub screen: String,
+    pub job_id: Option<String>,
+    pub application_id: Option<String>,
 }
 
 pub(super) fn unknown(id: &str) -> CoreError {
@@ -207,13 +257,35 @@ impl TryFrom<rows::Chat> for ChatCard {
     }
 }
 
-fn message(row: rows::Message) -> Result<ChatMessage, CoreError> {
+/// `goes_on` is the turn that has not ended.
+fn message(row: rows::Message, goes_on: Option<&str>) -> Result<ChatMessage, CoreError> {
     let error_code = row.error_code.as_deref();
+    let (text, step) = match row.role {
+        Role::Tool => {
+            let ran = Ran::read(&row.body)?;
+            let (state, error_code) = match ran.outcome {
+                Some(Outcome::Returned(_)) => (StepState::Done, None),
+                Some(Outcome::Failed { code, .. }) => (StepState::Failed, Some(code)),
+                None if row.operation_id.as_deref() == goes_on => (StepState::Running, None),
+                None => (StepState::Stopped, None),
+            };
+            (
+                ran.say,
+                Some(ChatStep {
+                    tool: ran.tool,
+                    state,
+                    error_code,
+                }),
+            )
+        }
+        Role::User | Role::Casey => (row.body, None),
+    };
     Ok(ChatMessage {
         id: row.id,
         turn_id: row.operation_id,
         role: row.role,
-        text: row.body,
+        text,
+        step,
         error_code: error_code
             .map(|code| known("error_code", code))
             .transpose()?,
@@ -239,13 +311,21 @@ pub async fn get(ctx: Ctx, input: ChatInput) -> Result<Chat, CoreError> {
         let Some(chat) = rows::get(db, &id)? else {
             return Ok(None);
         };
-        Ok(Some((chat, rows::messages(db, &id)?)))
+        let hold = match &chat.turn {
+            Some((turn, _)) => holds::of(db, turn)?,
+            None => None,
+        };
+        Ok(Some((chat, hold, rows::messages(db, &id)?)))
     };
     let read = ctx.store.read(read).await?;
-    let (chat, messages) = read.ok_or_else(|| unknown(&input.id))?;
-    let messages = messages.into_iter().map(message);
+    let (chat, hold, messages) = read.ok_or_else(|| unknown(&input.id))?;
+    let turn = chat.turn.as_ref().map(|(id, _)| id.clone());
+    let messages = messages
+        .into_iter()
+        .map(|row| message(row, turn.as_deref()));
     Ok(Chat {
         messages: messages.collect::<Result<_, _>>()?,
+        waits_for: hold.map(Hold::of).transpose()?,
         card: chat.try_into()?,
     })
 }
@@ -311,4 +391,43 @@ pub async fn delete(ctx: Ctx, input: ChatInput) -> Result<NoOutput, CoreError> {
     }
     changing(&ctx, &id, rows::delete).await?;
     Ok(NoOutput {})
+}
+
+/// Keeps the user's message and queues the turn that answers it. A turn that goes on reads the message
+/// at its next step.
+pub async fn send(ctx: Ctx, input: ChatSend) -> Result<ChatCard, CoreError> {
+    let (id, text) = (input.id, input.text.trim().to_owned());
+    if text.is_empty() || text.chars().count() > LONGEST_TEXT {
+        let detail = format!("a message has 1 to {LONGEST_TEXT} characters");
+        return Err(CoreError::new(ErrorCode::InvalidInput, detail));
+    }
+    let has_model = |db: &Connection| Ok(llm::route(db, Kind::Chat.name())?.model.is_some());
+    if !ctx.store.read(has_model).await? {
+        return Err(CoreError::new(
+            ErrorCode::NoModel,
+            "no model does the work chat",
+        ));
+    }
+    card(&ctx, id.clone()).await?;
+    let (chat, now, sees) = (
+        id.clone(),
+        ctx.clock.now(),
+        input.sees.map(|sees| json!(sees)),
+    );
+    let keep = move |db: &Connection, turn: &str| {
+        let first: String = text.chars().take(LONGEST_TITLE).collect();
+        rows::name(db, &chat, first.lines().next().unwrap_or_default())?;
+        let message = New {
+            body: &text,
+            sees: sees.as_ref(),
+            ..New::in_chat(&chat)
+        };
+        rows::add(db, &message, now)?;
+        rows::take_turn(db, &chat, turn)
+    };
+    let input = json!({ "chat_id": id });
+    ctx.runner
+        .submit_if(turn::KIND, RequestedBy::Agent, input, keep)
+        .await?;
+    change(ctx, id, |_, _| Ok(())).await
 }

@@ -849,6 +849,8 @@
     "mail_moved": "This mail already moved an application, so it stays with that one.",
     "unknown_mail": "The app no longer has this mail.",
     "unknown_chat": "The app no longer has this chat.",
+    "agent_unparseable": "Casey's answer had no form the app can read.",
+    "too_many_calls": "Casey stopped after 8 actions in 1 turn. Tell it to go on.",
     "only_the_user": "Only you can do this. Casey can't.",
     "autopilot_off": "Submit on autopilot is off in Settings, Applying, so Casey does not send this.",
     "no_sending": "This chat is at No sending, so Casey does not send anything.",

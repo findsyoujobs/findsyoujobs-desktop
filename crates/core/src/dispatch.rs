@@ -478,7 +478,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "chats.get",
-        description: "1 chat with its messages, the oldest first",
+        description: "1 chat: its messages, the oldest first, each step of Casey's, and what its turn waits for",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -540,6 +540,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<chats::ChatCard>,
         call: |ctx, input| json_call(ctx, input, chats::rename),
+    },
+    ActionSpec {
+        name: "chats.send",
+        description: "Keeps 1 message of the user and queues the turn in which Casey answers it. A turn that goes on reads the message at its next step",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: CHAT_ITSELF,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<chats::ChatSend>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<chats::ChatCard>,
+        call: |ctx, input| json_call(ctx, input, chats::send),
     },
     ActionSpec {
         name: "chats.set_level",

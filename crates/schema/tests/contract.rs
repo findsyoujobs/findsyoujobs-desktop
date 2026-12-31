@@ -195,6 +195,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "email_invalid",
             "phone_invalid",
             "unknown_chat",
+            "agent_unparseable",
+            "too_many_calls",
             "only_the_user",
             "autopilot_off",
             "no_sending",

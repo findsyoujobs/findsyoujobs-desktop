@@ -126,6 +126,7 @@ async fn r13_2_casey_is_told_why_only_the_user_may_call_an_excluded_action() -> 
             "chats.new",
             "chats.read",
             "chats.rename",
+            "chats.send",
             "chats.set_level",
             "llm.providers.connect",
             "llm.providers.disconnect",

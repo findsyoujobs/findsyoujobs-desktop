@@ -851,6 +851,8 @@
     "mail_moved": "Ce mail a déjà déplacé une candidature, il reste donc avec elle.",
     "unknown_mail": "L'app n'a plus ce mail.",
     "unknown_chat": "L'app n'a plus cette conversation.",
+    "agent_unparseable": "La réponse de Casey n'avait pas une forme que l'app peut lire.",
+    "too_many_calls": "Casey s'est arrêté après 8 actions en 1 tour. Dis-lui de continuer.",
     "only_the_user": "Toi seul peux faire cela. Casey ne le peut pas.",
     "autopilot_off": "L'envoi en pilote automatique est désactivé dans Réglages, Candidatures, donc Casey n'envoie pas ceci.",
     "no_sending": "Cette conversation est sur Aucun envoi, donc Casey n'envoie rien.",

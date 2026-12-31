@@ -849,6 +849,8 @@
     "mail_moved": "Deze mail heeft al een sollicitatie verplaatst en blijft daarom daarbij.",
     "unknown_mail": "De app heeft deze mail niet meer.",
     "unknown_chat": "De app heeft deze chat niet meer.",
+    "agent_unparseable": "Het antwoord van Casey had geen vorm die de app kan lezen.",
+    "too_many_calls": "Casey stopte na 8 acties in 1 beurt. Zeg dat Casey verder mag gaan.",
     "only_the_user": "Alleen jij kunt dit doen. Casey kan het niet.",
     "autopilot_off": "Versturen op de automatische piloot staat uit in Instellingen, Solliciteren, dus Casey verstuurt dit niet.",
     "no_sending": "Deze chat staat op Niets versturen, dus Casey verstuurt niets.",

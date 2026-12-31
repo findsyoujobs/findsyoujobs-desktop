@@ -6,14 +6,10 @@ use findsyoujobs_store::jobs;
 use findsyoujobs_store::{Connection, StoreError};
 use serde_json::{Value, json};
 
-use super::{Outcome, context, job, on};
+use super::{Outcome, code, context, job, on};
 
 async fn run(ctx: &Ctx, action: &str, input: Value) -> Result<Value, CoreError> {
     call(ACTIONS, ctx.clone(), action, input).await
-}
-
-fn code(outcome: Result<Value, CoreError>) -> Option<ErrorCode> {
-    outcome.err().map(|error| error.code())
 }
 
 /// Opens a chat with 1 question and its answer, and returns its id.
