@@ -95,12 +95,12 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 - The wordmark "finds you jobs." is Fredoka 600 at 17 px, with the period in `accText`.
 - Both fonts are SIL OFL 1.1. The app bundles the font files and their license through `@fontsource` packages. It never loads a font from Google Fonts, because that request would tell a third party the app is open (Constraint, [`VALUES.md` item 7][values-items]).
 
-**The steps.** A text takes its size, line height, letter spacing and weight from this table, and the canvas uses the same steps. No component writes a value of its own. A text that names no weight is 400, and a text that names no line height has the font's own (Requirement).
+**The steps.** A text takes its size, line height, letter spacing and weight from this table, and the canvas uses the same steps. No component writes a value of its own. A text that names no weight is 400, and a text that names no line height has the font's own, which is `normal` (Requirement).
 
 | Step | Values |
 |---|---|
 | Size, in px | 28, 26, 24, 23, 22, 20, 19, 18, 17, 16, 15, 14.5, 14, 13.5, 13, 12.5, 12, 11.5, 11, 10.5 |
-| Line height | 1, 1.2, 1.25, 1.3, 1.4, 1.45, 1.5, 1.55, 1.6 |
+| Line height | normal, 1, 1.2, 1.25, 1.3, 1.4, 1.45, 1.5, 1.55, 1.6 |
 | Letter spacing | title -0.02em, panel -0.01em, name 0.02em, figure 0.07em, label 0.08em, group 0.09em, paper 0.12em |
 | Weight | normal 400, medium 500, semibold 600, bold 700, extrabold 800 |
 
@@ -131,6 +131,10 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 | Secondary button: a screen, onboarding, a Settings row | 13 px, 13 px, 12.5 px | 600 | none | `ink` |
 | Text in a field: a screen, a Settings pane | 13.5 px, 13 px | 400, 600 | none | `ink` |
 | Counts, times, chips and badges | 11 to 12.5 px | 500 to 800 | none | The tone of what they count |
+| On the page of a resume: the name, uppercase | 23 px, normal | 800 | name | `ink` |
+| On that page: a section, uppercase | 12 px, normal | 800 | paper | `ink3` |
+| On that page: a job, as a heading or as a line that is bold from end to end | 14.5 px, normal | 700 | none | `ink` |
+| On that page: the rest | 13 px, 1.55 | 400 | none | `ink2` |
 | Group label in Settings, uppercase | 11 px | 700 | group | `mute` |
 | Label on a page or over a table's column, uppercase | 11 to 11.5 px | 700 | label | `ink3` |
 | Label of a figure on Usage, uppercase | 11 px | 700 | figure | `mute` |

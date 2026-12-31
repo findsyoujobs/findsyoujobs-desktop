@@ -99,7 +99,7 @@ export function Page({ name, markdown }: { name: string; markdown: string }) {
       dir="auto"
       aria-label={name}
       tabIndex={0}
-      className="flex shrink-0 flex-col gap-2 rounded-[14px] bg-panel text-13 leading-1.55 wrap-anywhere text-ink2 shadow-cardSh [&_:is(h2,h4,strong)]:text-ink px-10 py-[34px]"
+      className="flex shrink-0 flex-col gap-2 rounded-[14px] bg-panel text-13 leading-1.55 wrap-anywhere text-ink2 shadow-cardSh [&_:is(h2,h4,strong)]:text-ink [&_h2]:uppercase px-10 py-[34px]"
     >
       <Markdown text={markdown} />
     </article>

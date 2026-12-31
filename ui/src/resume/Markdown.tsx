@@ -9,6 +9,7 @@ type Block =
   | { kind: "line"; text: string };
 
 const heading = /^(#{1,6})\s+(\S.*)$/;
+const boldLine = /^\*\*([^*]+)\*\*\s*$/;
 const item = /^\s*(?:([-*+•])|\d{1,3}[.)])\s+(.+)$/;
 const continued = /^\s{2,}(\S.*)$/;
 const rule = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
@@ -21,6 +22,7 @@ function blocks(markdown: string): Block[] {
   let open: Block | undefined;
   for (const line of markdown.split(/\r?\n/)) {
     const [, marks, title] = heading.exec(line) ?? [];
+    const [, job] = boldLine.exec(line) ?? [];
     const [, bullet, point] = item.exec(line) ?? [];
     const [, more] = continued.exec(line) ?? [];
     let next: Block;
@@ -29,6 +31,8 @@ function blocks(markdown: string): Block[] {
       continue;
     } else if (marks !== undefined && title !== undefined) {
       next = { kind: "heading", level: marks.length, text: title };
+    } else if (job !== undefined) {
+      next = { kind: "heading", level: 3, text: job };
     } else if (rule.test(line)) {
       next = { kind: "rule" };
     } else if (point !== undefined) {
@@ -91,9 +95,9 @@ function words(text: string): ReactNode[] {
 function draw(block: Block, key: number): ReactNode {
   switch (block.kind) {
     case "heading":
-      if (block.level === 1) return <h2 key={key} className="text-23 leading-1.25 font-extrabold tracking-name">{words(block.text)}</h2>;
-      if (block.level === 2) return <h3 key={key} className="mt-3 border-t border-line pt-3 text-12 font-extrabold tracking-paper text-ink3 uppercase">{words(block.text)}</h3>;
-      return <h4 key={key} className="mt-1.5 text-14.5 font-bold">{words(block.text)}</h4>;
+      if (block.level === 1) return <h2 key={key} className="text-23 leading-normal font-extrabold tracking-name">{words(block.text)}</h2>;
+      if (block.level === 2) return <h3 key={key} className="mt-3 border-t border-line pt-3 text-12 leading-normal font-extrabold tracking-paper text-ink3 uppercase">{words(block.text)}</h3>;
+      return <h4 key={key} className="mt-1.5 text-14.5 leading-normal font-bold">{words(block.text)}</h4>;
     case "list": {
       const List = block.ordered ? "ol" : "ul";
       return (
