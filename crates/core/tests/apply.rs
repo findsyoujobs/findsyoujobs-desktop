@@ -573,3 +573,20 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
+
+/// Extreme Networks' form on Lever, with its list of places open.
+const LEVER: &str = include_str!("../../../fixtures/apply/lever-open-list.html");
+
+#[tokio::test]
+async fn r11_33_the_places_that_a_field_offers_are_no_part_of_its_question() -> Outcome {
+    let (app, _employer, id) = posted(LEVER).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().into_iter().flatten();
+    let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
+    let mut places = asked.iter().filter(|label| label.contains("location"));
+    assert_eq!(places.next(), Some(&"Current location"), "{asked:#?}");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}

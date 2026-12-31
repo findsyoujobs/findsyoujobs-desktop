@@ -40,6 +40,14 @@ The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.
 |---|---|---|---|
 | `wpforms-1-consent-ticked.html` | 09:25:10 | It has 2 required boxes with the name `wpforms[fields][40][]`: "I authorize direct deposit of my payments" and "I agree to the terms and conditions". The app read them as 1 question, ticked the first, left the second empty and went on to Submit. The required "Date" was empty too. Its input is read-only, because the page draws a calendar for it | `2d4de1700c93e24996395d2fc931012af629f80fab8a8fb5675a254555e611f4` |
 
+`lever-open-list.html` is [Extreme Networks' posting fda310fa](https://jobs.lever.co/extremenetworks/fda310fa-472e-4e60-8257-28a51a68b9e9) on Lever, "Senior Forward Deployed Engineer (10569)", recorded on 2026-12-31. The app had typed a made-up person's phone number and "Pune", and was about to click the first place of the list.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `lever-open-list.html` | 10:31:25 | It took the place at the `mousedown` on it. Within 1 ms it hid the list and took the 4 options out of the page. The `mouseup` came 1 ms after that and landed on another element, so the option got no click | `e2bf55aced43e9a2f80e188b5c9997d523d5155809781bfa0d014f89f5e5e4ab` |
+
+The test adds 1 script to this recording, and that script is ours. It does what the page did at the `mousedown`. Lever's own script for the list, `retrieveLocations.js`, states no license, so we do not carry it.
+
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 
 The recording leaves out these parts of the page:
