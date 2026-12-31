@@ -83,7 +83,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 | `applications.archive`, `applications.remove` | `applications.restore` |
 | `jobs.trash`, `jobs.restore` | The other of the 2 |
 | `jobs.apply` | `applications.remove`, when the application is new |
-| `sources.follow`, `sources.unfollow` | The other of the 2. If the board was off before the call, also `sources.set_enabled`, which turns it off again, because a follow turns it on ([R5.40][R5.40]) |
+| `sources.follow`, `sources.unfollow` | The other of the 2, then `sources.set_enabled` with the value from before the call, because a follow turns the board on. If the user turned that switch since, the call has the user's value ([R5.40][R5.40]) |
 | `sources.set_enabled` | The same action, with the old value ([R5.40][R5.40]) |
 
 ### 5.2 The tables
