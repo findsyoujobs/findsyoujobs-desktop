@@ -23,13 +23,16 @@ const BUNDLED_PAGE: &str = if cfg!(windows) {
 /// way has no rule for its links.
 pub(crate) fn open_windows<R: Runtime>(app: &App<R>) -> Result<(), Box<dyn Error>> {
     let own = own_page(app.config(), tauri::is_dev())?;
-    let (page, theme) = look::kept(&app.state::<Dispatcher>()).unwrap_or_else(|error| {
+    let dispatcher = app.state::<Dispatcher>();
+    let kept = tauri::async_runtime::block_on(look::kept(&dispatcher));
+    let (page, theme) = kept.unwrap_or_else(|error| {
         eprintln!("the kept settings did not load, and the page says so: {error}");
         ("index.html".into(), Theme::System)
     });
     for config in &app.config().app.windows {
         let mut config = config.clone();
         config.url = WebviewUrl::App(page.clone());
+        config.theme = look::drawn(theme);
         let (own, handle) = (own.clone(), app.handle().clone());
         let may_load = move |url: &Url| follow(&handle, &own, url);
         let window = WebviewWindowBuilder::from_config(app, &config)?
@@ -41,7 +44,7 @@ pub(crate) fn open_windows<R: Runtime>(app: &App<R>) -> Result<(), Box<dyn Error
                 NewWindowResponse::Deny
             })
             .build()?;
-        window.set_background_color(Some(look::background(theme, window.theme()?)))?;
+        look::paint(&window, theme)?;
     }
     Ok(())
 }
