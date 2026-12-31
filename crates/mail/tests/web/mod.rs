@@ -6,7 +6,7 @@ pub mod google;
 use std::collections::HashMap;
 use std::error::Error;
 use std::io;
-use std::net::SocketAddr;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
 use rcgen::{BasicConstraints, CertificateParams, CertifiedIssuer, DnType, IsCa, KeyPair};
@@ -77,7 +77,7 @@ impl Server {
         authority.distinguished_name.push(DnType::CommonName, name);
         let authority = CertifiedIssuer::self_signed(authority, KeyPair::generate()?)?;
         let key = KeyPair::generate()?;
-        let names = vec!["localhost".to_owned()];
+        let names = vec![Ipv4Addr::LOCALHOST.to_string()];
         let certificate = CertificateParams::new(names)?.signed_by(&key, &authority)?;
         #[expect(
             deprecated,
@@ -91,7 +91,7 @@ impl Server {
                 vec![certificate.der().clone()],
                 PrivateKeyDer::try_from(key.serialize_der())?,
             )?;
-        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let address = listener.local_addr()?;
         let tls = TlsAcceptor::from(Arc::new(config));
         let respond: Arc<Respond> = Arc::new(respond);
@@ -112,8 +112,7 @@ impl Server {
     }
 
     pub fn url(&self, path: &str) -> Outcome<Url> {
-        let port = self.address.port();
-        Ok(Url::parse(&format!("https://localhost:{port}/{path}"))?)
+        Ok(Url::parse(&format!("https://{}/{path}", self.address))?)
     }
 
     /// The certificate, as DER, that a client has to trust.
