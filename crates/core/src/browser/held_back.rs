@@ -30,7 +30,7 @@ impl HeldBack {
 /// Judges the requests of 1 Chrome.
 #[derive(Default)]
 pub(super) struct Gate {
-    text: Mutex<Option<String>>,
+    text: Mutex<String>,
     refused: watch::Sender<String>,
     judges: OnceCell<()>,
 }
@@ -42,7 +42,7 @@ impl Gate {
         text: &str,
     ) -> Result<HeldBack, CdpError> {
         let refused = self.refused.subscribe();
-        self.hold(Some(text.to_lowercase()));
+        *self.text.lock().unwrap_or_else(PoisonError::into_inner) = text.to_lowercase();
         let judge = async || {
             let events = client.events()?;
             tokio::spawn(Arc::clone(self).judge(client.clone(), events));
@@ -54,15 +54,10 @@ impl Gate {
     }
 
     pub async fn hold_nothing_back(&self, client: &Client) -> Result<(), CdpError> {
-        self.hold(None);
         if self.judges.initialized() {
             client.call(None, &Disable {}).await?;
         }
         Ok(())
-    }
-
-    fn hold(&self, text: Option<String>) {
-        *self.text.lock().unwrap_or_else(PoisonError::into_inner) = text;
     }
 
     /// Answers each request that Chrome pauses. One that the app can't read gets no answer, so it never
@@ -109,13 +104,10 @@ impl Gate {
 
     fn holds(&self, paused: &RequestPaused) -> bool {
         let text = self.text.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(text) = text.as_deref() else {
-            return false;
-        };
         let request = &paused.request;
         let only_reads = matches!(request.method.as_str(), "GET" | "HEAD" | "OPTIONS");
-        let in_body = || body(request).is_none_or(|body| says(&body, text));
-        let in_address = || says(request.url.as_bytes(), text);
+        let in_body = || body(request).is_none_or(|body| says(&body, &text));
+        let in_address = || says(request.url.as_bytes(), &text);
         !only_reads && in_body() || paused.resource_type == "Document" && in_address()
     }
 }
