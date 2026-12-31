@@ -2,10 +2,13 @@
 //! (`fixtures/apply/PROVENANCE.md`). No form is open here, so each run of a form is written as the app
 //! writes it.
 
+use findsyoujobs_core::apply::page::OpenPage;
+use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Turn, call};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::apply::{self, Kind, Refused, Status};
+use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::ops::RequestedBy;
 use serde_json::{Value, json};
 
@@ -100,6 +103,16 @@ impl Opened {
             )?;
             let ids = query.query_map([], |row| row.get(0))?;
             Ok(ids.collect::<Result<_, _>>()?)
+        };
+        Ok(self.store.read(read).await?)
+    }
+
+    /// Whether the run on its way sends the form, and who asked for it.
+    async fn next_run(&self) -> Outcome<(bool, String)> {
+        let read = |db: &findsyoujobs_store::Connection| {
+            let next = "SELECT input ->> 'sends', requested_by FROM operations
+                WHERE kind = 'apply' AND state = 'queued'";
+            Ok(db.query_row(next, [], |row| Ok((row.get(0)?, row.get(1)?)))?)
         };
         Ok(self.store.read(read).await?)
     }
@@ -280,5 +293,54 @@ async fn a_restart_sends_the_answered_form_whose_run_the_end_of_the_app_cut_off(
     assert!(app.on_the_way().await?.is_empty());
     findsyoujobs_core::apply::recover(&app.ctx).await?;
     assert_eq!(app.on_the_way().await?, [app.id.as_str()]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r13_18_an_answer_from_casey_sends_a_form_only_when_casey_may_apply() -> Outcome {
+    for (level, is_on, sends) in [
+        (Level::Autopilot, true, true),
+        (Level::Autopilot, false, false),
+        (Level::NoSending, true, false),
+    ] {
+        let app = Opened::queued().await?;
+        let keys = app.asked(&app.id, vec![(non_compete()?, None)]).await?;
+        let switch = json!({ "autopilot_apply": is_on });
+        app.dispatcher.dispatch("settings.update", switch).await?;
+        let turn = Turn {
+            operation_id: "a-turn".to_owned(),
+            level,
+            page: OpenPage::default(),
+        };
+        let casey = Ctx {
+            caller: Caller::Agent(turn),
+            ..app.ctx.clone()
+        };
+        let input = json!({ "key": keys[0], "answer": "No" });
+        let saved = call(ACTIONS, casey, "applicant.answer", input).await?;
+        let named = match sends {
+            true => json!(["Kelpie Pay"]),
+            false => json!([]),
+        };
+        assert_eq!(saved["sends"], named, "{level:?}, switch {is_on}");
+        let next = app.next_run().await?;
+        assert_eq!(next, (sends, "agent".to_owned()), "{level:?}, {is_on}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r13_18_an_answer_to_a_form_that_was_only_filled_fills_it_again_and_sends_nothing()
+-> Outcome {
+    let app = Opened::queued().await?;
+    let keys = app.asked(&app.id, vec![(non_compete()?, None)]).await?;
+    app.write(|db, _| {
+        db.execute("UPDATE apply_runs SET sends = 0", [])?;
+        Ok(())
+    })
+    .await?;
+    assert_eq!(app.named(&keys[0]).await?, json!([]));
+    assert_eq!(app.answer(&keys[0], "No").await?, json!([]));
+    assert_eq!(app.next_run().await?, (false, "user".to_owned()));
     Ok(())
 }
