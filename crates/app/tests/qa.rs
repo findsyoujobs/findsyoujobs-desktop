@@ -79,7 +79,13 @@ fn app(folder: OsString) -> Outcome {
     let builder = Builder::default().plugin(door());
     #[cfg(target_os = "macos")]
     let builder = builder.activate_ignoring_other_apps(false);
-    findsyoujobs::start(builder, context, Path::new(&folder), stay_out_of_the_dock)
+    findsyoujobs::start(
+        builder,
+        context,
+        Path::new(&folder),
+        App::primary_monitor,
+        stay_out_of_the_dock,
+    )
 }
 
 fn stay_out_of_the_dock(_app: &mut App) {

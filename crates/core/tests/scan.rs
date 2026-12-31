@@ -85,6 +85,7 @@ const HOSTS: &[&str] = &[
     "api.smartrecruiters.com",
     "nvidia.wd5.myworkdayjobs.com",
     "remotive.com",
+    "jobicy.com",
 ];
 
 #[derive(Clone)]

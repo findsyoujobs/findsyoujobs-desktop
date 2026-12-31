@@ -77,7 +77,7 @@ impl Held {
     }
 }
 
-fn records(rig: &Rig) -> io::Result<usize> {
+pub fn records(rig: &Rig) -> io::Result<usize> {
     Ok(fs::read_dir(rig.folder.data().join("tools"))?.count())
 }
 

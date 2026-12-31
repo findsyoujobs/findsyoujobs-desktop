@@ -33,7 +33,7 @@ Each board below was read once, on 2026-12-23 unless its row names another day, 
 | `landing-jobs.xml` | `https://landing.jobs/feed`, on 2026-12-31 | 2 of 64 jobs kept |
 | `fingerprints.json` | None. 8 job descriptions from the old app's scoring bench, `docs/internal/evidence/2026-09-25-scoring-bench/dataset.json`, read on 2026-12-23 | `python_fingerprint` is `to_signed64(simhash64(description))` from the old app's `sidecar/modules/scraper/fingerprint.py`, run after the redaction |
 
-The pages below are in `boards/`. Google Chrome on a Mac in India, signed in to nothing, showed each one on 2026-12-31, and its HTML was saved once the page had drawn. Every script, style, image and button was removed, and so was every attribute except `id`, `href`, `title`, `datetime`, `data-testid`, `data-qa`, `data-xds`, `target`, `hidden`, `lang`, `type` and the class `icon-lane`.
+The pages of Arbeitsagentur, Xing and Reed are in `boards/`. Google Chrome on a Mac in India, signed in to nothing, showed each one on 2026-12-31, and its HTML was saved once the page had drawn. Every script, style, image and button was removed, and so was every attribute except `id`, `href`, `title`, `datetime`, `data-testid`, `data-qa`, `data-xds`, `target`, `hidden`, `lang`, `type` and the class `icon-lane`.
 
 | File | Address | What was cut |
 |---|---|---|
@@ -48,3 +48,21 @@ The pages below are in `boards/`. Google Chrome on a Mac in India, signed in to 
 | `reed-2.html` | `https://www.reed.co.uk/jobs?sortby=DisplayDate&keywords=software%20engineer&location=London&pageno=2` | The heading and 2 results kept |
 | `reed-none.html` | `https://www.reed.co.uk/jobs?sortby=DisplayDate&keywords=zzqqxxjj&location=London` | The heading kept |
 | `reed-detail.html` | `https://www.reed.co.uk/jobs/ai-software-engineer-investment-management-c-net-angular/57716391` | The title and the text kept |
+
+The pages of 5 more boards are in `boards/` too. The app's own headless Chrome, with the identity `chrome` and signed in to nothing, showed each one on a Mac in India on 2026-12-31. Its HTML was saved once the page had drawn. Every script, style, image and button was removed, and so was every attribute except `id`, `href`, `title`, `class`, `data-test`, `data-testid`, `data-jobid`, `data-jk`, `data-brandviews`, `ng-show`, `target`, `hidden` and `lang`. Only the ids and classes that the board's row names are left, and a link keeps no query but the job's id.
+
+| File | Address | What was cut |
+|---|---|---|
+| `foundit.html` | `https://www.foundit.in/srp/results?query=Software+Engineer&locations=Bengaluru&limit=100` | The heading, 3 of 100 results and the first job beside them kept |
+| `foundit-none.html` | `https://www.foundit.in/srp/results?query=zzqx+blorf&locations=Bengaluru&limit=100` | The words for no result kept |
+| `glassdoor.html` | `https://www.glassdoor.co.in/Job/Software%20Engineer-jobs-SRCH_IC2940587_KO0,17_IP1.htm?fromAge=7` | The heading, 3 of 30 results and the first job beside them kept |
+| `glassdoor-none.html` | `https://www.glassdoor.co.in/Job/zzqx%20blorf-jobs-SRCH_IC2940587_KO0,10_IP1.htm?fromAge=7` | The heading kept |
+| `indeed.html` | `https://in.indeed.com/jobs?q=Software+Engineer&l=Bengaluru&fromage=7` | 4 of 16 results and the first job beside them kept. 1 of the 4 is a job that the site hides with `display: none`, and it got the attribute `hidden` for that. The address of the apply link keeps only the job's id |
+| `indeed-second.html` | The same page after a click on the second result | The same 4 results and the second job beside them kept |
+| `indeed-none.html` | `https://in.indeed.com/jobs?q=zzqx+blorf&l=Bengaluru&fromage=7` | The heading kept |
+| `instahyre.html` | `https://www.instahyre.com/search-jobs?company_size=0&job_type=0&search=true&offset=0&skills=Software+Engineer&location=Bengaluru` | The heading and 3 of 20 results kept |
+| `instahyre-detail.html` | `https://www.instahyre.com/job-444818-principal-staff-software-engineer-at-nykaa-bangalore-noida/` | The title and the text kept |
+| `instahyre-none.html` | `https://www.instahyre.com/search-jobs?company_size=0&job_type=0&search=true&offset=0&skills=zzqx+blorf&location=Bengaluru` | The heading kept |
+| `naukri.html` | `https://www.naukri.com/jobs?k=Software+Engineer&l=Bengaluru&pageNo=1` | The heading and 3 of 20 results kept |
+| `naukri-detail.html` | `https://www.naukri.com/job-listings-custom-software-engineer-accenture-solutions-pvt-ltd-bengaluru-2-to-7-years-301226920232` | The title and the text kept |
+| `naukri-none.html` | `https://www.naukri.com/jobs?k=zzqx+blorf&l=Bengaluru&pageNo=1` | The heading kept |

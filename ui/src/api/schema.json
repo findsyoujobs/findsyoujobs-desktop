@@ -4823,6 +4823,28 @@
       "title": "Missing",
       "type": "string"
     },
+    "MissingBoards": {
+      "description": "The job boards of 1 country that the app can't read there yet.",
+      "properties": {
+        "boards": {
+          "description": "The kinds of job board, such as `linkedin`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "country": {
+          "description": "The country's ISO 3166-1 alpha-2 code.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "country",
+        "boards"
+      ],
+      "title": "MissingBoards",
+      "type": "object"
+    },
     "ModelUsage": {
       "properties": {
         "cost_sources": {
@@ -6695,6 +6717,13 @@
           ],
           "description": "Null until a scan finished."
         },
+        "missing": {
+          "description": "The job boards that the app can't read yet, for each country of the user's search that has some.",
+          "items": {
+            "$ref": "#/$defs/MissingBoards"
+          },
+          "type": "array"
+        },
         "next_scan_at": {
           "description": "When the app starts the next scan by itself, in milliseconds since 1970, UTC. Null while a scan is\nqueued or runs, and when the user picked no interval.",
           "format": "int64",
@@ -6717,6 +6746,7 @@
       },
       "required": [
         "sources",
+        "missing",
         "last_scan",
         "scan_every",
         "next_scan_at"
