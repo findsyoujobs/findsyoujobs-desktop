@@ -389,6 +389,14 @@ test("a question that takes several options keeps every ticked one, and only on 
   await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "shifts", answer: "Evenings\nDays" }]));
 });
 
+test("a refused answer of several options keeps its ticks, so the user changes only what is wrong", async () => {
+  const refused = { answer: "Evenings\nDays", error: "Please select 1 shift" };
+  const { form } = await launch(waiting(question({ label: "What shifts are you applying for?", kind: "choices", options: ["Evenings", "Nights", "Days"], refused, is_open: true })));
+  const shifts = within(await form.findByRole("group", { name: "What shifts are you applying for?", description: /Please select 1 shift/ }));
+  const ticked = shifts.getAllByRole<HTMLInputElement>("checkbox").map(({ checked }) => checked);
+  expect(ticked).toEqual([true, false, true]);
+});
+
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {
   const { core, user, form } = await launch({
     refused: "already_sent",
