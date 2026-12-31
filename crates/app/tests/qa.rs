@@ -83,7 +83,7 @@ fn app(folder: OsString) -> Outcome {
         builder,
         context,
         Path::new(&folder),
-        App::primary_monitor,
+        findsyoujobs::main_display,
         stay_out_of_the_dock,
     )
 }

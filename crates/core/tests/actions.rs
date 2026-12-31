@@ -475,6 +475,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             ("sources.list", Cost::Free, Reversibility::Read, true),
             (
+                "sources.set_enabled",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "sources.unfollow",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -702,6 +708,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
             "sources.follow" => json!({ "company": "https://jobs.lever.co/acme" }),
+            "sources.set_enabled" => json!({ "source": "naukri", "is_enabled": false }),
             "sources.unfollow" => json!({ "url": "https://jobs.lever.co/acme" }),
             _ => json!({}),
         };

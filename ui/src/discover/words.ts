@@ -1,4 +1,4 @@
-import type { JobList, JobRow, Pay, SearchPart, Sources } from "../api/types";
+import type { JobList, JobRow, LastRead, Pay, SearchPart, Sources } from "../api/types";
 import type { Translate } from "../i18n/i18n";
 
 const day = 86_400_000;
@@ -71,6 +71,12 @@ export function companyName({ company, url }: { company: string | null; url: str
 /** A moment as a date and a time, such as "Dec 25, 11:02 AM". It stays true while the window stands open. */
 export function moment(language: string, at: number): string {
   return new Intl.DateTimeFormat(language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
+}
+
+/** What the last scan got from a job board, and when. */
+export function lastRead(t: Translate, language: string, read: LastRead | null): string {
+  if (read === null) return t("discover.follow.unread");
+  return t("discover.follow.read", { number: count(language, read.jobs), when: moment(language, read.at) });
 }
 
 /** When the next scan starts by itself, or what starts it when no time does. */

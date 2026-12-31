@@ -839,19 +839,18 @@ mod banner_tests {
     use crate::clock::Clock;
     use crate::secrets::Secrets;
 
-    /// Qube Cinema's real form with its cookie banner, which takes 0.2 s to fade out after the press.
-    const FORM: &str = include_str!("../../../../fixtures/apply/jazzhr-cookie-banner.html");
-
-    /// What ending the banner of Qube Cinema's form gives, and the banner's buttons before and after.
-    async fn ended(
+    /// A real form in the app's own browser, and the folder that browser keeps its data in. `scripts`
+    /// says which scripts of the page may run.
+    async fn opened(
+        form: &'static str,
         scripts: &'static str,
-    ) -> Result<(Result<(), ErrorCode>, [Vec<String>; 2]), Box<dyn Error>> {
+    ) -> Result<(TempDir, Sheet), Box<dyn Error>> {
         let (folder, employer) = (TempDir::new()?, FakeLlm::start().await?);
         let page = [
             ("Content-Type", "text/html; charset=utf-8"),
             ("Content-Security-Policy", scripts),
         ];
-        employer.otherwise(move |_| Reply::new(200, &page).chunk(FORM));
+        employer.otherwise(move |_| Reply::new(200, &page).chunk(form));
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
             secrets: Secrets::in_memory()?,
@@ -859,6 +858,16 @@ mod banner_tests {
         };
         let sheet = Sheet::new(ctx.clone(), ctx.browser.open(Jar::Profile).await?);
         sheet.load(employer.url()).await?;
+        Ok((folder, sheet))
+    }
+
+    /// What ending the banner of Qube Cinema's form gives, and the banner's buttons before and after.
+    /// The banner takes 0.2 s to fade out after the press.
+    async fn ended(
+        scripts: &'static str,
+    ) -> Result<(Result<(), ErrorCode>, [Vec<String>; 2]), Box<dyn Error>> {
+        let form = include_str!("../../../../fixtures/apply/jazzhr-cookie-banner.html");
+        let (_folder, sheet) = opened(form, scripts).await?;
         let shown = async || -> Result<Vec<String>, BrowserError> {
             let buttons = sheet.buttons().await?.into_iter();
             let ends = buttons.filter(|(_, one)| one.ends_banner().is_some());
@@ -868,7 +877,7 @@ mod banner_tests {
         let ended = sheet.end_banner().await;
         let ended = ended.map_err(|error| error.code());
         let after = shown().await?;
-        ctx.browser.close().await;
+        sheet.ctx.browser.close().await;
         Ok((ended, [before, after]))
     }
 
@@ -959,6 +968,44 @@ mod banner_tests {
             asked(&helped),
             [("Please answer".to_owned(), true, languages)]
         );
+    }
+
+    /// No recorded form has 2 questions in 1 set of boxes. So this moves the parts of Digital Green's
+    /// second question under its first, and the reader must still find both.
+    #[tokio::test]
+    async fn the_reader_finds_the_words_between_2_pairs_of_boxes() -> Result<(), Box<dyn Error>> {
+        const MOVE: &str = r#"() => {
+            const partsOf = (id) => document.getElementById(`resumator-questionnaire-q${id}-label`).parentElement;
+            const first = partsOf(2851574);
+            first.append(...partsOf(2851578).childNodes);
+            return [[first, first.querySelectorAll("input[type=checkbox]").length]];
+        }"#;
+        let form = include_str!("../../../../fixtures/apply/jazzhr-yes-no-boxes.html");
+        let (_folder, sheet) = opened(form, "script-src 'none'").await?;
+        let pairs = async || -> Result<Vec<(String, bool, bool, String)>, BrowserError> {
+            let fields = sheet
+                .seen_fields()
+                .await?
+                .into_iter()
+                .map(|spot| spot.field);
+            let fields = fields.filter(|one| one.choices.len() > 1);
+            let told = |one: Field| {
+                let options = shown(&one.choices).join(", ");
+                (one.label, one.required, one.multiple, options)
+            };
+            Ok(fields.map(told).collect())
+        };
+        let labels = [
+            "Do you have at least a basic understanding of embeddings, similarity search, or how LLMs retrieve relevant information?",
+            "Are you willing to come for an in person interview ?",
+        ];
+        let both = labels.map(|label| (label.to_owned(), true, false, "Yes, No".to_owned()));
+        assert_eq!(pairs().await?, both);
+        let moved = sheet.act(async |page| page.survey::<usize>(MOVE).await);
+        assert_eq!(moved.await?[0].1, 4);
+        assert_eq!(pairs().await?, both);
+        sheet.ctx.browser.close().await;
+        Ok(())
     }
 
     #[test]
