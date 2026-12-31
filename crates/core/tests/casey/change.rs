@@ -1,4 +1,11 @@
+use std::mem;
+use std::pin::pin;
+use std::sync::{Mutex, PoisonError};
+use std::task::{Context, Waker};
+
+use findsyoujobs_core::dispatch::{ACTIONS, call};
 use findsyoujobs_core::error::ErrorCode;
+use findsyoujobs_store::Connection;
 use serde_json::{Value, json};
 
 use super::turn::told;
@@ -271,6 +278,72 @@ async fn r5_40_the_undo_of_a_follow_or_an_unfollow_leaves_the_switch_that_the_us
         let now = remotive(&app).await?;
         assert_eq!(now, after, "{tool} at {before:?}, then {by_hand:?}");
     }
+    Ok(())
+}
+
+/// Turns the switch of Remotive as the user, 1 time for each of `turns`, in the first writes that the store takes in
+/// after the write that is at the `moment`.
+fn turn_after(
+    app: &App,
+    moment: impl Fn(&Connection) -> bool + Send + 'static,
+    turns: Vec<bool>,
+) -> Outcome {
+    let (ctx, turns) = (app.ctx.clone(), Mutex::new(turns));
+    app.ctx.store.before_commit(move |db| {
+        if !moment(db) {
+            return;
+        }
+        for is_on in mem::take(&mut *turns.lock().unwrap_or_else(PoisonError::into_inner)) {
+            let turn = call(
+                ACTIONS,
+                ctx.clone(),
+                "sources.set_enabled",
+                turned("remotive", is_on),
+            );
+            let asked = pin!(turn).poll(&mut Context::from_waker(Waker::noop()));
+            assert!(asked.is_pending(), "the store runs 1 write at a time");
+        }
+    })?;
+    Ok(())
+}
+
+fn holds(db: &Connection, question: &str) -> bool {
+    let sql = format!("SELECT EXISTS ({question})");
+    matches!(db.query_row(&sql, [], |row| row.get(0)), Ok(true))
+}
+
+#[tokio::test]
+async fn r5_40_a_turn_of_the_switch_while_caseys_step_runs_stays_after_the_undo() -> Outcome {
+    let app = App::new().await?;
+    let mut lost = Vec::new();
+    for ((tool, link), before, by_hand, after) in [
+        (FOLLOW, [false, false], vec![false, true], [false, true]),
+        (UNFOLLOW, [true, true], vec![false], [true, false]),
+        (UNFOLLOW, [true, false], vec![true], [true, true]),
+    ] {
+        for has_changed in [false, true] {
+            start_at(&app, before).await?;
+            let was_followed = before[0];
+            let moment = move |db: &Connection| {
+                let runs = "SELECT 1 FROM chat_messages WHERE role = 'tool' AND body LIKE '%\"outcome\":null%'";
+                let follows =
+                    "SELECT 1 FROM sources WHERE source = 'remotive' AND followed_at IS NOT NULL";
+                holds(db, runs) && (holds(db, follows) != was_followed) == has_changed
+            };
+            turn_after(&app, moment, by_hand.clone())?;
+            let (chat, message) = changed(&app, tool, json!({ link: REMOTIVE })).await?;
+            app.ctx.store.before_commit(|_| ())?;
+            undo(&app, &chat, &message).await?;
+            let now = remotive(&app).await?;
+            if now != after {
+                let when = if has_changed { "after" } else { "before" };
+                lost.push(format!(
+                    "{by_hand:?} right {when} {tool} at {before:?}: {now:?}, not {after:?}"
+                ));
+            }
+        }
+    }
+    assert!(lost.is_empty(), "{lost:#?}");
     Ok(())
 }
 
