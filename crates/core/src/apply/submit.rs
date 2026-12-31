@@ -209,6 +209,25 @@ fn arrivals(url: &str) -> Vec<String> {
     parts.filter(is_arrival).collect()
 }
 
+/// Whether a mark stands inside a mail address, as the dots of `asha.raman@example.com` do.
+fn is_in_address((before, after): (&str, &str)) -> bool {
+    let start = before.rsplit(char::is_whitespace).next();
+    let rest = after.split(char::is_whitespace).next().unwrap_or_default();
+    rest.len() > 1 && (rest.contains('@') || start.is_some_and(|start| start.contains('@')))
+}
+
+fn sentences(line: &str) -> Vec<&str> {
+    let (mut all, mut from) = (Vec::new(), 0);
+    for (at, _) in line.match_indices(['.', '!', '?']) {
+        if !is_in_address(line.split_at(at)) {
+            all.push(&line[from..=at]);
+            from = at + 1;
+        }
+    }
+    all.extend((from < line.len()).then(|| &line[from..]));
+    all
+}
+
 /// Reads what became of a form from what the page shows that it did not show before the click.
 /// `None` says that nothing tells yet.
 pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
@@ -220,7 +239,7 @@ pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
     let lines = now.sights.iter().flat_map(|sight| &sight.lines);
     let news: Vec<(&str, Said)> = lines
         .filter(|line| !old.contains(line))
-        .flat_map(|line| line.split_inclusive(['.', '!', '?']))
+        .flat_map(|line| sentences(line))
         .map(|sentence| (sentence.trim(), Said::new(sentence)))
         .filter(|(_, said)| said.count() <= LONGEST_NEWS)
         .collect();
@@ -273,7 +292,11 @@ fn judge_back(before: &Shown, now: &Shown) -> Option<Verdict> {
     is_open.then(|| Verdict::Wrong(Vec::new())).or(told)
 }
 
-fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> {
+fn ended(
+    verdict: Verdict,
+    url: String,
+    failed: Option<&BrowserError>,
+) -> Result<End, Vec<(FieldKey, String)>> {
     let end = |status, code: Option<ErrorCode>, detail: String, evidence: String| End {
         status,
         code: code.map(|code| code.to_string()),
@@ -296,7 +319,10 @@ fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> 
         Verdict::Unclear(words) => end(
             Status::Unconfirmed,
             Some(ErrorCode::SubmitUnconfirmed),
-            words,
+            match failed {
+                Some(error) => format!("{words}, and the click ended with {error}"),
+                None => words,
+            },
             nothing,
         ),
         Verdict::Wrong(fields) => return Err(fields),
@@ -460,16 +486,15 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
         Some(button) => form.sheet.click(button).await.map(|_| true),
         None => Ok(handed_back(form).await),
     };
-    match clicked {
+    let failed = match clicked {
         Err(error) if proves_no_press(&error) => {
             back().await?;
             return Ok(Clicked::Not(error));
         }
-        Err(error) => eprintln!("the submit click ended with {error}, so the app reads the page"),
-        Ok(_) => {}
-    }
+        clicked => clicked.err(),
+    };
     let (verdict, url) = settled(form, is_clicked).await;
-    match ended(verdict, url) {
+    match ended(verdict, url, failed.as_ref()) {
         Err(fields) => {
             back().await?;
             Ok(Clicked::Open(fields))
@@ -567,6 +592,38 @@ mod tests {
             );
             assert_eq!(judge(&before, &now), wanted, "{url} {line}");
         }
+    }
+
+    #[test]
+    fn r11_16_an_unclear_end_names_the_error_of_its_click() {
+        let detail = |failed: Option<&BrowserError>| {
+            let silence = Verdict::Unclear("the page said nothing in time".to_owned());
+            ended(silence, FORM.to_owned(), failed).map(|end| end.detail)
+        };
+        let missed = BrowserError::Page(PageError::ClickNotReceived);
+        let both = "the page said nothing in time, and the click ended with click_not_received";
+        assert_eq!(detail(Some(&missed)), Ok(both.to_owned()));
+        assert_eq!(detail(None), Ok("the page said nothing in time".to_owned()));
+    }
+
+    #[test]
+    fn r11_16_a_sentence_of_the_page_keeps_its_whole_mail_address() {
+        let before = shown(FORM, &["Email"], true);
+        let asks = "A verification code was sent to asha.raman@example.com.";
+        let now = shown(
+            FORM,
+            &["Email", &format!("{asks} To submit, enter it.")],
+            true,
+        );
+        let end = Verdict::Wants(ErrorCode::EmailCodeNeeded, asks.to_owned());
+        assert_eq!(judge(&before, &now), Some(end));
+        let glued = shown(
+            FORM,
+            &["Thank you for applying.We will write to you."],
+            false,
+        );
+        let sent = Verdict::Sent("Thank you for applying.".to_owned());
+        assert_eq!(judge(&before, &glued), Some(sent));
     }
 
     #[test]

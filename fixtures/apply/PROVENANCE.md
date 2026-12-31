@@ -2,12 +2,18 @@
 
 Each file is a real employer's form as Chrome held it, recorded on the employer's own site in a state where a run went wrong. No agent wrote a form here, and nobody pressed Submit to record one.
 
-Both files are [InMobi's posting 8410783](https://job-boards.greenhouse.io/inmobi/jobs/8410783) on Greenhouse, "Group Product Manager – Ads Intelligence Platform (ML)", recorded on 2026-12-30. The page's script puts a file in the form only after it got the keys for the upload, which it asks for after the page's load event. Chrome gave the file input a made-up resume 150 ms after that event, before the keys came. The recording is the page 6 s later.
+The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.io/inmobi/jobs/8410783) on Greenhouse, "Group Product Manager – Ads Intelligence Platform (ML)", recorded on 2026-12-30. The page's script puts a file in the form only after it got the keys for the upload, which it asks for after the page's load event. Chrome gave the file input a made-up resume 150 ms after that event, before the keys came. The recording is the page 6 s later.
 
 | File | Recorded at, IST | What the page did with the resume | SHA-256 |
 |---|---|---|---|
 | `greenhouse-resume-refused.html` | 23:19:42 | It drew "Cannot read properties of undefined (reading 'uploadFile')" under the field, and did not take the file | `41e0794907c1b84a09e6a783710112f195d20a8c09b6eab9fde5f3a96aff3b17` |
 | `greenhouse-resume-ignored.html` | 23:18:24 | It drew nothing, and did not take the file | `5545e50682f358189deed30dc84b8d4f5064031bd9bf2a47fd958f4015cefccd` |
+
+`greenhouse-last-menu.html` is [6sense's posting 8258411](https://job-boards.greenhouse.io/6sense/jobs/8258411) on Greenhouse, "Sr. Software Engineer", recorded on 2026-12-31. Its last menu, "Veteran Status", is answered and still has the focus, as when the app takes the picture of a filled form. Beside a scroll bar its text takes 2 lines more than without one.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `greenhouse-last-menu.html` | 01:25:05 | The picture of the whole page took the scroll bar away. The bar came back at the next mouse press, and Submit moved 24 px | `670f435a7f31202920c84fb50c125d9dc1d59e1d473a62e04c7f322e4169a134` |
 
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 
