@@ -844,7 +844,7 @@
     "needs_answer": "Het formulier vraagt iets dat alleen jij kunt beantwoorden.",
     "answer_not_offered": "De lijst van het formulier biedt dit antwoord niet. Geef een ander antwoord.",
     "file_needed": "Het formulier wil een bestand dat de app niet heeft.",
-    "name_needed": "Het formulier vraagt om je handtekening, en de app kent je naam niet. Voeg je volledige officiële naam toe in Jouw gegevens en verstuur het dan opnieuw.",
+    "name_needed": "Het formulier vraagt om je handtekening, en de app kent je volledige officiële naam niet. Voeg die toe in Jouw gegevens en verstuur het dan opnieuw.",
     "account_needed": "Het formulier vraagt een account, en de app logt daar nog niet in.",
     "captcha_shown": "De pagina toont een puzzel die een mens controleert. De app lost die nog niet op.",
     "email_code_needed": "De pagina wil een code uit je mail en kreeg er geen.",
