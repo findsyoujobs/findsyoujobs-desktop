@@ -14,6 +14,7 @@ use crate::browser::{
 };
 use crate::clock::Deadline;
 use crate::dispatch::Ctx;
+use crate::error::{CoreError, ErrorCode};
 
 const FORM: &str = include_str!("form.js").trim_ascii_end();
 const KEY_GAP: Duration = Duration::from_millis(12);
@@ -302,10 +303,10 @@ impl Sheet {
 
     /// Presses the button of a cookie banner that gives away least, and waits until that button is gone.
     /// JazzHR's banner takes 0.2 s to fade out, and a second press in that time misses it.
-    pub async fn end_banner(&self) -> Result<(), BrowserError> {
+    pub async fn end_banner(&self) -> Result<(), CoreError> {
         let buttons = self.buttons().await?.into_iter();
-        let buttons = buttons.filter_map(|(node, one)| Some((one.ends_banner()?, node)));
-        let Some((_, node)) = buttons.min_by_key(|(at, _)| *at) else {
+        let buttons = buttons.filter_map(|(node, one)| Some((one.ends_banner()?, node, one.text)));
+        let Some((_, node, pressed)) = buttons.min_by_key(|(at, ..)| *at) else {
             return Ok(());
         };
         self.click(&node).await?;
@@ -314,11 +315,16 @@ impl Sheet {
         let wait = async |page: Page| {
             let gone = page.ask::<bool>(&node, &script, vec![]);
             match clock.within(Deadline::BANNER_GOES, gone).await {
-                Ok(Err(PageError::NodeGone { .. })) | Err(_) => Ok(()),
-                Ok(gone) => gone.map(drop),
+                Ok(Err(PageError::NodeGone { .. })) => Ok(true),
+                Ok(gone) => gone,
+                Err(_) => Ok(false),
             }
         };
-        self.act(wait).await
+        if self.act(wait).await? {
+            return Ok(());
+        }
+        let detail = format!("the cookie banner stays after a press on {pressed:?}");
+        Err(CoreError::new(ErrorCode::BannerStays, detail))
     }
 
     async fn act<T, F>(&self, action: impl FnOnce(Page) -> F) -> Result<T, BrowserError>
@@ -694,10 +700,15 @@ mod tests {
     /// Qube Cinema's real form with its cookie banner, which takes 0.2 s to fade out after the press.
     const FORM: &str = include_str!("../../../../fixtures/apply/jazzhr-cookie-banner.html");
 
-    #[tokio::test]
-    async fn a_cookie_banner_is_gone_once_the_app_has_ended_it() -> Result<(), Box<dyn Error>> {
+    /// What ending the banner of Qube Cinema's form gives, and the banner's buttons before and after.
+    async fn ended(
+        scripts: &'static str,
+    ) -> Result<(Result<(), ErrorCode>, [Vec<String>; 2]), Box<dyn Error>> {
         let (folder, employer) = (TempDir::new()?, FakeLlm::start().await?);
-        let page = [("Content-Type", "text/html; charset=utf-8")];
+        let page = [
+            ("Content-Type", "text/html; charset=utf-8"),
+            ("Content-Security-Policy", scripts),
+        ];
         employer.otherwise(move |_| Reply::new(200, &page).chunk(FORM));
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
@@ -711,11 +722,28 @@ mod tests {
             let ends = buttons.filter(|(_, one)| one.ends_banner().is_some());
             Ok(ends.map(|(_, one)| one.text).collect())
         };
-
-        assert_eq!(shown().await?, ["Dismiss", "REJECT ALL"]);
-        sheet.end_banner().await?;
-        assert_eq!(shown().await?, [""; 0]);
+        let before = shown().await?;
+        let ended = sheet.end_banner().await;
+        let ended = ended.map_err(|error| error.code());
+        let after = shown().await?;
         ctx.browser.close().await;
+        Ok((ended, [before, after]))
+    }
+
+    #[tokio::test]
+    async fn a_cookie_banner_is_gone_once_the_app_has_ended_it() -> Result<(), Box<dyn Error>> {
+        let (ended, [before, after]) = ended("script-src 'unsafe-inline'").await?;
+        assert_eq!(before, ["Dismiss", "REJECT ALL"]);
+        assert_eq!(after, [""; 0]);
+        assert_eq!(ended, Ok(()));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_cookie_banner_that_stays_is_a_failure_with_a_code() -> Result<(), Box<dyn Error>> {
+        let (ended, [before, after]) = ended("script-src 'none'").await?;
+        assert_eq!(before, after);
+        assert_eq!(ended, Err(ErrorCode::BannerStays));
         Ok(())
     }
 

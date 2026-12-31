@@ -187,7 +187,7 @@ Kind `apply`, lane `apply`, priority 0, profile per [R11.27][R11.27]. Input: app
 2. Check liveness ([R11.12][R11.12]). A fact the store lacks never stops the run: the fill guesses the nearest true answer and the question joins "Questions to answer" ([R11.5][R11.5]).
 3. Wait for the tailored resume (its operation), up to 10 minutes; render it to PDF through step 7's PDF profile. A page that asks for a cover letter queues `cover` and waits the same 10 minutes ([R11.11][R11.11]).
 4. Build and store the plan of answers ([R11.31][R11.31]).
-5. Open the posting in the run's own tab; follow Apply to the form. On a cookie banner, press the button that gives away least, then wait at most 2 s until the banner is gone. A second press on a banner that fades out misses it ([the attach button and the banner][banner]).
+5. Open the posting in the run's own tab; follow Apply to the form. On a cookie banner, press the button that gives away least, then wait at most 2 s until the banner is gone. A banner that stays ends the run with `banner_stays`, because it can cover the form. A second press on a banner that fades out misses it ([the attach button and the banner][banner]).
 6. Loop per page: classify; on an account wall, cross it ([R11.17][R11.17], [R11.18][R11.18]); on a CAPTCHA, follow [R11.20][R11.20]; on a form step, run the 2 passes, act, read back, advance ([R11.14][R11.14]).
 7. At the form's last page, the live-page read runs ([R11.32][R11.32]). A clean fill submits at once ([R11.15][R11.15], [R11.16][R11.16]); the switch was checked when the operation was queued ([R11.23][R11.23]).
 8. Record fields, screenshots (1 per page, full page, under `<data>/apply_runs/<id>/`), the outcome and the evidence.
@@ -236,6 +236,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | A posting closed since its scan: `posting_closed`, no `llm_calls` row | Rust integration | [R11.12][R11.12] |
 | Classification on fixture pages: a passive reCAPTCHA v3 badge isn't a CAPTCHA; an hCaptcha iframe is; a Cloudflare "Just a moment" is; a login wall needs a password field | Rust unit | [R11.13][R11.13] |
 | Qube Cinema's real JazzHR form, recorded with its cookie banner up: once the app has pressed "Reject All", the page has no banner button left | Rust integration, real headless Chrome | [Section 5.3][s5.3], step 5 |
+| The same recording, with its scripts switched off: the banner stays after the press, and the app fails with `banner_stays` | Rust integration, real headless Chrome | [Section 5.3][s5.3], step 5 |
 | The banner of 73 Strings' real Teamtailor form: of its 4 buttons the app presses "Decline all non-necessary cookies" | Rust unit | [Section 5.3][s5.3], step 5 |
 | Digital Green's real JazzHR form: 2 of its questions have a "Yes" box and a "No" box. A rule answers one, and Casey asks the candidate the other. The next run ticks the box of each answer and leaves the other box | Rust integration, real headless Chrome | [R11.5][R11.5], [R11.15][R11.15] |
 | 2 pairs of "Yes" and "No" in 1 set, with "Can you work nights?" between them, are 2 questions with 1 answer each. "Yes, I can" and "No, I cannot" take 1 answer, and so do "Yes", "No" and "Not Applicable to the Position I am Applying For" of a live form | Rust unit | [R11.5][R11.5], [R11.15][R11.15] |
