@@ -158,6 +158,16 @@ test.each<[string, string, string[], string[], string]>([
   ["pay_floor", "Lowest pay you would take", [], ["90000 EUR"], "Before: none. Now: €90,000."],
   ["job_types", "Job types", ["full_time", "contract"], ["full_time"], "Before: Full time, Contract. Now: Full time."],
   ["workplaces", "Where you work", ["remote", "onsite"], ["hybrid"], "Before: Remote, On-site. Now: Hybrid."],
+  ["note_asks", "What the invite says", ["true"], ["false"], "Before: The invite note carries the ask. Now: A bare invite, then the ask after they accept."],
+  ["people_per_job", "People per job", ["2"], ["4"], "Before: 2. Now: 4."],
+  ["wait_days", "Wait before applying", ["2"], ["0"], "Before: 2 days. Now: Don't wait."],
+  ["membership", "The plan of your referral account", ["free"], ["premium"], "Before: Free account. Now: Premium account."],
+  ["risk_pct", "How much of the limits to use", ["60"], ["50"], "Before: 60%. Now: 50%."],
+  ["back_off", "Back off after a signal", ["safest"], ["most_aggressive"], "Before: Safest. Now: Most aggressive."],
+  ["invites_day", "Invites in 1 day", [], ["5"], "Before: none. Now: 5."],
+  ["referrer_name", "Name", [], ["Mira Kaur"], "Before: none. Now: Mira Kaur."],
+  ["referrer_contact", "Email or phone", ["mira@example.com"], [""], "Before: mira@example.com. Now: none."],
+  ["may_name_referrer", "They said I may use their name", ["false"], ["true"], "Before: Off. Now: On."],
   ["score", "Scoring jobs", ["claude", "sonnet"], ["openrouter", "x-ai/grok-5"], "Before: Claude Code, sonnet. Now: OpenRouter, x-ai/grok-5."],
 ])("a change of %s shows in the app's own words", async (name, label, from, to, line) => {
   const { log } = await openChat([message("Change it."), step("settings.update", "Change it", "done", change({ name, from, to }))]);
@@ -171,6 +181,7 @@ test.each<[string, string[], string, string]>([
   ["applications.remove", ["AI Engineer", "Halcyon Labs"], "Application removed", "AI Engineer at Halcyon Labs"],
   ["jobs.trash", ["AI Engineer", "Halcyon Labs"], "Trashed", "AI Engineer at Halcyon Labs"],
   ["jobs.restore", ["AI Engineer", "Halcyon Labs"], "Job brought back", "AI Engineer at Halcyon Labs"],
+  ["jobs.set_referrer", ["AI Engineer", "Halcyon Labs"], "Referrer changed", "AI Engineer at Halcyon Labs"],
   ["sources.follow", ["https://jobs.lever.co/kestrel"], "Company followed", "jobs.lever.co/kestrel"],
   ["sources.unfollow", ["https://jobs.lever.co/kestrel"], "Company no longer followed", "jobs.lever.co/kestrel"],
 ])("the card of %s names what it is about", async (tool, about, kind, heading) => {

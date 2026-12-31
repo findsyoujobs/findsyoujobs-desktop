@@ -849,6 +849,7 @@
     "on": "On",
     "undone": "Undone",
     "was": "Before: {{from}}. Now: {{to}}.",
+    "membership": "The plan of your referral account",
     "logs_kept": "Days the app keeps its logs",
     "activity_kept": "Days the app keeps its activity",
     "actions_one": "{{number}} action",
@@ -860,7 +861,8 @@
       "removed": "Application removed",
       "restored": "Job brought back",
       "followed": "Company followed",
-      "unfollowed": "Company no longer followed"
+      "unfollowed": "Company no longer followed",
+      "referrer": "Referrer changed"
     },
     "plan": {
       "title": "Here is my plan",

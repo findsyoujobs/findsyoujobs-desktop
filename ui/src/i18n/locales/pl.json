@@ -855,6 +855,7 @@
     "on": "Wł.",
     "undone": "Cofnięto",
     "was": "Przedtem: {{from}}. Teraz: {{to}}.",
+    "membership": "Plan twojego konta do poleceń",
     "logs_kept": "Ile dni aplikacja trzyma logi",
     "activity_kept": "Ile dni aplikacja trzyma aktywność",
     "actions_one": "{{number}} działanie",
@@ -868,7 +869,8 @@
       "removed": "Usunięto aplikację",
       "restored": "Przywrócono ofertę",
       "followed": "Obserwujesz firmę",
-      "unfollowed": "Nie obserwujesz już firmy"
+      "unfollowed": "Nie obserwujesz już firmy",
+      "referrer": "Zmieniono osobę polecającą"
     },
     "plan": {
       "title": "Oto mój plan",

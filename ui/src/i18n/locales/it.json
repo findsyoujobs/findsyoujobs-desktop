@@ -852,6 +852,7 @@
     "on": "Attivo",
     "undone": "Annullato",
     "was": "Prima: {{from}}. Ora: {{to}}.",
+    "membership": "Il piano del tuo account per le segnalazioni",
     "logs_kept": "Giorni per cui l'app tiene i log",
     "activity_kept": "Giorni per cui l'app tiene la sua attività",
     "actions_one": "{{number}} azione",
@@ -864,7 +865,8 @@
       "removed": "Candidatura rimossa",
       "restored": "Lavoro recuperato",
       "followed": "Azienda seguita",
-      "unfollowed": "Azienda non più seguita"
+      "unfollowed": "Azienda non più seguita",
+      "referrer": "Chi ti segnala è cambiato"
     },
     "plan": {
       "title": "Ecco il mio piano",

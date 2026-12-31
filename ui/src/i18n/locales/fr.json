@@ -852,6 +852,7 @@
     "on": "Activé",
     "undone": "Annulé",
     "was": "Avant : {{from}}. Maintenant : {{to}}.",
+    "membership": "L'abonnement de votre compte pour les recommandations",
     "logs_kept": "Jours pendant lesquels l'app garde ses journaux",
     "activity_kept": "Jours pendant lesquels l'app garde son activité",
     "actions_one": "{{number}} action",
@@ -864,7 +865,8 @@
       "removed": "Candidature retirée",
       "restored": "Offre récupérée",
       "followed": "Entreprise suivie",
-      "unfollowed": "Entreprise plus suivie"
+      "unfollowed": "Entreprise plus suivie",
+      "referrer": "Personne qui vous recommande modifiée"
     },
     "plan": {
       "title": "Voici mon plan",
