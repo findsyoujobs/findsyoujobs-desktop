@@ -56,8 +56,12 @@ function Person({ shell, account, row, read }: Pick<Props, "shell" | "account" |
   return (
     <tr className="border-t border-line">
       <th scope="row" className={`${cell} font-semibold`}>
-        <span className="block text-13.5">{person.name}</span>
-        <span className="mt-[3px] block text-11.5 font-medium text-mute">{person.headline}</span>
+        <span className="block text-13.5">
+          <bdi>{person.name}</bdi>
+        </span>
+        <span className="mt-[3px] block text-11.5 font-medium text-mute">
+          <bdi>{person.headline}</bdi>
+        </span>
       </th>
       <td title={t("referrals.years_tip", { site: account.site })} className={`${cell} text-13 text-mute`}>{t("referrals.not_known")}</td>
       <td className={cell}>
@@ -123,8 +127,10 @@ function Group({ shell, store, account, cards, job, read, change }: Omit<Props, 
     <section aria-label={`${job.title}, ${job.company}`} className="flex flex-col gap-[9px]">
       <div className="flex flex-wrap items-center gap-2.5">
         <Avatar company={job.company} size="card" />
-        <div className="min-w-0">
-          <h2 className="text-14.5 leading-1.3 font-bold">{job.title}</h2>
+        <div className="min-w-0 wrap-anywhere">
+          <h2 className="text-14.5 leading-1.3 font-bold">
+            <bdi>{job.title}</bdi>
+          </h2>
           <p className="text-12 text-ink3">{[job.company, job.location, t(`applications.stage.${job.stage}`), work].filter((part) => part !== undefined && part !== "").join(" · ")}</p>
         </div>
         {job.score !== null && (

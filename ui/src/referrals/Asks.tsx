@@ -37,8 +37,12 @@ export function Asks({ shell, store, account, rows, read }: Props) {
             return (
               <tr key={`${job.application_id} ${person.contact_id}`} className="border-t border-line">
                 <th scope="row" className={`${cell} font-semibold`}>
-                  <span className="block text-13.5">{person.name}</span>
-                  <span className="mt-[3px] block text-11.5 font-medium text-mute">{`${job.title} · ${job.company}`}</span>
+                  <span className="block text-13.5">
+                    <bdi>{person.name}</bdi>
+                  </span>
+                  <span className="mt-[3px] block text-11.5 font-medium text-mute">
+                    <bdi>{`${job.title} · ${job.company}`}</bdi>
+                  </span>
                 </th>
                 <td className={cell}>
                   <span className={`${chip} ${chips[person.standing]}`}>{chipWords(shell, person)}</span>
