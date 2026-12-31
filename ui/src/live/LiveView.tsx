@@ -36,7 +36,7 @@ export function LiveView({ shell: { t }, store, applications, leave }: { shell: 
     <main className="flex min-h-0 min-w-0 flex-col">
       <header className="flex min-h-16 shrink-0 items-center gap-2.5 border-b border-line px-4 py-3">
         {card && <Avatar company={card.company} size="live" />}
-        <h1 className="min-w-0 flex-1 truncate text-[18px] font-extrabold tracking-[-0.01em]">{card && `${card.title}, ${card.company}`}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-18 font-extrabold tracking-panel">{card && `${card.title}, ${card.company}`}</h1>
       </header>
       <div className="flex min-h-0 flex-1 flex-col p-3.5">
         <section aria-label={t("live.page")} aria-busy={!isShown && !run && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${run ? "shadow-flat" : "shadow-glow"}`}>
@@ -45,8 +45,8 @@ export function LiveView({ shell: { t }, store, applications, leave }: { shell: 
           {run && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
               <Casey width={96} />
-              <p role="status" className="text-[15px] font-bold">{t(`sending.status.${run.status}`)}</p>
-              <button type="button" onClick={leave} className="h-9 rounded-[9px] bg-acc px-[15px] text-[13px] font-bold text-white">{t("discover.applied.open")}</button>
+              <p role="status" className="text-15 font-bold">{t(`sending.status.${run.status}`)}</p>
+              <button type="button" onClick={leave} className="h-9 rounded-[9px] bg-acc px-[15px] text-13 font-bold text-white">{t("discover.applied.open")}</button>
             </div>
           )}
           {failed && (

@@ -3,7 +3,11 @@ import type { FormQuestion } from "../api/types";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Select } from "../Select";
+import { strong } from "../settings/controls";
 import type { ApplicantStore } from "./store";
+
+/** The name of a fact that forms ask for. */
+export const factName = "text-13.5 leading-1.4 font-semibold";
 
 type Props = { t: Translate; store: ApplicantStore };
 
@@ -11,7 +15,7 @@ function Question({ t, store, question: { key, label, options, answer } }: Props
   const id = useId();
   return (
     <li className="flex flex-col gap-1.5">
-      <p id={id} dir="auto" className="text-[13px] leading-[1.45] font-semibold wrap-anywhere">
+      <p id={id} dir="auto" className={`wrap-anywhere ${factName}`}>
         {label}
       </p>
       {options.length > 0 ? (
@@ -43,9 +47,9 @@ function Question({ t, store, question: { key, label, options, answer } }: Props
             maxLength={2000}
             aria-labelledby={id}
             defaultValue={answer ?? ""}
-            className="min-w-0 flex-1 resize-y rounded-[9px] bg-fill px-3 py-2 text-[13px] leading-[1.45]"
+            className="min-w-0 flex-1 resize-y rounded-[9px] bg-fill px-3 py-2 text-13 leading-1.5"
           />
-          <button type="submit" className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
+          <button type="submit" className={strong}>
             {t("applicant.keep")}
           </button>
         </form>

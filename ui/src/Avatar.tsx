@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-const sizes = { card: "size-[30px] rounded-[9px] text-[13px]", live: "size-9 rounded-[10px] text-[15px]", detail: "size-10 rounded-[11px] text-[16px]", header: "size-14 rounded-[14px] text-[22px]" };
+const sizes = { card: "size-[30px] rounded-[9px] text-13 font-extrabold", row: "size-10 rounded-[10px] text-15 font-bold", live: "size-9 rounded-[10px] text-15 font-extrabold", detail: "size-10 rounded-[11px] text-16 font-extrabold", header: "size-14 rounded-[14px] text-22 font-extrabold" };
 
 function hueOf(company: string): number {
   return Array.from(company).reduce((hue, letter) => (hue * 31 + (letter.codePointAt(0) ?? 0)) % 360, 0);
@@ -10,7 +10,7 @@ function hueOf(company: string): number {
 export function Avatar({ company, size }: { company: string; size: keyof typeof sizes }) {
   const [initial] = company;
   return (
-    <span aria-hidden="true" style={{ "--hue": hueOf(company) } as CSSProperties} className={`avatar grid shrink-0 place-items-center font-extrabold ${sizes[size]}`}>
+    <span aria-hidden="true" style={{ "--hue": hueOf(company) } as CSSProperties} className={`avatar grid shrink-0 place-items-center ${sizes[size]}`}>
       {initial?.toUpperCase()}
     </span>
   );

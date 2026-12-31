@@ -33,7 +33,7 @@ export function Chart({ shell: { t, settings }, by, columns }: { shell: Ready; b
       className="flex flex-col gap-2 px-[15px] pt-4 pb-3"
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
-        <div aria-hidden="true" className="flex h-[150px] flex-col justify-between text-end text-[11px] leading-none text-mute">
+        <div aria-hidden="true" className="flex h-[150px] flex-col justify-between text-end text-10.5 leading-1 text-mute">
           {[top, top / 2, 0].map((tick) => (
             <span key={tick}>{spend(tick)}</span>
           ))}
@@ -46,7 +46,7 @@ export function Chart({ shell: { t, settings }, by, columns }: { shell: Ready; b
               <li key={column.starts_on} className="group relative flex min-w-0 flex-1 items-end justify-center">
                 <span style={{ height }} className={`w-full max-w-9 rounded-t-[4px] ${column.spend_usd > 0 ? "min-h-0.5" : ""} ${isLast ? "bg-accSoft" : "bg-acc"}`} />
                 <span
-                  className={`pointer-events-none absolute bottom-full z-10 mb-1 rounded-lg bg-ink px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap text-panel opacity-0 group-hover:opacity-100 ${
+                  className={`pointer-events-none absolute bottom-full z-10 mb-1 rounded-lg bg-ink px-2 py-1 text-11.5 font-semibold whitespace-nowrap text-panel opacity-0 group-hover:opacity-100 ${
                     at < columns.length / 2 ? "start-0" : "end-0"
                   }`}
                 >
@@ -57,7 +57,7 @@ export function Chart({ shell: { t, settings }, by, columns }: { shell: Ready; b
           })}
         </ol>
         <span />
-        <div aria-hidden="true" className="flex gap-0.5 pt-1.5 text-[11px] text-mute">
+        <div aria-hidden="true" className="flex gap-0.5 pt-1.5 text-10.5 text-mute">
           {columns.map((column, at) => (
             <span key={column.starts_on} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">
               {at % every === 0 && <span className="w-0 overflow-visible"><span className="inline-block -translate-x-1/2 rtl:translate-x-1/2">{when(column)}</span></span>}
@@ -65,7 +65,7 @@ export function Chart({ shell: { t, settings }, by, columns }: { shell: Ready; b
           ))}
         </div>
       </div>
-      <figcaption className="text-[12.5px] text-ink3">{t("usage.filling")}</figcaption>
+      <figcaption className="text-11.5 leading-1.45 text-ink3">{t("usage.filling")}</figcaption>
     </figure>
   );
 }

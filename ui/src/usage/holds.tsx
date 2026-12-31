@@ -72,10 +72,10 @@ function Strip({ shell: { t }, isWarning = false, title, line, place, open, hide
       <span className={ink}>
         <Icon name="alert" size={17} />
       </span>
-      <p className="min-w-0 flex-[1_1_320px] text-[13px] leading-[1.5]">
-        <strong className={`font-extrabold ${ink}`}>{title}</strong> {line}
+      <p className="min-w-0 flex-[1_1_320px] text-13.5 leading-1.5">
+        <strong className={`font-bold ${ink}`}>{title}</strong> {line}
       </p>
-      <button type="button" onClick={() => open(place)} className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
+      <button type="button" onClick={() => open(place)} className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white">
         {t(ways[place])}
       </button>
       <button type="button" aria-label={t("holds.hide")} title={t("holds.hide")} onClick={hide} className="grid size-[34px] shrink-0 place-items-center rounded-[9px] text-ink2">
