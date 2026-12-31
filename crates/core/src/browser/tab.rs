@@ -156,15 +156,16 @@ impl Tab {
         })
     }
 
-    /// Has this Chrome send no form that holds `text`, from any tab, until
-    /// [`Tab::hold_nothing_back`] or its end.
-    pub async fn hold_back(&self, text: &str) -> Result<HeldBack, BrowserError> {
+    /// Has this Chrome send nothing that holds `email`, from any tab, until the last [`HeldBack`] is gone
+    /// and [`Tab::hold_nothing_back`] comes, or until its end.
+    pub async fn hold_back(&self, email: &str) -> Result<HeldBack, BrowserError> {
         let chrome = &self.chrome.0;
-        let hold = chrome.gate.hold_back(&chrome.client, text);
+        let hold = chrome.gate.hold_back(&chrome.client, email);
         let held = self.clock.within(Deadline::PAGE_ACTION, hold).await;
         Ok(held.map_err(|_| BrowserError::Deadline)??)
     }
 
+    /// Lets everything go again, but for a [`HeldBack`] that still lives.
     pub async fn hold_nothing_back(&self) -> Result<(), BrowserError> {
         let chrome = &self.chrome.0;
         let end = chrome.gate.hold_nothing_back(&chrome.client);

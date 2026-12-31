@@ -16,11 +16,9 @@ const FORM: &str = "/the-form";
 const EMAIL: &str = "Asha@Example.com";
 /// It sends its answers in the body of a POST.
 const WPFORMS: &str = include_str!("../../../../fixtures/apply/wpforms-1-consent-ticked.html");
-/// It sends its answers in the address of a GET. Its email field has no name, so Chrome would leave it out.
-const NICE: &str = concat!(
-    include_str!("../../../../fixtures/apply/greenhouse-zero-answer.html"),
-    r#"<script>document.getElementById("email").name = "email";</script>"#
-);
+const WPFORMS_SENDS: &str = "/templates/direct-deposit-authorization-form-template/";
+/// None of its fields has a name, so Chrome puts none of them in the request.
+const NICE: &str = include_str!("../../../../fixtures/apply/greenhouse-zero-answer.html");
 const ON_A4: PdfOptions = PdfOptions {
     paper: Paper::A4,
     margin_block_mm: 15.0,
@@ -51,35 +49,72 @@ async fn refused(held_back: &mut HeldBack) -> Result<String, Failure> {
     Ok(within(MINUTE, held_back.next()).await??)
 }
 
-#[tokio::test]
-async fn r9_16_a_form_with_the_email_goes_out_only_once_nothing_is_held_back() -> Outcome {
-    for (form, method, to) in [
-        (
-            WPFORMS,
-            "POST",
-            "/templates/direct-deposit-authorization-form-template/",
-        ),
-        (NICE, "GET", "/nice/jobs/5089523101"),
-    ] {
-        let rig = Rig::start().await?;
-        let employer = playing(form).await?;
-        let tab = rig.host()?.open(Jar::Profile).await?;
-        let mut held_back = tab.hold_back(EMAIL).await?;
-        at_the_form(&tab, &employer).await?;
-        click(&tab, "[type=submit]").await?;
-        let request = format!("{method} {}{to}", employer.url());
-        let told = refused(&mut held_back).await;
-        assert_eq!(sent(&employer, to).len(), 0, "{request} went out");
-        assert_eq!(told?, request);
+/// Presses Submit on WPForms' form, which holds the email.
+async fn sends_wpforms(tab: &Tab, employer: &FakeLlm) -> Outcome {
+    at_the_form(tab, employer).await?;
+    click(tab, "[type=submit]").await
+}
 
-        tab.hold_nothing_back().await?;
-        at_the_form(&tab, &employer).await?;
-        click(&tab, "[type=submit]").await?;
-        let form = format!("{}{FORM}", employer.url());
-        let landed = |page: Page| async move { page.moved_from(&form).await };
-        act(&tab, landed).await?;
-        assert_eq!(sent(&employer, to).len(), 1, "{request} did not go out");
-    }
+async fn is_refused(held_back: &mut HeldBack, employer: &FakeLlm) -> Outcome {
+    let told = refused(held_back).await;
+    assert_eq!(sent(employer, WPFORMS_SENDS).len(), 0, "the form went out");
+    let request = format!("POST {}{WPFORMS_SENDS}", employer.url());
+    assert_eq!(told?, request);
+    Ok(())
+}
+
+/// The page that a press on Submit opens.
+async fn has_landed(tab: &Tab, employer: &FakeLlm) -> Outcome {
+    let form = format!("{}{FORM}", employer.url());
+    let landed = |page: Page| async move { page.moved_from(&form).await };
+    act(tab, landed).await.map(drop)
+}
+
+#[tokio::test]
+async fn r9_16_a_form_with_the_email_goes_out_only_once_the_last_test_run_has_ended() -> Outcome {
+    let rig = Rig::start().await?;
+    let employer = playing(WPFORMS).await?;
+    let host = rig.host()?;
+    let (tab, other) = (
+        host.open(Jar::Profile).await?,
+        host.open(Jar::Profile).await?,
+    );
+    let mut first = tab.hold_back(EMAIL).await?;
+    let mut second = other.hold_back(EMAIL).await?;
+    other.hold_nothing_back().await?;
+    sends_wpforms(&tab, &employer).await?;
+    is_refused(&mut second, &employer).await?;
+    is_refused(&mut first, &employer).await?;
+
+    drop(second);
+    other.hold_nothing_back().await?;
+    sends_wpforms(&tab, &employer).await?;
+    is_refused(&mut first, &employer).await?;
+
+    drop(first);
+    other.hold_nothing_back().await?;
+    sends_wpforms(&tab, &employer).await?;
+    has_landed(&tab, &employer).await?;
+    assert_eq!(
+        sent(&employer, WPFORMS_SENDS).len(),
+        1,
+        "the form did not go out"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r9_16_nothing_of_nices_form_goes_out_with_its_own_submit() -> Outcome {
+    let rig = Rig::start().await?;
+    let employer = playing(NICE).await?;
+    let tab = rig.host()?.open(Jar::Profile).await?;
+    let _held_back = tab.hold_back(EMAIL).await?;
+    at_the_form(&tab, &employer).await?;
+    click(&tab, "[type=submit]").await?;
+    has_landed(&tab, &employer).await?;
+    let presses = sent(&employer, "/nice/");
+    let presses: Vec<_> = presses.iter().map(|one| (&*one.path, &*one.body)).collect();
+    assert_eq!(presses, [("/nice/jobs/5089523101?", &b""[..])]);
     Ok(())
 }
 

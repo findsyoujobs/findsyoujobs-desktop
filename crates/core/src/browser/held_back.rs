@@ -10,12 +10,13 @@ use findsyoujobs_cdp::commands::fetch::{
 use findsyoujobs_cdp::{CdpError, Client, Event};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
-use tokio::sync::{OnceCell, watch};
+use tokio::sync::watch;
 use url::form_urlencoded;
 
 use super::BrowserError;
 
-/// The requests that 1 Chrome did not send.
+/// The requests that 1 Chrome did not send. Chrome holds back what it was told to for as long as 1 of these
+/// lives.
 pub struct HeldBack(watch::Receiver<String>);
 
 impl HeldBack {
@@ -32,32 +33,37 @@ impl HeldBack {
 pub(super) struct Gate {
     text: Mutex<String>,
     refused: watch::Sender<String>,
-    judges: OnceCell<()>,
+    is_judged: tokio::sync::Mutex<bool>,
 }
 
 impl Gate {
     pub async fn hold_back(
         self: &Arc<Self>,
         client: &Client,
-        text: &str,
+        email: &str,
     ) -> Result<HeldBack, CdpError> {
+        let mut is_judged = self.is_judged.lock().await;
         let refused = self.refused.subscribe();
-        *self.text.lock().unwrap_or_else(PoisonError::into_inner) = text.to_lowercase();
-        let judge = async || {
+        *self.text.lock().unwrap_or_else(PoisonError::into_inner) = email.to_lowercase();
+        if !*is_judged {
             let events = client.events()?;
             tokio::spawn(Arc::clone(self).judge(client.clone(), events));
-            Ok::<_, CdpError>(())
-        };
-        self.judges.get_or_try_init(judge).await?;
+            *is_judged = true;
+        }
         client.call(None, &Enable {}).await?;
         Ok(HeldBack(refused))
     }
 
     pub async fn hold_nothing_back(&self, client: &Client) -> Result<(), CdpError> {
-        if self.judges.initialized() {
+        let is_judged = self.is_judged.lock().await;
+        if *is_judged && !self.is_held() {
             client.call(None, &Disable {}).await?;
         }
         Ok(())
+    }
+
+    fn is_held(&self) -> bool {
+        self.refused.receiver_count() > 0
     }
 
     /// Answers each request that Chrome pauses. One that the app can't read gets no answer, so it never
