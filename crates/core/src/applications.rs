@@ -4,7 +4,7 @@ use findsyoujobs_sources::words::words;
 use findsyoujobs_store::applications::{
     self, Application as Row, Event, EventKind, Logged, Origin, Stage,
 };
-use findsyoujobs_store::apply::{self, Run, Status};
+use findsyoujobs_store::apply::{self, Run, Source, Status};
 use findsyoujobs_store::jobs::ManualJob;
 use findsyoujobs_store::mail::Kind;
 use findsyoujobs_store::ops::{RequestedBy, State};
@@ -211,6 +211,16 @@ pub struct ApplicationEvent {
     pub form: Option<TriedForm>,
     /// Who wrote back and what, of a `person_replied`.
     pub reply: Option<HeardReply>,
+    /// What the form asked and got, of a `referral_answered`.
+    pub answer: Option<ReferralAnswer>,
+}
+
+/// What a form that went out said of who referred the candidate.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct ReferralAnswer {
+    pub question: String,
+    pub answer: String,
 }
 
 /// What a person whom the app asked for a referral wrote back.
@@ -339,6 +349,8 @@ pub(crate) struct Found {
     events: Vec<Event>,
     runs: Vec<Run>,
     replies: Vec<Heard>,
+    /// When the form went out, and its answers.
+    sent: Option<(i64, Vec<apply::Answer>)>,
     mails: Vec<MailSignal>,
 }
 
@@ -346,11 +358,21 @@ pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreErro
     let Some((row, events)) = applications::get(db, id)? else {
         return Ok(None);
     };
+    let runs = apply::of_application(db, id)?;
+    let mut sent = runs.iter().filter_map(|run| {
+        let went_out = matches!(run.status, Status::Submitted | Status::Unconfirmed);
+        Some((&run.id, run.submitted_at.filter(|_| went_out)?))
+    });
+    let sent = match sent.next() {
+        Some((run, at)) => Some((at, apply::answers(db, run)?)),
+        None => None,
+    };
     Ok(Some(Found {
         hold: hold_of(db, &row)?,
         row,
         events,
-        runs: apply::of_application(db, id)?,
+        sent,
+        runs,
         replies: people::heard(db, id)?,
         mails: mail::of(db, id)?,
     }))
@@ -372,6 +394,7 @@ impl From<Event> for ApplicationEvent {
             }),
             form: None,
             reply: None,
+            answer: None,
         }
     }
 }
@@ -391,6 +414,7 @@ impl From<Heard> for ApplicationEvent {
                 quote: heard.quote,
                 answer: heard.answer,
             }),
+            answer: None,
         }
     }
 }
@@ -413,7 +437,30 @@ fn tried(run: Run) -> Result<Option<ApplicationEvent>, CoreError> {
             evidence: run.evidence,
         }),
         reply: None,
+        answer: None,
     }))
+}
+
+/// What the form that went out said of who referred the candidate, the last question first (R11.38).
+fn answered(sent: Option<(i64, Vec<apply::Answer>)>) -> Vec<ApplicationEvent> {
+    let (at, answers) = sent.unwrap_or_default();
+    let answers = answers.into_iter().rev();
+    let answers = answers.filter(|one| one.source == Source::Referral);
+    let events = answers.map(|one| ApplicationEvent {
+        kind: EventKind::ReferralAnswered,
+        from_stage: None,
+        to_stage: None,
+        made_by: RequestedBy::App,
+        at,
+        mail: None,
+        form: None,
+        reply: None,
+        answer: Some(ReferralAnswer {
+            question: one.label,
+            answer: one.answer,
+        }),
+    });
+    events.collect()
 }
 
 /// The 2 lists together, the newest first. Each keeps its own order, whatever the clock did. A stage
@@ -450,7 +497,7 @@ impl TryFrom<Found> for Application {
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
             card: (row, found.hold).try_into()?,
-            history: woven(history, replies.collect()),
+            history: woven(woven(history, answered(found.sent)), replies.collect()),
         })
     }
 }

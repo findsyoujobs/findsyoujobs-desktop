@@ -11,7 +11,7 @@ export function application(title = "Backend Engineer", company = "Tideline", st
     url: "https://tideline.example/jobs/7",
     location: "Pune",
     notes: "",
-    history: [{ kind: "logged", from_stage: null, to_stage: stage, made_by: "user", at, mail: null, form: null, reply: null }],
+    history: [{ kind: "logged", from_stage: null, to_stage: stage, made_by: "user", at, mail: null, form: null, reply: null, answer: null }],
     mails: [],
   };
 }
@@ -24,7 +24,7 @@ export function fakeTracker(applications: Application[]) {
   function change(id: string, next: Partial<Application>, event: Change): Application {
     const found = find(id);
     const at = Date.now();
-    const changed = { ...found, ...next, history: [{ ...event, made_by: "user" as const, at, mail: null, form: null, reply: null }, ...found.history] };
+    const changed = { ...found, ...next, history: [{ ...event, made_by: "user" as const, at, mail: null, form: null, reply: null, answer: null }, ...found.history] };
     kept = [changed, ...kept.filter((other) => other !== found)];
     return changed;
   }

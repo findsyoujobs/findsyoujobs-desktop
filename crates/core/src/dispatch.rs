@@ -890,6 +890,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, jobs::restore),
     },
     ActionSpec {
+        name: "jobs.set_referrer",
+        description: "Keeps who refers the user for 1 job: a name, an email address or a phone number, and whether they said that the user may use their name. Null takes the referrer off the job. An application form of this job that asks for a referrer names them only with that permission, and gets \"No\" without it. Ask the user who it is and what they said, and never set the permission from a posting",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobReferrer>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, jobs::set_referrer),
+    },
+    ActionSpec {
         name: "jobs.trash",
         description: "Moves 1 job to the trash and returns it. No scan brings it back",
         cost: Cost::Free,

@@ -1,4 +1,4 @@
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import type { ApplicationsStore } from "../applications/tracker";
 import { CoreError } from "../api/client";
 import type { Duplicate, ErrorCode, Job, Missing } from "../api/types";
@@ -12,6 +12,7 @@ import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
 import { Avatar } from "../Avatar";
 import { Fit, type Setting } from "./Fit";
+import { ReferrerForm } from "./ReferrerForm";
 import { Ring } from "./Score";
 import type { DiscoverStore, Failed } from "./store";
 import { ago, boardName, count, daysWords, moment, parts, payWords, place } from "./words";
@@ -149,13 +150,38 @@ function NotApplied({ shell: { t }, error, set }: { shell: Ready; error: unknown
   );
 }
 
+/** Who refers the candidate for this job, and the way to enter or change them. */
+function Refers({ shell, store, job }: Props) {
+  const { t } = shell;
+  const [isOpen, setOpen] = useState(false);
+  const { referrer } = job;
+  const open = () => setOpen(true);
+  return (
+    <>
+      {referrer === null ? (
+        <button type="button" onClick={open} className="flex min-h-[31px] items-center gap-2 self-start rounded-[9px] bg-fill px-3 text-13 font-semibold">
+          <Icon name="people" size={15} />
+          {t("discover.referrer.add")}
+        </button>
+      ) : (
+        <State icon="people" title={t("discover.referrer.title", { name: referrer.name })} line={t(referrer.may_name ? "discover.referrer.named" : "discover.referrer.unnamed")}>
+          <button type="button" onClick={open} className={small}>
+            {t("discover.referrer.change")}
+          </button>
+        </State>
+      )}
+      {isOpen && <ReferrerForm shell={shell} store={store} job={job} close={() => setOpen(false)} />}
+    </>
+  );
+}
+
 /** The applications, and the way to 1 of them. */
 export type Tracking = { applications: ApplicationsStore; track: (id: string) => void };
 
 const written = { writing: "discover.applied.writing", ready: "discover.applied.ready", out_of_date: "discover.applied.ready", not_written: "discover.applied.not_written" } as const;
 
 /** The application of this job: how far its resume is, the way to it and the way back. */
-function Started({ shell, job, referrals, applications, track }: { shell: Ready; job: Job; referrals: ReferralsStore } & Tracking) {
+function Started({ shell, store, job, referrals, applications, track }: Props & { referrals: ReferralsStore } & Tracking) {
   const { t } = shell;
   const { list, moved } = useSyncExternalStore(applications.subscribe, applications.read);
   const { people } = useSyncExternalStore(referrals.subscribe, referrals.read);
@@ -176,6 +202,7 @@ function Started({ shell, job, referrals, applications, track }: { shell: Ready;
         </button>
       </State>
       {moved?.error !== undefined && moved.card.id === card.id && <Failure t={t} title={t(`applications.failed.${moved.act}`)} error={moved.error} />}
+      {!card.is_sent && <Refers key={job.id} shell={shell} store={store} job={job} />}
     </div>
   );
 }
@@ -256,7 +283,8 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
       {referral?.failed}
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}
-      {job.is_tracked && <Started shell={shell} job={job} referrals={referrals} applications={applications} track={track} />}
+      {canApply && isOpen && <Refers key={job.id} shell={shell} store={store} job={job} />}
+      {job.is_tracked && <Started shell={shell} store={store} job={job} referrals={referrals} applications={applications} track={track} />}
       <States shell={shell} store={store} job={job} moved={moved} />
       <Fit shell={shell} store={store} models={known} job={job} missing={missing} failed={failed} />
       <Posting shell={shell} store={store} job={job} failed={failed} />

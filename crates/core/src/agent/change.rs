@@ -51,7 +51,7 @@ pub(super) fn reads(tool: &str) -> Option<&'static str> {
         | "applications.update"
         | "applications.archive"
         | "applications.remove" => "applications.get",
-        "jobs.trash" | "jobs.restore" | "jobs.apply" => "jobs.get",
+        "jobs.trash" | "jobs.restore" | "jobs.apply" | "jobs.set_referrer" => "jobs.get",
         "sources.follow" | "sources.unfollow" => "sources.list",
         _ => return None,
     })
@@ -83,6 +83,20 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
             let application = &returned["card"]["id"];
             let is_new = before["is_tracked"] == false;
             was(is_new, "applications.remove", "id", application)
+        }
+        "jobs.set_referrer" => {
+            let parts = [
+                ("referrer_name", "name"),
+                ("referrer_contact", "contact"),
+                ("may_name_referrer", "may_name"),
+            ];
+            let changed = parts.map(|(name, part)| FieldChange {
+                name: name.to_owned(),
+                from: words(&before["referrer"][part]),
+                to: words(&returned["referrer"][part]),
+            });
+            let changed = changed.into_iter().filter(|one| one.from != one.to);
+            (changed.collect(), values(asked, before, returned).1)
         }
         "sources.follow" => {
             let is_new = returned["was_followed"] == false;

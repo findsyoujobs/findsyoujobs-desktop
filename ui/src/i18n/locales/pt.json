@@ -305,6 +305,20 @@
       "ready": "O currículo está pronto. Nada é enviado.",
       "not_written": "Ainda não há currículo para ela. Nada é enviado.",
       "open": "Ver"
+    },
+    "referrer": {
+      "add": "Adicionar quem indica você",
+      "sub": "Alguém da empresa que indica você. O app guarda essa pessoa só para esta vaga.",
+      "name": "Nome",
+      "contact": "E-mail ou telefone",
+      "may_name": "Ela disse que posso usar o nome dela",
+      "may_name_line": "Sem isso, um formulário que pergunta se você foi indicado recebe Não.",
+      "title": "{{name}} indica você.",
+      "named": "Um formulário desta vaga que pergunta recebe este nome.",
+      "unnamed": "Um formulário desta vaga que pergunta recebe Não, porque a pessoa ainda não disse que você pode usar o nome dela.",
+      "change": "Mudar",
+      "remove": "Remover",
+      "failed": "A pessoa não foi salva"
     }
   },
   "applications": {
@@ -363,7 +377,9 @@
         "yes": "{{name}} disse sim a uma indicação",
         "no": "{{name}} disse não a uma indicação",
         "other": "{{name}} respondeu sobre a indicação"
-      }
+      },
+      "answered": "Resposta a \"{{question}}\": {{answer}}",
+      "answered_line": "Das indicações desta vaga. Outra vaga na {{company}} recebe Não até alguém dizer sim a ela."
     },
     "by": {
       "user": "Você",
@@ -1144,7 +1160,8 @@
       "rule": "Por uma regra do app",
       "candidate": "Sua resposta",
       "model": "Do seu modelo de IA",
-      "left_empty": "Deixado em branco"
+      "left_empty": "Deixado em branco",
+      "referral": "Das indicações desta vaga"
     },
     "pictures": "As imagens do formulário preenchido estão em",
     "failed": {

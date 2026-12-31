@@ -305,6 +305,20 @@
       "ready": "Su currículum está listo. No se envía nada.",
       "not_written": "Aún no tiene currículum. No se envía nada.",
       "open": "Abrirla"
+    },
+    "referrer": {
+      "add": "Añadir a quien te recomienda",
+      "sub": "Alguien de la empresa que te recomienda. La app guarda a esa persona solo para este empleo.",
+      "name": "Nombre",
+      "contact": "Correo o teléfono",
+      "may_name": "Me dijo que puedo usar su nombre",
+      "may_name_line": "Sin esto, un formulario que pregunte si alguien te recomendó recibe No.",
+      "title": "{{name}} te recomienda.",
+      "named": "Un formulario de este empleo que lo pregunte recibe este nombre.",
+      "unnamed": "Un formulario de este empleo que lo pregunte recibe No, porque aún no te dijo que puedes usar su nombre.",
+      "change": "Cambiar",
+      "remove": "Quitar",
+      "failed": "No se guardó a quien te recomienda"
     }
   },
   "applications": {
@@ -363,7 +377,9 @@
         "yes": "{{name}} dijo que sí a una recomendación",
         "no": "{{name}} dijo que no a una recomendación",
         "other": "{{name}} respondió sobre la recomendación"
-      }
+      },
+      "answered": "Respuesta a «{{question}}»: {{answer}}",
+      "answered_line": "De las recomendaciones de este empleo. Otro empleo en {{company}} recibe No hasta que alguien diga que sí."
     },
     "by": {
       "user": "Tú",
@@ -1144,7 +1160,8 @@
       "rule": "Por una regla de la app",
       "candidate": "Tu respuesta",
       "model": "De tu modelo de IA",
-      "left_empty": "En blanco"
+      "left_empty": "En blanco",
+      "referral": "De las recomendaciones de este empleo"
     },
     "pictures": "Las capturas del formulario están en",
     "failed": {

@@ -408,7 +408,12 @@ export type ApplicationEventKind =
    * A person whom the app asked for a referral wrote back. `replies` holds it, so no event is ever
    * stored for it.
    */
-  | "person_replied";
+  | "person_replied"
+  /**
+   * The form that went out said who referred the candidate. `form_answers` holds it, so no event is
+   * ever stored for it.
+   */
+  | "referral_answered";
 /**
  * Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
  */
@@ -443,6 +448,10 @@ export type AnswerSource =
    * What the candidate looks for, such as the pay floor.
    */
   | "search"
+  /**
+   * Who refers the candidate for this job.
+   */
+  | "referral"
   /**
    * A rule of the app, such as the decline option of a question about gender.
    */
@@ -1382,6 +1391,10 @@ export interface Contract {
       input: JobInput;
       output: Job;
     };
+    "jobs.set_referrer": {
+      input: JobReferrer;
+      output: Job;
+    };
     "jobs.trash": {
       input: JobInput;
       output: Job;
@@ -1893,6 +1906,10 @@ export interface Hold {
  * 1 change in an application's history. A change of the notes names no stage.
  */
 export interface ApplicationEvent {
+  /**
+   * What the form asked and got, of a `referral_answered`.
+   */
+  answer: ReferralAnswer | null;
   at: number;
   /**
    * How the try ended, of a `form_tried`.
@@ -1910,6 +1927,13 @@ export interface ApplicationEvent {
    */
   reply: HeardReply | null;
   to_stage: ApplicationStage | null;
+}
+/**
+ * What a form that went out said of who referred the candidate.
+ */
+export interface ReferralAnswer {
+  answer: string;
+  question: string;
 }
 /**
  * How 1 try to send a form ended.
@@ -2928,6 +2952,10 @@ export interface Job {
    */
   price: CallPrice | null;
   /**
+   * The person outside the people site whom the user entered for it.
+   */
+  referrer: Referrer | null;
+  /**
    * Why the last try to score it failed.
    */
   score_error: ErrorCode | null;
@@ -3042,6 +3070,20 @@ export interface CallPrice {
   each_usd: number | null;
   model: string;
   provider: string;
+}
+/**
+ * A person outside the people site who refers the candidate for 1 job.
+ */
+export interface Referrer {
+  /**
+   * An email address, a phone number or nothing.
+   */
+  contact: string;
+  /**
+   * They said that the candidate may use their name. Without it, a form that asks gets "No".
+   */
+  may_name: boolean;
+  name: string;
 }
 /**
  * The input of `jobs.list`. A field it leaves out filters nothing.
@@ -3219,6 +3261,13 @@ export interface JobRow {
   text_error: ErrorCode | null;
   title: string;
   workplace: Workplace;
+}
+/**
+ * The input of `jobs.set_referrer`: who refers the user for 1 job, or null for nobody.
+ */
+export interface JobReferrer {
+  id: string;
+  referrer?: Referrer | null;
 }
 /**
  * Every hold that stops a call now, the oldest first. One whose wait is over lets the next call try.
@@ -4494,7 +4543,7 @@ export function readAnswerQuestion(value: unknown, at: string, fail: Fail): Answ
 }
 
 export function readAnswerSource(value: unknown, at: string, fail: Fail): AnswerSource {
-  return readOneOf(value, at, fail, ["resume", "posting", "model", "left_empty", "applicant", "search", "rule", "candidate"]);
+  return readOneOf(value, at, fail, ["resume", "posting", "model", "left_empty", "applicant", "search", "referral", "rule", "candidate"]);
 }
 
 export function readAnswerState(value: unknown, at: string, fail: Fail): AnswerState {
@@ -4573,8 +4622,9 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
 }
 
 export function readApplicationEvent(value: unknown, at: string, fail: Fail): ApplicationEvent {
-  const fields = readFields(value, at, fail, ["at", "form", "from_stage", "kind", "made_by", "mail", "reply", "to_stage"]);
+  const fields = readFields(value, at, fail, ["answer", "at", "form", "from_stage", "kind", "made_by", "mail", "reply", "to_stage"]);
   return {
+    "answer": (fields["answer"] === null ? null : readReferralAnswer(fields["answer"], child(at, "answer"), fail)),
     "at": readInteger(fields["at"], child(at, "at"), fail, -9007199254740991, 9007199254740991),
     "form": (fields["form"] === null ? null : readTriedForm(fields["form"], child(at, "form"), fail)),
     "from_stage": (fields["from_stage"] === null ? null : readApplicationStage(fields["from_stage"], child(at, "from_stage"), fail)),
@@ -4587,7 +4637,7 @@ export function readApplicationEvent(value: unknown, at: string, fail: Fail): Ap
 }
 
 export function readApplicationEventKind(value: unknown, at: string, fail: Fail): ApplicationEventKind {
-  return readOneOf(value, at, fail, ["logged", "stage_change", "notes", "resume_edited", "started", "resume_written", "form_tried", "person_replied"]);
+  return readOneOf(value, at, fail, ["logged", "stage_change", "notes", "resume_edited", "started", "resume_written", "form_tried", "person_replied", "referral_answered"]);
 }
 
 export function readApplicationForm(value: unknown, at: string, fail: Fail): ApplicationForm {
@@ -5378,7 +5428,7 @@ export function readInstalledChrome(value: unknown, at: string, fail: Fail): Ins
 }
 
 export function readJob(value: unknown, at: string, fail: Fail): Job {
-  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_place_unclear", "is_place_unread", "is_tracked", "is_unread", "last_seen_at", "location", "misses", "names_place", "pay", "posted_at", "price", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
+  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_place_unclear", "is_place_unread", "is_tracked", "is_unread", "last_seen_at", "location", "misses", "names_place", "pay", "posted_at", "price", "referrer", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
   return {
     "can_score": readBoolean(fields["can_score"], child(at, "can_score"), fail),
     "closed_at": (fields["closed_at"] === null ? null : readInteger(fields["closed_at"], child(at, "closed_at"), fail, -9007199254740991, 9007199254740991)),
@@ -5398,6 +5448,7 @@ export function readJob(value: unknown, at: string, fail: Fail): Job {
     "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
     "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
     "price": (fields["price"] === null ? null : readCallPrice(fields["price"], child(at, "price"), fail)),
+    "referrer": (fields["referrer"] === null ? null : readReferrer(fields["referrer"], child(at, "referrer"), fail)),
     "score_error": (fields["score_error"] === null ? null : readErrorCode(fields["score_error"], child(at, "score_error"), fail)),
     "scoring": (fields["scoring"] === null ? null : readOperationState(fields["scoring"], child(at, "scoring"), fail)),
     "source": readString(fields["source"], child(at, "source"), fail),
@@ -5476,6 +5527,14 @@ export function readJobReferral(value: unknown, at: string, fail: Fail): JobRefe
     "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
     "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
     "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
+export function readJobReferrer(value: unknown, at: string, fail: Fail): JobReferrer {
+  const fields = readFields(value, at, fail, ["id", "referrer"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    ...(fields["referrer"] === undefined ? {} : { "referrer": (fields["referrer"] === null ? null : readReferrer(fields["referrer"], child(at, "referrer"), fail)) }),
   };
 }
 
@@ -6168,6 +6227,14 @@ export function readReasonKind(value: unknown, at: string, fail: Fail): ReasonKi
   return readOneOf(value, at, fail, ["fit", "gap"]);
 }
 
+export function readReferralAnswer(value: unknown, at: string, fail: Fail): ReferralAnswer {
+  const fields = readFields(value, at, fail, ["answer", "question"]);
+  return {
+    "answer": readString(fields["answer"], child(at, "answer"), fail),
+    "question": readString(fields["question"], child(at, "question"), fail),
+  };
+}
+
 export function readReferralPerson(value: unknown, at: string, fail: Fail): ReferralPerson {
   const fields = readFields(value, at, fail, ["accepted_at", "asks", "contact_id", "degree", "found_at", "headline", "is_archived", "is_never", "location", "name", "not_asked", "replies", "role", "since", "standing", "url"]);
   return {
@@ -6195,6 +6262,15 @@ export function readReferrals(value: unknown, at: string, fail: Fail): Referrals
   return {
     "account": readPeopleAccount(fields["account"], child(at, "account"), fail),
     "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readJobReferral(item, at, fail)),
+  };
+}
+
+export function readReferrer(value: unknown, at: string, fail: Fail): Referrer {
+  const fields = readFields(value, at, fail, ["contact", "may_name", "name"]);
+  return {
+    "contact": readString(fields["contact"], child(at, "contact"), fail),
+    "may_name": readBoolean(fields["may_name"], child(at, "may_name"), fail),
+    "name": readString(fields["name"], child(at, "name"), fail),
   };
 }
 
@@ -6807,6 +6883,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "jobs.list": (value, fail) => readJobList(value, "", fail),
   "jobs.read": (value, fail) => readJob(value, "", fail),
   "jobs.restore": (value, fail) => readJob(value, "", fail),
+  "jobs.set_referrer": (value, fail) => readJob(value, "", fail),
   "jobs.trash": (value, fail) => readJob(value, "", fail),
   "llm.holds.list": (value, fail) => readHolds(value, "", fail),
   "llm.holds.retry": (value, fail) => readHolds(value, "", fail),

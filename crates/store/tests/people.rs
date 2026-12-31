@@ -3,7 +3,7 @@ use std::error::Error;
 use findsyoujobs_store::applications;
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
-use findsyoujobs_store::people::{self, Answer, Ask, AskKind, AskState, Found, Role};
+use findsyoujobs_store::people::{self, Answer, Ask, AskKind, AskState, Found, Referrer, Role};
 use findsyoujobs_store::{MIGRATIONS, add_functions};
 use rusqlite::Connection;
 use serde_json::Value;
@@ -377,5 +377,67 @@ fn the_last_operation_of_a_kind_says_when_an_application_was_tried() -> Outcome 
         return Err("not 1 try".into());
     };
     assert_eq!((queued.state, queued.ended_at), (State::Queued, None));
+    Ok(())
+}
+
+#[test]
+fn r11_38_a_form_names_who_allowed_it_or_else_the_first_who_said_yes_and_took_nothing_back()
+-> Outcome {
+    let rig = Rig::new()?;
+    let named = |application: &str| {
+        let found = people::referred_by(&rig.db, application)?;
+        Ok::<_, Box<dyn Error>>(found.map(|one| (one.name, one.contact)))
+    };
+    let mut asked = Vec::new();
+    for name in ["Dev P.", "Rhea N."] {
+        let found = Found {
+            name: name.to_owned(),
+            ..person(name, 2)
+        };
+        people::found(&rig.db, &rig.application, &[found], NOW)?;
+        let mut all = people::people(&rig.db)?.into_iter();
+        let one = all.find(|one| one.handle == name).ok_or("nobody")?;
+        rig.queue(&one.contact_id, AskKind::Invite, NOTE)?;
+        asked.push(one.contact_id);
+    }
+    let says = |contact: &str, quote: &str, answer: Answer, at: i64| {
+        people::reply(&rig.db, contact, quote, at)?;
+        let mut all = people::replies(&rig.db)?.into_iter();
+        let reply = all.find(|one| one.quote == quote).ok_or("no reply")?;
+        Ok::<_, Box<dyn Error>>(people::answer(&rig.db, &reply.id, answer)?)
+    };
+    says(&asked[0], "Yes, before any ask", Answer::Yes, NOW + 1)?;
+    assert_eq!(named(&rig.application)?, None, "nothing went out");
+    for ask in people::asks(&rig.db)? {
+        people::sending(&rig.db, &ask.id, &["invites"], NOW)?;
+        people::sent(&rig.db, &ask.id, NOW)?;
+    }
+    says(&asked[1], "Which role?", Answer::Other, NOW + 2)?;
+    says(&asked[1], "Happy to refer you", Answer::Yes, NOW + 3)?;
+    let by = |name: &str, contact: &str| Some((name.to_owned(), contact.to_owned()));
+    assert_eq!(named(&rig.application)?, by("Dev P.", ""));
+    says(&asked[0], "Sorry, I can't after all", Answer::No, NOW + 4)?;
+    assert_eq!(named(&rig.application)?, by("Rhea N.", ""));
+    says(&asked[1], "It is done", Answer::Other, NOW + 5)?;
+    assert_eq!(named(&rig.application)?, by("Rhea N.", ""));
+
+    let job = applications::get(&rig.db, &rig.application)?;
+    let job = job.ok_or("no application")?.0.job_id;
+    let mut mira = Referrer {
+        name: "Mira K.".to_owned(),
+        contact: "mira@example.com".to_owned(),
+        may_name: false,
+    };
+    people::set_referrer(&rig.db, &job, Some(&mira))?;
+    assert_eq!(named(&rig.application)?, by("Rhea N.", ""), "not allowed");
+    mira.may_name = true;
+    people::set_referrer(&rig.db, &job, Some(&mira))?;
+    assert_eq!(people::referrer(&rig.db, &job)?, Some(mira));
+    assert_eq!(named(&rig.application)?, by("Mira K.", "mira@example.com"));
+    let other = application(&rig.db, "Tideline")?;
+    assert_eq!(named(&other)?, None, "another job got the name");
+    people::set_referrer(&rig.db, &job, None)?;
+    assert_eq!(people::referrer(&rig.db, &job)?, None);
+    assert_eq!(named(&rig.application)?, by("Rhea N.", ""));
     Ok(())
 }
