@@ -21,6 +21,9 @@ use crate::runner::kinds::OpCtx;
 const DAY_MS: i64 = 24 * 60 * 60 * 1_000;
 /// The first ask after a sign-in waits this long, so the account does not start with one.
 const AFTER_SIGN_IN_MS: i64 = 20 * 60 * 1_000;
+/// A send that broke after its point of no return gives no rest of its own, so the next one waits for the
+/// longest rest between 2 sends (R12.11).
+const LONGEST_REST_MS: i64 = 15 * 60 * 1_000;
 /// How often the app looks for an ask that may have gone out before it says that nobody can tell.
 const MOST_LOOKS: u32 = 3;
 /// How much of a reply the app keeps.
@@ -434,6 +437,14 @@ fn keep_fault(
                 store::put_off(db, &ask.id, now + DAY_MS)?;
             }
         }
+    }
+    if let Some(ask) = ask
+        && ask.state == AskState::Queued
+        && is_out(ask)?
+    {
+        let mut account = store::account(db)?;
+        account.next_send_at = account.next_send_at.max(now + LONGEST_REST_MS);
+        store::set_account(db, &account)?;
     }
     Ok(())
 }
