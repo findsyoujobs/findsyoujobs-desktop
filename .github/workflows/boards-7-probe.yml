@@ -25,4 +25,5 @@ jobs:
         with:
           tool: cargo-nextest@0.9.155
       - run: google-chrome --version
+      - run: cargo clippy -p findsyoujobs --all-targets -- -D warnings
       - run: cargo nextest run -p findsyoujobs --test job_board --no-capture
