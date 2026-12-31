@@ -31,7 +31,7 @@ REQUIRED = {
     "Kani",
 }
 GITHUBS_MACHINES = {"ubuntu-22.04", "ubuntu-latest", "macos-15", "macos-26", "windows-latest"}
-PUSHES = {"ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
+PUSHES = {"app.yml": '["*", "!main"]', "ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
 EVENTS = ("pull_request", "merge_group", "push")
 SYSTEMS = ("Linux", "macOS", "Windows")
 BRANCH_PUSH = "a push to a builder's branch"
@@ -263,15 +263,22 @@ class Workflows(unittest.TestCase):
             self.assertRegex(triggers(name), r"(?m)^  pull_request:$", name)
             self.assertRegex(triggers(name), r"(?m)^  merge_group:$", name)
 
-    def test_a_push_to_build_runs_the_checks_and_keeps_the_app_it_builds(self):
+    def test_a_push_to_build_or_to_a_builders_branch_runs_the_checks_and_keeps_the_app_it_builds(self):
         for name, branches in PUSHES.items():
             self.assertIn(f"  push:\n    branches: {branches}", triggers(name), name)
-        self.assertEqual(triggers("app.yml"), "  push:\n    branches: [build]")
         self.assertNotIn("cancel-in-progress", workflows()["app.yml"])
         app = dict(steps(job(APP_JOB)))
         self.assertIn("        run: pnpm tauri build --debug --bundles app\n", app["The bundle"])
         self.assertRegex(job(APP_JOB), r"(?m)^      FINDSYOUJOBS_GOOGLE_CLIENT_ID: \S+$")
         self.assertIn("          if-no-files-found: error\n", app["actions/upload-artifact@v7"])
+
+    def test_an_app_waits_only_for_an_older_app_of_its_own_branch(self):
+        group = re.search(r"^  group: (.+)$", workflows()["app.yml"], re.M).group(1)
+        text = " + '-' + ".join(re.findall(r"\$\{\{ (.+?) \}\}", group))
+        self.assertEqual([evaluate(text, event) for event in (BRANCH_PUSH, "push")], ["W-refs/heads/boards-8", "W-refs/heads/build"])
+
+    def test_only_a_push_to_build_saves_the_cache_of_the_app_since_no_other_branch_can_read_it(self):
+        self.assertIn("          save-if: ${{ github.ref == 'refs/heads/build' }}\n", dict(steps(job(APP_JOB)))[RUST_CACHE])
 
     def test_a_job_with_a_matrix_has_no_condition_since_a_skipped_matrix_reports_no_name_per_os(self):
         for name in MATRIX_JOBS:
