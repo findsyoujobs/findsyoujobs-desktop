@@ -56,6 +56,8 @@ jobs:
         run: cargo fmt --all --check
       - uses: ./.github/actions/debian-packages
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
+      - uses: ./.github/actions/newest-chrome
+        if: steps.scope.outputs.rust == 'true'
       - name: cargo clippy
         if: steps.scope.outputs.rust == 'true'
         run: cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings
@@ -120,6 +122,8 @@ jobs:
         with:
           python-version: "3.13"
       - uses: ./.github/actions/debian-packages
+        if: steps.scope.outputs.rust == 'true'
+      - uses: ./.github/actions/newest-chrome
         if: steps.scope.outputs.rust == 'true'
       - uses: taiki-e/install-action@v2
         if: steps.scope.outputs.rust == 'true'
