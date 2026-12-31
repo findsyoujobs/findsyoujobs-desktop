@@ -1351,6 +1351,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "nix",
+ "schemars 1.2.3",
  "serde",
  "serde_json",
  "tokio",
@@ -1474,6 +1475,7 @@ name = "findsyoujobs-sources"
 version = "0.1.0"
 dependencies = [
  "blake2",
+ "dom_query",
  "fastrand",
  "flate2",
  "icu_normalizer",
@@ -1488,6 +1490,7 @@ dependencies = [
  "time",
  "tokio",
  "tokio-rustls",
+ "toml",
  "url",
 ]
 

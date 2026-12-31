@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::app::NoInput;
 use crate::countries;
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::forbid_extra;
 use crate::places;
@@ -94,6 +94,9 @@ pub struct Settings {
     /// Whether the app may pay for calls once a plan is used up. While it is false, those calls wait for the
     /// plan to reset.
     pub extra_usage_allowed: bool,
+    /// "Submit on autopilot": whether the app and Casey may send an application on their own. The user's
+    /// own press on "Apply now" always may.
+    pub autopilot_apply: bool,
 }
 
 /// The input of `settings.update`. A field it leaves out stays as it is.
@@ -164,6 +167,13 @@ pub struct SettingsPatch {
     )]
     #[cfg_attr(feature = "schema", schemars(with = "bool"))]
     pub extra_usage_allowed: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub autopilot_apply: Option<bool>,
 }
 
 impl TryFrom<Row> for Settings {
@@ -180,6 +190,7 @@ impl TryFrom<Row> for Settings {
             spend_limit_month_usd: row.spend_limit_month_usd,
             spend_limit_day_usd: row.spend_limit_day_usd,
             extra_usage_allowed: row.extra_usage_allowed,
+            autopilot_apply: row.autopilot_apply,
         })
     }
 }
@@ -209,6 +220,10 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Settings, CoreError> {
 }
 
 pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreError> {
+    if patch.autopilot_apply.is_some() && matches!(ctx.caller, Caller::Agent(_)) {
+        let detail = "only the user turns \"Submit on autopilot\" on or off";
+        return Err(CoreError::new(ErrorCode::OnlyTheUser, detail));
+    }
     let operations = patch.operations_retention_days;
     let logs = patch.log_retention_days;
     offered(
@@ -250,6 +265,7 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
                 .unwrap_or(old.spend_limit_month_usd),
             spend_limit_day_usd: patch.spend_limit_day_usd.unwrap_or(old.spend_limit_day_usd),
             extra_usage_allowed: patch.extra_usage_allowed.unwrap_or(old.extra_usage_allowed),
+            autopilot_apply: patch.autopilot_apply.unwrap_or(old.autopilot_apply),
         };
         settings::set(db, &new)?;
         let checked = index.map_or(Ok(()), |index| search::check(db, index, None));

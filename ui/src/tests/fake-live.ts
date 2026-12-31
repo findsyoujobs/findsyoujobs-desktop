@@ -10,6 +10,12 @@ export function fakeLive() {
   let shown: Input<"browser.show"> | undefined;
   let channel: Channel | undefined;
 
+  function driven(input: unknown, is_taken: boolean): object {
+    const { page } = input as Input<"browser.take_control">;
+    pages = pages.map((one) => (one.id === page ? { ...one, is_taken } : one));
+    return {};
+  }
+
   return {
     shown: () => shown,
     hold(...open: LivePage[]): void {
@@ -37,6 +43,12 @@ export function fakeLive() {
         case "browser.hide":
           shown = undefined;
           return {};
+        case "browser.take_control":
+          return driven(input, true);
+        case "browser.hand_back":
+          return driven(input, false);
+        case "browser.input":
+          return {};
         default:
           return undefined;
       }
@@ -48,6 +60,7 @@ export function fakeLive() {
 export function fakeScreen(first: { width: number; height: number }) {
   const observers = new Map<Element, ResizeObserver>();
   const drawn: string[] = [];
+  let size = first;
   let hidden = false;
 
   class FakeObserver implements ResizeObserver {
@@ -74,6 +87,9 @@ export function fakeScreen(first: { width: number; height: number }) {
   }
 
   vi.stubGlobal("ResizeObserver", FakeObserver);
+  vi.spyOn(HTMLCanvasElement.prototype, "clientWidth", "get").mockImplementation(() => size.width);
+  vi.spyOn(HTMLCanvasElement.prototype, "clientHeight", "get").mockImplementation(() => size.height);
+  HTMLCanvasElement.prototype.setPointerCapture = () => undefined;
   vi.stubGlobal("devicePixelRatio", 2);
   vi.stubGlobal("createImageBitmap", async (jpeg: Blob) => {
     const words = await jpeg.text();
@@ -86,6 +102,7 @@ export function fakeScreen(first: { width: number; height: number }) {
   return {
     drawn,
     resize(room: { width: number; height: number }): void {
+      size = room;
       for (const [element, observer] of observers) (observer as FakeObserver).tell(element, room);
     },
     hide(now: boolean): void {

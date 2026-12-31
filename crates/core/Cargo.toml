@@ -6,7 +6,7 @@ license.workspace = true
 publish = false
 
 [features]
-schema = ["dep:schemars", "findsyoujobs-docs/schema", "findsyoujobs-store/schema"]
+schema = ["dep:schemars", "findsyoujobs-cdp/schema", "findsyoujobs-docs/schema", "findsyoujobs-store/schema"]
 test-seams = ["findsyoujobs-mail/test-seams", "findsyoujobs-store/test-seams"]
 
 [dependencies]

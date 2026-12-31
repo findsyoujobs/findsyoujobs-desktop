@@ -5,17 +5,42 @@ const day = 86_400_000;
 
 /** Every kind of job board the core reads, by the name its site gives itself. */
 export const boards: Readonly<Record<string, string>> = {
+  arbeitnow: "Arbeitnow",
+  arbeitsagentur: "Arbeitsagentur",
   ashby: "Ashby",
   bamboohr: "BambooHR",
   breezy: "Breezy",
+  foundit: "foundit",
+  glassdoor: "Glassdoor",
   greenhouse: "Greenhouse",
+  hackernews: "Hacker News",
+  indeed: "Indeed",
+  instahyre: "Instahyre",
   lever: "Lever",
+  naukri: "Naukri",
   personio: "Personio",
   recruitee: "Recruitee",
+  reed: "Reed",
+  remoteok: "Remote OK",
+  remotive: "Remotive",
+  rss: "RSS",
   smartrecruiters: "SmartRecruiters",
   teamtailor: "Teamtailor",
+  weworkremotely: "We Work Remotely",
   workable: "Workable",
   workday: "Workday",
+  xing: "XING",
+};
+
+/** The job boards that the core can't read in any country yet. */
+const planned: Readonly<Record<string, string>> = {
+  adzuna: "Adzuna",
+  cvlibrary: "CV-Library",
+  cwjobs: "CWJobs",
+  linkedin: "LinkedIn",
+  seek: "Seek",
+  stepstone: "StepStone",
+  totaljobs: "Totaljobs",
 };
 
 /** The name of each part of a job search. */
@@ -31,7 +56,7 @@ export const parts = {
 } as const satisfies Record<SearchPart, string>;
 
 export function boardName(source: string): string {
-  const name = boards[source];
+  const name = boards[source] ?? planned[source];
   if (name === undefined) {
     throw new Error(`the core names the job board ${source}, and ui/src/discover/words.ts has no name for it`);
   }

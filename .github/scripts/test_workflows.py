@@ -39,10 +39,13 @@ def variable_for(hosted: str) -> str:
 
 
 RUNNER_RESET = "runner-reset.yml"
+PUSHES = {"ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
 EVENTS = ("pull_request", "merge_group", "push")
+BRANCH_PUSH = "a push to a builder's branch"
 SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
+DEBIAN = "./.github/actions/debian-packages"
 REACH_JOB = "Each assertion in a changed Rust test runs"
 APP_JOB = "The macOS app"
 CACHE_JOB = "The dependencies that CI starts from (${{ matrix.os }})"
@@ -102,14 +105,14 @@ def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[
     """The value of a GitHub expression that these workflows use, for 1 event."""
     fields = {
         "pull_request": {
-            "github.event.pull_request.base.sha": "pr-base",
             "github.event.pull_request.number": "7",
             "github.ref": "refs/pull/7/merge",
         },
-        "merge_group": {"github.event.merge_group.base_sha": "queue-base", "github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
+        "merge_group": {"github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
         "push": {"github.event.before": "pushed-over", "github.ref": "refs/heads/build"},
+        BRANCH_PUSH: {"github.event.before": "0" * 40, "github.ref": "refs/heads/boards-8"},
     }[event]
-    fields |= {"github.event_name": event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
+    fields |= {"github.event_name": "push" if event == BRANCH_PUSH else event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
     text = re.sub(r"^\$\{\{ | \}\}$", "", expression)
     if "env.SLOW" in text:
         slow = re.search(r"^  SLOW: (.+)$", workflows()["ci.yml"], re.M).group(1)
@@ -188,12 +191,16 @@ class Workflows(unittest.TestCase):
             self.assertEqual("          save-if: false\n" in step, name != CACHE_JOB, name)
 
     def test_a_push_to_main_builds_only_when_the_dependencies_changed_since_the_merge_group_tested_it(self):
-        for name in ("ci.yml", "repo.yml"):
-            self.assertIn("  push:\n    branches: [build]", triggers(name), name)
-        builds = [text for _, text in steps(job(CACHE_JOB)) if "cargo " in text or "apt-get" in text]
-        self.assertEqual(len(builds), 2)
-        for step in builds:
-            self.assertRegex(step, r"(?m)^        if: .*steps\.rust\.outputs\.cache-hit != 'true'$")
+        for name, branches in PUSHES.items():
+            self.assertIn(f"  push:\n    branches: {branches}", triggers(name), name)
+        build = next(text for _, text in steps(job(CACHE_JOB)) if "cargo " in text)
+        self.assertRegex(build, r"(?m)^        if: steps\.rust\.outputs\.cache-hit != 'true'$")
+
+    def test_every_linux_job_installs_the_debian_packages_that_a_push_to_main_keeps(self):
+        self.assertEqual([name for name, text in workflows().items() if "apt-get" in text], [])
+        users = [field(block, "name") for _, block in jobs() if DEBIAN in block]
+        self.assertEqual(sorted(users), sorted([CACHE_JOB, *SCOPED_JOBS]))
+        self.assertEqual(condition(dict(steps(job(CACHE_JOB)))[DEBIAN], 8), "runner.os == 'Linux'")
 
     def test_the_reach_check_runs_beside_the_rust_job(self):
         self.assertNotIn("reach_check.py", job(MATRIX_JOBS[0]))
@@ -240,8 +247,8 @@ class Workflows(unittest.TestCase):
             self.assertRegex(triggers(name), r"(?m)^  merge_group:$", name)
 
     def test_a_push_to_build_runs_the_checks_and_keeps_the_app_it_builds(self):
-        for name in ("ci.yml", "repo.yml"):
-            self.assertIn("  push:\n    branches: [build]", triggers(name), name)
+        for name, branches in PUSHES.items():
+            self.assertIn(f"  push:\n    branches: {branches}", triggers(name), name)
         self.assertEqual(triggers("app.yml"), "  push:\n    branches: [build]")
         self.assertNotIn("cancel-in-progress", workflows()["app.yml"])
         app = dict(steps(job(APP_JOB)))
@@ -253,18 +260,46 @@ class Workflows(unittest.TestCase):
         for name in MATRIX_JOBS:
             self.assertEqual(condition(job(name), 4), "true", name)
 
-    def test_the_base_of_a_change_is_right_for_each_event(self):
+    def test_a_push_to_a_builders_branch_runs_every_step_of_the_rust_and_ui_jobs_that_a_push_to_build_runs(self):
+        for name in (*MATRIX_JOBS, REACH_JOB):
+            self.assertEqual(running(name, BRANCH_PUSH), running(name, "push"), name)
+        self.assertEqual(running("Kani", BRANCH_PUSH), [])
+
+    def test_a_branch_compares_with_build_since_its_first_push_has_no_commit_before_it(self):
+        base = re.search(r"^  BASE: (.+)$", workflows()["ci.yml"], re.M).group(1)
+        self.assertEqual(evaluate(base, BRANCH_PUSH), "origin/build")
+
+    def test_a_check_compares_with_the_main_that_the_change_was_merged_into(self):
         for name in ("ci.yml", "repo.yml"):
             base = re.search(r"^  BASE: (.+)$", workflows()[name], re.M).group(1)
-            self.assertEqual([evaluate(base, event) for event in EVENTS], ["pr-base", "queue-base", "pushed-over"])
-            self.assertEqual(workflows()[name].count("base.sha"), 1, f"{name}: a step reads a base of its own")
+            self.assertEqual([evaluate(base, event) for event in EVENTS], ["HEAD^1", "HEAD^1", "pushed-over"], name)
+        self.assertIn('proof_check.py "HEAD^1..HEAD"', workflows()["proof.yml"])
+        for name, text in workflows().items():
+            self.assertNotRegex(text, r"base[._]sha", f"{name}: GitHub can name a main that is older than the merge")
+
+    def test_a_job_that_compares_with_the_base_has_the_history_to_find_it(self):
+        compares = [block for _, block in jobs() if "$BASE" in block or "HEAD^1" in block]
+        self.assertGreaterEqual(len(compares), 9)
+        for block in compares:
+            checkout = next(text for step, text in steps(block) if step.startswith("actions/checkout@"))
+            self.assertIn("          fetch-depth: 0\n", checkout, field(block, "name"))
+            self.assertNotIn("git fetch", block, field(block, "name"))
 
     def test_no_run_waits_for_or_cancels_the_run_of_another_event(self):
         for name in ("ci.yml", "repo.yml", "proof.yml"):
             group = re.search(r"^  group: (.+)$", workflows()[name], re.M).group(1)
             keys = [re.sub(r"\$\{\{ .+? \}\}", lambda m: evaluate(m[0], event), group) for event in EVENTS]
             self.assertEqual(keys, ["W-pull_request-7", "W-merge_group-head", "W-push-head"], name)
-            self.assertIn("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n", workflows()[name])
+
+    def test_a_push_cancels_the_older_run_of_its_pull_request_or_branch_and_no_run_of_build_or_the_queue(self):
+        cancels = {
+            name: re.search(r"^  cancel-in-progress: (.+)$", workflows()[name], re.M).group(1) for name in ("ci.yml", "repo.yml", "proof.yml")
+        }
+        for name, cancel in cancels.items():
+            self.assertEqual([evaluate(cancel, event) for event in EVENTS], [True, False, False], name)
+        self.assertTrue(evaluate(cancels["ci.yml"], BRANCH_PUSH))
+        group = re.search(r"^  group: (.+)$", workflows()["ci.yml"], re.M).group(1)
+        self.assertEqual(re.sub(r"\$\{\{ .+? \}\}", lambda m: evaluate(m[0], BRANCH_PUSH), group), "W-push-refs/heads/boards-8")
 
     def test_the_proofs_run_in_the_queue_and_the_mutants_run_only_on_a_labelled_pull_request(self):
         self.assertIn("types: [opened, synchronize, reopened, labeled]", workflows()["ci.yml"])

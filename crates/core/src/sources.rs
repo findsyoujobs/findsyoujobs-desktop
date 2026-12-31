@@ -1,15 +1,18 @@
-use findsyoujobs_sources::board::Board;
+use findsyoujobs_sources::board::{Board, lists_newest};
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::sources::{self, Source};
 use findsyoujobs_store::{DueAt, ops};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
+use crate::boards;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::places;
 use crate::prefs::{self, Prefs, spelled_out};
 use crate::scan::{self, BoardReport, ScanReport};
 use crate::schedule::{Plan, ScanEvery};
+use crate::search::Search;
 
 /// The company to follow: its name, or a link into its job board or its own site.
 #[derive(Deserialize)]
@@ -46,6 +49,8 @@ pub struct FollowedBoard {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Sources {
     pub sources: Vec<FollowedSource>,
+    /// The job boards that the app can't read yet, for each country of the user's search that has some.
+    pub missing: Vec<MissingBoards>,
     /// Null until a scan finished.
     pub last_scan: Option<LastScan>,
     pub scan_every: ScanEvery,
@@ -56,6 +61,16 @@ pub struct Sources {
         schemars(range(min = 0, max = 9_007_199_254_740_991_u64))
     )]
     pub next_scan_at: Option<i64>,
+}
+
+/// The job boards of 1 country that the app can't read there yet.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct MissingBoards {
+    /// The country's ISO 3166-1 alpha-2 code.
+    pub country: String,
+    /// The kinds of job board, such as `linkedin`.
+    pub boards: Vec<String>,
 }
 
 /// What the last finished scan did with all its job boards, followed or not.
@@ -108,7 +123,7 @@ pub struct FollowedSource {
     pub url: String,
     /// The kind of job board, such as `greenhouse`.
     pub source: String,
-    /// The company's name, or null until the app has 1 of its jobs.
+    /// The company's name, or null until the app has 1 of its jobs, and for a board of many companies.
     pub company: Option<String>,
     /// Null when the last finished scan did not include this board.
     pub last_read: Option<LastRead>,
@@ -214,7 +229,8 @@ pub async fn unfollow(ctx: Ctx, input: Unfollow) -> Result<NoOutput, CoreError> 
 }
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
-    let read = |db: &_| {
+    let (index, now) = (places::index().await?, ctx.clock.now());
+    let read = move |db: &_| {
         let last = ops::last_result(db, scan::KIND)?;
         Ok((
             sources::followed(db)?,
@@ -222,10 +238,11 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             last,
             prefs::read(db),
             Plan::read(db)?,
+            Search::read(db, index, now),
         ))
     };
-    let (followed, boards, last, wanted, plan) = ctx.store.read(read).await?;
-    let (wanted, plan) = (wanted?, plan?);
+    let (followed, boards, last, wanted, plan, search) = ctx.store.read(read).await?;
+    let (wanted, plan, search) = (wanted?, plan?, search?);
     let last: Option<(i64, ScanReport)> = last
         .map(|(at, result)| serde_json::from_value(result).map(|report| (at, report)))
         .transpose()
@@ -245,16 +262,21 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
         .map(|board| FollowedSource {
             last_read: last_read(&board.url),
             url: board.url,
+            company: board.company.filter(|_| !lists_newest(&board.source)),
             source: board.source,
-            company: board.company,
         })
         .collect();
+    let missing = search.countries().into_iter().map(|country| MissingBoards {
+        country: country.to_owned(),
+        boards: boards::missing(&ctx, country),
+    });
     let last_scan = last.map(|(_, report)| LastScan::of(report, &boards, &wanted));
     Ok(Sources {
         sources,
+        missing: missing.filter(|gap| !gap.boards.is_empty()).collect(),
         last_scan,
         scan_every: plan.every,
-        next_scan_at: plan.next(ctx.clock.now()).map(DueAt::at_ms),
+        next_scan_at: plan.next(now).map(DueAt::at_ms),
     })
 }
 

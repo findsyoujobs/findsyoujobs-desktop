@@ -5,13 +5,14 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::watch;
 
+use super::Driver;
 use crate::client::{Client, Event, SessionId};
 use crate::commands::browser::DownloadWillBegin;
 use crate::commands::page::{
     DialogKind, Disposition, Enable, Frame, FrameDetached, FrameNavigated,
     FrameRequestedNavigation, FrameTree, GetFrameTree, HandleJavaScriptDialog,
-    JavaScriptDialogOpening, LifecycleEvent, LoaderId, SetInterceptFileChooserDialog,
-    SetLifecycleEventsEnabled,
+    JavaScriptDialogOpening, LifecycleEvent, LoaderId, NavigatedWithinDocument,
+    SetInterceptFileChooserDialog, SetLifecycleEventsEnabled,
 };
 use crate::commands::runtime::{FrameId, RunIfWaitingForDebugger};
 use crate::commands::target::{
@@ -50,6 +51,8 @@ pub struct DialogAnswer {
 pub(super) struct PageState {
     pub documents: Vec<Document>,
     parents: HashMap<SessionId, SessionId>,
+    /// Where the page's own document stands now.
+    pub url: String,
     /// The page's own documents, the newest last.
     pub arrived: Vec<LoaderId>,
     pub loaded: bool,
@@ -59,6 +62,7 @@ pub(super) struct PageState {
     pub asked: Vec<FrameId>,
     /// The app itself leaves the document, so a `beforeunload` dialog is accepted.
     pub leaving: bool,
+    pub driver: Driver,
     pub expected: Option<DialogAnswer>,
     pub dialogs: Vec<Dialog>,
     pub downloads: Vec<String>,
@@ -163,8 +167,13 @@ impl Listener {
             if *session == self.session && frame.id == self.target.main_frame() {
                 state.arrived.push(frame.loader_id.clone());
                 state.loaded = false;
+                state.url.clone_from(&frame.url);
             }
             state.show(session, frame);
+        } else if let Some(moved) = event.parse::<NavigatedWithinDocument>()? {
+            if moved.frame_id == self.target.main_frame() {
+                state.url = moved.url;
+            }
         } else if let Some(FrameRequestedNavigation {
             frame_id,
             disposition,
@@ -237,6 +246,9 @@ impl Listener {
         self.client.call(session, &choosers).await?;
         let tree = self.client.call(session, &GetFrameTree {}).await?;
         self.state.send_modify(|state| {
+            if own && state.url.is_empty() {
+                state.url.clone_from(&tree.frame_tree.frame.url);
+            }
             if own || state.parents.contains_key(known) {
                 state.keep(known, tree.frame_tree);
             }

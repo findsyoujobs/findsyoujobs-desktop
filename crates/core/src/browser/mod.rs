@@ -4,6 +4,7 @@
 mod chrome;
 mod error;
 mod hang;
+mod identity;
 mod installed;
 pub mod live;
 mod tab;
@@ -12,14 +13,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub use findsyoujobs_cdp::page::{
-    Arrival, AxEntry, Dialog, DialogAnswer, Key, Keystroke, Leave, MousePath, Node, Page,
+    Arrival, AxEntry, Dialog, DialogAnswer, Driver, Key, Keystroke, Leave, MousePath, Node, Page,
     PageError, Paper, PathStep, PdfOptions, Pressed, TypingPlan,
 };
 
 pub use chrome::installed_at;
 pub use error::BrowserError;
+pub use identity::{Identity, Screen};
 pub use installed::{BrowserStatus, InstalledChrome, status};
-pub use live::{Frame, Live, Watched};
+pub use live::{Answers, Frame, Live, Watched};
 pub use tab::Tab;
 
 use crate::clock::{Clock, Deadline};
@@ -66,6 +68,17 @@ impl Host {
     /// Opens a blank tab for a site, and starts Chrome when it does not run.
     pub async fn open(&self, jar: Jar) -> Result<Tab, BrowserError> {
         Tab::open(&self.sites, jar, &self.clock).await
+    }
+
+    /// Names the candidate's main display, once, before a site has to see the candidate's own Chrome.
+    pub fn is_on(&self, display: Screen) {
+        self.sites.display.get_or_init(|| display);
+    }
+
+    /// Shows every site this identity from now on, also after the app starts again. It waits until each open tab has
+    /// closed, so no caller may hold 1.
+    pub async fn set_identity(&self, identity: Identity) -> Result<(), BrowserError> {
+        self.sites.set_identity(identity).await
     }
 
     /// Prints `html` to a PDF, in a Chrome that visits no site.

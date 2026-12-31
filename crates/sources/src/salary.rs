@@ -78,7 +78,7 @@ const UNSCALED: f64 = 1000.0;
 
 static CODE: LazyLock<Regex> = LazyLock::new(|| {
     pattern(&format!(
-        r"(?i)(?:^|[^a-z])({}|Rs|LPA)(?:[^a-z]|$)",
+        r"(?i)(?:^|[^a-z])({}|Rs|LPA|lakhs?|lacs?)(?:[^a-z]|$)",
         CODES.join("|")
     ))
 });
