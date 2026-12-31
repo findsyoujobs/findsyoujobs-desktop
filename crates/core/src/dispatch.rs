@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::{broadcast, watch};
 
-use crate::agent::chats;
+use crate::agent::{chats, nudges};
 use crate::app;
 use crate::applicant;
 use crate::applications;
@@ -1100,6 +1100,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<mail::MailStatus>,
         call: |ctx, input| json_call(ctx, input, mail::status),
+    },
+    ActionSpec {
+        name: "nudges.next",
+        description: "The nudge that Casey shows beside its bubble today: a reply from an employer, a great fit, or how many jobs are new since yesterday. It counts as shown from then on. Null when the user had 1 today, or when nothing came",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::Excluded("a nudge that Casey takes is 1 that the user never sees"),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<nudges::TodaysNudge>,
+        call: |ctx, input| json_call(ctx, input, nudges::next),
     },
     ActionSpec {
         name: "onboarding.complete",

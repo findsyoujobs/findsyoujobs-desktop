@@ -539,6 +539,7 @@
     "wanted": "Szukanie pracy",
     "applicant": "Dane kandydata",
     "job_search": "Twoje szukanie pracy",
+    "applying": "Aplikowanie",
     "mailbox": "Skrzynka pocztowa"
   },
   "general": {
@@ -547,6 +548,8 @@
     "light": "Jasny",
     "system": "Systemowy",
     "dark": "Ciemny",
+    "submits": "Wysyłanie na autopilocie",
+    "submits_line": "Aplikacje wychodzą w twoim imieniu bez kliknięcia.",
     "country": "Twój kraj",
     "pick_country": "Wybierz kraj"
   },
@@ -813,6 +816,9 @@
       "no_sending_line": "Planuje, dopasowuje i wypełnia. Nie wysyła zaproszeń, wiadomości ani aplikacji i mówi o tym.",
       "read_only_line": "Czyta twoje dane i pisze dokumenty. Nie otwiera żadnej strony."
     },
+    "nudge_reply": "{{company}} odpowiada na twoją aplikację.",
+    "nudge_fit": "{{job}} bardzo dobrze pasuje. Wynik: {{score}}.",
+    "nudge_new": "Nowe oferty od wczoraj: {{number}}",
     "face": {
       "open": "{{chat}}, otwarty",
       "working": "{{chat}}, pracuje",

@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { Chat, ChatCard, Level, Sees } from "../api/types";
+import type { Chat, ChatCard, Level, Nudge, Sees } from "../api/types";
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
@@ -14,6 +14,7 @@ export type ChatsState = {
   opened: Opened | undefined;
   drafts: ReadonlyMap<string, string>;
   failed: { error: unknown } | undefined;
+  nudge: Nudge | undefined;
 };
 export type ChatsStore = {
   read: () => ChatsState;
@@ -40,6 +41,9 @@ export type ChatsStore = {
   setLevel: (id: string, level: Level) => void;
   /** Puts back what 1 step of Casey's changed. */
   undo: (id: string, message: string) => void;
+  /** Takes the bubble as it comes on the screen, and null as it leaves. Only a bubble on the screen shows a nudge. */
+  appear: (bubble: Element | null) => void;
+  hideNudge: () => void;
 };
 
 const page = 30;
@@ -47,10 +51,11 @@ const page = 30;
 /** Keeps the chats in step with the core, which says each time that 1 changed or that a turn waits or ends, and marks the chat on the screen as read. */
 export function startChats(): ChatsStore {
   const watchers = new Set<() => void>();
-  let state: ChatsState = { list: { phase: "loading" }, isOpen: false, opened: undefined, drafts: new Map(), failed: undefined };
+  let state: ChatsState = { list: { phase: "loading" }, isOpen: false, opened: undefined, drafts: new Map(), failed: undefined, nudge: undefined };
   let turn = Promise.resolve();
   let pages = 1;
   let wanted: string | undefined;
+  let isOut = false;
 
   function show(next: Partial<ChatsState>): void {
     state = { ...state, ...next };
@@ -126,12 +131,23 @@ export function startChats(): ChatsStore {
     else select(newest.id);
   }
 
+  async function lookForNudge(): Promise<void> {
+    if (!isOut) return;
+    try {
+      const { nudge } = await call("nudges.next", {});
+      if (nudge !== null) show({ nudge });
+    } catch (error: unknown) {
+      reportError(error);
+    }
+  }
+
   inTurn(load);
-  on("operation.changed", ({ kind }) => {
+  on("operation.changed", ({ kind, state: now }) => {
     const detail = state.opened?.detail;
     const waits = detail?.phase === "found" && detail.chat.messages.some(({ step }) => step?.state === "waiting");
     if (kind === "chat") inTurn(load);
     if (kind === "chat" || waits) inTurn(loadOpened);
+    if (now === "succeeded" && (kind === "scan" || kind === "mail_check")) inTurn(lookForNudge);
   }).catch(reportError);
   on("chat.changed", ({ id }) => {
     inTurn(load);
@@ -180,5 +196,10 @@ export function startChats(): ChatsStore {
     stop: (operation) => inTurn(() => act(() => call("operations.cancel", { id: operation }))),
     setLevel: (id, level) => inTurn(() => act(() => call("chats.set_level", { id, level }))),
     undo: (id, message) => inTurn(() => act(() => call("chats.undo", { id, message_id: message }))),
+    appear(bubble) {
+      isOut = bubble !== null;
+      if (isOut) inTurn(lookForNudge);
+    },
+    hideNudge: () => show({ nudge: undefined }),
   };
 }

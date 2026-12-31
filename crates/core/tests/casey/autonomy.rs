@@ -147,6 +147,7 @@ async fn r13_2_casey_is_told_why_only_the_user_may_call_an_excluded_action() -> 
             "mail.seen",
             "mail.settings.set",
             "mail.sign_in",
+            "nudges.next",
             "onboarding.complete",
             "resume.import",
             "resume.save",

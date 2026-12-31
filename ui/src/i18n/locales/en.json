@@ -535,6 +535,7 @@
     "wanted": "Job search",
     "applicant": "Applicant details",
     "job_search": "Your job search",
+    "applying": "Applying",
     "mailbox": "Mailbox"
   },
   "general": {
@@ -543,6 +544,8 @@
     "light": "Light",
     "system": "System",
     "dark": "Dark",
+    "submits": "Submit on autopilot",
+    "submits_line": "Applications go out under your name with no click.",
     "country": "Your country",
     "pick_country": "Pick a country"
   },
@@ -805,6 +808,9 @@
       "no_sending_line": "Plans, tailors and fills. Sends no invite, message or application, and says so.",
       "read_only_line": "Reads your data and writes documents. Opens no site."
     },
+    "nudge_reply": "{{company}} replied to your application.",
+    "nudge_fit": "{{job}} is a great fit. Its score is {{score}}.",
+    "nudge_new": "New jobs since yesterday: {{number}}",
     "face": {
       "open": "{{chat}}, open",
       "working": "{{chat}}, working",

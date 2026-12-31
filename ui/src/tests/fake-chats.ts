@@ -114,6 +114,8 @@ export function fakeChats() {
           const { title, turn } = find(id).card;
           return update(id, { title: title === "" ? text : title, mood: "think", turn: turn ?? { operation_id: `turn-${id}`, state: "running" } }, [message(text)]);
         }
+        case "nudges.next":
+          return { nudge: null };
         default:
           return undefined;
       }

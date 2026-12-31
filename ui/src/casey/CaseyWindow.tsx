@@ -1,5 +1,5 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
-import type { Chat, ChatCard } from "../api/types";
+import type { Chat, ChatCard, Nudge } from "../api/types";
 import { Casey, Face, type Pose } from "../Casey";
 import { count } from "../discover/words";
 import { Dialog } from "../Dialog";
@@ -17,11 +17,12 @@ import { List } from "./List";
 import { Messages } from "./Messages";
 import { answersOf, stoppedBy } from "./model";
 import { ModelMenu } from "./ModelMenu";
+import { Note } from "./Note";
 import { Rail, type Side } from "./Rail";
 import type { View } from "./view";
 import { Working } from "./Working";
 
-type Props = { shell: Ready; store: ChatsStore; models: ModelsStore; view: View; wide: boolean; open: (place: Place) => void };
+type Props = { shell: Ready; store: ChatsStore; models: ModelsStore; view: View; wide: boolean; open: (place: Place) => void; follow: (nudge: Nudge) => void };
 
 type HeaderProps = { t: Translate; card: ChatCard | undefined; chat: Chat | undefined; stopped: ReturnType<typeof stoppedBy>; isBig: boolean; resize: (() => void) | undefined; close: () => void };
 
@@ -66,10 +67,14 @@ function poseOf(cards: readonly ChatCard[]): Pose {
   return cards.some(({ mood, is_unread }) => mood === "joy" && is_unread) ? "joy" : "wink";
 }
 
-function Bubble({ shell: { t, settings }, store, state }: { shell: Ready; store: ChatsStore; state: ChatsState }) {
+function Bubble({ shell, store, state, follow }: Pick<Props, "shell" | "store" | "follow"> & { state: ChatsState }) {
+  const { t, settings } = shell;
   const unread = state.list.phase === "listed" ? state.list.unread : 0;
   return (
-    <div className="fixed end-[22px] bottom-[22px] z-[5]">
+    <div ref={store.appear} className="fixed end-[22px] bottom-[22px] z-[5]">
+      <div aria-live="polite">
+        {state.nudge && !state.isOpen && <Note shell={shell} nudge={state.nudge} follow={follow} hide={store.hideNudge} />}
+      </div>
       <button type="button" aria-label={t("casey.open")} title={t("casey.open")} aria-haspopup="dialog" onClick={store.open} className="block rounded-full bg-bg shadow-bubble">
         <span className="grid size-16 place-items-center rounded-full bg-accSoft">
           <Casey width={46} pose={poseOf(cardsOf(state))} />
@@ -92,7 +97,7 @@ type Size = "rail" | "list" | "big";
 const widths = { rail: "w-[452px] [--mine-most:316px] [--casey-most:326px]", list: "w-[600px] [--mine-most:316px] [--casey-most:326px]", big: "w-[916px] [--mine-most:346px] [--casey-most:366px]" };
 
 /** Casey's bubble on every screen, and its window over the screen behind it. */
-export function CaseyWindow({ shell, store, models, view, wide, open }: Props) {
+export function CaseyWindow({ shell, store, models, view, wide, open, follow }: Props) {
   const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
   const known = useSyncExternalStore(models.subscribe, models.read);
@@ -131,7 +136,7 @@ export function CaseyWindow({ shell, store, models, view, wide, open }: Props) {
   const side: Side = { shell, store, state, showsOlder, showOlder };
   return (
     <>
-      <Bubble shell={shell} store={store} state={state} />
+      <Bubble shell={shell} store={store} state={state} follow={follow} />
       {isOpen && (
         <Dialog name={t("applications.by.agent")} popover panel={`absolute inset-y-3 end-3 flex overflow-hidden rounded-[22px] ${widths[size]}`} close={close}>
           {size === "rail" ? <Rail {...side} /> : <List {...side} job={view.sees.job_id ?? null} collapse={() => setSize("rail")} />}

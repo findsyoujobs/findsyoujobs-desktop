@@ -537,6 +537,7 @@
     "wanted": "Ricerca di lavoro",
     "applicant": "Dati del candidato",
     "job_search": "La tua ricerca di lavoro",
+    "applying": "Candidature",
     "mailbox": "Casella di posta"
   },
   "general": {
@@ -545,6 +546,8 @@
     "light": "Chiaro",
     "system": "Sistema",
     "dark": "Scuro",
+    "submits": "Invio con pilota automatico",
+    "submits_line": "Le candidature partono a tuo nome senza un clic.",
     "country": "Il tuo paese",
     "pick_country": "Scegli un paese"
   },
@@ -809,6 +812,9 @@
       "no_sending_line": "Pianifica, adatta e compila. Non invia inviti, messaggi o candidature, e lo dice.",
       "read_only_line": "Legge i tuoi dati e scrive documenti. Non apre nessun sito."
     },
+    "nudge_reply": "{{company}} ha risposto alla tua candidatura.",
+    "nudge_fit": "{{job}} è molto adatto a te. Il punteggio è {{score}}.",
+    "nudge_new": "Nuovi lavori da ieri: {{number}}",
     "face": {
       "open": "{{chat}}, aperta",
       "working": "{{chat}}, al lavoro",

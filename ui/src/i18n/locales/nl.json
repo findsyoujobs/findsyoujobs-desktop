@@ -535,6 +535,7 @@
     "wanted": "Zoektocht naar werk",
     "applicant": "Jouw gegevens",
     "job_search": "Je zoektocht naar werk",
+    "applying": "Solliciteren",
     "mailbox": "Mailbox"
   },
   "general": {
@@ -543,6 +544,8 @@
     "light": "Licht",
     "system": "Systeem",
     "dark": "Donker",
+    "submits": "Versturen op de automatische piloot",
+    "submits_line": "Sollicitaties gaan zonder klik op jouw naam de deur uit.",
     "country": "Je land",
     "pick_country": "Kies een land"
   },
@@ -805,6 +808,9 @@
       "no_sending_line": "Plant, past aan en vult in. Verstuurt geen uitnodiging, bericht of sollicitatie, en zegt dat.",
       "read_only_line": "Leest je gegevens en schrijft documenten. Opent geen site."
     },
+    "nudge_reply": "{{company}} heeft op je sollicitatie geantwoord.",
+    "nudge_fit": "{{job}} past heel goed bij je. De score is {{score}}.",
+    "nudge_new": "Nieuwe vacatures sinds gisteren: {{number}}",
     "face": {
       "open": "{{chat}}, geopend",
       "working": "{{chat}}, bezig",

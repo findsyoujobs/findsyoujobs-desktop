@@ -537,6 +537,7 @@
     "wanted": "Recherche d'emploi",
     "applicant": "Vos informations",
     "job_search": "Votre recherche d'emploi",
+    "applying": "Candidatures",
     "mailbox": "Boîte mail"
   },
   "general": {
@@ -545,6 +546,8 @@
     "light": "Clair",
     "system": "Système",
     "dark": "Sombre",
+    "submits": "Envoi en pilote automatique",
+    "submits_line": "Les candidatures partent à ton nom, sans clic.",
     "country": "Votre pays",
     "pick_country": "Choisissez un pays"
   },
@@ -809,6 +812,9 @@
       "no_sending_line": "Planifie, adapte et remplit. N'envoie ni invitation, ni message, ni candidature, et le dit.",
       "read_only_line": "Lit tes données et écrit des documents. N'ouvre aucun site."
     },
+    "nudge_reply": "{{company}} a répondu à ta candidature.",
+    "nudge_fit": "{{job}} te correspond très bien. Son score est de {{score}}.",
+    "nudge_new": "Nouvelles offres depuis hier : {{number}}",
     "face": {
       "open": "{{chat}}, ouverte",
       "working": "{{chat}}, au travail",

@@ -4510,6 +4510,84 @@
       ],
       "title": "Notice"
     },
+    "Nudge": {
+      "description": "What Casey says, and what a press on it opens.",
+      "oneOf": [
+        {
+          "description": "An employer asks for an interview or a test, or makes an offer.",
+          "properties": {
+            "application_id": {
+              "type": "string"
+            },
+            "company": {
+              "type": "string"
+            },
+            "type": {
+              "const": "reply",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "application_id",
+            "company"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A new job fits the user's resume.",
+          "properties": {
+            "company": {
+              "type": "string"
+            },
+            "job_id": {
+              "type": "string"
+            },
+            "score": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": {
+              "type": "string"
+            },
+            "type": {
+              "const": "great_fit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "job_id",
+            "title",
+            "company",
+            "score"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "How many jobs are new since yesterday.",
+          "properties": {
+            "number": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "new_jobs",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "number"
+          ],
+          "type": "object"
+        }
+      ],
+      "title": "Nudge"
+    },
     "OpenExternal": {
       "additionalProperties": false,
       "description": "The input of `app.open_external`.",
@@ -6539,6 +6617,26 @@
       "title": "TitlesCall",
       "type": "object"
     },
+    "TodaysNudge": {
+      "properties": {
+        "nudge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nudge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the user had 1 today, or when nothing came."
+        }
+      },
+      "required": [
+        "nudge"
+      ],
+      "title": "TodaysNudge",
+      "type": "object"
+    },
     "TypeText": {
       "additionalProperties": false,
       "description": "The input of `browser.type`.",
@@ -8126,6 +8224,22 @@
           ],
           "type": "object"
         },
+        "nudges.next": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/TodaysNudge"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "onboarding.complete": {
           "additionalProperties": false,
           "properties": {
@@ -8617,6 +8731,7 @@
         "mail.sign_in",
         "mail.signals",
         "mail.status",
+        "nudges.next",
         "onboarding.complete",
         "onboarding.state",
         "operations.cancel",

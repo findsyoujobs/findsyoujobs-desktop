@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+import type { Nudge } from "./api/types";
 import type { ApplicantStore } from "./applicant/store";
 import { Applications } from "./applications/Applications";
 import { type ApplicationsStore, inProgress } from "./applications/tracker";
@@ -66,6 +67,7 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
     case "general":
     case "models":
     case "wanted":
+    case "applying":
     case "applicant":
     case "mailbox":
     case "about":
@@ -103,6 +105,13 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
     setPlace(next);
   }
 
+  function follow(nudge: Nudge): void {
+    go(nudge.type === "reply" ? "applications" : "discover");
+    if (nudge.type === "reply") applications.open(nudge.application_id);
+    if (nudge.type === "great_fit") discover.select(nudge.job_id);
+    if (nudge.type === "new_jobs") discover.look({ tab: "new" });
+  }
+
   return (
     <div ref={sendReady} className={columns(wide)}>
       <Sidebar
@@ -118,7 +127,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
         <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} ask={chats.about} wide={wide} place={place} open={open} />
       </div>
-      <CaseyWindow shell={shell} store={chats} models={models} view={viewOf(shell.t, screen, found, tracked)} wide={wide} open={open} />
+      <CaseyWindow shell={shell} store={chats} models={models} view={viewOf(shell.t, screen, found, tracked)} wide={wide} open={open} follow={follow} />
     </div>
   );
 }

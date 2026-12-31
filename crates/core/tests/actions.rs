@@ -368,6 +368,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("mail.signals", Cost::Free, Reversibility::Read, true),
             ("mail.status", Cost::Free, Reversibility::Read, true),
             (
+                "nudges.next",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "onboarding.complete",
                 Cost::Free,
                 Reversibility::ReversibleWrite,

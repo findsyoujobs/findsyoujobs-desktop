@@ -535,6 +535,7 @@
     "wanted": "求职条件",
     "applicant": "申请人信息",
     "job_search": "你的求职",
+    "applying": "申请",
     "mailbox": "邮箱"
   },
   "general": {
@@ -543,6 +544,8 @@
     "light": "浅色",
     "system": "跟随系统",
     "dark": "深色",
+    "submits": "自动提交",
+    "submits_line": "无需点击，申请就会以你的名义发出。",
     "country": "你的国家",
     "pick_country": "选择国家"
   },
@@ -805,6 +808,9 @@
       "no_sending_line": "规划、定制和填写。不发送邀请、消息或申请，并会说明。",
       "read_only_line": "读取你的数据并撰写文档。不打开任何网站。"
     },
+    "nudge_reply": "{{company}} 回复了你的申请。",
+    "nudge_fit": "{{job}}非常适合你，评分为 {{score}}。",
+    "nudge_new": "昨天以来的新职位：{{number}}",
     "face": {
       "open": "{{chat}}，已打开",
       "working": "{{chat}}，正在工作",

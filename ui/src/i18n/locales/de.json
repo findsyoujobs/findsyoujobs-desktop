@@ -535,6 +535,7 @@
     "wanted": "Jobsuche",
     "applicant": "Angaben für Bewerbungen",
     "job_search": "Deine Jobsuche",
+    "applying": "Bewerben",
     "mailbox": "Postfach"
   },
   "general": {
@@ -543,6 +544,8 @@
     "light": "Hell",
     "system": "System",
     "dark": "Dunkel",
+    "submits": "Absenden per Autopilot",
+    "submits_line": "Bewerbungen gehen ohne Klick in deinem Namen raus.",
     "country": "Dein Land",
     "pick_country": "Land wählen"
   },
@@ -805,6 +808,9 @@
       "no_sending_line": "Plant, passt an und füllt aus. Sendet keine Einladung, Nachricht oder Bewerbung und sagt das auch.",
       "read_only_line": "Liest deine Daten und schreibt Dokumente. Öffnet keine Website."
     },
+    "nudge_reply": "{{company}} hat auf deine Bewerbung geantwortet.",
+    "nudge_fit": "{{job}} passt sehr gut. Die Bewertung ist {{score}}.",
+    "nudge_new": "Neue Stellen seit gestern: {{number}}",
     "face": {
       "open": "{{chat}}, offen",
       "working": "{{chat}}, arbeitet",

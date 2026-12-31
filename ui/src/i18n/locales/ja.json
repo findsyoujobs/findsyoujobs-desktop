@@ -535,6 +535,7 @@
     "wanted": "仕事探しの条件",
     "applicant": "応募者情報",
     "job_search": "あなたの仕事探し",
+    "applying": "応募",
     "mailbox": "メールボックス"
   },
   "general": {
@@ -543,6 +544,8 @@
     "light": "ライト",
     "system": "システム",
     "dark": "ダーク",
+    "submits": "自動送信",
+    "submits_line": "クリックなしで、応募があなたの名前で送られます。",
     "country": "あなたの国",
     "pick_country": "国を選んでください"
   },
@@ -805,6 +808,9 @@
       "no_sending_line": "計画、調整、入力をします。招待、メッセージ、応募は送信せず、そう伝えます。",
       "read_only_line": "データを読み、書類を書きます。サイトは開きません。"
     },
+    "nudge_reply": "{{company}}からあなたの応募に返信がありました。",
+    "nudge_fit": "{{job}}はとてもよく合っています。スコアは{{score}}です。",
+    "nudge_new": "昨日からの新しい求人：{{number}}",
     "face": {
       "open": "{{chat}}、表示中",
       "working": "{{chat}}、作業中",

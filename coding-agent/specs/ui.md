@@ -779,6 +779,14 @@ Casey floats at the bottom right of every screen, the live view included. Dockin
 
 **The bubble.** A 64 px circle, 22 px from the right and the bottom, `accSoft`, with the shadow `0 8px 24px rgba(22,122,144,.28), 0 0 0 3px` in `bg`. Casey (wink, 46 px) sits inside. A badge of at least 20 px counts the unread chats, named "2 unread Casey chats" or "1 unread Casey chat" ([R13.16][R13.16]).
 
+**The nudge** ([13-chat-agent.md section 5.4][s13-ui]). A note of 272 px stands beside the bubble, on `win` with `winSh` and radius 14, in 13.5 px. A press opens what it tells about, and an x named "Hide this message" closes it. While the window is open, the note does not show.
+
+| News | Words | A press opens |
+|---|---|---|
+| A reply | "Halcyon Labs replied to your application." | Applications, with that application open |
+| A great fit | "AI Engineer at Halcyon Labs is a great fit. Its score is 91." | Discover, with that job open |
+| New jobs | "New jobs since yesterday: 12" | Discover, the tab "New" |
+
 **The panel.** A dialog named "Casey", 12 px from the top, the right and the bottom, radius 22, `win`, `winSh`. It is 452 px wide with the face rail, 600 px with the chat list, and 916 px expanded. At 1024 px the panel stays at 452 px and has no expand button.
 
 | Part | What it holds |
@@ -1307,7 +1315,7 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | Settings names in other text | Text that names a Settings section uses the section's nav label. "Settings, Job discovery" becomes "Settings, Job search". "Settings, AI providers" becomes "Settings, AI models". "Settings, Data" becomes "Settings, Privacy and data". "Change in Your facts" and "in Job discovery" name "Applicant details" and "Job search". Casey's kicker "Setting changed, Job discovery" reads "Setting changed, Job search" | `DiscoverEmpty`, `Casey`, `CaseyNoModel`, `CaseyModel`, the Activity run pane, General's Indian forms row and Applicant details' expected CTC row use names the Settings nav doesn't have. The nav is the 1 place that draws the sections |
 | The autopilot card's second line | The 4 forms of the `Shell` board, listed in [section 4.1][s-shell] | The screen components draw other lines, such as "Applies at 75+ · next scan 9:00". The shell is the component that owns the sidebar |
 | Where the narrow layout starts | Below a window width of 1180 px, every screen uses its 1024 px layout | The canvas draws 1280 and 1024 only. At 1180 px the 216 px sidebar and the 380 px list leave too little for the detail pane |
-| Casey's footer with "Submit on autopilot" off | "Autopilot submits only when you press Apply now. Change it in Settings, Applying." | The canvas draws only the "on" line. The words come from onboarding's "No, only when I press Apply now" |
+| Casey's footer with "Submit on autopilot" off | "Submit on autopilot is off, so an application waits for your click. Change it in Settings, Applying." | The canvas draws only the "on" line. The app has no button named "Apply now" |
 | Casey's halo with Reduce Motion | The halo holds still at opacity 0.9 | The canvas stops every transition and the tour's pulse, and leaves the halo running. An endless pulse is the motion Reduce Motion asks to stop |
 | An offline banner | No banner. Each screen shows the failure where the work failed, such as Discover's error card and the inbox's "Offline" badge | The canvas draws the offline case as "The 11:00 scan failed: no internet" |
 | The focus ring | A visible 2 px `acc` ring with a 2 px offset on every control | The canvas draws no focus style, and [section 7][s-a11y] needs one |
@@ -1509,6 +1517,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R12.24]: 12-linkedin-plugin.md#r12-24
 [R12.26]: 12-linkedin-plugin.md#r12-26
 [R13.5]: 13-chat-agent.md#r13-5
+[s13-ui]: 13-chat-agent.md#54-the-ui
 [R13.16]: 13-chat-agent.md#r13-16
 [s2-5.9]: 02-store-and-runner.md#59-the-ui
 [R3.20]: 03-llm.md#r3-20

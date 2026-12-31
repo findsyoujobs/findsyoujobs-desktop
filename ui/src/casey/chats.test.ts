@@ -201,3 +201,37 @@ test("the open chat loads again as the work that it queued goes on after a wait,
   await emit(eventChannel, { type: "chat.changed", id: "Today" });
   await vi.waitFor(() => expect(loads()).toBe(before + 2));
 });
+
+test("R13.13: the app asks for a nudge as the bubble comes, and when a scan or a check of the mail has worked", async () => {
+  const { core, store } = await launch();
+  await ended("scan", "succeeded");
+  const chats = (): number => sent(core, "chats.list").length;
+  const nudges = (): number => sent(core, "nudges.next").length;
+  store.start();
+  await vi.waitFor(() => expect(sent(core, "chats.new")).toHaveLength(1));
+  expect([chats(), nudges()], "onboarding shows no bubble").toEqual([1, 0]);
+  store.appear(document.createElement("div"));
+  await vi.waitFor(() => expect(nudges()).toBe(1));
+  core.answers.set("nudges.next", { nudge: { type: "new_jobs", number: 3 } });
+  for (const [kind, state] of [["scan", "running"], ["scan", "failed"], ["score", "succeeded"], ["mail_check", "succeeded"]] as const) await ended(kind, state);
+  await vi.waitFor(() => expect(store.read().nudge).toEqual({ type: "new_jobs", number: 3 }));
+  expect(nudges()).toBe(2);
+  core.answers.delete("nudges.next");
+  await ended("scan", "succeeded");
+  store.rename("chat-1", "Today");
+  await vi.waitFor(() => expect(sent(core, "chats.rename")).toHaveLength(1));
+  expect(nudges()).toBe(3);
+  expect(store.read().nudge, "no news leaves the one on the screen").toEqual({ type: "new_jobs", number: 3 });
+});
+
+test("R13.13: a nudge that did not come shows nothing, and the next one still can", async () => {
+  const { core, store } = await launch();
+  core.refusals.set("nudges.next", { code: "store_failed", detail: "the disk is full" });
+  store.appear(document.createElement("div"));
+  await vi.waitFor(() => expect(core.reported).toHaveLength(1));
+  expect([store.read().nudge, store.read().failed]).toEqual([undefined, undefined]);
+  core.refusals.clear();
+  core.answers.set("nudges.next", { nudge: { type: "new_jobs", number: 3 } });
+  await ended("scan", "succeeded");
+  await vi.waitFor(() => expect(store.read().nudge).toEqual({ type: "new_jobs", number: 3 }));
+});

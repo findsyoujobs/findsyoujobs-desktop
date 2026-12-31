@@ -639,6 +639,35 @@ export type MailProvider =
  */
 export type SignInAt = "google" | "microsoft";
 /**
+ * What Casey says, and what a press on it opens.
+ */
+export type Nudge =
+  | {
+      application_id: string;
+      company: string;
+      /**
+       * An employer asks for an interview or a test, or makes an offer.
+       */
+      type: "reply";
+    }
+  | {
+      company: string;
+      job_id: string;
+      score: number;
+      title: string;
+      /**
+       * A new job fits the user's resume.
+       */
+      type: "great_fit";
+    }
+  | {
+      number: number;
+      /**
+       * How many jobs are new since yesterday.
+       */
+      type: "new_jobs";
+    };
+/**
  * A step of onboarding, in the order the user meets them.
  */
 export type Step =
@@ -1128,6 +1157,10 @@ export interface Contract {
     "mail.status": {
       input: NoInput;
       output: MailStatus;
+    };
+    "nudges.next": {
+      input: NoInput;
+      output: TodaysNudge;
     };
     "onboarding.complete": {
       input: At;
@@ -2905,6 +2938,12 @@ export interface MailSignals {
    * How many there are in all.
    */
   total: number;
+}
+export interface TodaysNudge {
+  /**
+   * Null when the user had 1 today, or when nothing came.
+   */
+  nudge: Nudge | null;
 }
 /**
  * The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input
@@ -4766,6 +4805,38 @@ export function readNotice(value: unknown, at: string, fail: Fail): Notice {
   }
 }
 
+export function readNudge(value: unknown, at: string, fail: Fail): Nudge {
+  switch (readTag(value, at, fail)) {
+    case "reply": {
+  const fields = readFields(value, at, fail, ["application_id", "company", "type"]);
+    return {
+      "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+      "company": readString(fields["company"], child(at, "company"), fail),
+      "type": "reply",
+    };
+    }
+    case "great_fit": {
+  const fields = readFields(value, at, fail, ["company", "job_id", "score", "title", "type"]);
+    return {
+      "company": readString(fields["company"], child(at, "company"), fail),
+      "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
+      "score": readInteger(fields["score"], child(at, "score"), fail, 0, 255),
+      "title": readString(fields["title"], child(at, "title"), fail),
+      "type": "great_fit",
+    };
+    }
+    case "new_jobs": {
+  const fields = readFields(value, at, fail, ["number", "type"]);
+    return {
+      "number": readInteger(fields["number"], child(at, "number"), fail, 0, 4294967295),
+      "type": "new_jobs",
+    };
+    }
+    default:
+      return fail(child(at, "type"), "one of \"reply\", \"great_fit\", \"new_jobs\"");
+  }
+}
+
 export function readOpenExternal(value: unknown, at: string, fail: Fail): OpenExternal {
   const fields = readFields(value, at, fail, ["url"]);
   return {
@@ -5320,6 +5391,13 @@ export function readTitlesCall(value: unknown, at: string, fail: Fail): TitlesCa
   };
 }
 
+export function readTodaysNudge(value: unknown, at: string, fail: Fail): TodaysNudge {
+  const fields = readFields(value, at, fail, ["nudge"]);
+  return {
+    "nudge": (fields["nudge"] === null ? null : readNudge(fields["nudge"], child(at, "nudge"), fail)),
+  };
+}
+
 export function readTypeText(value: unknown, at: string, fail: Fail): TypeText {
   const fields = readFields(value, at, fail, ["id", "text"]);
   return {
@@ -5520,6 +5598,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "mail.sign_in": (value, fail) => readMailStatus(value, "", fail),
   "mail.signals": (value, fail) => readMailSignals(value, "", fail),
   "mail.status": (value, fail) => readMailStatus(value, "", fail),
+  "nudges.next": (value, fail) => readTodaysNudge(value, "", fail),
   "onboarding.complete": (value, fail) => readAt(value, "", fail),
   "onboarding.state": (value, fail) => readAt(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),

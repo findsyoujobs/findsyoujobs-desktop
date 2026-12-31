@@ -20,6 +20,7 @@ const icons: Readonly<Record<Group, IconName>> = {
   jobs: "eye",
   llm: "spark",
   mail: "mail",
+  nudges: "chat",
   onboarding: "flag",
   operations: "activity",
   places: "pin",

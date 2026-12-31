@@ -537,6 +537,7 @@
     "wanted": "Búsqueda de empleo",
     "applicant": "Datos del candidato",
     "job_search": "Tu búsqueda de empleo",
+    "applying": "Candidaturas",
     "mailbox": "Buzón"
   },
   "general": {
@@ -545,6 +546,8 @@
     "light": "Claro",
     "system": "Sistema",
     "dark": "Oscuro",
+    "submits": "Enviar en piloto automático",
+    "submits_line": "Las candidaturas salen a tu nombre sin ningún clic.",
     "country": "Tu país",
     "pick_country": "Elige un país"
   },
@@ -809,6 +812,9 @@
       "no_sending_line": "Planifica, adapta y rellena. No envía invitaciones, mensajes ni candidaturas, y lo dice.",
       "read_only_line": "Lee tus datos y escribe documentos. No abre ningún sitio."
     },
+    "nudge_reply": "{{company}} respondió a tu candidatura.",
+    "nudge_fit": "{{job}} encaja muy bien. Su puntuación es {{score}}.",
+    "nudge_new": "Empleos nuevos desde ayer: {{number}}",
     "face": {
       "open": "{{chat}}, abierto",
       "working": "{{chat}}, trabajando",
