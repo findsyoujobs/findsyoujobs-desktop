@@ -1062,6 +1062,34 @@ async fn a_page_of_indeed_that_shows_neither_a_result_nor_that_there_is_none_is_
     app.close().await
 }
 
+/// The site sends the whole recording and never ends its answer.
+#[tokio::test]
+async fn a_page_of_results_that_never_ends_its_load_gives_its_jobs() -> Outcome {
+    let endless = |request: &server::Request| {
+        let page = recorded(request, INDEED);
+        match with_words(page, "content-length", "without-length") {
+            Answer::Whole(page) => Answer::Stuck(page, Arc::default()),
+            held => held,
+        }
+    };
+    let app = App::in_chrome(&["indeed"], endless).await?;
+    app.look_for("Software Engineer", bengaluru()).await?;
+    let mut report = pin!(app.report());
+    let early = Clock::start(0).within(A_WHILE, &mut report).await;
+    assert!(early.is_err(), "it did not wait: {early:?}");
+    app.seam.run(Duration::from_secs(10));
+    let report = Clock::start(0).within(Deadline::PAGE_LOAD, report).await;
+    let report = report.map_err(|_| "it still waits for the end of the load")??;
+    assert_eq!(report["failure"], Value::Null, "{report}");
+    let jobs = app.whole("all").await?;
+    let [lowes, cisco] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    assert!(says(lowes, "Lowe's offers an ultramodern"), "{lowes}");
+    assert!(says(cisco, "Webex Developer Platform"), "{cisco}");
+    app.close().await
+}
+
 /// The recording shows the first job beside the results, whatever the app clicks.
 #[tokio::test]
 async fn a_scan_reads_a_job_of_indeed_in_japan_which_shows_it_in_a_box_of_its_own() -> Outcome {
