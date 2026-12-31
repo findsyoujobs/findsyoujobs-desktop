@@ -58,6 +58,29 @@ async fn the_wheel_scrolls_the_page_with_events_the_page_trusts() -> Outcome {
 }
 
 #[tokio::test]
+async fn a_site_that_the_app_forgets_keeps_no_cookie_and_the_others_keep_theirs() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("veil.html").await?;
+    let set = "(() => {
+        document.cookie = 'who=asha; max-age=3600; path=/';
+        document.cookie = 'deep=1; max-age=3600; path=/veil.html';
+        localStorage.setItem('seen', 'yes');
+        return document.cookie;
+    })()";
+    assert_eq!(reads(&page, set).await?, json!("deep=1; who=asha"));
+    let other = rig.site.url("veil.html").replace("127.0.0.1", "localhost");
+    done(page.navigate(&other)).await?;
+    reads(&page, "document.cookie = 'who=other; max-age=3600'").await?;
+    let origin = rig.site.url("").trim_end_matches('/').to_owned();
+    done(rig.blank().await?.forget(&origin)).await?;
+    assert_eq!(reads(&page, "document.cookie").await?, json!("who=other"));
+    done(page.navigate(&rig.site.url("veil.html"))).await?;
+    let left = "document.cookie + (localStorage.getItem('seen') ?? '')";
+    assert_eq!(reads(&page, left).await?, json!(""));
+    Ok(())
+}
+
+#[tokio::test]
 async fn j9_36_a_field_the_page_clears_or_reformats_reads_as_changed() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.at("mask.html").await?;
