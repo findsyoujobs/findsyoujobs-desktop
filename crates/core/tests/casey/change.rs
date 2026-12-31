@@ -443,8 +443,10 @@ async fn a_call_that_changed_nothing_has_no_card_and_nothing_to_undo() -> Outcom
         .call("settings.update", json!({ "theme": "dark" }))
         .await?;
     assert_eq!(kept["theme"], "dark");
+    start_at(&app, [true, true]).await?;
     for (tool, args) in [
         ("settings.update", json!({ "theme": "dark" })),
+        ("sources.follow", json!({ "company": REMOTIVE })),
         ("jobs.list", json!({})),
         ("jobs.trash", json!({ "id": "no-job" })),
     ] {
