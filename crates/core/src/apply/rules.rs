@@ -485,8 +485,9 @@ impl Me {
             .iter()
             .all(|want| want.among(options).is_some());
         let is_box = field.control == Control::Checkbox && !field.required;
+        let is_unread_menu = field.control == Control::Combobox && options.is_empty();
         let (asked, names) = OFFERS.iter().find(|(_, names)| label.has_any(names))?;
-        if !(is_choice || is_box)
+        if !(is_choice || is_box || is_unread_menu)
             || label.has_any(SKILL)
             || !label.has_any(&MAY) && !label.is_any(names)
         {

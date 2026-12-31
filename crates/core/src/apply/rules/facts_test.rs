@@ -57,10 +57,6 @@ fn r11_4_a_fact_goes_in_no_field_that_asks_for_something_else() {
         of(named, Control::Text),
         of(long, Control::LongText),
         of("Are you currently based in the USA?", Control::Text),
-        of(
-            "Please email me about future job openings",
-            Control::Combobox,
-        ),
         of("Data Protection Notice", Control::Combobox),
         of(
             "Please review and acknowledge Roblox's Job Applicant Privacy Notice",

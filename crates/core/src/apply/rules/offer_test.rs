@@ -27,6 +27,12 @@ fn r11_44_an_offer_goes_to_the_candidate_once_for_its_kind() {
         ),
         (
             FUTURE,
+            "Please email me about future job openings",
+            Control::Combobox,
+            &[],
+        ),
+        (
+            FUTURE,
             "Can Loopio contact you about future job opportunities for up to 1 year?",
             Control::Buttons,
             YES_NO,
@@ -95,8 +101,11 @@ fn r11_44_an_offer_goes_to_the_candidate_once_for_its_kind() {
                 learned: HashMap::from([(Said::new(kind).key().to_owned(), answer.to_owned())]),
                 ..known_well()
             };
-            let picked = options.get(at).map(|option| format!("picks {option}"));
-            let wanted = picked.unwrap_or(format!("ticks {}", at == 0));
+            let wanted = match (options.get(at), control) {
+                (Some(option), _) => format!("picks {option}"),
+                (None, Control::Checkbox) => format!("ticks {}", at == 0),
+                (None, _) => format!("fills Search({answer:?}, {answer})"),
+            };
             assert_eq!(says(&me, &offer, options), wanted, "{label}");
         }
     }
