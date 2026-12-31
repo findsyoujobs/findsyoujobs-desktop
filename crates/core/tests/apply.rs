@@ -390,7 +390,11 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
 async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome {
     let form = include_str!("../../../fixtures/apply/teamtailor-consent-boxes.html");
     let (app, _employer, id) = posted(form).await?;
-    app.start(&id).await?;
+    let asks = &app.applied(&id).await?["questions"][0];
+    let offer = "May employers keep your details and contact you about their future jobs?";
+    assert_eq!(asks["label"], offer);
+    let no = json!({ "key": asks["key"], "answer": "No" });
+    app.call("applicant.answer", no).await?;
     let form = app.ended(&id).await?;
     let answers = form["answers"].as_array().cloned().unwrap_or_default();
     let consents: Vec<_> = answers
@@ -403,8 +407,8 @@ async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome
         .map(|one| (&one["required"], &one["answer"], &one["state"]))
         .collect();
     let agrees = (&json!(true), &json!("Yes"), &json!("filled"));
-    let is_open = (&json!(false), &json!(""), &json!("empty"));
-    assert_eq!(consents, [agrees, is_open], "{form:#}");
+    let declines = (&json!(false), &json!("No"), &json!("filled"));
+    assert_eq!(consents, [agrees, declines], "{form:#}");
     let asked = "Years of Experience; Which BI tools have you used hands-on to build reports or dashboards?; Why do you think this role is great for you ?";
     assert_eq!(form["runs"][0]["detail"], asked);
     app.ctx.browser.close().await;
@@ -485,13 +489,18 @@ const RELATIVES: &str = "Do you have any first degree/blood relatives working at
 const NICE: &str = include_str!("../../../fixtures/apply/greenhouse-zero-answer.html");
 
 /// The app as it fills a recorded form once the candidate answered all that the form asks them: what `said`
-/// has for a question, by its first words, or else its first option, or else `other`.
+/// has for a question, by its first words, or else its first option, or else `other`. The resume names no
+/// home, so the candidate says where they live as the form shows it. The last answer starts the form.
 async fn answering(
     form: &'static str,
     said: &[(&str, &str)],
     other: &str,
 ) -> Outcome<(App, FakeLlm, Value)> {
-    let (app, employer, id) = posted(form).await?;
+    let app = App::ready().await?;
+    let resume = RESUME.replace(" | Pune, India", "");
+    let resume = json!({ "markdown": resume, "source_format": "typed", "source_filename": null });
+    app.call("resume.save", resume).await?;
+    let (employer, id) = application_on(&app, form, "").await?;
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
     own["notice"] = json!({ "type": "working", "days": 30 });
@@ -507,7 +516,6 @@ async fn answering(
         let answer = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", answer).await?;
     }
-    app.start(&id).await?;
     Ok((app, employer, id))
 }
 
@@ -561,7 +569,7 @@ async fn r11_32_a_menu_that_shows_another_answer_than_the_plan_stops_the_press()
     let run = &form["runs"][0];
     assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
-    assert_eq!(ended, ["failed", "field_not_filled", RELATIVES]);
+    assert_eq!(ended, ["waiting_for_user", "needs_answer", RELATIVES]);
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
@@ -587,7 +595,7 @@ async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() ->
     let run = &form["runs"][0];
     assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
-    assert_eq!(ended, ["failed", "field_not_filled", "First Name"]);
+    assert_eq!(ended, ["waiting_for_user", "needs_answer", "First Name"]);
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
@@ -885,8 +893,10 @@ async fn on_an_empty_list(place: &str, asks: &str) -> Outcome<(Value, Vec<Value>
     let form = app.applied(&id).await?;
     let state = city(&form).ok_or("the record has no city")?["state"].clone();
     assert_eq!(state, "failed");
-    let open = open_questions(&app).await?.into_iter();
-    let asked = open.map(|one| one["label"].clone()).collect();
+    let questions = form["questions"].as_array().into_iter().flatten();
+    let open = questions.filter(|one| one["is_open"] == true);
+    let asked = open.map(|one| json!([one["label"], one["refused"]["answer"]]));
+    let asked = asked.collect();
     app.closed().await?;
     let run = &form["runs"][0];
     let ended = json!([run["status"], run["code"], run["detail"]]);
@@ -902,7 +912,7 @@ async fn r11_3_a_list_without_the_postings_city_asks_the_candidate() -> Outcome 
         ended,
         json!(["waiting_for_user", "answer_not_offered", why])
     );
-    assert_eq!(asked, [asks]);
+    assert_eq!(asked, [json!([asks, "Brooklyn"])]);
     Ok(())
 }
 
@@ -915,7 +925,7 @@ async fn r11_36_an_answer_that_the_list_does_not_offer_is_asked_again() -> Outco
         ended,
         json!(["waiting_for_user", "answer_not_offered", why])
     );
-    assert_eq!(asked, [asks]);
+    assert_eq!(asked, [json!([asks, "Autsin"])]);
     Ok(())
 }
 
