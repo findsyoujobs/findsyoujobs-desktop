@@ -246,6 +246,7 @@ async fn r5_40_the_undo_of_a_follow_or_an_unfollow_puts_the_switch_back_too() ->
             switched
         };
         assert_eq!(call["change"]["fields"], fields, "{tool} at {before:?}");
+        assert_eq!(call["change"]["about"], json!(["remotive"]), "{tool}");
         undo(&app, &chat, &call).await?;
         assert_eq!(remotive(&app).await?, before, "the undo of {tool}");
     }
@@ -486,7 +487,10 @@ async fn r13_2_each_step_of_a_turn_keeps_its_own_change_of_a_job_board() -> Outc
     let messages = chat["messages"].as_array().into_iter().flatten();
     let steps: Vec<_> = messages.filter(|one| one["role"] == "tool").collect();
     let about: Vec<_> = steps.iter().map(|step| &step["change"]["about"]).collect();
-    assert_eq!(json!(about), json!([["hackernews"], [REMOTIVE], [kelpie]]));
+    assert_eq!(
+        json!(about),
+        json!([["hackernews"], ["remotive"], [kelpie]])
+    );
     undo(&app, id, steps[1]).await?;
     assert_eq!(remotive(&app).await?, [false, false]);
     let list = app.call("sources.list", json!({})).await?;
