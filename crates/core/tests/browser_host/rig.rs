@@ -107,17 +107,34 @@ impl Rig {
 
     /// The process ids of the Chromes this test program started on the rig's profile named `name`.
     pub fn chromes(&self, name: &str) -> Result<Vec<String>, Failure> {
+        let me = std::process::id().to_string();
+        self.processes(name, |parent, _| parent == me)
+    }
+
+    /// The process ids of the helpers that hold the cookies and the connections of the profile named `name`.
+    pub fn network_services(&self, name: &str) -> Result<Vec<String>, Failure> {
+        self.processes(name, |_, command| {
+            command.contains("=network.mojom.NetworkService ")
+        })
+    }
+
+    fn processes(
+        &self,
+        name: &str,
+        is_one: impl Fn(&str, &str) -> bool,
+    ) -> Result<Vec<String>, Failure> {
         let listed = Command::new("ps")
             .args(["-axww", "-o", "pid=,ppid=,command="])
             .output()?;
-        let me = std::process::id().to_string();
         let folder = format!("--user-data-dir={} ", self.data.path().join(name).display());
         let listed = String::from_utf8(listed.stdout)?;
-        let mine = listed.lines().filter(|line| {
-            line.split_whitespace().nth(1) == Some(me.as_str()) && line.contains(&folder)
+        let ours = listed.lines().filter(|line| line.contains(&folder));
+        let ids = ours.filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            let (id, parent) = (fields.next()?, fields.next()?);
+            is_one(parent, line).then(|| id.to_owned())
         });
-        let pids = mine.filter_map(|line| line.split_whitespace().next());
-        Ok(pids.map(str::to_owned).collect())
+        Ok(ids.collect())
     }
 }
 

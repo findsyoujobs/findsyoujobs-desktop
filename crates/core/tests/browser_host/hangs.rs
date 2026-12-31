@@ -17,6 +17,16 @@ async fn still_works(tab: &Tab) -> Outcome {
     Ok(())
 }
 
+/// Stops the 1 process of `running`. Nothing but SIGKILL ends a process that is stopped.
+fn stop(running: &[String]) -> Outcome {
+    let [process] = running else {
+        return Err(format!("1 process is expected, not {running:?}").into());
+    };
+    let stopped = Command::new("kill").args(["-STOP", process]).status()?;
+    assert!(stopped.success(), "{stopped}");
+    Ok(())
+}
+
 #[tokio::test]
 async fn work_on_a_page_that_hangs_fails_at_the_deadline_and_no_neighbour_waits() -> Outcome {
     let rig = Rig::with_clock(Clock::start(0)).await?;
@@ -110,12 +120,7 @@ async fn a_chrome_that_answers_nothing_is_killed_and_every_tab_of_it_says_so() -
     let rig = Rig::with_clock(clock).await?;
     let tab = rig.at(Jar::Profile, "blur.html").await?;
     let neighbour = rig.at(Jar::Profile, "blur.html").await?;
-    let running = rig.chromes("chrome")?;
-    let [chrome] = running.as_slice() else {
-        return Err(format!("the host runs {running:?}").into());
-    };
-    let stopped = Command::new("kill").args(["-STOP", chrome]).status()?;
-    assert!(stopped.success());
+    stop(&rig.chromes("chrome")?)?;
     let read_one = |page: Page| async move { page.read("1").await };
     let refusals = async {
         let stuck = refused(tab.run(HALF_A_SECOND, read_one)).await?;
@@ -135,4 +140,28 @@ async fn a_chrome_that_answers_nothing_is_killed_and_every_tab_of_it_says_so() -
     let codes = refusals.map(|refusal| refusal.code());
     assert_eq!(codes, ["deadline", "browser_crashed", "browser_crashed"]);
     still_works(&rig.at(Jar::Profile, "blur.html").await?).await
+}
+
+/// Under load, Chrome's network service ran on for minutes after the app killed Chrome.
+#[tokio::test]
+async fn a_chrome_that_the_app_kills_takes_a_helper_that_hangs_with_it() -> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let mut waits = hands.waits();
+    let mut rig = Rig::with_clock(clock).await?;
+    let tab = rig.at(Jar::Profile, "blur.html").await?;
+    stop(&rig.network_services("chrome")?)?;
+    stop(&rig.chromes("chrome")?)?;
+    let each_wait_passes = async {
+        while waits.changed().await.is_ok() {
+            hands.run(Duration::from_secs(3));
+        }
+    };
+    select! {
+        () = rig.host()?.close() => {},
+        () = each_wait_passes => return Err("the host is gone".into()),
+    }
+    drop(tab);
+    rig.every_chrome_is_gone().await?;
+    assert_eq!(rig.network_services("chrome")?, Vec::<String>::new());
+    Ok(())
 }
