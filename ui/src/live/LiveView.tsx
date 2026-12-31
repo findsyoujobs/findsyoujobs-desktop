@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { ApplyStatus } from "../api/types";
 import { CodeCard, type Go } from "../applications/CodeCard";
+import { outcome } from "../applications/needs";
 import type { ApplicationsStore } from "../applications/tracker";
 import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
@@ -82,7 +83,7 @@ export function LiveView({ shell, store, applications, go }: Props) {
 
   function told(): Told {
     const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
-    if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: () => go("applications") } };
+    if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: outcome(t, run), act: { name: t("live.application"), go: () => go("applications") } };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
     const [title = "", line] = t(isTaken ? "live.taken_strip" : "live.captcha_strip").split("\n");

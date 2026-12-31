@@ -472,6 +472,7 @@
         "unconfirmed": "A-t-elle été envoyée ?",
         "not_sent": "Pas envoyée",
         "stopped": "Arrêtée",
+        "tested": "Essai terminé",
         "filling": "Candidature en cours…"
       },
       "answer": "Questions à répondre : {{number}}",
@@ -1032,7 +1033,7 @@
     "field_not_filled": "Un champ du formulaire n'a pas gardé la réponse.",
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
-    "stopped_before_submit": "C'est un essai, donc rien n'a été envoyé.",
+    "stopped_before_submit": "C'est un essai, donc l'app n'a pas envoyé la candidature.",
     "request_held_back": "Un champ a besoin d'une requête qu'un essai n'envoie pas.",
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",
     "form_on_its_way": "L'appli remplit ce formulaire en ce moment. Arrêtez-la d'abord, puis finissez-le vous-même.",
@@ -1307,6 +1308,7 @@
       "cancelled": "Pas envoyé. Vous l'avez arrêté.",
       "interrupted": "Pas envoyé. L'app s'est fermée avant d'appuyer sur Envoyer."
     },
+    "tested": "L'essai s'est terminé avant l'envoi.",
     "was_it_sent": "L'app ne renvoie jamais ce formulaire d'elle-même. Cherchez un accusé de réception dans vos e-mails. L'employeur l'a-t-il reçu ?",
     "it_was": "Oui, il l'a",
     "it_was_not": "Non, il n'est pas arrivé",

@@ -474,6 +474,7 @@
         "unconfirmed": "Czy to wysłano?",
         "not_sent": "Nie wysłano",
         "stopped": "Zatrzymano",
+        "tested": "Próba zakończona",
         "filling": "Aplikowanie…"
       },
       "answer": "Pytania bez odpowiedzi: {{number}}",
@@ -1038,7 +1039,7 @@
     "field_not_filled": "Pole formularza nie zachowało odpowiedzi.",
     "submit_refused": "Strona nie przyjęła zgłoszenia.",
     "submit_unconfirmed": "Aplikacja nacisnęła Wyślij i nie wie, czy zgłoszenie poszło.",
-    "stopped_before_submit": "To próba, więc nic nie zostało wysłane.",
+    "stopped_before_submit": "To próba, więc aplikacja nie wysłała zgłoszenia.",
     "request_held_back": "Pole wymaga żądania, którego próba nie wysyła.",
     "already_sent": "To zgłoszenie już poszło albo mogło pójść.",
     "form_on_its_way": "Aplikacja pracuje teraz nad tym formularzem. Najpierw ją zatrzymaj, a potem dokończ go samodzielnie.",
@@ -1313,6 +1314,7 @@
       "cancelled": "Niewysłany. Zatrzymano na Twoje życzenie.",
       "interrupted": "Niewysłany. Aplikacja zamknęła się przed wysłaniem."
     },
+    "tested": "Próba zakończyła się przed wysłaniem.",
     "was_it_sent": "Aplikacja nigdy sama nie wyśle tego formularza ponownie. Poszukaj potwierdzenia w poczcie. Czy pracodawca go dostał?",
     "it_was": "Tak, ma go",
     "it_was_not": "Nie, nie dotarł",

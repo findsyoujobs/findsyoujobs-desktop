@@ -472,6 +472,7 @@
         "unconfirmed": "È stata inviata?",
         "not_sent": "Non inviata",
         "stopped": "Ferma",
+        "tested": "Prova terminata",
         "filling": "Candidatura in corso…"
       },
       "answer": "Domande a cui rispondere: {{number}}",
@@ -1032,7 +1033,7 @@
     "field_not_filled": "Un campo del modulo non ha tenuto la risposta.",
     "submit_refused": "La pagina non ha accettato la candidatura.",
     "submit_unconfirmed": "L'app ha premuto invia e non sa se la candidatura è partita.",
-    "stopped_before_submit": "Questa è una prova, quindi non è stato inviato nulla.",
+    "stopped_before_submit": "Questa è una prova, quindi l'app non ha inviato la candidatura.",
     "request_held_back": "Un campo richiede una richiesta che una prova non invia.",
     "already_sent": "Questa candidatura è già partita, o forse sì.",
     "form_on_its_way": "L'app sta lavorando a questo modulo. Prima fermala, poi finiscilo tu.",
@@ -1307,6 +1308,7 @@
       "cancelled": "Non inviato. Lo hai fermato.",
       "interrupted": "Non inviato. L'app si è chiusa prima di premere invia."
     },
+    "tested": "La prova è finita prima di premere invia.",
     "was_it_sent": "L'app non invia mai di nuovo questo modulo da sola. Cerca una ricevuta nella tua posta. L'azienda lo ha ricevuto?",
     "it_was": "Sì, l'ha ricevuto",
     "it_was_not": "No, non è arrivato",

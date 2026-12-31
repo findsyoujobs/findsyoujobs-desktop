@@ -1003,7 +1003,7 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     let card = &application["card"];
     assert_eq!(
         [&card["is_sent"], &card["form"]],
-        [&json!(false), &json!("not_sent")]
+        [&json!(false), &json!("tested")]
     );
     Ok(form)
 }

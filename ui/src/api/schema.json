@@ -3057,7 +3057,7 @@
       "type": "object"
     },
     "FormState": {
-      "description": "Where the form of an application stands that is not sent yet. Each name but `filling` and\n`stopped` waits for the candidate.",
+      "description": "Where the form of an application stands that is not sent yet. Each name but `filling`, `stopped` and\n`tested` waits for the candidate.",
       "oneOf": [
         {
           "enum": [
@@ -3109,6 +3109,11 @@
         {
           "const": "stopped",
           "description": "The candidate stopped it.",
+          "type": "string"
+        },
+        {
+          "const": "tested",
+          "description": "A test run ended before Submit.",
           "type": "string"
         }
       ],
