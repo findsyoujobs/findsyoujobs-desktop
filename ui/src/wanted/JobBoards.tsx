@@ -66,11 +66,11 @@ function BoardsDialog({ shell, discover, boards, missing, others, close }: Dialo
   return (
     <TitledDialog name={t("wanted.boards.dialog")} line={t("wanted.boards.from")} icon="globe" wide closes={t("discover.follow.close")} close={close}>
       {failed && <Failure t={t} title={t("wanted.boards.failed", { board: boardName(failed.source) })} error={failed.error} />}
-      <section aria-labelledby="job-boards" className="flex min-h-0 flex-col gap-1.5">
-        <h3 id="job-boards" className="text-11 font-bold tracking-group text-mute uppercase">
+      <section aria-labelledby="job-boards" className="flex min-h-0 flex-col">
+        <h3 id="job-boards" className="border-b border-line pb-1.5 text-11 font-bold tracking-group text-mute uppercase">
           {t("wanted.boards.title")}
         </h3>
-        <ul aria-labelledby="job-boards" className="scroll-pane -me-3.5 min-h-0 divide-y divide-line border-t border-line pe-1">
+        <ul aria-labelledby="job-boards" className="more-below scroll-pane -mx-2.5 min-h-0 divide-y divide-line ps-2.5">
           {boards.map((board) => (
             <Board key={board.source} shell={shell} board={board} turn={(on) => void turn(board.source, on)} />
           ))}
