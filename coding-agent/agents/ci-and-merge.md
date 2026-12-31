@@ -4,14 +4,14 @@ Read this file when you own CI, or when you merge. The code and its pull request
 
 ## CI
 
-CI runs on each push to a pull request, on each merge group, and on each push to `main` and to `build`. A merge group is the commit that GitHub's merge queue builds: `main`, the pull requests ahead, and this one.
+CI runs on each push to a pull request, on each merge group and on each push to `build`. A merge group is the commit that GitHub's merge queue builds: `main`, the pull requests ahead, and this one. If it passes, that same commit becomes `main`, so a push to `main` runs no check again.
 
 - **Required.** `main` requires 15 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing. The pull request from `build` to `main` has no limit.
 - **Skipped.** A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)).
 - **The reach check.** The job `Each assertion in a changed Rust test runs` runs the tests of each changed crate a second time, with a mark at each assertion. It runs beside the `Rust` jobs, so none of them waits for it.
-- **Kept.** Both Rust jobs start from the dependencies that the last push to `main` built. The action `Swatinem/rust-cache` keeps them for each operating system. The jobs build our own crates each time.
+- **Kept.** Both Rust jobs start from dependencies that are already built. When a push to `main` changes them, [`cache.yml`](../../.github/workflows/cache.yml) builds them again for each operating system. The jobs build our own crates each time. The Linux jobs install their 139 Debian packages from the cache too, through [the action `debian-packages`](../../.github/actions/debian-packages/action.yml). On 2026-12-31 Ubuntu's mirror took up to 17 minutes to send them. A new machine image has other packages, so its first job downloads a new set.
 - **The time limit.** `cargo-nextest` runs each Rust test in its own process. It ends a test after 5 minutes, names it, and runs the rest ([`.config/nextest.toml`](../../.config/nextest.toml)). For the same limit on your machine, install `cargo-nextest` and run `cargo nextest run`.
-- **Slow.** Mutation testing runs only on a pull request labelled `slow-checks`. The Kani proofs also run on merge groups and on `main`.
+- **Slow.** Mutation testing runs only on a pull request labelled `slow-checks`. The Kani proofs also run on merge groups and on `build`.
 - **The app.** Each push to `build` also builds the macOS app, so nobody compiles it on the Mac ([how to install it](#the-installed-app)). While 1 build runs, only the newest push waits for the next.
 - **Reruns.** A newer push cancels the older run. Only the `Proof` workflow reruns when the body changes. After a pull request changes its base branch, `Proof` fails until a push, or closing and reopening it, runs every check on the new base.
 - **A chance failure.** Never rerun a test for a pass. It is [a defect](manager.md#the-loop).
@@ -52,4 +52,4 @@ The body has the headings of `.github/pull_request_template.md`:
 - `## Tradeoffs` gives 1 line per new dependency: why, and what we'd write without it.
 - `## Blast Radius` gives the risks and the rollback.
 - `## Verification` links the video, a screenshot of each changed screen, the test seen failing first, the gates and the live runs. `proof_check.py` fails a product change with no video, or with no screenshot of a changed screen.
-- A change to `.github/workflows/`, `.github/scripts/`, `.claude/hooks/` or `.claude/settings.json` needs a line that starts with `Countersigned by the verifier:` and a URL.
+- A change to `.github/workflows/`, `.github/actions/`, `.github/scripts/`, `.claude/hooks/` or `.claude/settings.json` needs a line that starts with `Countersigned by the verifier:` and a URL.

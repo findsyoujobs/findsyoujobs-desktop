@@ -676,7 +676,10 @@ impl Page {
         let object = object.ok_or_else(|| gone("its document has left the page".into()))?;
         let function = format!(
             "async function (...given) {{
-                if (!this.isConnected || this.ownerDocument !== document) return {{ gone: true }};
+                if (!this.isConnected || this.ownerDocument !== document) {{
+                    globalThis.giveUp?.();
+                    return {{ gone: true }};
+                }}
                 return {{ done: await {function}(this, ...given) }};
             }}"
         );
