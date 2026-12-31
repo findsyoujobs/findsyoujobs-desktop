@@ -68,7 +68,12 @@ fn r1_8_of_2_launches_of_the_app_1_ends_and_the_other_comes_forward() -> Result<
     ];
     let (mut forward, mut ended) = (None, None);
     while forward.is_none() || ended.is_none() {
-        match next(&told)? {
+        let event = next(&told).map_err(|error| {
+            format!(
+                "came forward: {forward:?}, ended: {ended:?}, and nothing else in {HANG:?}: {error}"
+            )
+        })?;
+        match event {
             (index, Did::ComeForward) => forward = Some(index),
             (index, Did::End) => ended = Some(index),
         }
