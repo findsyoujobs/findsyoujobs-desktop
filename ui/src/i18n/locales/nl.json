@@ -853,6 +853,7 @@
     "field_not_filled": "Een veld van het formulier hield het antwoord niet vast.",
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
+    "stopped_before_submit": "Dit is een test, dus er is niets verstuurd.",
     "already_sent": "Deze sollicitatie is al verstuurd, of misschien wel.",
     "form_on_its_way": "De app is nu met dit formulier bezig. Stop de app eerst en maak het dan zelf af.",
     "application_rejected": "Deze sollicitatie staat in Afgewezen, dus de app verstuurt haar niet. Zet haar eerst in In de wachtrij.",

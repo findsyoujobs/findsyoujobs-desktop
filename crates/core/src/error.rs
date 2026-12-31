@@ -113,6 +113,7 @@ pub enum ErrorCode {
     FieldNotFilled,
     SubmitRefused,
     SubmitUnconfirmed,
+    StoppedBeforeSubmit,
     AlreadySent,
     FormOnItsWay,
     ApplicationRejected,

@@ -855,6 +855,7 @@
     "field_not_filled": "Un champ du formulaire n'a pas gardé la réponse.",
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
+    "stopped_before_submit": "C'est un essai, donc rien n'a été envoyé.",
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",
     "form_on_its_way": "L'appli remplit ce formulaire en ce moment. Arrêtez-la d'abord, puis finissez-le vous-même.",
     "application_rejected": "Cette candidature est dans Refusée, donc l'app ne l'envoie pas. Déplacez-la d'abord vers En attente.",

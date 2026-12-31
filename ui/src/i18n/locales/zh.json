@@ -853,6 +853,7 @@
     "field_not_filled": "申请表的一个字段没有保留答案。",
     "submit_refused": "页面没有接受申请。",
     "submit_unconfirmed": "应用已点击提交，但无法确认申请是否发出。",
+    "stopped_before_submit": "这是一次测试，所以没有发送任何内容。",
     "already_sent": "这份申请已发出，或可能已发出。",
     "form_on_its_way": "应用正在处理这份表单。请先让它停下，再自己填完。",
     "application_rejected": "这份申请在“已拒绝”中，所以应用不会发送它。请先把它移到“排队中”。",
