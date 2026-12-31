@@ -2,6 +2,7 @@ import { type ReactNode, useState, useSyncExternalStore } from "react";
 import type { ApplicationCard, ApplicationStage } from "../api/types";
 import type { ApplicantStore } from "../applicant/store";
 import { Casey } from "../Casey";
+import { badgeTone } from "../discover/Score";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { ModelsStore } from "../settings/models";
@@ -46,15 +47,15 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
       <span className="flex w-full items-start gap-[9px]">
         <Avatar company={company} size="card" />
         <span className="min-w-0 flex-1">
-          <strong dir="auto" className="block text-[13.5px] leading-[1.3] font-semibold wrap-anywhere">
+          <strong dir="auto" className="block text-13.5 leading-1.3 font-semibold wrap-anywhere">
             {title}
           </strong>
-          <span dir="auto" className="block truncate text-[12px] text-ink3">
+          <span dir="auto" className="block truncate text-12 text-ink3">
             {company}
           </span>
         </span>
         {score !== null && (
-          <span title={t("applications.score")} className="grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-accSoft px-1.5 text-[12.5px] font-extrabold text-accText">
+          <span title={t("applications.score")} className={`grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg px-1.5 text-13 font-extrabold ${badgeTone(score)}`}>
             {new Intl.NumberFormat(settings.language).format(score)}
           </span>
         )}
@@ -65,30 +66,30 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
         )}
       </span>
       {origin === "manual" && (
-        <span className="inline-flex min-h-[22px] items-center self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">{t("applications.logged_badge")}</span>
+        <span className="inline-flex min-h-[22px] items-center self-start rounded-full bg-fill px-[9px] text-11.5 font-bold text-ink2">{t("applications.logged_badge")}</span>
       )}
       {is_archived && (
-        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">
+        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-fill px-[9px] text-11.5 font-bold text-ink2">
           <Icon name="inbox" size={12} />
           {t("applications.archived_badge")}
         </span>
       )}
       {resume !== null && (
-        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-[11.5px] font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
+        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-11.5 font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
           <Icon name="doc" size={12} />
           {t(`tailored.badge.${resume}`)}
         </span>
       )}
       {has_new_mail && (
-        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-accSoft px-[9px] text-[11.5px] font-bold text-accText">
+        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-accSoft px-[9px] text-11.5 font-bold text-accText">
           <Icon name="mail" size={12} />
           {t("applications.mail.new")}
         </span>
       )}
-      <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
+      <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-12">
         <NextStep shell={shell} card={card} />
         {applied_at !== null && (
-          <span className="ms-auto shrink-0 text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
+          <span className="ms-auto shrink-0 font-medium text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
         )}
       </span>
     </button>
@@ -100,17 +101,17 @@ function Column({ shell, stage, cards, searching, open }: { shell: Ready; stage:
   return (
     <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 max-w-[236px] min-w-[168px] flex-[1_0_168px] flex-col">
       <div className="flex items-center gap-[7px] px-1 pb-[5px]">
-        <h2 className="text-[14px] font-bold">{t(`applications.stage.${stage}`)}</h2>
-        <span className="text-[12px] font-semibold text-ink3">{new Intl.NumberFormat(settings.language).format(cards.length)}</span>
+        <h2 className="text-14 font-bold">{t(`applications.stage.${stage}`)}</h2>
+        <span className="text-12 font-semibold text-ink3">{new Intl.NumberFormat(settings.language).format(cards.length)}</span>
       </div>
-      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-1">
+      <div className="scroll-pane -ms-1 -me-3.5 flex min-h-0 flex-1 flex-col gap-2.5 p-1">
         {cards.map((card) => (
           <Card key={card.id} shell={shell} card={card} open={() => open(card.id)} />
         ))}
         {cards.length === 0 && (
           <div className="flex min-h-[132px] flex-1 flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-ring p-3.5 text-center">
             {stage === "offer" && !searching && <Casey width={64} />}
-            <p className="text-[12.5px] leading-[1.45] text-ink3">{t(searching ? "applications.no_match" : `applications.nothing.${stage}`)}</p>
+            <p className="text-12.5 leading-1.45 text-ink3">{t(searching ? "applications.no_match" : `applications.nothing.${stage}`)}</p>
           </div>
         )}
       </div>
@@ -125,7 +126,7 @@ function Switch({ words, on, change }: { words: string; on: boolean; change: (on
       role="switch"
       aria-checked={on}
       onClick={() => change(!on)}
-      className="flex min-h-9 items-center gap-[9px] rounded-[10px] bg-panel px-3 text-[13px] font-semibold shadow-flat"
+      className="flex min-h-9 items-center gap-[9px] rounded-[10px] bg-panel px-3 text-13 font-semibold shadow-flat"
     >
       {words}
       <span className={`flex h-[19px] w-8 items-center rounded-full p-0.5 ${on ? "justify-end bg-acc" : "justify-start bg-ringStrong"}`}>
@@ -158,18 +159,18 @@ function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCar
             placeholder={t("applications.search")}
             value={search}
             onChange={({ target }) => setSearch(target.value)}
-            className="min-w-0 flex-1 text-[13.5px] text-ink outline-none"
+            className="min-w-0 flex-1 text-13.5 text-ink outline-none"
           />
         </label>
         <Switch words={t("applications.hide_rejected")} on={hideRejected} change={store.hideRejected} />
         {hasArchived && <Switch words={t("applications.show_archived")} on={showArchived} change={store.showArchived} />}
         {hideRejected && rejected > 0 && (
-          <p role="status" className="text-[12.5px] font-semibold text-ink2">
+          <p role="status" className="text-12.5 font-semibold text-ink2">
             {t("applications.rejected_hidden", { number: new Intl.NumberFormat(settings.language).format(rejected) })}
           </p>
         )}
       </div>
-      <div className="board mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
+      <div className="mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
         {shown.map((stage) => (
           <Column key={stage} shell={shell} stage={stage} cards={found.filter((card) => card.stage === stage)} searching={words !== ""} open={store.open} />
         ))}
@@ -187,10 +188,10 @@ function MovedLine({ shell: { t }, store, moved: { card, act, error } }: Props &
   return (
     <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-fill py-1.5 ps-4 pe-1.5">
       <Icon name={act === "remove" ? "trash" : "inbox"} size={17} />
-      <p className="min-w-0 flex-[1_1_240px] text-[13px] leading-[1.5]">
-        <strong className="font-extrabold">{t(`applications.moved.${act}`)}</strong> {t(`applications.moved.${act}_line`, { title: card.title, company: card.company })}
+      <p className="min-w-0 flex-[1_1_240px] text-13.5 leading-1.45">
+        <strong className="font-bold">{t(`applications.moved.${act}`)}</strong> {t(`applications.moved.${act}_line`, { title: card.title, company: card.company })}
       </p>
-      <button type="button" onClick={() => store.put("restore", card)} className="min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat">
+      <button type="button" onClick={() => store.put("restore", card)} className="min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat">
         {t("applications.undo")}
       </button>
       <CloseButton words={t("applications.detail.close")} close={store.forget} />
@@ -200,7 +201,7 @@ function MovedLine({ shell: { t }, store, moved: { card, act, error } }: Props &
 
 function AddButton({ words, add }: { words: string; add: () => void }) {
   return (
-    <button type="button" onClick={add} className="flex min-h-[38px] shrink-0 items-center gap-[7px] rounded-[10px] bg-acc px-3.5 text-[13.5px] font-bold text-white">
+    <button type="button" onClick={add} className="flex min-h-[38px] shrink-0 items-center gap-[7px] rounded-[10px] bg-acc px-3.5 text-13.5 font-bold text-white">
       <Icon name="plus" size={16} />
       {words}
     </button>
@@ -211,8 +212,8 @@ function Screen({ title, line, add, busy, children }: { title: string; line?: st
   return (
     <main aria-busy={busy} className="flex min-h-0 min-w-0 flex-col ps-[18px] pt-5">
       <div className="flex min-h-[38px] items-center gap-2.5 pe-[18px]">
-        <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">{title}</h1>
-        <p className="flex-1 text-[13px] text-ink3">{line}</p>
+        <h1 className="text-26 font-extrabold tracking-title">{title}</h1>
+        <p className="flex-1 text-13 font-medium text-ink3">{line}</p>
         {add}
       </div>
       {children}
@@ -260,7 +261,7 @@ export function Applications({ shell, store, models, applicant, watch }: Props &
       {empty ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 pe-[18px] pb-6">
           <Casey width={104} />
-          <p className="text-[17px] font-extrabold">{t("applications.empty")}</p>
+          <p className="text-17 font-extrabold">{t("applications.empty")}</p>
           {addButton}
         </div>
       ) : (

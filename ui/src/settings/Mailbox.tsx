@@ -8,7 +8,7 @@ import type { Ready } from "../shell";
 import { Switch } from "../Switch";
 import { joined } from "../usage/holds";
 import { Card, Group, Row } from "./Card";
-import { field, quiet, strong } from "./controls";
+import { field, foot, quiet, rowLine, rowName, rowNote, strong } from "./controls";
 import { eachCost } from "./cost";
 import { exampleHost, type Folders, type Kept, type MailboxStore } from "./mail";
 import type { ModelsStore } from "./models";
@@ -33,8 +33,8 @@ function Consent({ shell: { t }, store }: Props) {
         <dl>
           {consent.map((part) => (
             <div key={part} className="border-t border-line px-[15px] py-3 first:border-t-0">
-              <dt className="text-[14.5px] font-semibold">{t(`mailbox.consent.${part}`)}</dt>
-              <dd className="mt-0.5 text-[13px] leading-normal text-ink2">{t(`mailbox.consent.${part}_text`)}</dd>
+              <dt className={rowName}>{t(`mailbox.consent.${part}`)}</dt>
+              <dd className={`mt-0.5 ${rowLine}`}>{t(`mailbox.consent.${part}_text`)}</dd>
             </div>
           ))}
         </dl>
@@ -48,7 +48,7 @@ function Consent({ shell: { t }, store }: Props) {
 
 function Labelled({ words, children }: { words: string; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1 text-[12.5px] font-semibold text-ink2">
+    <label className="flex flex-col gap-1 text-12.5 font-semibold text-ink2">
       {words}
       {children}
     </label>
@@ -88,7 +88,7 @@ function ConnectForm({ shell: { t }, store, kept: { form, status } }: KeptProps)
       <Labelled words={t("mailbox.form.password")}>
         <input name="password" type="password" required autoComplete="off" readOnly={saving} aria-describedby="password_note" dir="ltr" className={field} />
       </Labelled>
-      <p id="password_note" className="text-[12.5px] leading-[1.45] text-ink3">
+      <p id="password_note" className={rowLine}>
         {t("mailbox.form.password_note")}
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -100,7 +100,7 @@ function ConnectForm({ shell: { t }, store, kept: { form, status } }: KeptProps)
             {t("resume.cancel")}
           </button>
         )}
-        <button type="button" onClick={() => store.openLink(appPasswords)} className="min-h-[34px] px-1 text-[13px] font-semibold text-accText underline">
+        <button type="button" onClick={() => store.openLink(appPasswords)} className="min-h-[34px] px-1 text-12.5 font-semibold text-accText underline">
           {t("mailbox.form.how")}
         </button>
       </div>
@@ -121,7 +121,7 @@ function Account({ shell, store, kept: { status }, mailbox }: KeptProps & { mail
   return (
     <>
       <Row title={address} icon="mail" accent line={read_at === null ? t("mailbox.never_read") : t("mailbox.last_read", { time: moment(settings.language, read_at) })}>
-        <p role="status" className={`rounded-full px-[9px] py-[3px] text-[11.5px] font-bold ${looks[health]}`}>
+        <p role="status" className={`rounded-full px-[9px] py-[3px] text-11.5 font-bold ${looks[health]}`}>
           {t(`mailbox.state.${health}`)}
         </p>
         <button type="button" disabled={status.is_checking || reads === null || error_code === "mail_refused"} onClick={store.checkNow} className={quiet}>
@@ -132,10 +132,10 @@ function Account({ shell, store, kept: { status }, mailbox }: KeptProps & { mail
         </button>
       </Row>
       {error_code !== null && (
-        <div role="alert" className="border-t border-line px-[15px] py-3 text-[13px] leading-normal">
+        <div role="alert" className={`border-t border-line px-[15px] py-3 text-ink2 ${rowNote}`}>
           <p className="font-bold text-bad">{t("mailbox.not_read")}</p>
           <p>{t(`error.${error_code}`)}</p>
-          <p className="mt-1 font-mono text-[11.5px] text-ink2">
+          <p className="mt-1 font-mono text-11.5 text-ink2">
             <span dir="ltr">{error_code}</span>
           </p>
         </div>
@@ -182,12 +182,12 @@ function Reads({ shell, store, kept: { folders }, reads }: KeptProps & { reads: 
   ];
   return (
     <fieldset aria-describedby="reads_line" className="flex flex-col gap-2 px-[15px] py-3">
-      <legend className="float-start text-[14.5px] font-semibold">{t("mailbox.reads")}</legend>
-      <p id="reads_line" className="clear-both text-[12.5px] leading-[1.45] text-ink3">
+      <legend className={`float-start ${rowName}`}>{t("mailbox.reads")}</legend>
+      <p id="reads_line" className={`clear-both ${rowLine}`}>
         {t("mailbox.reads_line")}
       </p>
       {choices.map(({ words, isOn, pick }) => (
-        <label key={words} className="flex min-h-[26px] items-center gap-2 text-[13px] font-semibold">
+        <label key={words} className="flex min-h-[26px] items-center gap-2 text-13 font-semibold">
           <input type="radio" name="reads" checked={isOn} onChange={pick} className="size-4 accent-acc" />
           {words}
         </label>
@@ -201,8 +201,8 @@ function KeptMail({ shell: { t, settings }, store, mail, cards }: Props & { mail
   const { id, kind, sender, sender_name, subject, received_at, beside, moved_to } = mail;
   const isLoose = beside.length !== 1 && moved_to === null;
   return (
-    <li className="flex flex-col gap-1 border-t border-line px-[15px] py-3 text-[12.5px] leading-[1.45] text-ink3 first:border-t-0">
-      <p className="text-[13.5px] font-semibold wrap-anywhere text-ink">
+    <li className={`flex flex-col gap-1 border-t border-line px-[15px] py-3 first:border-t-0 ${rowLine}`}>
+      <p className="text-13.5 font-semibold wrap-anywhere text-ink">
         <bdi>{subject}</bdi>
       </p>
       <p className="wrap-anywhere">{[t(`applications.mail.kind.${kind}`), moment(settings.language, received_at), sender_name || sender].join(" · ")}</p>
@@ -237,7 +237,7 @@ function KeptMails({ shell, store, kept: { kept }, applications }: KeptProps & {
   const { signals, total } = kept;
   return (
     <Group id="kept" title={t("mailbox.kept")}>
-      {signals.length === 0 && <p className="text-[12.5px] text-ink3">{t("mailbox.kept_none")}</p>}
+      {signals.length === 0 && <p className={foot}>{t("mailbox.kept_none")}</p>}
       {signals.length > 0 && (
         <Card>
           <ul aria-labelledby="kept">
@@ -248,7 +248,7 @@ function KeptMails({ shell, store, kept: { kept }, applications }: KeptProps & {
         </Card>
       )}
       {total > signals.length && (
-        <p className="text-[12.5px] text-ink3">{t("mailbox.kept_some", { shown: count(settings.language, signals.length), total: count(settings.language, total) })}</p>
+        <p className={foot}>{t("mailbox.kept_some", { shown: count(settings.language, signals.length), total: count(settings.language, total) })}</p>
       )}
     </Group>
   );
@@ -283,7 +283,7 @@ function Connected({ shell, store, models, kept }: KeptProps & { models: ModelsS
             </Row>
           </label>
         </Card>
-        <p className="text-[12.5px] text-ink3">{t("mailbox.foot")}</p>
+        <p className={foot}>{t("mailbox.foot")}</p>
       </Group>
     </>
   );
@@ -312,7 +312,7 @@ export function Mailbox({ shell, store, models, applications }: Props & { models
   const { is_on, mailbox } = state.status;
   return (
     <>
-      <p className="text-[13px] text-ink3">{t("mailbox.line")}</p>
+      <p className="text-13 leading-1.45 text-ink3">{t("mailbox.line")}</p>
       {state.failed && <Failure t={t} title={t("models.failed")} error={state.failed.error} />}
       {is_on ? <Connected shell={shell} store={store} models={models} kept={state} /> : <Consent shell={shell} store={store} />}
       {is_on && <TurnOff shell={shell} store={store} />}

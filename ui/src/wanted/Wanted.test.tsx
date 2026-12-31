@@ -318,6 +318,23 @@ test("Escape closes the list, a title already there is not offered again, and a 
   expect((await screen.findByRole("alert")).textContent).toBe("The app could not read or save your data.");
 });
 
+test.each([
+  ["Settings", "done", "text-ink"],
+  ["onboarding", "wanted", "text-accText"],
+] as const)("ui.md section 3.2: in %s a chosen chip has the tone of its board", async (_place, step, tone) => {
+  mockIPC(fakeCore({ step, prefs: { titles: ["Cook"], workplaces: ["remote"], freshness_days: null } }).answer);
+  fakeDisplay();
+  await openPage();
+  if (step === "done") {
+    const user = userEvent.setup();
+    await openSettings(user);
+    await user.click(screen.getByRole("button", { name: "Job search" }));
+  }
+  const tones = (name: string): string[] => [...screen.getByRole("button", { name }).classList].filter((style) => /^text-[a-z]/i.test(style));
+  await screen.findByRole("button", { name: "Remote" });
+  expect([tones("Remote"), tones("Any"), tones("On-site")]).toEqual([[tone], [tone], ["text-ink2"]]);
+});
+
 test("the last title, workplace and job type stay, each with its reason", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], workplaces: ["remote"], job_types: ["contract"] } }));
   const remove = await screen.findByRole<HTMLButtonElement>("button", { name: "Remove Cook" });
