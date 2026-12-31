@@ -110,7 +110,7 @@ On 2026-12-31 these rows are unbuilt, or the half named here is. An unbuilt row 
 
 The crate reads what the pages show, and calls none of LinkedIn's internal API. It is new code. It takes rules and numbers from the old app, and no file is a translation of an upstream file, so no file has an upstream header. Job search, the apply link, Easy Apply and posts have no code yet.
 
-A page that does not show what the module waits for within 20 s ends the run as `browser_timed_out`, and the run names that wait. A page that shows something else ends it as `site_changed`. A slow page and a changed one can look the same, so the app waits a day after either.
+A page that does not show what the module waits for within 20 s ends the run as `site_changed`, as a page that shows something else does. The run names what it missed. A slow page and a changed one can look the same, so both have the 1 reason, and the app waits a day.
 
 The site puts other pages in frames of the page the app opened. The recorded profile has 3 of the same origin ([`PROVENANCE.md`][recorded-page]): an advertisement, a picture, and a second page of LinkedIn that nobody sees. So a read takes its answer from the page itself, and never from a frame. 2 reads look in every frame. One looks for a warning. The other looks for the name of the signed-in account, because the top bar stands in the second page:
 

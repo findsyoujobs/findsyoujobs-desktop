@@ -357,8 +357,9 @@ fn coded(fault: &Fault) -> CoreError {
         Fault::LimitReached { .. } => (ErrorCode::PeoplePaused, "the site takes no more of these"),
         Fault::Restricted { .. } => (ErrorCode::PeoplePaused, "the site limits the account"),
         Fault::PersonGone => (ErrorCode::PersonGone, "the site shows no such person"),
-        Fault::PageChanged { wanted } => (ErrorCode::SiteChanged, wanted.as_str()),
-        Fault::TimedOut { wanted } => (ErrorCode::BrowserTimedOut, wanted.as_str()),
+        Fault::PageChanged { wanted } | Fault::TimedOut { wanted } => {
+            (ErrorCode::SiteChanged, wanted.as_str())
+        }
         Fault::Transient { detail } => (ErrorCode::Network, detail.as_str()),
         Fault::Refused { detail } => (ErrorCode::PeoplePaused, detail.as_str()),
         Fault::Cancelled => (ErrorCode::Cancelled, "the run was cancelled"),

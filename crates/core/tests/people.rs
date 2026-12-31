@@ -1455,14 +1455,11 @@ async fn a_search_that_met_a_changed_page_or_none_at_all_runs_again_after_a_day(
     let changed = Fault::PageChanged {
         wanted: wanted.clone(),
     };
-    for (fault, code) in [
-        (changed, "site_changed"),
-        (Fault::TimedOut { wanted }, "browser_timed_out"),
-    ] {
+    for fault in [changed, Fault::TimedOut { wanted }] {
         let app = App::connected().await?;
         app.site.on("people", Says::Now(Err(fault)));
         app.start().await?;
-        assert_eq!(app.failed("people_find").await?, code);
+        assert_eq!(app.failed("people_find").await?, "site_changed");
         app.seam.run(HOUR * 2);
         app.site.on("people", nobody());
         app.start_for("Platform Engineer").await?;
