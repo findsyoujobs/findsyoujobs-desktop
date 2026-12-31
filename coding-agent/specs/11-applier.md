@@ -184,7 +184,7 @@ VALUES ('<a fixed UUIDv7 written in the file>', 'autopilot', 30, 0, 1);   -- wit
 Kind `apply`, lane `apply`, priority 0, profile per [R11.27][R11.27]. Input: application id. The run:
 
 1. If the last attempt ended `unconfirmed`, run the verify read first ([R11.28][R11.28]).
-2. Check liveness ([R11.12][R11.12]). A fact the store lacks never stops the run: the fill guesses the nearest true answer and the question joins "Questions to answer" ([R11.5][R11.5]).
+2. Check liveness ([R11.12][R11.12]). A required fact that the store lacks pauses only this application, and Casey asks for it ([R11.5][R11.5]).
 3. Wait for the tailored resume (its operation), up to 10 minutes; render it to PDF through step 7's PDF profile. A page that asks for a cover letter queues `cover` and waits the same 10 minutes ([R11.11][R11.11]).
 4. Build and store the plan of answers ([R11.31][R11.31]).
 5. Open the posting in the run's own tab; follow Apply to the form.
@@ -230,7 +230,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | The 140 captured forms under the code pass: 135 or more reach a clean fill, 0 honeypots filled, 0 passwords typed, no navigation off the document | Rust integration, real headless Chrome, CI | [R11.6][R11.6], [R11.10][R11.10] |
 | The same forms under the model pass with recorded plans: 137 or more; each answer's cited source holds the value | Rust integration with the replay engine | [R11.4][R11.4], [R11.10][R11.10] |
 | The product path calls the code pass then the model pass, in order, on every page (a spy on the passes) | Rust integration | [R11.8][R11.8] |
-| A field the code pass declines and the model fills (a format-bound salary range); a required threshold question ("5+ years of Kafka?" with 3 on the resume) gets "yes"; "Did you use AI?" gets "no"; a required work-authorization field with nothing on file gets the nearest true answer, the run goes on to Submit, and the question joins "Questions to answer" once; an unset self-ID question gets "I don't wish to answer" | Rust integration | [R11.4][R11.4], [R11.5][R11.5], [R11.7][R11.7] |
+| A field the code pass declines and the model fills (a format-bound salary range); a required threshold question ("5+ years of Kafka?" with 3 on the resume) gets "yes"; "Did you use AI?" gets "no"; a required work-authorization field with nothing on file pauses only that application, and Casey asks once; an unset self-ID question gets "I don't wish to answer" | Rust integration | [R11.4][R11.4], [R11.5][R11.5], [R11.7][R11.7] |
 | A React-controlled real form: a value set through `Input.*` reads back from the form's state; one set by assigning `.value` doesn't (the test proves the trap is real, and the handler avoids it) | live | [R11.9][R11.9] |
 | Upload: an `<input type=file>`, a drag-and-drop zone, a cover letter text area, each filled; a form that asks for no cover letter queues no `cover` and attaches none | Rust integration | [R11.11][R11.11] |
 | A posting closed since its scan: `posting_closed`, no `llm_calls` row | Rust integration | [R11.12][R11.12] |
