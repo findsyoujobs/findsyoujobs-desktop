@@ -827,6 +827,7 @@
       "done": "Gotowe: {{done}} z {{all}}",
       "until": "Nic nie zostaje wysłane przed krokiem {{number}}.",
       "nothing": "Ten plan niczego nie wysyła.",
+      "todo": "Nie rozpoczęto",
       "failed": "Nie udało się",
       "stopped": "Zatrzymano",
       "waiting": "Czeka"

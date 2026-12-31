@@ -823,6 +823,7 @@
       "done": "{{done}} de {{all}} hechos",
       "until": "No se envía nada hasta el paso {{number}}.",
       "nothing": "Este plan no envía nada.",
+      "todo": "Sin empezar",
       "failed": "Falló",
       "stopped": "Detenido",
       "waiting": "En espera"

@@ -819,6 +819,7 @@
       "done": "{{done}} of {{all}} done",
       "until": "Nothing is sent until step {{number}}.",
       "nothing": "This plan sends nothing.",
+      "todo": "Not started",
       "failed": "Failed",
       "stopped": "Stopped",
       "waiting": "Waiting"

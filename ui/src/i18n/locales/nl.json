@@ -819,6 +819,7 @@
       "done": "{{done}} van {{all}} klaar",
       "until": "Tot stap {{number}} wordt er niets verstuurd.",
       "nothing": "Dit plan verstuurt niets.",
+      "todo": "Niet begonnen",
       "failed": "Mislukt",
       "stopped": "Gestopt",
       "waiting": "Wacht"

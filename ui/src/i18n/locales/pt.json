@@ -823,6 +823,7 @@
       "done": "{{done}} de {{all}} feitos",
       "until": "Nada é enviado até o passo {{number}}.",
       "nothing": "Este plano não envia nada.",
+      "todo": "Não iniciado",
       "failed": "Falhou",
       "stopped": "Parado",
       "waiting": "Aguardando"

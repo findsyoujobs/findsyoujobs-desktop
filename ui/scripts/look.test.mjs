@@ -215,6 +215,7 @@ test.each([
   ["what the user said to Casey", "white", ["mine"]],
   ["what Casey said", "ink", ["bubble"]],
   ["a line beside Casey's chat", "mute", ["win"]],
+  ["that the user stopped Casey", "ink3", ["win"]],
   ["what a nudge opens", "accText", ["win"]],
   ["why a message did not go out", "bad", ["win"]],
   ["how many chats are unread", "panel", ["bad"]],

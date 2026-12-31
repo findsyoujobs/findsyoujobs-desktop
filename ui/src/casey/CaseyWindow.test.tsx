@@ -146,7 +146,8 @@ test("ui.md section 8.8: a message goes out with the screen, Casey works on it f
   await waitFor(() => expect(sent(core, "operations.cancel")).toEqual([{ id: "turn-chat-1" }]));
   await emit(eventChannel, core.chats.stop("chat-1"));
   expect(await casey.findByRole("button", { name: "Send" })).toBeTruthy();
-  expect(said(casey)).toEqual(["Find jobs in Pune.", "Remote is fine too.", "You stopped Casey."]);
+  expect(said(casey)).toEqual(["Find jobs in Pune.", "Remote is fine too."]);
+  expect(casey.getByText("You stopped Casey.")).toBeTruthy();
   expect(casey.getByRole("button", { name: "Find jobs in Pune., open" })).toBeTruthy();
   expect(casey.getByText("Casey · nothing running")).toBeTruthy();
 });

@@ -819,6 +819,7 @@
       "done": "{{all}} 件中 {{done}} 件完了",
       "until": "ステップ {{number}} まで何も送信しません。",
       "nothing": "この計画は何も送信しません。",
+      "todo": "未開始",
       "failed": "失敗",
       "stopped": "停止",
       "waiting": "待機中"
