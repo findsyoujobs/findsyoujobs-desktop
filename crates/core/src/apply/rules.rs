@@ -3089,6 +3089,9 @@ mod tests {
         let lists = [Control::Select, Control::Combobox, Control::Prompt];
         let sets = [Control::Menu, Control::Radio, Control::Checkboxes];
         let fields = lists.into_iter().chain(sets).map(of).chain([number]);
+        let mut pupil = ada();
+        let school = "Higher Secondary (12th), Delhi Public School, 2011 - 2013";
+        pupil.about.degrees = vec![school.to_owned()];
         for one in fields {
             let asks = [RUBRIK, "Signature", "Date"].map(|label| (label, ""));
             for (label, section) in asks.into_iter().chain([("Signature", "High School")]) {
@@ -3098,7 +3101,7 @@ mod tests {
                     ..one.clone()
                 };
                 for options in [&[][..], &["Ada", "Grace", "Mary"]] {
-                    let says = says(&ada(), &line, options);
+                    let says = says(&pupil, &line, options);
                     assert_eq!(says, "asks the candidate", "{line:?} {options:?}");
                 }
             }
