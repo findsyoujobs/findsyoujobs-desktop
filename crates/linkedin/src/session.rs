@@ -2,7 +2,7 @@ use findsyoujobs_people::{Fault, Found, Who};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::link::{Link, changed};
+use crate::link::Link;
 
 #[derive(Deserialize)]
 struct Me {
@@ -21,15 +21,15 @@ pub(crate) async fn sign_in(link: &mut Link, page: &str) -> Result<Found, Fault>
         Ok(()) | Err(Fault::SignedOut) => {}
         Err(fault) => return Err(fault),
     }
-    let is_through: Option<Value> = link.see_from(Who::Candidate, "through", &[]).await?;
-    if is_through.is_none() {
-        return Err(Fault::SignedOut);
+    let through: Result<Value, _> = link.see_from(Who::Candidate, "through", &[]).await;
+    match through {
+        Ok(_) => name(link).await,
+        Err(Fault::TimedOut { .. }) => Err(Fault::SignedOut),
+        Err(fault) => Err(fault),
     }
-    name(link).await
 }
 
 async fn name(link: &mut Link) -> Result<Found, Fault> {
-    let me: Option<Me> = link.see("me", &[]).await?;
-    let Me { name } = me.ok_or_else(|| changed("the candidate's own picture"))?;
+    let Me { name } = link.see("me", &[]).await?;
     Ok(Found::Session { name })
 }

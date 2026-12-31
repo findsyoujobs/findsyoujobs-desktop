@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 type Test = Result<(), Box<dyn Error>>;
 
 const SITE: &str = "https://site.test";
+const FORM: &str = "Personalize your invitation to Rhea N. by adding a note.";
 const NOTE: &str = "Hi Rhea, I would like to get a referral.";
 
 /// The app's side. `shows` holds what each function of the page script reads.
@@ -29,11 +30,28 @@ struct App {
     /// How many tries fail first.
     fails: u32,
     log: Vec<String>,
+    /// The kind of every act, and how long the module lets pass in each.
+    acts: Vec<(&'static str, u64)>,
 }
 
 fn called(script: &str) -> (&str, &str) {
     let call = script.rsplit("(verbs).").next().unwrap_or_default();
     call.split_once('(').unwrap_or_default()
+}
+
+/// The kind of an act, and the milliseconds that its own plan takes.
+fn paced(act: &Act) -> (&'static str, u64) {
+    match act {
+        Act::Open { .. } => ("open", 0),
+        Act::Read { .. } => ("read", 0),
+        Act::Await { .. } => ("await", 0),
+        Act::Click { path, .. } => ("click", path.iter().map(|step| step.gap_ms).sum()),
+        Act::Type { keys, .. } => ("type", keys.iter().map(|key| key.gap_ms).sum()),
+        Act::Wheel { turns } => ("wheel", turns.iter().map(|turn| turn.gap_ms).sum()),
+        Act::Rest { ms } => ("rest", *ms),
+        Act::Commit { .. } => ("commit", 0),
+        Act::Spend { .. } => ("spend", 0),
+    }
 }
 
 impl App {
@@ -51,6 +69,7 @@ impl App {
     }
 
     fn answer(&mut self, act: Act) -> Result<Value, Broke> {
+        self.acts.push(paced(&act));
         match act {
             Act::Open { url } => {
                 let path = url.replacen(SITE, "", 1);
@@ -74,7 +93,10 @@ impl App {
             }
             Act::Await { script, .. } => {
                 let name = called(&script).0;
-                Ok(self.shows.get(name).cloned().unwrap_or(Value::Null))
+                let shown = self.shows.get(name).cloned();
+                shown.ok_or(Broke::TimedOut {
+                    detail: name.to_owned(),
+                })
             }
             Act::Click { find, path } => {
                 assert!(path.len() > 20, "the mouse jumped");
@@ -193,18 +215,14 @@ async fn an_invite_with_a_note_is_counted_before_the_click_and_settled_on_the_se
     let mut app = App::new(&[
         profile(2, false),
         ("invite", json!([null])),
-        form(false, "Add a note?"),
+        form(false, FORM),
     ]);
     app.after
         .insert("Send", vec![("invited", json!(["someone", "Rhea-N"]))]);
     let ended = app.run(invite(Some(NOTE))).await?;
     assert_eq!(outcome(ended)?, Outcome::Sent);
     let commit = app.place("commit [Invites, Notes]");
-    assert!(
-        commit < app.place("click invite(\"Rhea N.\")"),
-        "{:#?}",
-        app.log
-    );
+    assert!(commit < app.place("click invite("), "{:#?}", app.log);
     assert!(app.place("click button(\"Add a note\")") < app.place(&format!("type {NOTE}")));
     assert!(
         app.place("click button(\"Send\")") < app.place("open /mynetwork/invitation-manager/sent/")
@@ -214,14 +232,13 @@ async fn an_invite_with_a_note_is_counted_before_the_click_and_settled_on_the_se
 
 #[tokio::test]
 async fn an_invite_that_hides_in_the_menu_goes_out_bare() -> Test {
-    let mut app = App::new(&[profile(3, false), form(false, "Add a note?")]);
-    app.after
-        .insert("more", vec![("inviteInMenu", json!([null]))]);
+    let mut app = App::new(&[profile(3, false), form(false, FORM)]);
+    app.after.insert("more", vec![("invite", json!([null]))]);
     app.after
         .insert("Send without a note", vec![("invited", json!(["rhea-n"]))]);
     assert_eq!(outcome(app.run(invite(None)).await?)?, Outcome::Sent);
     assert!(app.place("click more(") < app.place("commit [Invites]"));
-    assert!(app.place("commit [Invites]") < app.place("click inviteInMenu(\"Rhea N.\")"));
+    assert!(app.place("commit [Invites]") < app.place("click invite("));
     Ok(())
 }
 
@@ -239,6 +256,45 @@ async fn a_person_who_can_get_no_invite_costs_none() -> Test {
         );
         assert!(!app.has("commit"), "{:#?}", app.log);
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_connect_that_the_app_does_not_know_and_a_form_for_somebody_else_send_nothing() -> Test {
+    let unknown = [profile(3, false), ("unknownInvite", json!([null]))];
+    let other = [
+        profile(2, false),
+        ("invite", json!([null])),
+        form(
+            false,
+            "Personalize your invitation to Dev P. by adding a note.",
+        ),
+    ];
+    for (shows, wanted, counts) in [
+        (&unknown[..], "the person's own Connect", false),
+        (&other[..], "the person's name in the invite form", true),
+    ] {
+        let mut app = App::new(shows);
+        let wanted = wanted.to_owned();
+        assert_eq!(
+            app.run(invite(Some(NOTE))).await?,
+            Err(Fault::PageChanged { wanted })
+        );
+        assert_eq!(app.has("commit"), counts, "{:#?}", app.log);
+        assert!(!app.has("click button"), "{:#?}", app.log);
+    }
+    Ok(())
+}
+
+/// The invite can be out when no form came, so only the Sent list tells.
+#[tokio::test]
+async fn an_invite_with_no_form_after_the_click_is_settled_by_reading() -> Test {
+    let mut app = App::new(&[
+        profile(2, false),
+        ("invite", json!([null])),
+        ("invited", json!(["rhea-n"])),
+    ]);
+    assert_eq!(outcome(app.run(invite(None)).await?)?, Outcome::Sent);
     Ok(())
 }
 
@@ -266,7 +322,7 @@ async fn an_app_that_allows_no_send_stops_the_module_before_any_button() -> Test
     let mut app = App::new(&[
         profile(2, false),
         ("invite", json!([null])),
-        form(false, "Add a note?"),
+        form(false, FORM),
     ]);
     let detail = "no invite is left".to_owned();
     app.broken.insert(
@@ -289,7 +345,7 @@ async fn an_invite_whose_last_click_broke_is_settled_by_reading() -> Test {
         let mut app = App::new(&[
             profile(2, false),
             ("invite", json!([null])),
-            form(false, ""),
+            form(false, FORM),
             ("invited", listed),
         ]);
         app.broken.insert(
@@ -331,6 +387,7 @@ async fn a_message_goes_to_a_connection_once_the_chat_names_them() -> Test {
     let flat = "Hi Rhea, thanks for connecting. I would like to get a referral.";
     let mut app = App::new(&[
         profile(1, false),
+        ("message", json!([null])),
         ("chats", json!([null])),
         ("box", json!({ "head": "Rhea N. Active now", "text": "" })),
     ]);
@@ -345,7 +402,7 @@ async fn a_message_goes_to_a_connection_once_the_chat_names_them() -> Test {
     };
     assert_eq!(outcome(app.run(ask).await?)?, Outcome::Sent);
     assert!(app.place("click chats(") < app.place("commit [Messages]"));
-    assert!(app.place("commit [Messages]") < app.place("click message(\"Rhea N.\")"));
+    assert!(app.place("commit [Messages]") < app.place("click message("));
     assert!(app.place(&format!("type {flat}")) < app.place("click send("));
     Ok(())
 }
@@ -354,6 +411,7 @@ async fn a_message_goes_to_a_connection_once_the_chat_names_them() -> Test {
 async fn a_message_never_goes_into_a_chat_with_someone_else() -> Test {
     let mut app = App::new(&[
         profile(1, false),
+        ("message", json!([null])),
         ("box", json!({ "head": "Dev P.", "text": "" })),
     ]);
     let ask = Ask::Message {
@@ -369,10 +427,47 @@ async fn a_message_never_goes_into_a_chat_with_someone_else() -> Test {
 }
 
 #[tokio::test]
+async fn a_connection_with_no_message_control_of_their_own_costs_no_message() -> Test {
+    let mut app = App::new(&[profile(1, false)]);
+    let ask = Ask::Message {
+        person: rhea(),
+        text: "Hi".to_owned(),
+    };
+    let wanted = "the person's own Message".to_owned();
+    assert_eq!(app.run(ask).await?, Err(Fault::PageChanged { wanted }));
+    assert!(!app.has("commit"), "{:#?}", app.log);
+    Ok(())
+}
+
+/// R12.10: the thread ends with the ask, and the candidate wrote it.
+#[tokio::test]
+async fn a_message_counts_as_sent_only_when_it_is_the_threads_last_and_ours() -> Test {
+    for (from, text, expected) in [
+        ("Asha", "Hi", Outcome::Sent),
+        ("Rhea N.", "Hi", Outcome::Unconfirmed),
+        ("Asha", "Hello", Outcome::Unconfirmed),
+    ] {
+        let mut app = App::new(&[
+            profile(1, false),
+            ("message", json!([null])),
+            ("box", json!({ "head": "Rhea N.", "text": "" })),
+            ("lines", json!([{ "from": from, "text": text }])),
+        ]);
+        let ask = Ask::Message {
+            person: rhea(),
+            text: "Hi".to_owned(),
+        };
+        assert_eq!(outcome(app.run(ask).await?)?, expected, "{from}: {text}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_message_leaves_a_draft_and_a_stranger_alone() -> Test {
     let draft = ("box", json!({ "head": "Rhea N.", "text": "my own words" }));
     for (degree, why) in [(1, Why::DraftInTheWay), (2, Why::NotConnected)] {
-        let mut app = App::new(&[profile(degree, false), draft.clone()]);
+        let own = ("message", json!([null]));
+        let mut app = App::new(&[profile(degree, false), own, draft.clone()]);
         let ask = Ask::Message {
             person: rhea(),
             text: "Hi".to_owned(),
@@ -391,12 +486,22 @@ async fn a_message_in_doubt_is_looked_up_in_its_thread() -> Test {
     for (talks, lines, expected) in [
         (
             talk.clone(),
-            json!([{ "from": "Asha", "text": "Hi there" }, { "from": "Rhea N.", "text": "Sure" }]),
+            json!([{ "from": "Rhea N.", "text": "Hello" }, { "from": "Asha", "text": "Hi there" }]),
             Outcome::Sent,
         ),
         (
+            talk.clone(),
+            json!([{ "from": "Asha", "text": "Hi there" }, { "from": "Asha", "text": "One more thing" }]),
+            not_there.clone(),
+        ),
+        (
+            talk.clone(),
+            json!([{ "from": "Asha", "text": "Hi there" }, { "from": "Rhea N.", "text": "Sure" }]),
+            not_there.clone(),
+        ),
+        (
             talk,
-            json!([{ "from": "Rhea N.", "text": "Sure" }]),
+            json!([{ "from": "Rhea N.", "text": "Hi there" }]),
             not_there.clone(),
         ),
         (json!([]), json!([]), not_there),
@@ -473,18 +578,71 @@ async fn with_nobody_of_a_role_the_search_takes_anybody_at_the_company() -> Test
 
 #[tokio::test]
 async fn a_search_that_left_the_company_gives_nobody() -> Test {
-    for (gone, wanted) in [
-        ("staff", "the people of the company"),
-        ("ofCompany", "ofCompany"),
-    ] {
+    for gone in ["staff", "ofCompany"] {
         let mut app = on_the_company_page();
         app.shows.remove(gone);
-        let wanted = wanted.to_owned();
+        let wanted = gone.to_owned();
         assert_eq!(
             app.run(at_northwind(&[""], 1)).await?,
-            Err(Fault::PageChanged { wanted })
+            Err(Fault::TimedOut { wanted })
         );
     }
+    Ok(())
+}
+
+/// No act of a search is a pause and work at once, and none but a pause takes long by its plan (R12.9).
+#[tokio::test]
+async fn r12_9_a_search_is_a_row_of_short_acts_and_its_pauses_are_acts_of_their_own() -> Test {
+    let mut app = on_the_company_page();
+    app.shows.insert("results", json!(true));
+    let card = json!([{ "person": { "handle": "a", "name": "A" }, "degree": 2, "headline": "Staff Engineer", "place": "", "is_invited": false }]);
+    app.shows.insert("cards", card);
+    let found = app.run(at_northwind(&["engineer"], 1)).await?;
+    assert!(matches!(found, Ok(Found::People { .. })), "{found:?}");
+    let kinds: Vec<_> = app.acts.iter().map(|(kind, _)| *kind).collect();
+    let load = ["open", "await", "read"];
+    let pull = ["rest", "wheel"];
+    let search: [&[&str]; 6] = [
+        &load,
+        &["await", "rest", "spend"],
+        &load,
+        &["await", "await"],
+        &pull.repeat(4),
+        &["read"],
+    ];
+    assert_eq!(kinds, search.concat());
+    for (kind, ms) in app.acts {
+        let is_right = match kind {
+            "rest" => (1_200..=2_800).contains(&ms),
+            _ => ms < 2_000,
+        };
+        assert!(is_right, "{kind} takes {ms} ms");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_9_the_plan_of_a_text_says_how_long_its_typing_takes() -> Test {
+    let mut app = App::new(&[
+        profile(1, false),
+        ("message", json!([null])),
+        ("box", json!({ "head": "Rhea N.", "text": "" })),
+    ]);
+    let text = "a".repeat(262);
+    let ask = Ask::Message {
+        person: rhea(),
+        text,
+    };
+    assert_eq!(outcome(app.run(ask).await?)?, Outcome::Unconfirmed);
+    let typed: Vec<_> = app
+        .acts
+        .iter()
+        .filter(|(kind, _)| *kind == "type")
+        .collect();
+    assert!(
+        matches!(typed[..], [(_, 30_000..=65_000)]),
+        "1 act with the whole plan: {typed:?}"
+    );
     Ok(())
 }
 

@@ -7,6 +7,12 @@
 mod model;
 #[path = "common/processes.rs"]
 mod processes;
+#[path = "../../sources/tests/sources/server.rs"]
+#[expect(
+    dead_code,
+    reason = "the board readers' own tests use the rest of this server"
+)]
+mod server;
 
 use std::error::Error;
 use std::pin::pin;
@@ -22,12 +28,15 @@ use findsyoujobs_core::people::Module;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
-use findsyoujobs_people::{Act, Ask, Fault, Found, FromModule, ModuleEnd, Request, ToModule, Who};
+use findsyoujobs_people::{
+    Act, Ask, Broke, Fault, Found, FromModule, ModuleEnd, Request, Stroke, ToModule, Who,
+};
 use findsyoujobs_store::Store;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use model::{connect_to, streamed};
 use processes::chrome_is_gone;
 use serde_json::{Value, json};
+use server::{Server, ok, reply};
 use tempfile::TempDir;
 use tokio::select;
 use tokio::sync::broadcast;
@@ -465,41 +474,56 @@ fn a_site_with_a_second_window() -> Module {
     }";
     const IS_IN: &str = "() => document.body.textContent === 'in' || null";
 
-    async fn serve(request: Request, mut end: ModuleEnd) {
+    a_site_that_acts(&[
+        Act::Read {
+            script: PAGE.to_owned(),
+        },
+        Act::Await {
+            script: IS_IN.to_owned(),
+            who: Who::Candidate,
+        },
+    ])
+}
+
+/// A site that does these acts in a row, and then lets the candidate in.
+fn a_site_that_acts(acts: &[Act]) -> Module {
+    async fn done(acts: Vec<Act>, end: &mut ModuleEnd) -> Result<Found, Fault> {
+        for act in acts {
+            assert!(end.to_app.send(FromModule::Browser(act)).await.is_ok());
+            match end.from_app.recv().await {
+                Some(ToModule::Browser(Ok(_))) => {}
+                Some(ToModule::Browser(Err(Broke::TimedOut { detail }))) => {
+                    return Err(Fault::TimedOut { wanted: detail });
+                }
+                answer => {
+                    let detail = format!("the page answers {answer:?}");
+                    return Err(Fault::Transient { detail });
+                }
+            }
+        }
+        Ok(Found::Session {
+            name: "Asha Verma".to_owned(),
+        })
+    }
+
+    async fn serve(request: Request, mut end: ModuleEnd, acts: Vec<Act>) {
         let found = if let Ask::Budgets { .. } = request.ask {
-            Found::Budgets { budgets: vec![] }
+            Ok(Found::Budgets { budgets: vec![] })
         } else {
-            let acts = [
-                Act::Read {
-                    script: PAGE.to_owned(),
-                },
-                Act::Await {
-                    script: IS_IN.to_owned(),
-                    who: Who::Candidate,
-                },
-            ];
-            for act in acts {
-                assert!(end.to_app.send(FromModule::Browser(act)).await.is_ok());
-                let answer = end.from_app.recv().await;
-                let Some(ToModule::Browser(Ok(_))) = answer else {
-                    eprintln!("the page answers {answer:?}");
-                    return;
-                };
-            }
-            Found::Session {
-                name: "Asha Verma".to_owned(),
-            }
+            done(acts, &mut end).await
         };
-        if end.to_app.send(FromModule::Result(found)).await.is_err() {
+        let said = found.map_or_else(FromModule::Error, FromModule::Result);
+        if end.to_app.send(said).await.is_err() {
             eprintln!("the app left before the answer");
         }
     }
 
+    let acts = acts.to_vec();
     Module {
         name: "Peoplesite",
         origin: "https://people.example".to_owned(),
         sent: "/sent/",
-        serve: Arc::new(|request, end| Box::pin(serve(request, end))),
+        serve: Arc::new(move |request, end| Box::pin(serve(request, end, acts.clone()))),
     }
 }
 
@@ -532,11 +556,8 @@ fn a_site_that_changed() -> Module {
     }
 }
 
-#[tokio::test]
-async fn a_page_the_app_does_not_know_stays_on_the_disk_for_whoever_fixes_the_reader() -> Outcome {
-    let app = App::on_a_site(Some(a_site_that_changed())).await?;
-    let mut events = app.ctx.events.subscribe();
-    app.call("people.connect", json!({})).await?;
+/// Why the next run that fails did.
+async fn why_it_ended(app: &App, events: &mut broadcast::Receiver<Event>) -> Outcome<ErrorCode> {
     let ended = async {
         loop {
             if let Event::OperationChanged {
@@ -548,8 +569,18 @@ async fn a_page_the_app_does_not_know_stays_on_the_disk_for_whoever_fixes_the_re
             }
         }
     };
-    let code = soon(&app.seam, ended).await??;
-    assert_eq!(code, ErrorCode::SiteChanged);
+    soon(&app.seam, ended).await?
+}
+
+#[tokio::test]
+async fn a_page_the_app_does_not_know_stays_on_the_disk_for_whoever_fixes_the_reader() -> Outcome {
+    let app = App::on_a_site(Some(a_site_that_changed())).await?;
+    let mut events = app.ctx.events.subscribe();
+    app.call("people.connect", json!({})).await?;
+    assert_eq!(
+        why_it_ended(&app, &mut events).await?,
+        ErrorCode::SiteChanged
+    );
     let kept = app.folder.path().join("people-pages");
     let page = std::fs::read_to_string(kept.join("people_sign_in.html"))?;
     assert!(page.contains("the candidate's own picture"), "{page}");
@@ -629,5 +660,88 @@ async fn cancel_ends_a_sign_in_at_once_while_a_window_of_its_page_stands_open() 
     app.pages(0).await?;
     let account = app.after_the_sign_in().await?;
     assert_eq!(account["state"], "off");
+    app.close_chrome().await
+}
+
+/// The server's word that a page asked it for this address.
+async fn asked_for(app: &App, server: &Server, path: &str) -> Outcome {
+    let mut seen = server.seen.subscribe();
+    let asks = async {
+        seen.wait_for(|seen| seen.iter().any(|one| one.path == path))
+            .await?;
+        Ok(())
+    };
+    soon(&app.seam, asks).await?
+}
+
+/// A slow page and a changed one look the same to the app, so it says which wait ran out and keeps the page.
+#[tokio::test]
+async fn a_page_that_never_shows_what_the_site_waits_for_ends_the_run_as_timed_out() -> Outcome {
+    const FACE: &str =
+        "(verbs) => (() => ({ face: () => { fetch('/looked'); return null; } }))(verbs).face()";
+    let server = Server::plain(|_| ok("")).await?;
+    let site = a_site_that_acts(&[
+        Act::Open {
+            url: format!("http://{}/", server.address),
+        },
+        Act::Await {
+            script: FACE.to_owned(),
+            who: Who::Page,
+        },
+    ]);
+    let app = App::on_a_site(Some(site)).await?;
+    let mut events = app.ctx.events.subscribe();
+    app.call("people.connect", json!({})).await?;
+    asked_for(&app, &server, "/looked").await?;
+    app.seam.run(Duration::from_secs(20));
+    assert_eq!(
+        why_it_ended(&app, &mut events).await?,
+        ErrorCode::BrowserTimedOut
+    );
+    let kept = app.folder.path().join("people-pages/people_sign_in.html");
+    let page = std::fs::read_to_string(kept)?;
+    assert!(page.contains("wanted: \"face()\""), "{page}");
+    app.close_chrome().await
+}
+
+/// The plan of these 2 letters takes 6 seconds, so its act may take 22. A read of a page may take 10.
+#[tokio::test]
+async fn r12_9_a_text_is_typed_for_as_long_as_its_plan_says() -> Outcome {
+    const FORM: &str = include_str!("../../../fixtures/apply/jazzhr-attach-resume.html");
+    const TELL: &str = "() => {
+        const field = document.querySelector('#resumator-firstname-value');
+        field.addEventListener('input', () => fetch(`/typed/${field.value}`));
+        return [];
+    }";
+    const FIELD: &str = "() => [[document.querySelector('#resumator-firstname-value'), null]]";
+    let server = Server::plain(|request| {
+        let html = [("content-type", "text/html; charset=utf-8")];
+        if request.path == "/" {
+            reply(200, &html, FORM.as_bytes())
+        } else {
+            ok("")
+        }
+    })
+    .await?;
+    let keys = [(0, 'A'), (6_000, 'b')].map(|(gap_ms, character)| Stroke { gap_ms, character });
+    let site = a_site_that_acts(&[
+        Act::Open {
+            url: format!("http://{}/", server.address),
+        },
+        Act::Read {
+            script: TELL.to_owned(),
+        },
+        Act::Type {
+            find: FIELD.to_owned(),
+            keys: keys.to_vec(),
+        },
+    ]);
+    let app = App::on_a_site(Some(site)).await?;
+    app.call("people.connect", json!({})).await?;
+    asked_for(&app, &server, "/typed/A").await?;
+    app.seam.run(Duration::from_secs(20));
+    let account = app.after_the_sign_in().await?;
+    assert_eq!(account["name"], "Asha Verma", "{account:#}");
+    asked_for(&app, &server, "/typed/Ab").await?;
     app.close_chrome().await
 }

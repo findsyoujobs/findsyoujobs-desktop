@@ -150,7 +150,10 @@ pub(super) async fn ask(
 async fn keep_page(run: &OpCtx, tab: &Tab, fault: &Fault) -> Result<(), CoreError> {
     if !matches!(
         fault,
-        Fault::PageChanged { .. } | Fault::LimitReached { .. } | Fault::Restricted { .. }
+        Fault::PageChanged { .. }
+            | Fault::TimedOut { .. }
+            | Fault::LimitReached { .. }
+            | Fault::Restricted { .. }
     ) {
         return Ok(());
     }
@@ -232,7 +235,14 @@ impl Browser<'_> {
             }
             Act::Open { url } => self.open(url).await,
             Act::Read { script } => self.read(script).await,
-            Act::Await { script, who } => self.wait(script, who).await,
+            Act::Await { script, who } => {
+                let detail = called(&script);
+                match self.wait(script, who).await {
+                    Ok(None) => return Ok(Err(Broke::TimedOut { detail })),
+                    Ok(Some(read)) => Ok(read),
+                    Err(error) => Err(error),
+                }
+            }
             Act::Click { find, path } => self.click(find, path).await,
             Act::Type { find, keys } => self.type_in(find, keys).await,
             Act::Wheel { turns } => self.wheel(turns).await,
@@ -309,14 +319,15 @@ impl Browser<'_> {
         self.tab().await?.run(Deadline::PAGE_ACTION, read).await
     }
 
-    async fn wait(&mut self, script: String, who: Who) -> Result<Value, BrowserError> {
+    /// What a script reads, as soon as it reads something, or `None` when it never does.
+    async fn wait(&mut self, script: String, who: Who) -> Result<Option<Value>, BrowserError> {
         let clock = Arc::clone(&self.run.core.clock);
         match who {
             Who::Page => {
                 let limit = Deadline::SITE_SHOWS;
                 let wait = |page: Page| async move {
                     let read = clock.within(limit, page.wait_until(&script)).await;
-                    read.unwrap_or(Ok(Value::Null))
+                    read.ok().transpose()
                 };
                 self.tab().await?.run(limit.plus(SPARE), wait).await
             }
@@ -399,11 +410,7 @@ impl Browser<'_> {
 /// The node that a script of the module finds.
 async fn only(page: &Page, find: &str) -> Result<Node, PageError> {
     let mut found: Vec<(_, Value)> = page.survey(find).await?;
-    let selector = find
-        .rsplit("(verbs).")
-        .next()
-        .unwrap_or_default()
-        .to_owned();
+    let selector = called(find);
     match (found.pop(), found.len()) {
         (Some((node, _)), 0) => Ok(node),
         (None, _) => Err(PageError::SelectorMissing { selector }),
@@ -412,6 +419,12 @@ async fn only(page: &Page, find: &str) -> Result<Node, PageError> {
             found: others + 1,
         }),
     }
+}
+
+/// The call at the end of a script of the module.
+fn called(script: &str) -> String {
+    let call = script.rsplit("(verbs).").next();
+    call.unwrap_or_default().to_owned()
 }
 
 fn words(text: &str) -> Vec<&str> {
@@ -432,7 +445,7 @@ async fn by_candidate(
     live: &Watched,
     script: &str,
     over: impl Future<Output = ()>,
-) -> Result<Value, PageError> {
+) -> Result<Option<Value>, PageError> {
     let page = tab.page();
     let hand_over = async |to: &Page| {
         to.take_control().await?;
@@ -450,9 +463,9 @@ async fn by_candidate(
         }
     };
     let read = select! {
-        read = page.wait_until(script) => read,
+        read = page.wait_until(script) => read.map(Some),
         ended = windows => ended,
-        () = over => Ok(Value::Null),
+        () = over => Ok(None),
     };
     if let Some(window) = apart {
         window.close().await?;

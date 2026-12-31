@@ -765,6 +765,39 @@ async fn a_module_that_breaks_ends_its_operation_and_nothing_else() -> Outcome {
     Ok(())
 }
 
+/// Nobody can say when a page is as it was again, so the app leaves the site alone for a day.
+#[tokio::test]
+async fn a_search_that_met_a_changed_page_or_none_at_all_runs_again_after_a_day() -> Outcome {
+    let wanted = "results()".to_owned();
+    let changed = Fault::PageChanged {
+        wanted: wanted.clone(),
+    };
+    for (fault, code) in [
+        (changed, "site_changed"),
+        (Fault::TimedOut { wanted }, "browser_timed_out"),
+    ] {
+        let app = App::connected().await?;
+        app.site.on("people", Says::Now(Err(fault)));
+        app.start().await?;
+        assert_eq!(app.failed_search().await?, code);
+        app.seam.run(HOUR * 2);
+        app.site.on("people", nobody());
+        app.start_for("Platform Engineer").await?;
+        let is_over = |list: &Value| {
+            let mut jobs = list["jobs"].as_array().into_iter().flatten();
+            jobs.any(|job| job["title"] == "Platform Engineer" && job["is_searched"] == true)
+        };
+        app.until("referrals.list", is_over).await?;
+        let first = "people lumen [\"Backend Engineer\", \"\"] page 1";
+        assert_eq!(app.site.times(first), 1, "{:?}", app.site.asked());
+        app.site.on("people", nobody());
+        app.seam.run(DAY);
+        app.until("referrals.list", |_| app.site.times(first) == 2)
+            .await?;
+    }
+    Ok(())
+}
+
 /// The no-send build of the app has a budget of 0 for every send.
 #[tokio::test]
 async fn an_app_that_allows_no_send_sends_nothing() -> Outcome {
