@@ -121,6 +121,28 @@ class CommandLine(unittest.TestCase):
         self.commit()
         self.assertEqual(self.run_script().stdout, "rust=true\nui=false\nkani=false\n")
 
+    def test_a_branch_is_judged_by_its_own_change_when_its_base_moved_on_and_took_part_of_it(self):
+        self.git("checkout", "--quiet", "-b", "branch")
+        self.write("ui/src/App.tsx", "export {};\n")
+        self.commit()
+        self.git("checkout", "--quiet", "-b", "build", "HEAD~1")
+        self.write("crates/app/src/lib.rs", "pub fn c() {}\n")
+        self.commit()
+        with self.subTest("the base moved on"):
+            self.git("checkout", "--quiet", "branch")
+            self.assertEqual(self.run_script("build").stdout, "rust=false\nui=true\nkani=false\n")
+        with self.subTest("each took the other in"):
+            self.git("branch", "before")
+            self.git("merge", "--quiet", "--no-edit", "build")
+            self.git("checkout", "--quiet", "build")
+            self.git("merge", "--quiet", "--no-ff", "--no-edit", "before")
+            self.git("checkout", "--quiet", "branch")
+            self.write("ui/src/Next.tsx", "export {};\n")
+            self.commit()
+            result = self.run_script("build")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("ui=true\n", result.stdout)
+
     def test_a_base_that_git_does_not_know_fails_and_prints_no_output(self):
         result = self.run_script("0" * 40)
         self.assertNotEqual(result.returncode, 0)
