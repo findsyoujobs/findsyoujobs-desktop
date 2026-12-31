@@ -1,8 +1,12 @@
-//! The phone, the email and the address of a person: which one a field asks for, whose it is by the order of
-//! the form, and whether a text holds the candidate's own (R11.4 in `coding-agent/specs/11-applier.md`).
+//! The name, the phone, the email and the address of a person: which one a field asks for, whose it is by
+//! the order of the form, and whether a text holds the candidate's own (R11.4 in
+//! `coding-agent/specs/11-applier.md`).
 
 use super::form::{Control, Field, FieldKey};
-use super::rules::{COUNTRY, PHONE, Part, REGION, asks_city, is_about_another, question_of};
+use super::rules::{
+    COUNTRY, FIRST_NAME, FULL_NAME, LAST_NAME, PHONE, Part, REGION, asks_city, is_about_another,
+    question_of,
+};
 use super::words::Said;
 
 const DIGITS_THAT_TELL_A_PHONE: usize = 7;
@@ -12,6 +16,7 @@ const EMAIL: [&str; 4] = [
     "correo electronico",
     "messagerie electronique",
 ];
+pub(super) const NOT_OF_A_SCHOOL: &str = "non school edu";
 const POSTAL_CODE: [&str; 5] = ["postal", "zip", "postcode", "pin code", "pincode"];
 const CITY: [&str; 2] = ["city", "town"];
 const STATE: [&str; 2] = ["state", "province"];
@@ -160,6 +165,7 @@ const AROUND_THE_FORM_OR_THE_LAW: [&str; 21] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Contact {
+    Name,
     Email,
     Phone,
     Street,
@@ -175,8 +181,13 @@ impl Contact {
     pub fn of(question: &Said) -> Option<Self> {
         let bare = question.without(&AROUND);
         let asks = |names: &[&str]| bare.asks_for(names);
+        let of_no_school = bare.saying(&Said::new(NOT_OF_A_SCHOOL), "");
+        let is_name = |names: &[&str]| question.is_any(names);
         match () {
-            () if asks(&EMAIL) => Some(Self::Email),
+            () if is_name(&FULL_NAME) || is_name(&FIRST_NAME) || is_name(&LAST_NAME) => {
+                Some(Self::Name)
+            }
+            () if of_no_school.asks_for(&EMAIL) => Some(Self::Email),
             () if asks(&PHONE) => Some(Self::Phone),
             () if asks(&POSTAL_CODE) => Some(Self::PostalCode),
             () if question.is_any(&COUNTRY) => Some(Self::Country),
@@ -232,21 +243,27 @@ pub(super) fn mark_those_of_another(
     let mut theirs: Vec<(&str, &str)> = Vec::new();
     for (asked, key, _) in &page {
         let has_asked = || own.iter().filter(|(one, _)| one == asked);
-        let is_second = asked_on_earlier_pages.contains(asked) || has_asked().next().is_some();
+        let is_second = *asked != Contact::Name
+            && (asked_on_earlier_pages.contains(asked) || has_asked().next().is_some());
         let is_known = |heading: &String, of: fn(&FieldKey) -> &String| {
             names_nobody_else(heading) || has_asked().any(|(_, one)| of(one) == heading)
         };
-        let is_own =
-            is_known(&key.section, |one| &one.section) && is_known(&key.within, |one| &one.within);
+        let is_own = asks_the_candidate(key)
+            || is_known(&key.section, |one| &one.section)
+                && is_known(&key.within, |one| &one.within);
         match is_second && !is_own {
             true => theirs.push((&key.section, &key.within)),
             false => own.push((*asked, key)),
         }
     }
     for (_, key, field) in page {
-        let is_theirs = theirs.contains(&(&key.section, &key.within));
+        let is_theirs = theirs.contains(&(&key.section, &key.within)) && !asks_the_candidate(key);
         field.is_of_another = is_theirs || key.nth > 0;
     }
+}
+
+fn asks_the_candidate(key: &FieldKey) -> bool {
+    Said::new(&key.label).has("your")
 }
 
 fn names_nobody_else(heading: &str) -> bool {
@@ -260,6 +277,7 @@ fn names_nobody_else(heading: &str) -> bool {
 
 #[derive(Default)]
 pub(super) struct OwnContacts {
+    pub names: Vec<String>,
     pub phones: Vec<String>,
     pub emails: Vec<String>,
     pub street: String,
@@ -275,6 +293,13 @@ impl OwnContacts {
                 .iter()
                 .any(|own| said.has(own))
             || has_postal_code(text, &self.postal_code)
+    }
+
+    pub fn is_name(&self, text: &str) -> bool {
+        let said = Said::new(text);
+        let own = Said::new(&self.names.join(" "));
+        let own: Vec<&str> = own.each().collect();
+        !said.key().is_empty() && said.is_only(&own)
     }
 }
 
@@ -335,8 +360,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn r11_4_an_answer_that_is_the_candidates_name_alone_is_their_own_name() {
+        let own = OwnContacts {
+            names: vec!["Asha".to_owned(), "Verma Rao".to_owned()],
+            ..OwnContacts::default()
+        };
+        for (text, is_own) in [
+            ("Asha Verma Rao", true),
+            ("RAO, Asha", true),
+            ("Verma", true),
+            ("Asha Menon", false),
+            ("Asha at Brightwater", false),
+            ("", false),
+        ] {
+            assert_eq!(own.is_name(text), is_own, "{text}");
+        }
+        assert!(!OwnContacts::default().is_name("Asha"));
+    }
+
+    #[test]
     fn r11_4_the_candidates_own_contact_is_known_in_each_way_to_write_it() {
         let own = |phone: &str, email: &str, street: &str, postal_code: &str| OwnContacts {
+            names: Vec::new(),
             phones: vec![phone.to_owned()],
             emails: vec![email.to_owned()],
             street: street.to_owned(),

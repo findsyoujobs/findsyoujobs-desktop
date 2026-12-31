@@ -8,7 +8,7 @@ use findsyoujobs_sources::posting::JobType;
 use findsyoujobs_store::applicant::{Asking, Question};
 use findsyoujobs_store::apply::{Kind, Source};
 
-use super::contact::{Contact, OwnContacts};
+use super::contact::{Contact, NOT_OF_A_SCHOOL, OwnContacts};
 use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, is_year, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
@@ -648,7 +648,7 @@ const SIGNATURE: [&str; 7] = [
     "signature full name",
     "name signature field",
 ];
-const FULL_NAME: [&str; 9] = [
+pub(super) const FULL_NAME: [&str; 9] = [
     "name",
     "full name",
     "legal name",
@@ -670,7 +670,7 @@ const TYPE_NAME: [&str; 8] = [
     "typing my full first and last name",
     "applicant s electronic signature",
 ];
-const FIRST_NAME: [&str; 6] = [
+pub(super) const FIRST_NAME: [&str; 6] = [
     "first name",
     "given name",
     "given name s",
@@ -678,7 +678,7 @@ const FIRST_NAME: [&str; 6] = [
     "legal first name",
     "first",
 ];
-const LAST_NAME: [&str; 5] = [
+pub(super) const LAST_NAME: [&str; 5] = [
     "last name",
     "surname",
     "family name",
@@ -708,6 +708,13 @@ const ROLES: [&str; 6] = [
     "manager",
     "recruiter",
     "supervisor",
+];
+const REFERENCES: [&str; 5] = [
+    "emergency",
+    "referee",
+    "referees",
+    "reference",
+    "references",
 ];
 const WHICH_ONE: [&str; 9] = [
     "current", "direct", "former", "last", "most", "or", "previous", "recent", "your",
@@ -873,6 +880,7 @@ impl Me {
             all.cloned().collect()
         };
         OwnContacts {
+            names: vec![facts.first_name.clone(), facts.last_name.clone()],
             phones: all(&facts.phone, &about.phone),
             emails: all(&facts.email, &about.email),
             street: facts.street.clone(),
@@ -1295,7 +1303,10 @@ impl Me {
             });
         }
         match Contact::of(label) {
-            Some(Contact::Email) => return fact(own(&facts.email)),
+            Some(Contact::Email) => {
+                let is_refused = label.has(NOT_OF_A_SCHOOL) && facts.email.ends_with(".edu");
+                return fact(own(&facts.email).filter(|_| !is_refused));
+            }
             Some(Contact::Phone) => {
                 let national = self.national_phone().filter(|_| self.has_code_apart);
                 return fact(national.or(own(&facts.phone)));
@@ -2113,7 +2124,7 @@ fn numbers_a_job(heading: &str) -> bool {
 }
 
 /// Whether the heading and the label say that a field is about someone else than the candidate. A heading
-/// such as "Referral" also stands over questions to the candidate, and "Manager" can be the title of the job.
+/// such as "Referral" also stands over questions to the candidate.
 pub(super) fn is_about_another(key: &FieldKey) -> bool {
     let heading = Said::new(&format!("{} {}", key.section, key.within));
     let is_role = |part: &String| {
@@ -2122,19 +2133,26 @@ pub(super) fn is_about_another(key: &FieldKey) -> bool {
     };
     let label = Said::new(&key.label);
     let asks_who = Contact::of(&label).is_some()
-        || [&FULL_NAME[..], &FIRST_NAME, &LAST_NAME, &PART_OF_DATE]
-            .iter()
-            .any(|names| label.is_any(names))
+        || label.is_any(&PART_OF_DATE)
         || label.has_any(&["date of birth", "birth date", "dob"]);
     heading.count() <= LONGEST_HEADING
-        && (heading.has_any(&[
-            "reference",
-            "references",
-            "referee",
-            "referees",
-            "emergency",
-        ]) || asks_who
-            && (heading.has_any(&RELATIONS) || is_role(&key.section) || is_role(&key.within)))
+        && (heading.has_any(&REFERENCES)
+            || asks_who
+                && (heading.has_any(&RELATIONS) || is_role(&key.section) || is_role(&key.within)))
+}
+
+/// Whether the candidate's own name is a wrong answer to a field that no rule fills.
+pub(super) fn wants_another_name(key: &FieldKey, field: &Field) -> bool {
+    let label = Said::new(&key.label);
+    let names_another = [
+        &REFERENCES[..],
+        &RELATIONS,
+        &ROLES,
+        &["referred", "supervisors"],
+    ];
+    field.is_of_another
+        || is_about_another(key)
+        || names_another.iter().any(|words| label.has_any(words))
 }
 
 /// Whether a field is about a high school, by its own words or by the heading over it.

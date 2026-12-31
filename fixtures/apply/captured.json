@@ -1397,5 +1397,82 @@
         ]
       }
     ]
+  },
+  {
+    "source": "https://jobs.lever.co/hcvt/9fbd2103-4b0e-44cb-95e4-7ade12a9334c/apply",
+    "company": "HCVT",
+    "read": "2026-12-31",
+    "by": "recording",
+    "fields": [
+      {
+        "field": {
+          "section": "Submit your application",
+          "signs": false,
+          "within": "",
+          "label": "Email",
+          "control": "text",
+          "kind": "email",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "Email ✱",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      },
+      {
+        "field": {
+          "section": "General (ALL)",
+          "signs": false,
+          "within": "",
+          "label": "What is your permanent address? Please list your full address including apartment number, city, state, and zip code.",
+          "control": "long_text",
+          "kind": "textarea",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "What is your permanent address? Please list your full address including apartment number, city, state, and zip code. ✱",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      },
+      {
+        "field": {
+          "section": "General (ALL)",
+          "signs": false,
+          "within": "",
+          "label": "What is your permanent e-mail address? Please list a non-school (.edu) e-mail address.",
+          "control": "long_text",
+          "kind": "textarea",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "What is your permanent e-mail address? Please list a non-school (.edu) e-mail address. ✱",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
   }
 ]

@@ -656,6 +656,33 @@ async fn r11_4_a_model_that_writes_the_candidates_own_phone_is_told_so_for_each_
 }
 
 #[tokio::test]
+async fn r11_4_a_model_that_writes_the_candidates_own_name_for_an_employer_is_told_so() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/forminator-yes-no-boxes.html");
+    let (app, _employer, id) = posted(form).await?;
+    let is_name_of_an_employer = |one: &Value| {
+        let label = one["question"].as_str().unwrap_or_default();
+        label.starts_with("Employer #") && label.ends_with(" Name")
+    };
+    app.llm.otherwise(move |asked| {
+        let asked = questions(asked).unwrap_or_default().into_iter();
+        let names = asked.filter(is_name_of_an_employer);
+        let answers = names.map(|one| json!({ "id": one["id"], "answer": "Asha Verma" }));
+        streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
+    });
+    let form = app.applied(&id).await?;
+    let requests = app.llm.requests();
+    let refusals = requests.iter().map(|one| {
+        let body = String::from_utf8_lossy(&one.body);
+        body.matches("the name of somebody else").count()
+    });
+    let refusals: Vec<_> = refusals.filter(|count| *count > 0).collect();
+    assert_eq!(refusals, [3], "{:#}", form["runs"][0]);
+    let asked = open_questions(&app).await?;
+    assert!(that_asks(&asked, "Employer #1 Name").is_ok(), "{asked:#?}");
+    app.closed().await
+}
+
+#[tokio::test]
 async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street() -> Outcome {
     let form = include_str!("../../../fixtures/apply/jobvite-2-addresses.html");
     let (app, _employer, id) = posted(form).await?;
@@ -676,33 +703,6 @@ async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street()
     let expected = [(&street, &applicant), (&blank, &left)];
     assert_eq!(addresses, expected, "{:#}", form["runs"][0]);
     app.closed().await
-}
-
-fn is_phone_of_an_employer(label: &Value) -> bool {
-    let label = label.as_str().unwrap_or_default();
-    label.starts_with("Employer #") && label.contains("Phone Number")
-}
-
-#[tokio::test]
-async fn r11_9_an_answer_of_0_is_typed_before_the_app_presses_submit() -> Outcome {
-    let (app, employer, id) = at_nice("Kafka", "No").await?;
-    let form = app.ended(&id).await?;
-    let run = &form["runs"][0];
-    assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
-}
-
-#[tokio::test]
-async fn r11_32_a_menu_that_shows_another_answer_than_the_plan_stops_the_press() -> Outcome {
-    let (app, employer, id) = at_nice("Kafka", "Yes").await?;
-    let form = app.ended(&id).await?;
-    let run = &form["runs"][0];
-    assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
-    let ended = [&run["status"], &run["code"], &run["detail"]];
-    assert_eq!(ended, ["waiting_for_user", "needs_answer", RELATIVES]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
 }
 
 /// BambooHR draws the title of the job over the fields. Liberty's was "Videographer".
@@ -736,6 +736,33 @@ async fn r11_4_the_title_of_the_job_over_a_form_does_not_make_the_contact_somebo
         assert_eq!(answers, expected, "{title}: {:#}", form["runs"][0]);
     }
     app.closed().await
+}
+
+fn is_phone_of_an_employer(label: &Value) -> bool {
+    let label = label.as_str().unwrap_or_default();
+    label.starts_with("Employer #") && label.contains("Phone Number")
+}
+
+#[tokio::test]
+async fn r11_9_an_answer_of_0_is_typed_before_the_app_presses_submit() -> Outcome {
+    let (app, employer, id) = at_nice("Kafka", "No").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
+async fn r11_32_a_menu_that_shows_another_answer_than_the_plan_stops_the_press() -> Outcome {
+    let (app, employer, id) = at_nice("Kafka", "Yes").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer", RELATIVES]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
 }
 
 #[tokio::test]
@@ -1029,6 +1056,15 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
+    application_as("Group Product Manager", app, form, place).await
+}
+
+async fn application_as(
+    title: &str,
+    app: &App,
+    form: &'static str,
+    place: &str,
+) -> Outcome<(FakeLlm, Value)> {
     let employer = FakeLlm::start().await?;
     employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
     let posting = format!("{}{POSTING}", employer.url());
@@ -1056,15 +1092,6 @@ async fn open_questions(app: &App) -> Outcome<Vec<Value>> {
 async fn asked_for_a_city(home: [&str; 3], place: &str) -> Outcome<(Value, Value, Vec<Value>)> {
     city_on(App::ready().await?, home, place).await
 }
-    application_as("Group Product Manager", app, form, place).await
-}
-
-async fn application_as(
-    title: &str,
-    app: &App,
-    form: &'static str,
-    place: &str,
-) -> Outcome<(FakeLlm, Value)> {
 
 async fn city_on(app: App, home: [&str; 3], place: &str) -> Outcome<(Value, Value, Vec<Value>)> {
     let form = include_str!("../../../fixtures/apply/greenhouse-asks-a-city.html");

@@ -5,8 +5,9 @@ use std::error::Error;
 
 use serde::Deserialize;
 
+use super::contact_test::at_home;
 use super::facts_test::known_well;
-use super::tests::{me, read_in_order, says};
+use super::tests::{me, read_in_order, says, says_at};
 use super::*;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -67,6 +68,37 @@ fn each_gets(questions: &[(&str, &str, &str)]) -> Outcome {
         .map(|(source, starts, answer)| (*source, *starts, (*answer).to_owned()))
         .collect();
     assert_eq!(given, wanted);
+    Ok(())
+}
+
+#[test]
+fn r11_4_a_form_that_wants_no_email_of_a_school_gets_the_candidates_own() -> Outcome {
+    let form = forms()?.into_iter().find(|form| form.company == "HCVT");
+    let read = form.ok_or("no form of HCVT")?.fields.into_iter();
+    let read = read_in_order(read.map(|read| read.field).collect());
+    let mut me = at_home();
+    let mut given = Vec::new();
+    for email in ["asha@example.com", "asha@pune.example.edu"] {
+        me.facts.email = email.to_owned();
+        let says = read
+            .iter()
+            .map(|(key, field)| says_at(&me, key, field, &[]));
+        given.push(says.collect::<Vec<_>>());
+    }
+    let address = "writes 7 Palm Road, Pune, Maharashtra 411001, India";
+    let expected = [
+        [
+            "writes asha@example.com",
+            address,
+            "writes asha@example.com",
+        ],
+        [
+            "writes asha@pune.example.edu",
+            address,
+            "asks the candidate",
+        ],
+    ];
+    assert_eq!(given, expected);
     Ok(())
 }
 

@@ -194,6 +194,7 @@ The recording holds the element of the disability form and nothing else of the p
 
 - **Read by the app.** A form with `"by": "form.js"` was open in the app's own headless Chrome on the day in `read`. The app's own reader, `crates/core/src/apply/form.js`, gave each field, and the app opened each list for its answers. The app keeps the first 600 characters around a field in `about`.
 - **Read by the lab.** A form with `"by": "lab"` comes from the lab's run on that posting. The lab kept the label, the kind of field, the list and whether the form requires it. The other parts of the field are empty here. It kept no answers of the lists of HPE, Motorola Solutions and OneTrust, so `options` is empty there. The form may be closed now.
+- **Read from a recording.** A form with `"by": "recording"` was recorded by the old app's survey on 2026-08-11. The app's own reader read that recording on the day in `read`.
 
 The reader gives `signs` since 2026-12-31, after these readings. It is `false` on every question here by hand. No question here asks for a name, so the rule that uses `signs` reads none of them.
 

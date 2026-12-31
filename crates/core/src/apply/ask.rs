@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::contact::OwnContacts;
 use super::fill::Asked;
 use super::form::Control;
-use super::rules::{Fill, Part, is_threshold};
+use super::rules::{Fill, Part, is_threshold, wants_another_name};
 use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
@@ -215,6 +215,11 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
     let field = &asked.spot.field;
     if texts.iter().any(|text| material.own.are_in(text)) {
         return Err("it holds the candidate's own contact, which the app alone writes".to_owned());
+    }
+    if wants_another_name(&asked.spot.key, field)
+        && texts.iter().any(|text| material.own.is_name(text))
+    {
+        return Err("it asks for the name of somebody else than the candidate".to_owned());
     }
     let own = Text::new(&[&material.resume, &material.facts]);
     let is_listed = (1..=LONGEST_LIST).contains(&asked.options.len());

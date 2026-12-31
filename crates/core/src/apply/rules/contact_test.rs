@@ -19,7 +19,7 @@ const OWN: [(&str, &str); 5] = [
 ];
 const FULL_ADDRESS: &str = "writes 7 Palm Road, Pune, Maharashtra 411001, India";
 
-fn at_home() -> Me {
+pub(super) fn at_home() -> Me {
     let mut me = known_well();
     me.facts.street = "7 Palm Road".to_owned();
     me.facts.city = "Pune".to_owned();
@@ -52,9 +52,8 @@ struct Reading {
     fields: Vec<Field>,
 }
 
-#[test]
-fn r11_4_on_9_recorded_forms_the_candidates_own_contact_goes_in_no_field_of_somebody_else()
--> Result<(), Box<dyn Error>> {
+/// The fields of the 9 recorded forms that get 1 of the values in `own`.
+fn that_get(own: &[&str]) -> Result<Vec<String>, Box<dyn Error>> {
     let me = at_home();
     let mut given = Vec::new();
     for readings in [
@@ -68,14 +67,25 @@ fn r11_4_on_9_recorded_forms_the_candidates_own_contact_goes_in_no_field_of_some
             let form = form.rsplit('/').next().unwrap_or_default();
             for (key, field) in read_in_order(fields) {
                 let says = says_at(&me, &key, &field, &[]);
-                let is_own = |(_, own): &(&str, &str)| *own != "writes Pune" && says == *own;
-                if OWN.iter().any(is_own) {
+                if own.contains(&says.as_str()) {
                     let place = [form, &key.section, &key.within, &key.label, &says];
                     given.push(place.join(" | "));
                 }
             }
         }
     }
+    Ok(given)
+}
+
+#[test]
+fn r11_4_on_9_recorded_forms_the_candidates_own_contact_goes_in_no_field_of_somebody_else()
+-> Result<(), Box<dyn Error>> {
+    let own = OWN.map(|(_, says)| says);
+    let own: Vec<&str> = own
+        .into_iter()
+        .filter(|says| *says != "writes Pune")
+        .collect();
+    let given = that_get(&own)?;
     let expected = [
         "cooksbuffetdeland.com | Personal Information |  | Street Address | writes 7 Palm Road",
         "cooksbuffetdeland.com | Personal Information |  | ZIP / Postal Code | writes 411001",
@@ -107,6 +117,30 @@ fn r11_4_on_9_recorded_forms_the_candidates_own_contact_goes_in_no_field_of_some
         "242356519912056 | Employment Application | Address | Postal / Zip Code | writes 411001",
         "242356519912056 | Employment Application |  | Main phone number Please enter a valid phone number. | writes +91 9876543210",
         "242356519912056 | Employment Application |  | Email example@example.com | writes asha@example.com",
+    ];
+    assert_eq!(given, expected, "{given:#?}");
+    Ok(())
+}
+
+#[test]
+fn r11_4_on_9_recorded_forms_the_candidates_own_name_goes_in_no_field_of_somebody_else()
+-> Result<(), Box<dyn Error>> {
+    let given = that_get(&["writes Asha Verma", "writes Asha", "writes Verma"])?;
+    let expected = [
+        "cooksbuffetdeland.com | Personal Information |  | First Name | writes Asha",
+        "cooksbuffetdeland.com | Personal Information |  | Last Name | writes Verma",
+        "www.tlcnurseries.com | Positions available: |  | Name | writes Asha Verma",
+        "www.tlcnurseries.com | Positions available: |  | Full Name | writes Asha Verma",
+        "240984503967165 |  | Full Name | Last Name | writes Verma",
+        "240984503967165 | EQUAL EMPLOYMENT OPPORTUNITY QUESTIONAIRE | Full Name | Last Name | writes Verma",
+        "252054690935158 |  | Name | Last Name | writes Verma",
+        "262155971495063 | Applicant Information | Legal Full Name | Last Name | writes Verma",
+        "262155971495063 | Substance Abuse Policy Acknowledgement | Applicant / Employee Printed Name | Last Name | writes Verma",
+        "230987663193064 | Available Positions & Job Descriptions | Full Name | Last Name | writes Verma",
+        "261665564731059 | Driver Information |  | Last Name | writes Verma",
+        "261665564731059 | Driver Information |  | First Name | writes Asha",
+        "91694358314161 | D.I.J. Construction, Inc. | Name | Last Name | writes Verma",
+        "91694358314161 | Driver's License Request Form | Name as shown on Driver's License | Last Name | writes Verma",
     ];
     assert_eq!(given, expected, "{given:#?}");
     Ok(())
