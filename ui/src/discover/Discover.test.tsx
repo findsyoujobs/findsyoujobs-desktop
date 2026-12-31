@@ -18,7 +18,7 @@ const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "green
 const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, not_wanted: 0, failure: "board_closed" } };
 
 const lastScan: LastScan = { read: 2, new_jobs: 3, unread: [], read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
-const daily = { job_boards: [], turned_off: [], company_systems: 0, missing: [], scan_every: "day", next_scan_at: null } satisfies Partial<Sources>;
+const daily = { job_boards: [], company_systems: 0, missing: [], scan_every: "day", next_scan_at: null } satisfies Partial<Sources>;
 const unreadBoards = (number: number): LastScan["unread"] => Array.from({ length: number }, (_, at) => ({ url: `https://jobs.lever.co/acme${at}`, source: "lever", company: `Acme ${at}`, failure: "board_unreachable" }));
 
 const named = (number: number, from = "job"): string[] => Array.from({ length: number }, (_, at) => `${from}-${at}`);

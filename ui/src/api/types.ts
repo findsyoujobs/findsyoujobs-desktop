@@ -3713,10 +3713,6 @@ export interface Sources {
   next_scan_at: number | null;
   scan_every: ScanEvery;
   sources: FollowedSource[];
-  /**
-   * Each `source` of a board of many companies that the user turned off, whatever countries it serves.
-   */
-  turned_off: string[];
 }
 /**
  * A job board of many companies. A scan searches it for the user's titles and places, or reads its newest jobs.
@@ -3726,6 +3722,10 @@ export interface SearchedBoard {
    * The countries it has jobs in, by their ISO 3166-1 alpha-2 codes. Empty when it has jobs in every country.
    */
   countries: string[];
+  /**
+   * How many of its jobs are in the user's list, whatever the filters.
+   */
+  in_list: number;
   /**
    * False once the user turned it off.
    */
@@ -5742,9 +5742,10 @@ export function readSearchPart(value: unknown, at: string, fail: Fail): SearchPa
 }
 
 export function readSearchedBoard(value: unknown, at: string, fail: Fail): SearchedBoard {
-  const fields = readFields(value, at, fail, ["countries", "is_enabled", "last_read", "source"]);
+  const fields = readFields(value, at, fail, ["countries", "in_list", "is_enabled", "last_read", "source"]);
   return {
     "countries": readList(fields["countries"], child(at, "countries"), fail, (item, at) => readString(item, at, fail)),
+    "in_list": readInteger(fields["in_list"], child(at, "in_list"), fail, 0, 4294967295),
     "is_enabled": readBoolean(fields["is_enabled"], child(at, "is_enabled"), fail),
     "last_read": (fields["last_read"] === null ? null : readLastRead(fields["last_read"], child(at, "last_read"), fail)),
     "source": readString(fields["source"], child(at, "source"), fail),
@@ -5857,7 +5858,7 @@ export function readSourceFormat(value: unknown, at: string, fail: Fail): Source
 }
 
 export function readSources(value: unknown, at: string, fail: Fail): Sources {
-  const fields = readFields(value, at, fail, ["company_systems", "job_boards", "last_scan", "missing", "next_scan_at", "scan_every", "sources", "turned_off"]);
+  const fields = readFields(value, at, fail, ["company_systems", "job_boards", "last_scan", "missing", "next_scan_at", "scan_every", "sources"]);
   return {
     "company_systems": readInteger(fields["company_systems"], child(at, "company_systems"), fail, 0, 4294967295),
     "job_boards": readList(fields["job_boards"], child(at, "job_boards"), fail, (item, at) => readSearchedBoard(item, at, fail)),
@@ -5866,7 +5867,6 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
     "next_scan_at": (fields["next_scan_at"] === null ? null : readInteger(fields["next_scan_at"], child(at, "next_scan_at"), fail, 0, 9007199254740991)),
     "scan_every": readScanEvery(fields["scan_every"], child(at, "scan_every"), fail),
     "sources": readList(fields["sources"], child(at, "sources"), fail, (item, at) => readFollowedSource(item, at, fail)),
-    "turned_off": readList(fields["turned_off"], child(at, "turned_off"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 
