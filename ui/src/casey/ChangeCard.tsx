@@ -25,7 +25,7 @@ const kinds = {
   "sources.unfollow": "casey.did.unfollowed",
 } as const;
 
-type Field = Exclude<keyof SettingsPatch, "autopilot_apply"> | keyof PrefsPatch | Kind | "stage" | "notes";
+type Field = Exclude<keyof SettingsPatch, "autopilot_apply" | "stops_before_submit"> | keyof PrefsPatch | Kind | "stage" | "notes";
 
 const labels = {
   country: "general.country",
