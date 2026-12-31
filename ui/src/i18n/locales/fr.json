@@ -1467,6 +1467,7 @@
       "noted": "Invitation {{when}}, avec la demande dans sa note.",
       "last_note": "Elle prend la dernière note de ce mois.",
       "bare": "Invitation sans note {{when}}. La demande suit l'acceptation.",
+      "none_left": "Invitation sans note {{when}}. Il ne reste plus de note, donc la demande suit l'acceptation.",
       "message": "Message de recommandation {{when}}.",
       "soon": "Part dès que les limites le permettent.",
       "reading": "La demande est partie dans la note. L'app cherche une réponse toutes les 6 heures.",

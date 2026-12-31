@@ -256,6 +256,7 @@ test("each ask says which note of the month it took, why it has none, and where 
   core.referrals.hold({}, job("Backend Engineer", "Lumen Health", { people }));
   const { user } = await open(core);
   expect(screen.getByText(`Invite at ${at(now + hour)}, the ask in its note. It takes the last note this month.`)).toBeTruthy();
+  expect(screen.getByText(`Bare invite at ${at(now + hour)}. No note left, so the ask goes after the accept.`)).toBeTruthy();
   const facts = "Every fact in it is on your resume.";
   const follows = (name: string) => `The ask goes out as a message once ${name} accepts, with no 200-character limit.`;
   for (const [button, text, line] of [
@@ -280,9 +281,9 @@ test("only the candidate takes back an invite that went out: the button opens th
   core.referrals.hold({}, job("Platform Engineer", "Brightpath", { people: [jonas] }));
   const { user } = await open(core);
   await press(user, "Read the invite, Jonas B.");
-  expect(screen.getByText("Taking it back is yours to do, on LinkedIn")).toBeTruthy();
+  expect(screen.getByText("Taking it back is yours to do, in LinkedIn")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Stop this ask/ })).toBeNull();
-  await press(user, "Withdraw it on LinkedIn");
+  await press(user, "Withdraw it in LinkedIn");
   expect(sent(core, "app.open_external")).toEqual([{ url: "https://www.linkedin.com/mynetwork/invitation-manager/sent/" }]);
 });
 

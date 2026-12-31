@@ -1459,6 +1459,7 @@
       "noted": "Einladung {{when}}, die Anfrage steht in der Notiz.",
       "last_note": "Sie nimmt die letzte Notiz diesen Monat.",
       "bare": "Einladung ohne Notiz {{when}}. Die Anfrage folgt nach der Annahme.",
+      "none_left": "Einladung ohne Notiz {{when}}. Es ist keine Notiz übrig, also folgt die Anfrage nach der Annahme.",
       "message": "Nachricht mit der Anfrage {{when}}.",
       "soon": "Geht raus, sobald die Grenzen es erlauben.",
       "reading": "Die Anfrage ging in der Notiz raus. Die App sieht alle 6 Stunden nach einer Antwort.",
