@@ -411,8 +411,8 @@ impl Page {
     }
 
     /// Runs `act` once the page waits for the event it sends. The wait ends at the event, or right
-    /// after `act` when none came. An act that starts before the wait can load a new document first,
-    /// and the receipt is lost with the old one.
+    /// after `act` when none came, also when the page took `node` out. An act that starts before the
+    /// wait can load a new document first, and the receipt is lost with the old one.
     async fn receipt_of(
         &self,
         node: &Node,

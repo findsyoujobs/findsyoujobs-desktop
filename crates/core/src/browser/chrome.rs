@@ -2,19 +2,21 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, OnceLock, Weak};
 
 use findsyoujobs_cdp::commands::browser::{Close, GetVersion, SetDownloadBehavior, Version};
 use findsyoujobs_cdp::{Chrome, Client, LaunchError, launch};
 use tokio::process::Child;
 use tokio::sync::{Mutex, watch};
 
-use super::BrowserError;
 use super::held_back::Gate;
+use super::{BrowserError, Identity, Screen};
 use crate::clock::{Clock, Deadline, TimedOut};
 
 const PROFILE_IN_USE: i32 = 21;
 const NOT_FOUND_OR_NOT_A_PROGRAM: [i32; 2] = [126, 127];
+/// The file in a profile's folder that says a site refused its headless Chrome. It goes when the profile does.
+const REFUSED_HEADLESS: &str = "Refused Headless";
 /// On macOS a Chrome links a copy of its program into a temporary folder and runs there. While 1 Chrome
 /// removes its copy, another that starts can abort with "Library not loaded", the candidate's own too.
 const NO_COPY_OF_ITSELF: &str = "--disable-features=MacAppCodeSignClone";
@@ -60,7 +62,10 @@ pub(super) struct Profile {
     folder: PathBuf,
     log: PathBuf,
     clock: Arc<Clock>,
+    pub display: OnceLock<Screen>,
     running: Mutex<Option<Arc<Running>>>,
+    /// Held by what may start a Chrome, so no tab opens while the profile changes its identity.
+    admission: Mutex<()>,
 }
 
 /// A Chrome that answered.
@@ -68,27 +73,39 @@ pub(super) struct Running {
     pub client: Client,
     pub version: String,
     pub gate: Arc<Gate>,
+    pub identity: Identity,
+    user_agent: String,
     child: Mutex<Child>,
     tabs: watch::Sender<usize>,
 }
 
-/// Keeps a Chrome open for as long as a tab needs it.
-pub(super) struct InUse(pub Arc<Running>);
+/// A Chrome that stays open for as long as a tab needs it.
+pub(super) struct InUse(
+    pub Arc<Running>,
+    #[expect(dead_code, reason = "it counts")] Busy,
+);
 
 impl InUse {
     pub fn new(running: &Arc<Running>) -> Self {
-        running.tabs.send_modify(|tabs| *tabs += 1);
-        Self(Arc::clone(running))
+        Self(Arc::clone(running), running.busy())
     }
 }
 
-impl Drop for InUse {
+/// Counts as an open tab until it drops.
+pub(super) struct Busy(watch::Sender<usize>);
+
+impl Drop for Busy {
     fn drop(&mut self) {
-        self.0.tabs.send_modify(|tabs| *tabs -= 1);
+        self.0.send_modify(|tabs| *tabs -= 1);
     }
 }
 
 impl Running {
+    pub fn busy(&self) -> Busy {
+        self.tabs.send_modify(|tabs| *tabs += 1);
+        Busy(self.tabs.clone())
+    }
+
     /// Kills Chrome, and returns once its process is gone.
     pub async fn kill(&self) {
         if let Err(error) = self.child.lock().await.kill().await {
@@ -118,6 +135,12 @@ impl Running {
         eprintln!("close_forced: Chrome did not close in time, so the app killed it");
         self.kill().await;
     }
+
+    async fn close_within(&self, clock: &Clock, deadline: Deadline) {
+        if let Err(TimedOut) = clock.within(deadline, self.close()).await {
+            self.force_close().await;
+        }
+    }
 }
 
 impl Profile {
@@ -127,17 +150,60 @@ impl Profile {
             folder: data_dir.join(name),
             log: data_dir.join(format!("{name}.log")),
             clock,
+            display: OnceLock::new(),
             running: Mutex::default(),
+            admission: Mutex::default(),
         }
     }
 
     /// The profile's Chrome, started when it does not run.
     pub async fn use_chrome(self: &Arc<Self>) -> Result<InUse, BrowserError> {
+        let _admitted = self.admission.lock().await;
         let mut running = self.running.lock().await;
         if let Some(running) = running.as_ref().filter(|running| running.client.is_open()) {
             return Ok(InUse::new(running));
         }
-        let started = Arc::new(self.start().await?);
+        let started = self.start(self.identity()?).await?;
+        Ok(self.keep(started, &mut running))
+    }
+
+    /// Lets the open tabs finish and opens no other one, then starts Chrome again in this identity. The profile has it
+    /// from then on.
+    pub async fn set_identity(self: &Arc<Self>, identity: Identity) -> Result<(), BrowserError> {
+        let _no_new_tab = self.admission.lock().await;
+        if self.identity()? == identity {
+            return Ok(());
+        }
+        let open = self.running.lock().await.clone();
+        if let Some(open) = open {
+            let mut tabs = open.tabs.subscribe();
+            while *tabs.borrow_and_update() > 0 && tabs.changed().await.is_ok() {}
+        }
+        let mut running = self.running.lock().await;
+        if let Some(old) = running.take() {
+            old.close_within(&self.clock, Deadline::BROWSER_QUIT).await;
+        }
+        let started = self.start(identity).await?;
+        let refused_headless = self.folder.join(REFUSED_HEADLESS);
+        let written = match identity {
+            Identity::Headless => fs::remove_file(refused_headless),
+            Identity::Chrome => fs::write(refused_headless, ""),
+        };
+        written.map_err(|error| failed(&error))?;
+        self.keep(started, &mut running);
+        Ok(())
+    }
+
+    fn identity(&self) -> Result<Identity, BrowserError> {
+        match self.folder.join(REFUSED_HEADLESS).try_exists() {
+            Ok(true) => Ok(Identity::Chrome),
+            Ok(false) => Ok(Identity::Headless),
+            Err(error) => Err(failed(&error)),
+        }
+    }
+
+    fn keep(self: &Arc<Self>, started: Running, running: &mut Option<Arc<Running>>) -> InUse {
+        let started = Arc::new(started);
         let in_use = InUse::new(&started);
         tokio::spawn(close_when_idle(
             Arc::downgrade(self),
@@ -146,7 +212,7 @@ impl Profile {
             Arc::clone(&self.clock),
         ));
         *running = Some(started);
-        Ok(in_use)
+        in_use
     }
 
     /// Closes its Chrome, and returns once that is gone. At the deadline it kills a Chrome that still runs.
@@ -175,32 +241,66 @@ impl Profile {
         found.map(PathBuf::as_path).ok_or_else(|| self.missing())
     }
 
-    async fn start(&self) -> Result<Running, BrowserError> {
+    /// Starts Chrome. The user agent of the candidate's own Chrome is that of a headless one that visits no site, so an
+    /// update of Chrome can't leave the app with an old one.
+    async fn start(&self, identity: Identity) -> Result<Running, BrowserError> {
+        let start = async {
+            let headless = self.launch(Identity::Headless, Vec::new()).await?;
+            if identity == Identity::Headless {
+                return Ok(headless);
+            }
+            headless.close().await;
+            let display = self.display.get().ok_or(BrowserError::IdentityNotApplied {
+                reason: "the computer named no main display".to_owned(),
+            })?;
+            let user_agent = headless.user_agent.replace("HeadlessChrome", "Chrome");
+            let chrome = self.launch(identity, display.flags(&user_agent)).await?;
+            if chrome.user_agent != user_agent {
+                chrome.close().await;
+                let reason = format!("Chrome says it is {}", chrome.user_agent);
+                return Err(BrowserError::IdentityNotApplied { reason });
+            }
+            Ok(chrome)
+        };
+        let started = self.clock.within(Deadline::BROWSER_LAUNCH, start).await;
+        started.unwrap_or(Err(BrowserError::Deadline))
+    }
+
+    async fn launch(
+        &self,
+        identity: Identity,
+        flags: Vec<String>,
+    ) -> Result<Running, BrowserError> {
         let chrome = self.installed()?;
         let log = self.empty_log().map_err(|error| failed(&error))?;
-        let start = async {
-            let Chrome { client, child } = launch(chrome, self.flags(), log).await?;
+        let flags = self.flags().into_iter().chain(flags);
+        let launch = async {
+            let Chrome { client, child } = launch(chrome, flags, log).await?;
             let refuse = SetDownloadBehavior::refuse(None);
             let refused = client.call(None, &refuse).await;
             refused.map_err(LaunchError::NoAnswer)?;
             let version = client.call(None, &GetVersion {}).await;
-            let Version { product, .. } = version.map_err(LaunchError::NoAnswer)?;
+            let version = version.map_err(LaunchError::NoAnswer)?;
+            let Version {
+                product,
+                user_agent,
+            } = version;
             Ok(Running {
                 client,
                 version: product.split('/').next_back().unwrap_or_default().into(),
                 gate: Arc::default(),
+                identity,
+                user_agent,
                 child: Mutex::new(child),
                 tabs: watch::Sender::new(0),
             })
         };
-        match self.clock.within(Deadline::BROWSER_LAUNCH, start).await {
-            Ok(started) => started.map_err(|error| self.why_no_start(&error)),
-            Err(_) => Err(BrowserError::Deadline),
-        }
+        launch.await.map_err(|error| self.why_no_start(&error))
     }
 
     fn flags(&self) -> Vec<String> {
         let mut flags = vec![
+            "about:blank".into(),
             "--headless".into(),
             format!("--user-data-dir={}", self.folder.display()),
             "--no-first-run".into(),
@@ -212,7 +312,6 @@ impl Profile {
         if cfg!(any(debug_assertions, feature = "test-seams")) {
             flags.extend(LEAVES_THE_COMPUTER_ALONE.map(String::from));
         }
-        flags.push("about:blank".into());
         flags
     }
 
@@ -275,9 +374,7 @@ async fn close_when_idle(
                 let mut running = profile.running.lock().await;
                 let idle = *started.tabs.borrow() == 0;
                 if idle && let Some(same) = running.take_if(|now| Arc::ptr_eq(now, &started)) {
-                    if let Err(TimedOut) = clock.within(Deadline::BROWSER_END, same.close()).await {
-                        same.force_close().await;
-                    }
+                    same.close_within(&clock, Deadline::BROWSER_END).await;
                     eprintln!("Chrome closed after 5 minutes with no tab");
                     return;
                 }

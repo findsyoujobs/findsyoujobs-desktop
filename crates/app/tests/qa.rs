@@ -14,6 +14,7 @@
 //! its own controls there. The test's window stays hidden, except on Linux. GTK gives a hidden
 //! window no size, so there it shows on the test's own X server.
 
+mod listed;
 #[expect(
     dead_code,
     reason = "the launcher sets up its own window, so this file needs only the X server"
@@ -30,7 +31,8 @@ use std::sync::{Once, mpsc};
 use std::time::{Duration, Instant};
 use std::{env, io, process, thread};
 
-use real_window::{Helper, Screen, has_listed};
+use listed::has_listed;
+use real_window::{Helper, Screen};
 #[cfg(target_os = "macos")]
 use security_framework::os::macos::keychain::SecKeychain;
 use serde_json::{Value, json};
@@ -77,7 +79,13 @@ fn app(folder: OsString) -> Outcome {
     let builder = Builder::default().plugin(door());
     #[cfg(target_os = "macos")]
     let builder = builder.activate_ignoring_other_apps(false);
-    findsyoujobs::start(builder, context, Path::new(&folder), stay_out_of_the_dock)
+    findsyoujobs::start(
+        builder,
+        context,
+        Path::new(&folder),
+        App::primary_monitor,
+        stay_out_of_the_dock,
+    )
 }
 
 fn stay_out_of_the_dock(_app: &mut App) {

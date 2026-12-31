@@ -99,6 +99,7 @@
     "kept": "Les offres ci-dessous viennent de la recherche du {{when}}.",
     "unread": "Sources non lues en entier : {{number}}. La prochaine recherche les relira.",
     "unread_title": "Sources non lues en entier",
+    "missing": "Sites d'emploi que l'app ne peut pas encore lire ({{country}}) : {{boards}}",
     "search_old": "Vous avez changé ce que vous cherchez après cette recherche. La prochaine trouvera les offres qui correspondent.",
     "no_title": "Aucune annonce n'a l'intitulé « {{title}} ».",
     "title_elsewhere": "Aucune offre pour « {{title}} » ne correspond au reste de ce que vous cherchez. Annonces avec cet intitulé : {{number}}.",
