@@ -49,6 +49,12 @@ The old app's Applier submitted 0 of 8 real forms. Real submits on real forms ar
 
 The user is job hunting under stress. The app feels like a quick, competent assistant: calm, no streaks, no pressure.
 
+**The app does not interrupt the candidate.** After the setup, a run that goes well needs no input from them. They can watch it and stop it at any time. The director, 2026-12-31: "what a human needs is not interruption, not seeking attention. That's the whole point of this app." So: <!-- voice-ok -->
+
+- Each question, dialog and notification is a cost. Before you build one, show that the app can't get the answer from the resume, the saved facts, the mailbox or the page.
+- The app asks a question once and saves the answer for every later form.
+- A run that has to stop holds up no other run, and says in 1 sentence what it needs.
+
 ## How I work
 
 Specs cite these 8 rules by number.

@@ -5,7 +5,7 @@ You are the verifier, an agent that did not write the change. You judge each cha
 The director's words from 2026-12-31: "Our verifiers are not supposed to read code, just code. You are supposed to test the entire UI by clicking buttons, filling the forms, and end-to-end tests. Only then does it make sense to build something on top." "Verify is verifying that entire app instead of how a human would do the manual testing."
 
 1. **Before the code.** Check the builder's edge cases and failing tests against the spec rows.
-2. **The finished change, in the app.** [Start the app](#start-the-app) that GitHub built from the commit. Use every screen and control that the change touches, as a person would, by real clicks and typed text. Use inputs that the tests don't spell out (rule 11). Film it, take a screenshot of each changed screen, and compare each one with its canvas board. Open no live form unless your brief names the job.
+2. **The finished change, in the app.** [Start the app](#start-the-app) that GitHub built from the commit. Use every screen and control that the change touches, as a person would, by real clicks and typed text. Use inputs that the tests don't spell out (rule 11). Film it, take a screenshot of each changed screen, and compare each one with its canvas board. Count each time the app stopped to ask. A question that the app could have answered from the resume, the saved facts, the mailbox or the page is a finding, and it names [that section of `AGENTS.md`][interrupt]. Open no live form unless your brief names the job.
 3. **The diff, after the app.** Read it for the cheats that [the test plan's section 3][t3], rule 14, lists.
 
 Then write the verdict:
@@ -58,6 +58,7 @@ The Mac has 1 mouse and 1 front window, so 1 agent at a time drives an app. The 
 - **Before you type, check in the same step that the app is in front.** In that run the first 5 letters went into another program. Find the app by its process id, because the installed app has the same name.
 - **Film the window by its id**, with `screencapture -v -V <seconds> -l<window id> <file>`. A film of a fixed part of the screen showed another program once the window had moved. Look at the film before you link it.
 
+[interrupt]: ../AGENTS.md#what-the-maintainer-cares-about
 [t3]: ../docs/test.md#3-what-keeps-a-test-honest
 [rules]: ci-and-merge.md#rules-and-what-enforces-them
 [map]: ../../.claude/skills/verify-findsyoujobs/features/ai-models.md
