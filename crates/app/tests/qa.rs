@@ -14,6 +14,7 @@
 //! its own controls there. The test's window stays hidden, except on Linux. GTK gives a hidden
 //! window no size, so there it shows on the test's own X server.
 
+mod listed;
 #[expect(
     dead_code,
     reason = "the launcher sets up its own window, so this file needs only the X server"
@@ -30,6 +31,7 @@ use std::sync::{Once, mpsc};
 use std::time::Duration;
 use std::{env, io, process, thread};
 
+use listed::has_listed;
 use real_window::{Helper, Screen};
 #[cfg(target_os = "macos")]
 use security_framework::os::macos::keychain::SecKeychain;
@@ -53,6 +55,7 @@ const WAIT: Duration = Duration::from_secs(30);
 fn main() -> Outcome {
     match env::var_os(FOLDER) {
         Some(folder) => app(folder),
+        None if has_listed("the_door_runs_the_driver_on_a_page") => Ok(()),
         None => the_door_runs_the_driver_on_a_page(),
     }
 }
@@ -76,7 +79,13 @@ fn app(folder: OsString) -> Outcome {
     let builder = Builder::default().plugin(door());
     #[cfg(target_os = "macos")]
     let builder = builder.activate_ignoring_other_apps(false);
-    findsyoujobs::start(builder, context, Path::new(&folder), stay_out_of_the_dock)
+    findsyoujobs::start(
+        builder,
+        context,
+        Path::new(&folder),
+        App::primary_monitor,
+        stay_out_of_the_dock,
+    )
 }
 
 fn stay_out_of_the_dock(_app: &mut App) {
@@ -245,6 +254,12 @@ document.getElementById("count").addEventListener("click", (event) => {
   clicks += 1;
   event.target.textContent = `Clicked ${clicks}`;
 });
+const twins = [...document.querySelectorAll("button")].filter((button) => button.textContent === "Twin");
+twins.forEach((twin, at) => {
+  twin.addEventListener("click", () => {
+    echo.textContent = `pressed twin ${at + 1}`;
+  });
+});
 document.getElementById("name").addEventListener("input", (event) => {
   echo.textContent = `typed ${event.target.value}`;
 });
@@ -374,6 +389,12 @@ fn cases() -> Vec<Case> {
             "click",
             json!({"role": "button", "name": "Twin"}),
             |answer| fails_with(answer, "2 elements are a button named \"Twin\""),
+        ),
+        (
+            "a_click_on_the_first_of_2_buttons_with_1_name_presses_that_one",
+            "click",
+            json!({"role": "button", "name": "Twin", "first": true}),
+            |answer| snapshot_has(answer, "- text \"pressed twin 1\"\n"),
         ),
         (
             "a_fill_types_into_the_field_and_the_page_hears_it",

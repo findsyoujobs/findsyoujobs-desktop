@@ -15,7 +15,7 @@ use findsyoujobs_mail::oauth::App;
 use findsyoujobs_mail::{gmail, trust::Trust};
 use findsyoujobs_store::applications::Stage;
 use findsyoujobs_store::mail::{self as rows, Attached, Kind, Provider, SortedBy};
-use findsyoujobs_store::ops::{self, RequestedBy};
+use findsyoujobs_store::ops;
 use findsyoujobs_store::{Connection, StoreError};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -29,6 +29,7 @@ use crate::applications::ApplicationInput;
 use crate::clock::Deadline;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::runner::Asker;
 use crate::secrets::Secret;
 use crate::settings::known;
 
@@ -451,12 +452,12 @@ pub async fn set(ctx: Ctx, input: MailSettings) -> Result<MailStatus, CoreError>
 }
 
 pub async fn check_now(ctx: Ctx, input: NoInput) -> Result<MailStatus, CoreError> {
-    ask(&ctx, RequestedBy::User).await?;
+    ask(&ctx, &ctx.caller).await?;
     status(ctx, input).await
 }
 
 /// Queues a check, unless 1 waits or runs.
-async fn ask(ctx: &Ctx, by: RequestedBy) -> Result<(), CoreError> {
+async fn ask(ctx: &Ctx, by: impl Into<Asker>) -> Result<(), CoreError> {
     let (settings, account) = ctx
         .store
         .read(|db| Ok((rows::settings(db)?, rows::account(db)?)))
@@ -610,6 +611,7 @@ impl From<Failure> for CoreError {
             Failure::Unreachable(_) => ErrorCode::MailUnreachable,
             Failure::Refused => ErrorCode::MailRefused,
             Failure::Denied => ErrorCode::MailDenied,
+            Failure::AppRefused(_) => ErrorCode::MailAppRefused,
             Failure::Unreadable(_) => ErrorCode::MailUnreadable,
         };
         Self::new(code, failure.to_string())

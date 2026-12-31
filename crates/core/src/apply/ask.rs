@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use super::fill::Asked;
 use super::form::Control;
-use super::rules::Fill;
-use super::words::{Said, Want};
+use super::rules::{Fill, Part, is_threshold};
+use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
 use crate::runner::kinds::OpCtx;
@@ -21,6 +21,8 @@ const MAX_TOKENS: u32 = 8_192;
 const MOST_ANSWERS: u8 = 2;
 /// A list longer than this is one to search in, and the model never reads it whole.
 const LONGEST_LIST: usize = 60;
+/// A question of more words than this asks for more than a name.
+const LONGEST_NAME_QUESTION: usize = 8;
 
 const LICENCE: [&str; 10] = [
     "license",
@@ -150,6 +152,9 @@ fn table(material: &Material, asked: &[Asked]) -> String {
         if field.multiple {
             say("several", json!(true));
         }
+        if asks_threshold(asked) {
+            say("threshold", json!(true));
+        }
         if let Some(limit) = field.limit {
             say("limit", json!(limit));
         }
@@ -183,6 +188,14 @@ fn read(reply: &str) -> Result<Vec<Answer>, CoreError> {
     Ok(answers.answers)
 }
 
+/// Whether the answer that keeps the candidate in the running needs no proof. The entries of the resume,
+/// a list to choose several from and a long text say only what the resume says.
+fn asks_threshold(asked: &Asked) -> bool {
+    let field = &asked.spot.field;
+    let is_1_level = !field.multiple && !matches!(field.control, Control::LongText | Control::File);
+    is_1_level && Part::of(&asked.spot.key).is_none() && is_threshold(&Said::new(&field.label))
+}
+
 /// The fill that an answer makes, `None` when the model knows no answer, or why the app refuses it.
 fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Fill>, String> {
     let texts = match &answer.answer {
@@ -211,8 +224,9 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
             if let Some(stray) = texts.iter().find(|text| !own.has(text)) {
                 return Err(format!("the resume does not name \"{stray}\""));
             }
-        } else {
+        } else if !asks_threshold(asked) {
             proven(&answer.evidence, &field.label, &own)?;
+            in_year(&texts[0], &answer.evidence)?;
         }
         return Ok((!texts.is_empty()).then_some(Fill::Pick(texts)));
     }
@@ -227,7 +241,7 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         if !Text::new(&[head]).has(text) {
             return Err(format!("this entry of the resume does not say \"{text}\""));
         }
-    } else {
+    } else if !(asks_threshold(asked) && text.parse::<f64>().is_ok()) {
         let known = [
             &material.resume,
             &material.facts,
@@ -237,6 +251,10 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         if let Some(stray) = stray_fact(text, &Text::new(&known.map(String::as_str))) {
             return Err(format!("nothing the app has says \"{stray}\""));
         }
+    }
+    let is_name = field.control == Control::Text && asks_employer(&field.label);
+    if is_name && Span::of(text) != Span::default() {
+        return Err("the name of an employer has no dates".to_owned());
     }
     if let Some(limit) = field.limit.filter(|limit| text.chars().count() > *limit) {
         return Err(format!("it is longer than {limit} characters"));
@@ -253,9 +271,18 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
     }))
 }
 
-/// Whether the resume says what an answer rests on. A question that names a number, such as
-/// "8+ years", needs a passage with a number as high, and one that names a licence needs a passage
-/// that names one too.
+/// Whether a question asks for an employer by name, and not when, how long or why.
+fn asks_employer(label: &str) -> bool {
+    let label = Said::new(label);
+    label.count() <= LONGEST_NAME_QUESTION
+        && label.has_any(&["employer", "company", "organization", "organisation"])
+        && !label.has_any(&[
+            "date", "dates", "when", "years", "long", "period", "why", "our",
+        ])
+}
+
+/// Whether the resume says what an answer rests on. A question that names a number needs a passage with
+/// a number as high, and one that names a licence needs a passage that names one too.
 fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
     if !own.has(evidence) {
         return Err("`evidence` is not a passage of the resume or the facts".to_owned());
@@ -267,9 +294,7 @@ fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
     let counts = |text: &str| -> Vec<u32> {
         let counts = Said::new(text);
         let counts = counts.each().filter_map(|word| word.parse().ok());
-        counts
-            .filter(|count| !(1950..=2100).contains(count))
-            .collect()
+        counts.filter(|count| !YEARS.contains(count)).collect()
     };
     let Some(wanted) = counts(question).into_iter().max() else {
         return Ok(());
@@ -277,6 +302,14 @@ fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
     match counts(evidence).into_iter().any(|count| count >= wanted) {
         true => Ok(()),
         false => Err(format!("`evidence` states no number of {wanted} or more")),
+    }
+}
+
+/// Whether the passage behind an option that is a year states that year.
+fn in_year(picked: &str, evidence: &str) -> Result<(), String> {
+    match is_year(picked) && !Said::new(evidence).has(picked.trim()) {
+        true => Err(format!("`evidence` does not state the year {picked}")),
+        false => Ok(()),
     }
 }
 
@@ -324,6 +357,29 @@ mod tests {
     }
 
     #[test]
+    fn r11_4_a_question_for_the_name_of_an_employer_is_known_by_its_words() {
+        for (label, asks) in [
+            ("Current Employer Name", true),
+            ("Current Company", true),
+            ("Company name", true),
+            ("Who is your current or previous employer?", true),
+            ("What company do you currently work at?", true),
+            ("Current company and dates of employment", false),
+            ("Years at your current company", false),
+            ("How long have you been with your employer?", false),
+            ("Why do you want to leave your employer?", false),
+            ("What do you know about our company?", false),
+            ("Notice Period (days)", false),
+            (
+                "Did a former employer or company ever refuse to give you a reference?",
+                false,
+            ),
+        ] {
+            assert_eq!(asks_employer(label), asks, "{label}");
+        }
+    }
+
+    #[test]
     fn a_number_of_years_needs_a_passage_that_states_it() {
         let own = Text::new(&["Backend engineer with 6 years in payments. Kafka since 2018."]);
         let question = "Do you have 5+ years of experience in payments?";
@@ -345,6 +401,24 @@ mod tests {
         ] {
             assert!(proven("6 years in payments", question, &own).is_err());
             assert_eq!(proven("FAA ATP certificate", question, &own), Ok(()));
+        }
+    }
+
+    /// Palantir's menu of years on Lever, for a candidate whose resume names a degree and no high school.
+    #[test]
+    fn r11_4_an_option_that_is_a_year_needs_a_passage_with_that_year() {
+        let degree = "B.Tech in Computer Science, Pune Institute, 2013 - 2017";
+        for (picked, evidence, is_shown) in [
+            ("2020", degree, false),
+            ("2017", degree, true),
+            ("2017", "B.Tech in Computer Science", false),
+            ("2027", "Notice: 30 days", false),
+            ("Bachelor's", degree, true),
+            ("Other", degree, true),
+            ("3 to 5 years", "6 years in payments", true),
+        ] {
+            let shown = in_year(picked, evidence).is_ok();
+            assert_eq!(shown, is_shown, "{picked} for {evidence}");
         }
     }
 }

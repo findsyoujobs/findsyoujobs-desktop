@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use findsyoujobs_core::app::NoInput;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam, TimedOut};
 use findsyoujobs_core::dispatch::{
-    ActionSpec, Cost, Ctx, Dispatcher, Reversibility, json_call, schema,
+    ActionSpec, Agent, Cost, Ctx, Dispatcher, Reversibility, json_call, schema,
 };
 use findsyoujobs_core::error::CoreError;
 use findsyoujobs_store::{DueAt, Store};
@@ -101,6 +101,7 @@ static TIMES: &[ActionSpec] = &[ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<NoInput>,
     output_schema: schema::<[i64; 2]>,
     call: |ctx, input| json_call(ctx, input, times),

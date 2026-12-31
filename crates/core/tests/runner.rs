@@ -784,6 +784,7 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
         caps,
         [
             ("ai_requests", 4),
+            ("chat", 4),
             ("maintenance", 1),
             ("data", 1),
             ("scan", 1),
@@ -820,6 +821,7 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
         "tailor",
         "titles",
         "apply",
+        "chat",
     ];
     assert_eq!(
         requesters,

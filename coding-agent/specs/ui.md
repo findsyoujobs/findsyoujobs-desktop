@@ -240,6 +240,8 @@ A plan that is used up raises 1 of 2 banners, by the setting "Paid extra usage" 
 
 The app shows no toast and has no command palette. A finished run shows in Done, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
+**Built today, the run inbox.** "Applications" has the line "Needs you: 5" under it while an application waits for the candidate ([section 4.5][s-apps]). The group "Working" lists each application that waits, then each that the app fills or writes a resume for. A row shows the company, the state and the action, and opens the application. At 1024 px the button is named "Working: 6. Needs you: 5" and opens Applications. The group "Done", the scans and the other kinds of run are not in it yet.
+
 From v0.1.1 the workspace's name joins the bottom row above Usage and opens Workspaces, which the `V11Workspaces` board draws ([design section 13.3][s13.3]). It is the only change v0.1.1 makes to the sidebar.
 
 ### 4.2 Onboarding
@@ -250,7 +252,7 @@ Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `O
 
 The title reads "Set up your job search." with "3 of 8 ready." after it in `ink3`, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
 
-The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. The card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. The reason for a failed save shows above the button, outside the part that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
+The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. At steps 1 to 5 the card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. At step 6 the card is as tall as the canvas draws it, and the page below the header scrolls. The page stays at its end, so a message above a button moves the rows up and leaves the button in sight. The buttons that connect a mailbox stand inside the step's body, and on 2026-12-30 a body that scrolled cut them in a window of 1280 by 800 (Decision taken by the agent). The reason for a failed save shows above the button, outside the part of the card that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
 
 - "Change" and "Set up" open a finished step in the card. The card then goes back to the step the candidate was on. That step's row keeps its number in an `acc` ring, with the line "You are here". The button of steps 1 and 3 reads "Save". Step 2 keeps "Continue", because the form of each provider has its own "Save".
 - "Cancel" beside the button goes back too. On step 1 it brings back the language and the country from before. On step 2 it closes an open form, and a provider the candidate saved stays connected. Step 3 has no "Cancel" while a new file or an edit waits, because "Keep the old one", or the editor's own "Cancel", drops it.
@@ -374,6 +376,17 @@ The buttons on every page are "Back" and "Next".
 - "Other mailbox" opens "Other mailbox, with an app password" with "Use Google or Microsoft instead", the fields "Email address", "IMAP server", "Port" and "App password", "Connect and check", and the link "Not your normal password. How to make one". An info line follows: "Your resume says **x**. Put this address on your resume, or sign in to that Gmail instead."
 - The footer holds "Skip this step" and "Skip, and you type sign-in codes yourself and move each application by hand."
 
+**Built today** (2026-12-30). The boards draw the first state of this step and its IMAP form. These parts are Decisions taken by the agent, unless the line names another source:
+
+- An address at Gmail or Outlook, typed under "Other mailbox", gets the button of that provider and "Use an app password instead" in place of the server, the port and the password (Decision, maintainer, 2026-12-30).
+- While the page of Google is open in the browser, the step reads "Waiting for Google", with "Cancel" and the words of the sheet "Sign in to Gmail" above.
+- Once the mailbox is connected, the step shows its address, "Working" or "Reading", "Sign out" and "Continue". It waits for "Continue", so the candidate sees that the sign-in worked.
+- A failed sign-in or a refused password shows "The mailbox did not connect" with the reason, over the same buttons. If Google refused the app itself, Google's own words follow.
+- The page in the browser says "Your mailbox is connected", or "The mailbox did not connect" with the reason, and "You can close this tab and go back to Finds you jobs."
+- If the resume's address is not at Gmail, the last line says "that mailbox" and not "that Gmail".
+- "Sign in with Microsoft" answers that this version cannot sign in there yet ([step 10 section 5.7][s10-built]).
+- Step 6 is the last step today, so the title counts 6 steps. The done line and the skipped line of row 6 need a step after it.
+
 **Step 7, "LinkedIn".** The cards "What the app does with it" and "What it never does" sit side by side.
 
 | "What the app does with it", each with a check | "What it never does", each with an x |
@@ -452,6 +465,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - "Jobs: 2,770, and 2,205 with an unclear place" stands under it when the tab lists such jobs, and "Hide them" turns the filter on. The first number leaves the unclear ones out, so the 2 add up to the count of the tab. If every job of the tab is unclear, the line says "Jobs with an unclear place: 506" and no 0. If the app has not read the page of some of them, " · Of these, the app has not read yet: 1,178" follows. Each of them has the chip "Place unclear" and comes after the sure ones ([R5.37][R5.37]). A chip "No unclear places" then turns the filter off. The pane of such a job says "Place unclear." and "The app can't tell if this place is one you want."
 - A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
 - "Sources not fully read: 1" shows under the title when a board gave the last scan an error. A click on it opens the list of those boards, each with its company, its kind and its reason, such as "This job board took too long to answer." The dialog of the followed companies names the reason for each of them too.
+- "Job boards the app can't read yet (India): LinkedIn" stands under it after a scan, 1 line for each country of the wanted places, in 12.5 px `ink3` ([R5.39][R5.39]). No board draws the line.
 - After the candidate changes the titles or the places, a line says that the last scan looked for the old ones, and how many jobs left the list. Its "Scan now" takes the place of the one in the title row, until a scan ends.
 - A wanted title that no job in the list has gets a line: "No posting has the title “EM”." or "No job for “Cook” matches the rest of your job search. Postings with that title: 7.". Up to 3 buttons such as "Look for Engineering Manager instead" put another title in its place and scan.
 - A job that names no place says "No place stated", and a remote job that names no country says "No country stated". While the app has not read the posting's page, both say "Place not read yet".
@@ -628,6 +642,26 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 - "Edit" opens the text in markdown with "Save" and "Cancel". The words stay when a save fails or the dialog closes.
 - A resume that was held back is not shown. The dialog lists what the check found, and "Try again" sends the same request.
 
+**Built today, what an application needs.** The core reads the newest try to send a form and answers with 1 state, which nothing stores ([step 11 section 5.5][s11-5.5]). The board, the sidebar and the history show the same words for it. A card that waits for the candidate stands first in its column, and the header counts them, such as "6 in progress · Needs you: 5".
+
+| The badge | What moves it on | When |
+|---|---|---|
+| "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows, or it refused an answer. The last answer sends the form ([section 8.5][s-flow-question]) |
+| "All answered, not sent yet" | "Send it now". It asks no second question, but it opens "Review and send" when the resume is old | Every question has an answer, and the app did not go on by itself: the resume was not ready or is old, or the candidate finishes the form themselves |
+| "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
+| "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
+| "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
+| What the form waits for, such as "The AI provider got too many requests at once." | No action. The header counts it only when the wait needs the candidate, such as after a refused key | A model call of the form waits |
+| "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
+| "No resume" | "Write it" | The writing of the resume failed |
+| "Stopped", in grey, not counted | "Try again" | The candidate stopped it |
+
+These parts differ from the boards (Decisions taken by the agent):
+
+- The badge does not say "Casey asked", and the footer does not say "Open live view", because neither is built. The footer names the action.
+- "Resume ready" shows only while the form needs nothing, because a card that is stopped must not look ready.
+- The top of the history holds the state and its action. "Questions to answer" and "Tell the app" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words.
+
 ### 4.6 The live view and the Queue
 
 The live view streams the form the app is filling, beside its step log. The Queue lists every job autopilot will work. Accounts and codes lists the site accounts the app made and the mail it read.
@@ -643,7 +677,7 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | "Watching", "Waiting for a code" (`LiveCode`), "Opening the page" (`LiveLoading`) | `accSoft` | `accText` | `acc` |
 | "You have control", "Sent and confirmed" | `goodSoft` | `goodInk` | `good` |
 | "Casey asked", "Blocked by the site", "Not confirmed" | `warnSoft` | `warnInk` | `active` |
-| "The job closed" | `fill` | `ink2` | `mute` |
+| "The job closed", "Queued" | `fill` | `ink2` | `mute` |
 
 | State | Header buttons |
 |---|---|
@@ -671,6 +705,11 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | Not confirmed | "The click went through. Nothing has proved it yet." "The app never presses Submit a second time." | "Read the page again" |
 | Closed | "Nothing was sent." "Tessera AI took the posting down at 11:03:20." | "Open the job" |
 | Loading | "Opening the form." | none |
+| Behind another form | "Queued for autopilot." "Autopilot fills 1 form at a time." | none |
+
+While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the place of the strip, so the candidate can type the code there. It goes away while they have control.
+
+An application that waits behind another form opens nothing, so its view shows no loading bars and no address bar. The page area shows Casey (calm, 96 px) and "Open the queue", and the header keeps "Stop this application". No board draws this state. Its words come from the Queue below.
 
 A page that went dead shows "No frame since 9:42:08" and "Greenhouse answered nothing after the Submit click and the tab went blank." With no form open (`LiveEmpty`), the title reads "Live application", "Nothing is being filled right now.", and the page area shows Casey (calm, 96 px), "No form is open. Tessera AI starts at 11:00." and "Open the queue".
 
@@ -1099,7 +1138,7 @@ The risk group ends with "LinkedIn's rules do not allow tools like this. The app
 
 | Group | Row | Control and line |
 |---|---|---|
-| "Your mailbox" | The address | "Gmail, signed in Nov 18. Last read today at 11:14. Every job site and every application uses this address.", "Working", "Check now", "Sign out" |
+| "Your mailbox" | The address | "Gmail, signed in Nov 18. Last read today at 11:14. Every job site and every application uses this address.", "Working", "Check now", "Sign out". Built: "Last read today at 11:14.", the other controls, and "Sign out" on a row of its own that says what it deletes |
 | "What it reads" | "What it reads" | "All mail", "Only the label findsyoujobs". Tooltip "With all mail, the app finds every receipt, whatever address it comes from." |
 | | "Sign-in codes" | Switch. "16 read from your mailbox and typed in." |
 | | "Receipts and replies" | Switch. "A receipt mail is what confirms a submit." |
@@ -1349,7 +1388,7 @@ Each flow is numbered steps that name the screens and controls of [section 4][s-
 4. A candidate with no resume presses "Fill in my profile by hand" instead. Build my profile's 4 pages end with "Write my resume", then "Use this resume".
 5. Step 4, "What you want". The candidate sets titles, places, the right to work, "Where you work", the lowest pay and the job types, then presses "Continue".
 6. Step 5, "Google Chrome", shows as done when Chrome was found, and the card goes past it. Otherwise the candidate presses "Download Chrome", installs it, and the step checks itself. "Continue without Chrome for now" goes on with no Chrome.
-7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step".
+7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step". A sign-in opens the provider's page in their browser. That page then says how the sign-in ended, and the step shows the mailbox.
 8. Step 7, "LinkedIn", is optional. The candidate presses "Connect LinkedIn" or "Skip this step".
 9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup". Discover opens, and the first scan starts ([section 8.2][s-flow-scan]).
 
@@ -1389,6 +1428,16 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 7. The application then runs as in [section 8.3][s-flow-now], from step 4.
 
 ### 8.5 A question for the candidate
+
+**Built today.** The application asks its questions itself, because no chat of Casey's exists yet. The questions keep the order of the form through every answer, and a line says how many are left. The last answer queues the form in the same write that keeps the answer, so the app fills in and sends the form with no further press. 1 answer moves every application that waited for that answer alone, and the question names those employers above the press: "Saving an answer also sends your application to Kelpie Pay." Settings, Applicant details says the same. After the save, it names the employers whose form that save sends, as the core read them in the same write: "Saving an answer also sends your application to Kelpie Pay. It starts soon." If the last answer comes while a run ends, the write that ends the run queues the form again. The run starts from the top of the form and not on the same page, because no page stays open while it waits.
+
+A question is its words, its kind of answer, its list of answers and its place among the same words in 1 form. The kinds are text, number, date, month, week, time, date with time, 1 choice and several choices. If 1 of these differs, it is another question with an answer of its own. The field in the app takes the same kind of answer. The second field of a form with the same words carries " (2)". The app never clears or changes an answer that the candidate gave.
+
+If the form refuses an answer, the question opens again with "The form did not take it", the refused answer and the form's own words. The candidate can answer again, or press "Finish it yourself" and then "I sent it myself". From the press on "Finish it yourself", the form is the candidate's: no answer sends it, and the application says so. While the app fills the form, "Finish it yourself" fails with "The app is on this form now. Stop it first, then finish the form yourself." If My resume changed after the app wrote this one, no answer sends the form either. The application says so, with "Write it again". No answer sends an archived application.
+
+The app ticks a required box, such as "I agree to the privacy policy" or "I certify that my answers are true". A box about the right to work, a visa or citizenship gets the answer that the candidate gave, or it is a question for the candidate. The words that the app knows are English only. A required list that asks for consent works the same. It has 1 answer, or a yes and its refusal, such as "I acknowledge" and "I do not acknowledge".
+
+The app also asks when the form refused every answer of its own, so a refused field ends no application. A refused file still ends the run with "Not sent". The steps below are the boards'.
 
 1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row stays in Working with a badge, such as "CAPTCHA".
 2. The Casey bubble's badge counts 1 more unread chat, and that chat's face carries the rim dot ([section 4.8][s-casey]).
@@ -1487,6 +1536,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R4.19]: 04-onboarding.md#r4-19
 [R5.29]: 05-discovery.md#r5-29
 [R5.37]: 05-discovery.md#r5-37
+[R5.39]: 05-discovery.md#r5-39
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24
@@ -1495,6 +1545,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R9.11]: 09-browser.md#r9-11
 [R10.17]: 10-mail.md#r10-17
 [R10.18]: 10-mail.md#r10-18
+[s10-built]: 10-mail.md#57-what-is-built
 [R11.1]: 11-applier.md#r11-1
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
@@ -1530,6 +1581,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s3-built]: 03-llm.md#57-the-ui
 [s-disc]: #43-discover
 [s-job]: #44-job-detail
+[s11-5.5]: 11-applier.md#55-the-ui
 [s-apps]: #45-applications-and-application-detail
 [s-live]: #46-the-live-view-and-the-queue
 [s-ref]: #47-referrals
@@ -1542,6 +1594,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s-a11y]: #7-accessibility-and-language
 [s-flow-scan]: #82-a-scan-fills-discover
 [s-flow-now]: #83-apply-now
+[s-flow-question]: #85-a-question-for-the-candidate
 [s-flow-watch]: #86-watch-and-take-control
 [s-flow-ask]: #87-a-referral-ask
 [s2-r2-41]: 02-store-and-runner.md#r2-41

@@ -158,7 +158,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 | `places.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.from_resume` | Model spend, ReversibleWrite | It queues an operation of the kind `titles`, which makes 1 LLM call on the `extract` route: the titles the resume fits ([R4.21][R4.21]). `resume.save`, `llm.providers.connect`, `llm.routes.set` and `llm.routes.set_all` queue the same operation by themselves, 1 time for each resume. It keeps them as suggestions, and it fills the titles when the user has none. A reply of another shape is `titles_unparseable` |
-| `onboarding.state`, `onboarding.complete` | Free, Read / ReversibleWrite | The step the user is at: `language`, `model`, `resume`, `wanted`, `chrome` or `done`. `complete` takes the step the user finished and gives the next one. It refuses a step the user has not reached, a resume step with no resume (`no_resume`), and `wanted` with no title (`no_title`). The step before `done` ends onboarding |
+| `onboarding.state`, `onboarding.complete` | Free, Read / ReversibleWrite | The step the user is at: `language`, `model`, `resume`, `wanted`, `chrome`, `mailbox` or `done`. `complete` takes the step the user finished and gives the next one. It refuses a step the user has not reached, a resume step with no resume (`no_resume`), and `wanted` with no title (`no_title`). The step before `done` ends onboarding |
 
 ### 5.5 The UI
 
@@ -170,7 +170,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
   3. **Your resume.** 1 upload box, "Upload your latest resume", with "Fill in my profile by hand" and "Paste the text" under it. The error for a file the app could not read offers "Paste the text" too, so a user with a scan goes on. After an upload the profile card shows what the app read ([R4.26][R4.26]), each block with its own Edit, and the candidate's edit wins over the file. The 3 checks ([R4.5][R4.5]) show here and in My resume. "Continue" saves the resume, waits for the save, then completes the step. A failed save stays on the step, says why, and "Continue" tries again. A replaced file saves only the second file. If the app can't read the second file, the first one stays. If the candidate leaves the step for another row, the app saves the file first. "Fill in my profile by hand" opens Build my profile: the same card over 4 pages, the questions an application form asks, which end by writing the master resume. Each job's end date is a date picker with a "Currently working here" checkbox under it ([R4.25][R4.25]).
   4. **What you want.** Titles (picker chips, with the suggested titles already added, [R4.21][R4.21]), places (picker chips, "Remote" first among the suggestions), workplace (3 toggles), job types (8 toggles, [R4.22][R4.22]), 1 pay floor in 1 currency ([R4.11][R4.11]), freshness (Any, 1, 3, 7, 14, 30 days) and excludes (2 chip inputs). A job in another currency is converted at the day's rate before the app compares it, and the step names today's figures. v0.1.0 adds no check when the resume's city and the chosen country differ.
   5. **Chrome.** Found with its version and its path, or not found with Download Chrome and Check again ([`09-browser.md`][09browser] [R9.9][R9.9]). v0.1.0 drives Google Chrome alone.
-  6. **Mailbox.** The advice to make a new address only for the job search, with Make a Gmail address ([R4.23][R4.23]), the line that names the resume's address, a Google button and a Microsoft button, and Other mailbox for IMAP. The app reads all mail in the mailbox. 1 line names the cost of a skip: each application stays Not confirmed until the candidate marks it ([R4.29][R4.29]).
+  6. **Mailbox.** The advice to make a new address only for the job search, with Make a Gmail address ([R4.23][R4.23]), the line that names the resume's address, a Google button and a Microsoft button, and Other mailbox for IMAP. The app reads all mail in the mailbox. 1 line names the cost of a skip: each application stays Not confirmed until the candidate marks it ([R4.29][R4.29]). The sign-in is in [step 10 section 5.4][s10-consent].
   7. **LinkedIn.** The opt-in with its risk line, as drawn ([`12-linkedin-plugin.md`][12linkedin] [R12.3][R12.3]).
   8. **Autopilot.** "Apply on its own", Yes by default ([R4.24][R4.24]), the scan interval, which names its number ([`05-discovery.md`][05discovery] [R5.20][R5.20]), and the minimum score as a slider from targeted to broad, 75 by default, with the score shown ([`11-applier.md`][11applier] [R11.22][R11.22]).
 - **Built on 2026-12-25:** steps 1 to 4 (`ui/src/onboarding/`), and the form of step 4 (`ui/src/wanted/`), which Settings shows again as "Job search". The scan applies the preferences to each new job, and Discover does not filter by them. Discover says so when a scan leaves out every job. The build differs from this spec in these points:
@@ -183,6 +183,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
   - The row of a signed-in plan names the account and the plan. The sign-in method and the date the sign-in ends ([R4.31][R4.31]) are not built.
   - Build my profile, the profile card, the right to work question and the CAPTCHA solver key are not built.
 - **Built on 2026-12-30:** step 5 (`ui/src/onboarding/ChromeBody.tsx`, `crates/core/src/browser/installed.rs`). With Chrome found, "Continue" in step 4 completes step 5 too. While Chrome is missing, the app looks for it every 5 s, and the step shows it with no press. The words are in [`ui.md` section 4.2][ui-4.2].
+- **Built on 2026-12-30:** step 6 (`ui/src/onboarding/MailboxBody.tsx`, `ui/src/settings/ConnectMailbox.tsx`). It is the last step today, so it starts the first scan. The words, and what the boards do not draw, are in [`ui.md` section 4.2][ui-4.2].
 - Filters and preferences are 2 things for now. Discover's Filters narrow the list on screen, and "Job search" decides what a scan keeps.
 
 ### 5.6 Country defaults
@@ -302,6 +303,7 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 [status]: ../../../finds-you-jobs/docs/internal/status.md
 [talk]: ../talk.md
 [ui-4.2]: ui.md#42-onboarding
+[s10-consent]: 10-mail.md#54-consent
 [ui-4.3]: ui.md#43-discover
 [ui-5]: ui.md#5-states-every-screen-shows
 [values-items]: ../VALUES.md#what-we-stand-for

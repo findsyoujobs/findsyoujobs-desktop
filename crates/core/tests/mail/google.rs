@@ -4,14 +4,40 @@ use std::sync::mpsc::{Receiver, channel};
 use super::web::google::{self, FakeGoogle, refusal};
 use super::*;
 use findsyoujobs_core::mail::watch;
+use findsyoujobs_mail::oauth::App as Registered;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
+use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use url::Url;
 
-const GOODBYE: &str = "Done <here> & now go back.";
 const DONE: &str =
     "SELECT count(*) FROM operations WHERE kind = 'mail_check' AND state = 'succeeded'";
+
+/// What the UI wants the browser to show, for each end of a sign-in.
+fn goodbye() -> Value {
+    json!({
+        "connected": "Connected <here>",
+        "failed": "Not connected",
+        "reasons": [
+            { "code": "mail_denied", "words": "You said no." },
+            { "code": "mail_app_refused", "words": "It refused the app." },
+            { "code": "mail_unreachable", "words": "It is out of reach." },
+            { "code": "cancelled", "words": "You stopped it." },
+        ],
+        "back": "Close this & go back.",
+    })
+}
+
+/// Checks that the browser showed these words, in this order, and none of the others.
+fn assert_shows(page: &str, words: &[&str]) {
+    let (_, shown) = page.split_once("<body>").unwrap_or_default();
+    let lines = shown.split('<').filter_map(|part| part.split_once('>'));
+    let lines: Vec<_> = lines
+        .map(|(_, text)| text)
+        .filter(|text| !text.is_empty())
+        .collect();
+    assert_eq!(lines, words, "{page}");
+}
 
 /// 1 run of the app, beside a Google that knows it. `opened` gets each page that the app opens.
 struct AtGoogle {
@@ -23,13 +49,27 @@ struct AtGoogle {
 impl AtGoogle {
     async fn new() -> Outcome<Self> {
         let (_, opening) = channel();
-        Self::opening_until(opening).await
+        Self::start(opening, |registered| registered).await
     }
 
     /// Its command that opens a page returns once the other end of `opening` is gone.
     async fn opening_until(opening: Receiver<()>) -> Outcome<Self> {
+        Self::start(opening, |registered| registered).await
+    }
+
+    /// With another registration than the one that Google knows.
+    async fn with(change: impl FnOnce(Registered) -> Registered) -> Outcome<Self> {
+        let (_, opening) = channel();
+        Self::start(opening, change).await
+    }
+
+    async fn start(
+        opening: Receiver<()>,
+        change: impl FnOnce(Registered) -> Registered,
+    ) -> Outcome<Self> {
         let google = FakeGoogle::start().await?;
-        let mail = Postbox::trusting(Trust::only(google.authority())?).at_google(google.app()?);
+        let registered = change(google.app()?);
+        let mail = Postbox::trusting(Trust::only(google.authority())?).at_google(registered);
         let (tell, opened) = unbounded_channel();
         let opener = Mutex::new((tell, opening));
         let app = App::with(|ctx| Ctx {
@@ -60,7 +100,7 @@ impl AtGoogle {
 
     async fn asks(&self, address: Option<&str>) -> Result<Value, CoreError> {
         let input = json!({
-            "provider": "google", "address": address, "goodbye": GOODBYE,
+            "provider": "google", "address": address, "goodbye": goodbye(),
             "reads": { "folder": null },
         });
         self.app.call("mail.sign_in", input).await
@@ -95,20 +135,6 @@ async fn visit(url: &Url) -> Outcome<String> {
     Ok(answer)
 }
 
-/// What the browser gets when the candidate says no.
-fn no(page: &Url) -> Outcome<Url> {
-    let value = |name: &str| {
-        let mut pairs = page.query_pairs();
-        pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()))
-    };
-    let back = value("redirect_uri").ok_or("no redirect_uri")?;
-    let state = value("state").ok_or("no state")?;
-    Ok(Url::parse_with_params(
-        &back,
-        [("error", "access_denied"), ("state", &state)],
-    )?)
-}
-
 #[tokio::test]
 async fn r10_4_a_yes_at_google_connects_the_mailbox_and_the_app_reads_it() -> Outcome {
     let at = AtGoogle::new().await?;
@@ -117,9 +143,9 @@ async fn r10_4_a_yes_at_google_connects_the_mailbox_and_the_app_reads_it() -> Ou
         .deliver(&["INBOX"], DEC_1 + DAY, &fixture("greenhouse-receipt")?);
     let (status, shown) = at.signs_in().await?;
     assert!(shown.starts_with("HTTP/1.1 200"), "{shown}");
-    assert!(
-        shown.contains("Done &lt;here> &amp; now go back."),
-        "{shown}"
+    assert_shows(
+        &shown,
+        &["Connected &lt;here&gt;", "Close this &amp; go back."],
     );
     assert_eq!(
         status["mailbox"],
@@ -173,11 +199,14 @@ async fn r10_4_the_page_offers_the_address_that_the_candidate_typed() -> Outcome
             hint.map(|(_, value)| value.into_owned()).as_deref(),
             Some("asha@gmail.com")
         );
-        visit(&no(&page)?).await
+        visit(&at.google.says_no(&page)?).await
     };
     let (denied, shown) = tokio::join!(at.asks(Some("asha@gmail.com")), look);
     assert_eq!(code(denied), Some(ErrorCode::MailDenied));
-    assert!(shown?.contains("go back"));
+    assert_shows(
+        &shown?,
+        &["Not connected", "You said no.", "Close this &amp; go back."],
+    );
     let status = at.app.call("mail.status", json!({})).await?;
     assert_eq!(status["mailbox"], Value::Null);
     Ok(())
@@ -198,6 +227,99 @@ async fn r10_4_a_yes_without_the_right_to_read_mail_connects_nothing() -> Outcom
             .await?
             .is_none()
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4_a_google_that_refuses_the_app_says_why_in_its_own_words() -> Outcome {
+    for (secret, words) in [
+        ("", "invalid_request: client_secret is missing."),
+        (
+            "another",
+            "invalid_client: The provided client secret is invalid.",
+        ),
+    ] {
+        let secret = secret.to_owned();
+        let at = AtGoogle::with(|app| Registered { secret, ..app }).await?;
+        let yes = async { visit(&at.google.says_yes(&at.page().await?)?).await };
+        let (refused, shown) = tokio::join!(at.asks(None), yes);
+        assert_shows(
+            &shown?,
+            &[
+                "Not connected",
+                "It refused the app.",
+                words,
+                "Close this &amp; go back.",
+            ],
+        );
+        let refused = refused.err().ok_or("it signed in")?;
+        assert_eq!(refused.code().to_string(), "mail_app_refused");
+        assert_eq!(refused.detail(), words);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4_the_browser_hears_that_the_mailbox_is_connected_once_the_app_kept_it() -> Outcome {
+    let at = AtGoogle::new().await?;
+    let look = async {
+        let page = at.page().await?;
+        visit(&at.google.says_yes(&page)?).await?;
+        Outcome::Ok(at.app.count("SELECT count(*) FROM mail_account").await?)
+    };
+    let (_, kept) = tokio::join!(at.asks(None), look);
+    assert_eq!(kept?, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4_a_page_of_google_that_refuses_the_app_says_why() -> Outcome {
+    let at = AtGoogle::new().await?;
+    let refuse = async {
+        let mut back = at.google.says_no(&at.page().await?)?;
+        let state = back.query_pairs().find(|(name, _)| name == "state");
+        let state = state.ok_or("no state")?.1.into_owned();
+        back.query_pairs_mut().clear().extend_pairs([
+            ("error", "org_internal"),
+            ("error_description", "Only for <this> organization."),
+            ("state", &state),
+        ]);
+        visit(&back).await
+    };
+    let (refused, shown) = tokio::join!(at.asks(None), refuse);
+    let refused = refused.err().ok_or("it signed in")?;
+    assert_eq!(refused.code(), ErrorCode::MailAppRefused);
+    assert!(shown?.contains("org_internal: Only for &lt;this&gt; organization."));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4_a_cancel_or_a_silent_google_after_the_yes_shows_in_the_browser() -> Outcome {
+    let silent = TcpListener::bind("127.0.0.1:0").await?;
+    let tokens: Url = format!("https://{}/token", silent.local_addr()?).parse()?;
+    let at = AtGoogle::with(|app| Registered { tokens, ..app }).await?;
+    for (is_cancelled, code_shown, words) in [
+        (true, ErrorCode::Cancelled, "You stopped it."),
+        (false, ErrorCode::MailUnreachable, "It is out of reach."),
+    ] {
+        let yes = async { visit(&at.google.says_yes(&at.page().await?)?).await };
+        let end = async {
+            let (question, _) = silent.accept().await?;
+            if is_cancelled {
+                at.app.call("mail.cancel_sign_in", json!({})).await?;
+            } else {
+                at.app.seam.run(Duration::from_mins(1));
+            }
+            Outcome::Ok(question)
+        };
+        let (ended, shown, question) = tokio::join!(at.asks(None), yes, end);
+        question?;
+        assert_eq!(code(ended), Some(code_shown));
+        assert_shows(
+            &shown?,
+            &["Not connected", words, "Close this &amp; go back."],
+        );
+    }
     Ok(())
 }
 
@@ -258,7 +380,7 @@ async fn r10_4_a_cancel_and_10_minutes_end_the_wait_while_the_page_still_opens()
 async fn r10_3_no_page_opens_with_mail_off_and_none_for_a_provider_the_app_is_not_registered_at()
 -> Outcome {
     let at = AtGoogle::new().await?;
-    let input = json!({ "provider": "microsoft", "goodbye": GOODBYE });
+    let input = json!({ "provider": "microsoft", "goodbye": goodbye() });
     let refused = at.app.call("mail.sign_in", input).await;
     assert_eq!(code(refused), Some(ErrorCode::MailUnregistered));
     at.app.call("mail.disable", json!({})).await?;

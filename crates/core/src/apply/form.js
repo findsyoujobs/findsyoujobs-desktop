@@ -1,10 +1,12 @@
 ((verbs) => {
-  const { drawn, everyRoot, find, judge, labelsOf, valueOf } = verbs;
+  const { drawn, everyRoot, find, judge, valueOf } = verbs;
   const CONTROL =
     "input, textarea, select, button[aria-haspopup=listbox], [contenteditable=true], [role=radio], [role=checkbox], [role=switch], [role=combobox]:not(input)";
   const OUTSIDE = "header, nav, footer, [role=banner], [role=navigation], [role=search], [role=contentinfo]";
+  const HEADING = "legend, h1, h2, h3, h4, h5, [role=heading], .education--header, .employment-form > .header-row";
   const WHOLE = "form, main, body, [role=main], [role=dialog], [role=form]";
-  const UNREAD = "input, textarea, select, button, option, script, style, svg, noscript, [role=listbox], [role=option], [role=menu], [aria-live]";
+  const RESULTS = "[class*=dropdown-results], [class*=autocomplete-results]";
+  const UNREAD = `input, textarea, select, button, option, script, style, svg, noscript, [role=listbox], [role=option], [role=menu], [aria-live], [class*=dropdown-container], ${RESULTS}`;
   const ERROR = "[role=alert], [class*=error i], [class*=failure i], [data-automation-id=errorMessage]";
   const stale = (globalThis.stale ??= new WeakMap());
   const GROUPS = new Set(["radio", "checkboxes", "buttons"]);
@@ -19,7 +21,11 @@
   const NOT_CHOSEN = /^(select|choose|please select|pick|start typing|--|-)( one| an? \w+)?\W*$/i;
   const CHOSEN = /(^|[\s_-])(active|selected|checked|chosen)([\s_-]|$)/i;
   const BUSY = /^(analyzing|uploading|parsing|processing|loading|saving|submitting|please wait)\b.{0,40}$/i;
+  const CONSENT = /\b(agree|accept|consent|acknowledge|certify|confirm|authori[sz]e|attest|declare|have read|understand that|terms|privacy)\b/i;
+  const REFUSAL = /^no\b|\b(not|don.t|decline to) (agree|accept|consent|acknowledge|confirm|authori[sz]e)\b/i;
   const NOTHING_FOUND = /\bno (options|results|matches|locations?|items)\b|nothing found|(type|start typing) to search/i;
+
+  const labelsOf = (node) => verbs.labelsOf(node).filter((label, _, all) => !all.some((other) => other !== label && label.contains(other)));
 
   const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
 
@@ -78,9 +84,11 @@
   const isSeen = (node) =>
     node.type === "file" || (seen(node) && !isDummy(node)) || (/^(radio|checkbox)$/.test(node.type) && labelsOf(node).some(seen));
 
-  const controlsIn = (node) => [...node.querySelectorAll(CONTROL)].filter((one) => isControl(one) && isSeen(one));
-
   const parentOf = (node) => node.parentElement ?? node.getRootNode().host ?? null;
+
+  const isMenu = (node) => node.getAttribute("role") === "combobox" && drawn(node) && seen(parentOf(node));
+
+  const controlsIn = (node) => [...node.querySelectorAll(CONTROL)].filter((one) => isControl(one) && (isSeen(one) || isMenu(one)));
 
   const questionOf = (group) => {
     let question = group[0];
@@ -91,8 +99,10 @@
     return question;
   };
 
+  const isRequired = (node) => node.required || node.getAttribute("aria-required") === "true";
+
   const isMarked = (group, label, from) =>
-    group.some((node) => node.required || node.getAttribute("aria-required") === "true") ||
+    group.some(isRequired) ||
     /[*✱＊]|\(\s*required\s*\)/i.test(label) ||
     [...from, ...from.flatMap((node) => [...node.querySelectorAll("*")])].some(
       (node) => typeof node.className === "string" && /(^|[\s_-])required/i.test(node.className),
@@ -102,9 +112,7 @@
     for (let up = parentOf(node); up; up = parentOf(up)) {
       const above = [...up.children].filter((child) => child.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING && !child.contains(node));
       for (const child of above.reverse()) {
-        const heading = child.matches("legend, h1, h2, h3, h4, h5, [role=heading]")
-          ? child
-          : controlsIn(child).length === 0 && [...child.querySelectorAll("legend, h1, h2, h3, h4, h5, [role=heading]")].at(-1);
+        const heading = child.matches(HEADING) ? child : controlsIn(child).length === 0 && [...child.querySelectorAll(HEADING)].at(-1);
         if (heading && words(heading)) return words(heading);
       }
       if (up.matches("body")) break;
@@ -170,7 +178,9 @@
 
   const isError = (node) => seen(node) && node.querySelector(CONTROL) === null && clean(node.innerText) !== "";
 
-  const wrongNodes = () => [...find(ERROR).filter(isError), ...find("[aria-invalid=true]")];
+  const sayingWhy = (node) => byId(node, "aria-errormessage")[0] ?? node;
+
+  const wrongNodes = () => [...find(ERROR).filter(isError), ...find("[aria-invalid=true]").map(sayingWhy)];
 
   const isNew = (node) => stale.get(node) !== clean(node.innerText);
 
@@ -184,13 +194,15 @@
     const { invalid } = judge(node);
     const drawnError = [...question.querySelectorAll(ERROR)].find(isError);
     if (drawnError) return { words: clean(drawnError.innerText), is_new: isNew(drawnError) };
-    if (node.getAttribute("aria-invalid") === "true") return { words: invalid || "invalid", is_new: isNew(node) };
+    if (node.getAttribute("aria-invalid") === "true") return { words: invalid || "invalid", is_new: isNew(sayingWhy(node)) };
     const named = label && complaints().find((one) => one.words.endsWith(`: ${label}`));
     return named || null;
   };
 
+  const isTicked = (group, box) => box.type === "checkbox" && box.name !== "" && group.some((one) => one.checked && one.name === box.name);
+
   const refusalOf = (group) => {
-    const own = group.find((node) => node.form && !node.form.noValidate && node.willValidate && !node.validity.valid);
+    const own = group.find((node) => node.form && !node.form.noValidate && node.willValidate && !node.validity.valid && !isTicked(group, node));
     return own ? own.validationMessage || "invalid" : null;
   };
 
@@ -208,11 +220,13 @@
     const list = /list|both/.test(node.getAttribute("aria-autocomplete") ?? "");
     if (role === "combobox" || list) return "combobox";
     if (role === "switch" || role === "checkbox" || node.type === "checkbox") return "checkbox";
-    if (TYPEAHEAD.test(node.className) || question.querySelector("[class*=dropdown-results], [class*=autocomplete-results]")) return "typeahead";
+    if (TYPEAHEAD.test(node.className) || question.querySelector(RESULTS)) return "typeahead";
     return "text";
   };
 
   const isNoAnswer = (option) => option.value === "" || (option.index === 0 && /^\W*no answer\W*$/i.test(option.label));
+
+  const isReactSelect = (input) => input.parentElement?.dataset.value !== undefined;
 
   const holds = (node, control, question) => {
     if (control === "select") return [...node.selectedOptions].filter((option) => !isNoAnswer(option)).map((option) => clean(option.label)).join("\n");
@@ -226,7 +240,7 @@
       return NOT_CHOSEN.test(shown) ? "" : shown;
     }
     if (control === "prompt") return chosenIn(question).join("\n");
-    if (control === "combobox") return chosenIn(question).join("\n") || (node.value ?? "");
+    if (control === "combobox") return chosenIn(question).join("\n") || (isReactSelect(node) ? "" : (node.value ?? ""));
     if (control === "checkbox") return "";
     return valueOf(node) ?? "";
   };
@@ -237,6 +251,11 @@
   const isOn = (node) => node.checked ?? node.getAttribute("aria-checked") === "true";
 
   const said = (node) => clean(labelsOf(node).map((label) => words(label)).join(" ")) || clean(node.getAttribute("aria-label")) || clean(node.innerText) || clean(node.value);
+
+  const areConsents = (boxes) => {
+    const must = boxes.filter(isRequired).map(said);
+    return must.length > 0 && must.every((label) => CONSENT.test(label) && !REFUSAL.test(label));
+  };
 
   const isYesNo = (group) => group.map((one) => said(one).toLowerCase()).sort().join() === "no,yes";
 
@@ -278,7 +297,12 @@
       control,
       kind: node.type ?? "",
       required,
-      multiple: node.multiple === true || node.getAttribute("aria-multiselectable") === "true" || /\[\]$/.test(node.id) || control === "checkboxes",
+      multiple:
+        node.multiple === true ||
+        node.getAttribute("aria-multiselectable") === "true" ||
+        /\[\]$/.test(node.id) ||
+        node.closest("[class*='--is-multi']") !== null ||
+        control === "checkboxes",
       value: isGroup ? "" : holds(node, control, question),
       on: !isGroup && control === "checkbox" && isOn(node),
       limit: node.maxLength > 0 ? node.maxLength : null,
@@ -316,11 +340,12 @@
     const inOrder = (one, other) => (one[0].compareDocumentPosition(other[0]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
     const pairs = yesNo();
     for (const pair of pairs) for (const box of parentOf(pair[0]).querySelectorAll("input")) taken.add(box);
-    const nodes = find(CONTROL).filter((node) => isControl(node) && !taken.has(node) && isSeen(node) && !node.closest(OUTSIDE) && !node.closest(COOKIES));
+    const nodes = find(CONTROL).filter((node) => isControl(node) && !taken.has(node) && (isSeen(node) || isMenu(node)) && !node.closest(OUTSIDE) && !node.closest(COOKIES));
     const groups = [];
     for (const node of nodes) {
-      if (taken.has(node) || node.disabled || node.readOnly && node.getAttribute("role") !== "combobox") continue;
       const role = node.getAttribute("role");
+      const isSettled = node.readOnly && role !== "combobox" && !(isRequired(node) && node.value === "");
+      if (taken.has(node) || node.disabled || isSettled) continue;
       const isRadio = node.type === "radio" || role === "radio";
       if (!isRadio && !isBox(node)) {
         groups.push([node, "one"]);
@@ -328,13 +353,15 @@
       }
       const asked = isBox(node) ? boxesOf(node) : [];
       const same = asked.length ? asked : nodes.filter((other) => {
+        if (other === node) return true;
         if (taken.has(other) || other.type !== node.type || other.getAttribute("role") !== role || other.getRootNode() !== node.getRootNode()) return false;
         if (node.name && node.name === other.name && node.form === other.form) return true;
         const box = node.closest(isRadio ? "[role=radiogroup], fieldset" : "fieldset, [role=group]");
         return box !== null && box.contains(other);
       });
       for (const other of same) taken.add(other);
-      groups.push([node, isRadio ? "radio" : same.length > 1 ? "checkboxes" : "one", same]);
+      if (isBox(node) && (same.length === 1 || areConsents(same))) groups.push(...same.map((box) => [box, "one"]));
+      else groups.push([node, isRadio ? "radio" : "checkboxes", same]);
     }
     for (const pair of pairs) if (!pair[0].closest(OUTSIDE)) groups.push([pair[0], "buttons", pair]);
     for (const [node, control, same] of groups.sort(inOrder)) {
@@ -353,9 +380,11 @@
     const [named] = [...byId(field, "aria-controls"), ...byId(field, "aria-owns")];
     const inside = named && [...named.querySelectorAll("[role=option]")].filter(seen);
     if (inside?.length) return inside;
-    const all = find("[role=option]").filter(seen);
-    if (all.length) return all;
     const question = questionOf([field]);
+    const others = find("[aria-expanded=true]").filter((other) => other !== field && other.getRootNode() === field.getRootNode() && !question.contains(other));
+    const theirs = others.flatMap((other) => [...byId(other, "aria-controls"), ...byId(other, "aria-owns")]);
+    const all = find("[role=option]").filter((option) => seen(option) && !theirs.some((list) => list.contains(option)));
+    if (all.length) return all;
     const lists = [...question.querySelectorAll("[class*=dropdown], [class*=results], [class*=suggest], [class*=autocomplete], [class*=menu]")].filter(seen);
     const leaves = lists.flatMap((list) => [...list.children]).filter((item) => seen(item) && clean(item.innerText) && !item.contains(field) && !item.querySelector("input"));
     return leaves.filter((leaf) => !leaves.some((other) => other !== leaf && leaf.contains(other)));
@@ -370,7 +399,9 @@
     const wanted = clean(typed).toLowerCase().split(/[\s,]+/)[0];
     const fresh = !wanted || list.some((option) => clean(option.innerText).toLowerCase().includes(wanted));
     if (list.length && fresh) return list.map((option) => clean(option.innerText));
-    const open = [...byId(field, "aria-controls"), questionOf([field]), ...find("[role=listbox]").filter(seen)];
+    const own = byId(field, "aria-controls");
+    if (wanted && own.some((one) => seen(one) && !clean(one.innerText))) return [];
+    const open = [...own, questionOf([field]), ...find("[role=listbox]").filter(seen)];
     return open.some((one) => NOTHING_FOUND.test(one.innerText ?? "")) ? [] : null;
   };
 
@@ -390,6 +421,14 @@
 
   const text = () => (document.body?.innerText ?? "").split(/\n+/).map(clean).filter(Boolean);
 
+  const hear = (event) => {
+    const node = event.isTrusted && event.composedPath().find((one) => one.matches?.("button, input[type=submit], [role=button], a[href='#']"));
+    const text = node && clean(node.innerText || node.value);
+    if (text && (node.form || !/^apply/i.test(text))) globalThis.presses.push(text);
+  };
+  if (!globalThis.presses) addEventListener("click", hear, true);
+  globalThis.presses ??= [];
+
   const buttons = () =>
     find("button, input[type=submit], input[type=button], a, [role=button], [role=tab]")
       .filter((node) => seen(node) && !node.closest("[role=listbox], [role=option]"))
@@ -398,7 +437,7 @@
         {
           text: clean(node.innerText || node.value || node.getAttribute("aria-label")),
           submits: node.type === "submit" && Boolean(node.form),
-          link: node.localName === "a",
+          link: node.matches("a:not([href='#'])"),
           outside: node.closest(OUTSIDE) !== null,
           off: node.disabled === true || node.getAttribute("aria-disabled") === "true",
           section: headingOf(node),
@@ -426,6 +465,8 @@
     lines: text(),
     passwords: find("input[type=password]").filter(seen).length,
     challenge: challenge(),
+    fields: fields().length,
+    presses: globalThis.presses,
     top: window === window.top,
     ready: isLoaded(),
   });

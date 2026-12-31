@@ -22,6 +22,8 @@ const KEY_GAP: Duration = Duration::from_millis(12);
 const LONGEST_TYPING: Duration = Duration::from_secs(2);
 const MOUSE_POINTS: u32 = 6;
 const MOUSE_GAP: Duration = Duration::from_millis(8);
+/// The code in front of a phone number has no more digits in any country.
+const LONGEST_DIAL_CODE: usize = 3;
 
 /// How the candidate would put an answer in a field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -97,6 +99,16 @@ pub(super) struct Field {
     /// All the words around it.
     pub about: String,
     pub choices: Vec<Choice>,
+    /// How many fields before it on the page ask the same words.
+    #[serde(default)]
+    pub twins: u32,
+}
+
+impl Field {
+    /// It takes 1 character, as each box for a mailed code does.
+    fn is_code_box(&self) -> bool {
+        self.control == Control::Text && self.limit == Some(1)
+    }
 }
 
 /// Which question a field is, across the times the form draws it. A field's id is no key, because
@@ -141,7 +153,19 @@ pub(super) struct Button {
     pub over: String,
 }
 
-const SENDS: [&str; 14] = [
+/// Fewer boxes of 1 character than this are no code.
+const SHORTEST_CODE: usize = 4;
+
+/// The boxes that take 1 character each of a mailed code, and the other fields.
+pub(super) fn parted(spots: Vec<Spot>) -> (Vec<Spot>, Vec<Spot>) {
+    let is_box = |spot: &Spot| spot.field.is_code_box();
+    match spots.iter().filter(|spot| is_box(spot)).count() {
+        SHORTEST_CODE.. => spots.into_iter().partition(is_box),
+        _ => (Vec::new(), spots),
+    }
+}
+
+pub(super) const SENDS: [&str; 14] = [
     "submit",
     "submit application",
     "submit your application",
@@ -182,6 +206,16 @@ const OPENS: [&str; 12] = [
     "start application",
     "i m interested",
     "apply",
+];
+/// What sends an invite or a message, on a site where the user writes to people.
+const WRITES_TO: [&str; 7] = [
+    "connect",
+    "invite",
+    "send invitation",
+    "send invite",
+    "send message",
+    "send now",
+    "send without a note",
 ];
 const ADDS: [&str; 5] = [
     "add",
@@ -225,6 +259,16 @@ impl Button {
         !self.link && self.is_one_of(&SENDS)
     }
 
+    /// A click on it may send something in the user's name. On a page that `asks_contact`, with an
+    /// email or a file among its fields, any submit counts that opens no next page.
+    pub fn may_send(&self, asks_contact: bool) -> bool {
+        let sends_form = match asks_contact {
+            true => self.sends() || self.submits && !self.moves_on(),
+            false => self.sends() && self.opens_form().is_none(),
+        };
+        sends_form || self.is_one_of(&WRITES_TO)
+    }
+
     /// It opens the next page of a form.
     pub fn moves_on(&self) -> bool {
         self.is_one_of(&MOVES_ON)
@@ -259,9 +303,22 @@ pub(super) struct Sight {
     pub lines: Vec<String>,
     pub passwords: usize,
     pub challenge: bool,
+    pub fields: usize,
+    /// The words of each button pressed since the document came, but for one that opens the form.
+    pub presses: Vec<String>,
     pub top: bool,
     /// Whether the whole page has come.
     pub ready: bool,
+}
+
+/// What became of a choice in a list.
+pub(super) enum Picked {
+    /// The option, in the form's own words.
+    Option(String),
+    /// The list answered, and no option will do.
+    NotOffered,
+    /// The list gave no answer in time, or lost the option.
+    Lost,
 }
 
 /// The page that holds the form.
@@ -280,7 +337,7 @@ fn typing(text: &str) -> TypingPlan {
     TypingPlan::even(text, gap.min(KEY_GAP))
 }
 
-pub(super) fn mouse() -> MousePath {
+pub(crate) fn mouse() -> MousePath {
     MousePath::straight(MOUSE_POINTS, MOUSE_GAP)
 }
 
@@ -294,11 +351,11 @@ impl Sheet {
         self.tab.run(Deadline::PAGE_LOAD, load).await.map(drop)
     }
 
-    /// The tab that this page opened. This one closes.
-    pub async fn opened(self) -> Result<Self, BrowserError> {
+    /// The tab that this page opened.
+    pub async fn opened(&self) -> Result<Self, BrowserError> {
         let page = self.act(async |page: Page| page.opened().await).await?;
         let tab = self.tab.beside(page);
-        Ok(Self::new(self.ctx, tab))
+        Ok(Self::new(self.ctx.clone(), tab))
     }
 
     /// Presses the button of a cookie banner that gives away least, and waits until that button is gone.
@@ -349,11 +406,17 @@ impl Sheet {
         self.tab.run(limit.plus(LONGEST_TYPING), wait).await
     }
 
-    /// Every field that a person sees, once nothing on the page is busy.
+    /// Every field that a person sees, once nothing on the page is busy. The boxes for a mailed code
+    /// are not among them, so no rule and no model answers those.
     pub async fn fields(&self) -> Result<Vec<Spot>, BrowserError> {
         self.patiently::<bool>(Deadline::FORM_BUSY, call("still()"))
             .await?;
-        self.seen_fields().await
+        Ok(parted(self.seen_fields().await?).1)
+    }
+
+    /// The boxes for a mailed code, in the order of its characters.
+    pub async fn code_boxes(&self) -> Result<Vec<Spot>, BrowserError> {
+        Ok(parted(self.seen_fields().await?).0)
     }
 
     /// Every field that a person sees now.
@@ -370,7 +433,10 @@ impl Sheet {
         let mut spots: Vec<Spot> = Vec::new();
         for (first, set, choices) in sets {
             let mut choices = choices.into_iter();
-            for field in questions(set) {
+            for mut field in questions(set) {
+                let said = Said::new(&field.label);
+                let asks = |spot: &&Spot| Said::new(&spot.field.label) == said;
+                field.twins = spots.iter().filter(asks).map(|_| 1).sum();
                 let mut key = FieldKey {
                     section: field.section.clone(),
                     within: field.within.clone(),
@@ -486,6 +552,18 @@ impl Sheet {
         }
     }
 
+    /// Types 1 character of a code in its box, in place of what the box holds. The page itself goes on
+    /// to the next box.
+    pub async fn type_code(&self, spot: &Spot, character: char) -> Result<(), BrowserError> {
+        let empty = (!spot.field.value.is_empty()).then(String::new);
+        for text in empty.into_iter().chain([character.to_string()]) {
+            let plan = typing(&text).staying();
+            self.act(async |page| page.type_text(&spot.node, &plan).await)
+                .await?;
+        }
+        Ok(())
+    }
+
     pub async fn select(&self, node: &Node, label: &str) -> Result<(), BrowserError> {
         self.act(async |page| page.select_option(node, label).await)
             .await
@@ -497,14 +575,13 @@ impl Sheet {
     }
 
     /// Opens the list of a field, types `typed` when it says something, and clicks the option that
-    /// `choose` takes. It gives that option's words, or `None` when no option will do. Of
-    /// a branch it gives the leaf.
+    /// `choose` takes. It gives that option's words. Of a branch it gives the leaf.
     pub async fn pick(
         &self,
         spot: &Spot,
         typed: &str,
         choose: impl Fn(&[String]) -> Option<usize>,
-    ) -> Result<Option<String>, BrowserError> {
+    ) -> Result<Picked, BrowserError> {
         self.open(spot).await?;
         if !typed.is_empty() {
             let plan = typing(typed).staying();
@@ -515,26 +592,27 @@ impl Sheet {
                     .await?;
             }
         }
-        let offered = self.options(&spot.node, typed).await?.unwrap_or_default();
+        let Some(offered) = self.options(&spot.node, typed).await? else {
+            self.shut(spot).await?;
+            return Ok(Picked::Lost);
+        };
         let Some(label) = choose(&offered).and_then(|at| offered.get(at)) else {
             self.shut(spot).await?;
-            return Ok(None);
+            return Ok(Picked::NotOffered);
         };
-        if self.take(spot, label).await?.is_none() {
-            return Ok(None);
-        }
-        if spot.field.control != Control::Prompt {
-            return Ok(Some(label.clone()));
+        let taken = self.take(spot, label).await?;
+        if spot.field.control != Control::Prompt || matches!(taken, Picked::Lost) {
+            return Ok(taken);
         }
         let leaves = self.below(&spot.node, &offered).await?;
         let leaf = match &leaves[..] {
-            [] => return Ok(Some(label.clone())),
+            [] => return Ok(taken),
             [only] => only,
             _ => match choose(&leaves).and_then(|at| leaves.get(at)) {
                 Some(leaf) => leaf,
                 None => {
                     self.shut(spot).await?;
-                    return Ok(None);
+                    return Ok(Picked::NotOffered);
                 }
             },
         };
@@ -559,20 +637,20 @@ impl Sheet {
 
     /// Clicks an option of the list that is open. A list that takes the press and hides leaves the
     /// click with nothing to land on, so what the field holds says whether the pick worked.
-    async fn take(&self, spot: &Spot, label: &str) -> Result<Option<String>, BrowserError> {
+    async fn take(&self, spot: &Spot, label: &str) -> Result<Picked, BrowserError> {
         let list = format!("(verbs) => ({FORM})(verbs).listed()");
         let options = async |page: Page| page.survey::<String>(&list).await;
         let options = self.act(options).await?;
         let option = options.into_iter().find(|(_, words)| words == label);
         let Some((option, _)) = option else {
             self.shut(spot).await?;
-            return Ok(None);
+            return Ok(Picked::Lost);
         };
         match self.click(&option).await {
             Err(BrowserError::Page(PageError::ClickNotReceived)) => {}
             clicked => drop(clicked?),
         }
-        Ok(Some(label.to_owned()))
+        Ok(Picked::Option(label.to_owned()))
     }
 
     /// Closes a list that stays open after a pick, as one that takes several does.
@@ -662,29 +740,81 @@ fn questions(set: Field) -> Vec<Field> {
     asked
 }
 
-/// Whether a field holds `text`, in its own format. A phone field puts spaces and brackets around the
-/// same digits.
+/// Whether a field holds `text`, in its own format. A number may lose the zeros in front of it. A phone
+/// field puts spaces and brackets around the digits, and may leave out the country code.
 pub(super) fn same_text(read: &str, text: &str) -> bool {
     let bare = |text: &str| -> String {
         let kept = text.chars().filter(|c| c.is_alphanumeric());
         kept.flat_map(char::to_lowercase).collect()
     };
-    let (read, text) = (bare(read), bare(text));
-    let digits = |text: &str| text.trim_start_matches('0').to_owned();
-    if is_number(&read) && is_number(&text) && !text.is_empty() && digits(&read) == digits(&text) {
-        return true;
+    let (held, wanted) = (bare(read), bare(text));
+    if held == wanted {
+        return !held.is_empty();
     }
-    !text.is_empty()
-        && (read == text || is_number(&text) && !read.is_empty() && text.ends_with(&read))
+    let is_number = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
+    let is_code = |left_out: &str| text.starts_with('+') && left_out.len() <= LONGEST_DIAL_CODE;
+    let is_same = held.trim_start_matches('0') == wanted.trim_start_matches('0')
+        || wanted.strip_suffix(&held).is_some_and(is_code);
+    is_number(&held) && is_number(&wanted) && is_same
 }
 
-fn is_number(text: &str) -> bool {
-    text.chars().all(|c| c.is_ascii_digit())
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the app read of a real form that wants a mailed code (`fixtures/apply/PROVENANCE.md`).
+    #[derive(Deserialize)]
+    struct CodeStep {
+        code: Vec<Field>,
+        refused: Vec<Field>,
+    }
+
+    #[test]
+    fn the_code_step_of_greenhouse_has_8_boxes_and_each_holds_what_the_page_says_of_the_code()
+    -> Result<(), serde_json::Error> {
+        let step = include_str!("../../../../fixtures/apply/code-step.json");
+        let step: CodeStep = serde_json::from_str(step)?;
+        let (boxes, fields): (Vec<_>, Vec<_>) = step.code.into_iter().partition(Field::is_code_box);
+        assert_eq!((boxes.len(), fields.len()), (8, 14));
+        assert_eq!(boxes[0].label, "Security code");
+        assert!(boxes.iter().all(|one| one.error.is_none()));
+        let says = |one: &Field| one.error.as_ref().map(|error| error.words.clone());
+        let said: Vec<_> = step.refused.iter().map(says).collect();
+        assert_eq!(said, vec![Some("This code is not right.".to_owned()); 8]);
+        Ok(())
+    }
+
+    #[test]
+    fn r11_9_a_field_holds_a_text_in_its_own_format_and_never_a_part_of_it() {
+        for (read, text, is_same) in [
+            ("Asha", "asha", true),
+            ("", "Asha", false),
+            ("Ash", "Asha", false),
+            ("+91 98765 43210", "+91 9876543210", true),
+            ("(98765) 43210", "+91 9876543210", true),
+            ("", "+91 9876543210", false),
+            ("0", "+91 9876543210", false),
+            ("3210", "+91 9876543210", false),
+            ("3", "03", true),
+            ("03", "3", true),
+            ("2,500,000", "2500000", true),
+            ("0", "0", true),
+            ("", "0", false),
+            ("", "00", false),
+            ("-", "0", false),
+            ("0", "30", false),
+            ("5", "15", false),
+            ("500000", "2500000", false),
+            ("", "", false),
+        ] {
+            assert_eq!(same_text(read, text), is_same, "\"{read}\" for \"{text}\"");
+        }
+    }
 }
 
 #[cfg(test)]
 #[cfg(unix)]
-mod tests {
+mod banner_tests {
     use std::error::Error;
     use std::sync::Arc;
 
@@ -829,6 +959,7 @@ mod tests {
             refusal: None,
             about: String::new(),
             choices: choices.collect(),
+            twins: 0,
         }
     }
 
@@ -871,6 +1002,44 @@ mod tests {
             asked(&helped),
             [("Please answer".to_owned(), true, languages)]
         );
+    }
+
+    /// No recorded form has 2 questions in 1 set of boxes. So this moves the parts of Digital Green's
+    /// second question under its first, and the reader must still find both.
+    #[tokio::test]
+    async fn the_reader_finds_the_words_between_2_pairs_of_boxes() -> Result<(), Box<dyn Error>> {
+        const MOVE: &str = r#"() => {
+            const partsOf = (id) => document.getElementById(`resumator-questionnaire-q${id}-label`).parentElement;
+            const first = partsOf(2851574);
+            first.append(...partsOf(2851578).childNodes);
+            return [[first, first.querySelectorAll("input[type=checkbox]").length]];
+        }"#;
+        let form = include_str!("../../../../fixtures/apply/jazzhr-yes-no-boxes.html");
+        let (_folder, sheet) = opened(form, "script-src 'none'").await?;
+        let pairs = async || -> Result<Vec<(String, bool, bool, String)>, BrowserError> {
+            let fields = sheet
+                .seen_fields()
+                .await?
+                .into_iter()
+                .map(|spot| spot.field);
+            let fields = fields.filter(|one| one.choices.len() > 1);
+            let told = |one: Field| {
+                let options = shown(&one.choices).join(", ");
+                (one.label, one.required, one.multiple, options)
+            };
+            Ok(fields.map(told).collect())
+        };
+        let labels = [
+            "Do you have at least a basic understanding of embeddings, similarity search, or how LLMs retrieve relevant information?",
+            "Are you willing to come for an in person interview ?",
+        ];
+        let both = labels.map(|label| (label.to_owned(), true, false, "Yes, No".to_owned()));
+        assert_eq!(pairs().await?, both);
+        let moved = sheet.act(async |page| page.survey::<usize>(MOVE).await);
+        assert_eq!(moved.await?[0].1, 4);
+        assert_eq!(pairs().await?, both);
+        sheet.ctx.browser.close().await;
+        Ok(())
     }
 
     #[test]
@@ -929,5 +1098,40 @@ mod tests {
         ];
         let ended: Vec<&str> = buttons.into_iter().filter(ends).collect();
         assert_eq!(ended, ["Decline all non-necessary cookies"]);
+    }
+}
+
+#[cfg(test)]
+mod casey_tests {
+    use super::Button;
+
+    fn button(text: &str, submits: bool) -> Button {
+        Button {
+            text: text.to_owned(),
+            submits,
+            link: false,
+            outside: false,
+            off: false,
+            section: String::new(),
+            over: String::new(),
+        }
+    }
+
+    #[test]
+    fn casey_leaves_every_button_that_may_send() {
+        for (text, submits, alone, in_a_form) in [
+            ("Submit application", false, true, true),
+            ("Send", false, true, true),
+            ("Connect", false, true, true),
+            ("Send without a note", false, true, true),
+            ("Apply now", false, false, true),
+            ("Done", true, false, true),
+            ("Next", true, false, false),
+            ("Search", false, false, false),
+        ] {
+            let button = button(text, submits);
+            assert_eq!(button.may_send(false), alone, "{text} on its own");
+            assert_eq!(button.may_send(true), in_a_form, "{text} in a form");
+        }
     }
 }

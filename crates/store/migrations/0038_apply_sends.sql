@@ -1,0 +1,1 @@
+ALTER TABLE apply_runs ADD COLUMN sends INTEGER NOT NULL DEFAULT 1 CHECK (sends IN (0, 1));

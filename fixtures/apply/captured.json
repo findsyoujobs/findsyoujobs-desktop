@@ -1,0 +1,1359 @@
+[
+  {
+    "source": "https://job-boards.greenhouse.io/block/jobs/5453088008",
+    "company": "Block",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "By clicking “accept,” you agree that any disputes related to your application, including those related to Block’s selection process, hiring decision, and your background check, shall be submitted to binding arbitration with the Judicial Arbitration and Mediation Services, Inc. (JAMS) on an individual basis only in San Francisco, before a single arbitrator according to the applicable JAMS Rules then in effect, with Block bearing all costs unique to arbitration. To the extent permitted by law, you and Block each waive the right to initiate or participate in any class, collective, or representati",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "By clicking “accept,” you agree that any disputes related to your application, including those related to Block’s selection process, hiring decision, and your background check, shall be submitted to binding arbitration with the Judicial Arbitration and Mediation Services, Inc. (JAMS) on an individual basis only in San Francisco, before a single arbitrator according to the applicable JAMS Rules then in effect, with Block bearing all costs unique to arbitration. To the extent permitted by law, you and Block each waive the right to initiate or participate in any class, collective, or representative action against the other in any forum (including court and arbitration). If any provision of this agreement is deemed unenforceable, the remainder shall remain in effect, except that, notwithstanding the above, under no circumstances shall class or collective, or representative proceedings be permitted in arbitration. Accept",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": "Please check this box if you want to proceed.",
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      },
+      {
+        "field": {
+          "about": "By checking this box, I consent to Block collecting, storing, and processing my responses to the demographic data surveys above.*",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "By checking this box, I consent to Block collecting, storing, and processing my responses to the demographic data surveys above.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": "Please check this box if you want to proceed.",
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      },
+      {
+        "field": {
+          "about": "With your permission, we may use AI transcription software to transcribe and summarize your interview to help us capture accurate notes. Participation is entirely voluntary, and your decision will not affect the outcome of your application. You can withdraw consent at any time. Do you consent to us using AI to transcribe and summarize your interview?* Select... More information about this optional processing is provided in our Applicant Privacy Notice.",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "With your permission, we may use AI transcription software to transcribe and summarize your interview to help us capture accurate notes. Participation is entirely voluntary, and your decision will not affect the outcome of your application. You can withdraw consent at any time. Do you consent to us using AI to transcribe and summarize your interview?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.ashbyhq.com/openai/bf036b23-cd23-46d0-a02f-4b1483f4698a",
+    "company": "OpenAI",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "I hereby certify that I have not knowingly withheld any information that might adversely affect my chances for employment and that the answers given by me are true and correct to the best of my knowledge. I further certify that I, the undersigned applicant, have personally completed this application. I understand that, to the extent permitted by applicable law, any omission or misstatement of material fact on this application or on any document used to secure employment shall be grounds for rejection of this application or for immediate discharge if I am employed, regardless of the time elapse",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "I hereby certify that I have not knowingly withheld any information that might adversely affect my chances for employment and that the answers given by me are true and correct to the best of my knowledge. I further certify that I, the undersigned applicant, have personally completed this application. I understand that, to the extent permitted by applicable law, any omission or misstatement of material fact on this application or on any document used to secure employment shall be grounds for rejection of this application or for immediate discharge if I am employed, regardless of the time elapsed before discovery. OpenAI is not seeking, nor should you disclose, any information that may be subject to confidentiality obligations to third parties, including but not limited to, your current employer. I confirm I have read the above.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Department",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.ashbyhq.com/snowflake/ed2af114-3dd7-4f9d-8c26-24dd4b26a754",
+    "company": "Snowflake",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Snowflake will process your personal information in accordance with the Snowflake Candidate Privacy Notice. Snowflake Candidate Privacy Notice. I have read and agree to the Snowflake Candidate Privacy Notice.",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "Snowflake will process your personal information in accordance with the Snowflake Candidate Privacy Notice. Snowflake Candidate Privacy Notice. I have read and agree to the Snowflake Candidate Privacy Notice.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Department",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/quberesearchandtechnologies/jobs/8964925002",
+    "company": "Qube Research & Technologies",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Privacy Policy * Acknowledge & Confirm I consent to my data being stored in line with the guidelines set out in the QRT Privacy Policy",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "Privacy Policy Acknowledge & Confirm",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": "Please check this box if you want to proceed.",
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/airbnb/jobs/8347087",
+    "company": "Airbnb",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "U.S. Equal Opportunity Employment Information (Completion is voluntary) I decline to answer the following questions. Airbnb values diversity, inclusion & belonging for all, and is proud to be an Equal Employment Opportunity employer. It's important to us that our workplace empowers people of all backgrounds, identities, and experiences to feel respected, valued and able to contribute at the highest level. Self-identification is an important tool that provides an avenue for candidates to share their demographic information so that Airbnb can evaluate and implement strategies to build a culture ",
+          "choices": [],
+          "control": "checkbox",
+          "error": null,
+          "format": "",
+          "kind": "checkbox",
+          "label": "U.S. Equal Opportunity Employment Information (Completion is voluntary) I decline to answer the following questions.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": false,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      },
+      {
+        "field": {
+          "about": "Candidate AI Usage Attestation:* Select... By submitting this application, I agree and understand that the use of generative artificial intelligence (“AI”) tools, for example, ChatGPT, Gemini, and GitHub Copilot (“AI Tools”) is strictly prohibited during the interview process, unless Airbnb explicitly permits their use. I further attest that all materials I submit during the interview process including, but not limited to, responses to written or verbal interview questions, written prompts, take-home assignments, and assessments, represent my own original work and were completed without the us",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Candidate AI Usage Attestation",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I agree"
+        ]
+      },
+      {
+        "field": {
+          "about": "Are you currently subject to any non-compete or non-solicitation agreement that would impact your ability to work at Airbnb or prevent you from accepting a job offer from Airbnb? * Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Are you currently subject to any non-compete or non-solicitation agreement that would impact your ability to work at Airbnb or prevent you from accepting a job offer from Airbnb?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.eu.greenhouse.io/convera/jobs/4944452101",
+    "company": "Convera",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Convera requires background checks of all new employees at the appropriate stage of the application procedure, including, in certain countries, the investigation of criminal convictions, in accordance with applicable federal, state and local law. Disclosure of a criminal record will not necessarily disqualify you for employment. Any conviction or guilty plea will be evaluated on its own merit with respect to time, nature, circumstances and seriousness, as well as any other factors required pursuant to applicable federal, state and local law, in relation to the job for which you are indicating ",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Convera requires background checks of all new employees at the appropriate stage of the application procedure, including, in certain countries, the investigation of criminal convictions, in accordance with applicable federal, state and local law. Disclosure of a criminal record will not necessarily disqualify you for employment. Any conviction or guilty plea will be evaluated on its own merit with respect to time, nature, circumstances and seriousness, as well as any other factors required pursuant to applicable federal, state and local law, in relation to the job for which you are indicating interest. However, failure to disclose this information when requested, in accordance with applicable federal, state and local law, will generally result in a disqualification of your application or termination of employment.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I Acknowledge",
+          "I Do Not Acknowledge"
+        ]
+      },
+      {
+        "field": {
+          "about": "I have read and understand the Convera Privacy Notice* Select... I have read and understand the Convera Privacy Notice",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "I have read and understand the Convera Privacy Notice",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes"
+        ]
+      },
+      {
+        "field": {
+          "about": "How many years of experience do you have in AI agentic (Automation)* less then 2 years More than 2 years",
+          "choices": [],
+          "control": "text",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "How many years of experience do you have in AI agentic (Automation)",
+          "limit": 255,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      },
+      {
+        "field": {
+          "about": "Are you ServiceNow Certified System or Certified Application Developer * Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Are you ServiceNow Certified System or Certified Application Developer",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/earnin/jobs/8469961",
+    "company": "EarnIn",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "The interview may be recorded in various formats, including audio, video, and/or transcript, and reviewed by EarnIn’s hiring team for internal evaluation purposes only. These recordings will not be shared outside the company and will be securely stored and deleted in accordance with EarnIn’s Records Retention Policy.* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "The interview may be recorded in various formats, including audio, video, and/or transcript, and reviewed by EarnIn’s hiring team for internal evaluation purposes only. These recordings will not be shared outside the company and will be securely stored and deleted in accordance with EarnIn’s Records Retention Policy.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I understand and provide consent.",
+          "I do not consent to a recorded interview."
+        ]
+      },
+      {
+        "field": {
+          "about": "A Note on AI in the Hiring Process: EarnIn may use Artificial Intelligence (AI)-powered tools during the hiring process, including tools that (i) generate summaries or notes for interviewers, (ii) review resumes, (iii) assist with scheduling interviews, (iv) help identify themes across candidate responses and profiles for a given role, and (v) assist with populating the interview scorecard. Final hiring decisions are made by human interviewers and hiring managers. Opting out will not negatively affect your candidacy or evaluation. * Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "A Note on AI in the Hiring Process: EarnIn may use Artificial Intelligence (AI)-powered tools during the hiring process, including tools that (i) generate summaries or notes for interviewers, (ii) review resumes, (iii) assist with scheduling interviews, (iv) help identify themes across candidate responses and profiles for a given role, and (v) assist with populating the interview scorecard. Final hiring decisions are made by human interviewers and hiring managers. Opting out will not negatively affect your candidacy or evaluation.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I understand and provide consent.",
+          "I do not consent to this type of AI use."
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/canonical/jobs/5569916",
+    "company": "Canonical",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "During this application process I agree to use only my own words. I understand that plagiarism, the use of AI or other generated content will disqualify my application.* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "During this application process I agree to use only my own words. I understand that plagiarism, the use of AI or other generated content will disqualify my application.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      {
+        "field": {
+          "about": "Please confirm that you have read and agree to Canonical's Recruitment Privacy Notice and Privacy Policy.* Select... Recruitment Privacy Notice Privacy Policy",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Please confirm that you have read and agree to Canonical's Recruitment Privacy Notice and Privacy Policy.",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Acknowledge/Confirm"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/anthropic/jobs/5098025008",
+    "company": "Anthropic",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Agreement to Arbitrate* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Agreement to Arbitrate",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I understand and agree to the terms of the Agreement to Arbitrate set forth above."
+        ]
+      },
+      {
+        "field": {
+          "about": "Please read the arbitration agreement below* Select... Agreement to Arbitrate I understand and agree that both Anthropic and I waive our respective rights to trial by jury in connection with any claims covered by this agreement to arbitrate. Instead, any disputes arising out of or related to my application for employment with Anthropic shall be settled by final and binding arbitration pursuant to the Federal Arbitration Act. I understand and agree that Anthropic’s employees/agents, Anthropic’s clients, and their employees/agents are third-party beneficiaries to this agreement. The arbitration ",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Please read the arbitration agreement below",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "I will read the arbitration agreement below."
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/capco/jobs/8401798",
+    "company": "Capco",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "What is your official Notice Period?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "What is your official Notice Period?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "60 Days - 90 Days - Non Negotiable",
+          "45 Days - Non Negotiable",
+          "≤30 Days - Non Negotiable",
+          "60 Days - 90 Days - Negotiable",
+          "45 Days - Negotiable",
+          "≤30 Days - Negotiable",
+          "Currently not working",
+          "Currently serving NP"
+        ]
+      },
+      {
+        "field": {
+          "about": "Capco Job Candidate Privacy Notice Acknowledgement* Select... Capco Job Candidate Privacy Notice Acknowledgement I acknowledge that the information I provide will be processed and used for the purposes described in Capco’s Job Candidate Privacy Notice.",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Capco Job Candidate Privacy Notice Acknowledgement",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Acknowledge"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/yipitdata/jobs/8237621",
+    "company": "YipitData",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "When is the earliest you can start this position? If you do not have a date in mind, please share with us what kind of notice you would need to give your current employer. (Note: your desired start date will NOT affect your candidacy).*",
+          "choices": [],
+          "control": "text",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "When is the earliest you can start this position? If you do not have a date in mind, please share with us what kind of notice you would need to give your current employer. (Note: your desired start date will NOT affect your candidacy).",
+          "limit": 255,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/zocdoc/jobs/8448639",
+    "company": "Zocdoc",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Have you used AI-powered tools such as ChatGPT, Microsoft Copilot, Gemini, or similar platforms for research, data analysis, or operational tasks? If yes, please provide examples.*",
+          "choices": [],
+          "control": "text",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Have you used AI-powered tools such as ChatGPT, Microsoft Copilot, Gemini, or similar platforms for research, data analysis, or operational tasks? If yes, please provide examples.",
+          "limit": 255,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/anthropic/jobs/5391016008",
+    "company": "Anthropic",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Have you built or deployed an application using LLMs in a enterprise production environment?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Have you built or deployed an application using LLMs in a enterprise production environment?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      {
+        "field": {
+          "about": "Do you have 8+ years of experience in a technical, customer-facing role (e.g., Forward Deployed Engineer, Technical Consultant, or Software Engineer with consulting responsibilities)? * Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Do you have 8+ years of experience in a technical, customer-facing role (e.g., Forward Deployed Engineer, Technical Consultant, or Software Engineer with consulting responsibilities)?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.ashbyhq.com/Pear-VC/4ecca650-ccbe-45eb-911d-211e877812ca",
+    "company": "Pear VC",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Do you have at least 5+ years of professional experience as a software engineer? Yes No",
+          "choices": [
+            {
+              "label": "Yes",
+              "on": false
+            },
+            {
+              "label": "No",
+              "on": false
+            }
+          ],
+          "control": "radio",
+          "error": null,
+          "format": "",
+          "kind": "radio",
+          "label": "Do you have at least 5+ years of professional experience as a software engineer?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Department",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.ashbyhq.com/bjakcareer/416c3505-bc04-4b6e-8c60-fae0ea8b947e",
+    "company": "Bjak",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Do you have at least 3 years of professional software engineering experience? Yes No",
+          "choices": [
+            {
+              "label": "Yes",
+              "on": false
+            },
+            {
+              "label": "No",
+              "on": false
+            }
+          ],
+          "control": "buttons",
+          "error": null,
+          "format": "",
+          "kind": "button",
+          "label": "Do you have at least 3 years of professional software engineering experience?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Screening Questions",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      {
+        "field": {
+          "about": "Have you used Python professionally? Yes No",
+          "choices": [
+            {
+              "label": "Yes",
+              "on": false
+            },
+            {
+              "label": "No",
+              "on": false
+            }
+          ],
+          "control": "buttons",
+          "error": null,
+          "format": "",
+          "kind": "button",
+          "label": "Have you used Python professionally?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Screening Questions",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/instacart/jobs/8240350",
+    "company": "Instacart",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Do you have at least five years of professional software engineering experience building and operating production systems?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Do you have at least five years of professional software engineering experience building and operating production systems?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      {
+        "field": {
+          "about": "Do you have a degree in a technology discipline such as Computer Science, Computer Engineering, or Electrical Engineering?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Do you have a degree in a technology discipline such as Computer Science, Computer Engineering, or Electrical Engineering?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/earnin/jobs/8131333",
+    "company": "EarnIn",
+    "read": "2026-12-30",
+    "by": "form.js",
+    "fields": [
+      {
+        "field": {
+          "about": "Do you have at least 6 months of experience using AI-assisted development tools (e.g., GitHub Copilot, Cursor, ChatGPT, or similar tools) as part of your software development workflow?* Select...",
+          "choices": [],
+          "control": "combobox",
+          "error": null,
+          "format": "",
+          "kind": "text",
+          "label": "Do you have at least 6 months of experience using AI-assisted development tools (e.g., GitHub Copilot, Cursor, ChatGPT, or similar tools) as part of your software development workflow?",
+          "limit": null,
+          "multiple": false,
+          "on": false,
+          "refusal": null,
+          "required": true,
+          "section": "Apply for this job",
+          "trap": false,
+          "twins": 0,
+          "value": "",
+          "within": ""
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://hpe.wd5.myworkdayjobs.com/en-US/Jobsathpe/job/Hyderabad-Telangana-India/Senior-Cloud-Developer_1215595-2",
+    "company": "HPE",
+    "read": "2026-11-06",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "I have United States government or public institution employment experience (fed",
+          "within": "",
+          "label": "I have United States government or public institution employment experience (federal, state, or local) either as an employee or contractor/consultant.*",
+          "control": "combobox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.workable.com/view/35XvqgcyALGzUa4Zsfnk22/remote-software-engineer-in-seattle-at-turing-enterprise-inc.",
+    "company": "Turing",
+    "read": "2026-12-09",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "",
+          "within": "",
+          "label": "How was your experience on this website today?",
+          "control": "radio",
+          "kind": "",
+          "required": false,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [
+            {
+              "label": "😠",
+              "on": false
+            },
+            {
+              "label": "☹️",
+              "on": false
+            },
+            {
+              "label": "😐",
+              "on": false
+            },
+            {
+              "label": "🙂",
+              "on": false
+            },
+            {
+              "label": "😍",
+              "on": false
+            }
+          ],
+          "twins": 0
+        },
+        "options": [
+          "😠",
+          "☹️",
+          "😐",
+          "🙂",
+          "😍"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.workable.com/view/xAPjyXUPPrwqmVaMXWcb5F/hybrid-senior-software-engineer---backend-(rust)-in-bengaluru-at-fortanix",
+    "company": "Fortanix",
+    "read": "2026-12-10",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "Details",
+          "within": "",
+          "label": "On a scale of 1 to 10, how proficient are you with Rust, C++, Java and Golang?",
+          "control": "text",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.lever.co/palantir/6fe5515f-f677-4d98-8ac2-1775a425f5e7",
+    "company": "Palantir",
+    "read": "2026-11-25",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "RELEVANT EXPERIENCE",
+          "within": "",
+          "label": "How many years of relevant, post college work experience do you have? ✱",
+          "control": "select",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [
+            {
+              "label": "0",
+              "on": false
+            },
+            {
+              "label": "1",
+              "on": false
+            },
+            {
+              "label": "2",
+              "on": false
+            },
+            {
+              "label": "3",
+              "on": false
+            },
+            {
+              "label": "4",
+              "on": false
+            },
+            {
+              "label": "5",
+              "on": false
+            },
+            {
+              "label": "6",
+              "on": false
+            },
+            {
+              "label": "7",
+              "on": false
+            },
+            {
+              "label": "8",
+              "on": false
+            },
+            {
+              "label": "9",
+              "on": false
+            },
+            {
+              "label": "10+",
+              "on": false
+            }
+          ],
+          "twins": 0
+        },
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10+"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.smartrecruiters.com/BoschGroup/744000153495804",
+    "company": "Bosch Group",
+    "read": "2026-11-15",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "",
+          "within": "",
+          "label": "How many years of hands-on experience do you have working with Oracle Database, including writing complex SQL queries and performance optimization?",
+          "control": "combobox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": [
+          "1-2 years",
+          "3-5 years",
+          "5+ years",
+          "Less than 1 year",
+          "No experience"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.smartrecruiters.com/NielsenIQ/744000157961499",
+    "company": "NielsenIQ",
+    "read": "2026-11-20",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "",
+          "within": "",
+          "label": "Have you worked with Nielsen in the past ?",
+          "control": "radio",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [
+            {
+              "label": "Yes",
+              "on": false
+            },
+            {
+              "label": "No",
+              "on": false
+            }
+          ],
+          "twins": 0
+        },
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      {
+        "field": {
+          "section": "",
+          "within": "",
+          "label": "I hereby declare that the information provided regarding my citizenship status is true, complete, and accurate. I acknowledge that this information is required for determining statutory contributions and eligibility under the Employees’ Provident Fund (EPF) laws applicable in India. I understand and agree that: EPF applicability may vary based on my citizenship classification, including treatment as an International Worker for non-Indian passport holders under EPF laws. I am responsible for notifying the company of any changes to my citizenship or residency status during employment. Providing incorrect or misleading information may result in withdrawal of the employment offer or lead to disciplinary action per company policy.",
+          "control": "checkbox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://motorolasolutions.wd5.myworkdayjobs.com/en-US/Careers/job/Bangalore-India/Software-Engineer-I_R69349",
+    "company": "Motorola Solutions",
+    "read": "2026-12-01",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "Would you like Motorola Solutions to retain your application to consider you for",
+          "within": "",
+          "label": "Would you like Motorola Solutions to retain your application to consider you for future job opportunities and contact you should a possible match arise? Motorola Solutions may use artificial intelligence (AI) to create insights on how your prior submitted candidate information compares to the requirements of an open position. For more information, please see the Motorola Solutions Job Applicant Privacy Policy.*",
+          "control": "combobox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://pwc.wd3.myworkdayjobs.com/en-US/Global_Experienced_Careers/job/Kolkata-AC---Bangalore---RMZ-Hebbal/Managed-Services---AI-Solution-Developer_762478WD-2",
+    "company": "PwC",
+    "read": "2026-11-21",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "How much notice must you provide your current employer before leaving (if applic",
+          "within": "",
+          "label": "How much notice must you provide your current employer before leaving (if applicable)?*",
+          "control": "long_text",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://job-boards.greenhouse.io/onetrust/jobs/8327115",
+    "company": "OneTrust",
+    "read": "2026-11-22",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "Phone",
+          "within": "",
+          "label": "Data Protection Notice *",
+          "control": "combobox",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [],
+          "twins": 0
+        },
+        "options": []
+      }
+    ]
+  },
+  {
+    "source": "https://jobs.ashbyhq.com/opengov/d9dc621c-2ae9-4d7c-9479-920f47d10a67",
+    "company": "OpenGov",
+    "read": "2026-11-05",
+    "by": "lab",
+    "fields": [
+      {
+        "field": {
+          "section": "",
+          "within": "",
+          "label": "Notice period in days:",
+          "control": "radio",
+          "kind": "",
+          "required": true,
+          "multiple": false,
+          "value": "",
+          "on": false,
+          "limit": null,
+          "format": "",
+          "trap": false,
+          "error": null,
+          "refusal": null,
+          "about": "",
+          "choices": [
+            {
+              "label": "15 days or less",
+              "on": false
+            },
+            {
+              "label": "30 days",
+              "on": false
+            },
+            {
+              "label": "60 days",
+              "on": false
+            },
+            {
+              "label": "90 days",
+              "on": false
+            }
+          ],
+          "twins": 0
+        },
+        "options": [
+          "15 days or less",
+          "30 days",
+          "60 days",
+          "90 days"
+        ]
+      }
+    ]
+  }
+]

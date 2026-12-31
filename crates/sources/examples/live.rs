@@ -18,17 +18,18 @@ async fn main() -> Result<(), Box<dyn Error>> {
             .await
             .map_err(|broken| broken.to_string())?;
         println!(
-            "{}: {} jobs, {} not read, complete: {}",
+            "{}: {} jobs, {} not read, stopped by: {:?}",
             board.url,
             listing.postings.len(),
             listing.rejected.len(),
-            listing.is_complete()
+            listing.stopped_by
         );
         for posting in listing.postings.into_iter().take(3) {
             let job = board.detail(posting, &http).await?;
             println!(
-                "  {} | {} | {:?} | {} bytes of description",
+                "  {} | {} | {} | {:?} | {} bytes of description",
                 job.title,
+                job.company,
                 job.location_text,
                 job.workplace,
                 job.description.len()

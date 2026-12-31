@@ -6,7 +6,8 @@
     "resume": "Mijn cv",
     "settings": "Instellingen",
     "usage": "Verbruik",
-    "spent": "{{spend}} in 7 dagen"
+    "spent": "{{spend}} in 7 dagen",
+    "working": "Bezig"
   },
   "onboarding": {
     "title": "Stel je zoektocht naar werk in.",
@@ -17,12 +18,14 @@
     "continue_with": "Doorgaan met {{name}}",
     "number": "Stap {{number}} van {{all}}",
     "here": "Je bent hier",
+    "optional": "Optioneel",
     "step": {
       "language": "Taal en land",
       "model": "AI-model",
       "resume": "Je cv",
       "wanted": "Wat je zoekt",
-      "chrome": "Google Chrome"
+      "chrome": "Google Chrome",
+      "mailbox": "Mailbox voor je zoektocht naar werk"
     },
     "failed": "Deze stap is niet afgerond",
     "needs_country": "Kies je land om door te gaan.",
@@ -64,6 +67,16 @@
       "without": "Voorlopig doorgaan zonder Chrome",
       "failed": "Google Chrome is niet gestart",
       "reinstall": "Open Chrome een keer zelf. Gaat het dan ook niet open, installeer het dan opnieuw."
+    },
+    "mailbox": {
+      "before": "Inlogcodes, ontvangstmails en antwoorden",
+      "line": "De app typt inlogcodes voor je, bevestigt elke sollicitatie met de ontvangstmail en verplaatst een sollicitatie als de werkgever antwoordt. Sla je deze stap over, dan blijft elke sollicitatie ‘Niet bevestigd’ tot je die zelf markeert.",
+      "best": "Het beste: een nieuw adres alleen voor je zoektocht naar werk.",
+      "best_line": "De app leest alle mail in de mailbox, dus houd je privémail erbuiten.",
+      "make": "Gmail-adres maken",
+      "resume": "Op je cv staat {{address}}. Log in bij die mailbox, zodat je overal 1 adres gebruikt.",
+      "skip": "Deze stap overslaan",
+      "skip_line": "Dan typ je inlogcodes zelf en verplaats je elke sollicitatie met de hand."
     }
   },
   "discover": {
@@ -84,6 +97,7 @@
     "kept": "De vacatures hieronder komen uit de zoekactie van {{when}}.",
     "unread": "Niet volledig gelezen bronnen: {{number}}. De volgende zoekopdracht leest ze opnieuw.",
     "unread_title": "Niet volledig gelezen bronnen",
+    "missing": "Vacaturesites die de app nog niet kan lezen ({{country}}): {{boards}}",
     "search_old": "Wat je zoekt is na deze zoekactie gewijzigd. De volgende vindt de vacatures die erbij passen.",
     "no_title": "Geen vacature heeft de titel “{{title}}”.",
     "title_elsewhere": "Geen vacature voor “{{title}}” past bij de rest van wat je zoekt. Vacatures met die titel: {{number}}.",
@@ -411,6 +425,26 @@
       "remove": "De sollicitatie is niet verwijderd",
       "archive": "De sollicitatie is niet gearchiveerd",
       "restore": "De sollicitatie kwam niet terug"
+    },
+    "needs": {
+      "count": "Heeft je nodig: {{number}}",
+      "is": {
+        "questions": "Het vraagt je iets",
+        "answered": "Alles beantwoord, nog niet verstuurd",
+        "captcha": "Gestopt bij een CAPTCHA",
+        "email_code": "Het wil een code uit je e-mail",
+        "account": "Het wil een account",
+        "file": "Het wil nog een bestand",
+        "closed": "De vacature is gesloten",
+        "unconfirmed": "Is hij verstuurd?",
+        "not_sent": "Niet verstuurd",
+        "stopped": "Gestopt",
+        "filling": "Solliciteren…"
+      },
+      "answer": "Vragen te beantwoorden: {{number}}",
+      "send": "Nu versturen",
+      "finish": "Maak het zelf af",
+      "tell": "Zeg het de app"
     }
   },
   "resume": {
@@ -801,18 +835,20 @@
     "gate_failed": "De antwoorden van het AI-model kwamen niet door de controle met je cv, dus de app bewaarde er geen.",
     "unknown_document": "De app heeft dit cv niet meer.",
     "document_superseded": "Een nieuwere versie nam de plaats van deze in.",
-    "browser_missing": "Google Chrome staat niet op deze computer. De app heeft het nodig om een pdf te maken.",
-    "browser_failed": "Google Chrome kon de pdf niet maken.",
-    "browser_timed_out": "Google Chrome deed te lang over de pdf.",
+    "browser_missing": "Google Chrome staat niet op deze computer. De app heeft het nodig.",
+    "browser_failed": "Google Chrome is gestopt, of kon de pagina niet openen of afdrukken.",
+    "browser_timed_out": "Google Chrome deed er te lang over om de pagina te openen of af te drukken.",
     "page_closed": "De app is klaar met deze pagina en heeft die gesloten.",
     "file_not_written": "De app kon het bestand niet in je map Downloads schrijven.",
     "paused": "De AI-aanbieder bleef falen, dus de app heeft de aanroepen gepauzeerd.",
     "unknown_question": "De app heeft deze vraag niet meer.",
     "needs_answer": "Het formulier vraagt iets dat alleen jij kunt beantwoorden.",
+    "answer_not_offered": "De lijst van het formulier biedt dit antwoord niet. Geef een ander antwoord.",
     "file_needed": "Het formulier wil een bestand dat de app niet heeft.",
+    "name_needed": "Het formulier vraagt om je handtekening, en de app kent je volledige officiële naam niet. Voeg die toe in Jouw gegevens en verstuur het dan opnieuw.",
     "account_needed": "Het formulier vraagt een account, en de app logt daar nog niet in.",
     "captcha_shown": "De pagina toont een puzzel die een mens controleert. De app lost die nog niet op.",
-    "email_code_needed": "De pagina wil een code uit je mail. De app leest die nog niet.",
+    "email_code_needed": "De pagina wil een code uit je mail en kreeg er geen.",
     "form_not_found": "De app vond geen sollicitatieformulier op de pagina.",
     "form_stuck": "Het formulier ging niet naar de volgende pagina.",
     "banner_stays": "Een cookiebanner bleef op de pagina staan nadat de app op de knop had gedrukt.",
@@ -820,6 +856,7 @@
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
     "already_sent": "Deze sollicitatie is al verstuurd, of misschien wel.",
+    "form_on_its_way": "De app is nu met dit formulier bezig. Stop de app eerst en maak het dan zelf af.",
     "application_rejected": "Deze sollicitatie staat in Afgewezen, dus de app verstuurt haar niet. Zet haar eerst in In de wachtrij.",
     "no_link": "De app heeft geen link naar deze vacature.",
     "resume_not_written": "Deze sollicitatie heeft nog geen cv. Schrijf dat eerst.",
@@ -828,13 +865,23 @@
     "no_mailbox": "Er is geen mailbox klaar. Verbind er een en kies wat de app mag lezen.",
     "mail_refused": "De mailserver weigerde het adres of het app-wachtwoord.",
     "mail_denied": "Je liet de app je mail niet lezen, dus er is geen mailbox verbonden.",
+    "mail_app_refused": "De mailaanbieder weigerde deze kopie van de app, niet je account. Verbind een mailbox op een andere manier, of probeer het opnieuw na een update van de app.",
     "mail_unregistered": "Deze versie van de app kan nog niet inloggen bij deze aanbieder. Kies een andere manier om een mailbox te verbinden.",
-    "mail_unreachable": "De app kon de mailserver niet bereiken. Controleer de naam, de poort en je netwerk.",
+    "mail_unreachable": "De app kon de mailserver niet bereiken. Controleer je netwerk, en de naam en poort van de server als je die hebt ingevuld.",
     "mail_unreadable": "De app kon niet lezen wat de mailserver stuurde.",
     "mail_timeout": "Er kwam niet op tijd een mail met een code of link.",
     "mail_unparseable": "Het antwoord van het AI-model over deze mail had niet de vorm die de app kan lezen.",
     "mail_moved": "Deze mail heeft al een sollicitatie verplaatst en blijft daarom daarbij.",
-    "unknown_mail": "De app heeft deze mail niet meer."
+    "unknown_mail": "De app heeft deze mail niet meer.",
+    "unknown_chat": "De app heeft deze chat niet meer.",
+    "agent_unparseable": "Het antwoord van Casey had geen vorm die de app kan lezen.",
+    "too_many_calls": "Casey stopte na 8 acties in 1 beurt. Zeg dat Casey verder mag gaan.",
+    "only_the_user": "Alleen jij kunt dit doen. Casey kan het niet.",
+    "autopilot_off": "Versturen op de automatische piloot staat uit in Instellingen, Solliciteren, dus Casey verstuurt dit niet.",
+    "no_sending": "De chat van Casey staat op Niets versturen, dus er is niets verstuurd.",
+    "read_only": "Deze chat staat op Alleen lezen, dus Casey wijzigt alleen documenten.",
+    "no_page": "Casey heeft geen pagina open.",
+    "element_expired": "De pagina veranderde voordat Casey iets kon doen."
   },
   "tailored": {
     "title": "Cv op maat",
@@ -1037,7 +1084,8 @@
     "unopened": "Je gegevens gingen niet open",
     "unsaved": "Je gegevens zijn niet opgeslagen",
     "refused": "Niet opgeslagen.",
-    "unanswered": "Je antwoord is niet opgeslagen"
+    "unanswered": "Je antwoord is niet opgeslagen",
+    "sends": "Als je een antwoord opslaat, gaat ook je sollicitatie naar {{companies}} weg."
   },
   "sending": {
     "title": "Het formulier van de werkgever",
@@ -1050,7 +1098,9 @@
       "resume": "De app maakt je cv klaar.",
       "opening": "De app opent het formulier.",
       "filling": "De app vult het formulier in.",
-      "sending": "De app drukte op verzenden en leest wat de pagina zegt."
+      "captcha": "Een CAPTCHA met plaatjes hield het formulier tegen. Los hem op in de live weergave en de app maakt het af.",
+      "sending": "De app drukte op verzenden en leest wat de pagina zegt.",
+      "code": "Het formulier wacht op een code uit je mail."
     },
     "status": {
       "filling": "De app vult het formulier in.",
@@ -1084,7 +1134,8 @@
     "failed": {
       "start": "De app is niet aan het formulier begonnen",
       "stop": "De app is niet gestopt",
-      "settle": "Je antwoord is niet opgeslagen"
+      "settle": "Je antwoord is niet opgeslagen",
+      "code": "De code kwam niet aan bij het formulier"
     },
     "review": {
       "title": "Deze sollicitatie versturen?",
@@ -1095,12 +1146,56 @@
       "waits": "Het cv is nog niet klaar. De app wacht daar eerst op.",
       "send": "Versturen naar {{company}}"
     },
-    "calls": "Voor sommige antwoorden kan de app je AI-model vragen."
+    "calls": "Voor sommige antwoorden kan de app je AI-model vragen.",
+    "sent_myself": "Ik heb hem zelf verstuurd",
+    "goes_on": "Na de laatste vult de app het formulier in en verstuurt het zelf.",
+    "yours": "Je maakt dit formulier zelf af, dus geen enkel antwoord verstuurt het."
+  },
+  "code": {
+    "waiting": "Wacht op een code",
+    "reading": "Wacht op een code.",
+    "sent": "Om {{time}} naar {{email}} gestuurd. De app geeft het op om {{until}}.",
+    "none": "De app kreeg geen code uit je mailbox.",
+    "connect": "Je mailbox verbinden",
+    "title": "Jouw beurt: de code van {{company}}",
+    "line": "{{company}} stuurde om {{time}} een code naar {{email}}. Typ hem hieronder en de app maakt het formulier af.",
+    "refused": "De pagina nam de laatste code niet aan:",
+    "type": "Typ de code van {{company}}",
+    "send": "Code versturen",
+    "meanwhile": "Er is nog niets naar {{company}} verstuurd. De app houdt de pagina open tot {{time}}."
   },
   "live": {
     "open": "Live weergave openen",
     "page": "De pagina waar de app aan werkt",
-    "failed": "De pagina verscheen niet"
+    "failed": "De pagina verscheen niet",
+    "watching": "Je kijkt mee",
+    "opening": "De pagina gaat open",
+    "stop": "Deze sollicitatie stoppen",
+    "stop_tip": "Sluit het formulier zonder het te versturen",
+    "frame": "Live, {{number}} beeld per seconde",
+    "frames": "Live, {{number}} beelden per seconde",
+    "typing": "De automatische piloot typt.",
+    "answer": "{{number}} antwoord ingevuld, nog {{left}} op deze pagina.",
+    "answers": "{{number}} antwoorden ingevuld, nog {{left}} op deze pagina.",
+    "form": "Het formulier gaat open.",
+    "queued": "In de wachtrij voor de automatische piloot.",
+    "turn": "De automatische piloot vult 1 formulier tegelijk in.",
+    "take": "Overnemen",
+    "take_tip": "Typ zelf op de pagina. De automatische piloot wacht.",
+    "hand_back": "Teruggeven",
+    "hand_back_tip": "Geeft de pagina terug aan de automatische piloot",
+    "taken": "Jij hebt de besturing",
+    "taken_strip": "Jij hebt de besturing.\nDe automatische piloot stopte na het veld waar hij was en bewaart wat je typt.",
+    "by_hand": "Je bent aan het typen",
+    "hands": "Je toetsen en klikken gaan naar deze pagina",
+    "asked": "Casey vraagt het je",
+    "captcha_strip": "De app kwam hier niet voorbij.\nLos het hier op en geef de pagina terug. Er is niets verstuurd.",
+    "title": "Live sollicitatie",
+    "idle": "Er wordt nu niets ingevuld.",
+    "none": "Er is geen formulier open.",
+    "queue": "De wachtrij openen",
+    "nothing": "Niets te tonen.",
+    "application": "De sollicitatie openen"
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",
@@ -1114,23 +1209,35 @@
       "leaves": "Wat deze computer verlaat",
       "leaves_text": "Alleen de verbinding met je mailaanbieder. Als je ook AI onduidelijke mail laat indelen, gaan de afzender, het onderwerp en de eerste 2.000 tekens van zo'n mail naar je AI-aanbieder.",
       "stops": "Hoe je het stopt",
-      "stops_text": "Zet het uit en de app stopt meteen met lezen. Verbinding verbreken verwijdert het wachtwoord en elke mail die de app bewaarde.",
+      "stops_text": "Zet het uit en de app stopt meteen met lezen. Uitloggen verwijdert het wachtwoord of de aanmelding, en elke mail die de app bewaarde.",
       "which": "Welke mailbox",
       "which_text": "Een nieuw adres alleen voor je zoektocht naar werk is het beste. Verbind je een andere mailbox, kies dan 1 map of label dat de app mag lezen."
     },
     "turn_on": "De app mag mijn mail lezen",
     "form": {
-      "title": "Je mailbox, met een app-wachtwoord",
+      "title": "Andere mailbox, met een app-wachtwoord",
       "address": "E-mailadres",
       "host": "IMAP-server",
       "port": "Poort",
       "password": "App-wachtwoord",
-      "password_note": "Dit is niet je gewone wachtwoord. Je mailaanbieder maakt er een voor je.",
-      "how": "Zo maak je er een voor Gmail",
+      "password_note": "Niet je gewone wachtwoord.",
+      "how": "Zo maak je er een",
       "connect": "Verbinden en controleren",
       "connecting": "Verbinden…",
       "unconnected": "De mailbox is niet verbonden"
     },
+    "sign_in": "Inloggen met {{provider}}",
+    "other": "Andere mailbox",
+    "instead": "Gebruik toch Google of Microsoft",
+    "at": "Dit adres is van {{provider}}. Log daar in, dan heb je geen app-wachtwoord nodig.",
+    "by_password": "Gebruik toch een app-wachtwoord",
+    "differs": "Op je cv staat {{address}}. Zet dit adres op je cv, of log in bij die andere mailbox.",
+    "differs_gmail": "Op je cv staat {{address}}. Zet dit adres op je cv, of log in bij dat Gmail-adres.",
+    "waiting": "Wachten op Google",
+    "waiting_line": "De inlogpagina van Google is geopend in je browser. Kies daar de mailbox van je zoektocht naar werk en sta het lezen van mail toe. De app verstuurt nooit mail.",
+    "connected": "Je mailbox is verbonden",
+    "goodbye": "Je kunt dit tabblad sluiten en teruggaan naar Finds you jobs.",
+    "signed_out": "Google heeft de app uitgelogd. Log opnieuw in, dan leest de app de gemiste mail.",
     "yours": "Je mailbox",
     "last_read": "Laatst gelezen: {{time}}.",
     "never_read": "Nog niet gelezen.",
@@ -1142,8 +1249,8 @@
     },
     "check_now": "Nu controleren",
     "reconnect": "Opnieuw verbinden",
-    "disconnect": "Verbinding verbreken",
-    "disconnect_line": "Verwijdert het wachtwoord en elke mail die de app bewaarde. Je sollicitaties blijven waar ze zijn.",
+    "sign_out": "Uitloggen",
+    "sign_out_line": "Verwijdert het wachtwoord of de aanmelding, en elke mail die de app bewaarde. Je sollicitaties blijven waar ze zijn.",
     "not_read": "De app kon je mailbox niet lezen",
     "reads": "Wat de app leest",
     "reads_line": "Met alle mail vindt de app elke ontvangstbevestiging, van welk adres die ook komt.",

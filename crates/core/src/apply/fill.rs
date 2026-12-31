@@ -4,16 +4,15 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use findsyoujobs_store::applicant::{self, Question};
-use findsyoujobs_store::apply::{self, Answer, AnswerState, Source, Status};
-use serde_json::json;
+use findsyoujobs_store::StoreError;
+use findsyoujobs_store::applicant::{self, Asking};
+use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status};
 
 use super::ask::{self, Material};
-use super::form::{Choice, Control, FieldKey, Sheet, Spot, same_text};
-use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
-use super::words::Said;
-use crate::applicant::Offered;
-use crate::browser::{BrowserError, PageError};
+use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
+use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
+use super::words::{Said, Want};
+use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
@@ -64,17 +63,49 @@ struct Planned {
     position: u32,
     section: String,
     label: String,
+    /// The field's question, as the app asks the candidate.
+    asking: Asking,
     required: bool,
     source: Source,
     /// `None` leaves the field as it is.
     fill: Option<Fill>,
     state: AnswerState,
+    /// Whether the field's list answered and has no option for this.
+    is_not_offered: bool,
+}
+
+impl Planned {
+    /// Whether the run waits for another answer from the candidate, because the list does not offer theirs or the
+    /// city that the app means.
+    fn needs_another(&self) -> bool {
+        let is_place = matches!(self.fill, Some(Fill::Search(_, Want::Place(_))));
+        self.required && self.is_not_offered && (is_place || self.source == Source::Candidate)
+    }
+
+    /// Whether the page shows the answer. The words that the app typed to search a list are none, when no
+    /// option took them.
+    fn is_shown(&self, field: &Field) -> bool {
+        let is_search = matches!(self.fill, Some(Fill::Search(..)));
+        let is_left_over = is_search && self.state == AnswerState::Failed;
+        !is_left_over && self.fill.as_ref().is_some_and(|fill| holds(field, fill))
+    }
+}
+
+/// What became of an answer in its field.
+enum Put {
+    /// What the field took.
+    Held(Fill),
+    NotOffered,
+    Lost,
 }
 
 /// What the form said was wrong with a field, and every answer it refused.
+#[derive(Default)]
 struct Wrong {
     error: String,
     refused: Vec<String>,
+    /// The app has no try left, so only the candidate can say it.
+    is_last: bool,
 }
 
 pub(super) struct Filler {
@@ -85,12 +116,17 @@ pub(super) struct Filler {
     pub sheet: Arc<Sheet>,
     pub me: Me,
     pub material: Material,
+    live: Watched,
     page: u32,
     plan: HashMap<FieldKey, Planned>,
+    /// How many answers the pages before this one hold.
+    filled_before: usize,
+    /// How many fields of the page the app saw and has not decided on.
+    undecided: usize,
     wrong: HashMap<FieldKey, Wrong>,
     /// The place of each field on the page, in the order they came up.
     places: HashMap<FieldKey, u32>,
-    /// What each text field held when it came up. A form that reads the resume may write in it later.
+    /// What each field held when it came up. The form or the candidate may write in it later.
     first: HashMap<FieldKey, String>,
     pictures: u32,
 }
@@ -110,9 +146,47 @@ fn name_of(path: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 
+fn held(field: &Field) -> Option<Fill> {
+    let value = Some(field.value.clone()).filter(|value| !value.is_empty());
+    match field.control {
+        Control::Checkbox => Some(Fill::Tick(field.on)),
+        Control::Radio | Control::Buttons | Control::Checkboxes => {
+            let on = field.choices.iter().filter(|choice| choice.on);
+            let on: Vec<String> = on.map(|choice| choice.label.clone()).collect();
+            (!on.is_empty()).then_some(Fill::Pick(on))
+        }
+        Control::File => value.map(|name| Fill::File(name.into())),
+        Control::Text | Control::LongText | Control::Typeahead => value.map(Fill::Text),
+        Control::Select | Control::Combobox | Control::Prompt | Control::Menu => {
+            value.map(|value| Fill::Pick(value.split('\n').map(str::to_owned).collect()))
+        }
+    }
+}
+
+fn read(field: &Field) -> String {
+    held(field).as_ref().map(said).unwrap_or_default()
+}
+
+/// Whether the candidate changed a field. A half-typed text or a lost file is still the app's.
+fn is_by_hand(planned: Option<&Planned>, first: Option<&String>, field: &Field) -> bool {
+    let now = read(field);
+    let is_new = first.map_or(!now.is_empty(), |first| *first != now);
+    let filled = planned.and_then(|planned| Some((planned.fill.as_ref()?, planned.state)));
+    filled.map_or(is_new, |(fill, state)| {
+        let is_lost = field.control == Control::File && now.is_empty();
+        let is_filled = state == AnswerState::Filled && !is_lost;
+        !holds(field, fill) && (is_filled || is_new && !said(fill).starts_with(&now))
+    })
+}
+
+/// Whether the page shows nothing in a field that the form requires, whatever the app put there. A box
+/// with no tick is an answer.
+fn is_missing(field: &Field) -> bool {
+    field.required && !field.trap && held(field).is_none()
+}
+
 /// Whether a field holds what the app put there, as the page reads now.
-fn holds(spot: &Spot, fill: &Fill) -> bool {
-    let field = &spot.field;
+fn holds(field: &Field, fill: &Fill) -> bool {
     let is_on = |choice: &Choice, labels: &[String]| choice.on == labels.contains(&choice.label);
     match (field.control, fill) {
         (Control::Checkbox, Fill::Tick(on)) => field.on == *on,
@@ -126,10 +200,14 @@ fn holds(spot: &Spot, fill: &Fill) -> bool {
                 let is_part = |held: &&str| !held.is_empty() && label.contains(*held);
                 held.contains(&label.as_str()) || held.iter().any(is_part)
             };
-            labels.iter().all(is_held)
+            let is_planned = |held: &&str| labels.iter().any(|label| label.contains(*held));
+            labels.iter().all(is_held) && held.iter().all(is_planned)
         }
-        (_, Fill::Text(text)) if text.is_empty() => field.value.is_empty(),
-        (_, Fill::Text(text)) => same_text(&field.value, text),
+        (_, Fill::Search(_, want)) => {
+            let shown = std::slice::from_ref(&field.value);
+            !field.value.contains('\n') && want.among(shown).is_some()
+        }
+        (_, Fill::Text(text)) => field.value == *text || same_text(&field.value, text),
         _ => false,
     }
 }
@@ -142,6 +220,7 @@ impl Filler {
         sheet: Arc<Sheet>,
         me: Me,
         material: Material,
+        live: Watched,
     ) -> Self {
         Self {
             run,
@@ -151,8 +230,11 @@ impl Filler {
             sheet,
             me,
             material,
+            live,
             page: 1,
             plan: HashMap::new(),
+            filled_before: 0,
+            undecided: 0,
             wrong: HashMap::new(),
             places: HashMap::new(),
             first: HashMap::new(),
@@ -163,10 +245,25 @@ impl Filler {
     /// Goes on to the next page of the form.
     pub fn turn(&mut self) {
         self.page += 1;
+        self.filled_before += self.count(AnswerState::Filled);
         self.plan.clear();
         self.wrong.clear();
         self.places.clear();
         self.first.clear();
+    }
+
+    fn count(&self, state: AnswerState) -> usize {
+        let planned = self.plan.values();
+        planned.filter(|planned| planned.state == state).count()
+    }
+
+    /// Tells the live view how far the form is.
+    fn tell(&self) {
+        let number = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
+        self.live.answered(Answers {
+            filled: number(self.filled_before + self.count(AnswerState::Filled)),
+            left: number(self.undecided + self.count(AnswerState::Planned)),
+        });
     }
 
     /// Answers every field of the page, the ones that an answer brings up too, and reads each back.
@@ -180,9 +277,11 @@ impl Filler {
             self.me.has_code_apart |= spots.iter().any(|spot| is_phone_code(&spot.field));
             for spot in &spots {
                 let first = self.first.entry(spot.key.clone());
-                first.or_insert_with(|| spot.field.value.clone());
+                first.or_insert_with(|| read(&spot.field));
             }
             let mut new: Vec<Spot> = spots.into_iter().filter(|spot| self.is_new(spot)).collect();
+            self.undecided = new.len();
+            self.tell();
             for first in [Control::File, Control::Checkbox] {
                 if new.iter().any(|spot| spot.field.control == first) {
                     new.retain(|spot| spot.field.control == first);
@@ -243,19 +342,30 @@ impl Filler {
             let options = self.options(&spot).await?;
             let decision = self.me.decide(&spot.key, &spot.field, &options);
             let decision = match (decision, wrong) {
-                (Decision::Fill(fill, _), Some(wrong)) if wrong.refused.contains(&said(&fill)) => {
-                    self.other(&spot, wrong)?
+                (Decision::Fill(fill, source), Some(wrong))
+                    if wrong.is_last || wrong.refused.contains(&said(&fill)) =>
+                {
+                    self.other(&spot, wrong, source)?
                 }
+                (Decision::AskModel, Some(wrong)) if wrong.is_last => Decision::AskCandidate,
                 (decision, _) => decision,
             };
             keys.push(spot.key.clone());
             match decision {
-                Decision::Fill(fill, source) => self.keep(&spot, Some(fill), source),
-                Decision::Leave => self.keep(&spot, None, Source::LeftEmpty),
-                Decision::AskCandidate => unknown.push((spot, options)),
+                Decision::Fill(fill, source) => self.keep(&spot, &options, Some(fill), source),
+                Decision::Leave => self.keep(&spot, &options, None, Source::LeftEmpty),
+                Decision::AskCandidate => unknown.push(self.asking(&spot, &options)),
+                Decision::AskOnce(asked, answers) => {
+                    let ask = |asked: &String| (spot.key.clone(), once(asked, answers));
+                    unknown.extend(asked.iter().map(ask));
+                }
                 Decision::NeedsFile => {
                     let label = spot.field.label;
                     return Err(Stop::new(Status::Blocked, ErrorCode::FileNeeded, label));
+                }
+                Decision::NeedsName => {
+                    let (status, label) = (Status::WaitingForUser, spot.field.label);
+                    return Err(Stop::new(status, ErrorCode::NameNeeded, label));
                 }
                 Decision::AskModel => asked.push(Asked {
                     head: self.me.head(&spot.key).cloned(),
@@ -275,47 +385,86 @@ impl Filler {
                     fill => fill,
                 };
                 match fill {
-                    Some(fill) => {
-                        self.refuse_twice(&asked.spot.key, &fill)?;
-                        self.keep(&asked.spot, Some(fill), Source::Model);
+                    Some(fill) if self.is_refused(&asked.spot.key, &fill) => {
+                        unknown.push(self.asking(&asked.spot, &asked.options));
                     }
-                    None if asked.spot.field.required => unknown.push((asked.spot, asked.options)),
-                    None => self.keep(&asked.spot, None, Source::LeftEmpty),
+                    Some(fill) => {
+                        self.keep(&asked.spot, &asked.options, Some(fill), Source::Model);
+                    }
+                    None if asked.spot.field.required => {
+                        unknown.push(self.asking(&asked.spot, &asked.options));
+                    }
+                    None => {
+                        self.keep(&asked.spot, &asked.options, None, Source::LeftEmpty);
+                    }
                 }
             }
         }
         if !unknown.is_empty() {
+            unknown.sort_by_key(|(asked, _)| keys.iter().position(|key| key == asked));
             return Err(self.ask_candidate(unknown).await?);
         }
+        self.tell();
         self.write().await?;
-        for key in keys {
-            self.put(&key).await?;
+        for key in &keys {
+            self.put(key).await?;
         }
-        self.write().await
+        self.write().await?;
+        self.ask_for_others(&keys).await
     }
 
-    /// Another way to say what the form refused.
-    fn other(&self, spot: &Spot, wrong: &Wrong) -> Result<Decision, Stop> {
+    /// Asks the candidate for another answer to each of `keys` whose list does not offer the one it got.
+    async fn ask_for_others(&mut self, keys: &[FieldKey]) -> Result<(), Stop> {
+        let (mut missed, mut details) = (Vec::new(), Vec::new());
+        for key in keys {
+            let Some(planned) = self.plan.get(key).filter(|planned| planned.needs_another()) else {
+                continue;
+            };
+            let answer = planned.fill.as_ref().map(said).unwrap_or_default();
+            details.push(format!("{}: {answer}", planned.label));
+            missed.push((key.clone(), planned.asking.clone()));
+            self.wrong
+                .entry(key.clone())
+                .or_default()
+                .refused
+                .push(answer);
+        }
+        if missed.is_empty() {
+            return Ok(());
+        }
+        Err(Stop {
+            code: ErrorCode::AnswerNotOffered,
+            detail: details.join("; "),
+            ..self.ask_candidate(missed).await?
+        })
+    }
+
+    /// Another way to say what the form refused, or else the candidate says it.
+    fn other(&self, spot: &Spot, wrong: &Wrong, source: Source) -> Result<Decision, Stop> {
+        if spot.field.control == Control::File {
+            let detail = format!("{}: {}", spot.key.label, wrong.error);
+            let code = ErrorCode::SubmitRefused;
+            return Err(Stop::new(Status::NotSubmitted, code, detail));
+        }
         let phone = self.me.national_phone();
         let phone = phone.filter(|phone| !wrong.refused.contains(phone));
+        let phone = phone.filter(|_| source != Source::Candidate && !wrong.is_last);
         if Said::new(&spot.field.label).has_any(&["phone", "mobile", "telephone"])
             && let Some(phone) = phone
         {
             return Ok(Decision::Fill(Fill::Text(phone), Source::Applicant));
         }
-        Err(refused(&spot.key, &wrong.error))
+        Ok(Decision::AskCandidate)
     }
 
-    fn refuse_twice(&self, key: &FieldKey, fill: &Fill) -> Result<(), Stop> {
-        match self.wrong.get(key) {
-            Some(wrong) if wrong.refused.contains(&said(fill)) => Err(refused(key, &wrong.error)),
-            _ => Ok(()),
-        }
+    fn is_refused(&self, key: &FieldKey, fill: &Fill) -> bool {
+        let wrong = self.wrong.get(key);
+        wrong.is_some_and(|wrong| wrong.refused.contains(&said(fill)))
     }
 
-    fn keep(&mut self, spot: &Spot, fill: Option<Fill>, source: Source) {
+    fn keep(&mut self, spot: &Spot, options: &[String], fill: Option<Fill>, source: Source) {
         let is_text = matches!(spot.field.control, Control::Text | Control::LongText);
-        let is_written_over = is_text && self.first.get(&spot.key) != Some(&spot.field.value);
+        let is_written_over = is_text && self.first.get(&spot.key) != Some(&read(&spot.field));
         let fill = fill.or_else(|| is_written_over.then(|| Fill::Text(String::new())));
         let next = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
         let position = *self.places.entry(spot.key.clone()).or_insert(next);
@@ -327,11 +476,14 @@ impl Filler {
             position,
             section: spot.field.section.clone(),
             label: spot.field.label.clone(),
+            asking: self.me.asking(&spot.key, &spot.field, options),
             required: spot.field.required,
             source,
             fill,
             state,
+            is_not_offered: false,
         };
+        self.undecided -= usize::from(self.is_new(spot));
         self.plan.insert(spot.key.clone(), planned);
     }
 
@@ -347,41 +499,40 @@ impl Filler {
         Ok(self.sheet.offered(spot).await?)
     }
 
-    async fn ask_candidate(&self, unknown: Vec<(Spot, Vec<String>)>) -> Result<Stop, CoreError> {
-        let labels: Vec<String> = unknown
-            .iter()
-            .map(|(spot, _)| spot.field.label.clone())
-            .collect();
+    /// A field and what it asks the candidate.
+    fn asking(&self, spot: &Spot, options: &[String]) -> (FieldKey, Asking) {
+        let asking = self.me.asking(&spot.key, &spot.field, options);
+        (spot.key.clone(), asking)
+    }
+
+    /// Keeps what the run asks the candidate, each with the answer that the form did not take.
+    async fn ask_candidate(&self, unknown: Vec<(FieldKey, Asking)>) -> Result<Stop, CoreError> {
+        let labels = unknown.iter().map(|(_, asking)| asking.label.as_str());
+        let detail = labels.collect::<Vec<_>>().join("; ");
         let now = self.run.core.clock.now();
-        let questions: Vec<Question> = unknown
+        let asks: Vec<_> = unknown
             .into_iter()
-            .map(|(spot, options)| {
-                let (key, label) = self.me.question(&spot.field.label);
-                let offered = match spot.field.control {
-                    Control::Checkbox => Offered::One(vec!["Yes".to_owned(), "No".to_owned()]),
-                    _ if spot.field.multiple => Offered::Several { several: options },
-                    _ => Offered::One(options),
-                };
-                Question {
-                    key,
-                    label,
-                    options: json!(offered),
-                    answer: None,
-                    application_id: Some(self.application_id.clone()),
-                }
+            .map(|(key, asking)| {
+                let wrong = self.wrong.get(&key);
+                let last = wrong.and_then(|wrong| wrong.refused.last());
+                let refused = self.me.told(&asking).or(last);
+                let refused = refused.map(|answer| Refused {
+                    answer: answer.clone(),
+                    error: wrong.map(|wrong| wrong.error.clone()).unwrap_or_default(),
+                });
+                (asking, refused)
             })
             .collect();
+        let run_id = self.run_id.clone();
         let keep = move |db: &_| {
-            let mut questions = questions.iter();
-            questions.try_for_each(|question| applicant::ask(db, question, now))
+            let asked = asks
+                .into_iter()
+                .map(|(asking, refused)| Ok((applicant::ask(db, &asking, now)?, refused)));
+            apply::asks(db, &run_id, &asked.collect::<Result<Vec<_>, StoreError>>()?)
         };
         self.run.core.store.write(keep).await?;
-        let detail = labels.join("; ");
-        Ok(Stop::new(
-            Status::WaitingForUser,
-            ErrorCode::NeedsAnswer,
-            detail,
-        ))
+        let (status, code) = (Status::WaitingForUser, ErrorCode::NeedsAnswer);
+        Ok(Stop::new(status, code, detail))
     }
 
     async fn letter(&self, text: &str) -> Result<PathBuf, CoreError> {
@@ -396,7 +547,10 @@ impl Filler {
     /// Puts the planned answer in its field.
     async fn put(&mut self, key: &FieldKey) -> Result<(), Stop> {
         for tries in 1..=MOST_TRIES {
-            let Some(fill) = self.plan.get(key).and_then(|planned| planned.fill.clone()) else {
+            let Some(planned) = self.plan.get(key) else {
+                return Ok(());
+            };
+            let Some(fill) = planned.fill.clone() else {
                 return Ok(());
             };
             let spots = self.sheet.seen_fields().await?;
@@ -404,16 +558,21 @@ impl Filler {
                 self.set(key, AnswerState::Failed, None);
                 return Ok(());
             };
-            if holds(&spot, &fill) {
+            if planned.is_shown(&spot.field) {
                 self.set(key, AnswerState::Filled, None);
                 return Ok(());
             }
             match self.act(&spot, &fill).await {
-                Ok(Some(held)) => {
+                Ok(Put::Held(held)) => {
                     self.set(key, AnswerState::Filled, Some(held));
                     return Ok(());
                 }
-                Ok(None) => {}
+                Ok(Put::NotOffered) => {
+                    if let Some(planned) = self.plan.get_mut(key) {
+                        planned.is_not_offered = true;
+                    }
+                }
+                Ok(Put::Lost) => {}
                 Err(error @ (BrowserError::Deadline | BrowserError::PageClosed)) => {
                     return Err(error.into());
                 }
@@ -428,8 +587,8 @@ impl Filler {
                 }
                 Err(_) => {}
             }
+            self.set(key, AnswerState::Failed, None);
         }
-        self.set(key, AnswerState::Failed, None);
         Ok(())
     }
 
@@ -438,16 +597,19 @@ impl Filler {
             planned.state = state;
             planned.fill = held.or(planned.fill.take());
         }
+        self.tell();
     }
 
-    /// Gives what the field took, or `None` when it has no option for the answer.
-    async fn act(&self, spot: &Spot, fill: &Fill) -> Result<Option<Fill>, BrowserError> {
+    async fn act(&self, spot: &Spot, fill: &Fill) -> Result<Put, BrowserError> {
         let sheet = &self.sheet;
         let nodes = spot.field.choices.iter().zip(&spot.choices);
         match (spot.field.control, fill) {
             (Control::File, Fill::File(path)) => {
                 let is_there = sheet.upload(&spot.node, path).await?;
-                return Ok(is_there.then(|| fill.clone()));
+                return Ok(match is_there {
+                    true => Put::Held(fill.clone()),
+                    false => Put::Lost,
+                });
             }
             (Control::Checkbox, Fill::Tick(on)) => sheet.set_checked(&spot.node, *on).await?,
             (Control::Select, Fill::Pick(labels)) => {
@@ -479,26 +641,31 @@ impl Filler {
                         let own = offered.iter().position(|one| one == label);
                         own.or_else(|| SOURCE.among(offered))
                     };
-                    let Some(leaf) = sheet.pick(spot, "", is_it).await? else {
-                        return Ok(None);
-                    };
-                    held.push(leaf);
+                    match sheet.pick(spot, "", is_it).await? {
+                        Picked::Option(leaf) => held.push(leaf),
+                        Picked::NotOffered => return Ok(Put::NotOffered),
+                        Picked::Lost => return Ok(Put::Lost),
+                    }
                 }
                 if spot.field.multiple {
                     sheet.finish(spot).await?;
                 }
-                return Ok(Some(Fill::Pick(held)));
+                return Ok(Put::Held(Fill::Pick(held)));
             }
             (_, Fill::Search(typed, want)) => {
                 let picked = sheet
                     .pick(spot, typed, |offered| want.among(offered))
                     .await?;
-                return Ok(picked.map(|label| Fill::Pick(vec![label])));
+                return Ok(match picked {
+                    Picked::Option(label) => Put::Held(Fill::Pick(vec![label])),
+                    Picked::NotOffered => Put::NotOffered,
+                    Picked::Lost => Put::Lost,
+                });
             }
             (_, Fill::Text(text)) => sheet.type_text(&spot.node, text).await?,
-            _ => return Ok(None),
+            _ => return Ok(Put::Lost),
         }
-        Ok(Some(fill.clone()))
+        Ok(Put::Held(fill.clone()))
     }
 
     /// Compares every field with the plan, and puts right once what a later answer changed. The app
@@ -510,16 +677,17 @@ impl Filler {
             let spots = self.sheet.fields().await?;
             let lost = self.lost_files().await?;
             if !lost.is_empty() {
-                return self.not_filled(&lost).await;
+                return Err(self.not_filled(&lost).await?);
             }
             for spot in spots {
+                if is_missing(&spot.field) {
+                    strays.push(spot);
+                    continue;
+                }
                 let Some(planned) = self.plan.get(&spot.key) else {
                     continue;
                 };
-                let is_right = match &planned.fill {
-                    Some(fill) => holds(&spot, fill),
-                    None => true,
-                };
+                let is_right = planned.fill.is_none() || planned.is_shown(&spot.field);
                 let is_blank = spot.field.value.is_empty()
                     && !spot.field.on
                     && !spot.field.choices.iter().any(|choice| choice.on);
@@ -528,7 +696,7 @@ impl Filler {
                         self.set(&spot.key, AnswerState::Filled, None);
                     }
                 } else if planned.required || !is_blank || tries < MOST_TRIES {
-                    strays.push(spot.key);
+                    strays.push(spot);
                 } else {
                     self.set(&spot.key, AnswerState::Failed, None);
                 }
@@ -537,10 +705,21 @@ impl Filler {
                 return self.write().await;
             }
             if tries == MOST_TRIES {
-                return self.not_filled(&strays).await;
+                let strays: Vec<FieldKey> = strays.into_iter().map(|spot| spot.key).collect();
+                let stop = self.not_filled(&strays).await?;
+                let said = strays.into_iter().filter_map(|key| {
+                    let planned = self.plan.get(&key)?;
+                    let is_said = planned.source == Source::Candidate;
+                    is_said.then(|| (key, planned.asking.clone()))
+                });
+                let said: Vec<_> = said.collect();
+                return Err(match said.is_empty() {
+                    true => stop,
+                    false => self.ask_candidate(said).await?,
+                });
             }
-            for key in strays {
-                self.put(&key).await?;
+            for spot in strays {
+                self.put(&spot.key).await?;
             }
         }
         Ok(())
@@ -560,27 +739,45 @@ impl Filler {
         Ok(lost)
     }
 
-    /// Records that `keys` do not hold their answers, and ends the run with the name of the first.
-    async fn not_filled(&mut self, keys: &[FieldKey]) -> Result<(), Stop> {
+    /// Records that `keys` do not hold their answers. The stop names the first.
+    async fn not_filled(&mut self, keys: &[FieldKey]) -> Result<Stop, Stop> {
         for key in keys {
             self.set(key, AnswerState::Failed, None);
         }
         self.write().await?;
         let label = keys.first().map(|key| key.label.as_str());
         let detail = label.unwrap_or_default();
-        Err(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
+        Ok(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
+    }
+
+    /// Keeps each answer that the candidate put in the form while they had it. On a page the app has
+    /// not read yet, it cannot tell theirs from the form's own.
+    pub async fn adopt(&mut self) -> Result<(), Stop> {
+        let spots = self.sheet.fields().await?;
+        if !spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
+            self.turn();
+        } else {
+            self.undecided = spots.iter().filter(|spot| self.is_new(spot)).count();
+            for spot in &spots {
+                let first = self.first.get(&spot.key);
+                if is_by_hand(self.plan.get(&spot.key), first, &spot.field) {
+                    self.keep(spot, &[], held(&spot.field), Source::Candidate);
+                    self.set(&spot.key, AnswerState::Filled, None);
+                }
+            }
+        }
+        self.write().await
     }
 
     /// Takes in what the form says is wrong, so the next look at the page answers those fields anew.
-    pub fn put_right(&mut self, fields: Vec<(FieldKey, String)>) {
+    /// After the last try it asks the candidate.
+    pub fn put_right(&mut self, fields: Vec<(FieldKey, String)>, is_last: bool) {
         for (key, error) in fields {
             let planned = self.plan.remove(&key);
             let refused = planned.and_then(|planned| planned.fill.as_ref().map(said));
-            let wrong = self.wrong.entry(key).or_insert_with(|| Wrong {
-                error: String::new(),
-                refused: Vec::new(),
-            });
+            let wrong = self.wrong.entry(key).or_default();
             wrong.error = error;
+            wrong.is_last = is_last;
             wrong.refused.extend(refused);
         }
     }
@@ -617,7 +814,5 @@ impl Filler {
     }
 }
 
-fn refused(key: &FieldKey, error: &str) -> Stop {
-    let detail = format!("{}: {error}", key.label);
-    Stop::new(Status::NotSubmitted, ErrorCode::SubmitRefused, detail)
-}
+#[cfg(test)]
+mod hand_test;

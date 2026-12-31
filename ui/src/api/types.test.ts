@@ -118,7 +118,9 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "unknown_application",
     "unknown_question",
     "needs_answer",
+    "answer_not_offered",
     "file_needed",
+    "name_needed",
     "account_needed",
     "captcha_shown",
     "email_code_needed",
@@ -129,6 +131,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "submit_refused",
     "submit_unconfirmed",
     "already_sent",
+    "form_on_its_way",
     "application_rejected",
     "no_link",
     "resume_not_written",
@@ -137,6 +140,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "no_mailbox",
     "mail_refused",
     "mail_denied",
+    "mail_app_refused",
     "mail_unregistered",
     "mail_unreachable",
     "mail_unreadable",
@@ -146,6 +150,15 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "unknown_mail",
     "email_invalid",
     "phone_invalid",
+    "unknown_chat",
+    "agent_unparseable",
+    "too_many_calls",
+    "only_the_user",
+    "autopilot_off",
+    "no_sending",
+    "read_only",
+    "no_page",
+    "element_expired",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
 });
@@ -267,7 +280,7 @@ test.each([
 });
 
 test.each([
-  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed"'],
+  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "chat.changed"'],
   ["id", 1, "a string"],
   ["kind", null, "a string"],
   ["state", "paused", aState],

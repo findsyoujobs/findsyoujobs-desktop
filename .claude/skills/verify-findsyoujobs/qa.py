@@ -297,6 +297,8 @@ def _picked(args: argparse.Namespace) -> dict:
 def step(args: argparse.Namespace) -> None:
     run, state = _state(args)
     sent = {name: str(getattr(args, name)) for name in ("role", "name", "value", "option", "key", "file") if hasattr(args, name)}
+    if getattr(args, "first", False):
+        sent["first"] = True
     try:
         _drive(state["port"], args.verb, {**sent, **_picked(args)})
         page = _drive(state["port"], "snapshot", {})["snapshot"]
@@ -411,6 +413,8 @@ def _parser() -> argparse.ArgumentParser:
         command = on_a_run(name, step, text)
         command.add_argument("--role", required=True)
         command.add_argument("--name", required=True)
+        if name == "click":
+            command.add_argument("--first", action="store_true", help="take the first of several controls that share the role and the name")
         if name == "fill":
             command.add_argument("--value", required=True)
         if name == "select":

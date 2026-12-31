@@ -31,9 +31,9 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | # | Requirement | Label, source |
 |---|---|---|
 | <a id="r13-1"></a>R13.1 | Casey's tools are the dispatcher's actions, each with the description, schemas, cost class and reversibility it already declares (step 1 [R1.3][R1.3]); nothing else | Requirement, [design section 13.1][chatagent-1] |
-| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
+| <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions. Also excluded, from the build: the mailbox's connect, sign-in, on and off, which mail the app may read, what a screen reports about itself (`app.ready`, `mail.seen`, `onboarding.complete`, `browser.show`, `browser.hide`), the user's own hands on a live page (`browser.take_control`, `browser.input`, `browser.hand_back`), and `chats.*` ([section 5.3](#53-actions)). Casey can't turn "Submit on autopilot" on or off with `settings.update`, because Casey would then lift its own limit | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
 | <a id="r13-3"></a>R13.3 | The model replies with 1 JSON object per turn step: a message, or a message and 1 tool call. Every engine (HTTP and CLI) runs it through `llm::complete` | Requirement, old app D89 |
-| <a id="r13-4"></a>R13.4 | A turn makes at most 8 tool calls; the prompt carries the last 40 messages and at most 6,000 characters of each tool result | Requirement, old app `agent.py` |
+| <a id="r13-4"></a>R13.4 | A turn makes at most 8 tool calls; the prompt carries the last 40 messages and at most 6,000 characters of each tool result. The long lists and texts of a result end early, and its short fields stay, such as the price of a score | Requirement, old app `agent.py` |
 | <a id="r13-5"></a>R13.5 | Before a plan that spends (any cost class but Free), Casey shows the plan card with each step and its cost. The plan then runs at once and the card reports each step as it finishes: there is no Start button (maintainer, 2026-12-14, the screen review) | Requirement, [design section 13.1][chatagent-4], [`ui.md` section 4.8][ui-4.8] |
 | <a id="r13-6"></a>R13.6 | When the dispatcher refuses a call because the action's autopilot is off, Casey says so in the chat and names the switch that would allow it. No card asks for a click, because v0.1.0 has no manual approve step, and the agent doesn't resume by itself | Requirement, maintainer 2026-12-14 (the screen review), replacing the confirmation card of old app AS-3 and AS-7 |
 | <a id="r13-7"></a>R13.7 | Casey's operations run with `requested_by = agent`, in the user's lanes (a user waits in the chat), and land in the activity panel and the ledger | Requirement, [design section 13.1][chatagent-5], old app AS-2 |
@@ -55,61 +55,122 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 
 `crates/core/src/agent/`:
 
-1. Build the prompt: the system text (carried per [Q-PROMPTS][q-prompts], with the interview rule and the cost rule), the tool list (each tool's name, description, input schema, cost class), the last 40 messages, the user's message.
+1. Build the prompt: the system text (carried per [Q-PROMPTS][q-prompts], with the interview rule and the cost rule), the tool list (each tool's name, description, input schema, cost class), the last 40 messages, and where the chat stands (its job, its level, the switch, the user's language).
 2. Call `llm::complete` with kind `chat`. Parse 1 JSON object. A reply that isn't 1 valid object gets 1 retry naming the error, then the turn ends with `agent_unparseable`.
-3. A call goes through `dispatch(ctx, Caller::Agent, tool, args)`. The result, or the coded error, goes back into the next prompt, cut to 6,000 characters.
-4. Stop at a reply with no call, at 8 calls, or on cancel.
+3. A call goes through `dispatch::call` with a `Ctx` whose caller is `Caller::Agent(Turn { operation_id, level })`. The result, or the coded error, goes back into the next prompt in at most 6,000 characters. Its long lists and texts end early, and each says so.
+4. When the call queued work, the turn waits until none of it is queued or runs, and the model reads how it ended. Work that waits for a hold can wait for days, so the turn goes on without it.
+5. Stop at a reply with no call, at 8 calls, on cancel, or when the switch or the level refused a call ([R13.6][R13.6], [R13.18][R13.18]). A cancel also stops the work that the turn queued. The chat then holds a message with the code that says why.
+6. At No sending, `apply.start` queues a run that only fills the form. It stops at the button that would send, with the code `no_sending`, and the turn ends there. The row of the run says that it sends nothing, so the database refuses the click even if the run tried it, and a restart starts the run again as it was. If the candidate takes the page of that run and presses Submit by hand ([R9.5][R9.5]), the app settles their submit.
 
-The whole turn is 1 operation of kind `chat` (lane `ai_requests`); each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn.
+The whole turn is 1 operation of kind `chat`. It has a lane of its own, `chat`, with a cap of 4. In `ai_requests` 4 turns that wait for their own tailors would hold every slot that the tailors need. Each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn. A message that the user sends while a turn runs joins that turn, which reads it at its next step.
 
-### 5.2 Migration 0011
+Each step is on the disk before the next one starts. So a turn that waited for a provider goes on from the step it was at. A turn that the app's end cut off ends as interrupted, and its open step shows as stopped.
 
-Step 3's migration creates `chats` and `chat_messages` as written below, plus `operation_id` on `chat_messages` ([spec 02 section 5.10][s02-chats]), so migration 0011 creates only `nudges`.
+**The plan card.** 1 message of the turn holds its plan: the steps, each with its tool, how it stands and what it cost. The app writes the plan before the first tool starts and rewrites it when a tool starts or ends, so the window and the model read the same card.
+
+- A plan that names no tool of Casey's is a broken reply, with the 1 retry of item 2.
+- The work of a step, such as `tailor`, says what it likely costs. The ledger says what it did cost.
+- A call that spends and is in no plan becomes a step of the card, so nothing is spent that the card does not show.
+- A second plan in a turn keeps the steps that started and replaces the others.
+- A step is `failed` when the work it queued failed, and `waiting` when that work waits for a hold. The plan is done when every step is done.
+
+**The action card.** A tool that changes something the user can put back leaves the change on its step: what it is about, the old value and the new one of each setting, and the calls that put the old ones back. `chats.undo` runs those calls as the user, once. The model reads that the user undid it.
+
+| What Casey calls | What the undo calls |
+|---|---|
+| `settings.update`, `prefs.save`, `applications.move`, `applications.update` | The same action, with the old values |
+| `llm.routes.set`, `llm.routes.set_all` | `llm.routes.set` for each kind of work that changed |
+| `applications.archive`, `applications.remove` | `applications.restore` |
+| `jobs.trash`, `jobs.restore` | The other of the 2 |
+| `jobs.apply` | `applications.remove`, when the application is new |
+| `sources.follow`, `sources.unfollow` | The other of the 2 |
+
+### 5.2 The tables
+
+Migration 0036 adds the switch, migration 0037 creates `chats` and `chat_messages`, and migration 0038 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6). [T13.5](#7-tasks) creates `nudges` with the action that writes it, because a table lands with its first writer ([R2.3][R2.3]).
 
 ```sql
+-- 0036
+ALTER TABLE settings ADD COLUMN autopilot_apply INTEGER NOT NULL DEFAULT 1 CHECK (autopilot_apply IN (0, 1));
+
+-- 0037
 CREATE TABLE chats (
   id         TEXT PRIMARY KEY,
-  title      TEXT NOT NULL,
-  mood       TEXT NOT NULL DEFAULT 'happy' CHECK (mood IN ('happy','joy','listen','think','wink','calm')),
+  title      TEXT NOT NULL,                 -- '' until the user writes or names it
+  job_id     TEXT REFERENCES jobs (id) ON DELETE SET NULL,
+  face       INTEGER NOT NULL CHECK (face BETWEEN 0 AND 11),   -- which of the 12 faces, for life
+  level      TEXT NOT NULL DEFAULT 'autopilot' CHECK (level IN ('autopilot', 'no_sending', 'read_only')),
+  turn_id    TEXT,                          -- the operation that answers now
   read_at    INTEGER,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
-CREATE INDEX ix_chats_updated ON chats (updated_at);
 
 CREATE TABLE chat_messages (
-  id         TEXT PRIMARY KEY,
-  chat_id    TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-  role       TEXT NOT NULL CHECK (role IN ('user','casey','tool')),
-  body       TEXT NOT NULL,                 -- the text, or the tool result as JSON
-  card       TEXT,                          -- JSON for a plan card or an action card, read whole
-  card_state TEXT CHECK (card_state IN ('open','done')),
-  created_at INTEGER NOT NULL
+  id           TEXT PRIMARY KEY,
+  chat_id      TEXT NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
+  operation_id TEXT,                        -- the turn that wrote it, or null for the user's own
+  role         TEXT NOT NULL CHECK (role IN ('user', 'casey', 'tool')),
+  body         TEXT NOT NULL,               -- the text, or a step of Casey's as JSON
+  sees         TEXT,                        -- what the user looked at when they wrote it, as JSON
+  card         TEXT,                        -- JSON for a plan card or an action card, read whole
+  card_state   TEXT CHECK (card_state IN ('open', 'done')),
+  error_code   TEXT,                        -- why Casey stopped
+  created_at   INTEGER NOT NULL
 );
-CREATE INDEX ix_chat_messages ON chat_messages (chat_id, created_at);
 
-CREATE TABLE nudges (
-  key        TEXT PRIMARY KEY,              -- what the nudge was about, for "never twice"
-  shown_at   INTEGER NOT NULL
-);
+CREATE INDEX ix_operations_parent ON operations (parent_id);   -- what a turn queued
+
+-- 0038
+ALTER TABLE apply_runs ADD COLUMN sends INTEGER NOT NULL DEFAULT 1 CHECK (sends IN (0, 1));
 ```
+
+The chat's mood is computed from its turn, its last message and its plan, so no column holds it ([`AGENTS.md`][agents], 1 source of truth). Unread is computed too ([spec 02 section 5.10][s02-chats]).
 
 ### 5.3 Actions
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
-| `chats.get` | Free, Read | 1 chat's messages. Step 3 builds `chats.list`, the chat list, paged ([spec 02 section 5.10][s02-chats]) |
-| `chats.new`, `chats.rename`, `chats.delete` | Free, ReversibleWrite | |
-| `chats.send` | LlmSpend, ReversibleWrite | 1 user message; queues the turn |
+| `chats.list` | Free, Read | The chats by page, the one that changed last first, and how many are unread |
+| `chats.get` | Free, Read | 1 chat: its messages, each step of Casey's, and what its turn waits for |
+| `chats.new` | Free, ReversibleWrite | A chat about 1 job, or about nothing yet. A job keeps the 1 chat it has, and an empty chat is as good as a new one |
+| `chats.rename`, `chats.delete` | Free, ReversibleWrite | A delete stops the turn first |
+| `chats.read` | Free, ReversibleWrite | Keeps that the user read the chat up to now |
+| `chats.set_level` | Free, ReversibleWrite | The chat's level ([R13.18][R13.18]) |
+| `chats.undo` | Free, ReversibleWrite | Puts back what 1 step of Casey's changed ([section 5.1](#51-the-loop)) |
+| `chats.send` | LlmSpend, ReversibleWrite | 1 user message, with what the user sees. Queues the turn. The first message names the chat: its first line, up to the last whole word within 60 characters |
 | `nudges.next` | Free, Read | Today's nudge, if any |
+| `browser.*` | Free | The page that a turn has open ([section 5.5](#55-the-browser-tools)) |
 
-`chats.*` are excluded from the agent's own tools (an agent that writes its own chats loops).
+`chats.*` are excluded from the agent's own tools (an agent that writes its own chats loops). Each change to a chat sends the event `chat.changed { id }`.
 
 ### 5.4 The UI
 
 Per [`ui.md` section 4.8][ui-4.8]: the bubble with its nudge note; the window with the chat list (resize, collapse), the conversation, the plan card, the action cards, the composer; the footer line. The design's mic button waits for v0.2. Casey's mood follows the chat's state: think while a turn runs, joy when a plan finishes, wink on a nudge, calm on an empty chat. The window floats at the bottom right, over every screen, the live view included. Docking it beside that view is a v0.1.1 question for testers (maintainer, 2026-12-14, [design section 13.1][chatagent]).
 
-### 5.5 Voice
+### 5.5 The browser tools
+
+7 actions act on 1 page, for [R13.8][R13.8] to [R13.10][R13.10]. Each is free, runs in the page's own lane with that lane's deadlines, and is refused at Read only.
+
+| Action | What it does |
+|---|---|
+| `browser.navigate` | Opens an http or https link |
+| `browser.observe` | Lists the fields, then the buttons and the links, those of the page's header and footer last. Each has an id, a kind, a label, what it holds and what it offers |
+| `browser.read_text` | The words that the page shows |
+| `browser.click` | Clicks a button or a link, follows a new tab, and says whether the page changed |
+| `browser.type` | Types in a text field. It refuses a password field, and a line break in a field where Enter can send |
+| `browser.choose` | Takes 1 option of a list, a group or a box, by the option's exact words. A wrong option's error names those on offer |
+| `browser.upload` | Prints the user's own resume, or the resume of an application, to a PDF and gives it to a file field. It takes `resume` or a document's id, so a path is an unknown document |
+
+An id holds for 1 look. An id from an older look, or of an element that the page took away, fails with `element_expired`.
+
+**The page belongs to the turn.** The live view shows the pages of the Applier's runs, and not yet the page of a turn. So a turn has a page of its own, in the browser profile that the Applier uses. The first `browser.navigate` opens it, and it closes as the turn ends. Before that, and for the user's own call, the other 6 fail with `no_page`. The step that shows a turn's page in the live view hands Casey the page on the screen.
+
+**No browser tool sends.** `browser.click` refuses a button that sends a form, an invite or a message, at every level, with `only_the_user`. `apply.start` is the 1 path of an application: it writes the run before the click and settles it by reading ([`AGENTS.md`][agents], 1 path per action). The words of the button and the form around it decide. On a page that asks for an email or a file, any button that submits an HTML form counts, unless its words say that it opens the next page.
+
+**The screenshot of [R13.8][R13.8] waits.** The app's request to a model carries text only.
+
+### 5.6 Voice
 
 Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its notes from the old design, the OS speech-to-text with on-device recognition per OS, move to row B7.
 
@@ -136,7 +197,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
 | T13.1 | The chat prompt carried per [Q-PROMPTS][q-prompts]. The questions this step needed are answered: Q-VOICE and Q-RESEARCH ([design section 18.1][s18.1], [R7.25][r7-25-13]) | Step 12 | Provenance lines committed |
-| T13.2 | Migration 0011; the agent flags on every action; the loop with the fake engine | T13.1 | The loop and tool-list tests pass |
+| T13.2 | Migrations 0036 and 0037; the agent flags on every action; the loop with the fake engine | T13.1 | The loop and tool-list tests pass |
 | T13.3 | Plan cards, action cards, the autonomy path | T13.2 | Their tests pass |
 | T13.4 | The browser tools and their OK rules | T13.2 | Their tests pass |
 | T13.5 | The Casey bubble, window, chat list, cards, nudges; 13 languages | T13.3, T13.4 | Screenshots, axe clean |
@@ -150,6 +211,8 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 4. [`talk.md`][talk] names step 14, task T14.1, as next.
 
 <!-- link targets -->
+[R2.3]: 02-store-and-runner.md#r2-3
+[agents]: ../AGENTS.md#engineering-defaults
 [R1.3]: 01-skeleton.md#r1-3
 [R13.1]: 13-chat-agent.md#r13-1
 [R13.10]: 13-chat-agent.md#r13-10
@@ -188,3 +251,4 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [r7-25-13]: 07-tailoring.md#r7-25
 [R13.18]: #r13-18
 [s02-chats]: 02-store-and-runner.md#510-caseys-questions-built-with-step-3
+[R9.5]: 09-browser.md#r9-5

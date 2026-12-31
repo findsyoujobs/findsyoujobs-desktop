@@ -102,7 +102,9 @@ pub enum ErrorCode {
     UnknownApplication,
     UnknownQuestion,
     NeedsAnswer,
+    AnswerNotOffered,
     FileNeeded,
+    NameNeeded,
     AccountNeeded,
     CaptchaShown,
     EmailCodeNeeded,
@@ -113,6 +115,7 @@ pub enum ErrorCode {
     SubmitRefused,
     SubmitUnconfirmed,
     AlreadySent,
+    FormOnItsWay,
     ApplicationRejected,
     NoLink,
     ResumeNotWritten,
@@ -121,6 +124,7 @@ pub enum ErrorCode {
     NoMailbox,
     MailRefused,
     MailDenied,
+    MailAppRefused,
     MailUnregistered,
     MailUnreachable,
     MailUnreadable,
@@ -130,6 +134,15 @@ pub enum ErrorCode {
     UnknownMail,
     EmailInvalid,
     PhoneInvalid,
+    UnknownChat,
+    AgentUnparseable,
+    TooManyCalls,
+    OnlyTheUser,
+    AutopilotOff,
+    NoSending,
+    ReadOnly,
+    NoPage,
+    ElementExpired,
 }
 
 impl fmt::Display for ErrorCode {
@@ -138,7 +151,8 @@ impl fmt::Display for ErrorCode {
     }
 }
 
-/// A failure that crosses to the UI. `detail` is for the log, never for a screen.
+/// A failure that crosses to the UI. `detail` is for the log. A screen shows it only when the reason is
+/// in the build of the app, so that the user can pass it on.
 ///
 /// Only [`CoreError::new`] builds one, so every detail is cut to 200 characters:
 ///
@@ -222,6 +236,10 @@ impl From<SourceError> for CoreError {
             SourceError::RateLimited { .. } | SourceError::CoolingDown { .. } => {
                 ErrorCode::BoardBusy
             }
+            SourceError::NoChrome {
+                is_missing: true, ..
+            } => ErrorCode::BrowserMissing,
+            SourceError::NoChrome { .. } => ErrorCode::BrowserFailed,
             SourceError::TooManyRedirects { .. }
             | SourceError::TooLarge { .. }
             | SourceError::NotText { .. }

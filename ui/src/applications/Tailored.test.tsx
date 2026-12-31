@@ -18,7 +18,7 @@ function tracked(resume: ResumeState | null): Application {
   return {
     ...made,
     card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume },
-    history: [{ kind: "started", from_stage: null, to_stage: "queued", made_by: "user", at: made.card.stage_since, mail: null }],
+    history: [{ kind: "started", from_stage: null, to_stage: "queued", made_by: "user", at: made.card.stage_since, mail: null, form: null }],
   };
 }
 
@@ -53,7 +53,7 @@ async function launch(answer: ApplicationResume = resume(), state: ResumeState |
   fakeDisplay();
   await openPage();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  await user.click(await screen.findByRole("button", { name: /^Applications/ }));
   await user.click(await screen.findByRole("button", { name: /Backend Engineer/ }));
   const row = within(await screen.findByRole("region", { name: "Tailored resume" }));
   await user.click(row.getByRole("button"));
@@ -111,7 +111,7 @@ test("an application whose resume is older than My resume says so on the card an
   fakeDisplay();
   await openPage();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  await user.click(await screen.findByRole("button", { name: /^Applications/ }));
   const card = await screen.findByRole("button", { name: /Backend Engineer/ });
   expect(within(card).getByText("Resume out of date")).toBeTruthy();
   await user.click(card);
@@ -246,7 +246,7 @@ test("Export PDF names the file it wrote, and a failed export says why and tries
   core.refusals.set("documents.export_pdf", { code: "browser_missing", detail: "no Chrome" });
   await user.click(dialog.getByRole("button", { name: "Export PDF" }));
   const alert = within(await dialog.findByRole("alert"));
-  expect(alert.getByText("Google Chrome is not on this computer. The app needs it to make a PDF.")).toBeTruthy();
+  expect(alert.getByText("Google Chrome is not on this computer. The app needs it.")).toBeTruthy();
   expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Export PDF" }).disabled).toBe(false);
   core.refusals.clear();
   core.answers.set("documents.export_pdf", { path: "/downloads/a.pdf", filename: "Asha Raman Resume - Tideline.pdf" });
@@ -275,7 +275,7 @@ test.each([
   mockIPC(core.answer);
   fakeDisplay();
   await openPage();
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Applications" }));
+  await userEvent.setup().click(await screen.findByRole("button", { name: /^Applications/ }));
   const card = within(await screen.findByRole("button", { name: /Backend Engineer/ }));
   expect(card.getByText(badge)).toBeTruthy();
   expect(card.getByTitle("How well the job fits you, of 100").textContent).toBe("86");
@@ -287,7 +287,7 @@ test("an application the user logged by hand has no job to tailor to, so it show
   fakeDisplay();
   await openPage();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  await user.click(await screen.findByRole("button", { name: /^Applications/ }));
   await user.click(await screen.findByRole("button", { name: /Backend Engineer/ }));
   await screen.findByRole("textbox");
   expect(screen.queryByRole("region", { name: "Tailored resume" })).toBeNull();

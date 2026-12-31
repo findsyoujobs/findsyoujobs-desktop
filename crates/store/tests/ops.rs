@@ -4,7 +4,6 @@ use findsyoujobs_store::ops::{self, End, Filter, New, RequestedBy, State, Subjec
 use findsyoujobs_store::{MIGRATIONS, StoreError, add_functions};
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use tempfile::TempDir;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
@@ -16,21 +15,14 @@ const ALL: Filter = Filter {
 
 struct Queue {
     db: Connection,
-    _folder: TempDir,
 }
 
 impl Queue {
     fn open() -> Result<Self, Box<dyn Error>> {
-        let folder = TempDir::new()?;
-        let db = Connection::open(folder.path().join("ops.sqlite"))?;
+        let db = Connection::open_in_memory()?;
         add_functions(&db)?;
-        for migration in MIGRATIONS {
-            db.execute_batch(migration)?;
-        }
-        Ok(Self {
-            db,
-            _folder: folder,
-        })
+        db.execute_batch(&MIGRATIONS.concat())?;
+        Ok(Self { db })
     }
 
     /// Each row is older by the clock than the row before it, as after a clock set back.
@@ -49,6 +41,7 @@ impl Queue {
             id: id.to_owned(),
             kind: kind.to_owned(),
             requested_by,
+            parent_id: None,
             subject: Subject::default(),
             input: json!({ "of": id }),
             retry_of: retry_of.map(str::to_owned),
@@ -103,6 +96,7 @@ fn r2_7_an_operation_keeps_what_it_was_asked_from_the_queue_to_its_end() -> Outc
         id: "a".to_owned(),
         kind: "data_export".to_owned(),
         requested_by: RequestedBy::Agent,
+        parent_id: some("turn"),
         subject: subject.clone(),
         input: json!({ "to": "a \"quoted\" folder" }),
         retry_of: None,
