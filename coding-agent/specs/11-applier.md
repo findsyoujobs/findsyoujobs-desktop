@@ -249,6 +249,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | IPinfo's real JazzHR form: the earliest start date goes in as digits and dashes alone | Rust integration, real headless Chrome | [R11.9][R11.9] |
 | The search answers "Are you interested in Part-Time or Full-Time work?". The candidate answers "Employment status?" and Veeva's "Work Type", which stands between "Current Organization" and "Current Work Mode" | Rust unit | [R11.5][R11.5] |
 | Cassia's signature line of 28 words gets the name and today's date, and an NDA's gets the name. Cassia's "Who referred you to this position?" stays empty, and a required one gets "N/A" | Rust unit | [R11.4][R11.4], [R11.38][R11.38] |
+| 43 Farms' real form on the WordPress plugin Forminator: the middle of the short label "Yes" is a gap between the drawn box and the word, and it takes no press. The app ticks the box all the same | Rust unit, real headless Chrome | [R9.15][R9.15], [R11.15][R11.15] |
 | Clarisights' real Teamtailor form has 2 consent boxes next to each other: the app ticks the required one and leaves the optional one. The same form writes "Required" for screen readers beside "First name", and Casey asks the candidate the employer's own 3 questions and not their name | Rust integration, real headless Chrome | [R11.1][R11.1], [R11.32][R11.32], [R11.44][R11.44] |
 | Unbuilt. The fixture forms are deleted. A 3-page fixture form advances; a page that never advances ends `no_progress` after 3 redundant actions | Rust integration | [R11.14][R11.14] |
 | Clean fill with the switch on submits; with it off the tick queues no apply and an `apply.start` from Casey or the schedule is refused, while the candidate's Apply with referral and Apply now each fill and submit | Rust integration | [R11.15][R11.15], [R11.23][R11.23] |
@@ -367,6 +368,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [R11.8]: 11-applier.md#r11-8
 [R11.9]: 11-applier.md#r11-9
 [R9.2]: 09-browser.md#r9-2
+[R9.15]: 09-browser.md#r9-15
 [applier-1]: ../../../finds-you-jobs/docs/internal/applier/applier.md#1-the-question-and-the-shared-vocabulary
 [audit20261014-8.12]: ../../../finds-you-jobs/docs/internal/audit-2026-10-14.md#812-the-complete-build-from-0510-to-the-goal
 [brief]: ../docs/design/product-and-build.md#19-the-build
