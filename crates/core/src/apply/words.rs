@@ -172,7 +172,7 @@ impl Said {
         named.map(|(_, days)| *days)
     }
 
-    fn starts(&self, phrase: &str) -> bool {
+    pub fn starts(&self, phrase: &str) -> bool {
         self.0.starts_with(&format!(" {phrase} "))
     }
 

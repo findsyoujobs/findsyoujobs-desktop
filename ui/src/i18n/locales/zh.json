@@ -849,6 +849,7 @@
     "email_code_needed": "页面需要您邮箱中的验证码，但没有收到。",
     "form_not_found": "应用在页面上没有找到申请表。",
     "form_stuck": "申请表没有进入下一页。",
+    "banner_stays": "应用按下按钮后，Cookie 横幅仍留在页面上。",
     "field_not_filled": "申请表的一个字段没有保留答案。",
     "submit_refused": "页面没有接受申请。",
     "submit_unconfirmed": "应用已点击提交，但无法确认申请是否发出。",

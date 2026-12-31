@@ -109,6 +109,7 @@ pub enum ErrorCode {
     EmailCodeNeeded,
     FormNotFound,
     FormStuck,
+    BannerStays,
     FieldNotFilled,
     SubmitRefused,
     SubmitUnconfirmed,

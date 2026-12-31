@@ -851,6 +851,7 @@
     "email_code_needed": "La pagina chiede un codice dalla tua posta e non l'ha ricevuto.",
     "form_not_found": "L'app non ha trovato un modulo di candidatura nella pagina.",
     "form_stuck": "Il modulo non è passato alla pagina successiva.",
+    "banner_stays": "Un banner dei cookie è rimasto sulla pagina dopo che l'app ha premuto il suo pulsante.",
     "field_not_filled": "Un campo del modulo non ha tenuto la risposta.",
     "submit_refused": "La pagina non ha accettato la candidatura.",
     "submit_unconfirmed": "L'app ha premuto invia e non sa se la candidatura è partita.",

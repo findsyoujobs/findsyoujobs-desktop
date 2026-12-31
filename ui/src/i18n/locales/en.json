@@ -849,6 +849,7 @@
     "email_code_needed": "The page wants a code from your email, and it did not get one.",
     "form_not_found": "The app found no application form on the page.",
     "form_stuck": "The form did not go on to its next page.",
+    "banner_stays": "A cookie banner stayed on the page after the app had pressed its button.",
     "field_not_filled": "A field of the form did not keep the answer.",
     "submit_refused": "The page did not take the application.",
     "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",

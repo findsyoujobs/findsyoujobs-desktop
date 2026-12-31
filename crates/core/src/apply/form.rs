@@ -7,12 +7,14 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
-use super::words::Said;
+use super::rules::shown;
+use super::words::{Said, Want};
 use crate::browser::{
     BrowserError, Key, MousePath, Node, Page, PageError, Pressed, Tab, TypingPlan,
 };
 use crate::clock::Deadline;
 use crate::dispatch::Ctx;
+use crate::error::{CoreError, ErrorCode};
 
 const FORM: &str = include_str!("form.js").trim_ascii_end();
 const KEY_GAP: Duration = Duration::from_millis(12);
@@ -51,6 +53,16 @@ pub(super) enum Control {
 pub(super) struct Choice {
     pub label: String,
     pub on: bool,
+    /// The words between this box and the one before it, when they are no label. The first box of a set
+    /// has the words above the set.
+    pub above: Option<Above>,
+}
+
+/// Words above a box that may ask a question of their own.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub(super) struct Above {
+    pub label: String,
+    pub required: bool,
 }
 
 /// What the form says is wrong with a field.
@@ -348,10 +360,10 @@ impl Sheet {
 
     /// Presses the button of a cookie banner that gives away least, and waits until that button is gone.
     /// JazzHR's banner takes 0.2 s to fade out, and a second press in that time misses it.
-    pub async fn end_banner(&self) -> Result<(), BrowserError> {
+    pub async fn end_banner(&self) -> Result<(), CoreError> {
         let buttons = self.buttons().await?.into_iter();
-        let buttons = buttons.filter_map(|(node, one)| Some((one.ends_banner()?, node)));
-        let Some((_, node)) = buttons.min_by_key(|(at, _)| *at) else {
+        let buttons = buttons.filter_map(|(node, one)| Some((one.ends_banner()?, node, one.text)));
+        let Some((_, node, pressed)) = buttons.min_by_key(|(at, ..)| *at) else {
             return Ok(());
         };
         self.click(&node).await?;
@@ -360,11 +372,16 @@ impl Sheet {
         let wait = async |page: Page| {
             let gone = page.ask::<bool>(&node, &script, vec![]);
             match clock.within(Deadline::BANNER_GOES, gone).await {
-                Ok(Err(PageError::NodeGone { .. })) | Err(_) => Ok(()),
-                Ok(gone) => gone.map(drop),
+                Ok(Err(PageError::NodeGone { .. })) => Ok(true),
+                Ok(gone) => gone,
+                Err(_) => Ok(false),
             }
         };
-        self.act(wait).await
+        if self.act(wait).await? {
+            return Ok(());
+        }
+        let detail = format!("the cookie banner stays after a press on {pressed:?}");
+        Err(CoreError::new(ErrorCode::BannerStays, detail))
     }
 
     async fn act<T, F>(&self, action: impl FnOnce(Page) -> F) -> Result<T, BrowserError>
@@ -405,38 +422,39 @@ impl Sheet {
     /// Every field that a person sees now.
     pub async fn seen_fields(&self) -> Result<Vec<Spot>, BrowserError> {
         let read = async |page: Page| page.survey::<Seen>(&call("fields()")).await;
-        let mut spots: Vec<Spot> = Vec::new();
+        let mut sets: Vec<(Node, Field, Vec<Node>)> = Vec::new();
         for (node, seen) in self.act(read).await? {
-            match seen {
-                Seen {
-                    field: Some(mut field),
-                } => {
-                    let said = Said::new(&field.label);
-                    let asks = |spot: &&Spot| Said::new(&spot.field.label) == said;
-                    field.twins = spots.iter().filter(asks).map(|_| 1).sum();
-                    let mut key = FieldKey {
-                        section: field.section.clone(),
-                        within: field.within.clone(),
-                        label: field.label.clone(),
-                        nth: 0,
-                    };
-                    let is_twin = |spot: &&Spot| {
-                        (&spot.key.section, &spot.key.within, &spot.key.label)
-                            == (&key.section, &key.within, &key.label)
-                    };
-                    key.nth = spots.iter().filter(is_twin).count();
-                    spots.push(Spot {
-                        node,
-                        key,
-                        field,
-                        choices: Vec::new(),
-                    });
-                }
-                Seen { field: None } => {
-                    if let Some(spot) = spots.last_mut() {
-                        spot.choices.push(node);
-                    }
-                }
+            match (seen.field, sets.last_mut()) {
+                (Some(field), _) => sets.push((node, field, Vec::new())),
+                (None, Some((_, _, choices))) => choices.push(node),
+                (None, None) => {}
+            }
+        }
+        let mut spots: Vec<Spot> = Vec::new();
+        for (first, set, choices) in sets {
+            let mut choices = choices.into_iter();
+            for mut field in questions(set) {
+                let said = Said::new(&field.label);
+                let asks = |spot: &&Spot| Said::new(&spot.field.label) == said;
+                field.twins = spots.iter().filter(asks).map(|_| 1).sum();
+                let mut key = FieldKey {
+                    section: field.section.clone(),
+                    within: field.within.clone(),
+                    label: field.label.clone(),
+                    nth: 0,
+                };
+                let is_twin = |spot: &&Spot| {
+                    (&spot.key.section, &spot.key.within, &spot.key.label)
+                        == (&key.section, &key.within, &key.label)
+                };
+                key.nth = spots.iter().filter(is_twin).count();
+                let choices: Vec<Node> = choices.by_ref().take(field.choices.len()).collect();
+                spots.push(Spot {
+                    node: choices.first().unwrap_or(&first).clone(),
+                    key,
+                    field,
+                    choices,
+                });
             }
         }
         Ok(spots)
@@ -694,6 +712,34 @@ impl Sheet {
     }
 }
 
+/// The questions that a set of boxes asks. Words between 2 boxes begin a new one when 2 or more boxes
+/// stand under each. A help text under each option begins none.
+fn questions(set: Field) -> Vec<Field> {
+    let mut asked: Vec<Field> = Vec::new();
+    for choice in &set.choices {
+        if let Some(Above { label, required }) = choice.above.clone() {
+            asked.push(Field {
+                label,
+                required,
+                choices: Vec::new(),
+                ..set.clone()
+            });
+        }
+        if let Some(last) = asked.last_mut() {
+            last.choices.push(choice.clone());
+        }
+    }
+    if asked.len() < 2 || asked.iter().any(|one| one.choices.len() < 2) {
+        asked = vec![set];
+    }
+    for one in &mut asked {
+        let options = shown(&one.choices);
+        let offers = |want: Want| want.among(&options).is_some();
+        one.multiple &= !(offers(Want::Yes) && offers(Want::No));
+    }
+    asked
+}
+
 /// Whether a field holds `text`, in its own format. A number may lose the zeros in front of it. A phone
 /// field puts spaces and brackets around the digits, and may leave out the country code.
 pub(super) fn same_text(read: &str, text: &str) -> bool {
@@ -784,10 +830,15 @@ mod banner_tests {
     /// Qube Cinema's real form with its cookie banner, which takes 0.2 s to fade out after the press.
     const FORM: &str = include_str!("../../../../fixtures/apply/jazzhr-cookie-banner.html");
 
-    #[tokio::test]
-    async fn a_cookie_banner_is_gone_once_the_app_has_ended_it() -> Result<(), Box<dyn Error>> {
+    /// What ending the banner of Qube Cinema's form gives, and the banner's buttons before and after.
+    async fn ended(
+        scripts: &'static str,
+    ) -> Result<(Result<(), ErrorCode>, [Vec<String>; 2]), Box<dyn Error>> {
         let (folder, employer) = (TempDir::new()?, FakeLlm::start().await?);
-        let page = [("Content-Type", "text/html; charset=utf-8")];
+        let page = [
+            ("Content-Type", "text/html; charset=utf-8"),
+            ("Content-Security-Policy", scripts),
+        ];
         employer.otherwise(move |_| Reply::new(200, &page).chunk(FORM));
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
@@ -801,12 +852,135 @@ mod banner_tests {
             let ends = buttons.filter(|(_, one)| one.ends_banner().is_some());
             Ok(ends.map(|(_, one)| one.text).collect())
         };
-
-        assert_eq!(shown().await?, ["Dismiss", "REJECT ALL"]);
-        sheet.end_banner().await?;
-        assert_eq!(shown().await?, [""; 0]);
+        let before = shown().await?;
+        let ended = sheet.end_banner().await;
+        let ended = ended.map_err(|error| error.code());
+        let after = shown().await?;
         ctx.browser.close().await;
+        Ok((ended, [before, after]))
+    }
+
+    #[tokio::test]
+    async fn a_cookie_banner_is_gone_once_the_app_has_ended_it() -> Result<(), Box<dyn Error>> {
+        let (ended, [before, after]) = ended("script-src 'unsafe-inline'").await?;
+        assert_eq!(before, ["Dismiss", "REJECT ALL"]);
+        assert_eq!(after, [""; 0]);
+        assert_eq!(ended, Ok(()));
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_cookie_banner_that_stays_is_a_failure_with_a_code() -> Result<(), Box<dyn Error>> {
+        let (ended, [before, after]) = ended("script-src 'none'").await?;
+        assert_eq!(before, after);
+        assert_eq!(ended, Err(ErrorCode::BannerStays));
+        Ok(())
+    }
+
+    /// A set of boxes under "Please answer". Words before a box stand between it and the one before it.
+    fn set(boxes: &[(&str, &str)]) -> Field {
+        let choices = boxes.iter().map(|&(above, label)| Choice {
+            label: label.to_owned(),
+            on: false,
+            above: (!above.is_empty()).then(|| Above {
+                label: above.to_owned(),
+                required: true,
+            }),
+        });
+        Field {
+            section: String::new(),
+            within: String::new(),
+            label: "Please answer".to_owned(),
+            control: Control::Checkboxes,
+            kind: "checkbox".to_owned(),
+            required: true,
+            multiple: true,
+            value: String::new(),
+            on: false,
+            limit: None,
+            format: String::new(),
+            trap: false,
+            error: None,
+            refusal: None,
+            about: String::new(),
+            choices: choices.collect(),
+            twins: 0,
+        }
+    }
+
+    /// The label of each question, whether it takes several answers, and what it offers.
+    fn asked(boxes: &[(&str, &str)]) -> Vec<(String, bool, String)> {
+        let questions = questions(set(boxes)).into_iter();
+        let told = |one: Field| {
+            let labels: Vec<&str> = one.choices.iter().map(|one| one.label.as_str()).collect();
+            let labels = labels.join(", ");
+            (one.label, one.multiple, labels)
+        };
+        questions.map(told).collect()
+    }
+
+    #[test]
+    fn words_between_2_pairs_of_boxes_begin_a_question_of_their_own() {
+        let pairs = [
+            ("Please answer. Are you over 18?", "Yes"),
+            ("", "No"),
+            ("Can you work nights?", "Yes"),
+            ("", "No"),
+        ];
+        let yes_no = || "Yes, No".to_owned();
+        let questions = [
+            (
+                "Please answer. Are you over 18?".to_owned(),
+                false,
+                yes_no(),
+            ),
+            ("Can you work nights?".to_owned(), false, yes_no()),
+        ];
+        assert_eq!(asked(&pairs), questions);
+        let helped = [
+            ("Which do you know?", "Python"),
+            ("3.10 or later", "Rust"),
+            ("2021 edition", "Go"),
+        ];
+        let languages = "Python, Rust, Go".to_owned();
+        assert_eq!(
+            asked(&helped),
+            [("Please answer".to_owned(), true, languages)]
+        );
+    }
+
+    #[test]
+    fn boxes_that_say_yes_and_no_take_1_answer() {
+        let several = |labels: &[&str]| {
+            let boxes: Vec<(&str, &str)> = labels.iter().map(|&label| ("", label)).collect();
+            asked(&boxes).iter().any(|(_, multiple, _)| *multiple)
+        };
+        for labels in [
+            &["Yes", "No"][..],
+            &["Yes, I can", "No, I cannot"],
+            &[
+                "Yes, I have a disability (India)",
+                "No, I don't have a disability (India)",
+            ],
+            &[
+                "Yes",
+                "No",
+                "Not Applicable to the Position I am Applying For",
+            ],
+        ] {
+            assert!(!several(labels), "{labels:?}");
+        }
+        for labels in [
+            &["PT", "FT"][..],
+            &["Evenings", "Nights", "Days"],
+            &[
+                "No previous work experience",
+                "Internship(s)",
+                "Campus job(s)",
+            ],
+        ] {
+            assert!(several(labels), "{labels:?}");
+        }
     }
 
     #[test]

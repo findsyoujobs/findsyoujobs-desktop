@@ -849,6 +849,7 @@
     "email_code_needed": "De pagina wil een code uit je mail en kreeg er geen.",
     "form_not_found": "De app vond geen sollicitatieformulier op de pagina.",
     "form_stuck": "Het formulier ging niet naar de volgende pagina.",
+    "banner_stays": "Een cookiebanner bleef op de pagina staan nadat de app op de knop had gedrukt.",
     "field_not_filled": "Een veld van het formulier hield het antwoord niet vast.",
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
