@@ -1590,6 +1590,7 @@
       "account": "Jouw {{site}}",
       "off": "Sollicitaties gaan uit zonder vraag om een aanbeveling.",
       "connected": "Gekoppeld als {{name}}",
+      "disconnect": "Verbinding verbreken",
       "disconnect_tip": "Vergeet je login voor {{site}} op deze computer. Vragen die niet uitgingen, wachten tot je weer koppelt.",
       "asks": "Wat de app vraagt",
       "first": "Om een aanbeveling vragen vóór het solliciteren",

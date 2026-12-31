@@ -1601,6 +1601,7 @@
       "account": "Il tuo {{site}}",
       "off": "Le candidature partono senza richiesta di segnalazione.",
       "connected": "Collegato come {{name}}",
+      "disconnect": "Scollega",
       "disconnect_tip": "Dimentica il tuo accesso a {{site}} su questo computer. Le richieste non partite aspettano che ti colleghi di nuovo.",
       "asks": "Che cosa chiede",
       "first": "Chiedi una segnalazione prima di candidarti",

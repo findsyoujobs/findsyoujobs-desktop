@@ -47,7 +47,7 @@ function Account({ shell, store, account }: Props) {
         </button>
       )}
       <button type="button" title={t("referrals.settings.disconnect_tip", { site })} onClick={store.disconnect} className={quiet}>
-        {t("mailbox.disconnect")}
+        {t("referrals.settings.disconnect")}
       </button>
     </Row>
   );

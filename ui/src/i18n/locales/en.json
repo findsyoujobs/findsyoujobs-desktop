@@ -1590,6 +1590,7 @@
       "account": "Your {{site}}",
       "off": "Applications go out with no referral ask.",
       "connected": "Connected as {{name}}",
+      "disconnect": "Disconnect",
       "disconnect_tip": "Forgets your sign-in to {{site}} on this computer. The asks that did not go out wait until you connect again.",
       "asks": "What it asks",
       "first": "Ask referrals before applying",

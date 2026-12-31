@@ -1601,6 +1601,7 @@
       "account": "Votre {{site}}",
       "off": "Les candidatures partent sans demande de recommandation.",
       "connected": "Connecté en tant que {{name}}",
+      "disconnect": "Déconnecter",
       "disconnect_tip": "Oublie votre connexion à {{site}} sur cet ordinateur. Les demandes non parties attendent que vous vous reconnectiez.",
       "asks": "Ce qu'elle demande",
       "first": "Demander une recommandation avant de postuler",

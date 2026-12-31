@@ -1601,6 +1601,7 @@
       "account": "Seu {{site}}",
       "off": "As candidaturas saem sem pedido de indicação.",
       "connected": "Conectado como {{name}}",
+      "disconnect": "Desconectar",
       "disconnect_tip": "Esquece seu acesso ao {{site}} neste computador. Os pedidos que não saíram esperam até você conectar de novo.",
       "asks": "O que ele pede",
       "first": "Pedir indicação antes de se candidatar",

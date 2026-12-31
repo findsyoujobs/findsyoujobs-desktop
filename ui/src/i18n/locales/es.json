@@ -1601,6 +1601,7 @@
       "account": "Tu {{site}}",
       "off": "Las candidaturas salen sin pedir recomendación.",
       "connected": "Conectado como {{name}}",
+      "disconnect": "Desconectar",
       "disconnect_tip": "Olvida tu sesión de {{site}} en este ordenador. Las peticiones que no salieron esperan a que vuelvas a conectar.",
       "asks": "Qué pide",
       "first": "Pedir recomendación antes de postularse",
