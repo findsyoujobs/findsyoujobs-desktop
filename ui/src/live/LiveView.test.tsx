@@ -295,7 +295,7 @@ test("while the form waits for a mailed code, the view says so and takes the cod
   const { core, user } = await launch(page);
   expect(screen.queryByText("Waiting for a code")).toBeNull();
   core.answers.set("apply.get", formOf(id, { going, code: codeOf() }));
-  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "running", progress: 0.9, progress_note: "code", error_code: null });
+  await runGoes("code");
   expect(await screen.findByText("Waiting for a code")).toBeTruthy();
   expect(await violations()).toEqual([]);
   await user.type(screen.getByRole("textbox", { name: "Type the code from Tideline" }), "hQ7rTz2M");
@@ -303,6 +303,14 @@ test("while the form waits for a mailed code, the view says so and takes the cod
   expect(sent(core, "apply.code")).toEqual([{ id, code: "hQ7rTz2M" }]);
   await waitFor(() => expect(screen.queryByText("Waiting for a code")).toBeNull());
   expect(core.live.shown()?.page).toBe(7);
+});
+
+test("a candidate with no mailbox gets from the code to the Mailbox section of Settings", async () => {
+  const { core, user } = await launch(page);
+  core.answers.set("apply.get", formOf(id, { going, code: codeOf() }));
+  await runGoes("code");
+  await user.click(await screen.findByRole("button", { name: "Connect your mailbox" }));
+  expect(await screen.findByRole("heading", { name: "Mailbox", level: 2 })).toBeTruthy();
 });
 
 test("the candidate can take the page while the form waits for a code, and gets the question back with the page", async () => {

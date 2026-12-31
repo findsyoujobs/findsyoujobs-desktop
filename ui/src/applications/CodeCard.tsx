@@ -3,11 +3,27 @@ import type { CodeWanted } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 import type { SendingStore } from "./forms";
 
-type Props = { shell: Ready; store: SendingStore; company: string };
+/** Opens another screen of the app. */
+export type Go = (place: "applications" | "live" | "mailbox") => void;
 
-function Card({ shell: { t, settings }, store, company, wanted }: Props & { wanted: CodeWanted }) {
+type Props = { shell: Ready; store: SendingStore; company: string; go: Go };
+
+function Reading({ shell: { t, settings }, wanted: { sent_to: email, pressed_at, gives_up_at } }: { shell: Ready; wanted: CodeWanted }) {
+  const time = new Intl.DateTimeFormat(settings.language, { timeStyle: "medium" });
+  return (
+    <div role="status" className="flex shrink-0 items-center gap-2.5 rounded-[11px] bg-accSoft px-3.5 py-2.5 text-accText">
+      <Icon name="mail" size={17} />
+      <p className="min-w-0 text-13 leading-1.45 wrap-anywhere">
+        <strong>{t("code.reading")}</strong> {t("code.sent", { email, time: time.format(pressed_at), until: time.format(gives_up_at) })}
+      </p>
+    </div>
+  );
+}
+
+function Card({ shell: { t, settings }, store, company, go, wanted }: Props & { wanted: CodeWanted }) {
   const { failed } = useSyncExternalStore(store.subscribe, store.read);
   const [typed, setTyped] = useState("");
   const code = typed.replace(/\s+/g, "");
@@ -20,13 +36,14 @@ function Card({ shell: { t, settings }, store, company, wanted }: Props & { want
       </h2>
       <div role="status" className="text-13 leading-1.45">
         {wanted.refused === null ? (
-          <p>{t("code.line", { company, email: wanted.sent_to, time: time.format(wanted.asked_at) })}</p>
+          <p>{t("code.line", { company, email: wanted.sent_to, time: time.format(wanted.pressed_at) })}</p>
         ) : (
           <>
             <p>{t("code.refused")}</p>
             <blockquote dir="auto" className="font-semibold text-bad wrap-anywhere">{wanted.refused}</blockquote>
           </>
         )}
+        {wanted.mail_error !== null && <p className="text-ink2">{joined(t("code.none"), t(`error.${wanted.mail_error}`))}</p>}
       </div>
       <form
         className="flex items-center gap-2 rounded-xl bg-panel p-1.5 ps-3.5 shadow-flat"
@@ -48,15 +65,19 @@ function Card({ shell: { t, settings }, store, company, wanted }: Props & { want
           <Icon name="up" size={17} />
         </button>
       </form>
-      <p className="text-12 leading-1.45 text-ink2">{t("code.meanwhile", { company, time: time.format(wanted.gives_up_at) })}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="min-w-0 flex-[1_1_200px] text-12 leading-1.45 text-ink2">{t("code.meanwhile", { company, time: time.format(wanted.gives_up_at) })}</p>
+        {wanted.mailbox === "off" && <button type="button" onClick={() => go("mailbox")} className="min-h-[30px] shrink-0 rounded-[9px] bg-panel px-3 text-12.5 font-semibold shadow-flat">{t("code.connect")}</button>}
+      </div>
       {failed?.act === "code" && <Failure t={t} title={t("sending.failed.code")} error={failed.error} again={t("failed.retry")} retry={failed.retry} />}
     </section>
   );
 }
 
-/** Asks for the code that the employer mailed, because the form does not go out without it. */
+/** The code that the employer mailed, without which the form does not go out: the app reads it in the mailbox, or asks for it. */
 export function CodeCard({ store, ...rest }: Props) {
   const { form } = useSyncExternalStore(store.subscribe, store.read);
   const wanted = form.phase === "shown" ? form.form.code : null;
-  return wanted && <Card key={wanted.asked_at} store={store} wanted={wanted} {...rest} />;
+  if (wanted === null) return null;
+  return wanted.mailbox === "reading" ? <Reading shell={rest.shell} wanted={wanted} /> : <Card key={wanted.pressed_at} store={store} wanted={wanted} {...rest} />;
 }

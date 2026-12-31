@@ -1103,6 +1103,10 @@
   },
   "code": {
     "waiting": "En attente d'un code",
+    "reading": "En attente d'un code.",
+    "sent": "Envoyé à {{email}} à {{time}}. L'app abandonne à {{until}}.",
+    "none": "L'app n'a reçu aucun code de votre boîte mail.",
+    "connect": "Connecter votre boîte mail",
     "title": "À vous : le code de {{company}}",
     "line": "{{company}} a envoyé un code à {{email}} à {{time}}. Saisissez-le ci-dessous et l'app termine le formulaire.",
     "refused": "La page n'a pas accepté le dernier code :",

@@ -1103,6 +1103,10 @@
   },
   "code": {
     "waiting": "À espera de um código",
+    "reading": "À espera de um código.",
+    "sent": "Enviado para {{email}} às {{time}}. O app desiste às {{until}}.",
+    "none": "O app não recebeu nenhum código da sua caixa de e-mail.",
+    "connect": "Conectar sua caixa de e-mail",
     "title": "Sua vez: o código de {{company}}",
     "line": "{{company}} enviou um código para {{email}} às {{time}}. Digite-o abaixo e o app termina o formulário.",
     "refused": "A página não aceitou o último código:",

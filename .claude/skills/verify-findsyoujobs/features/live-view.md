@@ -13,7 +13,7 @@ The live view shows the employer's form while the app fills it. The picture is t
 - `live-control` gives the page to the user. Their clicks and keys go to the form, and the app waits.
 - `live-back` gives the page back. The app keeps what the user typed and fills the rest.
 - `live-captcha` shows that the form has a CAPTCHA, which only the user can solve.
-- `live-code` says "Waiting for a code" and takes the code that the employer mailed, under the picture.
+- `live-code` says "Waiting for a code" under the picture. With a connected mailbox the app reads the code there and types it. Without one it asks the user for the code, and "Connect your mailbox" opens Settings.
 - `live-ended` shows that no form is open. The strip says how the run ended, with a button back to the application.
 
 ## How to get to it (user POV)

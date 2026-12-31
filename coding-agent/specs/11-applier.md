@@ -192,7 +192,7 @@ Kind `apply`, lane `apply`, priority 0, profile per [R11.27][R11.27]. Input: app
 7. At the form's last page, the live-page read runs ([R11.32][R11.32]). A clean fill submits at once ([R11.15][R11.15], [R11.16][R11.16]); the switch was checked when the operation was queued ([R11.23][R11.23]).
 8. Record fields, screenshots (1 per page, full page, under `<data>/apply_runs/<id>/`), the outcome and the evidence.
 
-Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 minutes, both through the browser host's deadlines. A form that wants a mailed code keeps its page open for the candidate for up to 20 minutes more, once for each code that the page refuses. The candidate can take the page meanwhile and type the code there. If they hand it back with no code in it, the app asks for the code again.
+Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 minutes, both through the browser host's deadlines. A form that wants a mailed code keeps its page open. The app looks for the mail in the connected mailbox for 3 minutes ([R10.10][R10.10]). If no code comes, or no mailbox is connected, the candidate has 20 minutes to type it. After a code that the page refuses, the candidate has 20 minutes for the next one. The candidate can take the page meanwhile and type the code there. If they hand it back with no code in it, the app starts to look for the code again.
 
 ### 5.4 Actions
 
@@ -406,6 +406,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [R11.43]: 11-applier.md#r11-43
 [R11.44]: 11-applier.md#r11-44
 [R11.45]: 11-applier.md#r11-45
+[R10.10]: 10-mail.md#r10-10
 [R13.16]: 13-chat-agent.md#r13-16
 [chatagentspec]: 13-chat-agent.md
 [R12.19]: 12-linkedin-plugin.md#r12-19

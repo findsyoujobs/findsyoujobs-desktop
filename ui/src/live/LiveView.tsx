@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, useCallback, useSyncExternalStore, type WheelEvent } from "react";
 import type { ApplyStatus, LivePage, MouseAction } from "../api/types";
-import { CodeCard } from "../applications/CodeCard";
+import { CodeCard, type Go } from "../applications/CodeCard";
 import type { ApplicationsStore } from "../applications/tracker";
 import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
@@ -110,10 +110,10 @@ function Strip({ tone, icon, title, line, act }: Told) {
   );
 }
 
-type Props = { shell: Ready; store: LiveStore; applications: ApplicationsStore; leave: () => void; queue: () => void };
+type Props = { shell: Ready; store: LiveStore; applications: ApplicationsStore; go: Go };
 
 /** The form that the app fills now for the application the user opened, as it stands in the app's own Chrome. */
-export function LiveView({ shell, store, applications, leave, queue }: Props) {
+export function LiveView({ shell, store, applications, go }: Props) {
   const { t, settings } = shell;
   const { pages, drawn, failed } = useSyncExternalStore(store.subscribe, store.read);
   const { opened, list } = useSyncExternalStore(applications.subscribe, applications.read);
@@ -140,9 +140,14 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
   if (isTaken) pill = { tone: "good", words: t("live.taken") };
   if (isQueued) pill = { tone: "plain", words: t("applications.stage.queued") };
 
+  function queue(): void {
+    applications.close();
+    go("applications");
+  }
+
   function told(): Told {
     const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
-    if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: leave } };
+    if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: () => go("applications") } };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
     const [title = "", line] = t(isTaken ? "live.taken_strip" : "live.captcha_strip").split("\n");
@@ -194,7 +199,7 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
           )}
         </section>
         {unstopped && unstopped.act !== "code" && <Failure t={t} title={t(`sending.failed.${unstopped.act}`)} error={unstopped.error} again={t("failed.retry")} retry={unstopped.retry} />}
-        {waits ? <CodeCard shell={shell} store={applications.sending} company={card.company} /> : <Strip {...told()} />}
+        {waits ? <CodeCard shell={shell} store={applications.sending} company={card.company} go={go} /> : <Strip {...told()} />}
       </div>
     </main>
   );

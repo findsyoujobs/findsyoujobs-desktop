@@ -18,6 +18,7 @@ use tokio::task::JoinHandle;
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 const NOW: i64 = 1_798_102_800_000;
+const PRESSED_AT: i64 = NOW - 2_000;
 const LIMIT: Duration = Duration::from_mins(20);
 
 struct App {
@@ -61,6 +62,7 @@ impl App {
             sent_to: "asha@example.com".to_owned(),
             length: 8,
             refused: refused.map(str::to_owned),
+            pressed_at: PRESSED_AT,
         };
         let told = Arc::new(Notify::new());
         let (ctx, tells) = (self.ctx.clone(), Arc::clone(&told));
@@ -91,7 +93,9 @@ async fn a_typed_code_reaches_the_run_that_waits_and_no_other() -> Outcome {
         "sent_to": "asha@example.com",
         "length": 8,
         "refused": null,
-        "asked_at": NOW,
+        "mailbox": "off",
+        "mail_error": null,
+        "pressed_at": PRESSED_AT,
         "gives_up_at": NOW + i64::try_from(LIMIT.as_millis())?,
     });
     assert_eq!(app.code().await?, wanted);

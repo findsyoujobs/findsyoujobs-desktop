@@ -24,10 +24,10 @@ export function formOf(id: string, more: Partial<ApplicationForm> = {}): Applica
   return { application_id: id, going: null, code: null, runs: [], answers: [], refused: null, ...more };
 }
 
-/** A code of 8 characters that the site mailed at 9:08, and that the form waits for until 9:28. */
+/** A code of 8 characters that the site mailed at 9:08, and that the form waits for until 9:28, with no mailbox to read. */
 export function codeOf(more: Partial<CodeWanted> = {}): CodeWanted {
   const at = new Date(2026, 11, 30, 9, 8, 2).getTime();
-  return { sent_to: "asha@example.com", length: 8, refused: null, asked_at: at, gives_up_at: at + 20 * 60_000, ...more };
+  return { sent_to: "asha@example.com", length: 8, refused: null, mailbox: "off", mail_error: null, pressed_at: at, gives_up_at: at + 20 * 60_000, ...more };
 }
 
 /** The run that fills a form, at the step `progress_note`. */

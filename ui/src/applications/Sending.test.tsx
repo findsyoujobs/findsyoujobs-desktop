@@ -169,11 +169,24 @@ test("a form that waits for a mailed code asks for it once, and goes on when it 
 test("a code that the page refused is asked for again, with the page's words and an empty field", async () => {
   const { core, user, form } = await launch({ going, code: codeOf() });
   await user.type(form.getByRole("textbox"), "hQ7rTz2M");
-  core.answers.set("apply.get", formOf(id, { going, code: codeOf({ refused: "This code is not right.", asked_at: 1 }) }));
+  core.answers.set("apply.get", formOf(id, { going, code: codeOf({ refused: "This code is not right.", pressed_at: 1 }) }));
   await heard({ progress: 0.9, progress_note: "code" });
   expect(await form.findByText("This code is not right.")).toBeTruthy();
   expect(form.queryByText(/sent a code/)).toBeNull();
   expect(form.getByRole<HTMLInputElement>("textbox").value).toBe("");
+});
+
+test("the app reads the code from the mailbox itself, and asks for it only when none came", async () => {
+  const read = codeOf();
+  const { core, form } = await launch({ going, code: { ...read, mailbox: "reading", gives_up_at: read.pressed_at + 3 * 60_000 } });
+  expect(form.getByText("Waiting for a code.").parentElement?.textContent).toBe("Waiting for a code. Sent to asha@example.com at 9:08:02 AM. The app gives up at 9:11:02 AM.");
+  expect(form.queryByRole("textbox", { name: /code/ })).toBeNull();
+  expect(await violations()).toEqual([]);
+  core.answers.set("apply.get", formOf(id, { going, code: codeOf({ mailbox: "passed", mail_error: "mail_timeout" }) }));
+  await heard({ progress: 0.9, progress_note: "code" });
+  const code = within(await form.findByRole("region", { name: "Your turn: the code from Tideline" }));
+  expect(code.getByText("The app got no code from your mailbox. No mail with a code or link came in time.")).toBeTruthy();
+  expect(code.queryByRole("button", { name: "Connect your mailbox" })).toBeNull();
 });
 
 test("a code that did not reach the form says so, and the candidate can send it again", async () => {

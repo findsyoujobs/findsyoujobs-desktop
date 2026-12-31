@@ -673,7 +673,7 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | Loading | "Opening the form." | none |
 | Behind another form | "Queued for autopilot." "Autopilot fills 1 form at a time." | none |
 
-While a form waits for a mailed code, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the place of the strip, so the candidate can type the code there. It goes away while they have control.
+While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the place of the strip, so the candidate can type the code there. It goes away while they have control.
 
 An application that waits behind another form opens nothing, so its view shows no loading bars and no address bar. The page area shows Casey (calm, 96 px) and "Open the queue", and the header keeps "Stop this application". No board draws this state. Its words come from the Queue below.
 

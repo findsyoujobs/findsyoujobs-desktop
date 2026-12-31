@@ -358,6 +358,8 @@ struct Tries {
     /// A CAPTCHA that the candidate solved can stay on the page.
     has_solved: bool,
     before: Shown,
+    /// Before the press that may have made the site mail a code.
+    pressed_at: i64,
 }
 
 async fn to_the_button(filler: &mut Filler, tries: &mut Tries) -> Result<Node, Stop> {
@@ -428,6 +430,9 @@ async fn through(mut filler: Filler, started: &Started) -> Result<End, Stop> {
         }
         let button = if is_puzzle { None } else { found? };
         let is_by_hand = button.is_none();
+        if !(is_by_hand && tries.before.wants_code) {
+            tries.pressed_at = filler.run.core.clock.now();
+        }
         let form = Submit {
             run: filler.run.clone(),
             run_id: filler.run_id.clone(),
@@ -456,7 +461,7 @@ async fn through(mut filler: Filler, started: &Started) -> Result<End, Stop> {
                         taken.map_err(BrowserError::from)?;
                         filler.run.progress(0.3, "filling");
                     }
-                    entered = code::enter(&filler, refused) => entered?,
+                    entered = code::enter(&filler, refused, tries.pressed_at) => entered?,
                 }
             }
             Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}
