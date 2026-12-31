@@ -72,8 +72,8 @@
     drawn: () => (main() ? true : null),
 
     results: () => {
-      const text = words(main()?.innerText);
-      return main()?.querySelector('a[href*="/in/"], a[href*="/company/"]') || /No (results|conversations|messages)/i.test(text) ? true : null;
+      if (main()?.querySelector('a[href*="/in/"], a[href*="/company/"]')) return true;
+      return /No (results|conversations|messages)/i.test(words(main()?.innerText)) ? false : null;
     },
 
     inbox: () => (talks().length > 0 || /No (conversations|messages)/i.test(words(main()?.innerText)) ? true : null),
