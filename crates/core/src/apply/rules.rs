@@ -1236,7 +1236,6 @@ fn asks_to_sign(label: &Said) -> bool {
             "your legal name",
             "your full legal name",
         ])
-        && !label.has_any(&["pronounce", "preferred"])
 }
 
 /// The options that name 1 kind of work in at most `most` words, when 2 or more do.
