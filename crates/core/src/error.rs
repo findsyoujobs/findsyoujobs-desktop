@@ -144,7 +144,8 @@ pub enum ErrorCode {
     NoPage,
     NoClick,
     NoChoose,
-    NoLineBreak,
+    NoType,
+    NoUpload,
     ElementExpired,
 }
 

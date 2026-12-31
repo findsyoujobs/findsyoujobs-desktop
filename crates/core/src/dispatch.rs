@@ -23,7 +23,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::{broadcast, watch};
 
-use crate::agent::{chats, nudges, tools};
+use crate::agent::{chats, nudges};
 use crate::app;
 use crate::applicant;
 use crate::applications;
@@ -490,7 +490,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "browser.observe",
-        description: "Lists the fields, the buttons and the links of the page. Each has an id for the other browser actions, which ends at the next look",
+        description: "Lists the fields, the buttons and the links of the page. Each has an id, which ends at the next look",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -568,16 +568,19 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "browser.type",
-        description: "Types a text of 1 line in 1 field of the page, in place of what it holds",
+        description: "Types a text in 1 field of the page, in place of what it holds",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::UnlessReadOnly,
+        agent: Agent::Withheld(
+            ErrorCode::NoType,
+            "a text may send something in the user's name as it goes in, and the app can't stop that yet",
+        ),
         #[cfg(feature = "schema")]
         input_schema: schema::<page::TypeText>,
         #[cfg(feature = "schema")]
         output_schema: output_schema::<app::NoOutput>,
-        call: |ctx, input| json_call(ctx, input, tools::type_line),
+        call: |ctx, input| json_call(ctx, input, page::type_text),
     },
     ActionSpec {
         name: "browser.upload",
@@ -585,7 +588,10 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::UnlessReadOnly,
+        agent: Agent::Withheld(
+            ErrorCode::NoUpload,
+            "an upload may send something in the user's name as it goes in, and the app can't stop that yet",
+        ),
         #[cfg(feature = "schema")]
         input_schema: schema::<page::Upload>,
         #[cfg(feature = "schema")]

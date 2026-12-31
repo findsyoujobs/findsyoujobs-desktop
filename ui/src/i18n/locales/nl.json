@@ -988,7 +988,8 @@
     "no_page": "Casey heeft geen pagina open.",
     "no_click": "Casey kan nog niet op een pagina klikken.",
     "no_choose": "Casey kan nog geen optie op een pagina kiezen.",
-    "no_line_break": "Casey kan nog niet meer dan 1 regel op een pagina typen.",
+    "no_type": "Casey kan nog niets op een pagina typen.",
+    "no_upload": "Casey kan nog geen bestand naar een pagina uploaden.",
     "element_expired": "De pagina veranderde voordat Casey iets kon doen."
   },
   "tailored": {

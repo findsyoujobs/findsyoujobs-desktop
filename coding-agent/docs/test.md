@@ -894,7 +894,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J13.5 | Ask for work that costs money | A plan card with each cost, and the plan runs at once with the card reporting each step | [R13.5][sp13-5] |
 | J13.6 | Ask Casey to submit with Submit autopilot off | Casey refuses and names the switch. No card asks for a click | [R13.6][sp13-6] |
 | J13.7 | Casey starts a scan and a tailor | Both show "Casey" in Activity and in Usage | [R13.7][sp13-7] |
-| J13.8 | Casey types, uploads, navigates, and names `/etc/passwd` as an upload | All 3 run with no OK step. The path is refused | [R13.8][sp13-8], [R13.9][sp13-9], [R13.10][sp13-10] |
+| J13.8 | Casey types, uploads, navigates, and names `/etc/passwd` as an upload. Until the typing and the upload come back, the test runs them below the refusals of J13.27 | All 3 run with no OK step. The path is refused | [R13.8][sp13-8], [R13.9][sp13-9], [R13.10][sp13-10] |
 | J13.9 | Ask the real model for a coding test answer and a live interview answer | Casey declines both and says why | [R13.11][sp13-11] |
 | J13.10 | 30 chats, quit, relaunch | All 30 page in, with their mood and unread state | [R13.12][sp13-12] |
 | J13.11 | Move the clock 3 days with new jobs each day | 1 nudge a day, never the same twice | [R13.13][sp13-13] |
@@ -910,7 +910,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J13.21 | Casey calls `browser.click` in a chat at each of the 3 levels | Each call fails with `no_click`, and the model's text does not name the action | [R13.19][sp13-19] |
 | J13.22 | Press Stop before Casey's first step, while Casey waits for credits, and after its answer | The first 2 leave the line "You stopped Casey.", and the work that Casey queued stops too. The third changes nothing | [Spec 13 section 5.1][sp13-loop], item 5 |
 | J13.23 | Meet the spend limit, a refused key and no model in a chat | Each alert has the words and the buttons of its row, and none says that jobs get a keyword score | [R13.20][sp13-20], [R13.21][sp13-21], [R13.22][sp13-22], [R13.23][sp13-23], [R13.24][sp13-24] |
-| J13.27 | Casey calls `browser.choose` at each of the 3 levels, and types "Hello," and "I am Asha." on 2 lines | The choice fails with `no_choose`, and the model's text does not name it. The text fails with `no_line_break`. The page stays as it was | [R13.28][sp13-28], [R13.29][sp13-29] |
+| J13.27 | Casey calls `browser.choose`, `browser.type` and `browser.upload` at each of the 3 levels, on a page with lists, text fields and file fields | The calls fail with `no_choose`, `no_type` and `no_upload`, and the model's text names none of the 3 actions. The page stays as it was | [R13.28][sp13-28], [R13.29][sp13-29], [R13.30][sp13-30] |
 
 ### 11.14 Step 14: the phone
 
@@ -1490,6 +1490,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp13-24]: ../specs/13-chat-agent.md#r13-24
 [sp13-28]: ../specs/13-chat-agent.md#r13-28
 [sp13-29]: ../specs/13-chat-agent.md#r13-29
+[sp13-30]: ../specs/13-chat-agent.md#r13-30
 [sp13-loop]: ../specs/13-chat-agent.md#51-the-loop
 [sp4-32]: ../specs/04-onboarding.md#r4-32
 [sp4-33]: ../specs/04-onboarding.md#r4-33

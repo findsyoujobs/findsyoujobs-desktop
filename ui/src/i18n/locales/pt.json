@@ -992,7 +992,8 @@
     "no_page": "O Casey não tem nenhuma página aberta.",
     "no_click": "O Casey ainda não pode clicar em uma página.",
     "no_choose": "O Casey ainda não pode escolher uma opção em uma página.",
-    "no_line_break": "O Casey ainda não pode digitar mais de 1 linha em uma página.",
+    "no_type": "O Casey ainda não pode digitar em uma página.",
+    "no_upload": "O Casey ainda não pode enviar um arquivo para uma página.",
     "element_expired": "A página mudou antes que o Casey pudesse agir."
   },
   "tailored": {

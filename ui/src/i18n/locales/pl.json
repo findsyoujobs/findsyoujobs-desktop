@@ -996,7 +996,8 @@
     "no_page": "Casey nie ma otwartej żadnej strony.",
     "no_click": "Casey nie może jeszcze klikać na stronie.",
     "no_choose": "Casey nie może jeszcze wybierać opcji na stronie.",
-    "no_line_break": "Casey nie może jeszcze wpisać na stronie więcej niż 1 wiersza.",
+    "no_type": "Casey nie może jeszcze pisać na stronie.",
+    "no_upload": "Casey nie może jeszcze przesłać pliku na stronę.",
     "element_expired": "Strona zmieniła się, zanim Casey zdążył coś zrobić."
   },
   "tailored": {

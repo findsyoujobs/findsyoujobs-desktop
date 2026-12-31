@@ -160,7 +160,8 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "no_page",
     "no_click",
     "no_choose",
-    "no_line_break",
+    "no_type",
+    "no_upload",
     "element_expired",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
