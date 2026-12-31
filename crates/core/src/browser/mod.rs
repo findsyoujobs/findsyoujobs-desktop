@@ -65,6 +65,14 @@ impl Host {
         }
     }
 
+    /// Starts the Chrome that prints and the one that visits sites, unless they run. The second waits for the
+    /// first, because only the first start has to read Chrome from the disk.
+    pub async fn start(&self) -> Result<(), BrowserError> {
+        self.printer.use_chrome().await?;
+        self.sites.use_chrome().await?;
+        Ok(())
+    }
+
     /// Opens a blank tab for a site, and starts Chrome when it does not run.
     pub async fn open(&self, jar: Jar) -> Result<Tab, BrowserError> {
         Tab::open(&self.sites, jar, &self.clock).await

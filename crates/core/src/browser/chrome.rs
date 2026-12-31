@@ -259,8 +259,12 @@ impl Profile {
             }
             Ok(chrome)
         };
+        let began = self.clock.running();
         let started = self.clock.within(Deadline::BROWSER_LAUNCH, start).await;
-        started.unwrap_or(Err(BrowserError::Deadline))
+        started.unwrap_or_else(|TimedOut| {
+            let waited_ms = self.clock.running() - began;
+            Err(BrowserError::NoAnswer { waited_ms })
+        })
     }
 
     async fn launch(
