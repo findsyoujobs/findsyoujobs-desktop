@@ -7,13 +7,13 @@ Casey is the app's chat agent. A round button in the corner of every screen open
 - `casey-bubble` shows how many chats have an answer the user has not read.
 - `casey-turn` shows the plan before it spends, each step as it runs, and the answer.
 - `casey-undo` puts back a setting that Casey changed.
-- `casey-stop` ends a turn that runs.
+- `casey-stop` ends a turn that runs, says so outside the bubbles, and keeps the work log open.
 - `casey-limit` says that a spend limit holds the work Casey queued, and that work goes on once the user raises the limit.
 - `casey-refused` says that the provider refused the key, and leads to a new key or another model.
 - `casey-no-model` says that Casey needs a model, and sends nothing.
 - `casey-job` keeps 1 chat for each job, opened from the job.
 - `casey-level` sets how far Casey goes by itself in 1 chat.
-- `casey-nudge` shows at most 1 line a day beside the button.
+- `casey-nudge` shows at most 1 piece of news a day beside the button, and what a press on it opens.
 
 ## How to get to it (user POV)
 
@@ -59,9 +59,22 @@ Preconditions:
   ```
 
   Click "Open Casey" and "New chat", wait for `button "Find new jobs that fit me"`, and send `Score 1 job`. Run `qa.py wait --run <run> --line 'text "Casey · paused, the spend limit is reached"'`. The plan has `Waiting`, and the alert has "Raise the limit". Run `qa.py shot --run <run> 2-limit`.
+- **Stop while work waits.** Keep the limit at `0`. Write these 3 lines, with the id of a job without a score in place of `<job>`:
+
+  ```sh
+  cat > "$box/say" <<'LINES'
+  {"say":"Found the new jobs","plan":[{"step":"Find the new jobs","tool":"jobs.list"},{"step":"Score the best job","tool":"scoring.run"},{"step":"Tailor your resume for it","tool":"documents.generate"}],"call":{"tool":"jobs.list","args":{"limit":5}}}
+  {"say":"Score the best job","call":{"tool":"scoring.run","args":{"jobs":["<job>"],"price":{"each_usd":1,"provider":"openrouter","model":"anthropic/claude-haiku-5.5"}}}}
+  held
+  LINES
+  ```
+
+  Click "New chat" and send `Score the best job`. Wait for `text "Waiting"`, and click "Stop Casey". The log is open and ends with `Score the best job · Stopped`. The plan has `1 of 3 done`, `Stopped` and `Not started`. The line `You stopped Casey.` stands under the plan. Run `qa.py shot --run <run> 5-stopped-work`.
 - **Raise it.** Set the limit back to `3` in Usage. Open Casey. The alert is gone, the plan has `1 of 1 done`, and `$box/log` has 1 more line `score <title>`.
 - **Have the key refused.** Write `refused` to `$box/say`, and send `Try it`. Run `qa.py wait --run <run> --line 'heading "OpenRouter refused this key."'`. The header says `Casey · stopped, the key was refused`. Run `qa.py shot --run <run> 3-refused`. "Pick a model" opens the menu of the models, and "Paste a new key" opens Settings, AI models.
 - **Take the model away.** Click "Remove, OpenRouter" there, and open Casey. The alert has "Casey needs a model to answer", and "Send" is disabled. Run `qa.py shot --run <run> 4-no-model`.
+
+- **Get a nudge.** Run `qa.py quit --run <run>`, then `sqlite3 "$data/findsyoujobs.sqlite" "DELETE FROM nudges"`, which stands for a new day, and launch again on the same run. Beside the button, the news is `New jobs since yesterday:` with their number, and the line under it is `Show the new jobs`. Run `qa.py shot --run <run> 6-nudge`. Click the news. Discover shows the tab "New", and the note is gone. A new job with a score of 85 or more comes first, with `Open the job`. After "Get a coding test" in [Mail](./mail.md), a reply comes before both, with `Open the application`.
 
 ## Gotchas
 
