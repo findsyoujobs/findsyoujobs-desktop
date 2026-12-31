@@ -5,6 +5,7 @@ mod chrome;
 mod error;
 mod hang;
 mod installed;
+pub mod live;
 mod tab;
 
 use std::path::{Path, PathBuf};
@@ -18,6 +19,7 @@ pub use findsyoujobs_cdp::page::{
 pub use chrome::installed_at;
 pub use error::BrowserError;
 pub use installed::{BrowserStatus, InstalledChrome, status};
+pub use live::{Frame, Live, Watched};
 pub use tab::Tab;
 
 use crate::clock::{Clock, Deadline};

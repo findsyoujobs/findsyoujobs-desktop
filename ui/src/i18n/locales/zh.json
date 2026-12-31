@@ -804,6 +804,7 @@
     "browser_missing": "这台电脑上没有 Google Chrome。应用需要它来生成 PDF。",
     "browser_failed": "Google Chrome 无法生成 PDF。",
     "browser_timed_out": "Google Chrome 生成 PDF 用时过长。",
+    "page_closed": "应用已处理完此页面并将其关闭。",
     "file_not_written": "应用无法把文件写入“下载”文件夹。",
     "paused": "AI 服务商连续出错，因此应用暂停了调用。",
     "unknown_question": "应用中已没有这个问题。",
@@ -1094,6 +1095,11 @@
       "send": "发送给 {{company}}"
     },
     "calls": "部分答案可能会调用你的 AI 模型。"
+  },
+  "live": {
+    "open": "打开实时画面",
+    "page": "应用正在处理的页面",
+    "failed": "页面没有显示"
   },
   "mailbox": {
     "line": "你整个求职过程使用的唯一地址。",

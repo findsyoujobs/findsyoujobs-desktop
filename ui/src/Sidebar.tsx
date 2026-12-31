@@ -6,7 +6,7 @@ import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
 export type Screen = "discover" | "applications" | "resume" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen; jobs: number; applications: number; spent: number | undefined; go: (screen: Screen) => void };
+type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; applications: number; spent: number | undefined; go: (screen: Screen) => void };
 
 const looks = {
   top: { row: "min-h-10 text-14", weight: "font-medium", icon: 18 },

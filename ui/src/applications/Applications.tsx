@@ -221,7 +221,7 @@ function Screen({ title, line, add, busy, children }: { title: string; line?: st
   );
 }
 
-export function Applications({ shell, store, models, applicant }: Props & { models: ModelsStore; applicant: ApplicantStore }) {
+export function Applications({ shell, store, models, applicant, watch }: Props & { models: ModelsStore; applicant: ApplicantStore; watch: () => void }) {
   const { t, settings } = shell;
   const { list, opened, logging, drafts, moved } = useSyncExternalStore(store.subscribe, store.read);
   const { reading } = useSyncExternalStore(store.tailored.subscribe, store.tailored.read);
@@ -267,7 +267,7 @@ export function Applications({ shell, store, models, applicant }: Props & { mode
       ) : (
         <Board shell={shell} store={store} cards={cards} />
       )}
-      {opened && <Detail shell={shell} store={store} models={models} applicant={applicant} opened={opened} draft={drafts.get(opened.id)} />}
+      {opened && <Detail shell={shell} store={store} models={models} applicant={applicant} watch={watch} opened={opened} draft={drafts.get(opened.id)} />}
       {reading && <TailoredDialog key={reading.card.id} shell={shell} store={store.tailored} models={models} reading={reading} />}
       {logging && <LogForm shell={shell} store={store} logging={logging} />}
     </Screen>
