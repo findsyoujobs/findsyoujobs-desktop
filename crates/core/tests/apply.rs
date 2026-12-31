@@ -140,7 +140,16 @@ impl App {
     }
 
     async fn closed(self) -> Outcome {
-        self.ctx.browser.close().await;
+        self.leaves_chrome().await
+    }
+
+    /// Closes Chrome as a quit does. The app kills a Chrome that does not close in time, so its clock goes on.
+    async fn leaves_chrome(&self) -> Outcome {
+        let close = async {
+            self.ctx.browser.close().await;
+            Ok(())
+        };
+        self.soon(Some(LIST_OPENS), close).await?;
         chrome_is_gone(self.folder.path()).await
     }
 
@@ -387,8 +396,7 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
         let held = [&field["source"], &field["answer"], &field["state"]];
         assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
     }
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// The question or the field whose label ends in `words`.
@@ -436,8 +444,7 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
         let held = [&field["source"], &field["answer"], &field["state"]];
         assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
     }
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// Clarisights' form has 2 consent boxes next to each other, and only the first is required. It writes
@@ -467,8 +474,7 @@ async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome
     assert_eq!(consents, [agrees, declines], "{form:#}");
     let asked = "Years of Experience; Which BI tools have you used hands-on to build reports or dashboards?; Why do you think this role is great for you ?";
     assert_eq!(form["runs"][0]["detail"], asked);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// The date field on IPinfo's JazzHR form drops each letter that a person types.
@@ -491,8 +497,7 @@ async fn r11_9_a_date_goes_in_the_way_jazzhr_writes_one() -> Outcome {
         date.chars().all(|c| c.is_ascii_digit() || c == '-'),
         "{date}"
     );
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -512,8 +517,7 @@ async fn r11_32_a_resume_goes_in_behind_the_button_that_hides_its_field() -> Out
     let resume = answers.iter().find(|one| one["label"] == "Resume");
     let resume = resume.ok_or("the record has no resume")?;
     assert_eq!(resume["state"], "filled", "{:#}", form["runs"][0]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -607,8 +611,7 @@ async fn r11_4_a_model_that_puts_dates_in_the_name_of_an_employer_is_asked_again
     };
     let says = |body: &[u8]| String::from_utf8_lossy(body).contains("has no dates");
     assert_eq!([says(&first.body), says(&again.body)], [false, true]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -617,8 +620,7 @@ async fn r11_9_an_answer_of_0_is_typed_before_the_app_presses_submit() -> Outcom
     let form = app.ended(&id).await?;
     let run = &form["runs"][0];
     assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -629,8 +631,7 @@ async fn r11_32_a_menu_that_shows_another_answer_than_the_plan_stops_the_press()
     assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
     assert_eq!(ended, ["waiting_for_user", "needs_answer", RELATIVES]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -646,8 +647,7 @@ async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() ->
     assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
     assert_eq!(ended, ["waiting_for_user", "needs_answer", "First Name"]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 const FORM: &str = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
@@ -679,8 +679,7 @@ async fn r9_5_what_the_candidate_types_in_the_form_stays_after_the_hand_back() -
     };
     assert_eq!(of("First Name"), ["candidate", "k", "filled"]);
     assert_eq!(of("Last Name"), ["applicant", "Verma", "filled"]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -699,8 +698,7 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
         ends,
         [(&json!("unconfirmed"), &json!("submit_unconfirmed"))]
     );
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// Whether the app refused a call because `stops_before_submit` is on.
@@ -823,8 +821,7 @@ async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notic
     let years = ["Start date year", "End date year"].map(|label| answered(&form, label));
     let from_the_resume = ["2013", "2017"].map(|year| ["resume", year, "filled"]);
     assert_eq!(years, from_the_resume, "{:#}", form["answers"]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// What each menu of DoorDash's form shows, by the first words of its question.
@@ -857,8 +854,7 @@ const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
 async fn at_doordash(form: &'static str) -> Outcome<Value> {
     let (app, _employer, id) = answering(form, &SHOWN_AT_DOORDASH, "").await?;
     let form = app.ended(&id).await?;
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await?;
+    app.leaves_chrome().await?;
     Ok(form)
 }
 
@@ -912,8 +908,7 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     assert!(sent.is_none(), "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
     assert_eq!(ended, ["failed", "field_not_filled", "Date"]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// Lever's question about pronouns has 10 boxes with 1 name, and "Custom" with none. The app fills a form
@@ -925,8 +920,7 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
     app.start(&id).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
     assert_eq!(form["runs"][0]["status"], "filling");
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
