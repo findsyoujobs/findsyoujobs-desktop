@@ -52,7 +52,7 @@ const ways: Readonly<Record<Way, string>> = {
 };
 
 /** Scrolls the page and not the open step, and starts at the end, so a message that shows above a button leaves the button in sight. */
-const toItsEnd = "flex-col-reverse overflow-y-auto";
+const toItsEnd = "scroll-pane flex-col-reverse";
 /** The middle of the window, where a scroll bar beside the page does not move the card. */
 const inTheMiddle = "ms-[calc(50vw-404px)] mb-auto shrink-0 pb-2";
 
