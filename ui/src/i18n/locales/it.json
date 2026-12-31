@@ -1509,6 +1509,7 @@
     "signal": {
       "throttled": "ha chiesto di rallentare",
       "limit": "1 tipo di richiesta non parte più",
+      "limit_searches": "le ricerche di persone non partono più",
       "restricted": "inviti limitati"
     },
     "meter": {
@@ -1766,10 +1767,12 @@
       "not_now": "Non ora, lascia le richieste in pausa",
       "throttled": "{{site}} ha chiesto all'app di rallentare: {{when}}.",
       "limit": "{{site}} non accetta più 1 tipo di richiesta, visto: {{when}}.",
+      "limit_searches": "{{site}} non accetta più ricerche di persone, visto: {{when}}.",
       "restricted": "{{site}} ha limitato il tuo account, visto: {{when}}.",
       "until": "Tutto ciò che l'app fa su {{site}} è in pausa fino a: {{when}}.",
       "until_invites": "Gli inviti sono in pausa fino a: {{when}}.",
       "until_messages": "I messaggi sono in pausa fino a: {{when}}.",
+      "until_searches": "L'app non cerca nuove persone fino a: {{when}}.",
       "for_good": "{{site}} non indica una fine, quindi l'app non fa altro lì. Le candidature continuano a partire.",
       "then": "Dopo, l'app invia al massimo {{number}} inviti al giorno.",
       "details": "Mostra dettagli"

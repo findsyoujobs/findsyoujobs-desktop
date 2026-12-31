@@ -1498,6 +1498,7 @@
     "signal": {
       "throttled": "asked to slow down",
       "limit": "no more of 1 kind of ask",
+      "limit_searches": "no more people searches",
       "restricted": "invitations limited"
     },
     "meter": {
@@ -1749,10 +1750,12 @@
       "not_now": "Not now, keep the asks paused",
       "throttled": "{{site}} asked the app to slow down, {{when}}.",
       "limit": "{{site}} takes no more asks of 1 kind, seen {{when}}.",
+      "limit_searches": "{{site}} takes no more people searches, seen {{when}}.",
       "restricted": "{{site}} limited your account, seen {{when}}.",
       "until": "Everything the app does on {{site}} is paused until {{when}}.",
       "until_invites": "Invites are paused until {{when}}.",
       "until_messages": "Messages are paused until {{when}}.",
+      "until_searches": "The app looks for no new people until {{when}}.",
       "for_good": "{{site}} names no end, so the app does nothing more there. Applications keep going out.",
       "then": "After it the app sends at most {{number}} invites a day.",
       "details": "Show details"

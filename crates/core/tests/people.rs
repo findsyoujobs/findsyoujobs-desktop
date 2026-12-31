@@ -1217,6 +1217,55 @@ async fn r12_6_a_limit_gives_the_invite_back_and_stops_invites_for_7_days() -> O
 }
 
 #[tokio::test]
+async fn r12_7_a_limit_on_people_searches_stops_the_searches_and_an_invite_still_goes_out()
+-> Outcome {
+    let app = App::in_chrome().await?;
+    app.site.on("people", two_people());
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    let for_ms = u64::try_from(DAY.as_millis())?;
+    let limit = Fault::LimitReached {
+        for_ms: Some(for_ms),
+    };
+    app.site.on("people", Says::Now(Err(limit)));
+    let id = app.start_for("Data Engineer").await?;
+    assert_eq!(app.failed("people_find").await?, "people_paused");
+    let account = app.call("people.get", json!({})).await?;
+    let ends_at = app.ctx.clock.now() + i64::try_from(for_ms)?;
+    assert_eq!(account["pause"]["signal"], "limit");
+    assert_eq!(account["pause"]["meter"], "searches");
+    assert_eq!(account["pause"]["until"], ends_at);
+    let press = app.refused("referrals.discover", json!({ "id": id }));
+    assert_eq!(press.await?, ErrorCode::PeoplePaused);
+
+    for _ in 0..2 {
+        app.site.on("invite", sent(NOTED));
+    }
+    app.seam.run(FIRST);
+    let is_sent = |account: &Value| account["meters"][0]["windows"][0]["used"] == 1;
+    app.until("people.get", is_sent).await?;
+    for reads in 1..=2 {
+        let (talks, accepted) = (Vec::new(), Vec::new());
+        let inbox = Found::Inbox { talks, accepted };
+        app.site.on("inbox", Says::Now(Ok(inbox)));
+        app.seam.run(HOUR * 7);
+        let is_read =
+            |account: &Value| app.site.times("inbox") == reads && account["is_reading"] == false;
+        app.until("people.get", is_read).await?;
+    }
+    assert_eq!(app.site.times("people"), 2);
+
+    let name = "Asha Verma".to_owned();
+    app.site
+        .on("session", Says::Now(Ok(Found::Session { name })));
+    app.site.on("people", nobody());
+    app.seam.run(HOUR * 10);
+    app.until("people.get", |_| app.site.times("people") == 3)
+        .await?;
+    app.end().await
+}
+
+#[tokio::test]
 async fn r12_7_a_restriction_stops_the_site_and_the_application_still_goes_out_after_2_days()
 -> Outcome {
     let app = App::connected().await?;

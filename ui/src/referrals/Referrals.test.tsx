@@ -337,6 +337,18 @@ test("every person says why the app did not ask them, or what comes next", async
   for (const [name, words] of Object.entries(steps)) if (name !== "paused") expect(said.get(name), name).toMatch(words);
 });
 
+test.each([
+  ["invites", /^LinkedIn takes no more asks of 1 kind, seen .*\. Invites are paused until Jan 9\b.*Applications keep going out\.$/, "Free account · no more of 1 kind of ask", false],
+  ["messages", /^LinkedIn takes no more asks of 1 kind, seen .*\. Messages are paused until Jan 9\b.*Applications keep going out\.$/, "Free account · no more of 1 kind of ask", false],
+  ["searches", /^LinkedIn takes no more people searches, seen .*\. The app looks for no new people until Jan 9\b.*Applications keep going out\.$/, "Free account · no more people searches", true],
+] as const)("a limit on %s says what stopped and until when, and the rest goes on", async (meter, banner, line, stopsFind) => {
+  await open(story({ pause: { signal: "limit", meter, since: 0, until: Date.UTC(2027, 0, 9, 12) } }));
+  expect(screen.getByRole("alert").querySelector("p")?.textContent).toMatch(banner);
+  expect(screen.getByText(line)).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Read replies" }).disabled).toBe(false);
+  for (const find of screen.getAllByRole<HTMLButtonElement>("button", { name: /^Find 10 more people/ })) expect(find.disabled).toBe(stopsFind);
+});
+
 const stops: readonly [string, Partial<PeopleAccount>, RegExp, RegExp, [string, string] | undefined][] = [
   ["signed out", { state: "signed_out" }, /^LinkedIn signed you out, seen .*2 asks wait, and applications still go out after their wait\.$/, /^Paused since .* It goes out about 20 minutes after you sign in again\.$/, ["Sign in to LinkedIn", "people.connect"]],
   ["a check for humans", { state: "checkpoint" }, /^LinkedIn wants to check that it is you, seen .*Only you can do that check\./, /^Paused until you do the check of LinkedIn\.$/, ["Open the check", "people.connect"]],
@@ -353,6 +365,7 @@ test.each(stops)("%s: every screen says what stopped the asks, each ask says how
   expect(screen.getByRole("alert").querySelector("p")?.textContent).toMatch(banner);
   expect(cells(screen.getAllByRole("table")[0] as HTMLElement)[0]?.at(-1)?.split(" | ")[1]).toMatch(row);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Read replies" }).disabled).toBe(true);
+  for (const find of screen.getAllByRole<HTMLButtonElement>("button", { name: /^Find 10 more people/ })) expect(find.disabled).toBe(true);
   expect(within(screen.getByRole("alert")).queryByRole("button", { name: "Show details" })).toBeNull();
   if (act === undefined) return;
   await press(user, act[0]);

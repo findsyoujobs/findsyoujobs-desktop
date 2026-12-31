@@ -17,7 +17,8 @@ export function accountName(shell: Ready, { state, name, site, pause }: PeopleAc
 function accountLine(shell: Ready, { settings, state, pause, read_at }: PeopleAccount): string {
   const { t } = shell;
   const read = read_at === null ? t("referrals.account.never_read") : t(state === "connected" ? "referrals.account.read" : "referrals.account.last_read", { when: stamp(shell, read_at) });
-  return [t(`referrals.membership.${settings.membership}`), pause === null ? read : t(`referrals.signal.${pause.signal}`)].join(" · ");
+  const says = pause === null ? read : t(pause.meter === "searches" ? "referrals.signal.limit_searches" : `referrals.signal.${pause.signal}`);
+  return [t(`referrals.membership.${settings.membership}`), says].join(" · ");
 }
 
 function Meter({ shell, use }: { shell: Ready; use: MeterUse }) {

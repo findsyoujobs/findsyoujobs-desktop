@@ -1498,6 +1498,7 @@
     "signal": {
       "throttled": "要求放慢速度",
       "limit": "有 1 种请求不能再发",
+      "limit_searches": "不能再搜索人员",
       "restricted": "邀请受限"
     },
     "meter": {
@@ -1749,10 +1750,12 @@
       "not_now": "现在不，让请求保持暂停",
       "throttled": "{{site}} 要求应用放慢速度，{{when}}。",
       "limit": "{{site}} 不再接受 1 种请求，发现于 {{when}}。",
+      "limit_searches": "{{site}} 不再接受人员搜索，发现于 {{when}}。",
       "restricted": "{{site}} 限制了你的账号，发现于 {{when}}。",
       "until": "应用在 {{site}} 上的一切操作暂停至 {{when}}。",
       "until_invites": "邀请暂停至 {{when}}。",
       "until_messages": "消息暂停至 {{when}}。",
+      "until_searches": "应用在 {{when}} 之前不再寻找新的人。",
       "for_good": "{{site}} 没有说明何时结束，所以应用不再在那里做任何事。申请继续发出。",
       "then": "之后应用每天最多发 {{number}} 个邀请。",
       "details": "查看详情"

@@ -1,4 +1,6 @@
-use findsyoujobs_people::{Ask as Want, Card, Fault, Found, Line, Outcome, Person, Talk, Why};
+use findsyoujobs_people::{
+    Ask as Want, Card, Fault, Found, Line, Meter, Outcome, Person, Talk, Why,
+};
 use findsyoujobs_store::people::{
     self as store, AccountState, Ask, AskKind, AskState, Employer, Referral, Signal,
 };
@@ -386,8 +388,8 @@ fn keep_fault(
             shown(db, Signal::Restricted, None, *for_ms, *is_final, now)?;
         }
         Fault::LimitReached { for_ms } => {
-            let kind = ask.map_or(AskKind::Invite, |ask| ask.kind);
-            shown(db, Signal::Limit, Some(kind), *for_ms, false, now)?;
+            let met = ask.map_or(Meter::Searches, |ask| meter(ask.kind));
+            shown(db, Signal::Limit, Some(met), *for_ms, false, now)?;
             if let Some(ask) = ask.filter(|ask| ask.state == AskState::Queued) {
                 store::put_back(db, &ask.id, now)?;
             }
@@ -443,14 +445,14 @@ fn become_state(db: &Connection, state: AccountState, now: i64) -> Result<(), St
 fn shown(
     db: &Connection,
     signal: Signal,
-    kind: Option<AskKind>,
+    meter: Option<Meter>,
     for_ms: Option<u64>,
     is_final: bool,
     now: i64,
 ) -> Result<(), StoreError> {
     let shown = Shown {
         signal,
-        meter: kind.map(meter),
+        meter,
         for_ms,
         is_final,
     };

@@ -1498,6 +1498,7 @@
     "signal": {
       "throttled": "vroeg om rustiger aan te doen",
       "limit": "1 soort vraag gaat niet meer",
+      "limit_searches": "zoeken naar mensen gaat niet meer",
       "restricted": "uitnodigingen beperkt"
     },
     "meter": {
@@ -1749,10 +1750,12 @@
       "not_now": "Niet nu, laat de vragen gepauzeerd",
       "throttled": "{{site}} vroeg de app om rustiger aan te doen: {{when}}.",
       "limit": "{{site}} neemt 1 soort vraag niet meer aan, gezien: {{when}}.",
+      "limit_searches": "{{site}} neemt geen zoekopdrachten naar mensen meer aan, gezien: {{when}}.",
       "restricted": "{{site}} heeft je account beperkt, gezien: {{when}}.",
       "until": "Alles wat de app op {{site}} doet, is gepauzeerd tot {{when}}.",
       "until_invites": "Uitnodigingen zijn gepauzeerd tot {{when}}.",
       "until_messages": "Berichten zijn gepauzeerd tot {{when}}.",
+      "until_searches": "De app zoekt geen nieuwe mensen tot {{when}}.",
       "for_good": "{{site}} noemt geen einde, dus de app doet daar niets meer. Sollicitaties blijven uitgaan.",
       "then": "Daarna verstuurt de app hoogstens {{number}} uitnodigingen per dag.",
       "details": "Details tonen"

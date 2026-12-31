@@ -243,12 +243,16 @@ impl Desk {
         }
     }
 
-    fn may_send_at(&self, ask: &Ask, budgets: &[Budget], now: i64) -> Option<i64> {
-        let meter = meter(ask.kind);
-        let mut at = limits::free_at(meter, budgets, &self.spends, now)?;
-        if let Some(pause) = limits::stops_send(&self.pauses, meter) {
-            at = at.max(pause.until_at?);
+    fn free_at(&self, meter: Meter, budgets: &[Budget], now: i64) -> Option<i64> {
+        let at = limits::free_at(meter, budgets, &self.spends, now)?;
+        match limits::stops_meter(&self.pauses, meter) {
+            Some(pause) => pause.until_at.map(|until| at.max(until)),
+            None => Some(at),
         }
+    }
+
+    fn may_send_at(&self, ask: &Ask, budgets: &[Budget], now: i64) -> Option<i64> {
+        let at = self.free_at(meter(ask.kind), budgets, now)?;
         Some(at.max(ask.due_at).max(self.account.next_send_at))
     }
 
@@ -402,7 +406,7 @@ impl Desk {
             });
         }
         if self.asks_people()
-            && let Some(free_at) = limits::free_at(Meter::Searches, budgets, &self.spends, now)
+            && let Some(free_at) = self.free_at(Meter::Searches, budgets, now)
         {
             let open = self.referrals.iter().filter(|one| waits(one));
             let open = open.filter(|one| one.searched_at.is_none());

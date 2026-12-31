@@ -4611,6 +4611,16 @@
       ],
       "title": "Level"
     },
+    "LimitOn": {
+      "description": "What the site takes no more of, when it names a limit.",
+      "enum": [
+        "invites",
+        "messages",
+        "searches"
+      ],
+      "title": "LimitOn",
+      "type": "string"
+    },
     "LimitUse": {
       "description": "How far 1 spend limit is used.",
       "properties": {
@@ -7930,13 +7940,13 @@
         "meter": {
           "anyOf": [
             {
-              "$ref": "#/$defs/PeopleMeter"
+              "$ref": "#/$defs/LimitOn"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The meter that a limit stops. Any other signal stops all work."
+          "description": "What a limit stops. Any other signal stops all work."
         },
         "signal": {
           "$ref": "#/$defs/PeopleSignal"

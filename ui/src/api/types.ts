@@ -634,6 +634,10 @@ export type PeopleMeter = "notes" | "invites" | "messages";
  */
 export type PeopleWindow = "hour" | "day" | "week" | "month";
 /**
+ * What the site takes no more of, when it names a limit.
+ */
+export type LimitOn = "invites" | "messages" | "searches";
+/**
  * What the site showed.
  */
 export type PeopleSignal =
@@ -2754,9 +2758,9 @@ export interface WindowUse {
  */
 export interface SitePause {
   /**
-   * The meter that a limit stops. Any other signal stops all work.
+   * What a limit stops. Any other signal stops all work.
    */
-  meter: PeopleMeter | null;
+  meter: LimitOn | null;
   signal: PeopleSignal;
   since: number;
   /**
@@ -5813,6 +5817,10 @@ export function readLevel(value: unknown, at: string, fail: Fail): Level {
   return readOneOf(value, at, fail, ["autopilot", "no_sending", "read_only"]);
 }
 
+export function readLimitOn(value: unknown, at: string, fail: Fail): LimitOn {
+  return readOneOf(value, at, fail, ["invites", "messages", "searches"]);
+}
+
 export function readLimitUse(value: unknown, at: string, fail: Fail): LimitUse {
   const fields = readFields(value, at, fail, ["limit_usd", "resets_at", "spend_usd", "unpriced"]);
   return {
@@ -6754,7 +6762,7 @@ export function readSignInMailbox(value: unknown, at: string, fail: Fail): SignI
 export function readSitePause(value: unknown, at: string, fail: Fail): SitePause {
   const fields = readFields(value, at, fail, ["meter", "signal", "since", "until"]);
   return {
-    "meter": (fields["meter"] === null ? null : readPeopleMeter(fields["meter"], child(at, "meter"), fail)),
+    "meter": (fields["meter"] === null ? null : readLimitOn(fields["meter"], child(at, "meter"), fail)),
     "signal": readPeopleSignal(fields["signal"], child(at, "signal"), fail),
     "since": readInteger(fields["since"], child(at, "since"), fail, 0, 9007199254740991),
     "until": (fields["until"] === null ? null : readInteger(fields["until"], child(at, "until"), fail, 0, 9007199254740991)),

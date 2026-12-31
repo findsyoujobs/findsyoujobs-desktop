@@ -27,11 +27,11 @@ function told(shell: Ready, store: ReferralsStore, account: PeopleAccount, waiti
   }
   if (pause === null) return undefined;
   const { signal, meter, since, until } = pause;
-  const title = t(`referrals.banner.${signal}`, { site, when: stamp(shell, since) });
+  const title = t(meter === "searches" ? "referrals.banner.limit_searches" : `referrals.banner.${signal}`, { site, when: stamp(shell, since) });
   if (until === null) return { isWarning: false, icon: "shield", title, line: t("referrals.banner.for_good", { site }) };
   const day = meters.find((use) => use.meter === "invites")?.windows.find(({ span }) => span === "day");
   const lines = [
-    t(meter === null ? "referrals.banner.until" : `referrals.banner.until_${meter === "messages" ? "messages" : "invites"}`, { site, when: stamp(shell, until) }),
+    t(meter === null ? "referrals.banner.until" : `referrals.banner.until_${meter}`, { site, when: stamp(shell, until) }),
     ...(signal === "restricted" && day ? [t("referrals.banner.then", { number: count(settings.language, day.most) })] : []),
     t("referrals.banner.goes_on"),
   ];

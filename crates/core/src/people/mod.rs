@@ -98,8 +98,8 @@ pub struct PeopleAccount {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SitePause {
     pub signal: Signal,
-    /// The meter that a limit stops. Any other signal stops all work.
-    pub meter: Option<PeopleMeter>,
+    /// What a limit stops. Any other signal stops all work.
+    pub meter: Option<LimitOn>,
     #[cfg_attr(
         feature = "schema",
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
@@ -111,6 +111,16 @@ pub struct SitePause {
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
     )]
     pub until: Option<i64>,
+}
+
+/// What the site takes no more of, when it names a limit.
+#[derive(Clone, Copy, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum LimitOn {
+    Invites,
+    Messages,
+    Searches,
 }
 
 /// What an account spends on the site.
@@ -352,10 +362,14 @@ fn uses(desk: &Desk, budgets: &[Budget], own: &[Budget], now: i64) -> Vec<MeterU
 
 fn pause_now(desk: &Desk) -> Option<SitePause> {
     let limit = || {
-        let kinds = [PeopleMeter::Invites, PeopleMeter::Messages];
-        kinds.into_iter().find_map(|kind| {
-            let pause = limits::stops_send(&desk.pauses, kind.meter())?;
-            Some((pause, Some(kind)))
+        let kinds = [
+            (Meter::Invites, LimitOn::Invites),
+            (Meter::Messages, LimitOn::Messages),
+            (Meter::Searches, LimitOn::Searches),
+        ];
+        kinds.into_iter().find_map(|(meter, on)| {
+            let pause = limits::stops_meter(&desk.pauses, meter)?;
+            Some((pause, Some(on)))
         })
     };
     let all = limits::stops_all(&desk.pauses).map(|pause| (pause, None));

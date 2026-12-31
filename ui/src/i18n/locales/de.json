@@ -1498,6 +1498,7 @@
     "signal": {
       "throttled": "bat um langsameres Tempo",
       "limit": "1 Art von Anfrage geht nicht mehr",
+      "limit_searches": "Personensuche geht nicht mehr",
       "restricted": "Einladungen eingeschränkt"
     },
     "meter": {
@@ -1749,10 +1750,12 @@
       "not_now": "Nicht jetzt, die Anfragen bleiben angehalten",
       "throttled": "{{site}} bat die App um langsameres Tempo: {{when}}.",
       "limit": "{{site}} nimmt 1 Art von Anfrage nicht mehr an, bemerkt: {{when}}.",
+      "limit_searches": "{{site}} nimmt keine Personensuchen mehr an, bemerkt: {{when}}.",
       "restricted": "{{site}} hat dein Konto eingeschränkt, bemerkt: {{when}}.",
       "until": "Alles, was die App auf {{site}} macht, ist angehalten bis {{when}}.",
       "until_invites": "Einladungen sind angehalten bis {{when}}.",
       "until_messages": "Nachrichten sind angehalten bis {{when}}.",
+      "until_searches": "Die App sucht keine neuen Personen bis {{when}}.",
       "for_good": "{{site}} nennt kein Ende, darum macht die App dort nichts mehr. Bewerbungen gehen weiter raus.",
       "then": "Danach sendet die App höchstens {{number}} Einladungen am Tag.",
       "details": "Einzelheiten zeigen"

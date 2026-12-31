@@ -1520,6 +1520,7 @@
     "signal": {
       "throttled": "poprosił o wolniejsze tempo",
       "limit": "1 rodzaj próśb już nie wychodzi",
+      "limit_searches": "wyszukiwanie osób już nie działa",
       "restricted": "zaproszenia ograniczone"
     },
     "meter": {
@@ -1783,10 +1784,12 @@
       "not_now": "Nie teraz, zostaw prośby wstrzymane",
       "throttled": "{{site}} poprosił aplikację o wolniejsze tempo: {{when}}.",
       "limit": "{{site}} nie przyjmuje już 1 rodzaju próśb, zauważono: {{when}}.",
+      "limit_searches": "{{site}} nie przyjmuje już wyszukiwań osób, zauważono: {{when}}.",
       "restricted": "{{site}} ograniczył Twoje konto, zauważono: {{when}}.",
       "until": "Wszystko, co aplikacja robi na {{site}}, jest wstrzymane do: {{when}}.",
       "until_invites": "Zaproszenia są wstrzymane do: {{when}}.",
       "until_messages": "Wiadomości są wstrzymane do: {{when}}.",
+      "until_searches": "Aplikacja nie szuka nowych osób do: {{when}}.",
       "for_good": "{{site}} nie podaje końca, więc aplikacja nic więcej tam nie robi. Zgłoszenia nadal wychodzą.",
       "then": "Potem aplikacja wysyła dziennie najwyżej tyle zaproszeń: {{number}}.",
       "details": "Pokaż szczegóły"
