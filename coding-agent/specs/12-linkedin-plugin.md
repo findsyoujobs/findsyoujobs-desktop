@@ -165,7 +165,7 @@ If the form wants a detail that the record lacks, such as the referrer's phone n
 | `people.connect`, `people.disconnect` | Free, ReversibleWrite | Opens the sign-in page, or forgets the session with its cookies | Only the user |
 | `people.check` | SiteMeter, Read | Queues `people_check` | Yes |
 | `people.resume` | Free, ReversibleWrite | The candidate's Continue after a check of the site ([R12.7][R12.7]) | Only the user |
-| `people.set` | Free, ReversibleWrite | Changes the choices for the asks that it names ([R12.3][R12.3], [R12.5][R12.5], [R12.22][R12.22]) | Yes, unless the chat is read-only. Only the user turns the asks on or off |
+| `people.set` | Free, ReversibleWrite | Changes the choices for the asks that it names, and sets 1 limit by hand ([R12.3][R12.3], [R12.5][R12.5], [R12.22][R12.22]) | Yes, unless the chat is read-only. Only the user turns the asks on or off |
 | `referrals.start` | Application, Irreversible | "Apply with referral" on 1 job. It refuses while no account is connected or asking is off ([R12.17][R12.17]) | On autopilot |
 | `referrals.list` | Free, Read | Each application with its people, their asks and replies, and when it goes out | Yes |
 | `referrals.discover` | SiteMeter, Read | Queues `people_find` for the next page. It asks again which company an employer is when the answer was "None of these" | Yes |
@@ -189,7 +189,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | "2 hours ago" | The time, such as "10:09 AM" | A time stays true while the screen stands open |
 | "Resets Jan 1" for invite notes | The day the next note is free | The limit counts the last 31 days, not a calendar month |
 | "Apply with referral" on a job | Hidden while no account is connected or asking is off | The press would be refused ([R12.17][R12.17]) |
-| Settings, Referrals | 2 more rows: the plan the candidate pays for, and how much of the limits to use | [R12.5][R12.5] |
+| Settings, Referrals | 2 more rows, for the plan the candidate pays for and how much of the limits to use, and a group with 1 number field for each limit | [R12.5][R12.5] |
 | A banner on every screen | A sign-out, a check, a limit or a restriction, with what the candidate does next | [R12.21][R12.21] |
 
 ## 6. Tests
@@ -198,7 +198,8 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 |---|---|---|
 | [`site_name_check.py`](../../.github/scripts/site_name_check.py) fails on a planted "linkedin" outside the crate, in any case. The app built with the feature off holds neither the site's address nor the crate's name. The candidate's own profile link, which employers' forms ask for, is in every build | CI | [R12.1][R12.1] |
 | The protocol: request, progress, result, error, cancel; a panic in the module mid-request ends its operation and nothing else | Rust integration | [design section 19.4][linkedinplugin] |
-| Caps at free and 100% equal [R12.5][R12.5]'s table; each membership and risk change; overrides wiped by a membership change | Rust unit | [R12.5][R12.5] |
+| Caps at free and 100% equal [R12.5][R12.5]'s table; each membership and risk change; a number of the candidate's own in place of a limit | Rust unit | [R12.5][R12.5] |
+| A limit set by hand stands until the candidate empties it or changes the plan. 0, 1,001 and a window that the app does not count are refused | Rust integration, and UI, vitest | [R12.5][R12.5] |
 | Charge and refund: a send that lands and then times out keeps its charge; a limit dialog refunds | Rust integration on fixture pages | [R12.6][R12.6] |
 | The pauses with a fake clock: a 999 pauses 1 hour and a repeat 2; a limit dialog with no stated time pauses 7 days; a restriction repeated at day 10 pauses 14 days; a checkpoint ends on a working session check and Continue on the prompt, and Not now keeps it paused; a permanent restriction never lifts | Rust unit | [R12.7][R12.7] |
 | Status mapping per [R12.8][R12.8], from recorded responses | Rust unit | [R12.8][R12.8] |
