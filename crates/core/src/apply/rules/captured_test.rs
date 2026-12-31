@@ -174,7 +174,7 @@ fn only_a_question_about_a_notice_period_gets_the_days_of_notice() -> Outcome {
         (
             "yipitdata",
             "When is the earliest you can start",
-            "writes 30 days",
+            "writes 30 days. Earliest start date: 24 January 2027",
         ),
         ("opengov", "Notice period in days", "picks 30 days"),
     ])
@@ -186,7 +186,7 @@ fn a_question_on_other_uses_of_ai_is_not_about_the_candidates_own_use() -> Outco
         (
             "motorola",
             "Would you like Motorola Solutions to retain your application",
-            "asks a model",
+            "asks once: May employers keep your details and contact you about their future jobs?",
         ),
         ("zocdoc", "Have you used AI-powered tools", "asks a model"),
         (

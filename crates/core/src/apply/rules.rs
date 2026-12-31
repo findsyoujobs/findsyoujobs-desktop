@@ -2636,7 +2636,7 @@ mod tests {
             ),
             (
                 "Do you have experience with background checks?",
-                "asks a model",
+                "picks Yes",
             ),
         ] {
             let field = field(label, Control::Radio, true);

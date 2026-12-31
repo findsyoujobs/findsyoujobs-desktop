@@ -136,14 +136,14 @@ fn r11_44_a_question_that_only_sounds_like_an_offer_is_none() {
             Control::Radio,
             true,
             YES_NO,
-            "asks a model",
+            "picks Yes",
         ),
         (
             "Do you have experience with tools that send marketing mail?",
             Control::Radio,
             true,
             YES_NO,
-            "asks a model",
+            "picks Yes",
         ),
         (
             "Have you built an SMS gateway?",
