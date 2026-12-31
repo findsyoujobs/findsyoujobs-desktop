@@ -1,6 +1,3 @@
-//! What a model writes for the asks: 1 phrase about the candidate, from their own resume, and the label
-//! of a reply (`coding-agent/specs/12-linkedin-plugin.md`, R12.23). No name of a person goes to it.
-
 use findsyoujobs_docs::Master;
 use findsyoujobs_store::people::{self as store, Answer, Pitch};
 use findsyoujobs_store::{Connection, StoreError, applications, jobs, resume};
@@ -8,6 +5,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use super::changed;
+use super::words::one_line;
 use crate::app::NoOutput;
 use crate::applications::ApplicationInput;
 use crate::error::{CoreError, ErrorCode};
@@ -35,9 +33,7 @@ struct Picked {
 struct Material {
     title: String,
     posting: String,
-    resume: String,
-    /// The lines of the resume with their numbers.
-    numbered: String,
+    resume: Master,
 }
 
 impl Material {
@@ -55,73 +51,83 @@ impl Material {
             let detail = "the app keeps no resume";
             return Ok(Err(CoreError::new(ErrorCode::NoResume, detail)));
         };
-        let markdown = resume.source.markdown;
-        let Some(master) = Master::read(&markdown) else {
+        let Some(resume) = Master::read(&resume.source.markdown) else {
             let detail = "the resume has no section";
             return Ok(Err(CoreError::new(ErrorCode::ResumeFlat, detail)));
         };
         Ok(Ok(Self {
             title: job.title,
             posting: job.description.chars().take(MOST_POSTING).collect(),
-            numbered: master.numbered(),
-            resume: markdown,
+            resume,
         }))
     }
 
-    /// The pitch that an answer makes, or what is wrong with it. Every word about the candidate has to
-    /// be in their resume.
+    /// The pitch that an answer makes, or what is wrong with it. The work and the employer stand together
+    /// in the 1 entry of the resume that the line is from, so the ask gives no work to another employer.
     fn pitch(&self, answer: &Picked) -> Result<Pitch, String> {
-        let experience = answer.experience.trim().trim_end_matches('.');
-        let employer = answer.employer.trim();
+        let experience = plain(&answer.experience);
+        let experience = experience.trim_end_matches('.');
+        let employer = plain(&answer.employer);
         if experience.is_empty() || experience.chars().count() > MOST_EXPERIENCE {
             let wrong = format!("`experience` has to have 1 to {MOST_EXPERIENCE} characters");
             return Err(wrong);
         }
-        let known = words(&self.resume);
-        let of_resume = |word: &String| known.contains(word) || JOINS.contains(&word.as_str());
-        if let Some(word) = words(experience).iter().find(|word| !of_resume(word)) {
-            return Err(format!("the resume does not have the word \"{word}\""));
-        }
-        if employer.is_empty() || !self.resume.contains(employer) {
-            return Err(format!("the resume does not name \"{employer}\""));
-        }
-        let start = format!("[{}] ", answer.line);
-        let mut lines = self.numbered.lines();
-        let line = lines.find_map(|line| line.strip_prefix(&start));
-        let Some(line) = line else {
-            let line = answer.line;
+        let number = answer.line;
+        let Some(entry) = self.resume.entry(number) else {
             return Err(format!(
-                "line {line} is not a line about the candidate's work"
+                "line {number} is not a line about the candidate's work"
             ));
         };
+        if entry.head.is_empty() {
+            return Err(format!(
+                "line {number} belongs to no job, project or school"
+            ));
+        }
+        let mut head = entry.head.iter();
+        if !head.any(|line| has_words(&plain(line), &employer)) {
+            return Err(format!(
+                "line {number} is not from \"{employer}\", as the resume spells it"
+            ));
+        }
+        let lines = entry.lines.iter().chain([&entry.line]);
+        let lines: Vec<_> = lines.map(|line| plain(line).to_lowercase()).collect();
+        let work = experience.to_lowercase();
+        let mut parts = work
+            .split(',')
+            .flat_map(|part| part.trim().trim_start_matches("and ").split(" and "));
+        if let Some(part) = parts.find(|part| !lines.iter().any(|line| has_words(line, part))) {
+            return Err(format!(
+                "no line of the entry of line {number} has the words \"{part}\" side by side"
+            ));
+        }
         Ok(Pitch {
             experience: experience.to_owned(),
-            employer: employer.to_owned(),
-            detail: plain(line),
+            employer,
+            detail: plain(&entry.line),
         })
     }
 }
 
-const JOINS: [&str; 6] = ["and", "of", "for", "with", "in", "on"];
+/// The marks that can stand right before or after a whole word. A plus or a number sign can't, because
+/// "C" is not "C++".
+const ROUND_WORDS: &str = "()[]{}/|\"'*_,;:\u{2013}\u{2014}\u{2018}\u{2019}\u{201c}\u{201d}";
 
-fn words(text: &str) -> Vec<String> {
-    let split = text.split(|letter: char| !letter.is_alphanumeric());
-    let words = split.filter(|word| !word.is_empty());
-    words.map(str::to_lowercase).collect()
+/// Whether a line has these whole words side by side.
+fn has_words(line: &str, words: &str) -> bool {
+    let is_end = |letter: Option<char>| {
+        letter.is_none_or(|letter| letter.is_whitespace() || ROUND_WORDS.contains(letter))
+    };
+    let is_whole = |(at, found): (usize, &str)| {
+        let before = line.get(..at).unwrap_or_default();
+        let after = line.get(at + found.len()..).unwrap_or_default();
+        is_end(before.chars().next_back()) && is_end(after.trim_start_matches('.').chars().next())
+    };
+    words.contains(char::is_alphanumeric) && line.match_indices(words).any(is_whole)
 }
 
-/// A line of the resume with no mark of Markdown or of its numbered parts.
+/// A line of the resume with no mark of Markdown.
 fn plain(line: &str) -> String {
-    let marked = line.replace("**", "").replace('`', "");
-    let words = marked.split_whitespace();
-    let is_number = |word: &&str| {
-        let inner = word
-            .strip_prefix('(')
-            .and_then(|word| word.strip_suffix(')'));
-        inner.is_some_and(|inner| inner.parse::<usize>().is_ok())
-    };
-    let words: Vec<_> = words.filter(|word| !is_number(word)).collect();
-    words.join(" ")
+    one_line(&line.replace("**", "").replace('`', ""))
 }
 
 /// Writes what every ask for 1 application says of the candidate.
@@ -131,7 +137,7 @@ pub(crate) async fn pitch(run: OpCtx, input: ApplicationInput) -> Result<NoOutpu
     let material = run.core.store.read(read).await??;
     let text = format!(
         "=== RESUME ===\n{}\n=== POSTING ===\nTitle: {}\n\n{}",
-        material.numbered,
+        material.resume.numbered(),
         material.title.trim(),
         material.posting.trim()
     );
@@ -241,33 +247,39 @@ asha@example.com
 
 - Rewrote the **billing ledger** that carries 2 million transactions a day
 - Moved 40 services to Kafka with no lost message
+
+**Engineer, Kelpie Pay, 2018 - 2021**
+
+- Built payment ledgers for 3 banks
 ";
 
     fn material() -> Result<Material, &'static str> {
-        let master = Master::read(RESUME).ok_or("the resume has no section")?;
         Ok(Material {
             title: "Backend Engineer".to_owned(),
             posting: String::new(),
-            resume: RESUME.to_owned(),
-            numbered: master.numbered(),
+            resume: Master::read(RESUME).ok_or("the resume has no section")?,
         })
     }
 
     fn line_of(material: &Material, text: &str) -> Result<usize, Box<dyn std::error::Error>> {
-        let line = material.numbered.lines().find(|line| line.contains(text));
+        let numbered = material.resume.numbered();
+        let line = numbered.lines().find(|line| line.contains(text));
         let number = line.and_then(|line| line.strip_prefix('[')?.split(']').next());
         Ok(number.ok_or("no line has this text")?.parse()?)
+    }
+
+    fn picked(experience: &str, employer: &str, line: usize) -> Picked {
+        Picked {
+            experience: experience.to_owned(),
+            employer: employer.to_owned(),
+            line,
+        }
     }
 
     #[test]
     fn a_pitch_has_only_words_of_the_resume() -> Result<(), Box<dyn std::error::Error>> {
         let material = material()?;
         let line = line_of(&material, "Rewrote")?;
-        let picked = |experience: &str, employer: &str, line| Picked {
-            experience: experience.to_owned(),
-            employer: employer.to_owned(),
-            line,
-        };
         let pitch = material.pitch(&picked("billing ledger and Kafka", "Corvid Labs", line))?;
         assert_eq!(pitch.experience, "billing ledger and Kafka");
         assert_eq!(
@@ -284,6 +296,53 @@ asha@example.com
             let refused = material.pitch(&picked(experience, employer, line));
             assert!(refused.is_err(), "{experience}, {employer}, {line}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn the_work_the_employer_and_the_line_of_a_pitch_are_of_1_entry()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let material = material()?;
+        let kafka = line_of(&material, "Kafka")?;
+        let banks = line_of(&material, "3 banks")?;
+        let pitch = material.pitch(&picked("payment ledgers", "Kelpie Pay", banks))?;
+        assert_eq!(pitch.employer, "Kelpie Pay");
+        for (experience, employer, line) in [
+            ("payment ledgers", "Corvid Labs", kafka),
+            ("payment ledgers", "Corvid Labs", banks),
+            ("payment ledgers", "Kelpie Pay", kafka),
+            ("Kafka and payment ledgers", "Corvid Labs", kafka),
+        ] {
+            let refused = material.pitch(&picked(experience, employer, line));
+            assert!(refused.is_err(), "{experience}, {employer}, {line}");
+        }
+        Ok(())
+    }
+
+    /// Each word stands in the entry, and the entry says none of this.
+    #[test]
+    fn a_pitch_joins_no_words_that_stand_apart() -> Result<(), Box<dyn std::error::Error>> {
+        let material = material()?;
+        let kafka = line_of(&material, "Kafka")?;
+        for experience in [
+            "2 million services",
+            "Kafka with 40 transactions",
+            "billing Kafka",
+            "lost ledger",
+            "ledger for Kafka",
+            "Kafka, and",
+            "and",
+            "Kafka++",
+        ] {
+            let refused = material.pitch(&picked(experience, "Corvid Labs", kafka));
+            assert!(refused.is_err(), "{experience}");
+        }
+        for employer in ["Corvid", "orvid Labs", "corvid labs", "Kafka", " ", "-"] {
+            let refused = material.pitch(&picked("40 services", employer, kafka));
+            assert_eq!(refused.is_err(), employer != "Corvid", "{employer}");
+        }
+        let pitch = material.pitch(&picked("40 services\n and Kafka.", "Corvid Labs", kafka))?;
+        assert_eq!(pitch.experience, "40 services and Kafka");
         Ok(())
     }
 

@@ -611,6 +611,83 @@ async fn r12_22_with_no_note_left_the_invite_goes_bare_and_the_ask_follows_the_a
     Ok(())
 }
 
+/// 2 employers. Only the second one had the payment ledgers.
+const TWO_EMPLOYERS: &str = "\
+# Asha Verma
+
+asha@example.com
+
+## Experience
+
+**Senior engineer, Corvid Labs, Mar 2021 - Present**
+
+- Moved 40 services to Kafka with no lost message
+
+**Engineer, Kelpie Pay, 2018 - 2021**
+
+- Built payment ledgers for 3 banks
+";
+
+/// Saves the resume with 2 employers, and lets the model pick from it what `picks` says, 1 after the other
+/// and the last one again.
+async fn picking(app: &App, picks: &'static [&'static str]) -> Outcome {
+    let resume =
+        json!({ "markdown": TWO_EMPLOYERS, "source_format": "typed", "source_filename": null });
+    app.call("resume.save", resume).await?;
+    let asked = Mutex::new(0);
+    app.llm.otherwise(move |request| {
+        if !String::from_utf8_lossy(&request.body).contains("asks people at a company") {
+            return streamed(TAILORED);
+        }
+        let mut asked = locked(&asked);
+        let pick = picks.get(*asked).or(picks.last());
+        *asked += 1;
+        streamed(pick.copied().unwrap_or_default())
+    });
+    Ok(())
+}
+
+const FALSE_CLAIM: &str = r#"{"experience":"payment ledgers","employer":"Corvid Labs","line":1}"#;
+const TRUE_CLAIM: &str = r#"{"experience":"payment ledgers","employer":"Kelpie Pay","line":2}"#;
+
+#[tokio::test]
+async fn r12_22_work_at_1_employer_never_goes_out_with_the_name_of_another() -> Outcome {
+    let app = App::connected().await?;
+    picking(&app, &[FALSE_CLAIM]).await?;
+    app.site.on("people", two_people());
+    app.start().await?;
+    let failed = app
+        .until("operations.list", |list| {
+            let mut all = list["operations"].as_array().into_iter().flatten();
+            all.any(|one| one["kind"] == "referral_pitch" && one["state"] == "failed")
+        })
+        .await?;
+    let mut failed = failed["operations"].as_array().into_iter().flatten();
+    let failed = failed.find(|one| one["kind"] == "referral_pitch");
+    assert_eq!(failed.ok_or("no pitch")?["error_code"], "gate_failed");
+    app.seam.run(HOUR * 12);
+    let job = app.stand(&[("Omar S.", "found")]).await?;
+    assert_eq!(app.ask_of(&job, "Omar S.")?, &Value::Null);
+    assert_eq!(app.site.times("invite"), 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_22_a_refused_claim_is_asked_for_again_and_the_true_one_goes_out() -> Outcome {
+    let app = App::connected().await?;
+    picking(&app, &[FALSE_CLAIM, TRUE_CLAIM]).await?;
+    app.site.on("people", two_people());
+    app.start().await?;
+    let job = app.stand(&[("Omar S.", "queued")]).await?;
+    let note = app.ask_of(&job, "Omar S.")?["text"].clone();
+    let note = note.as_str().ok_or("the note is no text")?;
+    assert!(
+        note.ends_with("I have relevant experience in payment ledgers at Kelpie Pay."),
+        "{note}"
+    );
+    Ok(())
+}
+
 /// The 2 ways to ask: an invite to a stranger, and a message to a connection.
 fn one_person(degree: u8) -> Says {
     let people = vec![card("omar-s", "Omar S.", "Engineering Manager", degree)];

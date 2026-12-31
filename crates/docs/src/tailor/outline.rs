@@ -185,6 +185,29 @@ impl Section {
     pub fn is_ordered(&self) -> bool {
         self.groups.iter().any(|group| group.is_kept)
     }
+
+    /// The lines that name the group at this place. The headings over it come first, such as the employer
+    /// of a second title.
+    pub fn head_of(&self, at: usize) -> Vec<&str> {
+        let own = self.groups.get(at).map(|group| &group.head);
+        let own = own.into_iter().flatten();
+        let mut level = own.clone().next().and_then(|line| heading(line));
+        let before = self.groups.iter().take(at).flat_map(|group| &group.head);
+        let mut head: Vec<&str> = before
+            .rev()
+            .filter(|line| {
+                let is_over = heading(line) < level && heading(line).is_some();
+                if is_over {
+                    level = heading(line);
+                }
+                is_over
+            })
+            .map(|line| bare(line))
+            .collect();
+        head.reverse();
+        head.extend(own.map(|line| bare(line)));
+        head
+    }
 }
 
 /// The lines that are not blank and no rule. A list item holds its wrapped lines and the items
