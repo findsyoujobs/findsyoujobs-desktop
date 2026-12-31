@@ -730,7 +730,7 @@ mod tests {
 
 #[cfg(test)]
 #[cfg(unix)]
-mod tests {
+mod banner_tests {
     use std::error::Error;
     use std::sync::Arc;
 
