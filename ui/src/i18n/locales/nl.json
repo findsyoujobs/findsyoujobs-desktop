@@ -1647,6 +1647,17 @@
       },
       "share": "Hoeveel van de limieten te gebruiken",
       "share_line": "De limieten zijn een schatting van de app van wat {{site}} accepteert van een account als het jouwe.",
+      "limits": "Je eigen limieten",
+      "limits_line": "Boven de schatting van de app is de kans groter dat {{site}} je account beperkt. Als je {{site}}-abonnement verandert, vervallen je eigen getallen.",
+      "limit_in": {
+        "hour": "{{what}} in 1 uur",
+        "day": "{{what}} in 1 dag",
+        "week": "{{what}} in 1 week",
+        "month": "{{what}} in 1 maand"
+      },
+      "estimate": "De app schat {{number}}.",
+      "own": "Je eigen getal. Maak het veld leeg en de schatting van de app telt weer.",
+      "limit_wrong": "Typ een heel getal van 1 tot en met {{most}}.",
       "none": "Deze versie van de app heeft geen site om op te vragen."
     },
     "failed": {

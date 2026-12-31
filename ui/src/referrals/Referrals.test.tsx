@@ -119,7 +119,7 @@ test("People shows who can refer the candidate for each job, why the app picked 
 test("the account strip shows each limit, how much is used, and when the next is free", async () => {
   noon();
   const free = Date.now() + 10 * day;
-  await open(story({ meters: [{ meter: "notes", windows: [{ span: "month", used: 3, most: 3 }], free_at: free }, { meter: "invites", windows: [{ span: "hour", used: 3, most: 3 }, { span: "day", used: 6, most: 13 }, { span: "week", used: 49, most: 50 }], free_at: null }] }));
+  await open(story({ meters: [{ meter: "notes", windows: [{ span: "month", used: 3, most: 3, own: null }], free_at: free }, { meter: "invites", windows: [{ span: "hour", used: 3, most: 3, own: null }, { span: "day", used: 6, most: 13, own: null }, { span: "week", used: 49, most: 50, own: null }], free_at: null }] }));
   const strip = within(screen.getByRole("region", { name: "Asha Raman on LinkedIn" }));
   expect(strip.getByText("3 of 3 this month · next Dec 25")).toBeTruthy();
   expect(strip.getByText("none left")).toBeTruthy();

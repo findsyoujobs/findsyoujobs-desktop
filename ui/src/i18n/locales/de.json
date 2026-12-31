@@ -1647,6 +1647,17 @@
       },
       "share": "Wie viel von den Grenzen genutzt wird",
       "share_line": "Die Grenzen sind die Schätzung der App, was {{site}} von einem Konto wie deinem annimmt.",
+      "limits": "Deine eigenen Grenzen",
+      "limits_line": "Über der Schätzung der App schränkt {{site}} dein Konto eher ein. Wenn du deinen {{site}}-Tarif änderst, fallen deine eigenen Zahlen weg.",
+      "limit_in": {
+        "hour": "{{what}} in 1 Stunde",
+        "day": "{{what}} an 1 Tag",
+        "week": "{{what}} in 1 Woche",
+        "month": "{{what}} in 1 Monat"
+      },
+      "estimate": "Die App schätzt {{number}}.",
+      "own": "Deine eigene Zahl. Leere das Feld, dann gilt wieder die Schätzung der App.",
+      "limit_wrong": "Gib eine ganze Zahl von 1 bis {{most}} ein.",
       "none": "Diese Version der App hat keine Website, auf der sie fragen kann."
     },
     "failed": {

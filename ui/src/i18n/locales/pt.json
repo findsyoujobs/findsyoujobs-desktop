@@ -1658,6 +1658,17 @@
       },
       "share": "Quanto usar dos limites",
       "share_line": "Os limites são a estimativa do app do que o {{site}} aceita de uma conta como a sua.",
+      "limits": "Seus próprios limites",
+      "limits_line": "Acima da estimativa do app, é mais provável que o {{site}} limite sua conta. Se você mudar de plano no {{site}}, seus próprios números somem.",
+      "limit_in": {
+        "hour": "{{what}} em 1 hora",
+        "day": "{{what}} em 1 dia",
+        "week": "{{what}} em 1 semana",
+        "month": "{{what}} em 1 mês"
+      },
+      "estimate": "A estimativa do app é {{number}}.",
+      "own": "Seu próprio número. Esvazie o campo, e a estimativa do app volta a valer.",
+      "limit_wrong": "Digite um número inteiro de 1 a {{most}}.",
       "none": "Esta versão do app não tem um site onde pedir."
     },
     "failed": {

@@ -107,8 +107,15 @@ impl Site {
 
     async fn serve(self, request: Request, mut end: ModuleEnd) {
         let kind = kind(&request.ask);
-        if let Ask::Budgets { .. } = request.ask {
-            let budgets = locked(&self.budgets).clone();
+        if let Ask::Budgets { choices } = request.ask {
+            let mut budgets = locked(&self.budgets).clone();
+            for budget in &mut budgets {
+                let is_own =
+                    |own: &&Budget| (own.meter, own.window) == (budget.meter, budget.window);
+                if let Some(own) = choices.overrides.iter().find(is_own) {
+                    budget.most = own.most;
+                }
+            }
             tell(&end, Ok(Found::Budgets { budgets })).await;
             return;
         }
@@ -854,6 +861,37 @@ async fn r12_3_with_no_account_or_no_wish_to_ask_no_referral_starts() -> Outcome
 }
 
 #[tokio::test]
+async fn r12_5_a_limit_set_by_hand_stands_until_it_is_emptied_or_the_plan_changes() -> Outcome {
+    let app = App::connected().await?;
+    let limit = |meter: &str, span: &str, most: Value| json!({ "limit": { "meter": meter, "span": span, "most": most } });
+    let invites = |account: &Value| account["meters"][1]["windows"][0].clone();
+    let estimate = json!({ "span": "day", "used": 0, "most": 13, "own": null });
+    assert_eq!(invites(&app.call("people.get", json!({})).await?), estimate);
+    for most in [5, 20] {
+        let set = app.call("people.set", limit("invites", "day", json!(most)));
+        let own = json!({ "span": "day", "used": 0, "most": most, "own": most });
+        assert_eq!(invites(&set.await?), own);
+    }
+    let set = app.call("people.set", limit("messages", "day", json!(9)));
+    assert_eq!(invites(&set.await?)["own"], 20, "1 limit leaves the others");
+    let emptied = app.call("people.set", limit("invites", "day", Value::Null));
+    assert_eq!(invites(&emptied.await?), estimate);
+    app.call("people.set", limit("invites", "day", json!(5)))
+        .await?;
+    let other_plan = app.call("people.set", json!({ "membership": "premium" }));
+    assert_eq!(invites(&other_plan.await?), estimate);
+    for wrong in [
+        limit("invites", "day", json!(0)),
+        limit("invites", "day", json!(1_001)),
+        limit("invites", "month", json!(5)),
+    ] {
+        let refused = app.refused("people.set", wrong.clone()).await?;
+        assert_eq!(refused, ErrorCode::InvalidInput, "{wrong}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn nobody_at_the_company_means_no_wait() -> Outcome {
     let app = App::connected().await?;
     app.site.on("people", nobody());
@@ -959,7 +997,8 @@ async fn an_employer_that_is_none_of_the_companies_has_nobody_until_the_candidat
     app.call("referrals.resolve_company", none).await?;
     let list = app
         .until("referrals.list", |list| {
-            list["jobs"][0]["stage"] == "queued"
+            let job = &list["jobs"][0];
+            job["stage"] == "queued" && job["is_searching"] == false
         })
         .await?;
     assert_eq!(list["jobs"][0]["is_searched"], true);

@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from "react";
-import type { BackOff, PeopleAccount, PeopleMembership } from "../api/types";
+import { useId, useState, useSyncExternalStore } from "react";
+import type { BackOff, MeterUse, PeopleAccount, PeopleMembership, PeopleMeter } from "../api/types";
 import { count, daysWords, moment } from "../discover/words";
 import { Failure } from "../Failure";
 import type { ReferralsStore } from "../referrals/store";
@@ -8,11 +8,13 @@ import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { Switch } from "../Switch";
 import { Card, Group, Row } from "./Card";
-import { foot, quiet, strong } from "./controls";
+import { field, foot, quiet, rowLine, rowName, strong } from "./controls";
 
 const people = [1, 2, 3, 4] as const;
 const waits = [1, 2, 3, 0] as const;
 const shares = [100, 75, 50, 25] as const;
+/** The highest limit that a candidate may set by hand. */
+const mostByHand = 1_000;
 const memberships: readonly PeopleMembership[] = ["free", "premium", "sales_navigator", "recruiter_lite"];
 const backOffs: readonly BackOff[] = ["safest", "moderate", "most_aggressive"];
 
@@ -51,6 +53,47 @@ export function Account({ shell, store, account }: Props) {
         {t("referrals.settings.disconnect")}
       </button>
     </Row>
+  );
+}
+
+/** 1 limit, which the candidate may set by hand. An empty field stands for the app's estimate. */
+function Limit({ shell: { t, settings }, store, meter, use: { span, most, own } }: Pick<Props, "shell" | "store"> & { meter: PeopleMeter; use: MeterUse["windows"][number] }) {
+  const [isWrong, setIsWrong] = useState(false);
+  const id = useId();
+  const shown = own === null ? "" : String(own);
+
+  function keep({ validity, value, valueAsNumber }: HTMLInputElement): void {
+    setIsWrong(!validity.valid);
+    if (validity.valid && value !== shown) store.set({ limit: { meter, span, most: value === "" ? null : valueAsNumber } });
+  }
+
+  return (
+    <div className="flex items-center gap-[11px] border-t border-line px-[15px] py-3 first:border-t-0">
+      <div className="min-w-0 flex-1">
+        <label htmlFor={`${id}-field`} className={rowName}>
+          {t(`referrals.settings.limit_in.${span}`, { what: t(`referrals.meter.${meter}`) })}
+        </label>
+        <p id={id} role={isWrong ? "alert" : undefined} className={`mt-0.5 ${isWrong ? "text-12.5 text-bad" : rowLine}`}>
+          {isWrong ? t("referrals.settings.limit_wrong", { most: count(settings.language, mostByHand) }) : own === null ? t("referrals.settings.estimate", { number: count(settings.language, most) }) : t("referrals.settings.own")}
+        </p>
+      </div>
+      <input
+        key={shown}
+        id={`${id}-field`}
+        type="number"
+        min={1}
+        max={mostByHand}
+        step={1}
+        aria-invalid={isWrong}
+        aria-describedby={id}
+        defaultValue={shown}
+        onBlur={({ target }) => keep(target)}
+        onKeyDown={({ key, currentTarget }) => {
+          if (key === "Enter") currentTarget.blur();
+        }}
+        className={`${field} max-w-[92px]`}
+      />
+    </div>
   );
 }
 
@@ -131,6 +174,12 @@ function Choices({ shell, store, account }: Props) {
           </Row>
         </Card>
         <p className={foot}>{t("referrals.off.risk_line", { site })}</p>
+      </Group>
+      <Group id="limits" title={t("referrals.settings.limits")}>
+        <Card>
+          {account.meters.flatMap(({ meter, windows }) => windows.map((use) => <Limit key={`${meter} ${use.span}`} shell={shell} store={store} meter={meter} use={use} />))}
+        </Card>
+        <p className={foot}>{t("referrals.settings.limits_line", { site })}</p>
       </Group>
     </>
   );

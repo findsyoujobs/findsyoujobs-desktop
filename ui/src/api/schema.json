@@ -5724,6 +5724,34 @@
       "title": "Operations",
       "type": "object"
     },
+    "OwnLimit": {
+      "additionalProperties": false,
+      "description": "A limit that the candidate sets by hand. A change of `membership` takes every one away.",
+      "properties": {
+        "meter": {
+          "$ref": "#/$defs/PeopleMeter"
+        },
+        "most": {
+          "description": "Null brings the app's estimate back.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "span": {
+          "$ref": "#/$defs/PeopleWindow"
+        }
+      },
+      "required": [
+        "meter",
+        "span"
+      ],
+      "title": "OwnLimit",
+      "type": "object"
+    },
     "PageElements": {
       "description": "What a person can act on in the page.",
       "properties": {
@@ -6037,6 +6065,9 @@
         },
         "back_off": {
           "$ref": "#/$defs/BackOff"
+        },
+        "limit": {
+          "$ref": "#/$defs/OwnLimit"
         },
         "membership": {
           "$ref": "#/$defs/PeopleMembership"
@@ -8660,6 +8691,15 @@
           "minimum": 0,
           "type": "integer"
         },
+        "own": {
+          "description": "The number that the candidate set by hand, which takes the place of the app's estimate.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "span": {
           "$ref": "#/$defs/PeopleWindow"
         },
@@ -8672,7 +8712,8 @@
       "required": [
         "span",
         "used",
-        "most"
+        "most",
+        "own"
       ],
       "title": "WindowUse",
       "type": "object"

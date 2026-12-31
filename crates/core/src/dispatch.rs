@@ -1372,7 +1372,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "people.set",
-        description: "Changes the choices for the asks that it names and leaves the rest: whether the app asks at all, which only the user changes, whether the note of an invite carries the ask, how many people it asks for a job, how many days an application waits, what the user pays the site for, how much of the site's estimated limits the app uses, and how it backs off after a signal",
+        description: "Changes the choices for the asks that it names and leaves the rest: whether the app asks at all, which only the user changes, whether the note of an invite carries the ask, how many people it asks for a job, how many days an application waits, what the user pays the site for, how much of the site's estimated limits the app uses, 1 limit set by hand in place of its estimate, and how it backs off after a signal",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,

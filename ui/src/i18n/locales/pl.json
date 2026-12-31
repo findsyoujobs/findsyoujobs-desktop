@@ -1669,6 +1669,17 @@
       },
       "share": "Ile z limitów wykorzystywać",
       "share_line": "Limity to szacunek aplikacji, ile {{site}} przyjmuje od konta takiego jak Twoje.",
+      "limits": "Twoje własne limity",
+      "limits_line": "Powyżej szacunku aplikacji {{site}} chętniej ogranicza konto. Zmiana planu {{site}} usuwa twoje własne liczby.",
+      "limit_in": {
+        "hour": "{{what}} w ciągu 1 godziny",
+        "day": "{{what}} w ciągu 1 dnia",
+        "week": "{{what}} w ciągu 1 tygodnia",
+        "month": "{{what}} w ciągu 1 miesiąca"
+      },
+      "estimate": "Aplikacja szacuje {{number}}.",
+      "own": "Twoja własna liczba. Wyczyść pole, a znów liczy się szacunek aplikacji.",
+      "limit_wrong": "Wpisz liczbę całkowitą od 1 do {{most}}.",
       "none": "Ta wersja aplikacji nie ma strony, na której może prosić."
     },
     "failed": {
