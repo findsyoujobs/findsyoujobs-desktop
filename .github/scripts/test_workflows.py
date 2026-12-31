@@ -208,12 +208,15 @@ class Workflows(unittest.TestCase):
         check = textwrap.dedent(re.search(r"\n      run: \|\n( +version=.+)\Z", action, re.S).group(1))
         answers = {
             "159.0.8154.58": 1,
+            "159.0.8154.58 (64-bit)": 1,
             "159.0.8154.106": 1,
             "99.0.9999.999": 1,
             "": 1,
             OLDEST_CHROME: 0,
             "159.0.8154.1000": 0,
             "160.0.8210.3": 0,
+            "160.0.0.0 (64-bit)": 0,
+            "160.0.0.0-beta.1": 0,
         }
         with tempfile.TemporaryDirectory() as folder:
             chrome = os.path.join(folder, "chrome")
@@ -228,7 +231,13 @@ class Workflows(unittest.TestCase):
                     text=True,
                 )
                 self.assertEqual(ran.returncode, code, f"{version}: {ran.stdout}{ran.stderr}")
-                self.assertIn(f"Google Chrome {version}", ran.stdout)
+                self.assertIn(f"{chrome} is Google Chrome {version}", ran.stdout)
+
+    def test_the_chrome_whose_version_is_checked_is_the_one_that_the_tests_start(self):
+        with open(os.path.join(REPO, "crates/cdp/tests/chrome/mod.rs"), encoding="utf-8") as handle:
+            paths = re.search(r'pub const CHROME: &str = if cfg!\(target_os = "macos"\) \{\s+"(.+?)"\s+\} else \{\s+"(.+?)"', handle.read())
+        with open(os.path.join(REPO, NEW_CHROME, "action.yml"), encoding="utf-8") as handle:
+            self.assertIn(f"        CHROME: ${{{{ runner.os == 'macOS' && '{paths[1]}' || '{paths[2]}' }}}}\n", handle.read())
 
     def test_the_reach_check_runs_beside_the_rust_job(self):
         self.assertNotIn("reach_check.py", job(MATRIX_JOBS[0]))
