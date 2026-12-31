@@ -76,12 +76,46 @@ function Person({ shell, account, row, read }: Pick<Props, "shell" | "account" |
   );
 }
 
+/** Asks which company on the site the employer is, when more than 1 can be it (R12.13). */
+function Which({ shell: { t }, store, site, job }: { shell: Ready; store: ReferralsStore; site: string | null; job: JobReferral }) {
+  const [isSent, setIsSent] = useState(false);
+  const { company } = job;
+  const title = t("referrals.which.title", { company, site });
+  async function pick(handle: string | null): Promise<void> {
+    setIsSent(true);
+    if (!(await store.resolve(job.application_id, handle))) setIsSent(false);
+  }
+  return (
+    <section aria-label={title} className="flex flex-col gap-2.5 rounded-[14px] border border-warnInk bg-warnSoft px-3.5 py-3">
+      <h3 className="flex items-center gap-2 text-14 font-extrabold text-warnInk">
+        <Icon name="help" size={17} />
+        {title}
+      </h3>
+      <p className="text-13 leading-1.45">{t("referrals.which.line", { company })}</p>
+      <ul className="flex flex-col gap-1.5">
+        {job.companies.map(({ handle, name, about }) => (
+          <li key={handle}>
+            <button type="button" disabled={isSent} onClick={() => void pick(handle)} className="flex min-h-10 w-full flex-col items-start rounded-[9px] bg-panel px-3 py-1.5 text-start shadow-flat disabled:opacity-50">
+              <span dir="auto" className="text-13.5 font-semibold">{name}</span>
+              <span dir="auto" className="text-12 text-ink3">{about}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" disabled={isSent} onClick={() => void pick(null)} className="min-h-8 self-start rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat disabled:opacity-50">
+        {t("referrals.which.none")}
+      </button>
+    </section>
+  );
+}
+
 function Group({ shell, store, account, job, read, change }: Omit<Props, "jobs"> & { job: JobReferral }) {
   const [isAsking, setIsAsking] = useState(false);
   const { t, settings } = shell;
   const wait = account.settings.wait_days;
   const pill = waitPill(shell, job, wait);
   const canApply = job.applies_at !== null;
+  const isUnclear = job.companies.length > 0;
   return (
     <section aria-label={`${job.title}, ${job.company}`} className="flex flex-col gap-[9px]">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -128,11 +162,14 @@ function Group({ shell, store, account, job, read, change }: Omit<Props, "jobs">
           </table>
         </div>
       )}
-      {job.people.length === 0 && !job.is_searching && <p className="text-13 text-ink3">{t(job.is_searched ? "referrals.found_none" : "referrals.not_searched", { company: job.company })}</p>}
-      <button type="button" disabled={job.is_searching} onClick={() => store.find(job.application_id)} className="flex min-h-8 items-center gap-[7px] self-start rounded-[9px] bg-panel px-3 text-12.5 font-semibold shadow-flat disabled:opacity-50">
-        <Icon name={job.is_searching ? "clock" : "plus"} size={14} />
-        {t(job.is_searching ? "referrals.finding" : "referrals.find", { company: job.company })}
-      </button>
+      {isUnclear && <Which shell={shell} store={store} site={account.site} job={job} />}
+      {job.people.length === 0 && !job.is_searching && !isUnclear && <p className="text-13 text-ink3">{t(job.is_searched ? "referrals.found_none" : "referrals.not_searched", { company: job.company })}</p>}
+      {!isUnclear && (
+        <button type="button" disabled={job.is_searching} onClick={() => store.find(job.application_id)} className="flex min-h-8 items-center gap-[7px] self-start rounded-[9px] bg-panel px-3 text-12.5 font-semibold shadow-flat disabled:opacity-50">
+          <Icon name={job.is_searching ? "clock" : "plus"} size={14} />
+          {t(job.is_searching ? "referrals.finding" : "referrals.find", { company: job.company })}
+        </button>
+      )}
     </section>
   );
 }

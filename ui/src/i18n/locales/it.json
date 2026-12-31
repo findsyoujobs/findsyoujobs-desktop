@@ -1479,6 +1479,11 @@
     "finding": "Ricerca di persone in {{company}}",
     "found_none": "L'app non ha trovato nessuno in {{company}}.",
     "not_searched": "L'app non ha ancora cercato persone in {{company}}.",
+    "which": {
+      "title": "Quale azienda è {{company}} su {{site}}?",
+      "line": "L'app cerca persone solo nell'azienda che scegli. Conserva la tua risposta per ogni offerta di {{company}}.",
+      "none": "Nessuna di queste"
+    },
     "dialog": "Richiesta di segnalazione",
     "open_on": "Apri su {{site}}",
     "words": "Le parole esatte che sono partite",

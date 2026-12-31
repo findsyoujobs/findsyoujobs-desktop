@@ -1472,6 +1472,11 @@
     "finding": "Looking for people at {{company}}",
     "found_none": "The app found nobody at {{company}}.",
     "not_searched": "The app has not looked for people at {{company}} yet.",
+    "which": {
+      "title": "Which company is {{company}} on {{site}}?",
+      "line": "The app looks for people only at the company you pick. It keeps your answer for every job at {{company}}.",
+      "none": "None of these"
+    },
     "dialog": "Referral ask",
     "open_on": "Open on {{site}}",
     "words": "The exact words that went out",

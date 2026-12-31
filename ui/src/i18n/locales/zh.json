@@ -1472,6 +1472,11 @@
     "finding": "正在 {{company}} 找人",
     "found_none": "应用在 {{company}} 没有找到人。",
     "not_searched": "应用还没有在 {{company}} 找过人。",
+    "which": {
+      "title": "{{site}} 上的哪家公司是 {{company}}？",
+      "line": "应用只在你选择的公司里找人，并把你的答案用于 {{company}} 的所有职位。",
+      "none": "都不是"
+    },
     "dialog": "内推请求",
     "open_on": "在 {{site}} 上打开",
     "words": "发出的原话",

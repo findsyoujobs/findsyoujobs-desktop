@@ -1472,6 +1472,11 @@
     "finding": "Personen bij {{company}} worden gezocht",
     "found_none": "De app vond niemand bij {{company}}.",
     "not_searched": "De app heeft nog geen personen bij {{company}} gezocht.",
+    "which": {
+      "title": "Welk bedrijf is {{company}} op {{site}}?",
+      "line": "De app zoekt alleen naar mensen bij het bedrijf dat je kiest. Je antwoord geldt voor elke vacature bij {{company}}.",
+      "none": "Geen van deze"
+    },
     "dialog": "Vraag om een aanbeveling",
     "open_on": "Openen op {{site}}",
     "words": "De exacte woorden die uitgingen",
