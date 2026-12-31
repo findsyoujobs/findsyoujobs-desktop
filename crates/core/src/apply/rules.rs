@@ -827,9 +827,10 @@ impl Me {
         if !asks_place(label) {
             return None;
         }
-        let Some(place) = place.filter(|place| !asks_city(label) || place.city.is_some()) else {
+        let place = place?;
+        if asks_city(label) && place.city.is_none() {
             return Some(missing(field));
-        };
+        }
         let names = self.places.names(place);
         let country = place.country.name;
         let text = match place.city.as_ref().or(region) {

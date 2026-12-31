@@ -409,7 +409,6 @@ impl Index {
             let is_around = |outer: &Name| outer.spots.iter().any(|spot| self.holds(*spot, area));
             let is_first = name.spots.iter().all(is_area)
                 && !name.is_part
-                && !name.is_code
                 && names[..at].iter().all(is_around)
                 && !place.is_some_and(|place| self.holds(area, place));
             is_first.then_some(area)
@@ -1004,6 +1003,11 @@ mod tests {
             (
                 "New York, Bay Area",
                 "New York | New York | United States",
+            ),
+            ("DMV, New York", " |  | United States"),
+            (
+                "Bay Area Blvd, Houston, TX",
+                "Houston | Texas | United States",
             ),
             ("EMEA, Berlin", "Berlin | State of Berlin | Germany"),
             (
