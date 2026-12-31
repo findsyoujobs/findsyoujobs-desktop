@@ -354,9 +354,60 @@ const SOURCES: &[&str] = &[
     "internet",
     "other",
 ];
+const DATE_SIGNED: [&str; 5] = [
+    "date",
+    "today s date",
+    "date signed",
+    "signature date",
+    "date of signature",
+];
+const SIGNATURE: [&str; 7] = [
+    "signature",
+    "your signature",
+    "electronic signature",
+    "e signature",
+    "type your name",
+    "signature full name",
+    "name signature field",
+];
+/// Words that ask a candidate to sign by their own name.
+const TYPE_NAME: [&str; 3] = [
+    "enter your full name",
+    "typing your full name",
+    "typing your full legal",
+];
 /// The app applies on the employer's own site, so that is where the candidate heard of the job.
 pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
 const CAREERS_PAGE: &str = "Company careers page";
+
+/// What a line to sign, or the date beside one, asks for.
+#[derive(Clone, Copy)]
+enum ToSign {
+    Name { is_dated: bool },
+    Date,
+}
+
+impl ToSign {
+    /// The words of the label ask for it, or the help text under a label that states something does.
+    fn of(field: &Field, label: &Said) -> Option<Self> {
+        use Control::{LongText, Text, Typeahead};
+        if !matches!(field.control, Text | LongText | Typeahead) || is_private(label) {
+            return None;
+        }
+        if label.is_any(&DATE_SIGNED) {
+            return Some(Self::Date);
+        }
+        let help = Said::new(&field.about);
+        let line = match label.is_any(&SIGNATURE) || label.has_any(&TYPE_NAME) {
+            true => label,
+            false if label.has_any(&CONSENT) && help.has_any(&TYPE_NAME) => &help,
+            false => return None,
+        };
+        Some(Self::Name {
+            is_dated: line.has("today s date"),
+        })
+    }
+}
 
 impl Me {
     /// What the candidate's data says to a field that offers `options`. The first rule that knows the
@@ -368,6 +419,16 @@ impl Me {
         let label = Said::new(&field.label);
         if field.control == Control::File {
             return self.file(field, &label);
+        }
+        let is_part = label.is_any(&["month", "day", "year"]) && !field.within.is_empty();
+        let asked = match is_part {
+            true => Said::new(&field.within),
+            false => label.saying(&Said::new(&self.company), "this company"),
+        };
+        let head = self.head(key);
+        let line = head.is_none().then(|| ToSign::of(field, &asked)).flatten();
+        if let Some(signed) = line.and_then(|line| self.signed(field, options, line)) {
+            return signed;
         }
         if let Some(answer) = self.learned.get(&self.question(&field.label).0) {
             let want = match answer.to_lowercase().as_str() {
@@ -381,11 +442,14 @@ impl Me {
             }
             return missing(field);
         }
+        if line.is_some() {
+            return missing(field);
+        }
         if let Some(permit) = self.permit(field, &label, options) {
             return permit;
         }
         if field.control == Control::Checkbox {
-            let goes_on = self.head(key).map(|head| Span::of(head).is_open);
+            let goes_on = head.map(|head| Span::of(head).is_open);
             return match goes_on {
                 Some(goes_on) if label.has_any(&["currently", "current", "present"]) => {
                     Decision::Fill(Fill::Tick(goes_on), Source::Resume)
@@ -399,16 +463,35 @@ impl Me {
                 false => Decision::Leave,
             };
         }
-        let is_part = label.is_any(&["month", "day", "year"]) && !field.within.is_empty();
-        let asked = match is_part {
-            true => Said::new(&field.within),
-            false => label.saying(&Said::new(&self.company), "this company"),
-        };
-        let known = match self.head(key) {
+        let known = match head {
             Some(head) => self.entry(head, field, &label, options),
             None => self.known(field, &asked, options),
         };
         known.unwrap_or(Decision::AskModel)
+    }
+
+    fn full_name(&self) -> Option<String> {
+        let name = format!("{} {}", self.facts.first_name, self.facts.last_name);
+        Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+    }
+
+    /// What goes on a line to sign, or `None` when the app does not know the name or the line is too
+    /// short for it.
+    fn signed(&self, field: &Field, options: &[String], line: ToSign) -> Option<Decision> {
+        let (answer, source) = match line {
+            ToSign::Date => (Answer::Day(self.today), Source::Rule),
+            ToSign::Name { is_dated } => {
+                let mut name = self.full_name()?;
+                if is_dated {
+                    name = format!("{name}, {}", dated_text(field, self.today)?);
+                }
+                (
+                    Answer::Say(name.clone(), Want::Named(name)),
+                    Source::Applicant,
+                )
+            }
+        };
+        fitted(field, options, answer).map(|fill| Decision::Fill(fill, source))
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -517,8 +600,11 @@ impl Me {
             })
         };
 
-        if (label.has_any(&SECRETS) || asks_record(label)) && !asks_of_job(label) {
+        if is_private(label) {
             return Some(missing(field));
+        }
+        if label.has("preferred full name") {
+            return fact(own(&facts.preferred_name));
         }
         let is_wanted = label.has_any(&WANTED);
         let kinds = kinds(options, if is_wanted { 2 } else { 3 });
@@ -686,15 +772,6 @@ impl Me {
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
             return give(say, Source::Rule);
         }
-        if label.is_any(&[
-            "date",
-            "today s date",
-            "date signed",
-            "signature date",
-            "date of signature",
-        ]) {
-            return give(Answer::Day(self.today), Source::Rule);
-        }
         if options
             .iter()
             .filter(|option| has_phone_code(option))
@@ -721,10 +798,6 @@ impl Me {
         if label.count() > 7 {
             return None;
         }
-        let full = own(&format!("{} {}", facts.first_name, facts.last_name));
-        let full = full
-            .map(|name| name.trim().to_owned())
-            .filter(|name| !name.is_empty());
         if label.is_any(&[
             "first name",
             "given name",
@@ -766,14 +839,8 @@ impl Me {
             "candidate name",
             "applicant name",
             "first and last name",
-            "signature",
-            "your signature",
-            "electronic signature",
-            "e signature",
-            "type your name",
-            "signature full name",
         ]) {
-            return fact(full);
+            return fact(self.full_name());
         }
         if label.has_any(&["email", "e mail", "email address"]) {
             return fact(own(&facts.email));
@@ -1202,6 +1269,11 @@ fn asks_record(label: &Said) -> bool {
         || label.is_any(&["do you drive", "can you drive", "are you able to drive"]);
     let accepts = label.has_any(&ACCEPT) || label.has("willing") && !label.has("pass");
     may_drive || label.has_any(&CHECKS) && !accepts && !label.has("experience")
+}
+
+/// Whether only the candidate may answer a question, because it asks for a secret or their record.
+fn is_private(label: &Said) -> bool {
+    (label.has_any(&SECRETS) || asks_record(label)) && !asks_of_job(label)
 }
 
 /// Whether a question asks what the job needs, and nothing of the candidate.
