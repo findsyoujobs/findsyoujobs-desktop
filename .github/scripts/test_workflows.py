@@ -43,6 +43,7 @@ EVENTS = ("pull_request", "merge_group", "push")
 SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 RUST_CACHE = "Swatinem/rust-cache@v2"
+DEBIAN = "./.github/actions/debian-packages"
 REACH_JOB = "Each assertion in a changed Rust test runs"
 APP_JOB = "The macOS app"
 CACHE_JOB = "The dependencies that CI starts from (${{ matrix.os }})"
@@ -190,10 +191,14 @@ class Workflows(unittest.TestCase):
     def test_a_push_to_main_builds_only_when_the_dependencies_changed_since_the_merge_group_tested_it(self):
         for name in ("ci.yml", "repo.yml"):
             self.assertIn("  push:\n    branches: [build]", triggers(name), name)
-        builds = [text for _, text in steps(job(CACHE_JOB)) if "cargo " in text or "apt-get" in text]
-        self.assertEqual(len(builds), 2)
-        for step in builds:
-            self.assertRegex(step, r"(?m)^        if: .*steps\.rust\.outputs\.cache-hit != 'true'$")
+        build = next(text for _, text in steps(job(CACHE_JOB)) if "cargo " in text)
+        self.assertRegex(build, r"(?m)^        if: steps\.rust\.outputs\.cache-hit != 'true'$")
+
+    def test_every_linux_job_installs_the_debian_packages_that_a_push_to_main_keeps(self):
+        self.assertEqual([name for name, text in workflows().items() if "apt-get" in text], [])
+        users = [field(block, "name") for _, block in jobs() if DEBIAN in block]
+        self.assertEqual(sorted(users), sorted([CACHE_JOB, *SCOPED_JOBS]))
+        self.assertEqual(condition(dict(steps(job(CACHE_JOB)))[DEBIAN], 8), "runner.os == 'Linux'")
 
     def test_the_reach_check_runs_beside_the_rust_job(self):
         self.assertNotIn("reach_check.py", job(MATRIX_JOBS[0]))
