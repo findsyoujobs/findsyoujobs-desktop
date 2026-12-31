@@ -288,7 +288,6 @@ const SOURCES: &[&str] = &[
     "internet",
     "other",
 ];
-/// The app applies on the employer's own site, so that is where the candidate heard of the job.
 const COUNTRY: [&str; 6] = [
     "country",
     "country region",
@@ -307,6 +306,7 @@ const REGION: [&str; 8] = [
     "state or province",
     "state province region",
 ];
+/// The app applies on the employer's own site, so that is where the candidate heard of the job.
 pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
 const CAREERS_PAGE: &str = "Company careers page";
 
@@ -860,8 +860,9 @@ impl Me {
     }
 
     /// The key and the words that the app keeps a question under. A question about a place has 1 answer for
-    /// each place that a posting names, by the posting's own words when the app can't tell the place. A question about the right to work that names no country has 1 for
-    /// each country, and 1 for each employer whose posting names no country.
+    /// each place that a posting names, by the posting's own words when the app can't tell the place. A question
+    /// about the right to work that names no country has 1 for each country, and 1 for each employer whose
+    /// posting names no country.
     pub fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
         let asks_where = asks_home(&said) || said.is_any(&COUNTRY) || said.is_any(&REGION);
