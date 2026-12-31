@@ -82,17 +82,14 @@ impl Planned {
         self.required && self.is_not_offered && (is_place || self.source == Source::Candidate)
     }
 
-    /// Whether the page shows the answer. The words that search a list are none, when no option took them. A
-    /// text box shows them before anybody picks an option.
+    /// Whether the page shows the answer. The words that the app typed to search a list are none, when no
+    /// option took them.
     fn is_shown(&self, field: &Field) -> bool {
-        let is_left_over = match &self.fill {
-            Some(Fill::Search(_, Want::Picked(_))) => false,
-            Some(Fill::Search(typed, _)) => {
-                let is_typed = field.control == Control::Typeahead && field.value == *typed;
-                is_typed || self.state == AnswerState::Failed
-            }
+        let is_typed = match &self.fill {
+            Some(Fill::Search(_, want)) => !matches!(want, Want::Picked(_)),
             _ => false,
         };
+        let is_left_over = is_typed && self.state == AnswerState::Failed;
         !is_left_over && self.fill.as_ref().is_some_and(|fill| holds(field, fill))
     }
 }
