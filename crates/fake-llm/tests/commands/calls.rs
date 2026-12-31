@@ -2,6 +2,7 @@
 
 use std::env;
 use std::error::Error;
+use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
@@ -10,6 +11,7 @@ use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::llm::{Failure, Reach, Role, Usage};
 use serde_json::{Value, json};
 
+use crate::folder::records;
 use crate::rig::{
     CLAUDE, Grandchild, MODEL, Outcome, PROMPT, REPLY, Rig, START, SYSTEM, answer, call,
     extra_usage, has, lines, soon,
@@ -574,7 +576,13 @@ async fn r2_42_a_quit_ends_the_tool_with_all_it_started_and_starts_no_other() ->
         let folder = log[0]["folder"].as_str().ok_or("no folder")?;
         assert!(Path::new(folder).exists());
         rig.quit().await?;
-        assert!(!Path::new(folder).exists(), "the quit did not wait");
+        let folder = Path::new(folder);
+        #[cfg(not(windows))]
+        assert!(!folder.exists(), "the quit did not wait");
+        let prompts = fs::read_dir(folder).map_or(0, Iterator::count);
+        assert_eq!(prompts, 0, "the prompt stays");
+        let kept = usize::from(folder.exists());
+        assert_eq!(records(&rig)?, kept, "a record and its folder part");
         died.await
     };
     let (failure, died) = tokio::join!(soon(rig.failure()), steps);
