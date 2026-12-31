@@ -463,6 +463,7 @@ The rig runs 9 checks on every end-to-end test, whatever its case. A test fails 
 - **F1 to F11** keep their names from [spec 9's failure suite][s09-tests]. J9.6 to J9.16 run them as end-to-end tests.
 - Each test's code puts its ID first in the test's title, such as `J5.6 dedupes 1 posting from 3 sources`.
 - A test that differs by OS carries the tag `os`, and runs on the hosted macOS and Windows runners on each pull request.
+- On Windows the tests in Chrome do not run, because the app can't start its Chrome there yet ([SRI-165](https://linear.app/srini404/issue/SRI-165)). So no form test and no board read in Chrome is proven on Windows.
 - A row marked v0.1.1 runs from the step that builds its part.
 
 **The links.** Each requirement in [`specs/`][specs] is proved by at least 1 J test, or listed in [section 12][t12m]. [`testmap.py`][testmap] fails CI when a requirement has neither, when a test or property cites a requirement no spec holds, or when an ID is listed twice. It runs on every pull request. Its `--code` mode fails when a J or P ID in test code is missing from the docs, or a documented ID has no test code. CI adds the `--code` run with step 1's first product code.
