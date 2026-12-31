@@ -201,6 +201,10 @@ async fn r10_15_a_dead_token_a_busy_server_and_a_broken_answer_each_say_so() -> 
             "refused the sign-in",
         ),
         (
+            (403, refusal(403, "accessNotConfigured")),
+            "accessNotConfigured: No.",
+        ),
+        (
             (200, serde_json::json!({ "messages": "secret" })),
             "another form",
         ),

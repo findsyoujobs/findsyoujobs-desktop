@@ -610,6 +610,7 @@ impl From<Failure> for CoreError {
             Failure::Unreachable(_) => ErrorCode::MailUnreachable,
             Failure::Refused => ErrorCode::MailRefused,
             Failure::Denied => ErrorCode::MailDenied,
+            Failure::AppRefused(_) => ErrorCode::MailAppRefused,
             Failure::Unreadable(_) => ErrorCode::MailUnreadable,
         };
         Self::new(code, failure.to_string())

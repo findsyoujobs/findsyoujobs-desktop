@@ -250,7 +250,7 @@ Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `O
 
 The title reads "Set up your job search." with "3 of 8 ready." after it in `ink3`, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
 
-The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. The card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. The reason for a failed save shows above the button, outside the part that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
+The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. At steps 1 to 5 the card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. At step 6 the card is as tall as the canvas draws it, and the page below the header scrolls. The page stays at its end, so a message above a button moves the rows up and leaves the button in sight. The buttons that connect a mailbox stand inside the step's body, and on 2026-12-30 a body that scrolled cut them in a window of 1280 by 800 (Decision taken by the agent). The reason for a failed save shows above the button, outside the part of the card that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
 
 - "Change" and "Set up" open a finished step in the card. The card then goes back to the step the candidate was on. That step's row keeps its number in an `acc` ring, with the line "You are here". The button of steps 1 and 3 reads "Save". Step 2 keeps "Continue", because the form of each provider has its own "Save".
 - "Cancel" beside the button goes back too. On step 1 it brings back the language and the country from before. On step 2 it closes an open form, and a provider the candidate saved stays connected. Step 3 has no "Cancel" while a new file or an edit waits, because "Keep the old one", or the editor's own "Cancel", drops it.
@@ -373,6 +373,17 @@ The buttons on every page are "Back" and "Next".
 - The buttons are "Sign in with Google", "Sign in with Microsoft" and "Other mailbox".
 - "Other mailbox" opens "Other mailbox, with an app password" with "Use Google or Microsoft instead", the fields "Email address", "IMAP server", "Port" and "App password", "Connect and check", and the link "Not your normal password. How to make one". An info line follows: "Your resume says **x**. Put this address on your resume, or sign in to that Gmail instead."
 - The footer holds "Skip this step" and "Skip, and you type sign-in codes yourself and move each application by hand."
+
+**Built today** (2026-12-30). The boards draw the first state of this step and its IMAP form. These parts are Decisions taken by the agent, unless the line names another source:
+
+- An address at Gmail or Outlook, typed under "Other mailbox", gets the button of that provider and "Use an app password instead" in place of the server, the port and the password (Decision, maintainer, 2026-12-30).
+- While the page of Google is open in the browser, the step reads "Waiting for Google", with "Cancel" and the words of the sheet "Sign in to Gmail" above.
+- Once the mailbox is connected, the step shows its address, "Working" or "Reading", "Sign out" and "Continue". It waits for "Continue", so the candidate sees that the sign-in worked.
+- A failed sign-in or a refused password shows "The mailbox did not connect" with the reason, over the same buttons. If Google refused the app itself, Google's own words follow.
+- The page in the browser says "Your mailbox is connected", or "The mailbox did not connect" with the reason, and "You can close this tab and go back to Finds you jobs."
+- If the resume's address is not at Gmail, the last line says "that mailbox" and not "that Gmail".
+- "Sign in with Microsoft" answers that this version cannot sign in there yet ([step 10 section 5.7][s10-built]).
+- Step 6 is the last step today, so the title counts 6 steps. The done line and the skipped line of row 6 need a step after it.
 
 **Step 7, "LinkedIn".** The cards "What the app does with it" and "What it never does" sit side by side.
 
@@ -1104,7 +1115,7 @@ The risk group ends with "LinkedIn's rules do not allow tools like this. The app
 
 | Group | Row | Control and line |
 |---|---|---|
-| "Your mailbox" | The address | "Gmail, signed in Nov 18. Last read today at 11:14. Every job site and every application uses this address.", "Working", "Check now", "Sign out" |
+| "Your mailbox" | The address | "Gmail, signed in Nov 18. Last read today at 11:14. Every job site and every application uses this address.", "Working", "Check now", "Sign out". Built: "Last read today at 11:14.", the other controls, and "Sign out" on a row of its own that says what it deletes |
 | "What it reads" | "What it reads" | "All mail", "Only the label findsyoujobs". Tooltip "With all mail, the app finds every receipt, whatever address it comes from." |
 | | "Sign-in codes" | Switch. "16 read from your mailbox and typed in." |
 | | "Receipts and replies" | Switch. "A receipt mail is what confirms a submit." |
@@ -1352,7 +1363,7 @@ Each flow is numbered steps that name the screens and controls of [section 4][s-
 4. A candidate with no resume presses "Fill in my profile by hand" instead. Build my profile's 4 pages end with "Write my resume", then "Use this resume".
 5. Step 4, "What you want". The candidate sets titles, places, the right to work, "Where you work", the lowest pay and the job types, then presses "Continue".
 6. Step 5, "Google Chrome", shows as done when Chrome was found, and the card goes past it. Otherwise the candidate presses "Download Chrome", installs it, and the step checks itself. "Continue without Chrome for now" goes on with no Chrome.
-7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step".
+7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step". A sign-in opens the provider's page in their browser. That page then says how the sign-in ended, and the step shows the mailbox.
 8. Step 7, "LinkedIn", is optional. The candidate presses "Connect LinkedIn" or "Skip this step".
 9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup". Discover opens, and the first scan starts ([section 8.2][s-flow-scan]).
 
@@ -1498,6 +1509,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R9.11]: 09-browser.md#r9-11
 [R10.17]: 10-mail.md#r10-17
 [R10.18]: 10-mail.md#r10-18
+[s10-built]: 10-mail.md#57-what-is-built
 [R11.1]: 11-applier.md#r11-1
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21

@@ -585,7 +585,9 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "address": "asha@example.com", "host": "localhost", "port": 1, "password": "a-password",
             }),
             "mail.seen" => json!({ "id": "application-1" }),
-            "mail.sign_in" => json!({ "provider": "microsoft", "goodbye": "Go back." }),
+            "mail.sign_in" => {
+                json!({ "provider": "microsoft", "goodbye": { "connected": "", "failed": "", "reasons": [], "back": "" } })
+            }
             "onboarding.complete" => json!({ "step": "language" }),
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
