@@ -213,12 +213,13 @@ fn settle(
 }
 
 /// A send that the site shows no trace of right after the click may still arrive, so only a later look
-/// counts.
+/// counts. An ask whose click never came is tried again after a day.
 fn look_again(db: &Connection, ask: &Ask, now: i64) -> Result<(), StoreError> {
     if ask.state == AskState::Sending {
         store::read_again(db, &ask.id, now + LOOK_AGAIN_MS, MOST_LOOKS, now)?;
+        return Ok(());
     }
-    Ok(())
+    store::put_off(db, &ask.id, now + DAY_MS)
 }
 
 /// The store's word for why nothing went out.

@@ -85,14 +85,19 @@ pub enum Act {
     Await { script: String, who: Who },
     /// Clicks the 1 node that a script finds.
     Click { find: String, path: Vec<Move> },
+    /// The click that sends the ask. With the mouse on the node, the app counts these and marks the ask as
+    /// going out, and the press follows at once. It refuses when none is left, and presses nothing then.
+    Send {
+        meters: Vec<Meter>,
+        find: String,
+        path: Vec<Move>,
+    },
     /// Types in the 1 node that a script finds, which has to be empty.
     Type { find: String, keys: Vec<Stroke> },
     /// Turns the mouse wheel.
     Wheel { turns: Vec<Turn> },
     /// Lets time pass.
     Rest { ms: u64 },
-    /// The app counts these before the page can send anything, and refuses when none is left.
-    Commit { meters: Vec<Meter> },
     /// Counts a read of the site.
     Spend { meter: Meter },
 }

@@ -2,7 +2,7 @@ use findsyoujobs_people::{Fault, Found, Line, Meter, Outcome, Person, Why};
 use serde::Deserialize;
 
 use crate::SENT;
-use crate::human;
+use crate::human::{self, one_line};
 use crate::inbox;
 use crate::link::{Link, changed};
 use crate::router;
@@ -71,9 +71,6 @@ pub(crate) async fn invite(
             };
         }
     }
-    let mut meters = vec![Meter::Invites];
-    meters.extend(note.map(|_| Meter::Notes));
-    link.commit(meters).await?;
     let why = match through_form(link, name, note).await {
         Err(Fault::Transient { .. } | Fault::TimedOut { .. }) => None,
         ended => ended?,
@@ -84,8 +81,8 @@ pub(crate) async fn invite(
     is_invited(link, origin, person).await
 }
 
-/// Goes through the form that the invite button opens, once it names the person. It gives the reason when the
-/// form refuses. A page that broke or never came leaves the send in doubt.
+/// Goes through the form that the invite button opens, once it names the person, up to the click that sends
+/// it. It gives the reason when the form refuses. A page that broke or never came leaves the send in doubt.
 async fn through_form(
     link: &mut Link,
     name: &str,
@@ -109,10 +106,14 @@ async fn through_form(
             link.look().await?;
             link.type_in("note", note).await?;
             link.look().await?;
-            link.click("button", &["Send"]).await?;
+            link.send(vec![Meter::Invites, Meter::Notes], "button", &["Send"])
+                .await?;
         }
         Some(_) => return Err(changed("Add a note")),
-        None if form.can_send => link.click("button", &["Send without a note"]).await?,
+        None if form.can_send => {
+            link.send(vec![Meter::Invites], "button", &["Send without a note"])
+                .await?;
+        }
         None => return Err(changed("Send without a note")),
     }
     link.wait_for("noForm").await?;
@@ -158,18 +159,17 @@ pub(crate) async fn message(
     if !link.finds("message", &[]).await? {
         return Err(changed("the person's own Message"));
     }
-    link.commit(vec![Meter::Messages]).await?;
     link.click("message", &[]).await?;
     let chat: Chat = link.see("box", &[]).await?;
     if !chat.head.contains(name) {
         return Err(changed("the person's name over the message box"));
     }
-    if !chat.text.is_empty() {
+    if !one_line(text).starts_with(&one_line(&chat.text)) {
         return Ok(not_sent(link, Why::DraftInTheWay));
     }
     link.type_in("writeIn", text).await?;
     link.look().await?;
-    link.click("send", &[]).await?;
+    link.send(vec![Meter::Messages], "send", &[]).await?;
     link.look().await?;
     let lines = link.read("lines", &[]).await?;
     let outcome = if ends_with(&lines, name, text) {
@@ -200,6 +200,6 @@ pub(crate) async fn is_messaged(
 fn ends_with(lines: &[Line], person: &str, text: &str) -> bool {
     lines.last().is_some_and(|line| {
         let is_ours = !line.from.is_empty() && line.from != person;
-        is_ours && line.text.split_whitespace().eq(text.split_whitespace())
+        is_ours && one_line(&line.text) == one_line(text)
     })
 }

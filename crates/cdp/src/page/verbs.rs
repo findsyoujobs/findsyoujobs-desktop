@@ -150,11 +150,25 @@ impl Page {
     /// Moves the mouse along `path` to the middle of `node` and clicks it. A checkbox or a radio
     /// button that the page draws through its label is clicked on that label.
     pub async fn click(&self, node: &Node, path: &MousePath) -> Result<Pressed, PageError> {
+        self.click_if(node, path, async { true }).await
+    }
+
+    /// The same, and `may` decides with the mouse on `node`. Nothing runs between its yes and the press.
+    /// After a no the press fails with [`PageError::HeldBack`].
+    pub async fn click_if(
+        &self,
+        node: &Node,
+        path: &MousePath,
+        may: impl Future<Output = bool>,
+    ) -> Result<Pressed, PageError> {
         let at = self.reach(node, path, "click").await?;
         let mut events = self.0.client.events()?;
         let asked = self.asked();
         let press = async {
             let _input = self.input().await?;
+            if !may.await {
+                return Err(PageError::HeldBack);
+            }
             self.mouse_event(MouseAction::Press, at).await?;
             self.mouse_event(MouseAction::Release, at).await
         };

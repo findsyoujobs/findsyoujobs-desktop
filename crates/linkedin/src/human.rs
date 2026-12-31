@@ -57,16 +57,15 @@ pub(crate) fn path(rng: &mut Rng) -> Vec<Move> {
         .collect()
 }
 
+pub(crate) fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// How a text is typed. A line break sends a message on this site, so it becomes a space.
 pub(crate) fn typing(rng: &mut Rng, text: &str) -> Vec<Stroke> {
     let mut is_after_stop = false;
     let mut keys = Vec::new();
-    for character in text
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-    {
+    for character in one_line(text).chars() {
         let stop = if is_after_stop {
             between(rng, 150.0, 400.0)
         } else {

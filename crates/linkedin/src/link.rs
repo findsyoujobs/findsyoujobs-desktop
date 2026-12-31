@@ -176,9 +176,19 @@ impl Link {
         self.act(Act::Spend { meter }).await.map(drop)
     }
 
-    /// The point of no return. After it, only a read can tell whether something went out.
-    pub(crate) async fn commit(&mut self, meters: Vec<Meter>) -> Result<(), Fault> {
-        self.act(Act::Commit { meters }).await.map(drop)
+    /// The click that sends, and the point of no return. After it, only a read can tell whether the ask went out.
+    pub(crate) async fn send(
+        &mut self,
+        meters: Vec<Meter>,
+        name: &str,
+        arguments: &[&str],
+    ) -> Result<(), Fault> {
+        let act = Act::Send {
+            meters,
+            find: script(name, arguments),
+            path: human::path(&mut self.rng),
+        };
+        self.act(act).await.map(drop)
     }
 }
 
