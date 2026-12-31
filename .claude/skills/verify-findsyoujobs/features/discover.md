@@ -13,6 +13,8 @@ Discover is the first screen. A user scans the 356 job boards that ship with the
 - `discover-scan` shows how many sources the scan has read and how many new jobs it has, then the time when it ends and how many sources it did not fully read.
 - `discover-schedule` starts a scan by itself on the interval of Settings, Job search. A line under the time of the last scan says when the next one starts, and names the schedule when it started the scan.
 - `discover-unread` opens the list of the sources that the scan did not fully read, each with its reason, from the line that counts them.
+- `discover-cant-read` names the job boards that the app can't read yet, by country of the wanted places: 1 line for 1 country, and 1 row each for more.
+- `discover-turn-off` turns a job board off and on in Settings, Job search. A scan leaves out each board that is off, its jobs stay in the list, and the switch stays after a restart.
 - `discover-list` shows each job's title, company, place, date, board and pay. A job that names no place, or no country, says so.
 - `discover-filter` narrows the list by words, age, workplace and stated pay, and the counts follow.
 - `discover-hidden` counts the jobs that the filters hide, and "Show them" takes the filters off. No filter is on at first.
@@ -50,6 +52,10 @@ Preconditions:
 - **Look for a title that no posting has.** In "Job search", add the title "Bakend Enginer", click "Discover" and "Scan now", and wait for the end. The snapshot has `text "No posting has the title “Bakend Enginer”."` and `button "Look for Backend Engineer instead"`.
 - **Pick how often the app scans.** Click "Settings", then "Job search". The snapshot has the group "Look for new jobs" with `radio "Every day" [checked]`, and a text that starts with "Next scan:" and says what the last scan read. Click the radio "On app open", then "Discover". The snapshot has "The next scan starts when you open the app." Run `qa.py shot --run <run> discover-schedule-picked`.
 - **See a scan start by itself.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. With no click, the snapshot has a text that starts with "Scanning" and "The schedule started this scan." Run `qa.py shot --run <run> discover-schedule-started`. In "Job search", pick "Every hour". After the scan, the line on Discover names a time 1 hour after its end.
+- **Turn job boards off.** Wait for the end of the scan, then click "Settings" and "Job search". The snapshot has a text that starts with "Sources" and says how many are on, such as "21 of 21 are on", and `button "Change the 21"`. Click that button, and wait for `dialog "Where the app looks"`. Copy the whole name of the switch of a board with "Every country" and of a board with a country, and click both. Run `qa.py shot --run <run> discover-turn-off-window`, and click "Close". The count that is on fell by 2.
+- **Scan without them.** Click "Discover" and "Scan now", and wait for the end. The status counts 2 sources fewer than the scan before. Search the name of a company whose job came from a board that is off: the job is still in the list, and it is not closed.
+- **Restart with them off.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`, and open the window again. The 2 switches are still off. Run `qa.py shot --run <run> discover-turn-off-kept`, and turn both on.
+- **Read which boards the app can't read yet.** With 1 wanted place, such as Pune, Discover says "Job boards the app can't read yet (India): LinkedIn". Add the places "Berlin" and "London" in "Job search", and click "Discover". The snapshot has `list "Job boards the app can't read yet"` with 1 item for each country. Run `qa.py shot --run <run> discover-cant-read`. The window "Where the app looks" lists the same boards last, each with "The app can't read it yet" and no switch.
 - **Confirm the jobs are kept.** Run `qa.py quit --run <run>`, `qa.py launch --run <run>` and `qa.py shot --run <run> discover-kept`. The list has the same jobs, and "Trashed" still counts 1.
 
 ## Gotchas
@@ -58,6 +64,7 @@ Preconditions:
 - 2 jobs can share a whole name. The driver then refuses the click, so pick a job whose name is alone.
 - The count on "All" holds the jobs in the fold "Show older jobs" too. The fold is closed at first, so the list draws fewer rows than the count.
 - A followed company's line in the dialog changes only when the whole scan ends. Its jobs are in the list sooner, because its board is read first.
+- The whole name of a switch in the window "Where the app looks" holds the last read, such as "Naukri India 80 jobs, read Dec 31 at 4:16 PM". After a scan without the board the name is "Naukri India". Take the name from a new snapshot each time.
 - The app starts an overdue scan at each launch. Pick "Never" in Job search when a later step must not meet a scan, and "Every day" when you are done.
 - No recipe waits for an interval to pass. `crates/core/tests/scan/schedule.rs` moves the clock.
 - "Open posting" opens the system's browser. Do not drive it on a computer someone uses.

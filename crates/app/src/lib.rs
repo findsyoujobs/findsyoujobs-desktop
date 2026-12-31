@@ -137,15 +137,27 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         builder,
         tauri::generate_context!(),
         &data_folder,
-        App::primary_monitor,
+        main_display,
         |_| {},
     )
+}
+
+/// The candidate's main display. [GDK can name none][gdk], as it does on every Wayland desktop. Then it is the first
+/// one listed.
+///
+/// [gdk]: https://docs.gtk.org/gdk3/method.Display.get_primary_monitor.html
+pub fn main_display(app: &App) -> tauri::Result<Option<Monitor>> {
+    let main = app.primary_monitor()?;
+    if main.is_some() {
+        return Ok(main);
+    }
+    Ok(app.available_monitors()?.into_iter().next())
 }
 
 /// Opens the store, starts the core, opens the window, then ends the tools and marks the operations that
 /// the last app left running, and runs the queue. Every way the app quits ends in [`RunEvent::Exit`], which closes the store,
 /// then ends the tools and the Chrome that run.
-/// `main_display` is [`App::primary_monitor`], except on Tauri's mock runtime, which panics there. The answer comes
+/// `main_display` is the function of that name, except on Tauri's mock runtime, which panics there. The answer comes
 /// before the queue runs, because a scan may need it.
 /// `before_launch` gets the built app before the event loop starts, the last point where a macOS
 /// activation policy holds through the launch.

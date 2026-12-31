@@ -1,5 +1,5 @@
 name: The Debian packages
-description: Installs the packages that our crates link against, and a Hindi font for the PDF tests. GitHub's cache holds them for each machine image, because Ubuntu's mirror took up to 17 minutes to send them.
+description: Installs the packages that our crates link against, a Hindi font for the PDF tests, and Weston, a Wayland desktop for the job board test. GitHub's cache holds them for each machine image, because Ubuntu's mirror took up to 17 minutes to send them.
 runs:
   using: composite
   steps:
@@ -17,7 +17,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install -y --download-only libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libdbus-1-dev fonts-lohit-deva
+        sudo apt-get install -y --download-only libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libdbus-1-dev fonts-lohit-deva weston
         mkdir ~/debian-packages
         cp /var/cache/apt/archives/*.deb ~/debian-packages
     - name: Install them

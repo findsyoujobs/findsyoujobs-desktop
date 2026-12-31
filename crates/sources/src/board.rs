@@ -61,6 +61,13 @@ pub fn lists_newest(source: &str) -> bool {
     !whole.any(|known| known.name == source)
 }
 
+/// Whether the source of this name is an open board: a site of its own with the newest jobs of many companies. A feed
+/// that the user follows by its address is none.
+pub fn is_open_board(source: &str) -> bool {
+    let mut newest = SOURCES.iter().filter(|known| known.lists_newest);
+    source != feed::SOURCE.name && newest.any(|known| known.name == source)
+}
+
 #[derive(Debug)]
 pub(crate) struct Detail {
     pub address: fn(&Address, &str) -> Option<String>,

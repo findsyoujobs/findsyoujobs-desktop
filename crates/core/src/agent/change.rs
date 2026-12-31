@@ -1,10 +1,11 @@
 //! What a tool of Casey's changed, and how the user puts it back (R13.2).
 
+use findsyoujobs_sources::board::Board;
 use findsyoujobs_store::chats::{CardState, Message};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::reply::Call;
 use crate::error::{CoreError, ErrorCode};
@@ -51,7 +52,7 @@ pub(super) fn reads(tool: &str) -> Option<&'static str> {
         | "applications.archive"
         | "applications.remove" => "applications.get",
         "jobs.trash" | "jobs.restore" | "jobs.apply" => "jobs.get",
-        "sources.follow" | "sources.unfollow" => "sources.list",
+        "sources.follow" | "sources.unfollow" | "sources.set_enabled" => "sources.list",
         _ => return None,
     })
 }
@@ -85,21 +86,29 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
         }
         "sources.follow" => {
             let is_new = returned["was_followed"] == false;
-            was(is_new, "sources.unfollow", "url", &returned["url"])
+            let (_, unfollow) = was(is_new, "sources.unfollow", "url", &returned["url"]);
+            let (fields, switch) = switched(before, &returned["source"], &json!(true));
+            (fields, [unfollow, switch].concat())
         }
         "sources.unfollow" => {
+            let asked = Board::find(url.as_str().unwrap_or_default());
+            let is_it = |board: &&Value| asked.as_ref().is_ok_and(|it| board["url"] == it.url);
             let mut followed = before["sources"].as_array().into_iter().flatten();
-            let was_followed = followed.any(|board| board["url"] == *url);
-            was(was_followed, "sources.follow", "company", url)
+            let board = followed.find(is_it).unwrap_or(&Value::Null);
+            let (none, follow) = was(!board.is_null(), "sources.follow", "company", url);
+            let (_, switch) = switched(before, &board["source"], &json!(true));
+            (none, [follow, switch].concat())
         }
+        "sources.set_enabled" => switched(before, &args["source"], &args["is_enabled"]),
         _ => values(asked, before, returned),
     };
     let about = [before, &before["card"], returned]
         .into_iter()
-        .find(|one| one["company"].is_string())
-        .map_or([url, &returned["url"]], |one| {
-            [&one["title"], &one["company"]]
-        });
+        .find(|one| one["company"].is_string());
+    let about = match about {
+        Some(one) => vec![&one["title"], &one["company"]],
+        None => vec![url, &returned["url"], &args["source"]],
+    };
     let about = about.into_iter().flat_map(words).collect();
     (!undo.is_empty()).then_some(Change {
         about,
@@ -123,7 +132,7 @@ fn values(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec
         return (Vec::new(), Vec::new());
     }
     let mut args = asked.args.clone();
-    args.retain(|name, _| name == "id");
+    args.retain(|name, _| name == "id" || name == "source");
     args.extend(
         changed
             .iter()
@@ -139,6 +148,20 @@ fn values(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec
         to: words(new),
     });
     (fields.collect(), vec![undo])
+}
+
+/// The switch of 1 kind of job board that is at `is_enabled` now. Following a board turns its kind on.
+fn switched(before: &Value, source: &Value, is_enabled: &Value) -> (Vec<FieldChange>, Vec<Call>) {
+    let mut off = before["turned_off"].as_array().into_iter().flatten();
+    let was_enabled = !off.any(|board| board == source);
+    let args = [("source", source), ("is_enabled", is_enabled)];
+    let args = args.map(|(name, value)| (name.to_owned(), value.clone()));
+    let call = Call {
+        tool: "sources.set_enabled".to_owned(),
+        args: Map::from_iter(args),
+    };
+    let now = Value::Object(call.args.clone());
+    values(&call, &json!({ "is_enabled": was_enabled }), &now)
 }
 
 /// The kinds of work that another model does now.

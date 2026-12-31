@@ -1346,6 +1346,10 @@ export interface Contract {
       input: NoInput;
       output: Sources;
     };
+    "sources.set_enabled": {
+      input: Enabled;
+      output: NoOutput;
+    };
     "sources.unfollow": {
       input: Unfollow;
       output: NoOutput;
@@ -3638,9 +3642,18 @@ export interface FollowedBoard {
   was_followed: boolean;
 }
 /**
- * The output of `sources.list`: the job boards the candidate follows, the oldest first.
+ * The output of `sources.list`: the job boards the candidate follows, the oldest first, and the boards of many companies.
  */
 export interface Sources {
+  /**
+   * How many kinds of company board a scan reads, such as Greenhouse and Lever.
+   */
+  company_systems: number;
+  /**
+   * The boards of many companies in the countries of the user's search, then those for every country. A scan reads
+   * each one that is on.
+   */
+  job_boards: SearchedBoard[];
   /**
    * Null until a scan finished.
    */
@@ -3656,6 +3669,52 @@ export interface Sources {
   next_scan_at: number | null;
   scan_every: ScanEvery;
   sources: FollowedSource[];
+  /**
+   * Each `source` of a board of many companies that the user turned off, whatever countries it serves.
+   */
+  turned_off: string[];
+}
+/**
+ * A job board of many companies. A scan searches it for the user's titles and places, or reads its newest jobs.
+ */
+export interface SearchedBoard {
+  /**
+   * The countries it has jobs in, by their ISO 3166-1 alpha-2 codes. Empty when it has jobs in every country.
+   */
+  countries: string[];
+  /**
+   * False once the user turned it off.
+   */
+  is_enabled: boolean;
+  /**
+   * Null when the last finished scan did not include this board.
+   */
+  last_read: LastRead | null;
+  /**
+   * The kind of job board, such as `naukri`.
+   */
+  source: string;
+}
+/**
+ * What the last finished scan got from 1 job board.
+ */
+export interface LastRead {
+  /**
+   * Milliseconds since 1970, UTC.
+   */
+  at: number;
+  /**
+   * Why the app did not read the whole board, or null when it did.
+   */
+  failure: ErrorCode | null;
+  /**
+   * How many jobs the board listed.
+   */
+  jobs: number;
+  /**
+   * How many new jobs the app left out, because they miss what the user looks for.
+   */
+  not_wanted: number;
 }
 /**
  * What the last finished scan did with all its job boards, followed or not.
@@ -3751,25 +3810,14 @@ export interface FollowedSource {
   url: string;
 }
 /**
- * What the last finished scan got from 1 job board.
+ * The input of `sources.set_enabled`.
  */
-export interface LastRead {
+export interface Enabled {
+  is_enabled: boolean;
   /**
-   * Milliseconds since 1970, UTC.
+   * A `source` of the `job_boards` that `sources.list` returns, such as `naukri`.
    */
-  at: number;
-  /**
-   * Why the app did not read the whole board, or null when it did.
-   */
-  failure: ErrorCode | null;
-  /**
-   * How many jobs the board listed.
-   */
-  jobs: number;
-  /**
-   * How many new jobs the app left out, because they miss what the user looks for.
-   */
-  not_wanted: number;
+  source: string;
 }
 /**
  * The board that `sources.unfollow` is about: any link into it.
@@ -4475,6 +4523,14 @@ export function readEmptyTitle(value: unknown, at: string, fail: Fail): EmptyTit
     "nearest": readList(fields["nearest"], child(at, "nearest"), fail, (item, at) => readString(item, at, fail)),
     "postings": readInteger(fields["postings"], child(at, "postings"), fail, 0, 4294967295),
     "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
+export function readEnabled(value: unknown, at: string, fail: Fail): Enabled {
+  const fields = readFields(value, at, fail, ["is_enabled", "source"]);
+  return {
+    "is_enabled": readBoolean(fields["is_enabled"], child(at, "is_enabled"), fail),
+    "source": readString(fields["source"], child(at, "source"), fail),
   };
 }
 
@@ -5609,6 +5665,16 @@ export function readSearchPart(value: unknown, at: string, fail: Fail): SearchPa
   return readOneOf(value, at, fail, ["title", "place", "workplace", "job_type", "pay", "company", "keyword", "age"]);
 }
 
+export function readSearchedBoard(value: unknown, at: string, fail: Fail): SearchedBoard {
+  const fields = readFields(value, at, fail, ["countries", "is_enabled", "last_read", "source"]);
+  return {
+    "countries": readList(fields["countries"], child(at, "countries"), fail, (item, at) => readString(item, at, fail)),
+    "is_enabled": readBoolean(fields["is_enabled"], child(at, "is_enabled"), fail),
+    "last_read": (fields["last_read"] === null ? null : readLastRead(fields["last_read"], child(at, "last_read"), fail)),
+    "source": readString(fields["source"], child(at, "source"), fail),
+  };
+}
+
 export function readSees(value: unknown, at: string, fail: Fail): Sees {
   const fields = readFields(value, at, fail, ["application_id", "job_id", "screen"]);
   return {
@@ -5715,13 +5781,16 @@ export function readSourceFormat(value: unknown, at: string, fail: Fail): Source
 }
 
 export function readSources(value: unknown, at: string, fail: Fail): Sources {
-  const fields = readFields(value, at, fail, ["last_scan", "missing", "next_scan_at", "scan_every", "sources"]);
+  const fields = readFields(value, at, fail, ["company_systems", "job_boards", "last_scan", "missing", "next_scan_at", "scan_every", "sources", "turned_off"]);
   return {
+    "company_systems": readInteger(fields["company_systems"], child(at, "company_systems"), fail, 0, 4294967295),
+    "job_boards": readList(fields["job_boards"], child(at, "job_boards"), fail, (item, at) => readSearchedBoard(item, at, fail)),
     "last_scan": (fields["last_scan"] === null ? null : readLastScan(fields["last_scan"], child(at, "last_scan"), fail)),
     "missing": readList(fields["missing"], child(at, "missing"), fail, (item, at) => readMissingBoards(item, at, fail)),
     "next_scan_at": (fields["next_scan_at"] === null ? null : readInteger(fields["next_scan_at"], child(at, "next_scan_at"), fail, 0, 9007199254740991)),
     "scan_every": readScanEvery(fields["scan_every"], child(at, "scan_every"), fail),
     "sources": readList(fields["sources"], child(at, "sources"), fail, (item, at) => readFollowedSource(item, at, fail)),
+    "turned_off": readList(fields["turned_off"], child(at, "turned_off"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 
@@ -6060,6 +6129,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "settings.update": (value, fail) => readSettings(value, "", fail),
   "sources.follow": (value, fail) => readFollowedBoard(value, "", fail),
   "sources.list": (value, fail) => readSources(value, "", fail),
+  "sources.set_enabled": (value, fail) => readNoOutput(value, "", fail),
   "sources.unfollow": (value, fail) => readNoOutput(value, "", fail),
   "titles.from_resume": (value, fail) => readPrefs(value, "", fail),
   "titles.suggest": (value, fail) => readSuggestedTitles(value, "", fail),
