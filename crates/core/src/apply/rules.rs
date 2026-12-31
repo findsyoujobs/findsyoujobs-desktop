@@ -2550,6 +2550,40 @@ mod tests {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
+    /// What Lever's live list "Current location" offered for "Pune" (`fixtures/apply/lever-open-list.html`).
+    const ON_LEVER: [&str; 4] = [
+        "Pune, Maharashtra, IND",
+        "Pune, Mahārāshtra, IND",
+        "Pune, Phungyar, Kamjong, Manipur, IND",
+        "Puna, Una, Himachal Pradesh, IND",
+    ];
+
+    #[test]
+    fn r11_3_a_list_may_name_a_district_between_the_city_and_its_region() {
+        let list = field("Current location", Control::Combobox, true);
+        let [pune, _, in_manipur, puna] = ON_LEVER;
+        let in_kangra = "Puna, Kangra, Himachal Pradesh, IND";
+        for (city, region, options, picks) in [
+            ("Puna", "Himachal Pradesh", &ON_LEVER[..], Some(puna)),
+            ("Pune", "Maharashtra", &ON_LEVER[..], Some(pune)),
+            ("Pune", "Manipur", &ON_LEVER[..], Some(in_manipur)),
+            ("Puna", "Gujarat", &ON_LEVER[..], None),
+            ("Una", "Himachal Pradesh", &ON_LEVER[..], None),
+            ("Puna", "Himachal Pradesh", &[puna, puna], Some(puna)),
+            ("Puna", "Himachal Pradesh", &[puna, in_kangra], None),
+            ("Puna", "Himachal Pradesh", &[pune, "Puna, Una, IND"], None),
+        ] {
+            let mut me = me(None, "IN");
+            if let Some(place) = &mut me.place {
+                (place.city, place.region) = (Some(city.to_owned()), Some(region.to_owned()));
+            }
+            let wanted = picks.map_or("asks the candidate".to_owned(), |one| {
+                format!("picks {one}")
+            });
+            assert_eq!(says(&me, &list, options), wanted, "{city}, {region}");
+        }
+    }
+
     #[test]
     fn an_answer_of_the_candidate_takes_the_only_option_that_can_be_it() {
         let label = "Location (City)";

@@ -45,17 +45,19 @@ impl Names {
 
     /// The only option with this city in this country, such as "Letterkenny, Donegal, Ireland" for a candidate who wrote
     /// "Letterkenny", or "Hong Kong, Central and Western, Hong Kong S.A.R.". A region that the app knows to be another
-    /// one does not fit.
+    /// one does not fit. Next to the region that the app means, an option may name a smaller area, as in "Puna, Una,
+    /// Himachal Pradesh, IND".
     fn only_one(&self, options: &[Vec<String>]) -> Option<usize> {
         let may_be = |parts: &Vec<String>| match &parts[..] {
             [first, between @ .., last] => {
                 self.own.contains(first)
                     && (self.country.is_empty() || self.country.contains(last))
+                    && (self.is_loose || between.iter().any(|part| self.region.contains(part)))
                     && !between.iter().any(|part| self.others.contains(part))
             }
             _ => false,
         };
-        let mut found = (0..options.len()).filter(|at| self.is_loose && may_be(&options[*at]));
+        let mut found = (0..options.len()).filter(|at| may_be(&options[*at]));
         let first = found.next()?;
         found
             .all(|at| options[at] == options[first])
