@@ -94,7 +94,7 @@ pub(super) enum Decision {
     /// The candidate alone knows the answer.
     AskCandidate,
     /// So does the candidate, and the app asks in its own words, so that the answer fits other forms.
-    AskOnce(Vec<String>),
+    AskOnce(Vec<String>, &'static [&'static str]),
     /// The form wants a file that the app does not have.
     NeedsFile,
 }
@@ -265,18 +265,72 @@ const CONSENT: [&str; 14] = [
     "authorize",
     "true and complete",
 ];
-const MARKETING: [&str; 11] = [
-    "marketing",
-    "newsletter",
-    "talent pool",
-    "talent community",
+/// What an employer offers beside the job: the question that the app asks the candidate once, and the
+/// words of a form for the offer.
+const OFFERS: [(&str, &[&str]); 4] = [
+    (
+        "May employers keep your details and contact you about their future jobs?",
+        &[
+            "talent pool",
+            "talent community",
+            "talent network",
+            "future opportunities",
+            "future job",
+            "future jobs",
+            "future openings",
+            "future positions",
+            "future roles",
+        ],
+    ),
+    (
+        "Do you want job alerts from employers?",
+        &["job alert", "job alerts"],
+    ),
+    (
+        "Do you want newsletters and marketing mail from employers?",
+        &[
+            "marketing",
+            "newsletter",
+            "newsletters",
+            "promotional",
+            "keep me informed",
+            "box to sign up",
+        ],
+    ),
+    (
+        "May employers send you text messages, such as SMS or WhatsApp?",
+        &["sms", "text message", "text messages", "whatsapp"],
+    ),
+];
+/// Words that ask whether an employer may do what it offers.
+const MAY: [&str; 18] = [
+    "agree",
+    "agreement",
+    "allow",
+    "consent",
+    "contact",
+    "contacted",
+    "email me",
     "job alerts",
-    "future opportunities",
-    "future openings",
-    "sms",
-    "text messages",
-    "promotional",
-    "keep me informed",
+    "keep",
+    "opt in",
+    "receive",
+    "retain",
+    "send",
+    "sign up",
+    "subscribe",
+    "talent community",
+    "talent network",
+    "talent pool",
+];
+const REFUSES: [&str; 7] = [
+    "do not wish",
+    "don t wish",
+    "do not want",
+    "don t want",
+    "do not contact",
+    "don t contact",
+    "opt out of receiving",
 ];
 const AGREE: &[&str] = &[
     "agree",
@@ -374,6 +428,9 @@ impl Me {
         if let Some(permit) = self.permit(field, &label, options) {
             return permit;
         }
+        if let Some(offer) = self.offer(field, &label, options) {
+            return offer;
+        }
         if field.control == Control::Checkbox {
             let goes_on = self.head(key).map(|head| Span::of(head).is_open);
             return match goes_on {
@@ -420,6 +477,34 @@ impl Me {
             Some(head) => format!("{label} ({head})"),
             None => label,
         }
+    }
+
+    /// What the candidate said of an offer of this kind. A required box is a consent, and no offer.
+    fn offer(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
+        let is_choice = [Want::Yes, Want::No]
+            .iter()
+            .all(|want| want.among(options).is_some());
+        let is_box = field.control == Control::Checkbox && !field.required;
+        let (asked, names) = OFFERS.iter().find(|(_, names)| label.has_any(names))?;
+        if !(is_choice || is_box)
+            || label.has_any(SKILL)
+            || !label.has_any(&MAY) && !label.is_any(names)
+        {
+            return None;
+        }
+        if label.has_any(&REFUSES) {
+            return Some(Decision::AskCandidate);
+        }
+        let given = self.learned.get(Said::new(asked).key());
+        let fill = match given.map(String::as_str) {
+            Some("Yes") => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
+            Some("No") => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
+            _ => None,
+        };
+        Some(match fill {
+            Some(fill) => Decision::Fill(fill, Source::Candidate),
+            None => Decision::AskOnce(vec![(*asked).to_owned()], &["Yes", "No"]),
+        })
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -681,9 +766,6 @@ impl Me {
             if is_flexible && !label.has_any(SKILL) {
                 return yes_or_no(true, Source::Rule);
             }
-        }
-        if is_choice && label.has_any(&MARKETING) && offers(&Want::No) {
-            return yes_or_no(false, Source::Rule);
         }
         if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
@@ -1096,7 +1178,7 @@ impl Me {
         }
         if !unknown.is_empty() {
             return Some(match field.required {
-                true => Decision::AskOnce(unknown),
+                true => Decision::AskOnce(unknown, &[]),
                 false => Decision::Leave,
             });
         }
@@ -1282,9 +1364,6 @@ fn missing(field: &Field) -> Decision {
 fn tick(field: &Field, label: &Said) -> Decision {
     if field.required {
         return Decision::Fill(Fill::Tick(true), Source::Rule);
-    }
-    if label.has_any(&MARKETING) || !label.has_any(&CONSENT) {
-        return Decision::Leave;
     }
     match label.has_any(&["certify", "attest", "declare", "true and complete"]) {
         true => Decision::Fill(Fill::Tick(true), Source::Rule),
@@ -1487,6 +1566,8 @@ pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
 #[cfg(test)]
 mod facts_test;
 #[cfg(test)]
+mod offer_test;
+#[cfg(test)]
 mod pay_test;
 
 #[cfg(test)]
@@ -1562,7 +1643,7 @@ mod tests {
             Decision::Leave => "leaves it".to_owned(),
             Decision::AskModel => "asks a model".to_owned(),
             Decision::AskCandidate => "asks the candidate".to_owned(),
-            Decision::AskOnce(asked) => format!("asks once: {}", asked.join(" | ")),
+            Decision::AskOnce(asked, _) => format!("asks once: {}", asked.join(" | ")),
             Decision::NeedsFile => "needs a file".to_owned(),
         }
     }

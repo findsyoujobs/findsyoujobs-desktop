@@ -315,8 +315,9 @@ impl Filler {
                 Decision::Fill(fill, source) => self.keep(&spot, Some(fill), source),
                 Decision::Leave => self.keep(&spot, None, Source::LeftEmpty),
                 Decision::AskCandidate => unknown.push(self.of_the_form(&spot, &options)),
-                Decision::AskOnce(asked) => {
-                    unknown.extend(asked.iter().map(|asked| self.question(asked, json!([]))));
+                Decision::AskOnce(asked, answers) => {
+                    let ask = |asked: &String| self.question(asked, json!(answers));
+                    unknown.extend(asked.iter().map(ask));
                 }
                 Decision::NeedsFile => {
                     let label = spot.field.label;
