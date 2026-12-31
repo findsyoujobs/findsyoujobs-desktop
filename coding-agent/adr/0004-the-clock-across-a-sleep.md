@@ -46,7 +46,7 @@ The candidate, or a time sync, can set the wall clock 1 year ahead and back agai
 
 ## Ban B2
 
-B2 bans a sleep or a timer as a wait ([`AGENTS.md`][agents-table]). `Clock::until` takes only a `DueAt`, which only `crates/store` builds from a recorded due time. `Clock::within` takes only a named `Deadline`. `dispatch2::DispatchQueue::after` joins B2's list in `clippy.toml`, so the clock's call is the 1 call, under 1 `#[expect]` with its reason. The Linux and Windows listeners each block on their next event with no time-out, and the reads of the OS's last wake run once, when a deadline's timer fires.
+B2 bans a sleep or a timer as a wait ([the rules table][rules-table]). `Clock::until` takes only a `DueAt`, which only `crates/store` builds from a recorded due time. `Clock::within` takes only a named `Deadline`. `dispatch2::DispatchQueue::after` joins B2's list in `clippy.toml`, so the clock's call is the 1 call, under 1 `#[expect]` with its reason. The Linux and Windows listeners each block on their next event with no time-out, and the reads of the OS's last wake run once, when a deadline's timer fires.
 
 ## Proof
 
@@ -81,7 +81,7 @@ B2 bans a sleep or a timer as a wait ([`AGENTS.md`][agents-table]). `Clock::unti
 [ev-probe]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-02-prototypes/out/wake-probe-macos.txt
 [d10.4]: ../docs/design/product-and-build.md#104-when-the-computer-sleeps
 [s5.4]: ../specs/02-store-and-runner.md#54-the-clock-and-the-scheduler
-[agents-table]: ../AGENTS.md#rules-and-what-enforces-them
+[rules-table]: ../agents/ci-and-merge.md#rules-and-what-enforces-them
 [rust-instant]: https://doc.rust-lang.org/std/time/struct.Instant.html
 [ms-qpc]: https://learn.microsoft.com/en-us/windows/win32/sysinfo/acquiring-high-resolution-time-stamps
 [ms-s0]: https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/modern-standby-vs-s3
