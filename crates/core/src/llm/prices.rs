@@ -15,7 +15,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Provider, Reach, Usage};
+use super::{Provider, Reach, Request, Usage};
 
 /// The day the prices and the model lists were read.
 pub const CHECKED: &str = "2026-12-24";
@@ -162,6 +162,26 @@ pub(super) fn cost(
     })
 }
 
+/// More tokens than a provider adds around the messages of a call.
+const ENVELOPE: u32 = 64;
+
+/// The most that a call can cost by the price list, if its prompt has `more` bytes than `request`: no token is shorter
+/// than 1 byte. `None` when the list has no price for the model. OpenRouter takes the price of the model's maker.
+pub(crate) fn at_most(provider: &str, model: &str, request: &Request, more: u32) -> Option<f64> {
+    let routed = provider == Provider::OpenRouter.name();
+    let of_maker = model.split_once('/').filter(|_| routed);
+    let (maker, name) = of_maker.unwrap_or((provider, model));
+    let maker = maker.replace("-ai", "ai");
+    let maker = Provider::ALL.into_iter().find(|one| one.name() == maker)?;
+    let price = price_of(maker, name).or_else(|| price_of(maker, &name.replace('.', "-")))?;
+    let texts = request.messages.iter().map(|message| message.text.len());
+    let prompt = u32::try_from(request.system.len() + texts.sum::<usize>()).ok()?;
+    let prompt = prompt.checked_add(more)?.checked_add(ENVELOPE)?;
+    let rates = price.rates_for(prompt.into());
+    let input = rates.input.max(rates.cache_write.unwrap_or_default());
+    Some((f64::from(prompt) * input + f64::from(request.max_tokens) * rates.output) / 1_000_000.0)
+}
+
 /// US dollars per million tokens.
 #[derive(Clone, Copy)]
 struct Rates {
@@ -251,14 +271,18 @@ fn price_of(provider: Provider, model: &str) -> Option<Price> {
 }
 
 impl Price {
+    fn rates_for(&self, tokens_in: u64) -> Rates {
+        match self.long {
+            Some((limit, long)) if tokens_in > limit => long,
+            _ => self.rates,
+        }
+    }
+
     fn of(&self, usage: &Usage) -> Option<f64> {
         let (tokens_in, tokens_out) = (usage.tokens_in?, usage.tokens_out?);
         let read = usage.tokens_cache_read.unwrap_or(0);
         let written = usage.tokens_cache_write.unwrap_or(0);
-        let rates = match self.long {
-            Some((limit, long)) if tokens_in > limit => long,
-            _ => self.rates,
-        };
+        let rates = self.rates_for(tokens_in);
         let write_rate = match written {
             0 => 0.0,
             _ => rates.cache_write?,
@@ -309,7 +333,6 @@ mod tests {
     #[test]
     fn each_likely_cost_on_screen_is_enough_for_every_listed_model() {
         let works = [
-            ("score", used(5_000, 800), 0.08),
             ("tailor", used(6_000, 3_000), 0.17),
             ("apply", used(15_244, 1_417), 0.18),
             ("mail", used(1_000, 100), 0.02),

@@ -53,6 +53,8 @@ pub(super) struct PageState {
     /// The page's own documents, the newest last.
     pub arrived: Vec<LoaderId>,
     pub loaded: bool,
+    /// The documents, of any frame, that asked the network for nothing for 500 ms.
+    pub quiet: Vec<LoaderId>,
     /// The frames that asked for a new document of their own, the newest last.
     pub asked: Vec<FrameId>,
     /// The app itself leaves the document, so a `beforeunload` dialog is accepted.
@@ -181,7 +183,9 @@ impl Listener {
             name,
         }) = event.parse()?
         {
-            if name == "load"
+            if name == "networkIdle" {
+                state.quiet.push(loader_id);
+            } else if name == "load"
                 && frame_id == self.target.main_frame()
                 && state.arrived.last() == Some(&loader_id)
             {

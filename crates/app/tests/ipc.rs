@@ -5,8 +5,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use findsyoujobs::{CORE_EVENT, forward_events, with_core};
+use findsyoujobs::{CORE_EVENT, forward_events, forward_frames, with_core};
 use findsyoujobs_core::app::NoInput;
+use findsyoujobs_core::browser::Frame;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{
     ACTIONS, ActionSpec, Cost, Ctx, Dispatcher, Reversibility, json_call, schema,
@@ -15,14 +16,14 @@ use findsyoujobs_core::error::CoreError;
 use findsyoujobs_core::identity;
 use findsyoujobs_store::Store;
 use serde_json::{Value, json};
-use tauri::ipc::{CallbackFn, InvokeBody};
+use tauri::ipc::{CallbackFn, Channel, InvokeBody, InvokeResponseBody};
 use tauri::test::{
     INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
 };
 use tauri::webview::InvokeRequest;
 use tauri::{App, Context, Listener, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tempfile::TempDir;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 
 type Outcome = Result<(), Box<dyn Error>>;
 
@@ -490,5 +491,43 @@ fn r1_2_the_bridge_stops_when_the_core_closes_its_channel() -> Outcome {
     });
     drop(core);
     arrived(&stopping)?;
+    Ok(())
+}
+
+#[test]
+fn the_window_opens_its_way_for_pictures_and_no_other_shape_of_it() -> Outcome {
+    let app = app_as_shipped()?;
+    let window = shipped_window(&app)?;
+    let opened = send(
+        &window,
+        "frames",
+        InvokeBody::Json(json!({ "channel": "__CHANNEL__:3" })),
+    )?;
+    assert_eq!(opened, Ok(Value::Null));
+    let refused = send(&window, "frames", InvokeBody::Json(json!({ "channel": 3 })))?;
+    assert!(refused.is_err(), "{refused:?}");
+    Ok(())
+}
+
+#[test]
+fn a_picture_reaches_the_window_as_its_page_and_its_jpeg() -> Outcome {
+    let (sent, got) = mpsc::channel();
+    let channel = Channel::new(move |body| {
+        let InvokeResponseBody::Raw(bytes) = body else {
+            return Err(std::io::Error::other("a picture came as JSON").into());
+        };
+        sent.send(bytes)
+            .map_err(|error| std::io::Error::other(error).into())
+    });
+    let (frames, watched) = watch::channel(None);
+    tauri::async_runtime::spawn(forward_frames(watched, channel));
+    frames.send_replace(None);
+    frames.send_replace(Some(Frame {
+        page: 258,
+        jpeg: Arc::from(&b"\xff\xd8 a page"[..]),
+    }));
+    assert_eq!(arrived(&got)?, b"\0\0\x01\x02\xff\xd8 a page");
+    drop(frames);
+    assert!(arrived(&got).is_err(), "a picture nobody sent");
     Ok(())
 }

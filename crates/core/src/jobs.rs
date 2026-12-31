@@ -10,9 +10,10 @@ use serde::{Deserialize, Serialize};
 use crate::app::NoOutput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::llm::CallPrice;
 use crate::places;
 use crate::postings;
-use crate::scoring::Fit;
+use crate::scoring::{Fit, price};
 use crate::search::SearchPart;
 use crate::settings::known;
 
@@ -85,6 +86,9 @@ pub struct JobQuery {
     pub reversed: Option<bool>,
     /// Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.
     pub shows_older: Option<bool>,
+    /// The ids of the jobs that the user sees now. They come first, in this order, and a new score below
+    /// `min_score` takes none of them out.
+    pub shown: Option<Vec<String>>,
     /// How many jobs to skip, 0 when it is left out.
     pub offset: Option<u32>,
     /// The most jobs to return, 100 when it is left out.
@@ -105,8 +109,14 @@ pub struct JobList {
     pub unclear: u32,
     /// How many of the unclear ones have a posting that the app has not read yet.
     pub unclear_unread: u32,
-    /// How many jobs of this tab, on every page, `scoring.run` would score.
-    pub to_score: u32,
+    /// The ids of the jobs in sight in this tab, on every page, that need a score, in the order of the list.
+    pub to_score: Vec<String>,
+    /// The price of a score of 1 of them, or null until the app has a resume and a model.
+    pub price: Option<CallPrice>,
+    /// How many jobs in sight got no score in 3 tries. A press on 1 of them asks again.
+    pub gave_up: u32,
+    /// Why most of those got none.
+    pub gave_up_by: Option<ErrorCode>,
     /// Every open job outside the trash that has no application and fits the user's search, before any filter.
     pub unfiltered: u32,
     pub jobs: Vec<JobRow>,
@@ -228,6 +238,8 @@ pub struct Job {
     pub scoring: Option<State>,
     /// Why the last try to score it failed.
     pub score_error: Option<ErrorCode>,
+    /// The price of a score of it, or null until the app has a resume and a model.
+    pub price: Option<CallPrice>,
 }
 
 /// Another job that may be the same role.
@@ -298,6 +310,7 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
         shows_older: input.shows_older.unwrap_or_default(),
         new_since: now - NEW_DAYS * DAY_MS,
         older_before: now - OLDER_DAYS * DAY_MS,
+        shown: input.shown.unwrap_or_default(),
         offset: input.offset.unwrap_or_default(),
         limit: input.limit.unwrap_or(PAGE),
     })
@@ -305,7 +318,14 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
 
 pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
     let query = query(input, ctx.clock.now()).await?;
-    let (counts, rows) = ctx.store.read(move |db| jobs::list(db, &query)).await?;
+    let read = move |db: &_| {
+        let (counts, rows) = jobs::list(db, &query)?;
+        let price = price(db, &counts.to_score)?;
+        Ok((counts, rows, price))
+    };
+    let (counts, rows, price) = ctx.store.read(read).await?;
+    let gave_up_by = counts.gave_up_by.as_deref();
+    let gave_up_by = gave_up_by.map(|code| known("score_error", code));
     let jobs = rows.into_iter().map(|row| {
         Ok(JobRow {
             workplace: known("workplace", &row.workplace)?,
@@ -350,6 +370,9 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
         unclear: counts.unclear,
         unclear_unread: counts.unclear_unread,
         to_score: counts.to_score,
+        price,
+        gave_up: counts.gave_up,
+        gave_up_by: gave_up_by.transpose()?,
         unfiltered: counts.unfiltered,
     })
 }
@@ -360,7 +383,8 @@ fn missed(part: Option<String>) -> Result<Option<SearchPart>, CoreError> {
 
 pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
     let id = input.id.clone();
-    let Some((job, twins)) = ctx.store.read(move |db| jobs::get(db, &id)).await? else {
+    let read = move |db: &_| Ok((jobs::get(db, &id)?, price(db, &[id])?));
+    let (Some((job, twins)), price) = ctx.store.read(read).await? else {
         return Err(CoreError::new(ErrorCode::UnknownJob, input.id));
     };
     let duplicates = twins.into_iter().map(|twin| Duplicate {
@@ -406,6 +430,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         fit: fit.transpose()?,
         scoring: job.scoring,
         score_error: score_error.transpose()?,
+        price,
     })
 }
 

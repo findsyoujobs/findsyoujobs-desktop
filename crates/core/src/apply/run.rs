@@ -18,7 +18,7 @@ use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
-use crate::browser::{BrowserError, Jar, Node, PageError};
+use crate::browser::{BrowserError, Jar, Node, PageError, Watched};
 use crate::clock::Deadline;
 use crate::countries::COUNTRIES;
 use crate::documents as writing;
@@ -251,8 +251,9 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         }
         loaded => loaded?,
     }
+    let live = ctx.live.watch(application.clone(), sheet.tab.page());
     run.progress(0.1, "opening");
-    let sheet = Arc::new(to_the_form(sheet).await?);
+    let sheet = Arc::new(to_the_form(sheet, &live).await?);
     me.today = sheet.today().await?;
     let material = Material {
         facts: me.sheet(),
@@ -284,7 +285,7 @@ async fn stopped(sheet: &Sheet) -> Result<Vec<String>, Stop> {
 }
 
 /// Goes from the posting to the page with its form, which may be another tab.
-async fn to_the_form(mut sheet: Sheet) -> Result<Sheet, Stop> {
+async fn to_the_form(mut sheet: Sheet, live: &Watched) -> Result<Sheet, Stop> {
     let not_found = |detail: &str| Err(Stop::new(Status::Failed, ErrorCode::FormNotFound, detail));
     for _ in 0..MOST_PAGES {
         sheet.end_banner().await?;
@@ -319,6 +320,7 @@ async fn to_the_form(mut sheet: Sheet) -> Result<Sheet, Stop> {
             && sheet.click(&node).await?.opened
         {
             sheet = sheet.opened().await?;
+            live.moved_to(sheet.tab.page()).await;
             continue;
         }
         if sheet.changed(&marks, Deadline::FORM_SHOWS).await?.is_none() {

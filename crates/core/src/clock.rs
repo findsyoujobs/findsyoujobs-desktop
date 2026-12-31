@@ -78,6 +78,10 @@ impl Deadline {
     /// From the open of a list, or the last letter typed in one, to its options.
     pub const LIST_OPENS: Self = Self(Duration::from_secs(5));
 
+    /// From a page's load to the moment its scripts have all they asked for. On 15 live forms it took
+    /// 4.2 s at most.
+    pub const FORM_QUIET: Self = Self(Duration::from_secs(20));
+
     /// A resume's way to the form's server.
     pub const UPLOAD: Self = Self(Duration::from_mins(1));
 

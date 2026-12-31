@@ -47,6 +47,8 @@ pub(super) enum Gate {
     /// It may, and its row is kept. It tries these holds again.
     Open(Vec<Hold>),
     Held(Box<Hold>),
+    /// The run could cost more than its press named.
+    Spent,
 }
 
 /// What comes after a call that failed.
@@ -86,14 +88,26 @@ pub(super) fn stopped(
     Ok(hold.map(Box::new))
 }
 
-/// Keeps the row of a call that may leave, or names the hold that stops it.
+/// Keeps the row of a call that may leave, or names what stops it. `next_usd` is the price of the call.
 pub(super) fn enter(
     db: &Connection,
     asker: &Asker,
     provider: Provider,
     kind: Kind,
     call: &Sent,
+    next_usd: Option<f64>,
 ) -> Result<Gate, StoreError> {
+    if let Asker::Run(id) = asker
+        && kind == Kind::Score
+        && Billing::of(provider, pays_extra(db, &call.provider)?) == Billing::PerCall
+    {
+        let dearest = rows::dearest_score(db, &call.provider, &call.model)?;
+        let next_usd = next_usd.map(|usd| usd.max(dearest));
+        let (spent, most) = rows::spent_with(db, id, call, next_usd)?;
+        if millionths(spent) > millionths(most) {
+            return Ok(Gate::Spent);
+        }
+    }
     if let Some(hold) = stopped(db, asker, provider, kind, call)? {
         return Ok(Gate::Held(hold));
     }

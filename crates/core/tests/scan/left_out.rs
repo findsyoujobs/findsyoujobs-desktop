@@ -492,8 +492,9 @@ async fn r5_10_the_next_scan_reads_the_text_of_a_job_that_a_new_search_brought_i
     app.follow(&[GREENHOUSE]).await?;
     app.scan().await?;
     app.call("prefs.save", berlin()).await?;
-    let to_score = async |app: &App| -> Result<Value, Box<dyn Error>> {
-        Ok(app.call("jobs.list", json!({})).await?["to_score"].clone())
+    let to_score = async |app: &App| -> Result<usize, Box<dyn Error>> {
+        let list = app.call("jobs.list", json!({})).await?;
+        Ok(list["to_score"].as_array().ok_or("no ids")?.len())
     };
     assert_eq!(app.places_in("all").await?, ["Berlin", "Berlin"]);
     assert_eq!(to_score(&app).await?, 0, "a job with no text gets no score");

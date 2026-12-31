@@ -230,8 +230,10 @@
       "cost": "Each job is 1 call to your AI model.",
       "going": "Scoring, {{done}} of {{total}} jobs",
       "stop": "Stop",
-      "stopped": "Scoring stopped",
-      "kept": "The scores you have stay.",
+      "tally": "Scored: {{scored}}. Left: {{left}}.",
+      "resumed": "The app closed during this run. It goes on with the jobs that you asked for, and no others.",
+      "gave_up": "Jobs with no score after 3 tries: {{number}}. Open a job to try it again, with another AI model if you like.",
+      "sort_again": "Sort the list again",
       "no_resume": "To score jobs, the app needs your resume.",
       "add_resume": "Open My resume",
       "no_model": "To score jobs, the app needs an AI model.",
@@ -626,6 +628,10 @@
       "free": "Each call costs nothing.",
       "unknown": "On a plan, a call costs extra only if the plan is used up. If you pay for each call, it likely costs less than {{cost}}."
     },
+    "all_cost": {
+      "per_call": "The app can repeat a failed call. After {{total}} in all, it starts no more. A running call can end above that.",
+      "over": "This can go over your spend limit of {{limit}}. Calls that the limit lets through at this price: {{number}} of {{total}}."
+    },
     "open_keys": "Open {{name}} keys",
     "refused": "{{name}} refused this key.",
     "works": "The key works.",
@@ -745,6 +751,8 @@
     "unknown_reply": "The AI provider sent an answer the app does not know.",
     "cancelled": "This was cancelled.",
     "no_model": "No AI model is connected.",
+    "provider_changed": "The work moved to another AI provider or model, which can cost more or less, so the app stopped it.",
+    "price_reached": "The next call could cost more than the price you agreed to, so the app stopped.",
     "no_resume": "The app does not have your resume yet.",
     "address_invalid": "The app can't use this address. It must start with http:// or https:// and hold no password.",
     "key_invalid": "This key holds a space or a letter that no key has. Copy it again.",
@@ -796,6 +804,7 @@
     "browser_missing": "Google Chrome is not on this computer. The app needs it to make a PDF.",
     "browser_failed": "Google Chrome could not make the PDF.",
     "browser_timed_out": "Google Chrome took too long to make the PDF.",
+    "page_closed": "The app is done with this page and closed it.",
     "file_not_written": "The app could not write the file to your Downloads folder.",
     "paused": "The AI provider kept failing, so the app paused its calls.",
     "unknown_question": "The app no longer has this question.",
@@ -1086,6 +1095,11 @@
       "send": "Send to {{company}}"
     },
     "calls": "The app can call your AI model for some answers."
+  },
+  "live": {
+    "open": "Open live view",
+    "page": "The page the app is working on",
+    "failed": "The page did not show"
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",

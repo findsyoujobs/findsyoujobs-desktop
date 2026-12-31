@@ -728,6 +728,32 @@
       "title": "Build",
       "type": "string"
     },
+    "CallPrice": {
+      "additionalProperties": false,
+      "description": "The price of a call for 1 kind of work. The user agrees to it with a press, and the work starts no call past it.",
+      "properties": {
+        "each_usd": {
+          "description": "In US dollars: the most by the app's price list, or what the dearest call so far cost if that is more. Null when a\nplan pays or the list does not have the model. A run then makes 1 paid call at most for each job.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "each_usd"
+      ],
+      "title": "CallPrice",
+      "type": "object"
+    },
     "CausingMail": {
       "description": "The mail behind a change.",
       "properties": {
@@ -1192,6 +1218,8 @@
         "unknown_reply",
         "cancelled",
         "no_model",
+        "provider_changed",
+        "price_reached",
         "no_resume",
         "address_invalid",
         "key_invalid",
@@ -1214,6 +1242,7 @@
         "browser_missing",
         "browser_failed",
         "browser_timed_out",
+        "page_closed",
         "file_not_written",
         "titles_unparseable",
         "no_title",
@@ -1333,6 +1362,19 @@
           "properties": {
             "type": {
               "const": "browser.status_changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A live page came, went or moved to another address. `browser.pages` names those that are left.",
+          "properties": {
+            "type": {
+              "const": "browser.pages_changed",
               "type": "string"
             }
           },
@@ -2225,6 +2267,17 @@
             "null"
           ]
         },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CallPrice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The price of a score of it, or null until the app has a resume and a model."
+        },
         "score_error": {
           "anyOf": [
             {
@@ -2297,7 +2350,8 @@
         "can_score",
         "fit",
         "scoring",
-        "score_error"
+        "score_error",
+        "price"
       ],
       "title": "Job",
       "type": "object"
@@ -2322,6 +2376,23 @@
         "counts": {
           "$ref": "#/$defs/TabCounts"
         },
+        "gave_up": {
+          "description": "How many jobs in sight got no score in 3 tries. A press on 1 of them asks again.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gave_up_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why most of those got none."
+        },
         "hidden": {
           "description": "How many jobs of this tab match the search and are not in the list, because of the filters.",
           "format": "uint32",
@@ -2340,11 +2411,23 @@
           "minimum": 0,
           "type": "integer"
         },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CallPrice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The price of a score of 1 of them, or null until the app has a resume and a model."
+        },
         "to_score": {
-          "description": "How many jobs of this tab, on every page, `scoring.run` would score.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+          "description": "The ids of the jobs in sight in this tab, on every page, that need a score, in the order of the list.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "unclear": {
           "description": "How many jobs of this tab, on every page, have an unclear place, also when the query leaves them out. They come\nafter the sure ones.",
@@ -2372,6 +2455,9 @@
         "unclear",
         "unclear_unread",
         "to_score",
+        "price",
+        "gave_up",
+        "gave_up_by",
         "unfiltered",
         "jobs"
       ],
@@ -2463,6 +2549,16 @@
           "description": "Each word must be in the title, the company, the place or the posting's text. The text holds it only\nas a whole word. A city counts by each of its names.",
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "shown": {
+          "description": "The ids of the jobs that the user sees now. They come first, in this order, and a new score below\n`min_score` takes none of them out.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -3139,6 +3235,43 @@
         "currency"
       ],
       "title": "ListedCountry",
+      "type": "object"
+    },
+    "LivePage": {
+      "description": "1 page that a run works on.",
+      "properties": {
+        "application_id": {
+          "description": "The application whose form it holds.",
+          "type": "string"
+        },
+        "id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "application_id"
+      ],
+      "title": "LivePage",
+      "type": "object"
+    },
+    "LivePages": {
+      "description": "Every page the candidate can watch.",
+      "properties": {
+        "pages": {
+          "description": "The oldest first.",
+          "items": {
+            "$ref": "#/$defs/LivePage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "pages"
+      ],
+      "title": "LivePages",
       "type": "object"
     },
     "LogApplication": {
@@ -4610,6 +4743,25 @@
       ],
       "title": "ScanEvery"
     },
+    "ScoreAgain": {
+      "additionalProperties": false,
+      "description": "The input of `scoring.rescore`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/CallPrice",
+          "description": "The `price` of `jobs.get`."
+        }
+      },
+      "required": [
+        "id",
+        "price"
+      ],
+      "title": "ScoreAgain",
+      "type": "object"
+    },
     "ScoreInput": {
       "additionalProperties": false,
       "description": "The input of `scoring.score`: 1 job and the resume it is judged against, as text.",
@@ -4638,19 +4790,20 @@
       "description": "The input of `scoring.run`.",
       "properties": {
         "jobs": {
-          "$ref": "#/$defs/JobQuery",
-          "description": "The tab and the filters of the list. The run takes the jobs on every page."
+          "description": "The `to_score` of `jobs.list`. The run takes these and no other, and leaves out one that needs no score now.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
-        "most": {
-          "description": "The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+        "price": {
+          "$ref": "#/$defs/CallPrice",
+          "description": "The `price` of `jobs.list`. Once the run cost its `each_usd` for each job, it starts no call."
         }
       },
       "required": [
         "jobs",
-        "most"
+        "price"
       ],
       "title": "ScoreJobs",
       "type": "object"
@@ -4658,6 +4811,17 @@
     "Scoring": {
       "description": "Where the scoring of the jobs stands.",
       "properties": {
+        "ended": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoringEnd"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the last run ended, while some of its jobs still need a score."
+        },
         "missing": {
           "anyOf": [
             {
@@ -4679,8 +4843,19 @@
             }
           ],
           "description": "The run that goes on, or null."
-        },
-        "stopped_by": {
+        }
+      },
+      "required": [
+        "missing",
+        "run",
+        "ended"
+      ],
+      "title": "Scoring",
+      "type": "object"
+    },
+    "ScoringEnd": {
+      "properties": {
+        "error": {
           "anyOf": [
             {
               "$ref": "#/$defs/ErrorCode"
@@ -4689,21 +4864,44 @@
               "type": "null"
             }
           ],
-          "description": "Why the last run stopped before its end, when every call after it would fail too."
+          "description": "The error that stopped the run, `cancelled` when the user did, or else the one that most of its jobs got. Null\nwhen the app closed during its last calls."
+        },
+        "left": {
+          "description": "How many of its jobs did not.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scored": {
+          "description": "How many of its jobs got their score in it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
-        "missing",
-        "run",
-        "stopped_by"
+        "scored",
+        "left",
+        "error"
       ],
-      "title": "Scoring",
+      "title": "ScoringEnd",
       "type": "object"
     },
     "ScoringRun": {
       "properties": {
-        "done": {
-          "description": "How many of its jobs ended, with or without a score.",
+        "is_resumed": {
+          "description": "Whether it goes on from before the app's last start.",
+          "type": "boolean"
+        },
+        "most_usd": {
+          "description": "Once all of its calls cost this together, it starts no more. Null when a plan pays or nobody knows the price.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "scored": {
+          "description": "How many of its jobs got their score in it.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -4726,9 +4924,11 @@
         }
       },
       "required": [
-        "done",
+        "scored",
         "total",
-        "waits_for"
+        "most_usd",
+        "waits_for",
+        "is_resumed"
       ],
       "title": "ScoringRun",
       "type": "object"
@@ -4966,6 +5166,35 @@
         "after"
       ],
       "title": "Shortened",
+      "type": "object"
+    },
+    "ShowPage": {
+      "additionalProperties": false,
+      "description": "The input of `browser.show`.",
+      "properties": {
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "page": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width": {
+          "description": "The room for the picture, in the display's own pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "width",
+        "height"
+      ],
+      "title": "ShowPage",
       "type": "object"
     },
     "SignInAt": {
@@ -6070,6 +6299,54 @@
           ],
           "type": "object"
         },
+        "browser.hide": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.pages": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/LivePages"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.show": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ShowPage"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "browser.status": {
           "additionalProperties": false,
           "properties": {
@@ -6874,7 +7151,7 @@
           "additionalProperties": false,
           "properties": {
             "input": {
-              "$ref": "#/$defs/JobInput"
+              "$ref": "#/$defs/ScoreAgain"
             },
             "output": {
               "$ref": "#/$defs/Job"
@@ -7097,6 +7374,9 @@
         "apply.get",
         "apply.settle",
         "apply.start",
+        "browser.hide",
+        "browser.pages",
+        "browser.show",
         "browser.status",
         "countries.list",
         "documents.export_pdf",

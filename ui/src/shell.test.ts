@@ -16,7 +16,7 @@ afterEach(() => {
 test("a watcher that has stopped watching hears no later change", async () => {
   mockIPC(fakeCore().answer);
   fakeDisplay();
-  const store = startShell();
+  const store = startShell(() => undefined);
   const stayed = vi.fn();
   const left = vi.fn();
   store.subscribe(stayed);

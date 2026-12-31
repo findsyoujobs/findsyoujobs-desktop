@@ -5,6 +5,8 @@ import { type ApplicationsStore, inProgress } from "./applications/tracker";
 import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
+import { LiveView } from "./live/LiveView";
+import type { LiveStore } from "./live/store";
 import type { ChromeStore } from "./onboarding/chrome";
 import { Onboarding } from "./onboarding/Onboarding";
 import type { OnboardingStore } from "./onboarding/store";
@@ -37,11 +39,11 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore };
+type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; live: LiveStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore };
 
-type Place = Exclude<Screen, "settings"> | Section;
+type Place = Exclude<Screen, "settings"> | Section | "live";
 
-function Main({ shell, discover, applicant, applications, resume, models, wanted, mailbox, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
   function track(id: string): void {
     applications.open(id);
     open("applications");
@@ -49,9 +51,11 @@ function Main({ shell, discover, applicant, applications, resume, models, wanted
 
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} models={models} wide={wide} set={open} applications={applications} track={track} />;
+      return <Discover shell={shell} store={discover} models={models} usage={usage} wide={wide} set={open} applications={applications} track={track} />;
     case "applications":
-      return <Applications shell={shell} store={applications} models={models} applicant={applicant} />;
+      return <Applications shell={shell} store={applications} models={models} applicant={applicant} watch={() => open("live")} />;
+    case "live":
+      return <LiveView shell={shell} store={live} applications={applications} leave={() => open("applications")} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "usage":
@@ -66,7 +70,7 @@ function Main({ shell, discover, applicant, applications, resume, models, wanted
   }
 }
 
-function Screens({ shell, discover, applicant, applications, resume, models, wanted, mailbox, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
+function Screens({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
   const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
@@ -84,6 +88,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
     if (next === "models" || next === "wanted") models.open();
     if (next === "wanted") wanted.open();
     if (next === "applicant") applicant.open();
+    if (next === "live") live.open();
     if (next === "mailbox") {
       models.load();
       mailbox.open();
@@ -96,7 +101,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
       <Sidebar
         shell={shell}
         wide={wide}
-        open={place === "general" || place === "models" || place === "wanted" || place === "applicant" || place === "mailbox" || place === "about" ? "settings" : place}
+        open={place === "discover" || place === "applications" || place === "resume" || place === "usage" || place === "live" ? place : "settings"}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         applications={list.phase === "listed" ? inProgress(list.cards) : 0}
         spent={summary?.last_7_days_usd}
@@ -104,7 +109,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
         <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
-        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import html from "../../index.html?raw";
 import type { Input } from "../api/client";
 import type { AppInfo, Application, InstalledChrome, Missing, Prefs, Resume, Routes, Settings, SettingsPatch, Step } from "../api/types";
 import { fakeApplying } from "./fake-applying";
+import { fakeLive } from "./fake-live";
 import { fakeMail } from "./fake-mail";
 import { fakeModels } from "./fake-models";
 import { fakeUsage } from "./fake-usage";
@@ -27,6 +28,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const tracker = fakeTracker(kept.applications ?? []);
   const usage = fakeUsage();
   const applying = fakeApplying();
+  const live = fakeLive();
   const mail = fakeMail();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
   const models = fakeModels(() => resume !== null && wanted.prefs().titles_call === null);
@@ -67,9 +69,9 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
           ],
         };
       case "jobs.list":
-        return { counts: { all: 0, new: 0, closed: 0, trashed: 0, left_out: 0 }, older: 0, hidden: 0, unclear: 0, unclear_unread: 0, to_score: 0, unfiltered: 0, jobs: [] };
+        return { counts: { all: 0, new: 0, closed: 0, trashed: 0, left_out: 0 }, older: 0, hidden: 0, unclear: 0, unclear_unread: 0, to_score: [], price: null, gave_up: 0, gave_up_by: null, unfiltered: 0, jobs: [] };
       case "scoring.status":
-        return { missing: missing(), run: null, stopped_by: null };
+        return { missing: missing(), run: null, ended: null };
       case "operations.list":
         return { operations: [], total: 0 };
       case "sources.list":
@@ -98,7 +100,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         askForTitles();
         return models.run(name === "llm.providers.connect" ? "llm.providers.list" : "llm.routes.get", {});
       default:
-        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
+        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? live.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
   }
 
@@ -108,6 +110,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     refusals,
     answers,
     holds,
+    live,
     mail,
     models,
     wanted,
@@ -118,6 +121,10 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),
     async answer(command: string, payload: unknown): Promise<unknown> {
       if (command === "plugin:event|listen") return 1;
+      if (command === "frames") {
+        live.connect((payload as { channel: Parameters<typeof live.connect>[0] }).channel);
+        return null;
+      }
       const call = payload as Sent;
       sent.push({ name: call.name, input: call.input });
       await holds.get(call.name);
