@@ -74,6 +74,8 @@ jobs:
           tool: cargo-nextest@0.9.155
       - name: The Rust tests, each with the time limit of .config/nextest.toml
         if: steps.scope.outputs.rust == 'true'
+        env:
+          TMP: ${{ runner.temp }}
         run: cargo nextest run --workspace
       - name: The doc tests, which nextest does not run
         if: steps.scope.outputs.rust == 'true'

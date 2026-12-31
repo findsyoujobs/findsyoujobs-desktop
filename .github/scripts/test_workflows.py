@@ -328,6 +328,10 @@ class Workflows(unittest.TestCase):
         self.assertEqual(runs, ["cargo nextest run --workspace", "cargo test --workspace --doc"])
         self.assertEqual(LANGUAGES["rust"].command(REPO, ["crates/core/tests/mail/main.rs"], ""), ["cargo", "nextest", "run", "-p", "findsyoujobs-core"])
 
+    def test_the_rust_tests_write_to_the_fast_disk_of_a_windows_machine(self):
+        tests = next(text for _, text in steps(job(MATRIX_JOBS[0])) if "run: cargo nextest run" in text)
+        self.assertIn("          TMP: ${{ runner.temp }}\n", tests)
+
     def test_every_other_step_of_the_builds_runs_on_every_event(self):
         for name in MATRIX_JOBS:
             every = [step for step, _ in steps(job(name)) if step not in SLOW_STEPS[name]]
