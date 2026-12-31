@@ -52,7 +52,7 @@ fn facts() -> Value {
         "last_name": "Verma",
         "preferred_name": "",
         "email": "asha@example.com",
-        "phone": "",
+        "phone": "+91 98765 43210",
         "street": "",
         "city": "",
         "region": "",
@@ -136,8 +136,8 @@ impl App {
         Ok(application["card"]["id"].clone())
     }
 
-    /// Queues the form of an application and waits until the run ends.
-    async fn applied(&self, id: &Value) -> Outcome<Value> {
+    /// Queues the form of an application and waits until the app fills it.
+    async fn start(&self, id: &Value) -> Outcome {
         let mut events = self.ctx.events.subscribe();
         self.call("apply.start", json!({ "id": id })).await?;
         let is_filling = async {
@@ -149,7 +149,11 @@ impl App {
                 }
             }
         };
-        self.soon(None, is_filling).await?;
+        self.soon(None, is_filling).await
+    }
+
+    /// The form of an application once its run ended.
+    async fn ended(&self, id: &Value) -> Outcome<Value> {
         let has_ended = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
@@ -161,6 +165,18 @@ impl App {
             }
         };
         self.soon(Some(Duration::from_mins(1)), has_ended).await
+    }
+
+    /// What the app told the model of a question.
+    fn told_the_model(&self, question: &str) -> Option<Value> {
+        let requests = self.llm.requests().into_iter();
+        let tables = requests.filter_map(|one| {
+            let body = one.json().ok()?;
+            let prompt = body["messages"].as_array()?.last()?["content"].as_str()?;
+            let (_, rest) = prompt.split_once("=== QUESTIONS ===\n")?;
+            serde_json::from_str::<Vec<Value>>(rest.lines().next()?).ok()
+        });
+        tables.flatten().find(|one| one["question"] == question)
     }
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
@@ -195,14 +211,21 @@ impl App {
     }
 }
 
-/// InMobi's form drew no resume after the app put it in, and its file input still held it.
-async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
+/// The app with an application for the posting whose form is `form`, and the server that plays it.
+async fn posted(form: &'static str) -> Outcome<(App, FakeLlm, Value)> {
     let (app, employer) = (App::ready().await?, FakeLlm::start().await?);
     let page = [("Content-Type", "text/html; charset=utf-8")];
     employer.otherwise(move |_| Reply::new(200, &page).chunk(form));
     let posting = format!("{}{POSTING}", employer.url());
     let id = app.application(posting).await?;
-    let form = app.applied(&id).await?;
+    Ok((app, employer, id))
+}
+
+/// InMobi's form drew no resume after the app put it in, and its file input still held it.
+async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
+    let (app, employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
 
     let asked = employer.requests().into_iter();
     let asked = asked.filter(|one| one.path.starts_with(POSTING)).count();
@@ -228,4 +251,70 @@ async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
 async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
     let form = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
     never_goes_out_without_its_resume(form).await
+}
+
+/// Digital Green's form asks 2 questions that each have a "Yes" box and a "No" box. A rule knows the
+/// answer to one of them.
+#[tokio::test]
+async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome {
+    const SKILL: &str = "Do you have at least a basic understanding of embeddings, similarity search, or how LLMs retrieve relevant information?";
+    const VISIT: &str = "Are you willing to come for an in person interview ?";
+    let form = include_str!("../../../fixtures/apply/jazzhr-yes-no-boxes.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let told = app.told_the_model(SKILL).ok_or("no model saw it")?;
+    assert_eq!(told["options"], json!(["Yes", "No"]));
+    assert_eq!(told["several"], Value::Null);
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    let skill = asked.iter().find(|one| one["label"] == SKILL);
+    let skill = skill.ok_or("Casey never asked about embeddings")?;
+    assert_eq!(skill["options"], json!(["Yes", "No"]));
+    for question in &asked {
+        let answer = if question["label"] == SKILL {
+            "No"
+        } else {
+            "30"
+        };
+        let input = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", input).await?;
+    }
+
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    for (label, source, answer) in [(SKILL, "candidate", "No"), (VISIT, "rule", "Yes")] {
+        let field = filled.iter().find(|one| one["label"] == label);
+        let field = field.ok_or_else(|| format!("the record has no {label}"))?;
+        let held = [&field["source"], &field["answer"], &field["state"]];
+        assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
+    }
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+/// Clarisights' form has 2 consent boxes next to each other, and only the first is required.
+#[tokio::test]
+async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/teamtailor-consent-boxes.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().cloned().unwrap_or_default();
+    let consents: Vec<_> = answers
+        .iter()
+        .filter(|one| {
+            one["label"]
+                .as_str()
+                .is_some_and(|label| label.contains("Clarisights"))
+        })
+        .map(|one| (&one["required"], &one["answer"], &one["state"]))
+        .collect();
+    let agrees = (&json!(true), &json!("Yes"), &json!("filled"));
+    let is_open = (&json!(false), &json!(""), &json!("empty"));
+    assert_eq!(consents, [agrees, is_open], "{form:#}");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
 }

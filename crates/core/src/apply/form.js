@@ -226,6 +226,13 @@
 
   const said = (node) => clean(labelsOf(node).map((label) => words(label)).join(" ")) || clean(node.getAttribute("aria-label")) || clean(node.innerText) || clean(node.value);
 
+  const isYesNo = (group) => group.map((one) => said(one).toLowerCase()).sort().join() === "no,yes";
+
+  const yesNoBoxes = (box) => {
+    const both = controlsIn(parentOf(questionOf([box])));
+    return isYesNo(both) ? both : [];
+  };
+
   const describe = (group, control, choices) => {
     const [node] = group;
     const isGroup = GROUPS.has(control);
@@ -242,7 +249,9 @@
       control,
       kind: node.type ?? "",
       required: !OPTIONAL.test(text) && (isMarked(group, text, from) || isMarked([], around, [])),
-      multiple: node.multiple === true || node.getAttribute("aria-multiselectable") === "true" || /\[\]$/.test(node.id) || control === "checkboxes",
+      multiple:
+        !isYesNo(group) &&
+        (node.multiple === true || node.getAttribute("aria-multiselectable") === "true" || /\[\]$/.test(node.id) || control === "checkboxes"),
       value: isGroup ? "" : holds(node, control, question),
       on: !isGroup && control === "checkbox" && isOn(node),
       limit: node.maxLength > 0 ? node.maxLength : null,
@@ -291,8 +300,9 @@
         groups.push([node, "one"]);
         continue;
       }
-      const same = nodes.filter((other) => {
-        if (other.type !== node.type || other.getAttribute("role") !== role || other.getRootNode() !== node.getRootNode()) return false;
+      const both = isBox ? yesNoBoxes(node) : [];
+      const same = both.length ? both : nodes.filter((other) => {
+        if (taken.has(other) || other.type !== node.type || other.getAttribute("role") !== role || other.getRootNode() !== node.getRootNode()) return false;
         if (node.name && node.name === other.name && node.form === other.form) return true;
         const box = node.closest(isRadio ? "[role=radiogroup], fieldset" : "fieldset, [role=group]");
         return box !== null && box.contains(other);

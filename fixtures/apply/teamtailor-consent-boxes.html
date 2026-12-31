@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" class="h-screen fontawesome-i2svg-active fontawesome-i2svg-complete">
+<head>
+    <title>
+      Technical Account Manager - Clarisights
+    </title>
+  <style>
+@layer properties {
+@supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+*, ::before, ::after, ::backdrop { --tw-outline-style: solid; --tw-shadow: 0 0 #0000; --tw-shadow-color: initial; --tw-shadow-alpha: 100%; --tw-inset-shadow: 0 0 #0000; --tw-inset-shadow-color: initial; --tw-inset-shadow-alpha: 100%; --tw-ring-color: initial; --tw-ring-shadow: 0 0 #0000; --tw-inset-ring-color: initial; --tw-inset-ring-shadow: 0 0 #0000; --tw-ring-inset: initial; --tw-ring-offset-width: 0px; --tw-ring-offset-color: #fff; --tw-ring-offset-shadow: 0 0 #0000; --tw-translate-x: 0; --tw-translate-y: 0; --tw-translate-z: 0; --tw-scale-x: 1; --tw-scale-y: 1; --tw-scale-z: 1; --tw-rotate-x: initial; --tw-rotate-y: initial; --tw-rotate-z: initial; --tw-skew-x: initial; --tw-skew-y: initial; --tw-scroll-snap-strictness: proximity; --tw-space-y-reverse: 0; --tw-space-x-reverse: 0; --tw-divide-x-reverse: 0; --tw-border-style: solid; --tw-leading: initial; --tw-font-weight: initial; --tw-tracking: initial; --tw-blur: initial; --tw-brightness: initial; --tw-contrast: initial; --tw-grayscale: initial; --tw-hue-rotate: initial; --tw-invert: initial; --tw-opacity: initial; --tw-saturate: initial; --tw-sepia: initial; --tw-drop-shadow: initial; --tw-drop-shadow-color: initial; --tw-drop-shadow-alpha: 100%; --tw-drop-shadow-size: initial; --tw-backdrop-blur: initial; --tw-backdrop-brightness: initial; --tw-backdrop-contrast: initial; --tw-backdrop-grayscale: initial; --tw-backdrop-hue-rotate: initial; --tw-backdrop-invert: initial; --tw-backdrop-opacity: initial; --tw-backdrop-saturate: initial; --tw-backdrop-sepia: initial; --tw-duration: initial; --tw-ease: initial; --tw-text-shadow-color: initial; --tw-text-shadow-alpha: 100%; --tw-content: ""; }
+}
+}
+@layer theme {
+:root, :host { --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; --spacing: .0625rem; --breakpoint-sm: 640px; --breakpoint-md: 768px; --breakpoint-lg: 1024px; --breakpoint-xl: 1280px; --blur-md: 12px; --blur-2xl: 40px; --blur-3xl: 64px; --default-transition-duration: 0s; --default-transition-timing-function: cubic-bezier(.215, .61, .355, 1); --default-font-family: Inter, system-ui; --default-mono-font-family: var(--font-mono); --container-xs: 320px; --container-md: 768px; --color-gray-200: oklch(97.9% .001 286.376); --color-gray-300: oklch(95.2% .004 271.369); --color-gray-400: oklch(86.7% .004 271.363); --color-gray-600: oklch(46.4% .01 271.198); --radius-company: var(--company-border-radius); --z-index-dropdown: 37; }
+}
+@layer base {
+@media (prefers-reduced-motion: reduce) {
+*, ::before, :not([data-keep-motion])::after, ::backdrop { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+}
+*, ::after, ::before, ::backdrop { box-sizing: border-box; border: 0px solid; margin: 0px; padding: 0px; }
+html, :host { text-size-adjust: 100%; tab-size: 4; line-height: 1.5; font-family: var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"); font-feature-settings: var(--default-font-feature-settings, normal); font-variation-settings: var(--default-font-variation-settings, normal); -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+sub, sup { vertical-align: baseline; font-size: 75%; line-height: 0; position: relative; }
+sup { top: -0.5em; }
+button, input, select, optgroup, textarea { font: inherit; letter-spacing: inherit; color: inherit; opacity: 1; background-color: rgba(0, 0, 0, 0); border-radius: 0px; }
+::placeholder { opacity: 1; }
+@supports (not ((-webkit-appearance: -apple-pay-button))) or (contain-intrinsic-size: 1px) {
+::placeholder { color: currentcolor; }
+@supports (color: color-mix(in lab,red,red)) {
+::placeholder { color: color-mix(currentcolor, transparent); }
+}
+}
+textarea { resize: vertical; }
+::-webkit-search-decoration { appearance: none; }
+::-webkit-datetime-edit { padding-block: 0px; }
+::-webkit-datetime-edit-year-field { padding-block: 0px; }
+::-webkit-datetime-edit-month-field { padding-block: 0px; }
+::-webkit-datetime-edit-day-field { padding-block: 0px; }
+::-webkit-datetime-edit-hour-field { padding-block: 0px; }
+::-webkit-datetime-edit-minute-field { padding-block: 0px; }
+::-webkit-datetime-edit-second-field { padding-block: 0px; }
+::-webkit-datetime-edit-millisecond-field { padding-block: 0px; }
+::-webkit-datetime-edit-meridiem-field { padding-block: 0px; }
+::-webkit-calendar-picker-indicator { line-height: 1; }
+button, input:where([type="button"], [type="reset"], [type="submit"]) { appearance: button; }
+::-webkit-inner-spin-button { height: auto; }
+::-webkit-outer-spin-button { height: auto; }
+*, ::after, ::before, ::backdrop { border-color: var(--color-gray-300, currentColor); }
+button, [role="button"] { cursor: pointer; }
+:disabled { cursor: default; }
+html input::placeholder, html textarea::placeholder { color: var(--color-gray-400); }
+input:where([type="text"]), input:where(:not([type])), input:where([type="email"]), input:where([type="url"]), input:where([type="password"]), input:where([type="number"]), input:where([type="date"]), input:where([type="datetime-local"]), input:where([type="month"]), input:where([type="search"]), input:where([type="tel"]), input:where([type="time"]), input:where([type="week"]), select:where([multiple]), textarea, select { appearance: none; --tw-shadow: 0 0 #0000; background-color: rgb(255, 255, 255); border-width: 1px; border-color: rgb(144, 144, 149); border-radius: 0px; padding: 0.5rem 0.75rem; font-size: 1rem; line-height: 1.5rem; }
+:is(input:where([type="text"]), input:where(:not([type])), input:where([type="email"]), input:where([type="url"]), input:where([type="password"]), input:where([type="number"]), input:where([type="date"]), input:where([type="datetime-local"]), input:where([type="month"]), input:where([type="search"]), input:where([type="tel"]), input:where([type="time"]), input:where([type="week"]), select:where([multiple]), textarea, select):focus { outline-offset: 2px; --tw-ring-inset: var(--tw-empty, ); --tw-ring-offset-width: 0px; --tw-ring-offset-color: #fff; --tw-ring-color: oklch(54.6% .215 262.881); --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color); --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color); box-shadow: var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); border-color: rgb(37, 99, 235); outline: 2px solid rgba(0, 0, 0, 0); }
+input::placeholder, textarea::placeholder { color: rgb(144, 144, 149); opacity: 1; }
+::-webkit-datetime-edit-fields-wrapper { padding: 0px; }
+::-webkit-date-and-time-value { min-height: 1.5em; text-align: inherit; }
+::-webkit-datetime-edit { display: inline-flex; }
+::-webkit-datetime-edit { padding-top: 0px; padding-bottom: 0px; }
+::-webkit-datetime-edit-year-field { padding-top: 0px; padding-bottom: 0px; }
+::-webkit-datetime-edit-month-field { padding-top: 0px; padding-bottom: 0px; }
+::-webkit-datetime-edit-day-field { padding-top: 0px; padding-bottom: 0px; }
+::-webkit-datetime-edit-hour-field { padding-top: 0px; padding-bottom: 0px; }
+::-webkit-datetime-edit-minute-field { padding-top: 0px; padding-bottom: 0px; }
+::-webkit-datetime-edit-second-field { padding-top: 0px; padding-bottom: 0px; }
+::-webkit-datetime-edit-millisecond-field { padding-top: 0px; padding-bottom: 0px; }
+::-webkit-datetime-edit-meridiem-field { padding-top: 0px; padding-bottom: 0px; }
+input:where([type="checkbox"]), input:where([type="radio"]) { appearance: none; print-color-adjust: exact; vertical-align: middle; user-select: none; color: rgb(37, 99, 235); --tw-shadow: 0 0 #0000; background-color: rgb(255, 255, 255); background-origin: border-box; border-width: 1px; border-color: rgb(144, 144, 149); flex-shrink: 0; width: 1rem; height: 1rem; padding: 0px; display: inline-block; }
+input:where([type="checkbox"]) { border-radius: 0px; }
+input:where([type="radio"]) { border-radius: 100%; }
+input:where([type="checkbox"]):focus, input:where([type="radio"]):focus { outline-offset: 2px; --tw-ring-inset: var(--tw-empty, ); --tw-ring-offset-width: 2px; --tw-ring-offset-color: #fff; --tw-ring-color: oklch(54.6% .215 262.881); --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color); --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color); box-shadow: var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); outline: 2px solid rgba(0, 0, 0, 0); }
+input:where([type="checkbox"]):checked, input:where([type="radio"]):checked { background-color: currentcolor; background-position: center center; background-repeat: no-repeat; background-size: 100% 100%; border-color: rgba(0, 0, 0, 0); }
+input:where([type="checkbox"]):checked { background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z'/%3e%3c/svg%3e"); }
+@media (forced-colors: active) {
+input:where([type="checkbox"]):checked { appearance: auto; }
+}
+input:where([type="radio"]):checked { background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3ccircle cx='8' cy='8' r='3'/%3e%3c/svg%3e"); }
+@media (forced-colors: active) {
+input:where([type="radio"]):checked { appearance: auto; }
+}
+input:where([type="checkbox"]):checked:hover, input:where([type="checkbox"]):checked:focus, input:where([type="radio"]):checked:hover, input:where([type="radio"]):checked:focus { background-color: currentcolor; border-color: rgba(0, 0, 0, 0); }
+input:where([type="file"]) { background: unset; border-color: inherit; font-size: unset; line-height: inherit; border-width: 0px; border-radius: 0px; padding: 0px; }
+input:where([type="file"]):focus { outline: 1px auto -webkit-focus-ring-color; }
+}
+@layer components {
+:root, :host { --fa-font-solid: normal 900 1em/1 "Font Awesome 6 Solid"; --fa-font-regular: normal 400 1em/1 "Font Awesome 6 Regular"; --fa-font-light: normal 300 1em/1 "Font Awesome 6 Light"; --fa-font-thin: normal 100 1em/1 "Font Awesome 6 Thin"; --fa-font-duotone: normal 900 1em/1 "Font Awesome 6 Duotone"; --fa-font-sharp-solid: normal 900 1em/1 "Font Awesome 6 Sharp"; --fa-font-sharp-regular: normal 400 1em/1 "Font Awesome 6 Sharp"; --fa-font-sharp-light: normal 300 1em/1 "Font Awesome 6 Sharp"; --fa-font-sharp-thin: normal 100 1em/1 "Font Awesome 6 Sharp"; --fa-font-brands: normal 400 1em/1 "Font Awesome 6 Brands"; }
+svg:not(:root).svg-inline--fa, svg:not(:host).svg-inline--fa { box-sizing: content-box; overflow: visible; }
+.font-company-body { font-family: var(--company-body-font-family); font-weight: var(--company-body-font-weight); }
+.iti { width: 100%; }
+.iti__selected-country-primary { padding-right: calc(var(--spacing) * 8) !important; padding-left: calc(var(--spacing) * 24) !important; }
+.choice-input-wrapper { margin-right: calc(var(--spacing) * 8) !important; transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, ) !important; border-style: var(--tw-border-style) !important; --tw-shadow: 0 2px 27px -10px var(--tw-shadow-color, #0000002e) !important; box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow) !important; --tw-ring-inset: inset !important; background-color: rgb(255, 255, 255) !important; border-width: 2px !important; border-color: rgb(255, 255, 255) !important; border-radius: 10px !important; position: relative !important; }
+.choice-input-wrapper:hover, .choice-input-wrapper:focus-within { --tw-translate-y: -1px; translate: var(--tw-translate-x) var(--tw-translate-y); --tw-shadow: 0 4px 32px -10px var(--tw-shadow-color, #00000059); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.choice-input-wrapper__input { margin-top: -8px; top: 50% !important; left: calc(var(--spacing) * 20) !important; border-color: rgb(210, 211, 214) !important; position: absolute !important; }
+.choice-input-wrapper__label { cursor: pointer; padding-block: calc(var(--spacing) * 12); padding-right: calc(var(--spacing) * 20); padding-left: calc(var(--spacing) * 48); user-select: none; font-size: 1.125rem; display: block; }
+.lined-background { position: relative; }
+.lined-background::before { background-color: rgb(238, 239, 242); width: 100%; height: 1px; position: absolute; inset: 50% 0px 0px; }
+.lined-background::before { content: ""; }
+.lined-background__text { padding-inline: calc(var(--spacing) * 16); position: relative; }
+.lined-background--company::before { background-color: rgba(0, 0, 0, 0); background-image: radial-gradient(closest-side,rgb(var(--company-secondary-text-color)) 70%,rgb(var(--company-secondary-bg-fallback-color))); }
+.lined-background--company .lined-background__text { background-color: rgba(var(--company-secondary-bg-fallback-color),var(--tw-bg-opacity, 1)); color: rgba(var(--company-secondary-text-color),var(--tw-text-opacity, 1)); }
+body { --tw-leading: 1.5; -webkit-font-smoothing: antialiased; line-height: 1.5; }
+h1, h2, h3, h4, h5, h6 { --tw-leading: 1.2; text-wrap: balance; line-height: 1.2; }
+.ls-underline a { opacity: 1; text-decoration-line: underline; text-decoration-thickness: auto; }
+.ls-underline a:hover { opacity: 0.8; text-decoration-thickness: 2px; }
+}
+@layer utilities;
+:focus-visible { outline: 2px solid rgb(var(--company-link-color)); outline-offset: 2px; }
+:where(.bg-company-secondary, .bg-company-secondary-fallback) :focus-visible { outline-color: rgb(var(--company-secondary-text-color)); }
+input[type="text"]:focus, input[type="password"]:focus, input[type="email"]:focus, input[type="number"]:focus, input[type="url"]:focus, input[type="date"]:focus, input[type="datetime-local"]:focus, input[type="month"]:focus, input[type="week"]:focus, input[type="time"]:focus, input[type="search"]:focus, input[type="tel"]:focus, input[type="checkbox"]:focus, input[type="radio"]:focus, select:focus, select[multiple]:focus, textarea:focus, .iti__selected-country:focus { --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(0px + var(--tw-ring-offset-width)) var(--tw-ring-color, oklch(80.9% .096 251.813 / .5)); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+::-webkit-calendar-picker-indicator:focus { --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(0px + var(--tw-ring-offset-width)) var(--tw-ring-color, oklch(80.9% .096 251.813 / .5)); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+input[type="text"]:focus-visible, input[type="password"]:focus-visible, input[type="email"]:focus-visible, input[type="number"]:focus-visible, input[type="url"]:focus-visible, input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible, input[type="month"]:focus-visible, input[type="week"]:focus-visible, input[type="time"]:focus-visible, input[type="search"]:focus-visible, input[type="tel"]:focus-visible, input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, select:focus-visible, select[multiple]:focus-visible, textarea:focus-visible, .iti__selected-country:focus-visible { outline-style: var(--tw-outline-style); outline-offset: -4px; outline-width: 2px; outline-color: rgb(28, 28, 30); }
+::-webkit-calendar-picker-indicator:focus-visible { outline-style: var(--tw-outline-style); outline-offset: -4px; outline-width: 2px; outline-color: rgb(28, 28, 30); }
+::-webkit-calendar-picker-indicator:focus-visible { --tw-shadow: 0 0 #0000; box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); --tw-ring-color: transparent; border-color: rgba(0, 0, 0, 0); }
+:where(:is(input[type="text"]:focus-visible, input[type="password"]:focus-visible, input[type="email"]:focus-visible, input[type="number"]:focus-visible, input[type="url"]:focus-visible, input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible, input[type="month"]:focus-visible, input[type="week"]:focus-visible, input[type="time"]:focus-visible, input[type="search"]:focus-visible, input[type="tel"]:focus-visible, input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, select:focus-visible, select[multiple]:focus-visible, textarea:focus-visible, .iti__selected-country:focus-visible)) { border-radius: 8px; }
+input[type="text"]:focus-visible, input[type="password"]:focus-visible, input[type="email"]:focus-visible, input[type="number"]:focus-visible, input[type="url"]:focus-visible, input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible, input[type="month"]:focus-visible, input[type="week"]:focus-visible, input[type="time"]:focus-visible, input[type="search"]:focus-visible, input[type="tel"]:focus-visible, input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, select:focus-visible, select[multiple]:focus-visible, textarea:focus-visible, .iti__selected-country:focus-visible { --tw-shadow: 0 0 #0000; box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); --tw-ring-color: transparent; border-color: rgba(0, 0, 0, 0); }
+::-webkit-calendar-picker-indicator:focus-visible { outline-offset: 2px; border-radius: 6px; }
+.\@container { container-type: inline-size; }
+.sr-only { clip-path: inset(50%); white-space: nowrap; border-width: 0px; width: 1px; height: 1px; margin: -1px; padding: 0px; position: absolute; overflow: hidden; }
+.relative { position: relative; }
+.z-phone-input-flag { z-index: 18; }
+.mx-auto { margin-inline: auto; }
+.my-24 { margin-block: calc(var(--spacing) * 24); }
+.mt-4 { margin-top: calc(var(--spacing) * 4); }
+.mt-8 { margin-top: calc(var(--spacing) * 8); }
+.mt-12 { margin-top: calc(var(--spacing) * 12); }
+.mt-16 { margin-top: calc(var(--spacing) * 16); }
+.mt-48 { margin-top: calc(var(--spacing) * 48); }
+.mt-\[2px\] { margin-top: 2px; }
+.mr-0 { margin-right: 0px; }
+.-mb-8 { margin-bottom: calc(var(--spacing) * -8); }
+.mb-8 { margin-bottom: calc(var(--spacing) * 8); }
+.mb-12 { margin-bottom: calc(var(--spacing) * 12); }
+.mb-24 { margin-bottom: calc(var(--spacing) * 24); }
+.mb-40 { margin-bottom: calc(var(--spacing) * 40); }
+.mb-48 { margin-bottom: calc(var(--spacing) * 48); }
+.ml-0 { margin-left: 0px; }
+.ml-4 { margin-left: calc(var(--spacing) * 4); }
+.ml-8 { margin-left: calc(var(--spacing) * 8); }
+.form-radio { appearance: none; print-color-adjust: exact; vertical-align: middle; user-select: none; color: rgb(37, 99, 235); --tw-shadow: 0 0 #0000; background-color: rgb(255, 255, 255); background-origin: border-box; border-width: 1px; border-color: rgb(144, 144, 149); border-radius: 100%; flex-shrink: 0; width: 1rem; height: 1rem; padding: 0px; display: inline-block; }
+.form-radio:focus { outline-offset: 2px; --tw-ring-inset: var(--tw-empty, ); --tw-ring-offset-width: 2px; --tw-ring-offset-color: #fff; --tw-ring-color: oklch(54.6% .215 262.881); --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color); --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color); box-shadow: var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); outline: 2px solid rgba(0, 0, 0, 0); }
+.form-radio:checked { background-color: currentcolor; background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3ccircle cx='8' cy='8' r='3'/%3e%3c/svg%3e"); background-position: center center; background-repeat: no-repeat; background-size: 100% 100%; border-color: rgba(0, 0, 0, 0); }
+@media (forced-colors: active) {
+.form-radio:checked { appearance: auto; }
+}
+.form-radio:checked:hover, .form-radio:checked:focus { background-color: currentcolor; border-color: rgba(0, 0, 0, 0); }
+.block { display: block; }
+.flex { display: flex; }
+.grid { display: grid; }
+.hidden { display: none; }
+.size-20 { width: calc(var(--spacing) * 20); height: calc(var(--spacing) * 20); }
+.h-70 { height: calc(var(--spacing) * 70); }
+.h-full { height: 100%; }
+.h-screen { height: 100vh; }
+.min-h-dvh { min-height: 100dvh; }
+.w-full { width: 100%; }
+.max-w-650 { max-width: 40.625rem; }
+.max-w-full { max-width: 100%; }
+.min-w-0 { min-width: 0px; }
+.grow { flex-grow: 1; }
+.transform { transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, ); }
+.cursor-pointer { cursor: pointer; }
+.resize-none { resize: none; }
+.resize-y { resize: vertical; }
+.auto-cols-max { grid-auto-columns: max-content; }
+.grid-flow-row { grid-auto-flow: row; }
+.flex-col { flex-direction: column; }
+.flex-wrap { flex-wrap: wrap; }
+.items-center { align-items: center; }
+.items-end { align-items: flex-end; }
+.justify-between { justify-content: space-between; }
+.justify-center { justify-content: center; }
+.gap-x-16 { column-gap: calc(var(--spacing) * 16); }
+.gap-x-\[6px\] { column-gap: 6px; }
+.gap-y-16 { row-gap: calc(var(--spacing) * 16); }
+.self-center { align-self: center; }
+.overflow-hidden { overflow: hidden; }
+.overflow-x-clip { overflow-x: clip; }
+.rounded { border-radius: 8px; }
+.rounded-company { border-radius: var(--company-border-radius); }
+.rounded-md { border-radius: 10px; }
+.rounded-xs\! { border-radius: 4px !important; }
+.border { border-style: var(--tw-border-style); border-width: 1px; }
+.border-2 { border-style: var(--tw-border-style); border-width: 2px; }
+.border-3 { border-style: var(--tw-border-style); border-width: 3px; }
+.border-dashed { --tw-border-style: dashed; border-style: dashed; }
+.border-company-primary-text\! { border-color: rgba(var(--company-primary-text-color),var(--tw-border-opacity, 1)) !important; }
+.border-company-secondary-text { border-color: rgb(var(--company-secondary-text-color)); }
+.border-gray-300 { border-color: rgb(238, 239, 242); }
+.border-white { border-color: rgb(255, 255, 255); }
+.bg-company-primary { background-color: rgba(var(--company-primary-bg-color),var(--tw-bg-opacity, 1)); }
+.bg-company-secondary-fallback { background-color: rgba(var(--company-secondary-bg-fallback-color),var(--tw-bg-opacity, 1)); }
+.bg-company-secondary-text, .bg-company-secondary-text\/6 { background-color: rgba(var(--company-secondary-text-color),var(--tw-bg-opacity, 1)); }
+.bg-transparent { background-color: rgba(0, 0, 0, 0); }
+.bg-white { background-color: rgb(255, 255, 255); }
+.p-8 { padding: calc(var(--spacing) * 8); }
+.p-12 { padding: calc(var(--spacing) * 12); }
+.px-16 { padding-inline: calc(var(--spacing) * 16); }
+.px-40 { padding-inline: calc(var(--spacing) * 40); }
+.py-16 { padding-block: calc(var(--spacing) * 16); }
+.py-24 { padding-block: calc(var(--spacing) * 24); }
+.pt-80 { padding-top: calc(var(--spacing) * 80); }
+.pb-80 { padding-bottom: calc(var(--spacing) * 80); }
+.text-center { text-align: center; }
+.font-company-body { font-family: var(--company-body-font-family, inherit); font-weight: var(--company-body-font-weight, 400); }
+.text-3xl { font-size: 2rem; }
+.text-md { font-size: 1.125rem; }
+.text-sm { font-size: 0.875rem; }
+.text-xl { font-size: 1.5rem; }
+.leading-light { --tw-leading: 1.25; line-height: 1.25; }
+.font-company-body { --tw-font-weight: var(--company-body-font-weight, 400); font-weight: var(--company-body-font-weight, 400); }
+.font-medium { --tw-font-weight: 500; font-weight: 500; }
+.font-normal { --tw-font-weight: 400; font-weight: 400; }
+.text-company-primary { color: rgba(var(--company-primary-text-color),var(--tw-text-opacity, 1)); }
+.text-company-secondary { color: rgba(var(--company-secondary-text-color),var(--tw-text-opacity, 1)); }
+.text-company-secondary-bg { color: rgba(var(--company-secondary-bg-color),var(--tw-text-opacity, 1)); }
+.text-current, .text-current\/50 { color: currentcolor; }
+.text-gray-700 { color: rgb(52, 53, 58); }
+.text-white { color: rgb(255, 255, 255); }
+.no-underline { text-decoration-line: none; }
+.underline { text-decoration-line: underline; }
+.placeholder-gray-500\/60::placeholder { color: rgba(144, 144, 149, 0.6); }
+.opacity-75 { opacity: 0.75; }
+.shadow-form { --tw-shadow: 0 2px 27px -10px var(--tw-shadow-color, #0000002e); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.shadow-form-border-button { --tw-shadow: 0 0 0 6px var(--tw-shadow-color, #ffffff40), 0 2px 27px -10px var(--tw-shadow-color, #0000002e); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.ring-2 { --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, oklch(80.9% .096 251.813 / .5)); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.ring-white { --tw-ring-color: #fff; }
+.outline-hidden { --tw-outline-style: none; outline-style: none; }
+@media (forced-colors: active) {
+.outline-hidden { outline-offset: 2px; outline: 2px solid rgba(0, 0, 0, 0); }
+}
+.-outline-offset-2\! { outline-offset: -2px !important; }
+.transition-opacity { transition-property: opacity; transition-timing-function: var(--tw-ease, var(--default-transition-timing-function)); transition-duration: var(--tw-duration, var(--default-transition-duration)); }
+.duration-200 { --tw-duration: .2s; transition-duration: 0.2s; }
+.ease-out { --tw-ease: cubic-bezier(0, 0, .2, 1); transition-timing-function: cubic-bezier(0, 0, 0.2, 1); }
+.ring-inset { --tw-ring-inset: inset; }
+.checked\:border-white:checked { border-color: rgb(255, 255, 255); }
+.checked\:ring-white:checked { --tw-ring-color: #fff; }
+.checked\:outline-offset-4\!:checked { outline-offset: 4px !important; }
+.focus-within\:shadow-form-strong:focus-within { --tw-shadow: 0 4px 32px -10px var(--tw-shadow-color, #00000059); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.focus-within\:ring-2:focus-within { --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, oklch(80.9% .096 251.813 / .5)); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.focus-within\:ring-gray-700:focus-within { --tw-ring-color: oklch(33% .009 276.875); }
+.focus-within\:outline:focus-within { outline-style: var(--tw-outline-style); outline-width: 1px; }
+.focus-within\:outline-2:focus-within { outline-style: var(--tw-outline-style); outline-width: 2px; }
+.focus-within\:outline-offset-2:focus-within { outline-offset: 2px; }
+.focus-within\:outline-company-secondary-bg:focus-within { outline-color: rgba(var(--company-secondary-bg-color),var(--tw-bg-opacity, 1)); }
+.hover\:opacity-animated:hover { opacity: 0.75; transition-property: opacity; --tw-duration: .15s; --tw-ease: cubic-bezier(.4, 0, .2, 1); transition-duration: 0.15s; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+.hover\:opacity-80:hover { opacity: 0.8; }
+.hover\:shadow-form-border-button-hover:hover { --tw-shadow: 0 0 0 6px var(--tw-shadow-color, #ffffff40), 0 8px 40px -10px var(--tw-shadow-color, #0000004d); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.hover\:shadow-form-strong:hover { --tw-shadow: 0 4px 32px -10px var(--tw-shadow-color, #00000059); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.focus\:border-2:focus { border-style: var(--tw-border-style); border-width: 2px; }
+.focus\:border-white:focus { border-color: rgb(255, 255, 255); }
+.focus\:shadow-form-border-button-hover:focus { --tw-shadow: 0 0 0 6px var(--tw-shadow-color, #ffffff40), 0 8px 40px -10px var(--tw-shadow-color, #0000004d); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.focus\:shadow-form-strong:focus { --tw-shadow: 0 4px 32px -10px var(--tw-shadow-color, #00000059); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.focus\:ring-2:focus { --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, oklch(80.9% .096 251.813 / .5)); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+.focus\:ring-gray-700:focus { --tw-ring-color: oklch(33% .009 276.875); }
+.focus\:ring-inset:focus { --tw-ring-inset: inset; }
+.focus-visible\:outline-transparent\!:focus-visible { outline-color: rgba(0, 0, 0, 0) !important; }
+.disabled\:translate-y-0:disabled { --tw-translate-y: 0px; translate: var(--tw-translate-x) var(--tw-translate-y); }
+.disabled\:cursor-not-allowed:disabled { cursor: not-allowed; }
+.disabled\:cursor-wait:disabled { cursor: wait; }
+.disabled\:text-gray-600:disabled { color: rgb(87, 89, 95); }
+.disabled\:opacity-50:disabled { opacity: 0.5; }
+.disabled\:opacity-75:disabled { opacity: 0.75; }
+.disabled\:shadow-form:disabled { --tw-shadow: 0 2px 27px -10px var(--tw-shadow-color, #0000002e); box-shadow: var(--tw-inset-shadow),var(--tw-inset-ring-shadow),var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow); }
+@media (min-width: 640px) {
+.sm\:mr-8 { margin-right: calc(var(--spacing) * 8); }
+.sm\:mb-auto { margin-bottom: auto; }
+.sm\:ml-8 { margin-left: calc(var(--spacing) * 8); }
+.sm\:w-auto { width: auto; }
+.sm\:grid-flow-col { grid-auto-flow: column; }
+.sm\:flex-row { flex-direction: row; }
+.sm\:items-start { align-items: flex-start; }
+.sm\:justify-center { justify-content: center; }
+.sm\:justify-start { justify-content: flex-start; }
+.sm\:gap-x-16 { column-gap: calc(var(--spacing) * 16); }
+.sm\:px-24 { padding-inline: calc(var(--spacing) * 24); }
+.sm\:px-32 { padding-inline: calc(var(--spacing) * 32); }
+}
+@media (min-width: 768px) {
+.md\:mt-0 { margin-top: 0px; }
+.md\:ml-8 { margin-left: calc(var(--spacing) * 8); }
+.md\:flex-row { flex-direction: row; }
+.md\:gap-x-24 { column-gap: calc(var(--spacing) * 24); }
+}
+@media print {
+.print\:block { display: block; }
+}
+@media print {
+html { font-size: 75%; }
+body, body *, body ::before, body ::after { color: rgb(0, 0, 0) !important; box-shadow: none !important; text-shadow: none !important; background-color: rgba(0, 0, 0, 0) !important; background-image: none !important; }
+}
+@property --tw-outline-style { syntax: "*"; inherits: false; initial-value: solid; }
+@property --tw-translate-x { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-translate-y { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-translate-z { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-scroll-snap-strictness { syntax: "*"; inherits: false; initial-value: proximity; }
+@property --tw-space-y-reverse { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-space-x-reverse { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-divide-x-reverse { syntax: "*"; inherits: false; initial-value: 0; }
+@property --tw-tracking { syntax: "*"; inherits: false; }
+@property --tw-blur { syntax: "*"; inherits: false; }
+@property --tw-brightness { syntax: "*"; inherits: false; }
+@property --tw-contrast { syntax: "*"; inherits: false; }
+@property --tw-grayscale { syntax: "*"; inherits: false; }
+@property --tw-hue-rotate { syntax: "*"; inherits: false; }
+@property --tw-invert { syntax: "*"; inherits: false; }
+@property --tw-opacity { syntax: "*"; inherits: false; }
+@property --tw-saturate { syntax: "*"; inherits: false; }
+@property --tw-sepia { syntax: "*"; inherits: false; }
+@property --tw-drop-shadow { syntax: "*"; inherits: false; }
+@property --tw-drop-shadow-color { syntax: "*"; inherits: false; }
+@property --tw-drop-shadow-alpha { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --tw-drop-shadow-size { syntax: "*"; inherits: false; }
+@property --tw-backdrop-blur { syntax: "*"; inherits: false; }
+@property --tw-backdrop-brightness { syntax: "*"; inherits: false; }
+@property --tw-backdrop-contrast { syntax: "*"; inherits: false; }
+@property --tw-backdrop-grayscale { syntax: "*"; inherits: false; }
+@property --tw-backdrop-hue-rotate { syntax: "*"; inherits: false; }
+@property --tw-backdrop-invert { syntax: "*"; inherits: false; }
+@property --tw-backdrop-opacity { syntax: "*"; inherits: false; }
+@property --tw-backdrop-saturate { syntax: "*"; inherits: false; }
+@property --tw-backdrop-sepia { syntax: "*"; inherits: false; }
+@property --tw-duration { syntax: "*"; inherits: false; }
+@property --tw-ease { syntax: "*"; inherits: false; }
+@property --tw-text-shadow-color { syntax: "*"; inherits: false; }
+@property --tw-text-shadow-alpha { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --tw-content { syntax: "*"; inherits: false; initial-value: ""; }
+@layer properties {
+@supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+*, ::before, ::after, ::backdrop { --tw-border-style: solid; --tw-leading: initial; --tw-font-weight: initial; }
+}
+}
+@property --tw-font-weight { syntax: "*"; inherits: false; }
+@layer properties {
+@supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+*, ::before, ::after, ::backdrop { --tw-border-style: solid; --tw-leading: initial; }
+}
+}
+@property --tw-border-style { syntax: "*"; inherits: false; initial-value: solid; }
+@property --tw-leading { syntax: "*"; inherits: false; }
+@layer properties {
+@supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+*, ::before, ::after, ::backdrop { --tw-shadow: 0 0 #0000; --tw-shadow-color: initial; --tw-shadow-alpha: 100%; --tw-inset-shadow: 0 0 #0000; --tw-inset-shadow-color: initial; --tw-inset-shadow-alpha: 100%; --tw-ring-color: initial; --tw-ring-shadow: 0 0 #0000; --tw-inset-ring-color: initial; --tw-inset-ring-shadow: 0 0 #0000; --tw-ring-inset: initial; --tw-ring-offset-width: 0px; --tw-ring-offset-color: #fff; --tw-ring-offset-shadow: 0 0 #0000; --tw-scale-x: 1; --tw-scale-y: 1; --tw-scale-z: 1; --tw-rotate-x: initial; --tw-rotate-y: initial; --tw-rotate-z: initial; --tw-skew-x: initial; --tw-skew-y: initial; }
+}
+}
+@property --tw-scale-x { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-scale-y { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-scale-z { syntax: "*"; inherits: false; initial-value: 1; }
+@property --tw-rotate-x { syntax: "*"; inherits: false; }
+@property --tw-rotate-y { syntax: "*"; inherits: false; }
+@property --tw-rotate-z { syntax: "*"; inherits: false; }
+@property --tw-skew-x { syntax: "*"; inherits: false; }
+@property --tw-skew-y { syntax: "*"; inherits: false; }
+@layer properties {
+@supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+*, ::before, ::after, ::backdrop { --tw-shadow: 0 0 #0000; --tw-shadow-color: initial; --tw-shadow-alpha: 100%; --tw-inset-shadow: 0 0 #0000; --tw-inset-shadow-color: initial; --tw-inset-shadow-alpha: 100%; --tw-ring-color: initial; --tw-ring-shadow: 0 0 #0000; --tw-inset-ring-color: initial; --tw-inset-ring-shadow: 0 0 #0000; --tw-ring-inset: initial; --tw-ring-offset-width: 0px; --tw-ring-offset-color: #fff; --tw-ring-offset-shadow: 0 0 #0000; }
+}
+}
+@property --tw-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+@property --tw-shadow-color { syntax: "*"; inherits: false; }
+@property --tw-shadow-alpha { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --tw-inset-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+@property --tw-inset-shadow-color { syntax: "*"; inherits: false; }
+@property --tw-inset-shadow-alpha { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --tw-ring-color { syntax: "*"; inherits: false; }
+@property --tw-ring-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+@property --tw-inset-ring-color { syntax: "*"; inherits: false; }
+@property --tw-inset-ring-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+@property --tw-ring-inset { syntax: "*"; inherits: false; }
+@property --tw-ring-offset-width { syntax: "<length>"; inherits: false; initial-value: 0; }
+@property --tw-ring-offset-color { syntax: "*"; inherits: false; initial-value: #fff; }
+@property --tw-ring-offset-shadow { syntax: "*"; inherits: false; initial-value: 0 0 #0000; }
+:root { --company-primary-bg-color: 255, 255, 255; --company-primary-bg-contrast-color: #000000; --company-secondary-bg-color: 55, 55, 55; --company-secondary-bg-light-5-color: 68, 68, 68; --company-secondary-bg-fallback-color: 55, 55, 55; --company-primary-text-color: 37, 37, 37; --company-primary-text-dark-5-color: 24, 24, 24; --company-primary-text-dark-10-color: 11, 11, 11; --company-primary-text-light-50-color: 164, 164, 164; --company-primary-text-light-77-color: 233, 233, 233; --company-secondary-text-color: 255, 255, 255; --company-secondary-text-light-5-color: 255, 255, 255; --company-secondary-text-light-15-color: 255, 255, 255; --company-link-color: 55, 55, 55; --company-link-color-on-white: 55, 55, 55; --company-color: 55, 55, 55; --company-button-text-color: 255, 255, 255; --company-button-bg-color: 55, 55, 55; --company-button-bg-light-5-color: 68, 68, 68; --company-button-bg-light-15-color: 93, 93, 93; --company-button-bg-color-on-white: 55, 55, 55; --company-secondary-text-color-on-white: 77, 77, 77; --company-border-radius: 40px; --company-header-font-family: "Roboto"; --company-header-font-weight: 700; --company-body-font-family: "Inter"; --company-body-font-weight: 400; }
+:root { --cs-teal: #0B7A6E; --cs-teal-d: #06594F; --cs-ink: #1E1F22; --cs-text: #3A3F46; --cs-muted: #6B7079; --cs-line: #E3E5E8; --cs-dash: #9AA1AD; --cs-forest: #0C3B2A; }
+body { background: rgb(255, 255, 255) !important; color: var(--cs-text) !important; font-family: Inter, system-ui, sans-serif !important; }
+@layer properties {
+@supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+*, ::before, ::after, ::backdrop { --tw-font-weight: initial; --tw-border-style: solid; }
+}
+}
+.social-button, .linkedin-button, .seek-button { height: calc(var(--spacing, .0625rem) * 40); padding-inline: calc(var(--spacing, .0625rem) * 16); --tw-font-weight: 700; white-space: nowrap; color: rgb(255, 255, 255); border-radius: 2px; justify-content: center; align-items: center; font-family: "Source Sans Pro", Calibri, Helvetica, Arial, sans-serif, "Hiragino Kaku Gothic Pro", Meiryo, "Hiragino Sans GB W3", "Noto Naskh Arabic", "Droid Arabic Naskh", "Geeza Pro", "Simplified Arabic", "Noto Sans Thai", Thonburi, Dokchampa, "Droid Sans Thai", "Droid Sans Fallback", -apple-system, ".SFNSDisplay-Regular", "Heiti SC", "Microsoft Yahei", "Segoe UI"; font-size: 15px; font-weight: 600; display: flex; }
+@media screen and (max-width: 768px) {
+.social-button, .linkedin-button, .seek-button { width: 100%; }
+}
+.social-button:hover, .linkedin-button:hover, .seek-button:hover { opacity: 0.8; }
+.social-button-new { height: calc(var(--spacing, .0625rem) * 48); border-style: var(--tw-border-style); border-width: 1px; border-color: rgba(0, 0, 0, 0); border-radius: 24px; font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Fira Sans", Ubuntu, Oxygen, "Oxygen Sans", Cantarell, "Droid Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Lucida Grande", Helvetica, Arial, sans-serif; font-size: 16px; }
+.linkedin-button { background-color: oklch(0.556 0.128 240.216); }
+@property --tw-font-weight { syntax: "*"; inherits: false; }
+@property --tw-border-style { syntax: "*"; inherits: false; initial-value: solid; }
+@layer properties {
+@supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+*, ::before, ::after, ::backdrop { --tw-leading: initial; --tw-font-weight: initial; --tw-border-style: solid; }
+}
+}
+@property --tw-leading { syntax: "*"; inherits: false; }
+@property --tw-font-weight { syntax: "*"; inherits: false; }
+@property --tw-border-style { syntax: "*"; inherits: false; initial-value: solid; }
+:root { --iti-hover-color: rgba(0, 0, 0, .05); --iti-border-color: #ccc; --iti-dialcode-color: #999; --iti-dropdown-bg: white; --iti-search-icon-color: #999; --iti-spacer-horizontal: 8px; --iti-flag-height: 12px; --iti-flag-width: 16px; --iti-border-width: 1px; --iti-arrow-height: 4px; --iti-arrow-width: 6px; --iti-triangle-border: calc(var(--iti-arrow-width) / 2); --iti-arrow-padding: 6px; --iti-arrow-color: #555; --iti-path-flags-1x: url("//assets-aws.teamtailor-cdn.com/assets/assets/flags-DEVAAAR7.digested.webp"); --iti-path-flags-2x: url("//assets-aws.teamtailor-cdn.com/assets/assets/flags@2x-LAG6ZLTZ.digested.webp"); --iti-path-globe-1x: url("//assets-aws.teamtailor-cdn.com/assets/assets/globe-TDQQLSUB.digested.webp"); --iti-path-globe-2x: url("//assets-aws.teamtailor-cdn.com/assets/assets/globe@2x-S5G7N6BJ.digested.webp"); --iti-flag-sprite-width: 3904px; --iti-flag-sprite-height: 12px; --iti-mobile-popup-margin: 30px; }
+.iti { position: relative; display: inline-block; }
+.iti * { box-sizing: border-box; }
+.iti input.iti__tel-input, .iti input.iti__tel-input[type="text"], .iti input.iti__tel-input[type="tel"] { position: relative; z-index: 0; margin: 0px !important; }
+.iti__country-container { position: absolute; top: 0px; bottom: 0px; padding: var(--iti-border-width); }
+.iti__selected-country { z-index: 1; position: relative; display: flex; align-items: center; height: 100%; background: none; border: 0px; margin: 0px; padding: 0px; font-family: inherit; font-size: inherit; color: inherit; border-radius: 0px; font-weight: inherit; line-height: inherit; text-decoration: none; }
+.iti__selected-country-primary { display: flex; align-items: center; height: 100%; padding: 0 var(--iti-arrow-padding) 0 var(--iti-spacer-horizontal); }
+.iti__arrow { margin-left: var(--iti-arrow-padding); width: 0px; height: 0px; border-left: var(--iti-triangle-border) solid transparent; border-right: var(--iti-triangle-border) solid transparent; border-top: var(--iti-arrow-height) solid var(--iti-arrow-color); }
+.iti--allow-dropdown .iti__country-container:not(:has(+ input[disabled])):not(:has(+ input[readonly])) button.iti__selected-country { cursor: pointer; }
+.iti--allow-dropdown .iti__country-container:not(:has(+ input[disabled])):not(:has(+ input[readonly])) .iti__selected-country-primary:hover, .iti--allow-dropdown .iti__country-container:not(:has(+ input[disabled])):not(:has(+ input[readonly])) .iti__selected-country:has(+ .iti__dropdown-content:hover) .iti__selected-country-primary { background-color: var(--iti-hover-color); }
+.iti__flag { --iti-flag-offset: 100px; height: var(--iti-flag-height); width: var(--iti-flag-width); border-radius: 1px; box-shadow: rgb(136, 136, 136) 0px 0px 1px; background-image: var(--iti-path-flags-1x); background-repeat: no-repeat; background-position: var(--iti-flag-offset) 0; background-size: var(--iti-flag-sprite-width) var(--iti-flag-sprite-height); }
+.iti__in { --iti-flag-offset: -1616px; }
+@media (min-resolution: 2x) {
+.iti__flag { background-image: var(--iti-path-flags-2x); }
+}
+@layer properties {
+@supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+*, ::before, ::after, ::backdrop { --tw-leading: initial; }
+}
+}
+@property --tw-leading { syntax: "*"; inherits: false; }
+</style>
+</head>
+  <body class="font-company-body min-h-dvh flex flex-col text-company-primary bg-company-primary overflow-x-clip @container print:block company-link-style--underline job_applications new ready" data-controller="careersite--ready careersite--referrer-cookie careersite--preload" data-careersite--referrer-cookie-disabled-value="false" data-block-scripts="true">
+<main class="flex flex-col grow outline-hidden relative bg-company-secondary-fallback text-company-secondary" id="main-content" tabindex="-1">
+  <div class="flex flex-col px-16 pt-80 pb-80">
+    <turbo-frame id="application_form">
+  <form id="job-application-form" class="mx-auto max-w-650" data-controller="careersite--form careersite--messenger-token" data-action="question-state-updated-&gt;careersite--form#onQuestionStateUpdated" data-careersite--messenger-token-candidate-endpoint-value="/candidates" data-careersite--form-form-content-wrapper-class="cursor-not-allowed opacity-50" data-careersite--form-form-class="pointer-events-none" data-careersite--form-qualifying-questions-wrapper-class="mb-48 border-black bg-gradient-qualifying-questions shadow-qualifying-questions" data-careersite--form-qualifying-questions-message-wrapper-class="hidden" data-careersite--form-questions--tt-video-answer-outlet="[data-controller~='questions--tt-video-answer']" data-remote="true" data-turbo-frame="application_form" novalidate="novalidate" action="/applications" accept-charset="UTF-8" method="post">
+    <input type="hidden" name="ctoken" id="ctoken" data-careersite--messenger-token-target="tokenInput" value="">
+    <input data-careersite--form-target="referrer" type="hidden" name="candidate[referrer]" id="candidate_referrer">
+    <input data-careersite--form-target="linkedinUid" type="hidden" name="candidate[linkedin_uid]" id="candidate_linkedin_uid">
+    <input data-careersite--form-target="linkedinUrl" type="hidden" name="candidate[linkedin_url]" id="candidate_linkedin_url">
+    <input data-careersite--form-target="linkedinProfile" type="hidden" name="candidate[linkedin_profile]" id="candidate_linkedin_profile">
+    <input data-careersite--form-target="socialImageUrl" type="hidden" value="" name="candidate[social_image_url]" id="candidate_social_image_url">
+    <div data-careersite--form-target="formContentWrapper" data-pusher-key="522f3251c4ca0ea81a38" data-pusher-auth="/pusher/auth" data-pusher-presence-channel="presence-company-main@jihb_cDcxEY" class="transition-opacity duration-200 ease-out">
+      <div data-careersite--form-target="formContent">
+            <div class="">
+              <div class="question mb-48" data-question-mandatory="true" data-question-multiple-choice="false">
+                <input type="hidden" value="6020819" name="candidate[answers_attributes][0][question_id]" id="candidate_answers_attributes_0_question_id">
+<input type="hidden" value="69485339" name="candidate[answers_attributes][0][picked_question_id]" id="candidate_answers_attributes_0_picked_question_id">
+  <fieldset id="id_168214128" class="group min-w-0">
+  <legend class="font-medium sm:w-auto block leading-light mb-12 text-xl" id="id_168214128_label">
+    <span class="block">Years of Experience<sup data-asterisk="true" class="ml-4 font-normal opacity-75" aria-hidden="true">*</sup>
+<span class="sr-only">Required</span>
+</span>
+</legend>
+  <div class="flex flex-wrap mt-4 text-gray-700 -mb-8" data-controller="forms--inputs--choice" data-forms--inputs--choice-show-as-dropdown-value="false" data-forms--inputs--choice-multiple-value="false">
+      <div class="flex flex-wrap">
+        <div class="choice-input-wrapper max-w-full mb-8 focus-within:ring-2 focus-within:ring-gray-700">
+<input class="choice-input-wrapper__input form-radio text-current focus-visible:outline-transparent!" data-forms--inputs--choice-target="radio" type="radio" value="1" name="candidate[answers_attributes][0][choice]" id="candidate_answers_attributes_0_choice_1">
+<label class="choice-input-wrapper__label text-gray-700" data-forms--inputs--choice-target="optionLabel" data-label-value="0-3" for="candidate_answers_attributes_0_choice_1">0-3</label>
+</div>
+<div class="choice-input-wrapper max-w-full mb-8 focus-within:ring-2 focus-within:ring-gray-700">
+<input class="choice-input-wrapper__input form-radio text-current focus-visible:outline-transparent!" data-forms--inputs--choice-target="radio" type="radio" value="2" name="candidate[answers_attributes][0][choice]" id="candidate_answers_attributes_0_choice_2">
+<label class="choice-input-wrapper__label text-gray-700" data-forms--inputs--choice-target="optionLabel" data-label-value="3-5" for="candidate_answers_attributes_0_choice_2">3-5</label>
+</div>
+<div class="choice-input-wrapper max-w-full mb-8 focus-within:ring-2 focus-within:ring-gray-700">
+<input class="choice-input-wrapper__input form-radio text-current focus-visible:outline-transparent!" data-forms--inputs--choice-target="radio" type="radio" value="3" name="candidate[answers_attributes][0][choice]" id="candidate_answers_attributes_0_choice_3">
+<label class="choice-input-wrapper__label text-gray-700" data-forms--inputs--choice-target="optionLabel" data-label-value="5-12" for="candidate_answers_attributes_0_choice_3">5-12</label>
+</div>
+<div class="choice-input-wrapper max-w-full mb-8 focus-within:ring-2 focus-within:ring-gray-700">
+<input class="choice-input-wrapper__input form-radio text-current focus-visible:outline-transparent!" data-forms--inputs--choice-target="radio" type="radio" value="4" name="candidate[answers_attributes][0][choice]" id="candidate_answers_attributes_0_choice_4">
+<label class="choice-input-wrapper__label text-gray-700" data-forms--inputs--choice-target="optionLabel" data-label-value="12+" for="candidate_answers_attributes_0_choice_4">12+</label>
+</div>
+</div>
+</div>
+</fieldset>
+</div>
+</div>
+            <div class="">
+              <div class="question mb-48" data-question-uuid="8ee89812-d049-4d16-be44-4fa4a8e30fd1" data-question-mandatory="true" data-question-multiple-choice="false">
+                <input type="hidden" value="6070166" name="candidate[answers_attributes][1][question_id]" id="candidate_answers_attributes_1_question_id">
+<input type="hidden" value="69485340" name="candidate[answers_attributes][1][picked_question_id]" id="candidate_answers_attributes_1_picked_question_id">
+<div class="group flex flex-col justify-between grow w-full h-full sm:items-start sm:justify-start" id="id_168214136" data-controller="forms--inputs--text tooltip">
+  <label class="font-medium sm:w-auto block leading-light mb-12 text-xl" for="candidate_answers_attributes_1_text">Which BI tools have you used hands-on to build reports or dashboards?<sup data-asterisk="true" class="ml-4 font-normal opacity-75" aria-hidden="true">*</sup>
+<span class="sr-only">Required</span>
+</label>
+    <input class="rounded-md px-16 w-full sm:px-24 border-2 border-white placeholder-gray-500/60 text-gray-700 text-md shadow-form transform resize-none hover:shadow-form-strong hover:-translate-y-px disabled:shadow-form disabled:translate-y-0 disabled:cursor-not-allowed disabled:text-gray-600 disabled:opacity-50 connect-input element-to-focus h-70" data-forms--inputs--text-target="text" rows="1" type="text" name="candidate[answers_attributes][1][text]" id="candidate_answers_attributes_1_text">
+  <div class="mt-8 flex hidden flex-wrap items-center" data-forms--inputs--text-target="suggestionElementContainer">
+    <span class="ml-4">
+      Did you mean <button type="button" class="underline hover:opacity-animated" data-forms--inputs--text-target="suggestionElement" data-action="click-&gt;forms--inputs--text#useSuggestedEmail">
+</button>
+    </span>
+  </div>
+</div>
+</div>
+</div>
+            <div class="">
+              <div class="question mb-48" data-question-uuid="ff873bd0-655d-40e5-bfca-033ca8ffbf5b" data-question-mandatory="true" data-question-multiple-choice="false">
+                <input type="hidden" value="6070182" name="candidate[answers_attributes][2][question_id]" id="candidate_answers_attributes_2_question_id">
+<input type="hidden" value="69485341" name="candidate[answers_attributes][2][picked_question_id]" id="candidate_answers_attributes_2_picked_question_id">
+<div class="group flex flex-col justify-between grow w-full h-full sm:items-start sm:justify-start" id="id_168214144" data-controller="forms--inputs--text tooltip">
+  <label class="font-medium sm:w-auto block leading-light mb-12 text-xl" for="candidate_answers_attributes_2_text">Why do you think this role is great for you ?<sup data-asterisk="true" class="ml-4 font-normal opacity-75" aria-hidden="true">*</sup>
+<span class="sr-only">Required</span>
+</label>
+    <textarea class="rounded-md px-16 w-full sm:px-24 border-2 border-white placeholder-gray-500/60 text-gray-700 text-md shadow-form transform resize-none hover:shadow-form-strong hover:-translate-y-px disabled:shadow-form disabled:translate-y-0 disabled:cursor-not-allowed disabled:text-gray-600 disabled:opacity-50 connect-input element-to-focus py-24 resize-y" data-forms--inputs--text-target="text" rows="3" name="candidate[answers_attributes][2][text]" id="candidate_answers_attributes_2_text">
+</textarea>
+  <div class="mt-8 flex hidden flex-wrap items-center" data-forms--inputs--text-target="suggestionElementContainer">
+    <span class="ml-4">
+      Did you mean <button type="button" class="underline hover:opacity-animated" data-forms--inputs--text-target="suggestionElement" data-action="click-&gt;forms--inputs--text#useSuggestedEmail">
+</button>
+    </span>
+  </div>
+</div>
+</div>
+</div>
+          <div class="flex flex-col justify-center">
+            <h2 class="
+                lined-background lined-background--company my-24 text-center
+                text-3xl
+              ">
+              <span class="lined-background__text">
+                Personal information
+              </span>
+            </h2>
+              <div class="rounded-md shadow-form py-24 mb-24 w-full bg-white flex flex-col items-center" data-careersite--form-target="socialButtonContainer">
+                <div class="
+                    -mb-8 grid auto-cols-max grid-flow-row items-end
+                    gap-y-16 sm:mb-auto sm:grid-flow-col sm:gap-x-16
+                    md:gap-x-24
+                  ">
+                    <div data-controller="careersite--linkedin-apply" data-careersite--linkedin-apply-oauth-url-value="https://tt.teamtailor.com/auth/linkedin_apply?career_site_id=158236&amp;company=clarisights&amp;job_id=8354887" data-careersite--linkedin-apply-callback-origin-value="https://tt.teamtailor.com">
+      <button type="button" class="linkedin-button focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-company-secondary-bg social-button-new gap-x-[6px]" data-controller="common--social-button" data-action="click-&gt;careersite--linkedin-apply#linkedInOauthClicked">
+    Apply with LinkedIn
+</button>
+</div>
+                </div>
+</div>
+            <div class="hidden flex flex-col self-center mb-40 md:flex-row" data-careersite--form-target="connectedMessage">
+              <div class="flex">
+                <span data-careersite--form-target="connectedMessageText">
+</span>
+              </div>
+              <div class="hidden mt-8 text-center md:ml-8 md:mt-0" data-careersite--form-target="summaryModal">
+                <div data-controller="common--modal" data-careersite--form-target="previewSummary" style="">
+  <div data-common--modal-target="linkContainer">
+                  <button type="button" class="underline bg-transparent">Preview summary.</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+          <div class="flex flex-col sm:flex-row">
+<div class="group flex flex-col justify-between grow w-full h-full sm:items-start sm:justify-start mr-0 sm:mr-8 mb-24" id="id_168214152" data-controller="forms--inputs--text tooltip">
+  <label class="font-medium sm:w-auto block leading-light mb-12 text-xl" for="candidate_first_name">First name<sup data-asterisk="true" class="ml-4 font-normal opacity-75" aria-hidden="true">*</sup>
+<span class="sr-only">Required</span>
+</label>
+    <input autocomplete="given-name" class="rounded-md px-16 w-full sm:px-24 border-2 border-white placeholder-gray-500/60 text-gray-700 text-md shadow-form transform resize-none hover:shadow-form-strong hover:-translate-y-px disabled:shadow-form disabled:translate-y-0 disabled:cursor-not-allowed disabled:text-gray-600 disabled:opacity-50 connect-input element-to-focus h-70" data-forms--inputs--text-target="text" maxlength="50" data-careersite--form-target="firstName" data-careersite--messenger-token-target="firstName" size="50" type="text" name="candidate[first_name]" id="candidate_first_name">
+  <div class="mt-8 flex hidden flex-wrap items-center" data-forms--inputs--text-target="suggestionElementContainer">
+    <span class="ml-4">
+      Did you mean <button type="button" class="underline hover:opacity-animated" data-forms--inputs--text-target="suggestionElement" data-action="click-&gt;forms--inputs--text#useSuggestedEmail">
+</button>
+    </span>
+  </div>
+</div>
+<div class="group flex flex-col justify-between grow w-full h-full sm:items-start sm:justify-start ml-0 sm:ml-8 mb-24" id="id_168214160" data-controller="forms--inputs--text tooltip">
+  <label class="font-medium sm:w-auto block leading-light mb-12 text-xl" for="candidate_last_name">Last name<sup data-asterisk="true" class="ml-4 font-normal opacity-75" aria-hidden="true">*</sup>
+<span class="sr-only">Required</span>
+</label>
+    <input autocomplete="family-name" class="rounded-md px-16 w-full sm:px-24 border-2 border-white placeholder-gray-500/60 text-gray-700 text-md shadow-form transform resize-none hover:shadow-form-strong hover:-translate-y-px disabled:shadow-form disabled:translate-y-0 disabled:cursor-not-allowed disabled:text-gray-600 disabled:opacity-50 connect-input element-to-focus h-70" data-forms--inputs--text-target="text" maxlength="50" data-careersite--form-target="lastName" data-careersite--messenger-token-target="lastName" size="50" type="text" name="candidate[last_name]" id="candidate_last_name">
+  <div class="mt-8 flex hidden flex-wrap items-center" data-forms--inputs--text-target="suggestionElementContainer">
+    <span class="ml-4">
+      Did you mean <button type="button" class="underline hover:opacity-animated" data-forms--inputs--text-target="suggestionElement" data-action="click-&gt;forms--inputs--text#useSuggestedEmail">
+</button>
+    </span>
+  </div>
+</div>
+          </div>
+        <div class="flex flex-col sm:flex-row">
+<div class="group flex flex-col justify-between grow w-full h-full sm:items-start sm:justify-start mr-0 sm:mr-8 mb-24" id="id_168214168" data-controller="forms--inputs--text tooltip">
+  <label class="font-medium sm:w-auto block leading-light mb-12 text-xl" for="candidate_email">Email<sup data-asterisk="true" class="ml-4 font-normal opacity-75" aria-hidden="true">*</sup>
+<span class="sr-only">Required</span>
+</label>
+    <input autocomplete="email" class="rounded-md px-16 w-full sm:px-24 border-2 border-white placeholder-gray-500/60 text-gray-700 text-md shadow-form transform resize-none hover:shadow-form-strong hover:-translate-y-px disabled:shadow-form disabled:translate-y-0 disabled:cursor-not-allowed disabled:text-gray-600 disabled:opacity-50 connect-input element-to-focus h-70" data-forms--inputs--text-target="text" data-careersite--form-target="email" data-careersite--messenger-token-target="email" data-suggest-email-correction="true" type="email" name="candidate[email]" id="candidate_email">
+  <div class="mt-8 flex hidden flex-wrap items-center" data-forms--inputs--text-target="suggestionElementContainer">
+    <span class="ml-4">
+      Did you mean <button type="button" class="underline hover:opacity-animated" data-forms--inputs--text-target="suggestionElement" data-action="click-&gt;forms--inputs--text#useSuggestedEmail">
+</button>
+    </span>
+  </div>
+</div>
+<div id="id_168214176" class="flex flex-col justify-between grow w-full h-full sm:items-start sm:justify-center ml-0 sm:ml-8 mb-24">
+  <label class="font-medium sm:w-auto block leading-light mb-12 text-xl" for="candidate_phone">Phone<sup data-asterisk="true" class="ml-4 font-normal opacity-75" aria-hidden="true">*</sup>
+<span class="sr-only">Required</span>
+</label>
+  <div class="iti iti--allow-dropdown iti--show-flags iti--inline-dropdown w-full iti--large-flag-padding text-gray-700 transform focus:-translate-y-px hover:-translate-y-px z-phone-input-flag outline-hidden">
+<div class="iti__country-container" style="left: 0px;">
+<button type="button" class="iti__selected-country" aria-expanded="false" aria-label="Change country, selected India (+91)" aria-haspopup="dialog" aria-controls="iti-0__dropdown-content" title="India">
+<div class="iti__selected-country-primary">
+<div class="iti__flag iti__in">
+</div>
+<div class="iti__arrow" aria-hidden="true">
+</div>
+</div>
+</button>
+</div>
+<input autocomplete="tel" aria-label="Phone number with country code" class="rounded-md px-16 w-full sm:px-24 h-70 border-2 ring-inset border-white placeholder-gray-500/60 text-gray-700 text-md shadow-form rtl:text-left hover:shadow-form-strong focus:shadow-form-strong focus:ring-inset focus:border-white focus:border-2 focus:ring-2 focus:ring-gray-700 connect-input element-to-focus iti__tel-input" data-controller="phone-input" data-phone-input-country-value="IN" data-phone-input-initialized-value="true" data-phone-input-render-in-place-value="false" data-phone-input-mobile-only-value="true" data-wrapper-class="w-full iti--large-flag-padding text-gray-700 transform focus:-translate-y-px hover:-translate-y-px z-phone-input-flag outline-hidden" data-i18n="en" data-invalid-number="Invalid number" data-invalid-country-code="Invalid country code" data-too-short="Too short" data-too-long="Too long" data-careersite--form-target="phone" type="tel" name="candidate[phone]" id="candidate_phone" dir="ltr" data-intl-tel-input-id="0" style="padding-left: 66px;" aria-invalid="false" placeholder="+91 81234 56789">
+</div>
+</div>
+        </div>
+          <div class="mb-24">
+            <div data-controller="forms--inputs--upload" data-forms--inputs--upload-accepted-files-value=".doc,.docx,.pptx,.pdf,.pages,.txt,.rtf" data-forms--inputs--upload-max-files-value="1" data-forms--inputs--upload-add-remove-links-value="true" data-forms--inputs--upload-translations-value="{&quot;dictDefaultMessage&quot;:&quot;Drop files here to upload&quot;,&quot;dictFallbackMessage&quot;:&quot;Your browser does not support drag’n’drop file uploads.&quot;,&quot;dictFallbackText&quot;:&quot;Please use the fallback form below to upload your files like in the olden days.&quot;,&quot;dictFileTooBig&quot;:&quot;File is too big ({{filesize}}MB). Max filesize: {{maxFilesize}}MB.&quot;,&quot;dictInvalidFileType&quot;:&quot;You can’t upload files of this type. Allowed types: {{acceptedFiles}}&quot;,&quot;dictExecutableFile&quot;:&quot;Executable files are not allowed&quot;,&quot;dictResponseError&quot;:&quot;Server responded with {{statusCode}} code.&quot;,&quot;dictUploadCanceled&quot;:&quot;Upload canceled.&quot;,&quot;dictCancelUploadConfirmation&quot;:&quot;Are you sure you want to cancel this upload?&quot;,&quot;dictRemoveFileConfirmation&quot;:&quot;&quot;,&quot;dictMaxFilesExceeded&quot;:&quot;You can not upload any more files.&quot;,&quot;click_to_upload&quot;:&quot;Click to \u003cu\u003eupload\u003c/u\u003e&quot;,&quot;drag_to_upload&quot;:&quot;Drop your file or \u003cu\u003eupload\u003c/u\u003e&quot;,&quot;drop_file_here&quot;:&quot;Drop to upload&quot;,&quot;dictFileSizeUnits&quot;:{&quot;tb&quot;:&quot;TB&quot;,&quot;gb&quot;:&quot;GB&quot;,&quot;mb&quot;:&quot;MB&quot;,&quot;kb&quot;:&quot;KB&quot;,&quot;b&quot;:&quot;b&quot;},&quot;xssError&quot;:&quot;This is an invalid file, please use a document which does not contain JavaScript.&quot;}" data-forms--inputs--upload-files-value="[]" data-forms--inputs--upload-required-value="true" data-forms--inputs--upload-disallowed-extensions-value="[&quot;dmg&quot;,&quot;pkg&quot;,&quot;com&quot;,&quot;exe&quot;,&quot;bat&quot;,&quot;cmd&quot;,&quot;vbs&quot;,&quot;vbe&quot;,&quot;jse&quot;,&quot;wsf&quot;,&quot;wsh&quot;,&quot;msc&quot;,&quot;php&quot;,&quot;php3&quot;,&quot;php4&quot;,&quot;php5&quot;,&quot;php7&quot;,&quot;phtml&quot;,&quot;phar&quot;,&quot;pht&quot;,&quot;jsp&quot;,&quot;jspx&quot;,&quot;asp&quot;,&quot;aspx&quot;]" data-forms--inputs--upload-careersite--form-outlet="#job-application-form" id="upload_resume_field" class="flex flex-col justify-between grow w-full h-full sm:items-start sm:justify-center">
+  <label class="font-medium sm:w-auto block leading-light mb-12 text-xl" for="candidate_resume_remote_url">Upload resume<sup data-asterisk="true" class="ml-4 font-normal opacity-75" aria-hidden="true">*</sup>
+<span class="sr-only">Required</span>
+</label>
+  <div class="relative w-full p-8 overflow-hidden text-gray-700 bg-white border-2 border-white rounded-md cursor-pointer h-70 group text-md shadow-form transform hover:shadow-form-strong hover:-translate-y-px focus-within:shadow-form-strong focus-within:-translate-y-px ring-inset focus-within:ring-2 focus-within:ring-gray-700 connect-input" data-forms--inputs--upload-target="trigger">
+    <div class="flex items-center justify-center h-full p-12 border-gray-300 border-dashed rounded border-3 connect-input-border">
+      <span class="dz-message">
+        <span class="dz-message-inactive">
+          <span class="" data-forms--inputs--upload-target="desktopText">
+            Drop your file or <u>upload</u>
+          </span>
+          <span class="hidden" data-forms--inputs--upload-target="mobileText">
+            Click to <u>upload</u>
+          </span>
+        </span>
+        <span class="dz-message-hovering hidden">
+          <span class="flex items-center">
+            <span class="ml-8">
+              Drop to upload
+            </span>
+          </span>
+        </span>
+      </span>
+</div>
+<input type="file" class="dz-hidden-input" accept=".doc,.docx,.pptx,.pdf,.pages,.txt,.rtf" id="candidate_resume_remote_url" aria-label="Drop your file or upload, Upload resume" required="" style="position: absolute; top: 0px; left: 0px; height: 100%; width: 100%; cursor: pointer; opacity: 0;">
+</div>
+  <div data-forms--inputs--upload-target="previewsContainer" class="w-full">
+</div>
+  <button type="button" class="no-company-style mt-12 hidden cursor-pointer items-center no-underline hover:opacity-80 dz-clickable" data-forms--inputs--upload-target="secondaryTrigger">
+    <span>Upload more</span>
+  </button>
+  <p class="mt-12 hidden items-center" data-forms--inputs--upload-target="errorContainer">
+    <span data-forms--inputs--upload-target="errorMsg">
+</span>
+  </p>
+</div>
+          </div>
+          <div class="mb-24">
+            <div data-controller="forms--inputs--upload" data-forms--inputs--upload-accepted-files-value="" data-forms--inputs--upload-max-files-value="3" data-forms--inputs--upload-add-remove-links-value="true" data-forms--inputs--upload-translations-value="{&quot;dictDefaultMessage&quot;:&quot;Drop files here to upload&quot;,&quot;dictFallbackMessage&quot;:&quot;Your browser does not support drag’n’drop file uploads.&quot;,&quot;dictFallbackText&quot;:&quot;Please use the fallback form below to upload your files like in the olden days.&quot;,&quot;dictFileTooBig&quot;:&quot;File is too big ({{filesize}}MB). Max filesize: {{maxFilesize}}MB.&quot;,&quot;dictInvalidFileType&quot;:&quot;You can’t upload files of this type. Allowed types: {{acceptedFiles}}&quot;,&quot;dictExecutableFile&quot;:&quot;Executable files are not allowed&quot;,&quot;dictResponseError&quot;:&quot;Server responded with {{statusCode}} code.&quot;,&quot;dictUploadCanceled&quot;:&quot;Upload canceled.&quot;,&quot;dictCancelUploadConfirmation&quot;:&quot;Are you sure you want to cancel this upload?&quot;,&quot;dictRemoveFileConfirmation&quot;:&quot;&quot;,&quot;dictMaxFilesExceeded&quot;:&quot;You can not upload any more files.&quot;,&quot;click_to_upload&quot;:&quot;Click to \u003cu\u003eupload\u003c/u\u003e&quot;,&quot;drag_to_upload&quot;:&quot;Drop your file or \u003cu\u003eupload\u003c/u\u003e&quot;,&quot;drop_file_here&quot;:&quot;Drop to upload&quot;,&quot;dictFileSizeUnits&quot;:{&quot;tb&quot;:&quot;TB&quot;,&quot;gb&quot;:&quot;GB&quot;,&quot;mb&quot;:&quot;MB&quot;,&quot;kb&quot;:&quot;KB&quot;,&quot;b&quot;:&quot;b&quot;},&quot;xssError&quot;:&quot;This is an invalid file, please use a document which does not contain JavaScript.&quot;}" data-forms--inputs--upload-files-value="[]" data-forms--inputs--upload-required-value="false" data-forms--inputs--upload-disallowed-extensions-value="[&quot;dmg&quot;,&quot;pkg&quot;,&quot;com&quot;,&quot;exe&quot;,&quot;bat&quot;,&quot;cmd&quot;,&quot;vbs&quot;,&quot;vbe&quot;,&quot;jse&quot;,&quot;wsf&quot;,&quot;wsh&quot;,&quot;msc&quot;,&quot;php&quot;,&quot;php3&quot;,&quot;php4&quot;,&quot;php5&quot;,&quot;php7&quot;,&quot;phtml&quot;,&quot;phar&quot;,&quot;pht&quot;,&quot;jsp&quot;,&quot;jspx&quot;,&quot;asp&quot;,&quot;aspx&quot;]" data-forms--inputs--upload-careersite--form-outlet="#job-application-form" id="id_168214184" class="flex flex-col justify-between grow w-full h-full sm:items-start sm:justify-center">
+  <label class="font-medium sm:w-auto block leading-light mb-12 text-xl" for="candidate_file_remote_url">Additional files</label>
+  <div class="relative w-full p-8 overflow-hidden text-gray-700 bg-white border-2 border-white rounded-md cursor-pointer h-70 group text-md shadow-form transform hover:shadow-form-strong hover:-translate-y-px focus-within:shadow-form-strong focus-within:-translate-y-px ring-inset focus-within:ring-2 focus-within:ring-gray-700 connect-input" data-forms--inputs--upload-target="trigger">
+    <div class="flex items-center justify-center h-full p-12 border-gray-300 border-dashed rounded border-3 connect-input-border">
+      <span class="dz-message">
+        <span class="dz-message-inactive">
+          <span class="" data-forms--inputs--upload-target="desktopText">
+            Drop your file or <u>upload</u>
+          </span>
+          <span class="hidden" data-forms--inputs--upload-target="mobileText">
+            Click to <u>upload</u>
+          </span>
+        </span>
+        <span class="dz-message-hovering hidden">
+          <span class="flex items-center">
+            <span class="ml-8">
+              Drop to upload
+            </span>
+          </span>
+        </span>
+      </span>
+</div>
+<input type="file" multiple="multiple" class="dz-hidden-input" accept="" id="candidate_file_remote_url" aria-label="Drop your file or upload, Additional files" style="position: absolute; top: 0px; left: 0px; height: 100%; width: 100%; cursor: pointer; opacity: 0;">
+</div>
+  <div data-forms--inputs--upload-target="previewsContainer" class="w-full">
+</div>
+  <button type="button" class="no-company-style mt-12 hidden cursor-pointer items-center no-underline hover:opacity-80 dz-clickable" data-forms--inputs--upload-target="secondaryTrigger">
+    <span>Upload more</span>
+  </button>
+  <p class="mt-12 hidden items-center" data-forms--inputs--upload-target="errorContainer">
+    <span data-forms--inputs--upload-target="errorMsg">
+</span>
+  </p>
+</div>
+          </div>
+          <input type="hidden" value="8354887" name="candidate[job_applications_attributes][0][job_id]" id="candidate_job_applications_attributes_0_job_id">
+          <input type="hidden" name="candidate[job_applications_attributes][0][job_ad_id]" id="candidate_job_applications_attributes_0_job_ad_id">
+<div class="group flex flex-col justify-between grow w-full h-full sm:items-start sm:justify-start mb-24" id="id_168214192" data-controller="forms--inputs--text tooltip">
+  <label class="font-medium sm:w-auto block leading-light mb-12 text-xl" for="candidate_job_applications_attributes_0_cover_letter">Cover letter</label>
+    <textarea class="rounded-md px-16 w-full sm:px-24 border-2 border-white placeholder-gray-500/60 text-gray-700 text-md shadow-form transform resize-none hover:shadow-form-strong hover:-translate-y-px disabled:shadow-form disabled:translate-y-0 disabled:cursor-not-allowed disabled:text-gray-600 disabled:opacity-50 connect-input element-to-focus py-24 resize-y" data-forms--inputs--text-target="text" rows="3" name="candidate[job_applications_attributes][0][cover_letter]" id="candidate_job_applications_attributes_0_cover_letter">
+</textarea>
+  <div class="mt-8 flex hidden flex-wrap items-center" data-forms--inputs--text-target="suggestionElementContainer">
+    <span class="ml-4">
+      Did you mean <button type="button" class="underline hover:opacity-animated" data-forms--inputs--text-target="suggestionElement" data-action="click-&gt;forms--inputs--text#useSuggestedEmail">
+</button>
+    </span>
+  </div>
+</div>
+        <div class="ls-underline mt-48 sm:px-32">
+          <div data-controller="common--modal" style="">
+  <div data-common--modal-target="linkContainer">
+              <div class="mb-12">
+<div id="id_168214208">
+  <div class="flex grow gap-x-16 [&amp;&gt;.field-with-errors]:w-auto">
+    <input name="candidate[consent_given]" type="hidden" value="0">
+<input class="mt-[2px] rounded-xs! size-20 text-gray-700 cursor-pointer border border-white checked:border-white checked:ring-white ring-2 ring-white -outline-offset-2! checked:outline-offset-4! border-company-primary-text!" type="checkbox" value="1" name="candidate[consent_given]" id="candidate_consent_given">
+    <label class="cursor-pointer [&amp;&gt;p:last-of-type]:inline [&amp;&gt;ol]:pl-20 [&amp;&gt;ul]:mb-8 [&amp;&gt;ul]:list-disc [&amp;&gt;ul]:pl-20" for="candidate_consent_given">
+<span class="sr-only">Required.</span>By submitting this application, I agree that I have read the <a class="privacy-policy" data-turbo="false" href="https://clarisights.teamtailor.com/privacy-policy">Privacy Policy</a> and confirm that Clarisights store my personal details to be able to process my job application.<sup data-asterisk="true" class="ml-4 font-normal opacity-75" aria-hidden="true">*</sup>
+</label>
+</div>
+</div>
+              </div>
+              <div class="mb-12">
+<div id="id_168214224">
+  <div class="flex grow gap-x-16 [&amp;&gt;.field-with-errors]:w-auto">
+    <input name="candidate[consent_given_future_jobs]" type="hidden" value="0">
+<input class="mt-[2px] rounded-xs! size-20 text-gray-700 cursor-pointer border border-white checked:border-white checked:ring-white ring-2 ring-white -outline-offset-2! checked:outline-offset-4! border-company-primary-text!" type="checkbox" value="1" name="candidate[consent_given_future_jobs]" id="candidate_consent_given_future_jobs">
+    <label class="cursor-pointer [&amp;&gt;p:last-of-type]:inline [&amp;&gt;ol]:pl-20 [&amp;&gt;ul]:mb-8 [&amp;&gt;ul]:list-disc [&amp;&gt;ul]:pl-20" for="candidate_consent_given_future_jobs">Yes, Clarisights can contact me directly about specific future job opportunities.</label>
+</div>
+</div>
+              </div>
+            <input type="submit" name="commit" value="Submit application" class="block mx-auto py-16 px-40 bg-company-secondary-text text-company-secondary-bg rounded-company shadow-form-border-button cursor-pointer disabled:cursor-wait disabled:opacity-75 outline-hidden border-2 border-company-secondary-text transform resize-none hover:shadow-form-border-button-hover focus:shadow-form-border-button-hover hover:-translate-y-px focus:-translate-y-px focus:ring-2 focus:ring-gray-700 focus:ring-inset mt-48" data-disable-with="Submit application">
+            <p class="mt-16 text-center text-white text-sm hidden" data-careersite--form-target="processingVideosMessage">
+              Please wait for the video answers to finish processing before submitting your application.
+</p>
+</div>
+</div>        </div>
+      </div>
+    </div>
+</form>
+    </turbo-frame>
+  </div>
+</main>
+</body>
+</html>

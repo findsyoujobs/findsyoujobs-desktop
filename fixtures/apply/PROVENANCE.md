@@ -30,3 +30,25 @@ This recording leaves out these parts of the page:
 - the job's own text and the employer's welcome text
 - the employer's host in the form's address, so that a test can send nothing to the employer
 - every style rule that matches nothing in what is left, and the fonts
+
+## The Yes and No boxes of Digital Green's form
+
+A further file, `jazzhr-yes-no-boxes.html`, is [Digital Green's posting Wtd9i7fv2k](https://digitalgreen.applytojob.com/apply/Wtd9i7fv2k/Associate-AI-Engineer) on JazzHR, for an AI engineer in Bangalore, recorded on 2026-12-31 at 05:13:55 IST. 2 of its required questions have a "Yes" box and a "No" box. The app read each box as an optional field of its own and left all 4 empty. SHA-256: `7672089cfa73c5eb47efd3046da8900c17999a79d4eaa403466b15c1cd35ecca`.
+
+Chrome first pressed "Reject All" on the cookie banner and then "Attach resume", so the form's file input shows. The recording is the page after both.
+
+This recording leaves out the same parts of the page as the one with the cookie banner.
+
+## The consent boxes of Clarisights' form
+
+A further file, `teamtailor-consent-boxes.html`, is [Clarisights' posting 8354887](https://clarisights.teamtailor.com/jobs/8354887-technical-account-manager/applications/new) on Teamtailor, for a technical account manager in Bengaluru, recorded on 2026-12-31 at 05:27:02 IST. 1 element of the page holds its 2 consent boxes and no other field. They are 2 questions, so a rule that joins any 2 boxes would be wrong. SHA-256: `1445f9c81b7d7a3f6b138c8f129a84dbac16494b37583a982382bdcc33b02568`.
+
+Chrome first pressed "Decline all non-necessary cookies". The recording is the form after that.
+
+This recording leaves out these parts of the page:
+
+- everything outside the form, such as the job's title and the site's menu
+- the scripts, the comments, the frames, the images, the dialogs, and the `meta` and `link` tags
+- the 2 tokens that the site makes for 1 visit
+- the employer's host in the form's address, so that a test can send nothing to the employer
+- every style rule that matches nothing in what is left
