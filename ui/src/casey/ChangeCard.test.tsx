@@ -12,13 +12,14 @@ const [on, off] = [["true"], ["false"]];
 
 /** What Casey did, what its card is about, the old and the new value of the board's switch, and the words of the card. */
 test.each<[string, string, string, string[][], string[]]>([
-  ["turned a board off", "sources.set_enabled", "hackernews", [on, off], ["Setting changed", "Hacker News", "Job boards. Before: On. Now: Off."]],
-  ["turned a board on", "sources.set_enabled", "weworkremotely", [off, on], ["Setting changed", "We Work Remotely", "Job boards. Before: Off. Now: On."]],
-  ["followed a board that was off", "sources.follow", "remotive", [off, on], ["Company followed", "Remotive", "Job boards. Before: Off. Now: On."]],
-  ["followed a board that was on", "sources.follow", "remotive", [], ["Company followed", "Remotive"]],
-  ["unfollowed a board", "sources.unfollow", "remotive", [], ["Company no longer followed", "Remotive"]],
+  ["turned a board off", "sources.set_enabled", "hackernews", [on, off], ["Job board turned off", "Hacker News", "Before: On. Now: Off."]],
+  ["turned a board on", "sources.set_enabled", "weworkremotely", [off, on], ["Job board turned on", "We Work Remotely", "Before: Off. Now: On."]],
+  ["followed a board that was off", "sources.follow", "remotive", [off, on], ["Job board followed", "Remotive", "Before: Off. Now: On."]],
+  ["followed a board that was on", "sources.follow", "remotive", [], ["Job board followed", "Remotive"]],
+  ["unfollowed a board", "sources.unfollow", "remotive", [], ["Job board no longer followed", "Remotive"]],
   ["followed a company whose name is a word of JavaScript's", "sources.follow", "constructor", [], ["Company followed", "constructor"]],
-])("R5.40, R13.2: Casey %s, and the card names it and its switch in the app's words", async (_, tool, source, [from, to], words) => {
+  ["unfollowed a company", "sources.unfollow", "https://boards.greenhouse.io/kelpie", [], ["Company no longer followed", "boards.greenhouse.io/kelpie"]],
+])("R5.40, R13.2: Casey %s, and the card says what it did to which board or company", async (_, tool, source, [from, to], words) => {
   const core = fakeCore();
   const fields = from && to ? [{ name: "is_enabled", from, to }] : [];
   core.chats.keep(chat("Today", {}, [message("Do it."), step(tool, "Do it", "done", { change: { about: [source], can_undo: true, fields } })]));
