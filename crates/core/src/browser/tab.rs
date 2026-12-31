@@ -1,18 +1,18 @@
 use std::sync::Arc;
 
+use findsyoujobs_cdp::CdpError;
 use findsyoujobs_cdp::commands::browser::SetDownloadBehavior;
 use findsyoujobs_cdp::commands::target::{
     BrowserContextId, CreateBrowserContext, DisposeBrowserContext,
 };
 use findsyoujobs_cdp::page::{Page, PageError};
-use findsyoujobs_cdp::{CdpError, Client};
 use tokio::runtime::Handle;
 use tokio::select;
 use tokio::sync::{Mutex, watch};
 
 use super::chrome::{InUse, Profile};
 use super::hang::end_hang;
-use super::{BrowserError, Jar};
+use super::{BrowserError, Identity, Jar};
 use crate::clock::{Clock, Deadline};
 
 /// A page and its lane: the queue of what the app does there, 1 thing at a time. Dropping it closes
@@ -27,7 +27,7 @@ pub struct Tab {
 }
 
 struct CleanJar {
-    client: Client,
+    chrome: InUse,
     id: BrowserContextId,
 }
 
@@ -36,7 +36,7 @@ impl Drop for CleanJar {
         let dispose = DisposeBrowserContext {
             browser_context_id: self.id.clone(),
         };
-        let client = self.client.clone();
+        let (client, busy) = (self.chrome.0.client.clone(), self.chrome.0.busy());
         if client.is_open()
             && let Ok(runtime) = Handle::try_current()
         {
@@ -44,16 +44,18 @@ impl Drop for CleanJar {
                 if let Err(error) = client.call(None, &dispose).await {
                     eprintln!("a clean jar did not go: {error}");
                 }
+                drop(busy);
             });
         }
     }
 }
 
 impl CleanJar {
-    async fn new(client: &Client) -> Result<Self, CdpError> {
+    async fn new(chrome: &InUse) -> Result<Self, CdpError> {
+        let client = &chrome.0.client;
         let context = client.call(None, &CreateBrowserContext {}).await?;
         let jar = Self {
-            client: client.clone(),
+            chrome: InUse::new(&chrome.0),
             id: context.browser_context_id,
         };
         let refuse = SetDownloadBehavior::refuse(Some(jar.id.clone()));
@@ -73,7 +75,7 @@ impl Tab {
         let open = async {
             let jar = match jar {
                 Jar::Profile => None,
-                Jar::Clean => Some(CleanJar::new(client).await?),
+                Jar::Clean => Some(CleanJar::new(&chrome).await?),
             };
             let context = jar.as_ref().map(|jar| jar.id.clone());
             Ok::<_, PageError>((Page::open(client, context).await?, jar))
@@ -100,6 +102,11 @@ impl Tab {
             jar: self.jar.clone(),
             chrome: InUse::new(&self.chrome.0),
         }
+    }
+
+    /// What its pages read of the Chrome that it is in.
+    pub fn identity(&self) -> Identity {
+        self.chrome.0.identity
     }
 
     /// The page, for a view of it beside its lane. The tab closes only once this drops too.

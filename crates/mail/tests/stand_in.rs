@@ -10,6 +10,8 @@
 //!
 //! With the variable unset, it is the test of that.
 
+#[path = "../../app/tests/listed/mod.rs"]
+mod listed;
 #[expect(dead_code, reason = "the stand-in uses a part of the fake Google")]
 mod web;
 
@@ -22,6 +24,7 @@ use std::{env, fs, io, thread};
 use findsyoujobs_mail::mailbox::Failure;
 use findsyoujobs_mail::oauth::{App, SignIn, Tokens};
 use findsyoujobs_mail::trust::Trust;
+use listed::has_listed;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -31,9 +34,13 @@ use web::google::FakeGoogle;
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 const FILE: &str = "FINDSYOUJOBS_QA_GOOGLE";
+const TEST: &str = "a_yes_signs_the_app_in_and_a_no_does_not";
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Outcome {
+    if has_listed(TEST) {
+        return Ok(());
+    }
     let google = FakeGoogle::start().await?;
     let links = TcpListener::bind("127.0.0.1:0").await?;
     let Some(file) = env::var_os(FILE) else {
@@ -172,6 +179,6 @@ async fn a_yes_signs_the_app_in_and_a_no_does_not(
     });
     let (user, serve) = tokio::join!(user, serve);
     user.and(serve)?;
-    println!("test a_yes_signs_the_app_in_and_a_no_does_not ... ok");
+    println!("test {TEST} ... ok");
     Ok(())
 }

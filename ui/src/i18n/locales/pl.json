@@ -102,6 +102,7 @@
     "kept": "Oferty poniżej pochodzą z wyszukiwania z {{when}}.",
     "unread": "Źródła nieodczytane w całości: {{number}}. Następne wyszukiwanie odczyta je ponownie.",
     "unread_title": "Źródła nieodczytane w całości",
+    "missing": "Tablice ofert pracy, których aplikacja jeszcze nie potrafi odczytać ({{country}}): {{boards}}",
     "search_old": "Po tym wyszukiwaniu zmieniło się to, czego szukasz. Następne znajdzie pasujące oferty.",
     "no_title": "Żadne ogłoszenie nie ma stanowiska „{{title}}”.",
     "title_elsewhere": "Żadna oferta na „{{title}}” nie pasuje do reszty tego, czego szukasz. Ogłoszenia z tym stanowiskiem: {{number}}.",

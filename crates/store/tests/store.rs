@@ -10,7 +10,7 @@ use findsyoujobs_store::{
     FILE_NAME, MIGRATIONS, STATEMENTS, Store, StoreError, add_functions, new_id, onboarding, prefs,
     resume, settings,
 };
-use rusqlite::types::Type;
+use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::json;
 use tempfile::TempDir;
@@ -190,6 +190,137 @@ fn r2_2_the_migrations_before_the_one_that_fails_stay_applied() -> Outcome {
     let db = Connection::open(database(folder.path()))?;
     assert_eq!(user_version(&db)?, 2);
     assert_eq!(tables(&db)?, ["notes", "settings"]);
+    Ok(())
+}
+
+/// What a user has at version 16: a job, an application for it, and a saved answer to a form's question.
+const A_USERS_ROWS: &str = r#"
+    INSERT INTO jobs (id, canonical_url, title, company, description, source, origin, ingested_at, feed_since)
+    VALUES ('job', 'https://jobs.example/1', 'Cook', 'Hôtel Écu', 'Soups, stocks and sauces.', 'lever', 'scan', 1, 1);
+    INSERT INTO applications (id, job_id, stage, origin, notes, applied_at)
+    VALUES ('application', 'job', 'applied', 'discovered', 'Ask for Ana.', 2);
+    INSERT INTO questions (key, label, options, answer, application_id, asked_at, answered_at)
+    VALUES ('notice', 'Notice period', '[]', '30 days', 'application', 3, 4);"#;
+
+/// Each table, index and trigger of a database, and each row of each table. The migrations give each source
+/// a random id, so a source counts by its address.
+fn content(db: &Connection) -> rusqlite::Result<Vec<String>> {
+    let schema =
+        "SELECT type || ' ' || name || ' ' || coalesce(sql, '') FROM sqlite_schema ORDER BY 1";
+    let mut content = db
+        .prepare(schema)?
+        .query_map([], |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for table in tables(db)? {
+        let read = if table == "sources" { "url" } else { "*" };
+        let mut select = db.prepare(&format!("SELECT {read} FROM {table}"))?;
+        let columns = 0..select.column_count();
+        let mut rows = select.query([])?;
+        while let Some(row) = rows.next()? {
+            let values = columns.clone().map(|column| row.get::<_, Value>(column));
+            let values = values.collect::<rusqlite::Result<Vec<_>>>()?;
+            content.push(format!("{table} {values:?}"));
+        }
+    }
+    Ok(content)
+}
+
+#[test]
+fn r2_2_a_crash_at_any_point_of_the_migrations_leaves_a_whole_version_that_opens() -> Outcome {
+    for (start, held) in [(0, ""), (16, A_USERS_ROWS)] {
+        let steps = Connection::open_in_memory()?;
+        add_functions(&steps)?;
+        let mut whole = vec![content(&steps)?];
+        for (migration, version) in MIGRATIONS.iter().zip(1..) {
+            steps.execute_batch(migration)?;
+            if version == start {
+                steps.execute_batch(held)?;
+            }
+            whole.push(content(&steps)?);
+        }
+
+        let folder = TempDir::new()?;
+        Store::open_with(folder.path(), &MIGRATIONS[..start])?.close()?;
+        Connection::open(database(folder.path()))?.execute_batch(held)?;
+        let store = Store::open(folder.path())?;
+        let main = fs::read(database(folder.path()))?;
+        let log = fs::read(beside(folder.path(), "-wal"))?;
+        store.close()?;
+        let frames = frames(&log)?;
+        let page = frames[1] - frames[0];
+        let ends = frames.iter().filter(|at| be32(&log, *at + 4) != 0);
+        let ends: Vec<usize> = ends.map(|at| at + page).collect();
+        assert_eq!(
+            ends.len(),
+            MIGRATIONS.len() - start,
+            "1 commit for each migration"
+        );
+
+        let mut versions = BTreeSet::new();
+        let mut before = WAL_HEADER;
+        for end in ends {
+            let mut lost_a_page = log.clone();
+            lost_a_page[before..before + page].fill(0);
+            let crashes = [
+                ("after a commit", &log[..end]),
+                ("before the last page of a commit", &log[..end - page]),
+                ("inside the last page of a commit", &log[..end - page / 2]),
+                ("with a page that never reached the disk", &lost_a_page),
+            ];
+            for (when, left) in crashes {
+                let crashed = TempDir::new()?;
+                fs::write(database(crashed.path()), &main)?;
+                fs::write(beside(crashed.path(), "-wal"), left)?;
+                let db = Connection::open(database(crashed.path()))?;
+                db.execute_batch("PRAGMA synchronous = OFF;")?;
+                add_functions(&db)?;
+                let version = user_version(&db)? as usize;
+                assert_eq!(content(&db)?, whole[version], "version {version}, {when}");
+                let check: String = db.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
+                assert_eq!(check, "ok", "version {version}, {when}");
+                db.close().map_err(|(_, error)| error)?;
+                if versions.insert(version) {
+                    Store::open(crashed.path())?.close()?;
+                    let db = read_only(&database(crashed.path()))?;
+                    assert_eq!(
+                        content(&db)?,
+                        whole[MIGRATIONS.len()],
+                        "from version {version}"
+                    );
+                }
+            }
+            before = end;
+        }
+        assert_eq!(versions, (start..=MIGRATIONS.len()).collect());
+    }
+    Ok(())
+}
+
+/// The table that a migration makes holds how far SQLite waits for the disk while that migration runs.
+/// [1 is NORMAL, which syncs at a checkpoint, and 2 is FULL, which syncs at each commit][levels].
+///
+/// [levels]: https://www.sqlite.org/pragma.html#pragma_synchronous
+#[tokio::test]
+async fn r2_2_only_the_last_migration_waits_for_the_disk_and_every_commit_after_it() -> Outcome {
+    let folder = TempDir::new()?;
+    let waits = |table: &str| {
+        format!("CREATE TABLE {table} AS SELECT synchronous AS waits FROM pragma_synchronous;")
+    };
+    let migrations = [waits("a"), waits("b"), waits("c")];
+    let migrations = migrations.each_ref().map(String::as_str);
+    let store = Store::open_with(folder.path(), &migrations)?;
+    let sql = "SELECT a.waits, b.waits, c.waits FROM a, b, c";
+    let levels: [i64; 3] = store
+        .read(move |db| {
+            Ok(db.query_row(sql, [], |row| Ok([row.get(0)?, row.get(1)?, row.get(2)?]))?)
+        })
+        .await?;
+    assert_eq!(levels, [1, 1, 2]);
+    assert_eq!(pragmas(&store).await?["synchronous"], "2");
+    store.close()?;
+    let store = Store::open_with(folder.path(), &migrations)?;
+    let level = pragmas(&store).await?["synchronous"].clone();
+    assert_eq!(level, "2", "with no migration to run");
     Ok(())
 }
 

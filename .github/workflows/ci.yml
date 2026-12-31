@@ -5,7 +5,7 @@ on:
     types: [opened, synchronize, reopened, labeled]
   merge_group:
   push:
-    branches: [main]
+    branches: [main, build]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
@@ -47,6 +47,7 @@ jobs:
         if: steps.scope.outputs.rust == 'true'
         with:
           cache-bin: false
+          shared-key: rust
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Python for the crate lints check
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
@@ -70,17 +71,21 @@ jobs:
       - name: cargo clippy on the app as it ships, so a type that forgets its cfg_attr fails
         if: steps.scope.outputs.rust == 'true'
         run: cargo clippy -p findsyoujobs -- -D warnings
-      - name: cargo test
+      - uses: taiki-e/install-action@v2
         if: steps.scope.outputs.rust == 'true'
-        run: cargo test --workspace --no-fail-fast
+        with:
+          tool: cargo-nextest@0.9.155
+      - name: The Rust tests, each with the time limit of .config/nextest.toml
+        if: steps.scope.outputs.rust == 'true'
+        run: cargo nextest run --workspace
+      - name: The doc tests, which nextest does not run
+        if: steps.scope.outputs.rust == 'true'
+        run: cargo test --workspace --doc
       - name: The app built without the linkedin crate holds nothing of it
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         run: |
           cargo build -p findsyoujobs --bin findsyoujobs --no-default-features
           python3 .github/scripts/site_name_check.py target/debug/findsyoujobs
-      - name: Each assertion in a changed Rust test runs
-        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
-        run: python3 .github/scripts/reach_check.py rust "$BASE"
       - name: No mutant in the changed Rust survives
         if: runner.os == 'Linux' && env.SLOW == 'true' && steps.scope.outputs.rust == 'true'
         shell: bash
@@ -92,6 +97,44 @@ jobs:
           cargo install --locked --force cargo-mutants --version "$MUTANTS_VERSION"
           cargo mutants --in-diff "$RUNNER_TEMP/rust.diff" --in-place --output "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/cargo-mutants.log"
           python3 .github/scripts/mutation_check.py cargo "$RUNNER_TEMP" "$RUNNER_TEMP/cargo-mutants.log" "$BASE"
+
+  reach:
+    name: Each assertion in a changed Rust test runs
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"') }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The jobs this change can affect
+        id: scope
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          python3 .github/scripts/scope.py "$BASE" >> "$GITHUB_OUTPUT"
+      - name: The Rust toolchain that rust-toolchain.toml pins
+        if: steps.scope.outputs.rust == 'true'
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        if: steps.scope.outputs.rust == 'true'
+        with:
+          cache-bin: false
+          shared-key: rust
+          save-if: false
+      - name: Python for the reach check
+        if: steps.scope.outputs.rust == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: The WebKitGTK packages Tauri links against, and a Hindi font for the PDF tests
+        if: steps.scope.outputs.rust == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libdbus-1-dev fonts-lohit-deva
+      - uses: taiki-e/install-action@v2
+        if: steps.scope.outputs.rust == 'true'
+        with:
+          tool: cargo-nextest@0.9.155
+      - name: The changed tests, with a mark at each assertion
+        if: steps.scope.outputs.rust == 'true'
+        run: python3 .github/scripts/reach_check.py rust "$BASE"
 
   ui:
     name: UI (${{ matrix.os }})
