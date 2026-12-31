@@ -1498,6 +1498,18 @@
       "then": "Ensuite, l'app envoie au plus {{number}} invitations par jour.",
       "details": "Voir les détails"
     },
+    "sheet": {
+      "page": "La page de {{site}}",
+      "line": "Voici la page de {{site}}, dans le Chrome propre à l'application. Votre Chrome habituel reste tel quel, et l'application ne garde pas votre mot de passe.",
+      "waiting": "En attente de {{site}}",
+      "in": "Connecté.",
+      "again_one": "{{number}} demande de recommandation repart, au même rythme lent.",
+      "again_many": "{{number}} de demandes de recommandation repartent, au même rythme lent.",
+      "again_other": "{{number}} demandes de recommandation repartent, au même rythme lent.",
+      "ready": "L'application peut maintenant demander des recommandations.",
+      "failed": "Vous n'êtes pas connecté",
+      "over": "Personne ne s'est connecté en 15 minutes, alors l'application a fermé la page."
+    },
     "settings": {
       "account": "Votre {{site}}",
       "off": "Les candidatures partent sans demande de recommandation.",

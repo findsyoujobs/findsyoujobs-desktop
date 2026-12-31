@@ -28,6 +28,7 @@ const resume = startResume();
 const wanted = startWanted(() => discover.refresh());
 const chrome = startChrome();
 const applicant = startApplicant();
+const live = startLive();
 const discover = startDiscover(() => applications.refresh());
 const applications = startApplications(applicant, discover.refresh);
 const shell = startShell(() => {
@@ -43,7 +44,7 @@ createRoot(root).render(
       discover={discover}
       applicant={applicant}
       applications={applications}
-      live={startLive()}
+      live={live}
       resume={resume}
       models={models}
       wanted={wanted}
@@ -52,7 +53,7 @@ createRoot(root).render(
       referrals={startReferrals(() => {
         applications.refresh();
         discover.refresh();
-      })}
+      }, live.open)}
     />
   </StrictMode>,
 );

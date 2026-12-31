@@ -1498,6 +1498,18 @@
       "then": "Depois disso, o app envia no máximo {{number}} convites por dia.",
       "details": "Mostrar detalhes"
     },
+    "sheet": {
+      "page": "A página do {{site}}",
+      "line": "Esta é a página do {{site}}, no Chrome próprio do aplicativo. Seu Chrome de sempre fica como está, e o aplicativo não guarda sua senha.",
+      "waiting": "Aguardando o {{site}}",
+      "in": "Você entrou.",
+      "again_one": "{{number}} pedido de indicação sai de novo, no mesmo ritmo lento.",
+      "again_many": "{{number}} de pedidos de indicação saem de novo, no mesmo ritmo lento.",
+      "again_other": "{{number}} pedidos de indicação saem de novo, no mesmo ritmo lento.",
+      "ready": "O aplicativo já pode pedir indicações.",
+      "failed": "Você não entrou",
+      "over": "Ninguém entrou em 15 minutos, então o aplicativo fechou a página."
+    },
     "settings": {
       "account": "Seu {{site}}",
       "off": "As candidaturas saem sem pedido de indicação.",

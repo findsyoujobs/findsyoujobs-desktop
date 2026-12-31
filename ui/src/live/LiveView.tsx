@@ -1,65 +1,14 @@
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, useCallback, useSyncExternalStore, type WheelEvent } from "react";
-import type { ApplyStatus, LivePage, MouseAction } from "../api/types";
+import { useSyncExternalStore } from "react";
+import type { ApplyStatus } from "../api/types";
 import type { ApplicationsStore } from "../applications/tracker";
 import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
 import { count } from "../discover/words";
 import { Failure } from "../Failure";
-import type { Translate } from "../i18n/i18n";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
+import { Address, Picture, Skeleton } from "./Picture";
 import type { LiveStore } from "./store";
-
-const bars = ["h-[15px] w-2/5 rounded-[7px]", "h-[11px] w-[72%] rounded-[6px]", "h-[34px] rounded-lg", "h-[34px] rounded-lg", "h-[34px] w-3/5 rounded-lg"];
-
-function Skeleton() {
-  return (
-    <div className="absolute inset-0 flex flex-col gap-3 bg-panel p-[18px]">
-      {bars.map((bar, at) => (
-        <span key={at} className={`${bar} bg-fill`} />
-      ))}
-    </div>
-  );
-}
-
-type OnCanvas<Event> = Event & { currentTarget: HTMLCanvasElement };
-
-function Picture({ t, store, page: { id, is_taken } }: { t: Translate; store: LiveStore; page: LivePage }) {
-  const watch = useCallback((canvas: HTMLCanvasElement) => store.watch(id, canvas), [store, id]);
-
-  function mouse(action: MouseAction, { currentTarget, button, nativeEvent: { offsetX, offsetY, buttons } }: OnCanvas<MouseEvent>, wheel = 0): void {
-    if (button > 0) return;
-    const { width, height, clientWidth, clientHeight } = currentTarget;
-    const scale = Math.min(clientWidth / width, clientHeight / height);
-    const inside = (part: number) => Math.min(1, Math.max(0, part));
-    store.send({ type: "mouse", action, x: inside((offsetX - clientWidth / 2) / scale / width + 0.5), y: inside(offsetY / scale / height), held: buttons % 2 === 1, wheel });
-  }
-
-  function press(event: KeyboardEvent): void {
-    const { type, key, code, keyCode: key_code, metaKey, ctrlKey, altKey, shiftKey } = event;
-    if (metaKey || (ctrlKey && !altKey) || (key === "Tab" && shiftKey)) return;
-    event.preventDefault();
-    store.send({ type: "key", down: type === "keydown", key, code, key_code });
-  }
-
-  const hands = {
-    role: "application", "aria-label": t("live.hands"), tabIndex: 0,
-    onPointerDown(event: OnCanvas<PointerEvent>) {
-      event.currentTarget.setPointerCapture(event.pointerId);
-      mouse("mousePressed", event);
-    },
-    onPointerMove: (event: OnCanvas<PointerEvent>) => mouse("mouseMoved", event),
-    onPointerUp: (event: OnCanvas<PointerEvent>) => mouse("mouseReleased", event),
-    onWheel: (event: OnCanvas<WheelEvent>) => mouse("mouseWheel", event, event.deltaY),
-    onKeyDown: press, onKeyUp: press,
-  };
-  return (
-    <>
-      <canvas ref={watch} {...(is_taken && hands)} className="size-full bg-white object-contain object-top" />
-      {is_taken && <span className="pointer-events-none absolute start-3 bottom-3 flex h-7 items-center rounded-full bg-ink px-[11px] text-11.5 font-bold text-bg">{t("live.hands")}</span>}
-    </>
-  );
-}
 
 const tones = {
   acc: { box: "bg-accSoft", ink: "text-accText", dot: "bg-acc" },
@@ -79,20 +28,6 @@ const ends: { [status in ApplyStatus]?: Look } = {
   waiting_for_user: { tone: "warn", icon: "alert" },
   blocked: { tone: "warn", icon: "shield" },
 };
-
-function Address({ url, says }: { url: string; says: string }) {
-  return (
-    <div className="flex h-[34px] shrink-0 items-center gap-2 rounded-[9px] bg-fill px-2.5">
-      {url.startsWith("https:") && (
-        <span className="shrink-0 text-ink3">
-          <Icon name="lock" size={13} />
-        </span>
-      )}
-      <bdi dir="ltr" className="min-w-0 flex-1 truncate text-12.5 text-ink2">{url}</bdi>
-      <span className="shrink-0 text-11.5 font-semibold text-mute">{says}</span>
-    </div>
-  );
-}
 
 function Strip({ tone, icon, title, line, act }: Told) {
   const { box, ink } = tones[tone];

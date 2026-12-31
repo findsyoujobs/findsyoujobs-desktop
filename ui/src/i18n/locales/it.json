@@ -1498,6 +1498,18 @@
       "then": "Dopo, l'app invia al massimo {{number}} inviti al giorno.",
       "details": "Mostra dettagli"
     },
+    "sheet": {
+      "page": "La pagina di {{site}}",
+      "line": "Questa è la pagina di {{site}}, nel Chrome dell'app. Il tuo Chrome di tutti i giorni resta com'è, e l'app non conserva la tua password.",
+      "waiting": "In attesa di {{site}}",
+      "in": "Accesso eseguito.",
+      "again_one": "{{number}} richiesta di referenza riparte, allo stesso ritmo lento.",
+      "again_many": "{{number}} di richieste di referenza ripartono, allo stesso ritmo lento.",
+      "again_other": "{{number}} richieste di referenza ripartono, allo stesso ritmo lento.",
+      "ready": "Ora l'app può chiedere referenze.",
+      "failed": "Non hai effettuato l'accesso",
+      "over": "Nessuno ha effettuato l'accesso per 15 minuti, quindi l'app ha chiuso la pagina."
+    },
     "settings": {
       "account": "Il tuo {{site}}",
       "off": "Le candidature partono senza richiesta di segnalazione.",
