@@ -7,15 +7,31 @@ import { count } from "../discover/words";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import type { ReferralsStore } from "./store";
-import { chips, chipWords, mostInNote, type Row, stamp } from "./words";
+import { chips, chipWords, mostInNote, type Row, stamp, stampDay } from "./words";
 
 const title = "text-11.5 font-bold tracking-label text-ink3 uppercase";
 const button = "flex min-h-8 items-center gap-1.5 rounded-[9px] bg-panel px-[13px] text-13 font-semibold shadow-flat";
 
-function Words({ shell, ask, isAccepted }: { shell: Ready; ask: SentAsk; isAccepted: boolean }) {
+/** Why an invite has no note, or that it has none by the candidate's own choice. */
+function noNote(shell: Ready, { sent_at, spent_notes }: SentAsk): string {
+  const { t, settings } = shell;
+  if (spent_notes === null) return t("referrals.card.no_note");
+  const number = count(settings.language, spent_notes);
+  return sent_at === null ? t("referrals.card.notes_taken", { number }) : t("referrals.card.notes_gone", { number, when: stampDay(shell, sent_at) });
+}
+
+/** What the candidate has to know about the words of an ask. */
+function about({ t, settings: { language } }: Ready, { kind, text, spent_notes }: SentAsk, name: string): string {
+  if (kind === "message") return t("referrals.card.pool");
+  if (text === "") return t("referrals.card.follows", { name, most: count(language, mostInNote) });
+  const last = spent_notes === null ? [] : [t("referrals.card.last_note", { number: count(language, spent_notes) })];
+  return [...last, t("referrals.card.facts")].join(" ");
+}
+
+function Words({ shell, ask, person }: { shell: Ready; ask: SentAsk; person: ReferralPerson }) {
   const { t, settings } = shell;
   const isBare = ask.kind === "invite" && ask.text === "";
-  const name = ask.kind === "message" ? t(isAccepted ? "referrals.card.more" : "referrals.card.message") : t(isBare ? "referrals.card.bare" : "referrals.card.note");
+  const name = ask.kind === "message" ? t(person.accepted_at === null ? "referrals.card.message" : "referrals.card.more") : t(isBare ? "referrals.card.bare" : "referrals.card.note");
   const when = ask.sent_at === null ? t(`referrals.card.${ask.state === "queued" ? "queued" : "unsent"}`) : stamp(shell, ask.sent_at);
   const number = count(settings.language, ask.text.length);
   const size = ask.kind === "message" ? t("referrals.card.long", { number }) : t("referrals.card.short", { number, most: count(settings.language, mostInNote) });
@@ -25,8 +41,8 @@ function Words({ shell, ask, isAccepted }: { shell: Ready; ask: SentAsk; isAccep
         <span className="text-13.5 font-bold">{name}</span>
         <span className="text-12 text-mute">{isBare ? when : `${when} · ${size}`}</span>
       </p>
-      <blockquote dir="auto" className="rounded-[10px] bg-panel px-3 py-2.5 text-13 leading-1.55 whitespace-pre-wrap shadow-flat">{isBare ? t("referrals.card.no_note") : ask.text}</blockquote>
-      <p className="text-12 leading-1.5 text-ink3">{t(isBare ? "referrals.card.follows" : "referrals.card.facts")}</p>
+      <blockquote dir="auto" className="rounded-[10px] bg-panel px-3 py-2.5 text-13 leading-1.55 whitespace-pre-wrap shadow-flat">{isBare ? noNote(shell, ask) : ask.text}</blockquote>
+      <p className="text-12 leading-1.5 text-ink3">{about(shell, ask, person.name)}</p>
     </li>
   );
 }
@@ -117,7 +133,7 @@ export function AskDialog({ shell, store, account, row, close }: { shell: Ready;
         <Section name={t(isOut ? "referrals.words" : "referrals.words_queued")}>
           <ul className="flex flex-col gap-[9px]">
             {person.asks.map((ask) => (
-              <Words key={ask.id} shell={shell} ask={ask} isAccepted={person.accepted_at !== null} />
+              <Words key={ask.id} shell={shell} ask={ask} person={person} />
             ))}
           </ul>
         </Section>

@@ -1,5 +1,6 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 import type { Referrals as Listed } from "../api/types";
+import type { ApplicationsStore } from "../applications/tracker";
 import { Casey } from "../Casey";
 import { TitledDialog } from "../Dialog";
 import { count } from "../discover/words";
@@ -15,7 +16,7 @@ import { People } from "./People";
 import type { ReferralsStore } from "./store";
 import { isHeld, type Row, rowsOf, type Shown, shownJobs, summary, type Turn } from "./words";
 
-type Props = { shell: Ready; store: ReferralsStore; discover: () => void; settings: () => void };
+type Props = { shell: Ready; store: ReferralsStore; applications: ApplicationsStore; discover: () => void; settings: () => void };
 type Opened = { application: string; contact: string };
 
 const turns: readonly Turn[] = ["on_you", "on_them", "finished"];
@@ -108,9 +109,11 @@ function Names({ title, none, rows }: { title: string; none: string; rows: reado
 }
 
 /** Everybody the app found who can refer the candidate, and every ask. */
-export function Referrals({ shell, store, discover, settings }: Props) {
+export function Referrals({ shell, store, applications, discover, settings }: Props) {
   const { t } = shell;
   const { people, failed } = useSyncExternalStore(store.subscribe, store.read);
+  const { list: board } = useSyncExternalStore(applications.subscribe, applications.read);
+  const cards = board.phase === "listed" ? board.cards : [];
   const [view, setView] = useState<"people" | "asks">("people");
   const [shown, setShown] = useState<Shown>({ search: "", company: "", turn: "any" });
   const [opened, setOpened] = useState<Opened | undefined>(undefined);
@@ -167,7 +170,7 @@ export function Referrals({ shell, store, discover, settings }: Props) {
       <div className="mt-3 flex min-h-0 flex-1 flex-col scroll-pane gap-4 pe-2 pb-[18px]">
         {people.phase === "loading" && <Loading />}
         {people.phase === "unopened" && <Failure t={t} title={t("referrals.unopened")} error={people.error} again={t("failed.retry")} retry={store.refresh} />}
-        {isOff && list.account.site !== null && <Off t={t} site={list.account.site} connect={store.connect} />}
+        {isOff && list.account.site !== null && <Off shell={shell} account={list.account} connect={store.connect} />}
         {isEmpty && !isOff && (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <Casey width={104} />
@@ -178,7 +181,7 @@ export function Referrals({ shell, store, discover, settings }: Props) {
             </button>
           </div>
         )}
-        {list && !isEmpty && view === "people" && <People shell={shell} store={store} account={list.account} jobs={jobs} read={read} change={settings} />}
+        {list && !isEmpty && view === "people" && <People shell={shell} store={store} account={list.account} cards={cards} jobs={jobs} read={read} change={settings} />}
         {list && !isEmpty && view === "asks" && <Asks shell={shell} store={store} account={list.account} rows={rowsOf(jobs).filter(({ person }) => person.asks.length > 0)} read={read} />}
         {list && !isEmpty && jobs.length === 0 && <p className="text-13.5 text-ink3">{t("applications.no_match")}</p>}
       </div>

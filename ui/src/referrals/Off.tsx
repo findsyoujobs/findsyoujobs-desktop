@@ -1,7 +1,10 @@
-import type { Translate } from "../i18n/i18n";
+import type { PeopleAccount } from "../api/types";
+import { count } from "../discover/words";
 import { Icon } from "../icons";
+import type { Ready } from "../shell";
 
-const does = ["finds", "invites", "waits"] as const;
+type Props = { shell: Ready; account: PeopleAccount };
+
 const never = ["posts", "messages", "sends"] as const;
 
 function List({ title, icon, ink, lines }: { title: string; icon: "check" | "x"; ink: string; lines: readonly string[] }) {
@@ -23,11 +26,12 @@ function List({ title, icon, ink, lines }: { title: string; icon: "check" | "x";
 }
 
 /** What the app does with the account on the site, what it never does there, and what the candidate risks. `wayOut` says how they end that risk later. */
-export function Promises({ t, site, wayOut }: { t: Translate; site: string | null; wayOut?: string }) {
+export function Promises({ shell: { t, settings }, account: { site, settings: { wait_days } }, wayOut }: Props & { wayOut?: string }) {
+  const does = [t("referrals.off.finds"), t("referrals.off.invites"), t("referrals.off.waits", { count: wait_days, number: count(settings.language, wait_days) })];
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <List title={t("referrals.off.does")} icon="check" ink="text-goodInk" lines={does.map((line) => t(`referrals.off.${line}`))} />
+        <List title={t("referrals.off.does")} icon="check" ink="text-goodInk" lines={does} />
         <List title={t("referrals.off.never")} icon="x" ink="text-ink3" lines={never.map((line) => t(`referrals.off.${line}`, { site }))} />
       </div>
       <div className="flex items-start gap-2.5 rounded-xl bg-warnSoft px-3.5 py-3 text-13 leading-1.5 text-ink2">
@@ -43,7 +47,9 @@ export function Promises({ t, site, wayOut }: { t: Translate; site: string | nul
 }
 
 /** The screen while no account is connected. */
-export function Off({ t, site, connect }: { t: Translate; site: string | null; connect: () => void }) {
+export function Off({ shell, account, connect }: Props & { connect: () => void }) {
+  const { t, settings } = shell;
+  const { site, settings: { wait_days } } = account;
   return (
     <div className="flex max-w-[720px] flex-col gap-3 rounded-2xl bg-panel p-5 shadow-cardSh">
       <div className="flex items-center gap-[11px]">
@@ -52,8 +58,8 @@ export function Off({ t, site, connect }: { t: Translate; site: string | null; c
         </span>
         <h2 className="text-16 font-extrabold">{t("referrals.off.title", { site })}</h2>
       </div>
-      <p className="text-13.5 leading-1.55 text-ink2">{t("referrals.off.line")}</p>
-      <Promises t={t} site={site} />
+      <p className="text-13.5 leading-1.55 text-ink2">{t("referrals.off.line", { count: wait_days, number: count(settings.language, wait_days) })}</p>
+      <Promises shell={shell} account={account} />
       <button type="button" onClick={connect} className="flex min-h-10 items-center gap-2 self-start rounded-[10px] bg-acc px-[18px] text-14 font-bold text-white">
         <Icon name="people" size={16} />
         {t("referrals.connect", { site })}

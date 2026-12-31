@@ -8,6 +8,7 @@ import { type Event, eventChannel, type NotAsked, type PeopleAccount, type Perso
 import { violations } from "../tests/axe";
 import { choices, ask, job, person } from "../tests/fake-referrals";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { application } from "../tests/tracker";
 
 const hour = 3_600_000;
 const day = 24 * hour;
@@ -91,10 +92,39 @@ test("with no account the screen says what the app does with it, what it never d
   const lists = main.getAllByRole("list").map((list) => within(list).getAllByRole("listitem").map(({ textContent }) => textContent));
   expect(lists.map((lines) => lines.length)).toEqual([3, 3]);
   expect(lists[1]).toContain("Sends your LinkedIn sign-in anywhere. It stays on this computer.");
+  expect(main.getByText("Applications still go out, with no referral and no 2-day wait.")).toBeTruthy();
   expect(main.getByText(/could still limit your account/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Read replies" })).toBeNull();
   await press(user, "Connect LinkedIn");
   expect(sent(core, "people.connect")).toEqual([{}]);
+});
+
+const days: readonly [number, string, string, string][] = [
+  [0, "Applications still go out, with no referral.", "Applies at once and waits for no reply.", "No wait"],
+  [1, "Applications still go out, with no referral and no 24-hour wait.", "Waits up to 24 hours for a reply before it applies, then applies anyway.", "The 24-hour wait"],
+  [3, "Applications still go out, with no referral and no 3-day wait.", "Waits up to 3 days for a reply before it applies, then applies anyway.", "The 3-day wait"],
+];
+
+test.each(days)("with a wait of %i days the screen names that wait, with an account and with none", async (wait_days, line, promise, title) => {
+  const core = story({ state: "off", settings: { ...choices, wait_days } });
+  const { user } = await open(core);
+  expect(screen.getByText(line)).toBeTruthy();
+  expect(screen.getByText(promise)).toBeTruthy();
+  await press(user, "Apply now");
+  expect(screen.getByText(title)).toBeTruthy();
+});
+
+test("a job says what the app does with its application now, in the words of the Applications screen", async () => {
+  const northwind = application("Forward Deployed Engineer", "Northwind Robotics", "seeking_referral");
+  const halcyon = application("AI Engineer", "Halcyon Labs", "queued");
+  const card = { origin: "discovered", is_sent: false, applied_at: null } as const;
+  const applications = [
+    { ...northwind, card: { ...northwind.card, ...card, id: "application of Northwind Robotics", resume: "writing" as const } },
+    { ...halcyon, card: { ...halcyon.card, ...card, id: "application of Halcyon Labs", resume: "ready" as const, form: "filling" as const } },
+  ];
+  await open(story({}, fakeCore({ applications })));
+  expect(await screen.findByText("Northwind Robotics · Berlin · Seeking referral · Writing the resume")).toBeTruthy();
+  expect(screen.getByText("Halcyon Labs · Berlin · Queued · Applying…")).toBeTruthy();
 });
 
 test("People shows who can refer the candidate for each job, why the app picked them and what goes out when", async () => {
@@ -131,10 +161,10 @@ test("the account strip shows each limit, how much is used, and when the next is
 test("Apply now says what it does before it sends the application, and Keep waiting changes nothing", async () => {
   const { core, user } = await open(story());
   await press(user, "Apply now");
-  expect(screen.getByText("The wait: 2 days")).toBeTruthy();
+  expect(screen.getByText("The 2-day wait")).toBeTruthy();
   expect(screen.getByText("Nothing sent can be taken back.")).toBeTruthy();
   await press(user, "Keep waiting");
-  expect(screen.queryByText("The wait: 2 days")).toBeNull();
+  expect(screen.queryByText("The 2-day wait")).toBeNull();
   expect(sent(core, "apply.start")).toEqual([]);
   await press(user, "Apply now");
   await user.click(screen.getAllByRole("button", { name: "Apply now" }).at(-1) as HTMLElement);
@@ -208,6 +238,40 @@ test("a queued ask opens with the exact words that will go out, and the candidat
   expect(dialog.getByText("It has not gone out")).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Stop this ask" }));
   await waitFor(() => expect(sent(core, "asks.stop")).toEqual([{ id: "ask-rhea" }]));
+});
+
+test("each ask says which note of the month it took, why it has none, and where its words come from", async () => {
+  noon();
+  const core = fakeCore();
+  const now = Date.now();
+  const out = { state: "sent", sent_at: now - 7 * day, settled_at: now - 7 * day } as const;
+  const people = [
+    person("Mira K.", { standing: "invite_sent", asks: [ask({ ...out, text: note, spent_notes: 3 })] }),
+    person("Jonas B.", { standing: "invite_sent", asks: [ask({ ...out, text: "", spent_notes: 3 })] }),
+    person("Omar S.", { standing: "invite_sent", asks: [ask({ ...out, text: "" })] }),
+    person("Rhea N.", { standing: "queued", asks: [ask({ text: note, goes_at: now + hour, spent_notes: 1 })] }),
+    person("Dev P.", { standing: "queued", asks: [ask({ text: "", goes_at: now + hour, spent_notes: 1 })] }),
+    person("Lena F.", { standing: "message_sent", asks: [ask({ ...out, kind: "message", text: more })] }),
+  ];
+  core.referrals.hold({}, job("Backend Engineer", "Lumen Health", { people }));
+  const { user } = await open(core);
+  expect(screen.getByText(`Invite at ${at(now + hour)}, the ask in its note. It takes the last note this month.`)).toBeTruthy();
+  const facts = "Every fact in it is on your resume.";
+  const follows = (name: string) => `The ask goes out as a message once ${name} accepts, with no 200-character limit.`;
+  for (const [button, text, line] of [
+    ["Read the note, Mira K.", note, `The last note for the month, 3 of 3. ${facts}`],
+    ["Read the invite, Jonas B.", "No note. 3 of 3 for the month had gone out by Dec 8.", follows("Jonas B.")],
+    ["Read the invite, Omar S.", "No note.", follows("Omar S.")],
+    ["Read the note, Rhea N.", note, `The last note for the month, 1 of 1. ${facts}`],
+    ["Read the invite, Dev P.", "No note. 1 of 1 for the month go out before it.", follows("Dev P.")],
+    ["Read the message, Lena F.", more, "The opener comes from a pool. No other profile was read to write it."],
+  ] as const) {
+    await press(user, button);
+    const card = within(screen.getByRole("dialog", { name: "Referral ask" })).getAllByRole("listitem")[0] as HTMLElement;
+    expect(within(card).getByRole("blockquote").textContent, button).toBe(text);
+    expect(card.lastElementChild?.textContent, button).toBe(line);
+    await user.keyboard("{Escape}");
+  }
 });
 
 test("only the candidate takes back an invite that went out: the button opens the site's own list", async () => {
