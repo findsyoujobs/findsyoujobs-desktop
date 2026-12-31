@@ -811,6 +811,7 @@
     "paused": "Le fournisseur d'IA a échoué plusieurs fois, l'app a donc suspendu ses appels.",
     "unknown_question": "L'app n'a plus cette question.",
     "needs_answer": "Le formulaire pose une question à laquelle vous seul pouvez répondre.",
+    "answer_not_offered": "La liste du formulaire ne propose pas cette réponse. Donnez-en une autre.",
     "file_needed": "Le formulaire demande un fichier que l'app n'a pas.",
     "account_needed": "Le formulaire exige un compte, et l'app ne s'y connecte pas encore.",
     "captcha_shown": "La page montre un test pour humains. L'app ne le résout pas encore.",

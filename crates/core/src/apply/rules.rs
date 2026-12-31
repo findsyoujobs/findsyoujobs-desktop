@@ -12,14 +12,20 @@ use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
 use crate::countries::{COUNTRIES, Country};
-use crate::places::Located;
+use crate::places::{Index, Located};
 
 /// Everything the app may say about the candidate and the job.
 pub(super) struct Me {
     pub facts: Facts,
     pub about: About,
-    /// Where the job is, or where the candidate lives when the posting names no place.
+    /// Where the job is, or where the candidate lives when the posting names no place or 1 around it.
     pub place: Option<Located>,
+    pub place_from: Source,
+    /// The country that the posting names.
+    pub job_in: Option<&'static Country>,
+    /// The posting's own words for the place.
+    pub job_text: String,
+    pub places: &'static Index,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
     /// The kinds of work the candidate looks for, or none while their search takes every kind.
@@ -452,6 +458,24 @@ const SOURCES: &[&str] = &[
     "internet",
     "other",
 ];
+const COUNTRY: [&str; 6] = [
+    "country",
+    "country region",
+    "country of residence",
+    "current country",
+    "which country do you live in",
+    "country territory",
+];
+const REGION: [&str; 8] = [
+    "state",
+    "province",
+    "region",
+    "state province",
+    "state region",
+    "county",
+    "state or province",
+    "state province region",
+];
 /// The app applies on the employer's own site, so that is where the candidate heard of the job.
 pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
 const CAREERS_PAGE: &str = "Company careers page";
@@ -467,13 +491,14 @@ impl Me {
         if field.control == Control::File {
             return self.file(field, &label);
         }
-        if let Some(answer) = self.learned.get(&self.question(&self.asked(key, field)).0) {
-            let want = match answer.to_lowercase().as_str() {
-                "yes" => Want::Yes,
-                "no" => Want::No,
-                _ => Want::Named(answer.clone()),
+        let question = self.asked(key, field);
+        if let Some(answer) = self.learned.get(&self.question(&question).0) {
+            let say = match answer.to_lowercase().as_str() {
+                "yes" => Answer::Say(answer.clone(), Want::Yes),
+                "no" => Answer::Say(answer.clone(), Want::No),
+                _ if asks_place(&Said::new(&question)) => self.said_place(field, answer),
+                _ => Answer::Say(answer.clone(), Want::Named(answer.clone())),
             };
-            let say = Answer::Say(answer.clone(), want);
             if let Some(fill) = fitted(field, options, say) {
                 return Decision::Fill(fill, Source::Candidate);
             }
@@ -513,7 +538,14 @@ impl Me {
                 .head(key)
                 .and_then(|head| self.entry(head, field, &label, options)),
             None if is_about_another(key) => None,
-            _ => self.known(field, &asked, options),
+            _ => {
+                let has_city = self
+                    .place
+                    .as_ref()
+                    .is_some_and(|place| place.city.is_some());
+                let known = self.known(field, &asked, options);
+                known.or_else(|| (!has_city && asks_home(&label)).then(|| missing(field)))
+            }
         };
         known.unwrap_or(Decision::AskModel)
     }
@@ -968,7 +1000,7 @@ impl Me {
                 return Some(missing(field));
             };
             let fill = fitted(field, options, Answer::Say(text.clone(), want));
-            Some(fill.map_or(missing(field), |fill| Decision::Fill(fill, Source::Posting)))
+            Some(fill.map_or(missing(field), |fill| Decision::Fill(fill, self.place_from)))
         };
         if label.is_any(&[
             "address",
@@ -985,90 +1017,75 @@ impl Me {
             return fact(Some(self.facts.postal_code.clone()).filter(|code| !code.is_empty()));
         }
         let country = place.map(|place| place.country);
-        if label.is_any(&[
-            "country",
-            "country region",
-            "country of residence",
-            "current country",
-            "which country do you live in",
-            "country territory",
-        ]) {
+        if label.is_any(&COUNTRY) {
             let name = country.map(|country| country.name.to_owned());
             return give(name.as_ref(), country.map(Want::Country));
         }
         let region = place.and_then(|place| place.region.as_ref());
-        if label.is_any(&[
-            "state",
-            "province",
-            "region",
-            "state province",
-            "state region",
-            "county",
-            "state or province",
-            "state province region",
-        ]) {
+        if label.is_any(&REGION) {
             return give(region, region.cloned().map(Want::Named));
         }
-        let is_place = label.is_any(&[
-            "city",
-            "town",
-            "current city",
-            "city of residence",
-            "location",
-            "location city",
-            "current location",
-            "your location",
-            "city state",
-            "city and country",
-            "city country",
-            "city state country",
-            "city and state",
-        ]) || label.has_any(&[
-            "where are you located",
-            "where are you based",
-            "where do you live",
-            "where are you currently",
-            "currently located",
-            "currently based",
-        ]);
-        if !is_place {
+        if !asks_place(label) {
             return None;
         }
         let place = place?;
-        let around: Vec<String> = [region.cloned(), Some(place.country.name.to_owned())]
-            .into_iter()
-            .flatten()
-            .collect();
-        let city = place.city.as_ref().or(region);
-        let Some(city) = city else {
-            let name = place.country.name.to_owned();
-            return give(Some(&name), Some(Want::Country(place.country)));
+        if asks_city(label) && place.city.is_none() {
+            return Some(missing(field));
+        }
+        let names = self.places.names(place);
+        let country = place.country.name;
+        let text = match place.city.as_ref().or(region) {
+            _ if is_typed_list(field) => names.typed.clone(),
+            None => country.to_owned(),
+            Some(city) => {
+                let is_city = label.has_any(&["city", "town"])
+                    && label.count() <= 3
+                    && !label.has("location");
+                match is_city {
+                    true => city.clone(),
+                    false => format!("{city}, {country}"),
+                }
+            }
         };
-        let is_city =
-            label.has_any(&["city", "town"]) && label.count() <= 3 && !label.has("location");
-        let text = match is_city
-            || matches!(
-                field.control,
-                Control::Combobox | Control::Prompt | Control::Typeahead
-            ) {
-            true => city.clone(),
-            false => format!("{city}, {}", place.country.name),
-        };
-        give(Some(&text), Some(Want::Place(city.clone(), around)))
+        give(Some(&text), Some(Want::Place(names)))
     }
 
-    /// The key and the words that the app keeps a question under. A question about the right to work
-    /// that names no country has 1 answer for each country.
+    /// The place that the candidate gave to an earlier form, such as "Austin, TX". A list of cities finds
+    /// it by its name alone.
+    fn said_place(&self, field: &Field, answer: &str) -> Answer {
+        let names = self.places.answered(answer, self.place.as_ref());
+        let text = match is_typed_list(field) {
+            true => names.typed.clone(),
+            false => answer.to_owned(),
+        };
+        Answer::Say(text, Want::Place(names))
+    }
+
+    /// The key and the words that the app keeps a question under. A question about a place has 1 answer for
+    /// each place that a posting names, by the posting's own words when the app can't tell the place. A question
+    /// about the right to work that names no country has 1 for each country, and 1 for each employer whose
+    /// posting names no country.
     pub fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
-        let place = self.place.as_ref();
-        match place.filter(|_| asks_permit(&said) && country_in(&said).is_none()) {
-            Some(Located { country, .. }) => (
-                format!("{} in {}", said.key(), country.code.to_lowercase()),
-                format!("{label} ({})", country.name),
-            ),
-            None => (said.key().to_owned(), label.to_owned()),
-        }
+        let asks_where = asks_home(&said) || said.is_any(&COUNTRY) || said.is_any(&REGION);
+        let (link, about) = if let Some(place) = self.place.as_ref().filter(|_| asks_where) {
+            let parts = [place.city.as_deref(), place.region.as_deref()];
+            let parts = parts.into_iter().flatten().chain([place.country.name]);
+            let mut parts: Vec<&str> = parts.collect();
+            parts.dedup();
+            ("in", parts.join(", "))
+        } else if asks_where && self.places.is_unclear(&self.job_text) {
+            ("in", self.job_text.clone())
+        } else if asks_permit(&said) && country_in(&said).is_none() {
+            match self.job_in {
+                Some(country) => ("in", country.name.to_owned()),
+                None => ("at", self.company.clone()),
+            }
+        } else {
+            return (said.key().to_owned(), label.to_owned());
+        };
+        let key = format!("{} {link} {}", said.key(), Said::new(&about).key());
+        (key, format!("{label} ({about})"))
     }
 
     /// What the candidate said of their right to work. A question that this does not answer goes to
@@ -1098,8 +1115,7 @@ impl Me {
 
     /// Whether the candidate may work in the country that a question names, or in the job's.
     fn right_in(&self, label: &Said) -> Option<RightToWork> {
-        let of_job = || self.place.as_ref().map(|place| place.country);
-        let country = country_in(label).or_else(of_job)?;
+        let country = country_in(label).or(self.job_in)?;
         let rights = self.facts.work_rights.iter();
         let mut rights = rights.filter(|right| right.country == country.code);
         rights.next()?.right
@@ -1449,6 +1465,63 @@ fn kinds(options: &[String]) -> Option<Vec<(&String, JobType)>> {
     (named.len() > 1).then_some(named)
 }
 
+/// Whether a field asks for a city, so that a country or a region is no answer to it.
+fn asks_city(label: &Said) -> bool {
+    label.is_any(&[
+        "city",
+        "town",
+        "current city",
+        "city of residence",
+        "location city",
+        "city state",
+        "city and country",
+        "city country",
+        "city state country",
+        "city and state",
+    ])
+}
+
+/// Whether a field asks for the place of the job, or where the candidate is.
+fn asks_place(label: &Said) -> bool {
+    asks_city(label)
+        || label.is_any(&["location", "current location", "your location"])
+        || label.has_any(&[
+            "where are you located",
+            "where are you based",
+            "where do you live",
+            "where are you currently",
+            "currently located",
+            "currently based",
+        ])
+}
+
+/// Whether a question is about where the candidate lives or works, in any words. Only the candidate knows it when the app
+/// has no city.
+fn asks_home(label: &Said) -> bool {
+    asks_place(label)
+        || label.has_any(&[
+            "your location",
+            "current location",
+            "location will you",
+            "location and timezone",
+            "what city",
+            "which city",
+            "city do you",
+            "do you live",
+            "do you reside",
+            "do you currently live",
+            "do you currently reside",
+        ])
+}
+
+/// Whether the options of a field show only for what someone types in it.
+fn is_typed_list(field: &Field) -> bool {
+    matches!(
+        field.control,
+        Control::Combobox | Control::Prompt | Control::Typeahead
+    )
+}
+
 fn missing(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskCandidate,
@@ -1669,6 +1742,7 @@ mod pay_test;
 mod tests {
     use super::*;
     use crate::applicant::WorkRight;
+    use crate::places::loaded;
 
     const YES_NO: [&str; 2] = ["Yes", "No"];
 
@@ -1690,6 +1764,10 @@ mod tests {
                 region: None,
                 country,
             }),
+            place_from: Source::Posting,
+            job_in: country,
+            job_text: String::new(),
+            places: loaded(),
             floor: None,
             job_types: Vec::new(),
             learned: HashMap::new(),
@@ -1850,6 +1928,346 @@ mod tests {
         let (key, asked) = french.question("Are you authorized to work in Germany?");
         assert_eq!(key, "are you authorized to work in germany");
         assert_eq!(asked, "Are you authorized to work in Germany?");
+    }
+
+    #[test]
+    fn a_field_for_a_city_gets_a_city_and_never_a_country_or_a_region() {
+        let label = "Location (City)";
+        let list = field(label, Control::Combobox, true);
+        let at = |city: Option<&str>, region: Option<&str>, job: &str| {
+            let mut me = me(None, job);
+            if let Some(place) = &mut me.place {
+                place.city = city.map(str::to_owned);
+                place.region = region.map(str::to_owned);
+            }
+            me
+        };
+        let pune = [
+            "Pune, Pennsylvania, United States",
+            "Pune, Maharashtra, India",
+        ];
+        let named = at(Some("Pune"), Some("Maharashtra"), "IN");
+        assert_eq!(says(&named, &list, &pune), format!("picks {}", pune[1]));
+        for (me, options) in [
+            (
+                at(None, None, "IN"),
+                ["Indianapolis, Indiana, United States", "Indian Trail"],
+            ),
+            (
+                at(None, None, "PL"),
+                ["Poland, Ohio, United States", "Poland, Kiribati, Kiribati"],
+            ),
+            (
+                at(None, Some("California"), "US"),
+                ["California City, California", "California, Maryland"],
+            ),
+        ] {
+            for control in [Control::Combobox, Control::Text] {
+                let must = field(label, control, true);
+                assert_eq!(says(&me, &must, &[]), "asks the candidate", "{options:?}");
+                assert_eq!(says(&me, &must, &options), "asks the candidate");
+                assert_eq!(says(&me, &field("City", control, false), &[]), "leaves it");
+            }
+        }
+        let anywhere = field("Current location", Control::Text, true);
+        assert_eq!(says(&at(None, None, "IN"), &anywhere, &[]), "writes India");
+    }
+
+    /// What Greenhouse's live list "Location (City)" offered for each text typed in it.
+    const OFFERED: &str = include_str!("../../../../fixtures/apply/greenhouse-cities.tsv");
+
+    #[test]
+    fn a_list_gives_the_city_that_the_app_means_or_none() {
+        let list = field("Location (City)", Control::Combobox, true);
+        let offered: HashMap<&str, &str> = OFFERED
+            .lines()
+            .filter_map(|line| line.split_once('\t'))
+            .collect();
+        let none = "asks the candidate";
+        let wrong: Vec<String> = [
+            ("Brooklyn, NY", "Brooklyn", none),
+            (
+                "Manisa, Turkey",
+                "Manisa",
+                "Magnesia ad Sipylum, Manisa, Turkey",
+            ),
+            (
+                "(Hybrid) Mansfield, MA",
+                "Mansfield",
+                "Town of Mansfield, Massachusetts, United States",
+            ),
+            (
+                "Mansfield, TX",
+                "Mansfield",
+                "Mansfield, Texas, United States",
+            ),
+            ("Mohali, IND", "Mohali", "SAS Nagar Mohali, Punjab, India"),
+            (
+                "Santa Clara; Sydney",
+                "Santa Clara",
+                "Santa Clara, California, United States",
+            ),
+            (
+                "Santa Clara, Cuba",
+                "Santa Clara",
+                "Santa Clara, Villa Clara, Cuba",
+            ),
+            (
+                "Buenos Aires",
+                "Buenos Aires",
+                "Buenos Aires, Autonomous City of Buenos Aires, Argentina",
+            ),
+            ("Berlin", "Berlin", "Berlin, Germany"),
+            ("Warsaw, Poland", "Warsaw", "Warsaw, Mazowieckie, Poland"),
+            (
+                "Auckland",
+                "Auckland",
+                "Auckland, Auckland Region, New Zealand",
+            ),
+            (
+                "Katowice, Poland",
+                "Katowice",
+                "Katowice, Silesian Voivodeship, Poland",
+            ),
+            (
+                "Krakow, Poland",
+                "Kraków",
+                "Krakow, Lesser Poland Voivodeship, Poland",
+            ),
+            ("Copenhagen", "Copenhagen", "Copenhagen, Capital, Denmark"),
+            ("Malmö, Sweden", "Malmö", "Malmo, Scania, Sweden"),
+            ("Tallinn, Estonia", "Tallinn", "Tallinn, Harju, Estonia"),
+            ("Zagreb, Croatia", "Zagreb", "Zagreb, Grad Zagreb, Croatia"),
+            (
+                "Belgrade, Serbia",
+                "Belgrade",
+                "Belgrade, Grad Beograd, Serbia",
+            ),
+            ("Taipei", "Taipei", "Taipei, Taipei City, Taiwan"),
+            ("Hsinchu, Taiwan", "Hsinchu", "Hsinchu City, Taiwan"),
+            (
+                "Hong Kong",
+                "Hong Kong",
+                "Hong Kong, Central and Western, Hong Kong S.A.R.",
+            ),
+            ("Letterkenny, Ireland", "Letterkenny", none),
+            ("Novi Sad, Serbia", "Novi Sad", none),
+            (
+                "Yokohama, Japan",
+                "Yokohama",
+                "Yokohama, Kanagawa Prefecture, Japan",
+            ),
+            ("Pune, India", "Pune", "Pune, Maharashtra, India"),
+            (
+                "New York, NY",
+                "New York",
+                "New York, New York, United States",
+            ),
+            ("Austin, TX", "Austin", "Austin, Texas, United States"),
+            ("Austin, MN", "Austin", "Austin, Minnesota, United States"),
+            (
+                "San Jose, CA",
+                "San Jose",
+                "San Jose, California, United States",
+            ),
+            ("San José, Costa Rica", "San Jose", "San José, Costa Rica"),
+            (
+                "Cambridge, UK",
+                "Cambridge",
+                "Cambridge, England, United Kingdom",
+            ),
+            (
+                "Cambridge, MA",
+                "Cambridge",
+                "Cambridge, Massachusetts, United States",
+            ),
+            ("Frankfurt", "Frankfurt", "Frankfurt, Hesse, Germany"),
+            (
+                "Cologne",
+                "Cologne",
+                "Cologne, North Rhine-Westphalia, Germany",
+            ),
+            ("Singapore", "Singapore", "Singapore"),
+            ("Tokyo", "Tokyo", "Tokyo, Tokyo, Japan"),
+            (
+                "Washington, DC",
+                "Washington",
+                "Washington, District of Columbia, United States",
+            ),
+            (
+                "Springfield, IL",
+                "Springfield",
+                "Springfield, Illinois, United States",
+            ),
+            ("Sofia, Bulgaria", "Sofia", "Sofia, Sofiya, Bulgaria"),
+            ("São Paulo, Brazil", "São Paulo", "São Paulo, Brazil"),
+            ("Kyiv, Ukraine", "Kyiv", "Kyiv, Ukraine"),
+            (
+                "Mexico City",
+                "Mexico City",
+                "Mexico City, Ciudad de México, Mexico",
+            ),
+            ("Bangalore", "Bengaluru", "Bengaluru, Karnataka, India"),
+            ("Delhi, India", "Delhi", "Delhi, India"),
+            ("London, UK", "London", "London, England, United Kingdom"),
+        ]
+        .into_iter()
+        .filter_map(|(posting, typed, option)| {
+            let me = Me {
+                place: loaded().locate(posting),
+                ..me(None, "")
+            };
+            let options: Vec<&str> = offered.get(typed)?.split(" | ").collect();
+            let picks = match option == none {
+                true => none.to_owned(),
+                false => format!("picks {option}"),
+            };
+            let says = says(&me, &list, &options);
+            (says != picks).then(|| format!("{posting}: {says}, not {option}"))
+        })
+        .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn an_answer_of_the_candidate_takes_the_only_option_that_can_be_it() {
+        let label = "Location (City)";
+        let list = field(label, Control::Combobox, true);
+        let missouri = "Springfield, Missouri, United States";
+        let illinois = "Springfield, Illinois, United States";
+        let donegal = "Letterkenny, Donegal, Ireland";
+        let ohio = "Brooklyn, Ohio, United States";
+        let london = "London, Ontario, Canada";
+        for (posting, answer, options, picks) in [
+            (
+                "Canada - Ontario",
+                "London",
+                vec!["London, England, United Kingdom", london],
+                Some(london),
+            ),
+            ("Ireland", "Letterkenny", vec![donegal; 2], Some(donegal)),
+            ("Ireland", "Letterkeny", vec![donegal], None),
+            ("Remote - US", "Springfield", vec![missouri, illinois], None),
+            (
+                "Remote - US",
+                "Springfield, IL",
+                vec![missouri, illinois],
+                Some(illinois),
+            ),
+            ("Remote - US", "Brooklyn, NY", vec![ohio], None),
+            (
+                "Remote - US",
+                "Brooklyn, NY",
+                vec!["New York, United States"],
+                None,
+            ),
+        ] {
+            let mut me = Me {
+                place: loaded().locate(posting),
+                ..me(None, "")
+            };
+            let key = me.question(label).0;
+            me.learned = HashMap::from([(key, answer.to_owned())]);
+            let wanted = picks.map_or("asks the candidate".to_owned(), |one| {
+                format!("picks {one}")
+            });
+            assert_eq!(says(&me, &list, &options), wanted, "{answer} in {posting}");
+        }
+    }
+
+    #[test]
+    fn a_city_the_candidate_gave_fills_only_the_jobs_there_that_name_no_city() {
+        let label = "Location (City)";
+        let list = field(label, Control::Combobox, true);
+        let mut american = me(None, "US");
+        let (key, asked) = american.question(label);
+        assert_eq!(asked, "Location (City) (United States)");
+        american.learned = HashMap::from([(key, "Austin, TX".to_owned())]);
+        let cities = ["Austin, Quebec, Canada", "Austin, Texas, United States"];
+        assert_eq!(
+            says(&american, &list, &cities),
+            format!("picks {}", cities[1])
+        );
+        assert!(says(&american, &list, &[]).starts_with("fills Search(\"Austin\""));
+        let text = field(label, Control::Text, true);
+        assert_eq!(says(&american, &text, &[]), "writes Austin, TX");
+        let learned = american.learned.clone();
+        let mut others = [me(None, "IN"), me(None, "US"), me(None, "US")];
+        for other in &mut others {
+            other.learned.clone_from(&learned);
+        }
+        let [indian, californian, named] = &mut others;
+        assert_eq!(says(indian, &list, &cities), "asks the candidate");
+        if let Some(place) = &mut californian.place {
+            place.region = Some("California".to_owned());
+        }
+        assert_eq!(says(californian, &list, &cities), "asks the candidate");
+        assert_eq!(
+            californian.question(label).1,
+            "Location (City) (California, United States)"
+        );
+        let nowhere = me(None, "");
+        let (key, asked) = nowhere.question(label);
+        assert_eq!(asked, label);
+        named.learned.insert(key, "Austin, TX".to_owned());
+        if let Some(place) = &mut named.place {
+            place.city = Some("Boston".to_owned());
+        }
+        assert_eq!(says(named, &text, &[]), "writes Boston, United States");
+    }
+
+    #[test]
+    fn no_model_picks_a_city_that_the_app_does_not_know() {
+        let at = |region: Option<&str>, city: Option<&str>| {
+            let mut me = me(None, "US");
+            if let Some(place) = &mut me.place {
+                place.region = region.map(str::to_owned);
+                place.city = city.map(str::to_owned);
+            }
+            me
+        };
+        let (nowhere, texan) = (me(None, ""), at(Some("Texas"), None));
+        for label in [
+            "Location (City)",
+            "What city and state do you reside in?",
+            "Which is your current location?",
+            "Which location and timezone will you be working from?",
+            "Do you live in Austin?",
+        ] {
+            let asked = field(label, Control::Text, true);
+            assert_eq!(says(&nowhere, &asked, &[]), "asks the candidate", "{label}");
+            assert_eq!(says(&texan, &asked, &[]), "asks the candidate", "{label}");
+            let about = format!("{label} (Texas, United States)");
+            assert_eq!(texan.question(label).1, about);
+            let optional = field(label, Control::Text, false);
+            assert_eq!(says(&nowhere, &optional, &[]), "leaves it", "{label}");
+        }
+        let known = at(Some("Texas"), Some("Austin"));
+        let asked = field("Do you live in Austin?", Control::Radio, true);
+        assert_eq!(says(&known, &asked, &YES_NO), "asks a model");
+        let state = field("State", Control::Text, true);
+        assert_eq!(says(&nowhere, &state, &[]), "asks the candidate");
+    }
+
+    #[test]
+    fn a_question_about_a_place_that_the_app_cannot_tell_names_the_postings_words() {
+        for (posted, about) in [
+            ("Cambridge", " (Cambridge)"),
+            ("Ralegan Siddhi", " (Ralegan Siddhi)"),
+            ("CA", " (CA)"),
+            ("Remote (Anywhere in the world)", ""),
+            ("EMEA", ""),
+            ("Remote - NA", ""),
+            ("", ""),
+        ] {
+            let me = Me {
+                job_text: posted.to_owned(),
+                ..me(None, "")
+            };
+            for label in ["Location (City)", "Country", "State"] {
+                assert_eq!(me.question(label).1, format!("{label}{about}"));
+            }
+        }
     }
 
     #[test]

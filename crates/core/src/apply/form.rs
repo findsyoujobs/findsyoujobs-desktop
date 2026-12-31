@@ -276,6 +276,16 @@ pub(super) struct Sight {
     pub ready: bool,
 }
 
+/// What became of a choice in a list.
+pub(super) enum Picked {
+    /// The option, in the form's own words.
+    Option(String),
+    /// The list answered, and no option will do.
+    NotOffered,
+    /// The list gave no answer in time, or lost the option.
+    Lost,
+}
+
 /// The page that holds the form.
 pub(super) struct Sheet {
     pub tab: Tab,
@@ -519,14 +529,13 @@ impl Sheet {
     }
 
     /// Opens the list of a field, types `typed` when it says something, and clicks the option that
-    /// `choose` takes. It gives that option's words, or `None` when no option will do. Of
-    /// a branch it gives the leaf.
+    /// `choose` takes. It gives that option's words. Of a branch it gives the leaf.
     pub async fn pick(
         &self,
         spot: &Spot,
         typed: &str,
         choose: impl Fn(&[String]) -> Option<usize>,
-    ) -> Result<Option<String>, BrowserError> {
+    ) -> Result<Picked, BrowserError> {
         self.open(spot).await?;
         if !typed.is_empty() {
             let plan = typing(typed).staying();
@@ -537,26 +546,27 @@ impl Sheet {
                     .await?;
             }
         }
-        let offered = self.options(&spot.node, typed).await?.unwrap_or_default();
+        let Some(offered) = self.options(&spot.node, typed).await? else {
+            self.shut(spot).await?;
+            return Ok(Picked::Lost);
+        };
         let Some(label) = choose(&offered).and_then(|at| offered.get(at)) else {
             self.shut(spot).await?;
-            return Ok(None);
+            return Ok(Picked::NotOffered);
         };
-        if self.take(spot, label).await?.is_none() {
-            return Ok(None);
-        }
-        if spot.field.control != Control::Prompt {
-            return Ok(Some(label.clone()));
+        let taken = self.take(spot, label).await?;
+        if spot.field.control != Control::Prompt || matches!(taken, Picked::Lost) {
+            return Ok(taken);
         }
         let leaves = self.below(&spot.node, &offered).await?;
         let leaf = match &leaves[..] {
-            [] => return Ok(Some(label.clone())),
+            [] => return Ok(taken),
             [only] => only,
             _ => match choose(&leaves).and_then(|at| leaves.get(at)) {
                 Some(leaf) => leaf,
                 None => {
                     self.shut(spot).await?;
-                    return Ok(None);
+                    return Ok(Picked::NotOffered);
                 }
             },
         };
@@ -581,20 +591,20 @@ impl Sheet {
 
     /// Clicks an option of the list that is open. A list that takes the press and hides leaves the
     /// click with nothing to land on, so what the field holds says whether the pick worked.
-    async fn take(&self, spot: &Spot, label: &str) -> Result<Option<String>, BrowserError> {
+    async fn take(&self, spot: &Spot, label: &str) -> Result<Picked, BrowserError> {
         let list = format!("(verbs) => ({FORM})(verbs).listed()");
         let options = async |page: Page| page.survey::<String>(&list).await;
         let options = self.act(options).await?;
         let option = options.into_iter().find(|(_, words)| words == label);
         let Some((option, _)) = option else {
             self.shut(spot).await?;
-            return Ok(None);
+            return Ok(Picked::Lost);
         };
         match self.click(&option).await {
             Err(BrowserError::Page(PageError::ClickNotReceived)) => {}
             clicked => drop(clicked?),
         }
-        Ok(Some(label.to_owned()))
+        Ok(Picked::Option(label.to_owned()))
     }
 
     /// Closes a list that stays open after a pick, as one that takes several does.
