@@ -139,7 +139,10 @@
 
     noForm: () => (dialog() ? null : true),
 
-    button: (label) => found(shown("button").filter((node) => reads(node, label))).slice(0, 1),
+    button: (label) => {
+      const form = dialog();
+      return form ? found(pressable(form).filter((node) => reads(node, label))).slice(0, 1) : [];
+    },
 
     note: () => shown("textarea").slice(0, 1).map((node) => [node, null]),
 
