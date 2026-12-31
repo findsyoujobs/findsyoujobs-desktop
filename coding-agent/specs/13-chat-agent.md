@@ -97,7 +97,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 
 ### 5.2 The tables
 
-Migration 0036 adds the switch, migration 0037 creates `chats` and `chat_messages`, migration 0038 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6), and migration 0044 creates `nudges`. Each lands with its first writer ([R2.3][R2.3]).
+Migration 0036 adds the switch, migration 0037 creates `chats` and `chat_messages`, migration 0038 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6), and migration 0043 creates `nudges`. Each lands with its first writer ([R2.3][R2.3]).
 
 ```sql
 -- 0036
@@ -134,7 +134,7 @@ CREATE INDEX ix_operations_parent ON operations (parent_id);   -- what a turn qu
 -- 0038
 ALTER TABLE apply_runs ADD COLUMN sends INTEGER NOT NULL DEFAULT 1 CHECK (sends IN (0, 1));
 
--- 0044
+-- 0043
 CREATE TABLE nudges (
   kind     TEXT NOT NULL CHECK (kind IN ('reply', 'great_fit', 'new_jobs')),
   key      TEXT NOT NULL,                   -- the mail, the job, or the time of a count of new jobs
