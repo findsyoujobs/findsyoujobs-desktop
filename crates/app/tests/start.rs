@@ -14,9 +14,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
 
-use real_window::{Helper, Screen};
+use real_window::{HANG, Helper, Screen};
 use tempfile::TempDir;
 
 enum Did {
@@ -26,10 +25,10 @@ enum Did {
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the wait is on what an app does, and an app that does nothing fails the test after 60 s instead of hanging it"
+    reason = "the wait is on what an app does, and an app that does nothing fails the test after `HANG` instead of hanging it"
 )]
 fn next(events: &mpsc::Receiver<(usize, Did)>) -> Result<(usize, Did), mpsc::RecvTimeoutError> {
-    events.recv_timeout(Duration::from_secs(60))
+    events.recv_timeout(HANG)
 }
 
 fn launch(

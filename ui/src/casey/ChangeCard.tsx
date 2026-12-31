@@ -1,6 +1,6 @@
 import type { ApplicationStage, ChatChange, FieldChange, JobType, Kind, Language, PrefsPatch, Provider, ScanEvery, SettingsPatch, Theme, WantedWorkplace } from "../api/types";
 import { countryName } from "../countries";
-import { daysWords } from "../discover/words";
+import { boards, daysWords } from "../discover/words";
 import { dollars } from "../dollars";
 import { languages } from "../i18n/i18n";
 import { Icon } from "../icons";
@@ -23,9 +23,12 @@ const kinds = {
   "jobs.restore": "casey.did.restored",
   "sources.follow": "casey.did.followed",
   "sources.unfollow": "casey.did.unfollowed",
+  "sources.set_enabled": "casey.did.setting",
 } as const;
 
-type Field = Exclude<keyof SettingsPatch, "autopilot_apply"> | keyof PrefsPatch | Kind | "stage" | "notes";
+const boardNames = new Map(Object.entries(boards));
+
+type Field = Exclude<keyof SettingsPatch, "autopilot_apply"> | keyof PrefsPatch | Kind | "stage" | "notes" | "is_enabled";
 
 const labels = {
   country: "general.country",
@@ -57,6 +60,7 @@ const labels = {
   mail: "models.work.mail",
   stage: "applications.detail.stage",
   notes: "applications.detail.notes",
+  is_enabled: "wanted.boards.title",
 } as const satisfies Record<Field, string>;
 
 /** The value of a field, which comes as the core's own words. */
@@ -71,6 +75,7 @@ function valueOf({ t, settings: { language } }: Ready, name: Field, words: reado
     case "theme":
       return t(`general.${word as Theme}`);
     case "extra_usage_allowed":
+    case "is_enabled":
       return t(word === "true" ? "casey.on" : "models.off");
     case "spend_limit_day_usd":
     case "spend_limit_month_usd":
@@ -113,7 +118,7 @@ export function ChangeCard({ shell, tool, change: { about, fields, can_undo }, a
     const field = name as Field;
     return { label: t(labels[field]), line: t("casey.was", { from: valueOf(shell, field, from), to: valueOf(shell, field, to) }) };
   });
-  const heading = title === undefined ? lines.map(({ label }) => label).join(" · ") : company === undefined ? title.replace("https://", "") : t("casey.at", { title, company });
+  const heading = title === undefined ? lines.map(({ label }) => label).join(" · ") : company === undefined ? (boardNames.get(title) ?? title.replace("https://", "")) : t("casey.at", { title, company });
   return (
     <section aria-label={heading} className="flex flex-col gap-[7px] rounded-[14px] bg-panel p-2.5 ps-3 ring-1 ring-line">
       <div className="flex items-center gap-2.5">

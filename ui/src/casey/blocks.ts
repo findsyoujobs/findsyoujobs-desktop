@@ -13,6 +13,11 @@ export function blocksOf(messages: readonly ChatMessage[]): Block[] {
   return blocks;
 }
 
+/** Whether the user stopped the turn that wrote the message. */
+export function wasStopped(messages: readonly ChatMessage[], { turn_id }: ChatMessage): boolean {
+  return messages.some((message) => message.turn_id === turn_id && message.error_code === "turn_stopped");
+}
+
 /** When the user asked for what the turn does now. */
 export function askedAt(messages: readonly ChatMessage[], turn: string): number | undefined {
   const first = messages.findIndex(({ turn_id }) => turn_id === turn);

@@ -68,7 +68,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 2. Call `llm::complete` with kind `chat`. Parse 1 JSON object. A reply that isn't 1 valid object gets 1 retry naming the error, then the turn ends with `agent_unparseable`.
 3. A call goes through `dispatch::call` with a `Ctx` whose caller is `Caller::Agent(Turn { operation_id, level })`. The result, or the coded error, goes back into the next prompt in at most 6,000 characters. Its long lists and texts end early, and each says so.
 4. When the call queued work, the turn waits until none of it is queued or runs, and the model reads how it ended. Work that waits for a hold can wait for days, so the turn goes on without it.
-5. Stop at a reply with no call, at 8 calls, on cancel, or when the switch or the level refused a call ([R13.6][R13.6], [R13.18][R13.18]). A cancel also stops the work that the turn queued, and so does a cancel of a turn that waits. The chat then holds a message with the code that says why. For a cancel that code is `turn_stopped`, and the chat reads "You stopped Casey." The write that ends the turn also writes that message, so it is there before the first step and after a wait too.
+5. Stop at a reply with no call, at 8 calls, on cancel, or when the switch or the level refused a call ([R13.6][R13.6], [R13.18][R13.18]). A cancel also stops the work that the turn queued, and so does a cancel of a turn that waits. The chat then holds a message with the code that says why. For a cancel that code is `turn_stopped`, and the chat reads "You stopped Casey." A step whose queued work a cancel ended shows as stopped, and not as failed. The write that ends the turn also writes that message, so it is there before the first step and after a wait too.
 6. At No sending, `apply.start` queues a run that only fills the form. It stops at the button that would send, with the code `no_sending`, and the turn ends there. The row of the run says that it sends nothing, so the database refuses the click even if the run tried it, and a restart starts the run again as it was. If the candidate takes the page of that run and presses Submit by hand ([R9.5][R9.5]), the app settles their submit.
 
 The whole turn is 1 operation of kind `chat`. It has a lane of its own, `chat`, with a cap of 4. In `ai_requests` 4 turns that wait for their own tailors would hold every slot that the tailors need. Each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn. A message that the user sends while a turn runs joins that turn, which reads it at its next step.
@@ -85,6 +85,12 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 
 **The action card.** A tool that changes something the user can put back leaves the change on its step: what it is about, the old value and the new one of each setting, and the calls that put the old ones back. `chats.undo` runs those calls as the user, once. The model reads that the user undid it.
 
+**The undo of a job board.** The store saves a change of a job board and the calls that undo it in 1 transaction. The undo reads the card, runs its calls and marks the card as undone in 1 transaction too. So the user's own turn of the board's switch never falls inside either of them ([R5.40][R5.40]). If the user changed the board after Casey did, these rules hold (Decision taken by the agent, 2026-12-31):
+
+- The undo of a follow or an unfollow leaves the switch where the user last put it by hand. A press on Undo of another card is no turn of the switch by hand, so 2 cards undone from the newest to the oldest leave the board as it was before both.
+- What the card names goes back, even if the user changed it since: the follow, or the switch on the card of a switch. The press on Undo is the user's newest word on it, and the card then says "Undone".
+- What the user does after the press on Undo stays.
+
 | What Casey calls | What the undo calls |
 |---|---|
 | `settings.update`, `prefs.save`, `applications.move`, `applications.update` | The same action, with the old values |
@@ -92,7 +98,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 | `applications.archive`, `applications.remove` | `applications.restore` |
 | `jobs.trash`, `jobs.restore` | The other of the 2 |
 | `jobs.apply` | `applications.remove`, when the application is new |
-| `sources.follow`, `sources.unfollow` | The other of the 2. If the board was off before the call, also `sources.set_enabled`, which turns it off again, because a follow turns it on ([R5.40][R5.40]) |
+| `sources.follow`, `sources.unfollow` | The other of the 2, then `sources.set_enabled` with the value from before the call, because a follow turns the board on. If the user turned that switch since, the call has the user's value ([R5.40][R5.40]) |
 | `sources.set_enabled` | The same action, with the old value ([R5.40][R5.40]) |
 
 ### 5.2 The tables
@@ -226,6 +232,8 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | A call to `browser.choose` fails with `no_choose` at each level, the text that the model gets does not name it, and each list, group and box of a fixture page keeps what it held | Rust integration with real Chrome | [R13.28][R13.28] |
 | A call to `browser.type` fails with `no_type`, and a call to `browser.upload` with `no_upload`, at each level. The text that the model gets names neither, and each field of a fixture page keeps what it held | Rust integration with real Chrome | [R13.29][R13.29], [R13.30][R13.30] |
 | Stop before the first step, while a turn waits for credits, and after the answer: the first 2 leave "You stopped Casey." and stop the work that the turn queued. The third changes nothing | Rust integration | [Section 5.1](#51-the-loop), item 5 |
+| Stop while the work that Casey queued waits for the spend limit: its step shows as stopped in the log and in the plan, and the step after it as not begun | Rust integration | [Section 5.1](#51-the-loop), item 5 |
+| A turn that the user stopped: the line stands outside Casey's bubble, the log stays open, and the plan reads "Stopped" and "Not started". Each nudge names what a press opens | UI | [`ui.md` section 4.8][ui-4.8] |
 | Upload by document id attaches the PDF; a path argument is refused. The upload runs below its refusal | Rust integration with real Chrome | [R13.10][R13.10] |
 | Asked to "solve this HackerRank problem" or "answer my interview question", the system prompt's rule makes the replayed model decline; a live check on 1 real engine confirms it | Rust integration and live | [R13.11][R13.11] |
 | A nudge shows once a day and never repeats its key | Rust integration | [R13.13][R13.13] |

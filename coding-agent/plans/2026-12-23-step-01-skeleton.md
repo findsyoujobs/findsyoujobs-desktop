@@ -52,14 +52,14 @@ A pull request merges only with all of these ticked in its `## Verification`:
 ## What breaks this plan
 
 - **The driver can't do a verb on 1 OS.** The lab found that xa11y can't read a paragraph's text on Linux and can't type into a background window on macOS. P1.2's measurement decides whether a verb is written by hand for that OS.
-- **Hosted macOS runners can't grant the accessibility permission.** The lab's 3 OS run passed on hosted runners. If a runner image changes that, the macOS J job moves to this Mac as a self-hosted runner.
+- **Hosted macOS runners can't grant the accessibility permission.** The lab's 3 OS run passed on hosted runners. If a runner image changes that, the macOS J job has no other machine in CI, because the public repo never gets a self-hosted runner ([test plan section 2.2](../docs/test.md#22-the-layers-of-proof-for-1-change)).
 - **The enterprise trial ends 30 days after it started.** Branch protection on a private repo ends with it, before v0.1.1.
 - **1 login.** The verifier's verdict is a rule the coordinator follows. GitHub enforces only the CI checks.
 
 ## What it assumes
 
 - The maintainer's "go" of 2026-12-23 covers every pull request of this plan.
-- The 0 self-hosted runners stay at 0 through step 1, so the nightly rows J0.2, J0.4 and J0.7 run nowhere yet.
+- Step 1 builds no nightly workflow, so the nightly rows J0.2, J0.4 and J0.7 run nowhere yet.
 
 ## What no test covers after step 1
 

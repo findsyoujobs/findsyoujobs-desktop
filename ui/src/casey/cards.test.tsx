@@ -129,6 +129,63 @@ test("a plan of a turn that is over has no Stop, and says what broke", async () 
   expect(log.getByText("The key was refused.")).toBeTruthy();
 });
 
+const stop = message("", { role: "casey", turn_id: "turn-1", error_code: "turn_stopped" });
+
+/** The rows of a list whose icon is the one that stands for Stop. */
+function cutOff(list: HTMLElement): string[] {
+  return words(list).filter((_row, at) => list.children[at]?.querySelector("svg > rect") != null);
+}
+
+test("ui.md section 4.8: a turn that the user stopped keeps its log open, and says which step was cut off and which never began", async () => {
+  const { user, log } = await openChat([
+    message("Score the new jobs, and tailor my resume."),
+    plan({ text: "Find the new jobs", state: "done" }, { text: "Score the 9 jobs", state: "stopped" }, { text: "Tailor your resume", state: "todo" }),
+    step("jobs.list", "Found the 9 new jobs"),
+    step("scoring.run", "Score the 9 jobs", "stopped"),
+    stop,
+  ]);
+  const fold = log.getByRole("button", { name: "Worked for 4s · 2 actions" });
+  const [done, planned] = log.getAllByRole("list") as [HTMLElement, HTMLElement];
+  expect(words(done)).toEqual(["Found the 9 new jobs", "Score the 9 jobs · Stopped"]);
+  expect(cutOff(done)).toEqual(["Score the 9 jobs · Stopped"]);
+  expect(words(planned)).toEqual(["Find the new jobsDone", "Score the 9 jobsStopped", "Tailor your resumeNot started"]);
+  expect(cutOff(planned)).toEqual(["Score the 9 jobsStopped"]);
+  await user.click(fold);
+  expect(log.getAllByRole("list")).toEqual([planned]);
+});
+
+test("ui.md section 4.8: the app says that the user stopped Casey, outside Casey's bubble and after all that Casey did", async () => {
+  const { log } = await openChat([message("Look every hour."), step("prefs.save", "Change your search", "done", change({ name: "scan_every", from: ["day"], to: ["hour"] })), stop]);
+  const line = log.getByText("You stopped Casey.");
+  expect(line.className).not.toMatch(/bg-/);
+  expect(line.querySelector("svg > rect")).not.toBeNull();
+  const card = log.getByRole("region", { name: "How often" });
+  expect(card.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+test("a stop opens the work of its own turn alone, also of the part before a message that the user sent meanwhile", async () => {
+  const { log } = await openChat([
+    message("Find jobs."),
+    step("scan.run", "Scan the job boards", "done", { turn_id: "turn-0" }),
+    message("I found 2.", { role: "casey", turn_id: "turn-0" }),
+    message("Score them."),
+    step("jobs.list", "Read the new jobs"),
+    message("Only the remote ones."),
+    step("scoring.run", "Score 2 jobs", "stopped"),
+    stop,
+  ]);
+  expect(log.getAllByRole("list").map(words)).toEqual([["Read the new jobs"], ["Score 2 jobs · Stopped"]]);
+});
+
+test("ui.md section 4.8: a step that never began has no word while the turn goes on, and after a turn that Casey ended", async () => {
+  const messages = [message("Score them."), plan({ text: "Score 5 jobs", state: "done" }, { text: "Tell you", state: "todo" })];
+  const going = await openChat(messages, running);
+  expect(words(going.log.getByRole("list"))).toEqual(["Score 5 jobsDone", "Tell you"]);
+  await emit(eventChannel, going.core.chats.say("Today", "", { turn_id: "turn-1", error_code: "too_many_calls" }));
+  await going.log.findByText("Casey stopped after 8 actions in 1 turn. Tell it to go on.");
+  expect(words(going.log.getByRole("list"))).toEqual(["Score 5 jobsDone", "Tell you"]);
+});
+
 test("R13.2: a change is a card with its old and new value, and Undo puts it back once", async () => {
   const { core, user, log } = await openChat([
     message("Look every hour, and skip Acme."),
@@ -186,7 +243,7 @@ test("a moved application says from where to where", async () => {
 
 test("R1.18: the log and the cards break no accessibility rule, also from right to left", async () => {
   const { user, log } = await openChat(
-    [message("Plan it."), plan({ text: "Tailor the resume", state: "running", work: "tailor" }), step("prefs.save", "Change your search", "running", change({ name: "scan_every", from: ["day"], to: ["hour"] }))],
+    [message("Find jobs."), step("scan.run", "Scan the job boards", "stopped", { turn_id: "turn-0" }), { ...stop, turn_id: "turn-0" }, message("Plan it."), plan({ text: "Tailor the resume", state: "running", work: "tailor" }), step("prefs.save", "Change your search", "running", change({ name: "scan_every", from: ["day"], to: ["hour"] }))],
     running,
     fakeCore({ settings: { language: "ar" } }),
   );

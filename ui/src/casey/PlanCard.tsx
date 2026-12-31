@@ -6,10 +6,10 @@ import { planCost } from "../settings/cost";
 import type { ModelsState } from "../settings/models";
 import type { Ready } from "../shell";
 
-function said({ t, settings: { language } }: Ready, { state, usd }: PlanStep): string {
+function said({ t, settings: { language } }: Ready, { state, usd }: PlanStep, isStopped: boolean): string {
   switch (state) {
     case "todo":
-      return "";
+      return isStopped ? t("casey.plan.todo") : "";
     case "running":
       return t("casey.busy");
     case "done":
@@ -21,10 +21,12 @@ function said({ t, settings: { language } }: Ready, { state, usd }: PlanStep): s
   }
 }
 
-const rings = { todo: "border-ring", running: "border-acc", done: "border-good bg-good", failed: "border-bad", stopped: "border-ring", waiting: "border-acc" } as const satisfies Record<PlanStep["state"], string>;
+const rings = { todo: "border-ring", running: "border-acc", done: "border-good bg-good text-white", failed: "border-bad", stopped: "border-ring text-ink3", waiting: "border-acc" } as const satisfies Record<PlanStep["state"], string>;
 
-/** What Casey does in the turn, how far it is and what it costs. `stop` is missing once the turn is over. */
-export function PlanCard({ shell, models, plan: { steps }, stop }: { shell: Ready; models: ModelsState; plan: Plan; stop: (() => void) | undefined }) {
+type PlanProps = { shell: Ready; models: ModelsState; plan: Plan; stop: (() => void) | undefined; isStopped: boolean };
+
+/** What Casey does in the turn, how far it is and what it costs. `stop` is missing once the turn is over, and `isStopped` says that the user ended it. */
+export function PlanCard({ shell, models, plan: { steps }, stop, isStopped }: PlanProps) {
   const { t, settings: { language } } = shell;
   const done = steps.filter(({ state }) => state === "done").length;
   const sends = steps.findIndex((step) => step.sends);
@@ -39,11 +41,12 @@ export function PlanCard({ shell, models, plan: { steps }, stop }: { shell: Read
       <ol className="flex flex-col gap-2">
         {steps.map((step, place) => (
           <li key={place} className="flex items-start gap-[9px]">
-            <span aria-hidden="true" className={`mt-px grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] text-white ${rings[step.state]}`}>
+            <span aria-hidden="true" className={`mt-px grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] ${rings[step.state]}`}>
               {step.state === "done" && <Icon name="check" size={11} />}
+              {step.state === "stopped" && <Icon name="stop" size={13} />}
             </span>
             <span dir="auto" className={`min-w-0 flex-1 text-13 leading-1.4 break-words ${step.state === "todo" ? "text-ink3" : ""}`}>{step.text}</span>
-            <span className={`shrink-0 pt-0.5 text-11.5 font-bold ${step.state === "running" ? "text-accText" : "text-mute"}`}>{said(shell, step)}</span>
+            <span className={`shrink-0 pt-0.5 text-11.5 font-bold ${step.state === "running" ? "text-accText" : "text-mute"}`}>{said(shell, step, isStopped)}</span>
           </li>
         ))}
       </ol>
