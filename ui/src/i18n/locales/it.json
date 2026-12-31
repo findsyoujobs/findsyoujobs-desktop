@@ -1242,6 +1242,7 @@
     "unopened": "Lo stato del modulo non si è aperto",
     "step": {
       "queued": "Inizia tra poco.",
+      "chrome": "Google Chrome si sta avviando. Il primo avvio può richiedere un minuto.",
       "resume": "L'app prepara il tuo curriculum.",
       "opening": "L'app apre il modulo.",
       "filling": "L'app compila il modulo.",

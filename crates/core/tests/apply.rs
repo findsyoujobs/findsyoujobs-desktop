@@ -171,18 +171,25 @@ impl App {
         self.ended(id).await
     }
 
-    /// Queues the form of an application and waits until the app fills it.
-    async fn start(&self, id: &Value) -> Outcome {
+    /// Queues the form of an application, waits until the app fills it, and returns the steps up to there.
+    async fn start(&self, id: &Value) -> Outcome<Vec<String>> {
         let mut events = self.ctx.events.subscribe();
         self.call("apply.start", json!({ "id": id })).await?;
         let is_filling = async {
-            loop {
-                if let Event::OperationChanged { progress_note, .. } = events.recv().await?
-                    && progress_note.as_deref() == Some("filling")
+            let mut steps = Vec::new();
+            while steps.last().is_none_or(|step| step != "filling") {
+                if let Event::OperationChanged {
+                    kind,
+                    progress_note: Some(step),
+                    ..
+                } = events.recv().await?
+                    && kind == "apply"
                 {
-                    return Ok(());
+                    steps.push(step);
                 }
             }
+            steps.dedup();
+            Ok(steps)
         };
         self.soon(None, is_filling).await
     }
@@ -324,7 +331,8 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
     const VISIT: &str = "Are you willing to come for an in person interview ?";
     let form = include_str!("../../../fixtures/apply/jazzhr-yes-no-boxes.html");
     let (app, _employer, id) = posted(form).await?;
-    app.start(&id).await?;
+    let steps = app.start(&id).await?;
+    assert_eq!(steps, ["chrome", "resume", "opening", "filling"]);
     let form = app.ended(&id).await?;
     let told = app.told_the_model(SKILL);
     let told = told.ok_or_else(|| format!("no model saw it: {:#}", form["runs"][0]))?;

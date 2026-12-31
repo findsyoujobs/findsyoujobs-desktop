@@ -97,7 +97,7 @@ pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreErro
 
 async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutput, CoreError> {
     let id = input.application_id;
-    run.progress(0.0, "resume");
+    run.progress(0.0, "chrome");
     let found = found(&run, &id).await?;
     let ctx = run.core.clone();
     let (application, operation, now) = (id.clone(), run.id.clone(), ctx.clock.now());
@@ -233,6 +233,8 @@ fn place_of(
 
 async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Filler, Stop> {
     let ctx = run.core.clone();
+    ctx.browser.start().await?;
+    run.progress(0.0, "resume");
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
     let places = index().await?;
