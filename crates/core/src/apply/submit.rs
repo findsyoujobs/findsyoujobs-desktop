@@ -71,6 +71,8 @@ const REFUSED: [&str; 12] = [
     "flagged as possible spam",
     "flagged as spam",
 ];
+/// What a form says over its fields when it did not go out.
+const INCOMPLETE: [&str; 2] = ["form needs corrections", "missing entry for required field"];
 const BROKEN: [&str; 8] = [
     "error verifying",
     "something went wrong",
@@ -271,8 +273,8 @@ pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
         .filter(|(_, said)| said.count() <= LONGEST_NEWS)
         .collect();
     let saying = |phrases: &[&str]| {
-        let line = news.iter().find(|(_, said)| said.has_any(phrases));
-        line.map(|(line, _)| line.chars().take(LONGEST_EVIDENCE).collect::<String>())
+        let lines = news.iter().filter(|(_, said)| said.has_any(phrases));
+        evidence(lines.map(|(line, _)| *line))
     };
     if let Some(line) = saying(&ALREADY) {
         return Some(Verdict::AlreadyApplied(line));
@@ -308,7 +310,13 @@ pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
     if let Some(line) = saying(&BROKEN) {
         return Some(Verdict::Unclear(line));
     }
-    (now.can_submit && !now.errors.is_empty()).then(|| Verdict::Wrong(now.errors.clone()))
+    if !now.can_submit {
+        return None;
+    }
+    match now.errors.is_empty() {
+        true => saying(&INCOMPLETE).map(Verdict::Refused),
+        false => Some(Verdict::Wrong(now.errors.clone())),
+    }
 }
 
 /// What the page says after a hand back. An error on a form that nobody sent answers no click. A form
@@ -628,6 +636,12 @@ mod tests {
             ),
             ("https://jobs.example/thanksgiving", "Kelpie", false, None),
             (FORM, "Submitting...", true, None),
+            (
+                FORM,
+                "Your form needs corrections",
+                true,
+                Some(Verdict::Refused(words("Your form needs corrections"))),
+            ),
         ] {
             let now = shown(
                 url,
@@ -652,6 +666,39 @@ mod tests {
         assert_eq!(detail(Some(&missed)), Some(both.to_owned()));
         let silence = "the page said nothing in time";
         assert_eq!(detail(None), Some(silence.to_owned()));
+    }
+
+    /// What Ashby's forms of UiPath and BJAK showed after a press in the lab on 2026-11-04.
+    const NEEDS: &str = "Your form needs corrections";
+    const AT_UIPATH: &str = "Missing entry for required field: Resume";
+    const AT_BJAK: &str = "Missing entry for required field:";
+
+    #[test]
+    fn r11_16_a_form_that_needs_corrections_did_not_go_out() {
+        let before = shown(FORM, &["Resume"], true);
+        let refusing = |line: &str| shown(FORM, &["Resume", NEEDS, line], true);
+        for line in [AT_UIPATH, AT_BJAK] {
+            let refused = Verdict::Refused(format!("{NEEDS} {line}"));
+            assert_eq!(judge(&before, &refusing(line)), Some(refused));
+        }
+        let now = refusing(AT_UIPATH);
+        let still_sending = Shown {
+            can_submit: false,
+            ..now.clone()
+        };
+        assert_eq!(judge(&before, &still_sending), None);
+        let resume = FieldKey {
+            section: String::new(),
+            within: String::new(),
+            label: "Resume".to_owned(),
+            nth: 0,
+        };
+        let errors = vec![(resume, AT_UIPATH.to_owned())];
+        let named = Shown {
+            errors: errors.clone(),
+            ..now
+        };
+        assert_eq!(judge(&before, &named), Some(Verdict::Wrong(errors)));
     }
 
     #[test]
