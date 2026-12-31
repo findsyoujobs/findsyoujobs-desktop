@@ -322,9 +322,9 @@ impl App {
         }
     }
 
-    /// The app's clock stands still in a test, so no deadline of the app ends what hangs. This passes a minute there,
-    /// the longest that the app waits for Chrome, and the app goes on as it does for a candidate. It fails when the
-    /// app waits for nothing on its clock.
+    /// The app's clock stands still in a test, so no deadline of the app ends what hangs. This passes the
+    /// shortest wait there, and the app goes on as it does for a candidate. It fails when no wait of the app ends
+    /// within a minute.
     fn give_up_what_hangs(&self) -> Outcome {
         let waits = self.seam.waits().borrow().clone();
         eprintln!("no board got a request for 30 s, and the app waits for {waits:?}");
@@ -332,10 +332,8 @@ impl App {
         if let Ok(log) = fs::read_to_string(self.folder.path().join("chrome.log")) {
             eprintln!("Chrome's log:\n{log}");
         }
-        if !waits.iter().any(|wait| *wait <= A_MINUTE) {
-            return Err(TimedOut.into());
-        }
-        self.seam.run(A_MINUTE);
+        let shortest = waits.into_iter().min().filter(|wait| *wait <= A_MINUTE);
+        self.seam.run(shortest.ok_or(TimedOut)?);
         Ok(())
     }
 
