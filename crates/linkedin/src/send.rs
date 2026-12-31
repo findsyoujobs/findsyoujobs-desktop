@@ -8,6 +8,8 @@ use crate::link::{Link, changed};
 use crate::name::is_same_person;
 use crate::router;
 
+const MOST_CHATS: u32 = 10;
+
 #[derive(Deserialize)]
 struct Profile {
     name: String,
@@ -149,9 +151,14 @@ pub(crate) async fn message(
         return Ok(not_sent(link, Why::NotConnected));
     }
     let name = shown.name.as_str();
+    let mut closed = 0;
     while link.finds("chats", &[]).await? {
+        if closed == MOST_CHATS {
+            return Err(changed("a chat that closes"));
+        }
         link.click("chats", &[]).await?;
         link.look().await?;
+        closed += 1;
     }
     link.look().await?;
     if !link.finds("message", &[]).await? {

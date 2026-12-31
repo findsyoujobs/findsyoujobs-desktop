@@ -544,6 +544,20 @@ async fn r12_10_a_middle_name_stops_no_message_and_the_chat_has_to_show_the_new_
 }
 
 #[tokio::test]
+async fn r12_9_a_chat_that_never_closes_ends_the_message() -> Test {
+    let mut app = App::new(&[profile(1, false), ("chats", json!([null]))]);
+    let ask = Ask::Message {
+        person: rhea(),
+        text: "Hi".to_owned(),
+    };
+    let wanted = "a chat that closes".to_owned();
+    assert_eq!(app.run(ask).await?, Err(Fault::PageChanged { wanted }));
+    let closes = app.log.iter().filter(|act| *act == "click chats()");
+    assert_eq!(closes.count(), 10);
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_connection_with_no_message_control_of_their_own_costs_no_message() -> Test {
     let mut app = App::new(&[profile(1, false)]);
     let ask = Ask::Message {
