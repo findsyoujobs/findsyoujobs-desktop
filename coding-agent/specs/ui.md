@@ -466,7 +466,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - "Jobs: 2,770, and 2,205 with an unclear place" stands under it when the tab lists such jobs, and "Hide them" turns the filter on. The first number leaves the unclear ones out, so the 2 add up to the count of the tab. If every job of the tab is unclear, the line says "Jobs with an unclear place: 506" and no 0. If the app has not read the page of some of them, " · Of these, the app has not read yet: 1,178" follows. Each of them has the chip "Place unclear" and comes after the sure ones ([R5.37][R5.37]). A chip "No unclear places" then turns the filter off. The pane of such a job says "Place unclear." and "The app can't tell if this place is one you want."
 - A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
 - "Sources not fully read: 1" shows under the title when a board gave the last scan an error. A click on it opens the list of those boards, each with its company, its kind and its reason, such as "This job board took too long to answer." The dialog of the followed companies names the reason for each of them too.
-- "Job boards the app can't read yet (India): LinkedIn" stands under it after a scan, 1 line for each country of the wanted places, in 12.5 px `ink3` ([R5.39][R5.39]). No board draws the line.
+- "Job boards the app can't read yet (India): LinkedIn" stands under the title after a scan, or under "Sources not fully read" when that shows ([R5.39][R5.39]). For 2 countries or more, "Job boards the app can't read yet" stands 1 time, over 1 row for each country, such as "Germany: Indeed, LinkedIn, and StepStone", with the country at weight 600. All of it is 12.5 px `ink3` with line height 1.3, and the rows stand 2 px apart. The boards of 2026-12-31 draw the 3 states: [`Discover`][discover-line], [`DiscoverUnread`][discover-unread] and [`DiscoverCountries`][discover-countries].
 - After the candidate changes the titles or the places, a line says that the last scan looked for the old ones, and how many jobs left the list. Its "Scan now" takes the place of the one in the title row, until a scan ends.
 - A wanted title that no job in the list has gets a line: "No posting has the title “EM”." or "No job for “Cook” matches the rest of your job search. Postings with that title: 7.". Up to 3 buttons such as "Look for Engineering Manager instead" put another title in its place and scan.
 - A job that names no place says "No place stated", and a remote job that names no country says "No country stated". While the app has not read the posting's page, both say "Place not read yet".
@@ -1119,6 +1119,14 @@ The group "Commute" ends with "Filters can then leave out an office job over 30,
 
 Under the "JOB BOARDS" group come the counts "11 company board systems", "2 web searches" and "1 RSS feed". The foot reads "Sign in opens the board's own page in a window over the app. The app keeps the sign-in in its Chrome and never sees your password."
 
+**The build of the Sources row and its window today** ([R5.40][R5.40]). No part of the app signs in to a job board yet, and no web search is built. So these parts differ from the board (Decisions taken by the agent):
+
+- The row's line reads "17 of 18 are on. Company board systems: 11 · Job boards: 5 · RSS feeds: 1", and its button "Change the 17". The counts stand after a colon, because 13 languages count in different ways. A count of 0 job boards that are on stays, and the line leaves out the feeds when the candidate follows none.
+- Under the title stands "Boards come from your countries. A change counts from the next scan."
+- Each row of "Job boards" has the board's name, its countries, or "Every country", then "80 jobs, read Dec 31, 2:09 PM" or "Not read yet", and the reason if the last scan could not read it. A board that is off and was not in the last scan shows neither. A switch stands at the end of the row, where the board draws its state and "Sign in". The state, the button and the foot come with the sign-in ([section 8.12](#812-sign-in-to-a-job-board)).
+- The boards that the app can't read yet for the candidate's countries ([R5.39][R5.39]) come last, as the board draws StepStone. Each has its name, those countries and "The app can't read it yet", and no switch.
+- The counts under the rows are "Company board systems: 11" and "RSS feeds: 1".
+
 **Applying.**
 
 | Group | Row | Control and line |
@@ -1537,6 +1545,9 @@ The app also asks when the form refused every answer of its own, so a refused fi
 
 <!-- link targets -->
 [canvas]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r
+[discover-countries]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/DiscoverCountries.dc.html
+[discover-line]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/Discover.dc.html
+[discover-unread]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/DiscoverUnread.dc.html
 [plan-rulings]: ../plans/2026-12-23-step-01-skeleton.md#rulings
 [adr-0001]: ../adr/0001-desktop-stack.md
 [chatagent]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
@@ -1554,6 +1565,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R5.29]: 05-discovery.md#r5-29
 [R5.37]: 05-discovery.md#r5-37
 [R5.39]: 05-discovery.md#r5-39
+[R5.40]: 05-discovery.md#r5-40
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24

@@ -92,11 +92,12 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 | `applications.archive`, `applications.remove` | `applications.restore` |
 | `jobs.trash`, `jobs.restore` | The other of the 2 |
 | `jobs.apply` | `applications.remove`, when the application is new |
-| `sources.follow`, `sources.unfollow` | The other of the 2 |
+| `sources.follow`, `sources.unfollow` | The other of the 2. If the board was off before the call, also `sources.set_enabled`, which turns it off again, because a follow turns it on ([R5.40][R5.40]) |
+| `sources.set_enabled` | The same action, with the old value ([R5.40][R5.40]) |
 
 ### 5.2 The tables
 
-Migration 0036 adds the switch, migration 0037 creates `chats` and `chat_messages`, migration 0038 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6), and migration 0042 creates `nudges`. Each lands with its first writer ([R2.3][R2.3]).
+Migration 0036 adds the switch, migration 0037 creates `chats` and `chat_messages`, migration 0038 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6), and migration 0043 creates `nudges`. Each lands with its first writer ([R2.3][R2.3]).
 
 ```sql
 -- 0036
@@ -133,7 +134,7 @@ CREATE INDEX ix_operations_parent ON operations (parent_id);   -- what a turn qu
 -- 0038
 ALTER TABLE apply_runs ADD COLUMN sends INTEGER NOT NULL DEFAULT 1 CHECK (sends IN (0, 1));
 
--- 0042
+-- 0043
 CREATE TABLE nudges (
   kind     TEXT NOT NULL CHECK (kind IN ('reply', 'great_fit', 'new_jobs')),
   key      TEXT NOT NULL,                   -- the mail, the job, or the time of a count of new jobs
@@ -251,6 +252,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 4. [`talk.md`][talk] names step 14, task T14.1, as next.
 
 <!-- link targets -->
+[R5.40]: 05-discovery.md#r5-40
 [R2.3]: 02-store-and-runner.md#r2-3
 [agents]: ../AGENTS.md#engineering-defaults
 [R1.3]: 01-skeleton.md#r1-3

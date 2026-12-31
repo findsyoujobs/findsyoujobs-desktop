@@ -336,6 +336,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "application_events",
             "applications",
             "apply_runs",
+            "boards_off",
             "chat_messages",
             "chats",
             "documents",
