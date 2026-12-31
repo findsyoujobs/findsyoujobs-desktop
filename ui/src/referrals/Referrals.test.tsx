@@ -275,6 +275,21 @@ test("each ask says which note of the month it took, why it has none, and where 
   }
 });
 
+test("a long name stays in its column, and in Arabic a name keeps its full stop at its end", async () => {
+  const { user } = await open(story({}, fakeCore({ settings: { language: "ar" } })));
+  const names = () => screen.getAllByText("Rhea N.").map((name) => [name.tagName, name.closest(".wrap-anywhere") !== null]);
+  await screen.findAllByRole("table");
+  expect(names()).toEqual([["BDI", true]]);
+  expect(screen.getByText("Staff Engineer, fleet software").tagName).toBe("BDI");
+  expect(screen.getByText("Forward Deployed Engineer").tagName).toBe("BDI");
+  await user.click(screen.getAllByRole("radio")[1] as HTMLElement);
+  expect(names()).toEqual([["BDI", true]]);
+  expect(screen.getAllByText("Forward Deployed Engineer · Northwind Robotics")[0]?.tagName).toBe("BDI");
+  await user.click(within(screen.getByRole("table")).getAllByRole("button")[0] as HTMLElement);
+  await screen.findByRole("dialog");
+  expect(names()).toEqual([["BDI", true], ["BDI", true]]);
+});
+
 test("only the candidate takes back an invite that went out: the button opens the site's own list", async () => {
   const core = fakeCore();
   const jonas = person("Jonas B.", { standing: "invite_sent", asks: [ask({ text: "", state: "sent", sent_at: Date.now() - day, settled_at: Date.now() - day })] });

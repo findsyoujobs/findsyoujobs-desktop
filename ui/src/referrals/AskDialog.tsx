@@ -118,8 +118,10 @@ export function AskDialog({ shell, store, account, row, close }: { shell: Ready;
     <Dialog name={t("referrals.dialog")} close={close} panel="w-full max-w-[680px] rounded-[18px]">
       <header className="flex shrink-0 items-center gap-3 border-b border-line py-4 ps-5 pe-3.5">
         <Avatar company={person.name} size="person" />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-18 font-extrabold tracking-panel">{person.name}</h2>
+        <div className="min-w-0 flex-1 wrap-anywhere">
+          <h2 className="text-18 font-extrabold tracking-panel">
+            <bdi>{person.name}</bdi>
+          </h2>
           <p className="mt-0.5 text-12.5 text-ink3">{[person.headline, job.company, ...degree].filter((part) => part !== "").join(" · ")}</p>
         </div>
         <span className={`inline-flex min-h-7 shrink-0 items-center rounded-full px-[11px] text-12.5 font-bold ${chips[person.standing]}`}>{chipWords(shell, person)}</span>
