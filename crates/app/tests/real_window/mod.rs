@@ -1,8 +1,14 @@
 use std::error::Error;
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 
 use tauri::{App, Context, Wry};
+
+/// This limit ends a test that hangs. About 11 minutes after a Windows machine of GitHub starts, its
+/// Storage Service reads the disk for up to 52 s, and no window opens in that time.
+/// <https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52969713196>
+pub const HANG: Duration = Duration::from_mins(3);
 
 /// The app's own context with its window hidden.
 pub fn unseen_context() -> Context<Wry> {
