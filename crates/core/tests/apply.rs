@@ -843,6 +843,9 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     .map(|label| answered(&form, label));
     let by_rule = ["rule", "Yes", "filled"];
     assert_eq!(ticked, [by_rule; 2], "{:#}", form["answers"]);
+    let day = today()?;
+    let dated = ["rule", day.as_str(), "failed"];
+    assert_eq!(answered(&form, "Date"), dated, "{:#}", form["answers"]);
     let mut sent = employer.requests().into_iter();
     let sent = sent.find(|one| one.path.starts_with("/templates/"));
     let run = &form["runs"][0];

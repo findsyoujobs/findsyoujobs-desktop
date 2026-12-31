@@ -3056,13 +3056,44 @@ mod tests {
     }
 
     #[test]
-    fn a_line_to_sign_waits_for_the_name_and_never_for_a_typed_answer() {
-        for label in [CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
-            for (required, said) in [(true, "needs a name"), (false, "leaves it")] {
-                let line = to_sign(label, required);
-                let typed = gave(me(None, "US"), &line, "Ada Lovelace, 24 December 2026");
-                for me in [me(None, "US"), typed] {
-                    assert_eq!(says(&me, &line, &[]), said, "{label}");
+    fn a_line_to_sign_waits_for_the_whole_name_and_never_for_a_typed_answer() {
+        for (first, last) in [("", ""), ("Ada", ""), ("", "Lovelace")] {
+            let mut half = me(None, "US");
+            half.facts.first_name = first.to_owned();
+            half.facts.last_name = last.to_owned();
+            for label in [CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
+                for (required, said) in [(true, "needs a name"), (false, "leaves it")] {
+                    let line = to_sign(label, required);
+                    let typed = told(&half, &line, &[], "Ada Lovelace, 24 December 2026");
+                    for learned in [Vec::new(), vec![typed]] {
+                        half.learned = learned;
+                        let says = says(&half, &line, &[]);
+                        assert_eq!(says, said, "{first:?} {last:?} {label}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_field_to_sign_that_takes_no_text_never_goes_to_a_model() {
+        let number = Field {
+            kind: "number".to_owned(),
+            ..field("", Control::Text, true)
+        };
+        let of = |control| field("", control, true);
+        let lists = [Control::Select, Control::Combobox, Control::Prompt];
+        let sets = [Control::Menu, Control::Radio, Control::Checkboxes];
+        let fields = lists.into_iter().chain(sets).map(of).chain([number]);
+        for one in fields {
+            for label in [RUBRIK, "Signature", "Date"] {
+                let line = Field {
+                    label: label.to_owned(),
+                    ..one.clone()
+                };
+                for options in [&[][..], &["Ada", "Grace", "Mary"]] {
+                    let says = says(&ada(), &line, options);
+                    assert_eq!(says, "asks the candidate", "{line:?} {options:?}");
                 }
             }
         }
