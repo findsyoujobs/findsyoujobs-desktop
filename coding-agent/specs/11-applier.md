@@ -395,8 +395,8 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [banner]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#the-cookie-banner
 [yes-no-boxes]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#yes-and-no-boxes
 [jazzhr-date]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#the-date-field
-[box-options]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#several-options-in-1-answer
-[empty-option]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#the-empty-option
+[box-options]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/several-options.md#several-options-in-1-answer
+[empty-option]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/several-options.md#the-empty-option
 [box-sets]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md#sets-of-boxes-names-and-the-candidates-record
 [resume-lost]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-30-resume-lost/README.md
 [attach-button]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-attach-button/README.md
