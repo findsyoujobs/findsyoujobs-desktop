@@ -302,6 +302,58 @@ test("Find more people looks once, and a job with nobody says so", async () => {
   expect(sent(core, "referrals.discover")).toEqual([{ id: "application of Lumen Health" }]);
 });
 
+/** A job at an employer whose name 2 companies on the site have. */
+function unclear(title: string, company: string) {
+  const companies = [
+    { handle: "kelpie-pay", name: "Kelpie Pay", about: "Payments, Berlin" },
+    { handle: "kelpie-pay-india", name: "Kelpie Pay", about: "Payments, Bengaluru" },
+  ];
+  return job(title, company, { is_searched: false, companies });
+}
+
+test("R12.13: with 2 companies of the employer's name the app asks which one it is, and 1 click answers", async () => {
+  const core = fakeCore();
+  core.referrals.hold({}, unclear("Backend Engineer", "Kelpie Pay"), job("Data Engineer", "Corvid Labs"));
+  const { user } = await open(core);
+  expect(screen.getByRole("button", { name: "Referrals" }).textContent).toBe("Referrals1");
+  const group = screen.getByRole("region", { name: "Backend Engineer, Kelpie Pay" });
+  const question = within(group).getByRole("region", { name: "Which company is Kelpie Pay on LinkedIn?" });
+  const answers = within(question).getAllByRole("button").map(({ textContent }) => textContent);
+  expect(answers).toEqual(["Kelpie PayPayments, Berlin", "Kelpie PayPayments, Bengaluru", "None of these"]);
+  expect(screen.queryByRole("button", { name: "Find 10 more people at Kelpie Pay" })).toBeNull();
+  await user.click(within(question).getByRole("button", { name: /Bengaluru/ }));
+  expect(await screen.findByRole("button", { name: "Looking for people at Kelpie Pay" })).toBeTruthy();
+  expect(sent(core, "referrals.resolve_company")).toEqual([{ id: "application of Kelpie Pay", handle: "kelpie-pay-india" }]);
+  expect(within(group).queryByRole("region")).toBeNull();
+  expect(screen.getByRole("button", { name: "Referrals" }).textContent).toBe("Referrals");
+});
+
+test("R12.13: None of these says that the app found nobody, and an answer the core refuses stays open", async () => {
+  const core = fakeCore();
+  core.referrals.hold({}, unclear("Backend Engineer", "Kelpie Pay"));
+  core.refusals.set("referrals.resolve_company", { code: "store_failed", detail: "the file is broken" });
+  const { user } = await open(core);
+  await press(user, "None of these");
+  expect(await screen.findByText("Your choice was not saved")).toBeTruthy();
+  core.refusals.delete("referrals.resolve_company");
+  await press(user, "None of these");
+  expect(await screen.findByText("The app found nobody at Kelpie Pay.")).toBeTruthy();
+  const none = { id: "application of Kelpie Pay", handle: null };
+  expect(sent(core, "referrals.resolve_company")).toEqual([none, none]);
+});
+
+test("the same question for 2 jobs of 1 employer counts once, and it is what waits on the candidate", async () => {
+  const core = fakeCore();
+  core.referrals.hold({}, unclear("Backend Engineer", "Kelpie Pay"), unclear("Data Engineer", "Kelpie Pay"), job("AI Engineer", "Corvid Labs"));
+  const { user } = await open(core);
+  expect(screen.getByRole("button", { name: "Referrals" }).textContent).toBe("Referrals1");
+  await user.selectOptions(screen.getByRole("combobox", { name: /^State/ }), "Waiting on you");
+  const groups = screen.getAllByRole("heading", { level: 2 }).map(({ textContent }) => textContent);
+  expect(groups).toEqual(["Backend Engineer", "Data Engineer"]);
+  await user.selectOptions(screen.getByRole("combobox", { name: /^State/ }), "Waiting on them");
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+});
+
 test("an act the core refuses says why, and the next one that works takes the words away", async () => {
   const core = story();
   core.refusals.set("contacts.sync", { code: "people_paused", detail: "the site is paused" });
@@ -331,6 +383,14 @@ test("with an account and nobody found, the screen leads to Discover", async () 
   expect(screen.getByText("nobody yet")).toBeTruthy();
   await press(user, "Open Discover");
   expect(await screen.findByRole("heading", { name: "Discover", level: 1 })).toBeTruthy();
+});
+
+test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on the company question in %s", async (language) => {
+  const core = fakeCore({ settings: { language } });
+  core.referrals.hold({}, unclear("Backend Engineer", "Kelpie Pay"));
+  await open(core);
+  expect(await screen.findByRole("heading", { level: 3 })).toBeTruthy();
+  expect(await violations()).toEqual([]);
 });
 
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on Referrals, its asks and an ask in %s", async (language) => {

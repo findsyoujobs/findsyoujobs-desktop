@@ -1,3 +1,4 @@
+import type { Input } from "../api/client";
 import type { JobReferral, PeopleAccount, PeopleSettings, ReferralPerson, Referrals, SentAsk } from "../api/types";
 import { application } from "./tracker";
 
@@ -71,6 +72,7 @@ export function job(title: string, company: string, more: Partial<JobReferral> =
     ended_at: null,
     is_searching: false,
     is_searched: true,
+    companies: [],
     people: [],
     ...more,
   };
@@ -123,6 +125,12 @@ export function fakeReferrals() {
         case "referrals.discover":
           list = { ...list, jobs: list.jobs.map((one) => (one.application_id === id ? { ...one, is_searching: true } : one)) };
           return {};
+        case "referrals.resolve_company": {
+          const { handle = null } = input as Input<"referrals.resolve_company">;
+          const found = { companies: [], is_searching: handle !== null, is_searched: handle === null };
+          list = { ...list, jobs: list.jobs.map((one) => (one.application_id === id ? { ...one, ...found } : one)) };
+          return {};
+        }
         case "referrals.start": {
           const card = application("Backend Engineer", "Lumen Health", "seeking_referral");
           list = { ...list, jobs: [job("Backend Engineer", "Lumen Health", { job_id: String(id), is_searching: true, is_searched: false, applies_at: Date.now() + 48 * hour })] };

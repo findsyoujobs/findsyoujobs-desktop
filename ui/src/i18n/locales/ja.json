@@ -1472,6 +1472,11 @@
     "finding": "{{company}}の人を探しています",
     "found_none": "{{company}}では誰も見つかりませんでした。",
     "not_searched": "{{company}}の人はまだ探していません。",
+    "which": {
+      "title": "{{site}} の {{company}} はどの会社ですか？",
+      "line": "アプリは、選んだ会社の人だけを探します。答えは {{company}} のすべての求人に使います。",
+      "none": "どれでもない"
+    },
     "dialog": "紹介の依頼",
     "open_on": "{{site}}で開く",
     "words": "送った文面そのまま",

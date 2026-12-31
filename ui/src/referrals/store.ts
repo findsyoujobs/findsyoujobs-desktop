@@ -29,6 +29,8 @@ export type ReferralsStore = {
   resume: () => void;
   set: (settings: PeopleSettings) => void;
   find: (application: string) => void;
+  /** Says which company on the site the employer of an application is, or that it is none of them. Tells if the core kept it. */
+  resolve: (application: string, handle: string | null) => Promise<boolean>;
   stop: (ask: string) => void;
   neverAsk: (contact: string) => void;
   /** Sends an application now, without more waiting. */
@@ -139,6 +141,7 @@ export function startReferrals(moved: () => void, signing: () => void): Referral
     resume: () => run("resume", "people.resume", {}),
     set: (settings) => run("set", "people.set", settings),
     find: (id) => run("find", "referrals.discover", { id }),
+    resolve: (id, handle) => act("set", () => call("referrals.resolve_company", { id, handle })),
     stop: (id) => run("stop", "asks.stop", { id }),
     neverAsk: (id) => run("never", "contacts.never_ask", { id }),
     apply: (id) => void onApplication("apply", () => call("apply.start", { id })),

@@ -1486,6 +1486,11 @@
     "finding": "Szukanie osób w {{company}}",
     "found_none": "Aplikacja nie znalazła nikogo w {{company}}.",
     "not_searched": "Aplikacja jeszcze nie szukała osób w {{company}}.",
+    "which": {
+      "title": "Która firma na {{site}} to {{company}}?",
+      "line": "Aplikacja szuka osób tylko w firmie, którą wybierzesz. Zapamięta twoją odpowiedź dla każdej oferty {{company}}.",
+      "none": "Żadna z nich"
+    },
     "dialog": "Prośba o polecenie",
     "open_on": "Otwórz na {{site}}",
     "words": "Dokładne słowa, które wyszły",

@@ -114,7 +114,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         open={place === "discover" || place === "applications" || place === "referrals" || place === "resume" || place === "usage" || place === "live" ? place : "settings"}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         cards={list.phase === "listed" ? list.cards : []}
-        replies={people.phase === "listed" ? waitingOnYou(people.list) : 0}
+        waiting={people.phase === "listed" ? waitingOnYou(people.list) : 0}
         spent={summary?.last_7_days_usd}
         go={go}
         track={track}

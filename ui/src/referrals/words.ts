@@ -81,18 +81,25 @@ function matches({ job, person }: Row, { search, company, turn }: Shown): boolea
   return words.includes(search.trim().toLowerCase()) && (company === "" || job.company === company) && (turn === "any" || turns[person.standing] === turn);
 }
 
-/** The applications with the people that the filters let through. One with nobody shows only while no filter is on. */
+/** The applications with the people that the filters let through. One with nobody shows only while no filter is on, or while its employer is a question that waits on the candidate. */
 export function shownJobs(jobs: readonly JobReferral[], shown: Shown): JobReferral[] {
-  const isFiltered = shown.search.trim() !== "" || shown.turn !== "any";
+  const isSearched = shown.search.trim() !== "";
+  const isFiltered = isSearched || shown.turn !== "any";
   return jobs
     .filter(({ company }) => shown.company === "" || company === shown.company)
     .map((job) => ({ ...job, people: job.people.filter((person) => !person.is_archived && matches({ job, person }, shown)) }))
-    .filter(({ people }) => !isFiltered || people.length > 0);
+    .filter(({ people, companies }) => !isFiltered || people.length > 0 || (companies.length > 0 && shown.turn === "on_you" && !isSearched));
 }
 
 /** The replies that wait for the candidate. */
-export function waitingOnYou({ jobs }: Referrals): number {
+function replied({ jobs }: Referrals): number {
   return new Set(rowsOf(jobs).filter(({ person }) => person.standing === "replied").map(({ person }) => person.contact_id)).size;
+}
+
+/** What waits for the candidate: the replies, and each employer that they have to find on the site. */
+export function waitingOnYou(list: Referrals): number {
+  const unclear = list.jobs.filter(({ companies }) => companies.length > 0);
+  return replied(list) + new Set(unclear.map(({ company }) => company)).size;
 }
 
 /** The asks that did not go out yet. */
@@ -116,7 +123,7 @@ export function summary(shell: Ready, list: Referrals): string {
   const companies = new Set(jobs.filter((job) => job.people.length > 0).map(({ company }) => company)).size;
   const asks = queued(list);
   const goOut = isHeld(account) ? asks.length : asks.filter(({ goes_at }) => goes_at !== null && isToday(goes_at)).length;
-  const replies = waitingOnYou(list);
+  const replies = replied(list);
   return [
     t("referrals.found_at", { people: words("people", people), companies: words("companies", companies) }),
     ...(goOut > 0 ? [words(isHeld(account) ? "asks_paused" : "asks_today", goOut)] : []),
