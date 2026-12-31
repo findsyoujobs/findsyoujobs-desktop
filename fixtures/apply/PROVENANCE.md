@@ -198,3 +198,9 @@ The recording holds the element of the disability form and nothing else of the p
 The reader gives `signs` since 2026-12-31, after these readings. It is `false` on every question here by hand. No question here asks for a name, so the rule that uses `signs` reads none of them.
 
 A form here has only the questions that a test names. The others were cut. `crates/core/tests/form_state/answers.rs` writes 3 of the questions to the store as the app does, in their own words.
+
+## The readings of 7 forms on Jotform
+
+`jotform-readings.json` holds all 354 fields of 7 employers' application forms on Jotform, in the order of the page, with the address of each form. The app's own reader, `crates/core/src/apply/form.js`, gave them in the app's own headless Chrome on 2026-12-31 at 09:48 to 09:51 IST. These are the readings from before the app touched a form, and the app sent nothing to these employers. The test in `crates/core/src/apply/rules/captured_test.rs` reads the file.
+
+The values in `value`, such as "12-31-2026", are the ones that the page itself held when it opened. The options of the lists were cut, so `choices` is empty. The reader gives `signs` since commit `c90d783f` of that day, after these readings, so it is `false` here by hand. The readings do not say whether the page calls a field a signature.
