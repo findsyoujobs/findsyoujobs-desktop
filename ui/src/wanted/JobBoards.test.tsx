@@ -17,7 +17,7 @@ const scanned = { id: "scan-1", kind: "scan", state: "succeeded", requested_by: 
 const acme: FollowedSource = { url: "https://jobs.lever.co/acme", source: "lever", company: "Acme", last_read: null };
 
 function sources(job_boards: SearchedBoard[], more: Partial<Sources> = {}): Sources {
-  return { sources: [], job_boards, turned_off: [], company_systems: 11, missing: [], last_scan: null, scan_every: "day", next_scan_at: null, ...more };
+  return { sources: [], job_boards, company_systems: 11, missing: [], last_scan: null, scan_every: "day", next_scan_at: null, ...more };
 }
 
 async function launch(listed: Sources, scans: unknown[] = [scanned]) {
