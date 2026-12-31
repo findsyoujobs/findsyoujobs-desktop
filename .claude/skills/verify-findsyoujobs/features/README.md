@@ -50,6 +50,7 @@ Each file covers 1 part of the app, named as in [the test plan's list of parts](
 - [Tailoring](./tailoring.md) covers "Start application", the tailored resume, what changed in it, the edit, a new version with guidance, a version the check holds back, the PDF and what a restart keeps.
 - [Applications](./applications.md) covers logging an application, the board, the search, the stage, the notes, the history and what a restart keeps.
 - [The live view](./live-view.md) covers the employer's form as the app fills it, the wait for its first picture, leaving it and coming back, and how a run ends.
+- [Casey](./casey.md) covers the chat over every screen: a turn with its plan, the undo, the stop, and what a spend limit, a refused key and a missing model show.
 - [Mail](./mail.md) covers the consent, the mailbox and what the app may read in it, the move of an application by a mail, a mail that fits none, and what a restart keeps.
 - [Usage and the spend limits](./usage.md) covers the spend, the calls and the tokens, the 2 limits, a run that waits for a limit or a busy provider, and what a restart keeps.
 - [My resume](./resume.md) covers the upload, the resume check, the editor, the second file and what a restart keeps.
