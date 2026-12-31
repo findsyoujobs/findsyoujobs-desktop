@@ -1382,10 +1382,6 @@ impl Me {
         Answer::Say(text, Want::Place(names))
     }
 
-    /// The key and the words that the app keeps a question under. A question about a place has 1 answer for
-    /// each place that a posting names, by the posting's own words when the app can't tell the place. A question
-    /// about the right to work that names no country has 1 for each country, and 1 for each employer whose
-    /// posting names no country.
     fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
         let asks_where = asks_home(&said) || said.is_any(&COUNTRY) || said.is_any(&REGION);
@@ -3271,6 +3267,17 @@ mod tests {
             let me = gave(ada(), &own, "Ada King Lovelace");
             assert_eq!(says(&me, &own, &[]), "writes Ada King Lovelace");
         }
+    }
+
+    #[test]
+    fn r11_30_a_field_that_asks_no_name_on_a_disability_form_is_no_line_to_sign() {
+        let email = Field {
+            section: "How do you know if you have a disability?".to_owned(),
+            signs: true,
+            ..field("Email", Control::Text, true)
+        };
+        let me = gave(ada(), &email, "ada@example.com");
+        assert_eq!(says(&me, &email, &[]), "writes ada@example.com");
     }
 
     fn asks_no_name_of_the_candidate(section: &str, within: &str, signs: bool) {
