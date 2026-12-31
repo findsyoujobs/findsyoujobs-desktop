@@ -709,7 +709,8 @@ impl Me {
         if let Some(signed) = line.and_then(|line| self.signed(field, line)) {
             return signed;
         }
-        if let Some(answer) = self.told(&self.asking(key, field, options)) {
+        let asking = self.asking(key, field, options);
+        if let Some(answer) = self.told(&asking) {
             if let Some(taken) = taken(field, options, answer) {
                 return Decision::Fill(taken, Source::Candidate);
             }
@@ -724,7 +725,10 @@ impl Me {
             if let Some(fill) = fitted(field, options, say) {
                 return Decision::Fill(fill, Source::Candidate);
             }
-            return missing(field);
+            return match asking.options.is_empty() {
+                true => missing(field),
+                false => Decision::AskCandidate,
+            };
         }
         if let Some(permit) = self.permit(field, &label, options) {
             return permit;
@@ -2955,15 +2959,30 @@ mod tests {
                 "asks the candidate",
             ),
         ] {
-            let shifts = field(SHIFTS, control, true);
-            let mut nurse = me(None, "US");
-            nurse.learned = vec![told(&nurse, &shifts, &OFFERED, answer)];
-            assert_eq!(
-                says(&nurse, &shifts, &offered),
-                said,
-                "{control:?} {answer}"
-            );
+            for required in [true, false] {
+                let shifts = field(SHIFTS, control, required);
+                let mut nurse = me(None, "US");
+                nurse.learned = vec![told(&nurse, &shifts, &OFFERED, answer)];
+                let says = says(&nurse, &shifts, &offered);
+                assert_eq!(says, said, "{control:?} {answer} {required}");
+            }
         }
+    }
+
+    #[test]
+    fn a_saved_text_that_an_optional_field_has_no_room_for_leaves_it_empty() {
+        let website = Field {
+            limit: Some(255),
+            ..field("Website", Control::Text, false)
+        };
+        let mut writer = me(None, "US");
+        writer.learned = vec![told(
+            &writer,
+            &website,
+            &[],
+            &"https://asha.dev ".repeat(20),
+        )];
+        assert_eq!(says(&writer, &website, &[]), "leaves it");
     }
 
     #[test]
