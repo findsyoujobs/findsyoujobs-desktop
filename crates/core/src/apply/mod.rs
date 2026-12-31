@@ -12,6 +12,7 @@ mod words;
 
 use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::apply::{self, AnswerState, EvidenceFrom, Source, Status};
+use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::documents;
 use findsyoujobs_store::jobs;
 use findsyoujobs_store::ops::{RequestedBy, Subject};
@@ -22,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::applications::ApplicationInput;
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, Ctx};
 use crate::documents::{Writing, is_going};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::holds::Hold;
@@ -40,6 +41,8 @@ pub const KIND: &str = "apply";
 #[serde(deny_unknown_fields)]
 pub(crate) struct ApplyTo {
     pub application_id: String,
+    /// Whether it presses the last button, or only fills the form.
+    pub sends: bool,
 }
 
 /// The input of `apply.settle`.
@@ -147,22 +150,28 @@ fn refusal(db: &Connection, id: &str) -> Result<Option<(ErrorCode, String)>, Sto
     Ok(None)
 }
 
-fn one(application_id: &str, job_id: &str) -> (Subject, Value) {
+fn one(application_id: &str, job_id: &str, sends: bool) -> (Subject, Value) {
     let subject = Subject {
         job_id: Some(job_id.to_owned()),
         application_id: Some(application_id.to_owned()),
         ..Subject::default()
     };
-    (subject, json!({ "application_id": application_id }))
+    let input = json!({ "application_id": application_id, "sends": sends });
+    (subject, input)
 }
 
-/// Queues the filling and the sending of 1 form. While one is on the way, it queues nothing.
+/// Queues the filling and the sending of 1 form. While one is on the way, it queues nothing. For a
+/// chat of Casey's that sends nothing, the form is only filled.
 pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, CoreError> {
     let id = input.id.clone();
     if let Some((code, detail)) = ctx.store.read(move |db| refusal(db, &id)).await? {
         return Err(CoreError::new(code, detail));
     }
     let id = input.id.clone();
+    let sends = match &ctx.caller {
+        Caller::User => true,
+        Caller::Agent(turn) => turn.level == Level::Autopilot,
+    };
     let find = move |db: &_| {
         let last = documents::last_run(db, &id, KIND)?;
         if last.as_ref().is_some_and(is_going) || refusal(db, &id)?.is_some() {
@@ -170,7 +179,7 @@ pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm,
         }
         let application = applications::get(db, &id)?;
         Ok(application
-            .map(|(application, _)| one(&id, &application.job_id))
+            .map(|(application, _)| one(&id, &application.job_id, sends))
             .into_iter()
             .collect())
     };
@@ -269,8 +278,8 @@ pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
         .write(move |db| apply::recover(db, &code, now))
         .await?;
     let find = |db: &_| {
-        let left = apply::to_resume(db)?;
-        Ok(left.iter().map(|(id, job)| one(id, job)).collect())
+        let left = apply::to_resume(db)?.into_iter();
+        Ok(left.map(|(id, job, sends)| one(&id, &job, sends)).collect())
     };
     ctx.runner.submit_batch(KIND, RequestedBy::App, find).await
 }

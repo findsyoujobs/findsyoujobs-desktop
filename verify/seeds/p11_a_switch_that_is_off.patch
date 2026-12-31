@@ -1,7 +1,7 @@
 --- a/crates/core/src/dispatch.rs
 +++ b/crates/core/src/dispatch.rs
-@@ -1385,7 +1385,7 @@ pub fn refusal(
-         (Agent::UnlessReadOnly, Level::ReadOnly) => {
+@@ -1387,7 +1387,7 @@
+         (Agent::UnlessReadOnly | Agent::StopsBeforeSending, Level::ReadOnly) => {
              Some((ErrorCode::ReadOnly, "the chat is at Read only"))
          }
 -        _ if action.autonomy.is_some_and(|rule| !is_on(rule)) => Some((

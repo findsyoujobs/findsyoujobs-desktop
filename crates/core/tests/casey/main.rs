@@ -8,6 +8,7 @@ mod autonomy;
 mod chats;
 mod refused;
 mod reply;
+mod sending;
 mod tools;
 mod turn;
 
@@ -16,13 +17,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::FakeLlm;
+use findsyoujobs_store::applications;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
+use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, Store, StoreError};
 use model::{connect_to, streamed};
 use serde_json::{Value, json};
@@ -91,9 +95,11 @@ impl App {
     async fn on(folder: TempDir, fake: FakeLlm, secrets: Secrets) -> Outcome<Self> {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
+        let clock = Arc::new(clock);
         let ctx = Ctx {
             secrets,
-            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
+            browser: Arc::new(Host::new(Vec::new(), folder.path(), Arc::clone(&clock))),
+            ..Ctx::new(folder.path().to_owned(), store, clock)?
         };
         ctx.runner.recover().await?;
         Ok(Self {
@@ -132,6 +138,38 @@ impl App {
         let job = job(title);
         let keep = move |db: &Connection| jobs::insert(db, &job, NOW);
         self.ctx.store.write(keep).await
+    }
+
+    /// An application that waits to be sent, with its resume written.
+    async fn application(&self, title: &str) -> Outcome<String> {
+        let job = self.job(title).await?;
+        let start = move |db: &Connection| {
+            let id = applications::start(db, &job, RequestedBy::User, NOW)?;
+            db.execute_batch(
+                "INSERT INTO resume (id, markdown, version, source_format, updated_at)
+                VALUES (1, '# Asha', 1, 'typed', 0);
+                INSERT INTO documents (id, application_id, operation_id, markdown, model,
+                    resume_markdown, resume_version, created_at)
+                SELECT 'paper', id, 'tailored', '# Asha', 'a-model', '# Asha', 1, 1 FROM applications;",
+            )?;
+            Ok(id)
+        };
+        Ok(self.ctx.store.write(start).await?.ok_or("no application")?)
+    }
+
+    /// Waits until the runner has nothing to do.
+    async fn until_idle(&self) -> Outcome {
+        within(async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                let going = json!({ "states": ["queued", "running"] });
+                if self.call("operations.list", going).await?["total"] == 0 {
+                    return Ok(());
+                }
+                events.recv().await?;
+            }
+        })
+        .await
     }
 
     async fn chat(&self) -> Outcome<String> {
@@ -174,6 +212,25 @@ impl App {
         })
         .await
     }
+}
+
+/// Asks in a new chat at this level. Casey's first reply calls the tool, and the rest are `then`.
+async fn asked_at(
+    app: &App,
+    level: &str,
+    tool: &str,
+    args: Value,
+    then: &[String],
+) -> Outcome<Value> {
+    let chat = app.chat().await?;
+    app.call("chats.set_level", json!({ "id": chat, "level": level }))
+        .await?;
+    app.fake.script(streamed(&calls("I start.", tool, args)));
+    for reply in then {
+        app.fake.script(streamed(reply));
+    }
+    app.send(&chat, "Do it").await?;
+    app.rested(&chat).await
 }
 
 /// Fails when what the test waits for has not come in 30 seconds.

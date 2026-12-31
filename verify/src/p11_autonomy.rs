@@ -87,10 +87,11 @@ fn p11_the_start_refuses_exactly_the_tables_with_an_unguarded_irreversible_actio
 
 fn any_agent() -> Agent {
     let pick: u8 = kani::any();
-    kani::assume(pick < 3);
+    kani::assume(pick < 4);
     match pick {
         0 => Agent::AtEveryLevel,
         1 => Agent::UnlessReadOnly,
+        2 => Agent::StopsBeforeSending,
         _ => Agent::Excluded("a reason"),
     }
 }
@@ -119,8 +120,9 @@ fn p11_casey_sends_nothing_that_a_switch_or_a_level_stops() {
         !(runs && called.autonomy.is_some() && !is_on),
         "P11: an action whose switch is off is refused"
     );
+    let stops_by_itself = called.agent == Agent::StopsBeforeSending && level == Level::NoSending;
     assert!(
-        !(runs && sends && level != Level::Autopilot),
+        !(runs && sends && level != Level::Autopilot && !stops_by_itself),
         "P11: a chat below Autopilot sends nothing"
     );
     assert!(

@@ -857,7 +857,7 @@
     "too_many_calls": "Casey zatrzymał się po 8 działaniach w 1 turze. Powiedz, żeby kontynuował.",
     "only_the_user": "Tylko ty możesz to zrobić. Casey nie może.",
     "autopilot_off": "Wysyłanie na autopilocie jest wyłączone w Ustawieniach, Aplikowanie, więc Casey tego nie wysyła.",
-    "no_sending": "Ten czat ma poziom Bez wysyłania, więc Casey niczego nie wysyła.",
+    "no_sending": "Czat Casey ma poziom Bez wysyłania, więc nic nie zostało wysłane.",
     "read_only": "Ten czat ma poziom Tylko odczyt, więc Casey zmienia tylko dokumenty."
   },
   "tailored": {

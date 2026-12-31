@@ -855,7 +855,7 @@
     "too_many_calls": "Casey paró tras 8 acciones en 1 turno. Dile que siga.",
     "only_the_user": "Solo tú puedes hacer esto. Casey no puede.",
     "autopilot_off": "Enviar en piloto automático está desactivado en Ajustes, Candidaturas, así que Casey no envía esto.",
-    "no_sending": "Este chat está en Sin envíos, así que Casey no envía nada.",
+    "no_sending": "El chat de Casey está en Sin envíos, así que no se envió nada.",
     "read_only": "Este chat está en Solo lectura, así que Casey solo cambia documentos."
   },
   "tailored": {
