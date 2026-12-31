@@ -5,7 +5,7 @@ mod dispatch_loop;
 pub mod kinds;
 pub mod lanes;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use findsyoujobs_store::ops::{self, Claimed, End, Moved, New, RequestedBy, State, Subject};
@@ -95,7 +95,7 @@ impl Runner {
             news: Arc::new(News {
                 events,
                 wake: Notify::new(),
-                running: watch::Sender::default(),
+                now: watch::Sender::default(),
             }),
         }
     }
@@ -188,41 +188,37 @@ impl Runner {
         Ok(recovered.await?)
     }
 
-    /// Stops a queued operation at once with the work it queued, and tells a running one to stop, which
-    /// stops its own work. The runner drops a run that goes on for 2 s. An operation that has ended stays
-    /// as it is.
+    /// Tells a running operation and the running work of a turn to stop, then ends in the store what is
+    /// queued or waits. What the store starts meanwhile stops before it begins. The runner drops a run
+    /// that goes on for 2 s. An operation that has ended stays as it is.
     pub async fn cancel(&self, id: &str) -> Result<(), CoreError> {
-        if self.news.cancel(id) {
+        if self.news.stop(id) {
             return Ok(());
         }
-        let id = id.to_owned();
-        let asked = move |db: &Connection| {
-            let state = ops::get(db, &id)?.map(|row| row.state);
-            Ok(match state {
-                Some(state @ (State::Queued | State::Waiting)) => {
-                    let work = ops::unfinished_of(db, &id)?;
-                    [vec![(id, state)], work].concat()
-                }
-                Some(State::Running) => vec![(id, State::Running)],
-                _ => Vec::new(),
-            })
-        };
-        self.cancel_each(asked, |_| ()).await
+        let ended = self.end_what_waits(id).await;
+        self.news.forget_the_stop_of(id);
+        Ok(ended?)
     }
 
-    /// Stops every operation that a turn of a chat queued, unless the turn has ended in its chat. The
-    /// store writes in the order it is asked, so it first finishes what the turn asked it to keep.
-    pub async fn cancel_work_of(&self, turn: &str) -> Result<(), CoreError> {
-        let turn = turn.to_owned();
-        let work = move |db: &Connection| ops::unfinished_of(db, &turn);
-        self.cancel_each(work, |_| ()).await
+    /// Ends a stopped operation and the work it queued, those that are queued or wait. The work of a turn
+    /// that has written its last words goes on. The store writes in the order it is asked, so it first
+    /// finishes what the turn asked it to keep.
+    pub(crate) async fn end_what_waits(&self, id: &str) -> Result<(), StoreError> {
+        let id = id.to_owned();
+        let waits = move |db: &Connection| ops::not_started_of(db, &id);
+        self.cancel_each(waits, |_| ()).await
+    }
+
+    /// Lets the work of a turn go on, because the turn wrote its last words.
+    pub(crate) fn let_go_of_the_work_of(&self, turn: &str) {
+        self.news.let_go_of_the_work_of(turn);
     }
 
     /// Stops every operation of `kind` that is queued or waits for a hold. The running ones go on.
     pub async fn cancel_queued(&self, kind: &str) -> Result<(), CoreError> {
         let kind = kind.to_owned();
         let queued = move |db: &Connection| ops::not_started(db, &kind);
-        self.cancel_each(queued, |_| ()).await
+        Ok(self.cancel_each(queued, |_| ()).await?)
     }
 
     /// Stops every operation of `kind` that is queued or waits for a hold, and tells the running ones to stop.
@@ -230,35 +226,29 @@ impl Runner {
         let (queued, kind) = (kind.to_owned(), kind.to_owned());
         let queued = move |db: &Connection| ops::not_started(db, &queued);
         let running = move |news: &News| news.cancel_running(&kind);
-        self.cancel_each(queued, running).await
+        Ok(self.cancel_each(queued, running).await?)
     }
 
-    /// In 1 write, ends each operation of `asked` that does not run, and tells each running one to stop.
+    /// Ends the operations of `waits`, which are queued or wait for a hold, in 1 write.
     async fn cancel_each(
         &self,
-        asked: impl FnOnce(&Connection) -> Result<Vec<(String, State)>, StoreError> + Send + 'static,
+        waits: impl FnOnce(&Connection) -> Result<Vec<(String, State)>, StoreError> + Send + 'static,
         then: impl FnOnce(&News) + Send + 'static,
-    ) -> Result<(), CoreError> {
+    ) -> Result<(), StoreError> {
         let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
         let news = Arc::clone(&self.news);
         self.store
             .write_then(
                 move |db| {
                     let end = End::Cancelled { code: None };
-                    let runs = |(_, state): &(_, State)| *state == State::Running;
-                    let (running, idle): (Vec<_>, Vec<_>) = asked(db)?.into_iter().partition(runs);
-                    let ended = idle
+                    waits(db)?
                         .iter()
                         .map(|(id, state)| ops::end(db, id, *state, &end, now_ms, running_ms))
-                        .collect::<Result<Vec<_>, _>>()?;
-                    Ok((ended, running))
+                        .collect::<Result<Vec<_>, _>>()
                 },
-                move |(ended, running)| {
+                move |ended| {
                     for ended in ended {
                         news.ended(ended, None);
-                    }
-                    for (id, _) in running {
-                        news.cancel(id);
                     }
                     then(&news);
                 },
@@ -363,13 +353,22 @@ impl Runner {
 struct News {
     events: broadcast::Sender<Event>,
     wake: Notify,
-    running: watch::Sender<HashMap<OperationId, Running>>,
+    now: watch::Sender<Now>,
+}
+
+#[derive(Default)]
+struct Now {
+    running: HashMap<OperationId, Running>,
+    /// What the user stopped and the store may still start.
+    stopped: HashSet<OperationId>,
 }
 
 struct Running {
     kind: String,
     cancel: CancellationToken,
     progress: Option<Progress>,
+    /// The turn whose Stop reaches this run too.
+    turn: Option<OperationId>,
 }
 
 #[derive(Clone)]
@@ -387,32 +386,38 @@ impl News {
     }
 
     fn started(&self, run: &Claimed, cancel: CancellationToken) {
-        self.running.send_modify(|running| {
+        self.now.send_modify(|now| {
+            let is_stopped = |id: &OperationId| now.stopped.contains(id);
+            if is_stopped(&run.id) || run.turn.as_ref().is_some_and(is_stopped) {
+                cancel.cancel();
+            }
             let started = Running {
                 kind: run.kind.clone(),
                 cancel,
                 progress: None,
+                turn: run.turn.clone(),
             };
-            running.insert(run.id.clone(), started);
+            now.running.insert(run.id.clone(), started);
         });
         self.changed(&run.id, &run.kind, State::Running, None, None);
     }
 
     fn progress(&self, id: &str, kind: &str, done: f32, note: String) {
-        self.running.send_if_modified(|running| {
-            let Some(run) = running.get_mut(id) else {
+        self.now.send_if_modified(|now| {
+            let Some(run) = now.running.get_mut(id) else {
                 return false;
             };
-            let now = Progress { done, note };
-            run.progress = Some(now.clone());
-            self.changed(id, kind, State::Running, Some(now), None);
+            let made = Progress { done, note };
+            run.progress = Some(made.clone());
+            self.changed(id, kind, State::Running, Some(made), None);
             true
         });
     }
 
     fn ended(&self, ended: &Moved, error_code: Option<ErrorCode>) {
-        self.running.send_modify(|running| {
-            running.remove(&ended.id);
+        self.now.send_modify(|now| {
+            now.running.remove(&ended.id);
+            now.stopped.remove(&ended.id);
         });
         self.changed(&ended.id, &ended.kind, ended.state, None, error_code);
     }
@@ -424,22 +429,46 @@ impl News {
         }
     }
 
-    /// Tells a run to stop. `false` says that no run has this id.
-    fn cancel(&self, id: &str) -> bool {
-        let running = self.running.borrow();
-        let run = running.get(id);
-        run.inspect(|run| run.cancel.cancel()).is_some()
+    /// Tells a run and the running work of a turn to stop, and remembers it for what starts next. `false`
+    /// says that no run has this id.
+    fn stop(&self, id: &str) -> bool {
+        let mut runs = false;
+        self.now.send_modify(|now| {
+            runs = now.running.contains_key(id);
+            now.stopped.insert(id.to_owned());
+            for (each, run) in &now.running {
+                if each == id || run.turn.as_deref() == Some(id) {
+                    run.cancel.cancel();
+                }
+            }
+        });
+        runs
+    }
+
+    fn forget_the_stop_of(&self, id: &str) {
+        self.now.send_modify(|now| {
+            now.stopped.remove(id);
+        });
+    }
+
+    fn let_go_of_the_work_of(&self, turn: &str) {
+        self.now.send_modify(|now| {
+            let running = now.running.values_mut();
+            for run in running.filter(|run| run.turn.as_deref() == Some(turn)) {
+                run.turn = None;
+            }
+        });
     }
 
     fn cancel_running(&self, kind: &str) {
-        let running = self.running.borrow();
-        for run in running.values().filter(|run| run.kind == kind) {
+        let now = self.now.borrow();
+        for run in now.running.values().filter(|run| run.kind == kind) {
             run.cancel.cancel();
         }
     }
 
     fn progress_of(&self, id: &str) -> Option<Progress> {
-        self.running.borrow().get(id)?.progress.clone()
+        self.now.borrow().running.get(id)?.progress.clone()
     }
 
     fn changed(

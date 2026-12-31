@@ -247,9 +247,23 @@ pub(super) async fn changing<T: Send + 'static>(
     id: &str,
     job: impl FnOnce(&Connection, &str) -> Result<T, StoreError> + Send + 'static,
 ) -> Result<T, CoreError> {
+    changing_then(ctx, id, job, |_| ()).await
+}
+
+/// The same, with `then` between the write and the news of it.
+pub(super) async fn changing_then<T: Send + 'static>(
+    ctx: &Ctx,
+    id: &str,
+    job: impl FnOnce(&Connection, &str) -> Result<T, StoreError> + Send + 'static,
+    then: impl FnOnce(&T) + Send + 'static,
+) -> Result<T, CoreError> {
     let (tell, id) = (tell(ctx, id), id.to_owned());
     let job = move |db: &_| job(db, &id);
-    Ok(ctx.store.write_then(job, |_| tell()).await?)
+    let written = ctx.store.write_then(job, |written| {
+        then(written);
+        tell();
+    });
+    Ok(written.await?)
 }
 
 /// Tells every window that the chat changed.
