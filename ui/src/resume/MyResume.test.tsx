@@ -443,11 +443,11 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   await screen.findByRole("article");
   expect(await violations()).toEqual([]);
 
-  await user.click(screen.getAllByRole("button").at(-1) as HTMLElement);
+  await user.click(within(screen.getByRole("main")).getAllByRole("button").at(-1) as HTMLElement);
   await vi.waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   expect(await violations()).toEqual([]);
 
-  await user.click(screen.getAllByRole("button").at(-1) as HTMLElement);
+  await user.click(within(screen.getByRole("main")).getAllByRole("button").at(-1) as HTMLElement);
   await screen.findByRole("textbox");
   expect(await violations()).toEqual([]);
 });

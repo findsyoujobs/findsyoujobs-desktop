@@ -1,4 +1,4 @@
-import type { Billing, CallPrice, CostSource, KnownProvider, LimitUse, UsageSummary } from "../api/types";
+import type { Billing, CallPrice, CostSource, Kind, KnownProvider, LimitUse, UsageSummary } from "../api/types";
 import { count } from "../discover/words";
 import { dollars } from "../dollars";
 import type { Translate } from "../i18n/i18n";
@@ -7,7 +7,7 @@ import { joined } from "../usage/holds";
 import { type Kept, type ModelsState, type Payer, payerOf } from "./models";
 
 /** What 1 call likely costs at most, in dollars, by the dearest model of the app's price list (`coding-agent/specs/ui.md` section 4.2). */
-const likely = { tailor: 0.17, apply: 0.18, mail: 0.02, draft: 0.05 } as const;
+const likely = { score: 0.08, tailor: 0.17, apply: 0.18, mail: 0.02, draft: 0.05 } as const;
 type Work = keyof typeof likely;
 
 type Payment = Billing | "plan_only" | "covered" | "unknown";
@@ -43,6 +43,13 @@ export function limitWords({ t, settings: { language } }: Ready, { day, month }:
   const [{ limit_usd }, fits] = room(month) < room(day) ? ([month, room(month)] as const) : ([day, room(day)] as const);
   if (limit_usd === null || calls <= fits) return "";
   return t("models.all_cost.over", { limit: dollars(language, limit_usd), number: count(language, Math.max(0, fits)), total: count(language, calls) });
+}
+
+/** What the calls of a plan likely cost, by who pays for each kind of its work. Nothing if no call has a known price. */
+export function planCost(shell: Ready, models: ModelsState, works: readonly Kind[]): string {
+  const priced = works.filter((work): work is Work => work in likely && payerOf(models, work) !== null);
+  const atMost = Math.max(...priced.map((work) => likely[work]));
+  return [...new Set(priced.map((work) => each(shell, payerOf(models, work) ?? undefined, atMost)))].join(" ");
 }
 
 /** What 1 more call to a provider likely costs, whatever its work. */

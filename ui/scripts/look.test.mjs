@@ -206,6 +206,17 @@ test.each([
   ["a provider that is not set up or not tested", "ink2", ["panel/fill"]],
   ["a provider that works", "goodInk", ["panel", "panel/goodSoft"]],
   ["a provider that does not work", "bad", ["panel", "panel/badSoft"]],
+  ["Casey's header and a note in its chat", "mute", ["win", "panel"]],
+  ["a time and a count in Casey's list", "ink3", ["listBg"]],
+  ["a message of the user's to Casey", "white", ["mine"]],
+  ["the level that Casey has", "accText", ["win/accSoft"]],
+  ["what stops Casey", "ink3", ["win/warnSoft"]],
+  ["a key that the provider refused Casey", "bad", ["win/badSoft"]],
+  ["what the user said to Casey", "white", ["mine"]],
+  ["what Casey said", "ink", ["bubble"]],
+  ["a line beside Casey's chat", "mute", ["win"]],
+  ["why a message did not go out", "bad", ["win"]],
+  ["how many chats are unread", "panel", ["bad"]],
 ])("R1.18: %s keeps a contrast of 4.5 in light and dark", (_what, text, backgrounds) => {
   for (const selector of [":root", ':root[data-theme="dark"]']) {
     const tokens = { ...declared(selector), white: "#ffffff" };

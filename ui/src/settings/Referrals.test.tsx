@@ -14,7 +14,7 @@ async function launch(core: FakeCore) {
   const user = userEvent.setup();
   await openSettings(user);
   const [, sections] = screen.getAllByRole("navigation");
-  await user.click(within(sections as HTMLElement).getAllByRole("button")[4] as HTMLElement);
+  await user.click(within(sections as HTMLElement).getAllByRole("button")[5] as HTMLElement);
   await screen.findAllByRole("heading", { level: 3 });
   return { core, user };
 }

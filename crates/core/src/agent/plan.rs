@@ -108,6 +108,15 @@ impl Plan {
         }
     }
 
+    /// Brings the steps whose work waited to how that work stands now. Their cost counts no call made
+    /// since, so it goes.
+    pub(super) fn settle(&mut self, state: StepState) {
+        let waited = |step: &&mut PlanStep| step.state == StepState::Waiting;
+        for step in self.steps.iter_mut().filter(waited) {
+            (step.state, step.usd) = (state, None);
+        }
+    }
+
     /// The card of the plan, or none when the turn has no plan.
     pub(super) fn card(&self) -> Option<(Value, CardState)> {
         let is_done = self.steps.iter().all(|step| step.state == StepState::Done);

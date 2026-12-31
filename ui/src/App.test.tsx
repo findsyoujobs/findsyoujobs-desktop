@@ -206,6 +206,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
     screen.getByRole("button", { name: "General" }),
     screen.getByRole("button", { name: "AI models" }),
     screen.getByRole("button", { name: "Job search" }),
+    screen.getByRole("button", { name: "Applying" }),
     screen.getByRole("button", { name: "Applicant details" }),
     sections.getByRole("button", { name: "Referrals" }),
     screen.getByRole("button", { name: "Mailbox" }),
@@ -213,6 +214,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
     screen.getByRole("combobox", { name: "The app's language" }),
     screen.getByRole("combobox", { name: "Your country" }),
     screen.getByRole("radio", { name: "System" }),
+    screen.getByRole("button", { name: "Open Casey" }),
   ]);
 });
 
@@ -234,9 +236,11 @@ test("a keyboard alone opens About and comes back to General", async () => {
   await user.tab();
   await user.tab();
   await user.tab();
+  await user.tab();
   await user.keyboard("{Enter}");
   expect(await screen.findByRole("heading", { name: "About", level: 2 })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "About", current: "page" }));
+  await user.tab({ shift: true });
   await user.tab({ shift: true });
   await user.tab({ shift: true });
   await user.tab({ shift: true });
