@@ -37,7 +37,6 @@ CASES = [
     (["package.json"], ALL),
     (["lint/eslint.bans.mjs"], ALL),
     ([".github/workflows/ci.yml"], ALL),
-    ([".github/runners/README.md"], ALL),
     ([".claude/hooks/tdd_gate.py"], ALL),
     (["a-folder-nobody-listed/file.txt"], ALL),
     (["coding-agent/AGENTS.md", "ui/src/App.tsx"], UI),

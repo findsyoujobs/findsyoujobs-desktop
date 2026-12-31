@@ -16,14 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-22.04
-            runner: ${{ vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"' }}
-          - os: macos-15
-            runner: ${{ vars.RUNNER_MACOS_15 || '"macos-15"' }}
-          - os: windows-latest
-            runner: ${{ vars.RUNNER_WINDOWS_LATEST || '"windows-latest"' }}
-    runs-on: ${{ fromJSON(matrix.runner) }}
+        os: [ubuntu-22.04, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
