@@ -1,7 +1,9 @@
 //! Casey, the chat agent, who works with the app's own actions
 //! (`coding-agent/specs/13-chat-agent.md`).
 
+pub mod change;
 pub mod chats;
+pub mod plan;
 mod prompt;
 pub mod reply;
 mod step;

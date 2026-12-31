@@ -1,9 +1,10 @@
 //! What a turn tells the model: the chat so far, what each tool gave back, and where the chat stands.
 
-use findsyoujobs_store::chats::{self, Chat, Level, Message as Kept};
+use findsyoujobs_store::chats::{self, CardState, Chat, Level, Message as Kept};
 use serde_json::json;
 
-use super::step::{Outcome, Ran};
+use super::plan::Plan;
+use super::step::Ran;
 use crate::error::CoreError;
 use crate::llm::{Message, Role};
 
@@ -61,27 +62,25 @@ pub(super) fn messages(chat: &[Kept], now: &str) -> Result<Vec<Message>, CoreErr
                 let ended = format!("[The app ended your turn and told the user why: {code}]");
                 tell(&mut told, Role::User, &ended);
             }
+            (chats::Role::Casey, None) if kept.card.is_some() => {
+                tell(&mut told, Role::User, &Plan::of(kept)?.told());
+            }
             (chats::Role::Casey, None) => {
                 let said = json!({ "say": kept.body }).to_string();
                 tell(&mut told, Role::Assistant, &said);
             }
             (chats::Role::Tool, _) => {
-                let Ran {
-                    say,
-                    tool,
-                    args,
-                    outcome,
-                } = Ran::read(&kept.body)?;
-                let call = json!({ "say": say, "call": { "tool": tool, "args": args } });
-                tell(&mut told, Role::Assistant, &call.to_string());
-                let came = match outcome {
-                    Some(Outcome::Returned(result)) => format!("[{tool} returned]\n{result}"),
-                    Some(Outcome::Failed { code, detail }) => {
-                        format!("[{tool} failed] {code}: {detail}")
-                    }
-                    None => format!("[{tool} was cut off, and nobody knows how far it got]"),
-                };
-                tell(&mut told, Role::User, &came);
+                let Ran { say, call, outcome } = Ran::read(&kept.body)?;
+                let said = json!({ "say": say, "call": call }).to_string();
+                tell(&mut told, Role::Assistant, &said);
+                let came = outcome.map_or_else(
+                    || "was cut off, and nobody knows how far it got]".to_owned(),
+                    |outcome| outcome.told,
+                );
+                tell(&mut told, Role::User, &format!("[{} {came}", call.tool));
+                if matches!(kept.card, Some((_, CardState::Done))) {
+                    tell(&mut told, Role::User, "[The user undid this since]");
+                }
             }
         }
     }

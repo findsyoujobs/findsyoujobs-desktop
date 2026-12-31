@@ -75,8 +75,9 @@ const CUT_SHORT: &str = "SELECT id FROM operations
         AND state = 'interrupted' AND retry_of IS NULL";
 const RESULT: &str = "SELECT result FROM operations WHERE id = ?1";
 const NEWEST: &str = "SELECT ifnull(max(rowid), 0) FROM operations";
-const WORK_OF: &str = "SELECT kind, state, count(*), error_code, max(error_detail) FROM operations
-    WHERE parent_id = ?1 AND rowid > ?2 GROUP BY kind, state, error_code ORDER BY min(rowid)";
+const WORK_OF: &str = "SELECT kind, state, count(*), error_code, max(error_detail),
+        sum((SELECT sum(cost_usd) FROM llm_calls WHERE operation_id = operations.id))
+    FROM operations WHERE parent_id = ?1 AND rowid > ?2 GROUP BY kind, state, error_code ORDER BY min(rowid)";
 const UNFINISHED_OF: &str =
     "SELECT id FROM operations WHERE parent_id = ?1 AND finished_at IS NULL";
 const SET_RUNNING_MS: &str = "UPDATE app_clock SET running_ms = ?1";
@@ -248,6 +249,8 @@ pub struct Work {
     pub count: u32,
     pub code: Option<String>,
     pub detail: Option<String>,
+    /// What its model calls cost together, or none when the app knows of no cost.
+    pub usd: Option<f64>,
 }
 
 /// How an operation ends.
@@ -368,6 +371,7 @@ pub fn work_of(db: &Connection, turn: &str, after: i64) -> Result<Vec<Work>, Sto
             count: row.get(2)?,
             code: row.get(3)?,
             detail: row.get(4)?,
+            usd: row.get(5)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)

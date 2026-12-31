@@ -19,7 +19,7 @@ async fn r13_18_what_a_chat_at_no_sending_applies_to_may_not_be_sent() -> Outcom
     for (level, may_send) in [("no_sending", false), ("autopilot", true)] {
         let then = [says("Chrome is not here.")];
         let chat = asked_at(&app, level, "apply.start", press.clone(), &then).await?;
-        assert_eq!(shown(&chat)[1].2, "done", "{level}: {chat}");
+        assert_eq!(shown(&chat)[1].2, "browser_missing", "{level}: {chat}");
         assert_eq!(sends(&app).await?, may_send, "{level}");
     }
     app.call("apply.start", press.clone()).await?;

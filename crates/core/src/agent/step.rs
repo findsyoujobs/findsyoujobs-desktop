@@ -2,12 +2,15 @@
 
 use findsyoujobs_store::ops::{self, State, Work};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tokio::sync::broadcast::error::RecvError;
 
+use super::chats::StepState;
+use super::reply::Call;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::runner::kinds::OpCtx;
+use crate::settings::known;
 
 /// The most characters of a tool's result that the chat keeps and the model reads.
 const MOST_LETTERS: usize = 6_000;
@@ -17,17 +20,18 @@ const MOST_LETTERS: usize = 6_000;
 pub(super) struct Ran {
     /// What Casey said it does.
     pub say: String,
-    pub tool: String,
-    pub args: Map<String, Value>,
+    pub call: Call,
     /// None while the tool runs, and for good when the turn stopped before the tool ended.
     pub outcome: Option<Outcome>,
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum Outcome {
-    Returned(String),
-    Failed { code: ErrorCode, detail: String },
+pub(super) struct Outcome {
+    pub state: StepState,
+    /// Why it failed.
+    pub code: Option<ErrorCode>,
+    /// What the model reads of it.
+    pub told: String,
 }
 
 impl Ran {
@@ -45,18 +49,27 @@ impl Ran {
 }
 
 impl Outcome {
-    /// What the model reads of a call: what the action returned, and how the work it queued ended.
-    pub fn of(returned: Result<Value, CoreError>, work: &[Work]) -> Self {
+    /// How a call ended: what the action returned, and how the work it queued ended.
+    pub fn of(returned: &Result<Value, CoreError>, work: &[Work]) -> Result<Self, CoreError> {
         let returned = match returned {
-            Ok(returned) => returned.to_string(),
+            Ok(returned) => returned,
             Err(error) => {
-                return Self::Failed {
-                    code: error.code(),
-                    detail: error.detail().to_owned(),
-                };
+                return Ok(Self {
+                    state: StepState::Failed,
+                    code: Some(error.code()),
+                    told: format!("failed] {}: {}", error.code(), error.detail()),
+                });
             }
         };
-        let work: String = work
+        let broke = |work: &&Work| !matches!(work.state, State::Succeeded | State::Waiting);
+        let (state, code) = match work.iter().find(broke) {
+            Some(work) => (StepState::Failed, work.code.as_deref()),
+            None if work.iter().any(|work| work.state == State::Waiting) => {
+                (StepState::Waiting, None)
+            }
+            None => (StepState::Done, None),
+        };
+        let ended: String = work
             .iter()
             .map(|work| {
                 let how = [&work.code, &work.detail].into_iter().flatten();
@@ -64,22 +77,65 @@ impl Outcome {
                 format!("{} {} {}{how}\n", work.count, work.kind, work.state)
             })
             .collect();
-        let text = match work.is_empty() {
-            true => returned,
-            false => format!(
-                "What it queued has ended since:\n{work}It returned before that:\n{returned}"
-            ),
+        let before = match work.is_empty() {
+            true => String::new(),
+            false => {
+                format!("What it queued has ended since:\n{ended}It returned before that:\n")
+            }
         };
-        Self::Returned(cut(text))
+        let most = MOST_LETTERS.saturating_sub(before.chars().count());
+        let text = before + &fitted(returned, most);
+        Ok(Self {
+            state,
+            code: code.map(|code| known("error_code", code)).transpose()?,
+            told: format!("returned]\n{}", cut(&text, MOST_LETTERS)),
+        })
     }
 }
 
-fn cut(text: String) -> String {
-    const LEFT_OUT: &str = "... (the rest is left out)";
-    if text.chars().count() <= MOST_LETTERS {
-        return text;
+/// A result in at most `most` characters if it can be: its long lists and texts end early, and its short fields stay.
+fn fitted(result: &Value, most: usize) -> String {
+    let mut text = result.to_string();
+    let mut room = most;
+    while text.chars().count() > most && room > 0 {
+        text = shortened(result, room).to_string();
+        room /= 2;
     }
-    let kept = text.chars().take(MOST_LETTERS - LEFT_OUT.len());
+    text
+}
+
+/// A value whose lists and texts each have at most `room` characters.
+fn shortened(value: &Value, room: usize) -> Value {
+    match value {
+        Value::Object(fields) => {
+            let fields = fields.iter();
+            let short = fields.map(|(name, value)| (name.clone(), shortened(value, room)));
+            Value::Object(short.collect())
+        }
+        Value::Array(items) => {
+            let mut taken = 0;
+            let fits = |item: &&Value| {
+                taken += item.to_string().chars().count();
+                taken <= room
+            };
+            let mut kept: Vec<_> = items.iter().take_while(fits).cloned().collect();
+            let left = items.len() - kept.len();
+            if left > 0 {
+                kept.push(format!("{left} more are left out").into());
+            }
+            Value::Array(kept)
+        }
+        Value::String(text) => cut(text, room).into(),
+        other => other.clone(),
+    }
+}
+
+fn cut(text: &str, most: usize) -> String {
+    const LEFT_OUT: &str = "... (the rest is left out)";
+    if text.chars().count() <= most {
+        return text.to_owned();
+    }
+    let kept = text.chars().take(most.saturating_sub(LEFT_OUT.len()));
     kept.collect::<String>() + LEFT_OUT
 }
 
