@@ -13,7 +13,7 @@ permissions:
 jobs:
   macos:
     name: The macOS app
-    runs-on: ${{ fromJSON(vars.RUNNER_MACOS_26 || '"macos-26"') }}
+    runs-on: macos-26
     env:
       FINDSYOUJOBS_GOOGLE_CLIENT_ID: 43630898168-niiiv85pjae2c3cdh7trpfokp7r496mh.apps.googleusercontent.com
     steps:
@@ -30,7 +30,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-bin: false
-          shared-key: app-${{ hashFiles('Cargo.toml') }}
+          shared-key: app-${{ hashFiles('Cargo.toml', '.github/workflows/app.yml') }}
       - name: The bundle
         run: pnpm tauri build --debug --bundles app
       - name: 1 archive, since an artifact keeps no file modes

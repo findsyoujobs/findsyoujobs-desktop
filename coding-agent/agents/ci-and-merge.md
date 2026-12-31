@@ -9,10 +9,11 @@ CI runs on each push to a pull request, on each merge group, and on each push to
 - **Required.** `main` requires 15 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing. The pull request from `build` to `main` has no limit.
 - **The merge queue.** GitHub builds up to 5 merge groups at once, each with every check. The number is `max_entries_to_build` in the ruleset ["merge queue"][queue]. The CI owner raised it from 2 on 2026-12-31, because the third pull request in the queue started no check until the first had landed. To undo it, set "Build concurrency" back to 2 in that ruleset. If a check of a group fails, its pull request leaves the queue, and GitHub builds the groups behind it again. GitHub refuses a push to a branch in the queue, so take its pull request out first.
 - **A builder's branch.** The full gate is GitHub's run of [`ci.yml`](../../.github/workflows/ci.yml) on the pushed branch. On the Mac, a builder and the integrator run only the lint and the tests of [Before a push](builder.md#before-a-push), through the slot tool. GitHub runs the Rust and UI jobs on each push to a branch with no slash in its name, such as `boards-8`. Give the branch of a pull request a slash, such as `ci/cache`. Without one its jobs run twice, once for the push and once for the pull request.
+- **No machine of ours.** Every job runs on a machine of GitHub, because the repo is public and [any user can open a pull request that runs code on it][secure-use].
 - **Machines.** 1 run on a builder's branch uses 7 machines at most, 2 of them with macOS. Our organisation has GitHub's Enterprise plan (GitHub's API, 2026-12-31), which runs [500 jobs at once, 50 of them on macOS][limits]. They cost nothing, because the repo is public.
-- **Compared.** A check that reads the change compares `HEAD` with `HEAD^1`, the `main` that GitHub merged the pull request into. So it judges the pull request's own change only. On a push to `build` it compares with the commit before the push, and on a builder's branch with the commit where the branch left `build`.
+- **Compared.** A check that reads the change compares `HEAD` with `HEAD^1`, the `main` that GitHub merged the pull request into. So it judges the pull request's own change only. On a push to `build` it compares with the commit before the push, and on a builder's branch with the commit where the branch left `build`. If the push makes `build` new, it compares with the commit where `build` left `main`.
 - **Skipped.** A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)).
-- **The reach check.** The job `Each assertion in a changed Rust test runs` runs the tests of each changed crate a second time, with a mark at each assertion. It runs beside the `Rust` jobs, so none of them waits for it.
+- **The reach check.** The job `Each assertion in a changed Rust test runs` runs each test program that holds a changed test a second time, with a mark at each assertion. It runs beside the `Rust` jobs, so none of them waits for it.
 - **Kept.** Both Rust jobs start from dependencies that are already built. [`cache.yml`](../../.github/workflows/cache.yml) builds them again for each operating system when a push to `main` changes the dependencies, the root [`Cargo.toml`](../../Cargo.toml) with the build profile, or `cache.yml` itself. If a `Rust` job prints `Compiling serde`, the kept set doesn't fit the build, and the job builds everything. The jobs build our own crates each time. The Linux jobs install their 139 Debian packages from the cache too, through [the action `debian-packages`](../../.github/actions/debian-packages/action.yml). On 2026-12-31 Ubuntu's mirror took up to 17 minutes to send them. A new machine image has other packages, so its first job downloads a new set.
 - **The time limit.** `cargo-nextest` runs each Rust test in its own process. It ends a test after 5 minutes, names it, and runs the rest ([`.config/nextest.toml`](../../.config/nextest.toml)). For the same limit on your machine, install `cargo-nextest` and run `cargo nextest run`.
 - **The order.** `cargo-nextest` starts the programs in the order of their names, so the migration proof `p22_migrations` started last. On Windows it then ran alone for 126 s while 3 of 4 processors had no test ([job 163920270730](https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52945004627/job/163920270730)). Its `priority` in [`.config/nextest.toml`](../../.config/nextest.toml) now starts it first. Give one to any other test that still runs when the rest have ended.
@@ -57,7 +58,7 @@ If no test can kill a mutant, rewrite the code so the mutant is gone. If that fa
 | A pull request adds at most 800 lines of hand-written product code. The pull request from `build` to `main` has no limit, by the director's order of 2026-12-31: "One feature branch: go and build everything in that feature branch, and then merge it directly to main." Test files don't count, product code loads no test file, a Rust file that is not a test adds no `#[path]` and no `include!`, and no pull request adds a symlink | `.github/scripts/size_check.py` |
 | A CI job skips its work only when the change can't affect it. A path that `scope.py` does not list runs every job | `.github/scripts/scope.py`, `.github/workflows/ci.yml` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
-| Every commit carries a DCO sign-off | `.github/workflows/repo.yml` |
+| Every commit carries a DCO sign-off, and so does a merge commit. Exception: the check reads no commit up to `f063ace41e9e4714091fa88ef3fce031600af497`, the tip of `build` on 2026-12-31. 17 merge commits up to there have no sign-off, and adding it would rewrite the history that every builder's branch starts from. None of the 17 is on `main`, where each pull request lands as 1 squashed commit | `.github/workflows/repo.yml` |
 
 ## The installed app
 
@@ -83,7 +84,9 @@ The last line prints the commit that the app was built from.
 
 1. Name each Linear issue it closes in the body, with `Closes`.
 2. After the squash lands, check that its tree equals the tree of the commit you merged.
-3. Record the squash in `build` with `git merge -s ours`, so that the next pull request holds only new work.
+3. Record the squash in `build` with `git merge -s ours --signoff`, so that the next pull request holds only new work.
+
+Sign a merge with `git merge --signoff`, and never use GitHub's "Update branch" button. The check "Developer Certificate of Origin" reads each merge commit, and the button makes one with no sign-off.
 
 The body has the headings of `.github/pull_request_template.md`:
 
@@ -96,3 +99,4 @@ The body has the headings of `.github/pull_request_template.md`:
 [limits]: https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners
 [queue]: https://github.com/findsyoujobs/findsyoujobs-desktop/rules/30359465
 [stays]: https://github.com/findsyoujobs/findsyoujobs-desktop/rules/30977118
+[secure-use]: https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners

@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  BASE: ${{ github.event_name != 'push' && 'HEAD^1' || github.ref == 'refs/heads/build' && github.event.before || 'origin/build' }}
+  BASE: ${{ github.event_name != 'push' && 'HEAD^1' || github.ref != 'refs/heads/build' && 'origin/build' || github.event.created && 'origin/main' || github.event.before }}
   SLOW: ${{ contains(github.event.pull_request.labels.*.name, 'slow-checks') }}
 
 jobs:
@@ -24,14 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-22.04
-            runner: ${{ vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"' }}
-          - os: macos-15
-            runner: ${{ vars.RUNNER_MACOS_15 || '"macos-15"' }}
-          - os: windows-latest
-            runner: ${{ vars.RUNNER_WINDOWS_LATEST || '"windows-latest"' }}
-    runs-on: ${{ fromJSON(matrix.runner) }}
+        os: [ubuntu-22.04, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -94,7 +88,7 @@ jobs:
 
   reach:
     name: Each assertion in a changed Rust test runs
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"') }}
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -132,14 +126,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-22.04
-            runner: ${{ vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"' }}
-          - os: macos-15
-            runner: ${{ vars.RUNNER_MACOS_15 || '"macos-15"' }}
-          - os: windows-latest
-            runner: ${{ vars.RUNNER_WINDOWS_LATEST || '"windows-latest"' }}
-    runs-on: ${{ fromJSON(matrix.runner) }}
+        os: [ubuntu-22.04, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -200,7 +188,7 @@ jobs:
   kani:
     name: Kani
     if: github.event_name == 'merge_group' || github.ref == 'refs/heads/build' || contains(github.event.pull_request.labels.*.name, 'slow-checks')
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"') }}
+    runs-on: ubuntu-22.04
     env:
       KANI_VERSION: 0.69.0
     steps:

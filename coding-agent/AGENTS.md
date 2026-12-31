@@ -139,7 +139,7 @@ Specs cite these by name.
 - **Surgical changes.** Touch only what the task needs. Remove what your change orphaned. Mention old dead code.
 - **No comments.** Rename, extract or type the code until it says why. Only pstack Comment Sicko's keep list stays: a license header, a doc comment on a public API, an outside constraint with its link, and a lint suppression with its reason.
 - **Dependencies** get 1 line each in the PR: why, and what we'd write without it.
-- **Commits** carry 1 concern each and a DCO sign-off (`git commit -s`). Push each one as it lands, and leave nothing in chat that a fresh agent needs.
+- **Commits** carry 1 concern each and a DCO sign-off (`git commit -s`, and `git merge --signoff` for a merge). Push each one as it lands, and leave nothing in chat that a fresh agent needs.
 - **Checks.** [The rules table](agents/ci-and-merge.md#rules-and-what-enforces-them) names the hook or the CI check behind each rule, the bans B1 to B5 on code included. No hook stops you outside Claude Code, so there too make no paid call, read no key, and leave other agents' processes, files and git state alone.
 
 ## Stop when
