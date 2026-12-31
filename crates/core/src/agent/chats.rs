@@ -470,8 +470,7 @@ pub async fn undo(ctx: Ctx, input: UndoChange) -> Result<Chat, CoreError> {
         call(ACTIONS, ctx.clone(), tool, Value::Object(args.clone())).await?;
     }
     let card = (json!(change), CardState::Done);
-    let undone =
-        move |db: &Connection, _: &str| rows::rewrite(db, &step.id, &step.body, Some(&card));
+    let undone = move |db: &Connection, _: &str| rows::set_card(db, &step.id, Some(&card));
     changing(&ctx, &input.id, undone).await?;
     get(ctx, ChatInput { id: input.id }).await
 }
