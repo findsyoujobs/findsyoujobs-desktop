@@ -185,6 +185,20 @@ fn r11_32_a_menu_holds_an_answer_only_when_it_shows_that_and_nothing_more() -> O
 }
 
 #[test]
+fn r11_9_a_part_of_an_option_is_not_that_option() -> Outcome {
+    for (control, shown, option) in [
+        ("typeahead", "Pune", "Pune, Maharashtra, IND"),
+        ("select", "1", "10+"),
+        ("combobox", "+9", "India +91"),
+    ] {
+        let field = field(control, shown, &json!([]))?;
+        let picked = Fill::Pick(vec![option.to_owned()]);
+        assert!(!holds(&field, &picked), "{shown:?} passes for {option:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn r11_3_the_words_typed_in_a_list_are_no_answer_once_the_list_did_not_offer_them() -> Outcome {
     let menu = field("combobox", "Brooklyn", &json!([]))?;
     let town = || "Brooklyn".to_owned();
