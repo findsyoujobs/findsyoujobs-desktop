@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use super::super::form::{Control, Field, FieldKey};
 use super::super::words::Said;
 use super::tests::{field, me, says, told};
