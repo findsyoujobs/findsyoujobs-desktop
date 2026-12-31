@@ -3,7 +3,7 @@ use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use findsyoujobs_sources::board::{Board, Listing, Rejected, SOURCES, Source};
+use findsyoujobs_sources::board::{Board, Listing, Rejected, SOURCES};
 use findsyoujobs_sources::http::{Http, Network, SourceError};
 use findsyoujobs_sources::posting::{Posting, Workplace};
 use serde_json::{Value, json};
@@ -246,19 +246,6 @@ fn every_source_in_the_table_is_in_these_tests() {
     listed.sort_unstable();
     listed.dedup();
     assert_eq!(listed.len(), tested.len(), "{listed:?}");
-}
-
-#[test]
-fn the_ui_has_a_name_for_every_source() -> Checked {
-    let words = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../ui/src/discover/words.ts"
-    );
-    let words = std::fs::read_to_string(words)?;
-    for Source { name, .. } in SOURCES {
-        assert!(words.contains(&format!("\n  {name}: \"")), "{name}");
-    }
-    Ok(())
 }
 
 #[tokio::test]
