@@ -8,6 +8,7 @@ mod common;
 mod crash_handler;
 mod fields;
 mod hangs;
+mod identity;
 mod rig;
 #[path = "../../../cdp/tests/site/mod.rs"]
 mod site;

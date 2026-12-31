@@ -287,12 +287,12 @@ impl InChrome {
                 is_missing: true,
                 reason,
             },
-            BrowserError::ProfileInUse | BrowserError::LaunchFailed { .. } => {
-                SourceError::NoChrome {
-                    is_missing: false,
-                    reason,
-                }
-            }
+            BrowserError::ProfileInUse
+            | BrowserError::LaunchFailed { .. }
+            | BrowserError::IdentityNotApplied { .. } => SourceError::NoChrome {
+                is_missing: false,
+                reason,
+            },
             BrowserError::Deadline => SourceError::Timeout { url },
             BrowserError::Page(PageError::HttpStatus { status, .. }) => {
                 SourceError::Status { url, status }

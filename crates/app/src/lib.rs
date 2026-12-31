@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use findsyoujobs_core::apply;
-use findsyoujobs_core::browser::Frame;
+use findsyoujobs_core::browser::{Frame, Screen};
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -21,7 +21,9 @@ use findsyoujobs_store::{Store, ops};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
-use tauri::{App, AppHandle, Builder, Context, Emitter, RunEvent, Runtime, State, WindowEvent};
+use tauri::{
+    App, AppHandle, Builder, Context, Emitter, PhysicalSize, RunEvent, Runtime, State, WindowEvent,
+};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, watch};
 
@@ -178,6 +180,15 @@ pub fn start<R: Runtime>(
     };
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
+    if let Some(display) = app.primary_monitor()? {
+        let PhysicalSize { width, height } = *display.size();
+        let scale = display.scale_factor();
+        ctx.browser.is_on(Screen {
+            width,
+            height,
+            scale,
+        });
+    }
     before_launch(&mut app);
     tauri::async_runtime::block_on(async {
         ctx.tools.end_left().await;
