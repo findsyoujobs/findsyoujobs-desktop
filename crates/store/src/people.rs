@@ -16,7 +16,7 @@ macro_rules! ask {
     () => {
         "SELECT id, application_id, contact_id, kind, text, state, why, reads, created_at, due_at,
             sent_at, settled_at
-        FROM asks"
+        FROM referral_asks"
     };
 }
 
@@ -79,39 +79,38 @@ const PEOPLE: &str =
 const ASKS: &str = concat!(ask!(), " ORDER BY created_at, rowid");
 const GET_ASK: &str = concat!(ask!(), " WHERE id = ?1");
 const QUEUE: &str =
-    "INSERT INTO asks (id, application_id, contact_id, kind, text, state, created_at, due_at)
+    "INSERT INTO referral_asks (id, application_id, contact_id, kind, text, state, created_at, due_at)
     SELECT :id, :application_id, :contact_id, :kind, :text, 'queued', :now, :now
-    WHERE NOT EXISTS (SELECT 1 FROM asks WHERE contact_id = :contact_id AND kind = :kind
+    WHERE NOT EXISTS (SELECT 1 FROM referral_asks WHERE contact_id = :contact_id AND kind = :kind
             AND state IN ('queued', 'sending', 'sent', 'unconfirmed'))
         AND EXISTS (SELECT 1 FROM contacts WHERE id = :contact_id AND never_at IS NULL)";
 const SENDING: &str =
-    "UPDATE asks SET state = 'sending', sent_at = ?2 WHERE id = ?1 AND state = 'queued'";
+    "UPDATE referral_asks SET state = 'sending', sent_at = ?2 WHERE id = ?1 AND state = 'queued'";
 const BARE: &str =
-    "UPDATE asks SET text = '' WHERE id = ?1 AND state = 'queued' AND kind = 'invite'";
-const LATER: &str = "UPDATE asks SET due_at = ?2 WHERE id = ?1 AND state = 'queued'";
-const BACK: &str = "UPDATE asks SET state = 'queued', sent_at = NULL, due_at = ?2
+    "UPDATE referral_asks SET text = '' WHERE id = ?1 AND state = 'queued' AND kind = 'invite'";
+const LATER: &str = "UPDATE referral_asks SET due_at = ?2 WHERE id = ?1 AND state = 'queued'";
+const BACK: &str = "UPDATE referral_asks SET state = 'queued', sent_at = NULL, due_at = ?2
     WHERE id = ?1 AND state IN ('queued', 'sending')";
-const READ_AGAIN: &str = "UPDATE asks SET reads = reads + 1, due_at = ?2,
+const READ_AGAIN: &str = "UPDATE referral_asks SET reads = reads + 1, due_at = ?2,
         state = iif(reads + 1 >= ?3, 'unconfirmed', state),
         settled_at = iif(reads + 1 >= ?3, ?4, NULL)
     WHERE id = ?1 AND state = 'sending' RETURNING state";
-const SETTLE: &str = "UPDATE asks SET state = ?2, why = ?3, settled_at = ?4
+const SETTLE: &str = "UPDATE referral_asks SET state = ?2, why = ?3, settled_at = ?4
     WHERE id = ?1 AND state IN ('queued', 'sending', 'unconfirmed')";
-const STOP: &str =
-    "UPDATE asks SET state = 'cancelled', settled_at = ?2 WHERE id = ?1 AND state = 'queued'";
-const STOP_OF: &str = "UPDATE asks SET state = 'cancelled', settled_at = ?2
+const STOP: &str = "UPDATE referral_asks SET state = 'cancelled', settled_at = ?2 WHERE id = ?1 AND state = 'queued'";
+const STOP_OF: &str = "UPDATE referral_asks SET state = 'cancelled', settled_at = ?2
     WHERE contact_id = ?1 AND state = 'queued'";
-const STOP_OF_APPLICATION: &str = "UPDATE asks SET state = 'cancelled', settled_at = ?2
+const STOP_OF_APPLICATION: &str = "UPDATE referral_asks SET state = 'cancelled', settled_at = ?2
     WHERE application_id = ?1 AND state = 'queued'";
 const TRIES: &str = "SELECT application_id, state, finished_at, error_code, max(rowid)
     FROM operations WHERE kind = ?1 AND application_id IS NOT NULL GROUP BY application_id";
 const NEVER: &str = "UPDATE contacts SET never_at = ?2 WHERE id = ?1 AND never_at IS NULL";
 const ACCEPTED: &str = "UPDATE contacts SET accepted_at = ?2, degree = 1
     WHERE handle = ?1 COLLATE NOCASE AND accepted_at IS NULL
-        AND EXISTS (SELECT 1 FROM asks WHERE contact_id = contacts.id AND kind = 'invite'
+        AND EXISTS (SELECT 1 FROM referral_asks WHERE contact_id = contacts.id AND kind = 'invite'
             AND state IN ('sending', 'sent', 'unconfirmed'))";
 const ARCHIVE: &str = "UPDATE contacts SET archived_at = ?1
-    WHERE archived_at IS NULL AND accepted_at IS NULL AND id IN (SELECT contact_id FROM asks
+    WHERE archived_at IS NULL AND accepted_at IS NULL AND id IN (SELECT contact_id FROM referral_asks
         WHERE kind = 'invite' AND state IN ('sent', 'unconfirmed') AND sent_at <= ?2)";
 const REPLY: &str = "INSERT INTO replies (id, contact_id, quote, read_at) VALUES (?1, ?2, ?3, ?4)
     ON CONFLICT (contact_id, quote) DO NOTHING";
