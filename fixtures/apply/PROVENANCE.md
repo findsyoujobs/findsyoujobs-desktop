@@ -188,6 +188,19 @@ A further file, `jazzhr-disability-form.html`, is from [Embark Veterinary's post
 
 The recording holds the element of the disability form and nothing else of the page. It leaves out the scripts, the comments, and the 2 attributes that the survey and JazzHR's own tests put on a field.
 
+## The sent resume on Rillet's form
+
+A further file, `ashby-resume-uploaded.html`, is from [Rillet's posting 6b2d67ca-7798-4321-96c3-4198ddbc95a4](https://jobs.ashbyhq.com/rillet/6b2d67ca-7798-4321-96c3-4198ddbc95a4/application) on Ashby, for an account executive, recorded on 2026-08-11 at 18:08:21 IST by the old app's test of uploads. The old app had put a made-up resume in the field "Resume", and the page had sent it. So the page shows the name of the file, a button to delete it, and "Replace". SHA-256: `35de2c4cf3a62d97aab6df060bd7e0c9ee6c0681681ba6eca239dafd7ac77cc8`.
+
+The same test logged what the page sent during the upload, on 10 forms of 10 employers on Ashby. Each time it sent 3 requests with a POST: `ApiCreateFileUploadHandle` at once, the file itself after about 1 s, and `ApiSetFormValueToFile` after 2 to 3 s.
+
+The recording holds the form's element, with the box "Autofill from resume", the first 5 questions and the button "Submit Application". It leaves out these parts:
+
+- the other 9 questions. 4 of them are pairs of buttons, "Yes" and "No", that need the scripts of the page
+- the scripts and everything outside the form
+- the style sheet, which the old app did not record
+- the mark that the old app put on each field
+
 ## The questions of real forms
 
 `captured.json` holds questions of real application forms, word for word, with the address of each posting. The tests in `crates/core/src/apply/rules/captured_test.rs` read it. Nothing was sent to any of these employers for this file.

@@ -112,6 +112,7 @@ pub enum ErrorCode {
     FormStuck,
     BannerStays,
     FieldNotFilled,
+    UploadUnfinished,
     SubmitRefused,
     SubmitUnconfirmed,
     AlreadySent,

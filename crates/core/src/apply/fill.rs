@@ -683,9 +683,14 @@ impl Filler {
     async fn verify(&mut self) -> Result<(), Stop> {
         for tries in 1..=MOST_TRIES {
             let mut strays = Vec::new();
-            let lost = self.lost_files().await?;
+            let is_sent = self.sheet.has_sent_files().await?;
+            let lost = self.lost_files(is_sent).await?;
             if !lost.is_empty() {
-                return Err(self.not_filled(&lost).await?);
+                let code = match is_sent {
+                    true => ErrorCode::FieldNotFilled,
+                    false => ErrorCode::UploadUnfinished,
+                };
+                return Err(self.not_filled(&lost, code).await?);
             }
             let spots = self.sheet.fields().await?;
             for spot in spots {
@@ -715,7 +720,7 @@ impl Filler {
             }
             if tries == MOST_TRIES {
                 let strays: Vec<FieldKey> = strays.into_iter().map(|spot| spot.key).collect();
-                let stop = self.not_filled(&strays).await?;
+                let stop = self.not_filled(&strays, ErrorCode::FieldNotFilled).await?;
                 let said = strays.into_iter().filter_map(|key| {
                     let planned = self.plan.get(&key)?;
                     let is_said = planned.source == Source::Candidate;
@@ -734,10 +739,9 @@ impl Filler {
         Ok(())
     }
 
-    /// The fields whose file the page still sends when the time is up, or does not show. A form may take
-    /// the field away once it has the file, so this reads the whole page.
-    async fn lost_files(&self) -> Result<Vec<FieldKey>, Stop> {
-        let is_sent = self.sheet.has_sent_files().await?;
+    /// The fields whose file the page still sends, or does not show. A form may take the field away once
+    /// it has the file, so this reads the whole page.
+    async fn lost_files(&self, is_sent: bool) -> Result<Vec<FieldKey>, Stop> {
         let mut lost = Vec::new();
         for (key, planned) in &self.plan {
             if let Some(Fill::File(path)) = &planned.fill
@@ -750,14 +754,14 @@ impl Filler {
     }
 
     /// Records that `keys` do not hold their answers. The stop names the first.
-    async fn not_filled(&mut self, keys: &[FieldKey]) -> Result<Stop, Stop> {
+    async fn not_filled(&mut self, keys: &[FieldKey], code: ErrorCode) -> Result<Stop, Stop> {
         for key in keys {
             self.set(key, AnswerState::Failed, None);
         }
         self.write().await?;
         let label = keys.first().map(|key| key.label.as_str());
         let detail = label.unwrap_or_default();
-        Ok(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
+        Ok(Stop::new(Status::Failed, code, detail))
     }
 
     /// Keeps each answer that the candidate put in the form while they had it. On a page the app has

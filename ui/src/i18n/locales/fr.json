@@ -1028,6 +1028,7 @@
     "form_stuck": "Le formulaire n'est pas passé à la page suivante.",
     "banner_stays": "Une bannière de cookies est restée sur la page après que l'app a appuyé sur son bouton.",
     "field_not_filled": "Un champ du formulaire n'a pas gardé la réponse.",
+    "upload_unfinished": "La page n'a pas fini d'envoyer votre fichier, donc l'app n'a pas envoyé la candidature. Vous pouvez l'envoyer à nouveau.",
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",

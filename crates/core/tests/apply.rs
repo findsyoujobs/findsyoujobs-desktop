@@ -1199,46 +1199,45 @@ async fn in_puna_with(script: &str) -> Outcome<(App, FakeLlm, Value)> {
     in_india(["Puna", "Himachal Pradesh"], form).await
 }
 
-/// How the last run ended on Lever's form, and what its page asked the server for. The recording shows the
-/// resume that went in before it. This page starts without it, draws its name, and then sends it as Ashby's
-/// did in the lab on 2026-11-04: in 3 requests, each after the answer to the one before.
-async fn sending_in_3(last: &str) -> Outcome<([Value; 3], Vec<String>)> {
-    let script = format!(
-        r#"const drawn = document.querySelector(".resume .filename");
+/// Rillet's real form on Ashby, recorded after an upload. Here the page starts without the resume. It draws
+/// the file's name, and then sends the file in 3 requests, each after the answer to the one before, as it did
+/// in each of the 10 uploads that the old app recorded. The first time, the last request gets no answer.
+const ASHBY: &str = concat!(
+    include_str!("../../../fixtures/apply/ashby-resume-uploaded.html"),
+    r#"<script>
+const resume = document.getElementById("_systemfield_resume");
+const drawn = resume.parentElement.querySelector("p span");
 drawn.textContent = "";
-document.getElementById("resume-upload-input").addEventListener("change", async ({{ target }}) => {{
-  drawn.textContent = target.files[0].name;
-  for (const step of ["/handle", "/storage", "{last}"]) await fetch(step, {{ method: "POST" }});
-}});
-document.getElementById("btn-submit").addEventListener("click", () => fetch("/pressed"));"#
-    );
-    let (app, employer, id) = in_puna_with(&script).await?;
-    let form = app.ended(&id).await?;
-    let ended = ["status", "code", "detail"].map(|part| form["runs"][0][part].clone());
-    let asked = employer.requests().into_iter();
-    let mut asked: Vec<_> = asked.map(|one| one.path).collect();
-    asked.retain(|path| ["/handle", "/storage", "/pressed", last].contains(&path.as_str()));
-    app.closed().await?;
-    Ok((ended, asked))
-}
+resume.addEventListener("change", async () => {
+  drawn.textContent = resume.files[0].name;
+  for (const step of ["/handle", "/storage"]) await fetch(step, { method: "POST" });
+  const last = localStorage.last ?? "/never";
+  localStorage.last = "/value";
+  await fetch(last, { method: "POST" });
+});
+document.querySelector(".ashby-application-form-submit-button").addEventListener("click", () => fetch("/pressed"));
+</script>"#
+);
 
 #[tokio::test]
-async fn r11_32_an_upload_that_ends_lets_the_app_press_submit() -> Outcome {
-    let ([status, ..], asked) = sending_in_3("/value").await?;
-    assert_eq!(status, "unconfirmed");
-    let order = ["/handle", "/storage", "/value", "/pressed"];
-    assert!(asked.ends_with(&order.map(str::to_owned)), "{asked:#?}");
-    Ok(())
-}
-
-#[tokio::test]
-async fn r11_32_an_upload_that_does_not_end_stops_the_press() -> Outcome {
-    let ([status, code, detail], asked) = sending_in_3(NEVER).await?;
-    assert_eq!(asked.last().map(String::as_str), Some(NEVER), "{status}");
-    assert_eq!([status, code], ["failed", "field_not_filled"]);
-    let field = detail.as_str().unwrap_or_default();
-    assert!(field.starts_with("Resume/CV"), "{field}");
-    Ok(())
+async fn r11_32_an_upload_that_does_not_end_stops_the_press_and_the_form_can_go_again() -> Outcome {
+    let (app, employer, id) = posted(ASHBY).await?;
+    let asked = |from: usize| {
+        let asked = employer.requests().into_iter().map(|one| one.path);
+        let own = ["/handle", "/storage", NEVER, "/value", "/pressed"];
+        let sent = asked.filter(|path| own.contains(&path.as_str()));
+        sent.skip(from).collect::<Vec<_>>()
+    };
+    let stops = app.applied(&id).await?;
+    assert_eq!(asked(0), ["/handle", "/storage", NEVER]);
+    let run = &stops["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["failed", "upload_unfinished", "Resume"]);
+    let sends = app.applied(&id).await?;
+    let steps = ["/handle", "/storage", "/value", "/pressed"];
+    assert_eq!(asked(3), steps, "{:#}", sends["runs"][0]);
+    assert_eq!(sends["runs"][0]["status"], "unconfirmed");
+    app.closed().await
 }
 
 /// After the press, Lever's page shows a line of its own that the recording hides.
