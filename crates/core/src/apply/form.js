@@ -183,8 +183,10 @@
     return named || null;
   };
 
+  const isTicked = (group, box) => box.type === "checkbox" && box.name !== "" && group.some((one) => one.checked && one.name === box.name);
+
   const refusalOf = (group) => {
-    const own = group.find((node) => node.form && !node.form.noValidate && node.willValidate && !node.validity.valid);
+    const own = group.find((node) => node.form && !node.form.noValidate && node.willValidate && !node.validity.valid && !isTicked(group, node));
     return own ? own.validationMessage || "invalid" : null;
   };
 

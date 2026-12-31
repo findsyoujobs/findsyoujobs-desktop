@@ -32,6 +32,7 @@ The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.
 | File | Recorded at, IST | What the page did | SHA-256 |
 |---|---|---|---|
 | `greenhouse-empty-menu.html` | 06:52:57 | It showed its last menu, "Would you say you have a disability?", empty, and the 3 menus before it with "I don't wish to answer". A click opened the empty menu, so the recording holds its choices | `87261774216de02eaf98bf8d141c23fb18dbf7e3cf56f380e2381781bc790ffc` |
+| `greenhouse-1-box-ticked.html` | 06:56:06 | Chrome called the 3 empty boxes of "Select all days you are available to work" invalid, though the fourth was ticked. Every other field held its answer | `e2c050bb78f62626536c11084a3fec646eb73f2eeee296eaf19b4a0e9f090bc7` |
 
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 

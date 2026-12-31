@@ -486,3 +486,17 @@ async fn r11_32_a_menu_does_not_count_the_answers_of_its_neighbours_as_its_own()
     );
     Ok(())
 }
+
+/// Greenhouse's own script takes the form with 1 box of the group ticked. The recording has no script, so
+/// Chrome holds the press there, and the page says nothing after it.
+#[tokio::test]
+async fn r11_32_a_group_of_boxes_with_1_ticked_does_not_stop_the_press() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/greenhouse-1-box-ticked.html");
+    let form = at_doordash(form).await?;
+    let days = answered(&form, "Select all days you are available to work");
+    assert_eq!(days, ["candidate", "Weekdays (Monday-Friday)", "filled"]);
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["unconfirmed", "submit_unconfirmed"], "{run:#}");
+    Ok(())
+}
