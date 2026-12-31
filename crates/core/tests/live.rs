@@ -13,7 +13,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::browser::{Answers, Frame, Jar};
+use findsyoujobs_core::browser::{Answers, Frame, Jar, Key, PageError};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -355,5 +355,60 @@ async fn no_page_is_live_before_its_posting_answers() -> Outcome {
     app.call("operations.cancel", run).await?;
     let left = async { Ok(slow.until_a_client_left().await?) };
     soon(&app.seam, left).await??;
+    app.close_chrome().await
+}
+
+fn at(event: &Value) -> Value {
+    json!({ "page": 1, "events": [event] })
+}
+
+#[tokio::test]
+async fn r9_5_the_candidate_drives_a_live_page_from_take_control_to_hand_back() -> Outcome {
+    let app = App::start().await?;
+    let tab = app.ctx.browser.open(Jar::Profile).await?;
+    let run = app.ctx.live.watch("an application".into(), tab.page());
+    let live = app.pages(1).await?;
+    assert_eq!(live[0]["is_taken"], false);
+    let hears = "globalThis.heard = []; for (const name of ['mousedown', 'mousemove', 'keydown'])
+        addEventListener(name, ({ type, clientX, clientY, key, detail }) =>
+            globalThis.heard.push(type === 'keydown' ? key : [type, clientX / innerWidth, Math.round(clientY / innerHeight * 100), detail]))";
+    tab.page().read(hears).await?;
+    let mouse = |action: &str, x: f64| json!({ "type": "mouse", "action": action, "x": x, "y": 0.5, "held": false, "wheel": 0.0 });
+    let press = mouse("mousePressed", 0.25);
+    let early = app.call("browser.input", at(&press)).await;
+    let not_yours = (ErrorCode::BrowserFailed, "not_in_control".to_owned());
+    let why = |error: CoreError| (error.code(), error.detail().to_owned());
+    assert_eq!(early.map_err(why), Err(not_yours.clone()));
+
+    let mut events = app.ctx.events.subscribe();
+    app.call("browser.take_control", json!({ "page": 1 }))
+        .await?;
+    assert!(matches!(events.try_recv()?, Event::PagesChanged));
+    assert_eq!(app.pages(1).await?[0]["is_taken"], true);
+    let key = json!({ "type": "key", "down": true, "key": "k", "code": "KeyK", "key_code": 75 });
+    let lift = mouse("mouseReleased", 0.25);
+    let aside = mouse("mouseMoved", 0.75);
+    let all = json!({ "page": 1, "events": [press, lift, aside, key] });
+    app.call("browser.input", all).await?;
+    let heard = tab.page().read("globalThis.heard").await?;
+    let wanted = json!([["mousedown", 0.25, 50, 1], ["mousemove", 0.75, 50, 0], "k"]);
+    assert_eq!(heard, wanted);
+    let root = tab.page().find("html").await?;
+    let own = tab.page().press(&root, Key::Escape).await;
+    assert_eq!(own, Err(PageError::TakenOver));
+
+    app.call("browser.hand_back", json!({ "page": 1 })).await?;
+    assert!(matches!(events.try_recv()?, Event::PagesChanged));
+    assert_eq!(app.pages(1).await?[0]["is_taken"], false);
+    let late = app.call("browser.input", at(&aside)).await;
+    assert_eq!(late.map_err(why), Err(not_yours));
+
+    drop(run);
+    for action in ["browser.take_control", "browser.hand_back"] {
+        let gone = app.call(action, json!({ "page": 1 })).await;
+        let refused = gone.map_err(|error| error.code());
+        assert_eq!(refused, Err(ErrorCode::PageClosed), "{action}");
+    }
+    tab.close().await?;
     app.close_chrome().await
 }

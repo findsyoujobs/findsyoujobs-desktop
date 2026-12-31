@@ -1,18 +1,21 @@
-//! The point of no return. [`press`] is the 1 place that clicks a form's submit, and the app reads
+//! The point of no return. [`settle`] is the 1 place that clicks a form's submit, and the app reads
 //! what became of it (`coding-agent/docs/design/applying.md`, section 5.7).
 
 use std::sync::Arc;
 
 use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
+use tokio::select;
 use tokio::sync::oneshot;
 
-use super::form::{FieldKey, Sheet, Sight, Spot};
+use super::form::{FieldKey, SENDS, Sheet, Sight, Spot};
 use super::refusal;
+use super::run::Started;
 use super::words::Said;
-use crate::browser::{BrowserError, Node, PageError};
+use crate::browser::{BrowserError, Driver, Node, PageError};
 use crate::clock::Deadline;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::runner::kinds::OpCtx;
 
 const LONGEST_NEWS: usize = 40;
 const LONGEST_EVIDENCE: usize = 300;
@@ -112,12 +115,28 @@ pub(super) enum Verdict {
     Unclear(String),
 }
 
-/// How a click ended.
+impl Verdict {
+    fn is_told(&self) -> bool {
+        !matches!(self, Self::Wants(..) | Self::Unclear(_))
+    }
+}
+
+/// A form that may go out now, by the app's click or by the candidate's.
+pub(super) struct Submit {
+    pub run: OpCtx,
+    pub run_id: String,
+    pub sheet: Arc<Sheet>,
+    pub before: Shown,
+    /// Locked until the database says how the form settled.
+    pub started: Started,
+}
+
+/// How a click ended, or what the candidate did in its place.
 pub(super) enum Clicked {
     /// The click did not reach the button, so nothing went out.
     Not(BrowserError),
-    /// The form shows what is wrong, and stays open.
-    Wrong(Vec<(FieldKey, String)>),
+    /// The form stays open, and may show what is wrong.
+    Open(Vec<(FieldKey, String)>),
     /// The run ended this way, and the database says so.
     Ended(End),
 }
@@ -154,6 +173,21 @@ impl Shown {
     pub fn url(&self) -> &str {
         let own = self.sights.iter().find(|sight| sight.top);
         own.map(|sight| sight.url.as_str()).unwrap_or_default()
+    }
+
+    /// Whether the form still waits for its click, once the candidate had the page.
+    fn is_open_since(&self, before: &Self) -> bool {
+        let sends = |text: &&String| Said::new(text).is_any(&SENDS);
+        let sent = |shown: &Self| {
+            let presses = shown.sights.iter().flat_map(|sight| &sight.presses);
+            presses.filter(sends).count()
+        };
+        let document = |sight: &Sight| sight.mark.split(' ').next().map(str::to_owned);
+        let here: Vec<_> = self.sights.iter().map(document).collect();
+        let mut forms = before.sights.iter().filter(|sight| sight.fields > 0);
+        sent(self) <= sent(before)
+            && self.sights.iter().any(|sight| sight.fields > 0)
+            && (!before.has_submit || forms.all(|form| here.contains(&document(form))))
     }
 
     fn marks(&self) -> Vec<String> {
@@ -231,6 +265,14 @@ pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
     (now.can_submit && !now.errors.is_empty()).then(|| Verdict::Wrong(now.errors.clone()))
 }
 
+/// What the page says after a hand back. An error on a form that nobody sent answers no click.
+fn judge_back(before: &Shown, now: &Shown) -> Option<Verdict> {
+    let told = judge(before, now);
+    let is_over = matches!(&told, Some(one) if one.is_told() && !matches!(one, Verdict::Wrong(_)));
+    let is_open = now.is_open_since(before) && !is_over;
+    is_open.then(|| Verdict::Wrong(Vec::new())).or(told)
+}
+
 fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> {
     let end = |status, code: Option<ErrorCode>, detail: String, evidence: String| End {
         status,
@@ -271,23 +313,22 @@ fn proves_no_press(error: &BrowserError) -> bool {
                 | PageError::TargetHidden
                 | PageError::WrongField { .. }
                 | PageError::SelectorMissing { .. }
+                | PageError::TakenOver
         )
     )
 }
 
-/// Reads the page until it says what became of the form, or the deadline passes. `told` hears that
-/// this deadline runs. It gives the last address the page showed too, because a page that waits for its
-/// server may answer nothing more.
-async fn settled(
-    ctx: &Ctx,
-    sheet: &Sheet,
-    before: &Shown,
-    told: impl FnOnce(),
-) -> (Verdict, String) {
+/// Reads the page until it says what became of the form, or the deadline passes. It gives the last
+/// address the page showed too, because a page that waits for its server may answer nothing more.
+async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
+    let (sheet, before, clock) = (&form.sheet, &form.before, &form.run.core.clock);
     let mut url = before.url().to_owned();
     let read = async {
-        told();
-        let mut known = before.marks();
+        let mut known = Vec::new();
+        if is_clicked {
+            form.run.progress(0.9, "sending");
+            known = before.marks();
+        }
         loop {
             match sheet.changed(&known, Deadline::SUBMIT_ANSWER).await {
                 Ok(Some(_)) => {}
@@ -297,6 +338,7 @@ async fn settled(
             match Shown::read(sheet).await {
                 Ok(now) => {
                     now.url().clone_into(&mut url);
+                    let judge = if is_clicked { judge } else { judge_back };
                     if let Some(verdict) = judge(before, &now) {
                         return verdict;
                     }
@@ -307,28 +349,53 @@ async fn settled(
             }
         }
     };
-    let ended = ctx.clock.within(Deadline::SUBMIT_ANSWER, read).await;
+    let ended = clock.within(Deadline::SUBMIT_ANSWER, read).await;
     let late = |_| Verdict::Unclear("the page said nothing in time".to_owned());
     (ended.unwrap_or_else(late), url)
 }
 
-/// Clicks submit and settles what became of it. This is the point of no return: the database says
-/// that the form may be out before the mouse moves, and it refuses a second click by itself.
+/// `false` says that the candidate stopped the run, or that the page ended.
+async fn handed_back(form: &Submit) -> bool {
+    select! {
+        biased;
+        () = form.run.cancel.cancelled() => false,
+        back = form.sheet.tab.page().handed_back() => back
+            .inspect_err(|error| eprintln!("the page ended in the candidate's hands: {error}"))
+            .is_ok(),
+    }
+}
+
+/// A CAPTCHA is the candidate's to solve, and while they have the page only its own word ends the wait.
+async fn settled(form: &Submit, is_clicked: bool) -> (Verdict, String) {
+    let mut is_last = false;
+    loop {
+        let (verdict, url) = read(form, is_clicked).await;
+        let is_puzzle = matches!(verdict, Verdict::Wants(ErrorCode::CaptchaShown, _));
+        if is_last && is_puzzle {
+            return (Verdict::Wrong(Vec::new()), url);
+        }
+        let is_taken = form.sheet.tab.page().driver() != Driver::App;
+        if is_last || verdict.is_told() || !is_puzzle && !is_taken {
+            return (verdict, url);
+        }
+        if is_puzzle {
+            form.run.progress(0.9, "captcha");
+        }
+        is_last = !handed_back(form).await;
+    }
+}
+
+/// Clicks `button` and settles what became of it. This is the point of no return: the database says
+/// that the form may be out before the mouse moves, and it refuses a second click by itself. With no
+/// button, the candidate has the page, or gets it next.
 ///
-/// The work goes on in a task of its own, so a cancel or a dropped run never loses its end. `told`
-/// hears that the click went out.
-pub(super) async fn press(
-    ctx: Ctx,
-    sheet: Arc<Sheet>,
-    run_id: String,
-    button: Node,
-    before: Shown,
-    told: impl FnOnce() + Send + 'static,
-) -> Result<Clicked, CoreError> {
+/// The work goes on in a task of its own, so a cancel or a dropped run never loses its end.
+pub(super) async fn settle(form: Submit, button: Option<Node>) -> Result<Clicked, CoreError> {
+    let settling = Arc::clone(&form.started).lock_owned().await;
     let (sender, receiver) = oneshot::channel();
     tokio::spawn(async move {
-        let is_wanted = || !sender.is_closed();
-        let clicked = clicked(&ctx, &sheet, &run_id, &button, &before, is_wanted, told).await;
+        let _settling = settling;
+        let clicked = clicked(&form, button.as_ref()).await;
         let Err(unheard) = sender.send(clicked) else {
             return;
         };
@@ -341,7 +408,7 @@ pub(super) async fn press(
                 evidence_from: None,
                 evidence: String::new(),
             };
-            if let Err(error) = keep_end(&ctx, &run_id, &end).await {
+            if let Err(error) = keep_end(&form.run.core, &form.run_id, &end).await {
                 eprintln!("the end of a cancelled run was not kept: {error}");
             }
         }
@@ -358,18 +425,17 @@ pub(super) async fn keep_end(ctx: &Ctx, run_id: &str, end: &End) -> Result<(), C
         .await?)
 }
 
-async fn clicked(
-    ctx: &Ctx,
-    sheet: &Sheet,
-    run_id: &str,
-    button: &Node,
-    before: &Shown,
-    is_wanted: impl Fn() -> bool,
-    told: impl FnOnce(),
-) -> Result<Clicked, CoreError> {
-    let (id, now) = (run_id.to_owned(), ctx.clock.now());
+async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreError> {
+    let (ctx, run_id) = (&form.run.core, &form.run_id);
+    if button.is_none() {
+        select! {
+            taken = form.sheet.tab.page().taken() => taken.map_err(BrowserError::from)?,
+            () = form.run.cancel.cancelled() => return Ok(Clicked::Open(Vec::new())),
+        }
+    }
+    let (id, now, is_clicked) = (run_id.clone(), ctx.clock.now(), button.is_some());
     let pass = move |db: &_| {
-        if apply::submitting(db, &id, now)? {
+        if apply::submitting(db, &id, now, is_clicked)? {
             return Ok(None);
         }
         let run = apply::get(db, &id)?;
@@ -383,14 +449,18 @@ async fn clicked(
         let id = run_id.to_owned();
         ctx.store.write(move |db| apply::not_sent(db, &id)).await
     };
-    if !is_wanted() {
+    if is_clicked && form.run.cancel.is_cancelled() {
         back().await?;
         return Err(CoreError::new(
             ErrorCode::Cancelled,
             "the run was cancelled",
         ));
     }
-    match sheet.click(button).await {
+    let clicked = match button {
+        Some(button) => form.sheet.click(button).await.map(|_| true),
+        None => Ok(handed_back(form).await),
+    };
+    match clicked {
         Err(error) if proves_no_press(&error) => {
             back().await?;
             return Ok(Clicked::Not(error));
@@ -398,11 +468,11 @@ async fn clicked(
         Err(error) => eprintln!("the submit click ended with {error}, so the app reads the page"),
         Ok(_) => {}
     }
-    let (verdict, url) = settled(ctx, sheet, before, told).await;
+    let (verdict, url) = settled(form, is_clicked).await;
     match ended(verdict, url) {
         Err(fields) => {
             back().await?;
-            Ok(Clicked::Wrong(fields))
+            Ok(Clicked::Open(fields))
         }
         Ok(end) => {
             keep_end(ctx, run_id, &end).await?;
@@ -410,6 +480,9 @@ async fn clicked(
         }
     }
 }
+
+#[cfg(test)]
+mod hand_test;
 
 #[cfg(test)]
 mod tests {

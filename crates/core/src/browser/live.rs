@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex as Lock, MutexGuard, PoisonError};
 
-use findsyoujobs_cdp::page::{Cast, Page, PageError};
+use findsyoujobs_cdp::page::{Cast, Driver, Hand, Page, PageError};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -41,6 +41,8 @@ pub struct LivePage {
     pub frames_a_second: u32,
     /// How far the form is, or null while the app has not read it yet.
     pub answers: Option<Answers>,
+    /// Whether the candidate drives it now, and not the app.
+    pub is_taken: bool,
 }
 
 /// How many answers a form has got and still wants.
@@ -62,6 +64,23 @@ pub struct ShowPage {
     /// The room for the picture, in the display's own pixels.
     pub width: u32,
     pub height: u32,
+}
+
+/// The input of `browser.take_control` and `browser.hand_back`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DrivePage {
+    pub page: u32,
+}
+
+/// The input of `browser.input`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct PageInput {
+    pub page: u32,
+    pub events: Vec<Hand>,
 }
 
 /// 1 picture of a live page.
@@ -204,10 +223,21 @@ impl Live {
         }
     }
 
-    fn found(&self, id: u32) -> Option<(Page, CancellationToken)> {
+    fn found(&self, id: u32) -> Result<(Page, CancellationToken), CoreError> {
         let open = self.open();
-        let found = open.iter().find(|open| open.id == id)?;
-        Some((found.page.clone(), found.ended.child_token()))
+        let found = open.iter().find(|open| open.id == id);
+        let found = found.map(|open| (open.page.clone(), open.ended.child_token()));
+        let detail = format!("no run works on page {id} any more");
+        found.ok_or_else(|| CoreError::new(ErrorCode::PageClosed, detail))
+    }
+
+    async fn acted<T>(
+        &self,
+        act: impl Future<Output = Result<T, PageError>>,
+    ) -> Result<T, CoreError> {
+        let done = self.clock.within(Deadline::PAGE_ACTION, act).await;
+        let done = done.map_err(|_| BrowserError::Deadline)?;
+        Ok(done.map_err(BrowserError::from)?)
     }
 
     async fn start(
@@ -215,15 +245,8 @@ impl Live {
         view: &mut Option<View>,
         asked: ShowPage,
     ) -> Result<(), CoreError> {
-        let Some((page, stop)) = self.found(asked.page) else {
-            let detail = format!("no run works on page {} any more", asked.page);
-            return Err(CoreError::new(ErrorCode::PageClosed, detail));
-        };
-        let cast = page.cast(asked.width, asked.height);
-        let cast = self.clock.within(Deadline::PAGE_ACTION, cast).await;
-        let cast = cast
-            .map_err(|_| BrowserError::Deadline)?
-            .map_err(BrowserError::from)?;
+        let (page, stop) = self.found(asked.page)?;
+        let cast = self.acted(page.cast(asked.width, asked.height)).await?;
         *view = Some(View {
             cast: tokio::spawn(Arc::clone(self).show(cast, page, asked.page, stop.clone())),
             stop,
@@ -310,6 +333,7 @@ pub async fn pages(ctx: Ctx, _input: NoInput) -> Result<LivePages, CoreError> {
         url: open.page.url(),
         frames_a_second: open.frames_a_second,
         answers: open.answers,
+        is_taken: open.page.driver() == Driver::Candidate,
     });
     Ok(LivePages {
         pages: pages.collect(),
@@ -331,5 +355,28 @@ pub async fn hide_page(ctx: Ctx, _input: NoInput) -> Result<NoOutput, CoreError>
     if let Some(old) = ctx.live.view.lock().await.take() {
         old.end().await;
     }
+    Ok(NoOutput {})
+}
+
+/// Gives a page to the candidate. The input that the app sends now ends first, and then the app waits.
+pub async fn take_control(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreError> {
+    let (page, _) = ctx.live.found(input.page)?;
+    ctx.live.acted(page.take_control()).await?;
+    ctx.live.changed();
+    Ok(NoOutput {})
+}
+
+/// Gives a page back to the app, which reads it anew and goes on.
+pub async fn hand_back(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreError> {
+    let (page, _) = ctx.live.found(input.page)?;
+    ctx.live.acted(page.hand_back()).await?;
+    ctx.live.changed();
+    Ok(NoOutput {})
+}
+
+/// Sends what the candidate does over the picture of a page to the page itself.
+pub async fn input(ctx: Ctx, input: PageInput) -> Result<NoOutput, CoreError> {
+    let (page, _) = ctx.live.found(input.page)?;
+    ctx.live.acted(page.forward(&input.events)).await?;
     Ok(NoOutput {})
 }

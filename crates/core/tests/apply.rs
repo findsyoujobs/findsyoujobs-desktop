@@ -14,6 +14,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use findsyoujobs_core::apply;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::CoreError;
@@ -136,8 +137,8 @@ impl App {
         Ok(application["card"]["id"].clone())
     }
 
-    /// Queues the form of an application and waits until the run ends.
-    async fn applied(&self, id: &Value) -> Outcome<Value> {
+    /// Queues the form of an application and waits until the app fills it.
+    async fn start(&self, id: &Value) -> Outcome {
         let mut events = self.ctx.events.subscribe();
         self.call("apply.start", json!({ "id": id })).await?;
         let is_filling = async {
@@ -149,7 +150,11 @@ impl App {
                 }
             }
         };
-        self.soon(None, is_filling).await?;
+        self.soon(None, is_filling).await
+    }
+
+    /// The form of an application once its run ended.
+    async fn ended(&self, id: &Value) -> Outcome<Value> {
         let has_ended = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
@@ -161,6 +166,31 @@ impl App {
             }
         };
         self.soon(Some(Duration::from_mins(1)), has_ended).await
+    }
+
+    /// Gives the page to the candidate once the app has read its form, and waits until the run says that
+    /// the form may be out.
+    async fn given_away(&self, id: &Value) -> Outcome {
+        let is_read = async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                let live = self.call("browser.pages", json!({})).await?;
+                if live["pages"][0]["answers"].is_object() {
+                    return Ok(live["pages"][0]["id"].clone());
+                }
+                while !matches!(events.recv().await?, Event::PagesChanged) {}
+            }
+        };
+        let page = self.soon(None, is_read).await?;
+        self.call("browser.take_control", json!({ "page": page }))
+            .await?;
+        let is_out = async {
+            while self.call("apply.get", json!({ "id": id })).await?["runs"][0]["status"]
+                != "submitting"
+            {}
+            Ok(())
+        };
+        self.soon(None, is_out).await
     }
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
@@ -195,14 +225,21 @@ impl App {
     }
 }
 
-/// InMobi's form drew no resume after the app put it in, and its file input still held it.
-async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
+/// The app with an application for the posting whose form is `form`, and the server that plays it.
+async fn posted(form: &'static str) -> Outcome<(App, FakeLlm, Value)> {
     let (app, employer) = (App::ready().await?, FakeLlm::start().await?);
     let page = [("Content-Type", "text/html; charset=utf-8")];
     employer.otherwise(move |_| Reply::new(200, &page).chunk(form));
     let posting = format!("{}{POSTING}", employer.url());
     let id = app.application(posting).await?;
-    let form = app.applied(&id).await?;
+    Ok((app, employer, id))
+}
+
+/// InMobi's form drew no resume after the app put it in, and its file input still held it.
+async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
+    let (app, employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
 
     let asked = employer.requests().into_iter();
     let asked = asked.filter(|one| one.path.starts_with(POSTING)).count();
@@ -228,4 +265,57 @@ async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
 async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
     let form = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
     never_goes_out_without_its_resume(form).await
+}
+
+const FORM: &str = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
+
+#[tokio::test]
+async fn r9_5_what_the_candidate_types_in_the_form_stays_after_the_hand_back() -> Outcome {
+    let (app, _employer, id) = posted(FORM).await?;
+    app.start(&id).await?;
+    app.given_away(&id).await?;
+    let press = |down: bool, key: &str, code: &str, key_code: u8| json!({ "type": "key", "down": down, "key": key, "code": code, "key_code": key_code });
+    let to_the_first_name = [("Tab", "Tab", 9), ("Tab", "Tab", 9), ("k", "KeyK", 75)];
+    let keys = to_the_first_name.into_iter();
+    let keys =
+        keys.flat_map(|(key, code, by)| [true, false].map(|down| press(down, key, code, by)));
+    let input = json!({ "page": 1, "events": keys.collect::<Vec<_>>() });
+    app.call("browser.input", input).await?;
+    app.call("browser.hand_back", json!({ "page": 1 })).await?;
+
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().cloned().unwrap_or_default();
+    let of = |label: &str| {
+        let mut own = answers.iter().filter(|one| one["label"] == label);
+        let own = own.next().cloned().unwrap_or_default();
+        [
+            own["source"].clone(),
+            own["answer"].clone(),
+            own["state"].clone(),
+        ]
+    };
+    assert_eq!(of("First Name"), ["candidate", "k", "filled"]);
+    assert_eq!(of("Last Name"), ["applicant", "Verma", "filled"]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
+async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> Outcome {
+    let (app, _employer, id) = posted(FORM).await?;
+    app.start(&id).await?;
+    app.given_away(&id).await?;
+    apply::recover(&app.ctx).await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    let runs = form["runs"].as_array().cloned().unwrap_or_default();
+    let ends: Vec<_> = runs
+        .iter()
+        .map(|run| (&run["status"], &run["code"]))
+        .collect();
+    assert_eq!(
+        ends,
+        [(&json!("unconfirmed"), &json!("submit_unconfirmed"))]
+    );
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
 }

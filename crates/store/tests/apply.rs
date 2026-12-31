@@ -70,12 +70,15 @@ fn an_application_that_went_out_or_may_have_takes_no_second_submit() -> Outcome 
     ] {
         let (db, application) = database()?;
         let first = start(&db, &application, 2)?;
-        assert!(apply::submitting(&db, &first, 3)?);
-        assert!(!apply::submitting(&db, &first, 4)?, "1 click passes once");
+        assert!(apply::submitting(&db, &first, 3, true)?);
+        assert!(
+            !apply::submitting(&db, &first, 4, true)?,
+            "1 click passes once"
+        );
         apply::end(&db, &first, &ended(status), 5)?;
         assert!(apply::is_sent(&db, &application)?, "{status}");
         let second = start(&db, &application, 6)?;
-        let refused = apply::submitting(&db, &second, 7);
+        let refused = apply::submitting(&db, &second, 7, true);
         let moved = status != Status::Unconfirmed;
         if moved {
             assert!(!refused?, "{status}: it stands in Applied");
@@ -102,7 +105,7 @@ fn an_application_that_did_not_go_out_can_be_sent_later() -> Outcome {
         apply::end(&db, &first, &ended(status), 5)?;
         assert!(!apply::is_sent(&db, &application)?, "{status}");
         let second = start(&db, &application, 6)?;
-        assert!(apply::submitting(&db, &second, 7)?, "{status}");
+        assert!(apply::submitting(&db, &second, 7, true)?, "{status}");
         assert_eq!(stage(&db, &application)?, Stage::Queued);
     }
     Ok(())
@@ -113,14 +116,14 @@ fn an_application_that_was_removed_or_left_the_queue_never_passes_the_click() ->
     let (db, application) = database()?;
     let run = start(&db, &application, 2)?;
     applications::remove(&db, &application, 3)?;
-    assert!(!apply::submitting(&db, &run, 4)?);
+    assert!(!apply::submitting(&db, &run, 4, true)?);
     applications::restore(&db, &application)?;
     for stage in [Stage::Rejected, Stage::Interviewing, Stage::Applied] {
         applications::change_stage(&db, &application, stage, RequestedBy::User, 5)?;
-        assert!(!apply::submitting(&db, &run, 6)?, "{stage}");
+        assert!(!apply::submitting(&db, &run, 6, true)?, "{stage}");
     }
     applications::change_stage(&db, &application, Stage::Queued, RequestedBy::User, 7)?;
-    assert!(apply::submitting(&db, &run, 8)?);
+    assert!(apply::submitting(&db, &run, 8, true)?);
     Ok(())
 }
 
@@ -131,7 +134,7 @@ fn a_new_run_takes_the_place_of_one_before_the_click_and_never_of_one_past_it() 
     let second = start(&db, &application, 3)?;
     let left = apply::get(&db, &first)?.ok_or("no run")?;
     assert_eq!((left.status, left.ended_at), (Status::Interrupted, Some(3)));
-    assert!(apply::submitting(&db, &second, 4)?);
+    assert!(apply::submitting(&db, &second, 4, true)?);
     assert!(start(&db, &application, 5).is_err(), "2 runs at once");
     Ok(())
 }
@@ -141,7 +144,7 @@ fn a_run_that_breaks_off_past_the_click_is_unconfirmed() -> Outcome {
     for status in [Status::Failed, Status::Cancelled, Status::WaitingForUser] {
         let (db, application) = database()?;
         let run = start(&db, &application, 2)?;
-        assert!(apply::submitting(&db, &run, 3)?);
+        assert!(apply::submitting(&db, &run, 3, true)?);
         apply::cancelled(&db, &run, 4)?;
         assert_eq!(apply::get(&db, &run)?.ok_or("no run")?.ended_at, None);
         apply::end(&db, &run, &ended(status), 5)?;
@@ -156,11 +159,11 @@ fn a_run_that_breaks_off_past_the_click_is_unconfirmed() -> Outcome {
 fn a_refusal_the_form_showed_gives_the_run_1_more_click() -> Outcome {
     let (db, application) = database()?;
     let run = start(&db, &application, 2)?;
-    assert!(apply::submitting(&db, &run, 3)?);
+    assert!(apply::submitting(&db, &run, 3, true)?);
     apply::not_sent(&db, &run)?;
     let open = apply::get(&db, &run)?.ok_or("no run")?;
     assert_eq!((open.status, open.submitted_at), (Status::Filling, None));
-    assert!(apply::submitting(&db, &run, 4)?);
+    assert!(apply::submitting(&db, &run, 4, true)?);
     let open = apply::get(&db, &run)?.ok_or("no run")?;
     assert_eq!((open.clicks, open.submitted_at), (2, Some(4)));
     Ok(())
@@ -174,7 +177,7 @@ fn a_restart_leaves_a_run_past_the_click_unconfirmed_until_the_candidate_tells()
     ] {
         let (db, application) = database()?;
         let run = start(&db, &application, 2)?;
-        assert!(apply::submitting(&db, &run, 3)?);
+        assert!(apply::submitting(&db, &run, 3, true)?);
         apply::recover(&db, "submit_unconfirmed", 9)?;
         let left = apply::get(&db, &run)?.ok_or("no run")?;
         assert_eq!(left.status, Status::Unconfirmed);
@@ -187,6 +190,30 @@ fn a_restart_leaves_a_run_past_the_click_unconfirmed_until_the_candidate_tells()
         assert_eq!(told.evidence_from, Some(EvidenceFrom::User));
         assert_eq!(stage(&db, &application)?, applied);
     }
+    Ok(())
+}
+
+#[test]
+fn r9_5_a_form_in_the_hands_of_the_candidate_may_be_out_until_the_app_has_read_it() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(apply::submitting(&db, &run, 3, false)?);
+    let open = apply::get(&db, &run)?.ok_or("no run")?;
+    assert_eq!((open.status, open.clicks), (Status::Submitting, 0));
+    assert_eq!((open.submitted_at, open.ended_at), (Some(3), None));
+    assert!(
+        !apply::submitting(&db, &run, 4, true)?,
+        "the app clicked too"
+    );
+    apply::not_sent(&db, &run)?;
+    assert!(apply::submitting(&db, &run, 5, true)?);
+    apply::not_sent(&db, &run)?;
+    assert!(apply::submitting(&db, &run, 7, false)?);
+    assert_eq!(apply::get(&db, &run)?.ok_or("no run")?.clicks, 1);
+    apply::recover(&db, "submit_unconfirmed", 9)?;
+    let left = apply::get(&db, &run)?.ok_or("no run")?;
+    assert_eq!(left.status, Status::Unconfirmed);
+    assert!(apply::to_resume(&db)?.is_empty(), "it could go out twice");
     Ok(())
 }
 
@@ -249,7 +276,7 @@ const CLICK: i64 = 1_000_000;
 
 fn clicked(db: &Connection, application: &str) -> Outcome<String> {
     let run = start(db, application, CLICK - 1)?;
-    assert!(apply::submitting(db, &run, CLICK)?);
+    assert!(apply::submitting(db, &run, CLICK, true)?);
     Ok(run)
 }
 

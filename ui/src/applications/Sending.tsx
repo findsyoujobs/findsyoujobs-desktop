@@ -14,7 +14,7 @@ import type { SendingStore } from "./forms";
 
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat";
 const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white";
-const steps = ["resume", "opening", "filling", "sending"] as const;
+const steps = ["resume", "opening", "filling", "captcha", "sending"] as const;
 
 type Props = { shell: Ready; store: SendingStore };
 type Running = { form: ApplicationForm; step: string | undefined; watch: () => void };

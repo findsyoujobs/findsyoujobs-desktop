@@ -1,10 +1,11 @@
-import { useCallback, useSyncExternalStore } from "react";
-import type { ApplyStatus } from "../api/types";
+import { type KeyboardEvent, type MouseEvent, type PointerEvent, useCallback, useSyncExternalStore, type WheelEvent } from "react";
+import type { ApplyStatus, LivePage, MouseAction } from "../api/types";
 import type { ApplicationsStore } from "../applications/tracker";
 import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
 import { count } from "../discover/words";
 import { Failure } from "../Failure";
+import type { Translate } from "../i18n/i18n";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import type { LiveStore } from "./store";
@@ -21,16 +22,50 @@ function Skeleton() {
   );
 }
 
-function Picture({ store, page }: { store: LiveStore; page: number }) {
-  const watch = useCallback((canvas: HTMLCanvasElement) => store.watch(page, canvas), [store, page]);
-  return <canvas ref={watch} className="size-full bg-white object-contain object-top" />;
+type OnCanvas<Event> = Event & { currentTarget: HTMLCanvasElement };
+
+function Picture({ t, store, page: { id, is_taken } }: { t: Translate; store: LiveStore; page: LivePage }) {
+  const watch = useCallback((canvas: HTMLCanvasElement) => store.watch(id, canvas), [store, id]);
+
+  function mouse(action: MouseAction, { currentTarget, button, nativeEvent: { offsetX, offsetY, buttons } }: OnCanvas<MouseEvent>, wheel = 0): void {
+    if (button > 0) return;
+    const { width, height, clientWidth, clientHeight } = currentTarget;
+    const scale = Math.min(clientWidth / width, clientHeight / height);
+    const inside = (part: number) => Math.min(1, Math.max(0, part));
+    store.send({ type: "mouse", action, x: inside((offsetX - clientWidth / 2) / scale / width + 0.5), y: inside(offsetY / scale / height), held: buttons % 2 === 1, wheel });
+  }
+
+  function press(event: KeyboardEvent): void {
+    const { type, key, code, keyCode: key_code, metaKey, ctrlKey, altKey, shiftKey } = event;
+    if (metaKey || (ctrlKey && !altKey) || (key === "Tab" && shiftKey)) return;
+    event.preventDefault();
+    store.send({ type: "key", down: type === "keydown", key, code, key_code });
+  }
+
+  const hands = {
+    role: "application", "aria-label": t("live.hands"), tabIndex: 0,
+    onPointerDown(event: OnCanvas<PointerEvent>) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      mouse("mousePressed", event);
+    },
+    onPointerMove: (event: OnCanvas<PointerEvent>) => mouse("mouseMoved", event),
+    onPointerUp: (event: OnCanvas<PointerEvent>) => mouse("mouseReleased", event),
+    onWheel: (event: OnCanvas<WheelEvent>) => mouse("mouseWheel", event, event.deltaY),
+    onKeyDown: press, onKeyUp: press,
+  };
+  return (
+    <>
+      <canvas ref={watch} {...(is_taken && hands)} className="size-full bg-white object-contain object-top" />
+      {is_taken && <span className="pointer-events-none absolute start-3 bottom-3 flex h-7 items-center rounded-full bg-ink px-[11px] text-11.5 font-bold text-bg">{t("live.hands")}</span>}
+    </>
+  );
 }
 
 const tones = {
-  acc: { box: "bg-accSoft", ink: "text-accText" },
-  good: { box: "bg-goodSoft", ink: "text-goodInk" },
-  warn: { box: "bg-warnSoft", ink: "text-warnInk" },
-  plain: { box: "bg-fill", ink: "text-ink2" },
+  acc: { box: "bg-accSoft", ink: "text-accText", dot: "bg-acc" },
+  good: { box: "bg-goodSoft", ink: "text-goodInk", dot: "bg-good" },
+  warn: { box: "bg-warnSoft", ink: "text-warnInk", dot: "bg-active" },
+  plain: { box: "bg-fill", ink: "text-ink2", dot: "bg-mute" },
 } as const;
 
 type Look = { tone: keyof typeof tones; icon: IconName };
@@ -45,7 +80,7 @@ const ends: { [status in ApplyStatus]?: Look } = {
   blocked: { tone: "warn", icon: "shield" },
 };
 
-function Address({ shell: { t, settings }, url, frames }: { shell: Ready; url: string; frames: number }) {
+function Address({ url, says }: { url: string; says: string }) {
   return (
     <div className="flex h-[34px] shrink-0 items-center gap-2 rounded-[9px] bg-fill px-2.5">
       {url.startsWith("https:") && (
@@ -54,7 +89,7 @@ function Address({ shell: { t, settings }, url, frames }: { shell: Ready; url: s
         </span>
       )}
       <bdi dir="ltr" className="min-w-0 flex-1 truncate text-12.5 text-ink2">{url}</bdi>
-      <span className="shrink-0 text-11.5 font-semibold text-mute">{t(frames === 1 ? "live.frame" : "live.frames", { number: count(settings.language, frames) })}</span>
+      <span className="shrink-0 text-11.5 font-semibold text-mute">{says}</span>
     </div>
   );
 }
@@ -87,18 +122,29 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
   const url = page?.url ?? (opened?.detail.phase === "found" ? opened.detail.application.url : null);
   const going = form.phase === "shown" ? form.form.going : undefined;
   const isQueued = going?.state === "queued";
-  const isClosed = page === undefined && !isQueued && (step === "filling" || step === "sending");
+  const isClosed = page === undefined && !isQueued && ["filling", "captcha", "sending"].includes(step ?? "");
   const isOver = going === null || isClosed;
   const isIdle = isOver && pages.length === 0;
   const isResting = isOver || isQueued;
   const isShown = page !== undefined && drawn === page.id;
   const isWatching = isShown && page.answers !== null;
+  const isTaken = page?.is_taken === true;
+  const isPuzzle = !isTaken && step === "captcha";
+  const frames = page?.frames_a_second ?? 0;
+  const hand = page && (isTaken || (isWatching && step !== "sending")) ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => store.drive(page.id, !isTaken) } : undefined;
+  let pill: { tone: keyof typeof tones; words: string } = { tone: "acc", words: t(isWatching ? "live.watching" : "live.opening") };
+  if (isPuzzle) pill = { tone: "warn", words: t("live.asked") };
+  if (isTaken) pill = { tone: "good", words: t("live.taken") };
+  if (isQueued) pill = { tone: "plain", words: t("applications.stage.queued") };
 
   function told(): Told {
     const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
     if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: leave } };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
+    const [title = "", line] = t(isTaken ? "live.taken_strip" : "live.captcha_strip").split("\n");
+    if (isTaken) return { tone: "good", icon: "eye", title, line, act: hand };
+    if (isPuzzle) return { tone: "warn", icon: "alert", title, line, act: hand };
     if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };
     if (!isWatching || page.answers === null) return { tone: "plain", icon: "clock", title: t("live.form") };
     const { answers } = page;
@@ -114,11 +160,12 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
           {isIdle && <p className="mt-px truncate text-12 text-ink3">{t("live.idle")}</p>}
         </div>
         {!isOver && (
-          <span role="status" className={`inline-flex h-[30px] shrink-0 items-center gap-[7px] rounded-full px-3 text-12.5 font-bold ${isQueued ? "bg-fill text-ink2" : "bg-accSoft text-accText"}`}>
-            <span className={`size-2 rounded-full ${isQueued ? "bg-mute" : "bg-acc"}`} />
-            {isQueued ? t("applications.stage.queued") : t(isWatching ? "live.watching" : "live.opening")}
+          <span role="status" className={`inline-flex h-[30px] shrink-0 items-center gap-[7px] rounded-full px-3 text-12.5 font-bold ${tones[pill.tone].box} ${tones[pill.tone].ink}`}>
+            <span className={`size-2 rounded-full ${tones[pill.tone].dot}`} />
+            {pill.words}
           </span>
         )}
+        {hand && !isOver && <button type="button" title={hand.tip} onClick={hand.go} className={`h-[34px] shrink-0 rounded-[9px] px-[13px] text-13 ${isTaken ? "bg-acc font-bold text-white" : "bg-panel font-semibold shadow-flat"}`}>{hand.name}</button>}
         {going && !isOver && step !== "sending" && (
           <button type="button" title={t("live.stop_tip")} onClick={() => applications.sending.stop(going.operation_id)} className="h-[34px] shrink-0 rounded-[9px] bg-fill px-[13px] text-13 font-semibold">
             {t("live.stop")}
@@ -126,9 +173,9 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
         )}
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
-        {!isResting && url !== null && <Address shell={shell} url={url} frames={page?.frames_a_second ?? 0} />}
-        <section aria-label={t("live.page")} aria-busy={!isShown && !isResting && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isResting ? "shadow-flat" : "shadow-glow"}`}>
-          {page && <Picture key={page.id} store={store} page={page.id} />}
+        {!isResting && url !== null && <Address url={url} says={isTaken ? t("live.by_hand") : t(frames === 1 ? "live.frame" : "live.frames", { number: count(settings.language, frames) })} />}
+        <section aria-label={t("live.page")} aria-busy={!isShown && !isResting && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isResting || isTaken || isPuzzle ? "shadow-flat" : "shadow-glow"}`}>
+          {page && <Picture key={page.id} t={t} store={store} page={page} />}
           {!isShown && !isResting && <Skeleton />}
           {isResting && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">

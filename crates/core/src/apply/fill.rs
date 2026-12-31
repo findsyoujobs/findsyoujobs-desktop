@@ -9,7 +9,7 @@ use findsyoujobs_store::apply::{self, Answer, AnswerState, Source, Status};
 use serde_json::json;
 
 use super::ask::{self, Material};
-use super::form::{Choice, Control, FieldKey, Sheet, Spot, same_text};
+use super::form::{Choice, Control, Field, FieldKey, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
 use super::words::Said;
 use crate::browser::{Answers, BrowserError, PageError, Watched};
@@ -94,7 +94,7 @@ pub(super) struct Filler {
     wrong: HashMap<FieldKey, Wrong>,
     /// The place of each field on the page, in the order they came up.
     places: HashMap<FieldKey, u32>,
-    /// What each text field held when it came up. A form that reads the resume may write in it later.
+    /// What each field held when it came up. The form or the candidate may write in it later.
     first: HashMap<FieldKey, String>,
     pictures: u32,
 }
@@ -114,9 +114,41 @@ fn name_of(path: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 
+fn held(field: &Field) -> Option<Fill> {
+    let value = Some(field.value.clone()).filter(|value| !value.is_empty());
+    match field.control {
+        Control::Checkbox => Some(Fill::Tick(field.on)),
+        Control::Radio | Control::Buttons | Control::Checkboxes => {
+            let on = field.choices.iter().filter(|choice| choice.on);
+            let on: Vec<String> = on.map(|choice| choice.label.clone()).collect();
+            (!on.is_empty()).then_some(Fill::Pick(on))
+        }
+        Control::File => value.map(|name| Fill::File(name.into())),
+        Control::Text | Control::LongText | Control::Typeahead => value.map(Fill::Text),
+        Control::Select | Control::Combobox | Control::Prompt | Control::Menu => {
+            value.map(|value| Fill::Pick(value.split('\n').map(str::to_owned).collect()))
+        }
+    }
+}
+
+fn read(field: &Field) -> String {
+    held(field).as_ref().map(said).unwrap_or_default()
+}
+
+/// Whether the candidate changed a field. A half-typed text or a lost file is still the app's.
+fn is_by_hand(planned: Option<&Planned>, first: Option<&String>, field: &Field) -> bool {
+    let now = read(field);
+    let is_new = first.map_or(!now.is_empty(), |first| *first != now);
+    let filled = planned.and_then(|planned| Some((planned.fill.as_ref()?, planned.state)));
+    filled.map_or(is_new, |(fill, state)| {
+        let is_lost = field.control == Control::File && now.is_empty();
+        let is_filled = state == AnswerState::Filled && !is_lost;
+        !holds(field, fill) && (is_filled || is_new && !said(fill).starts_with(&now))
+    })
+}
+
 /// Whether a field holds what the app put there, as the page reads now.
-fn holds(spot: &Spot, fill: &Fill) -> bool {
-    let field = &spot.field;
+fn holds(field: &Field, fill: &Fill) -> bool {
     let is_on = |choice: &Choice, labels: &[String]| choice.on == labels.contains(&choice.label);
     match (field.control, fill) {
         (Control::Checkbox, Fill::Tick(on)) => field.on == *on,
@@ -132,8 +164,7 @@ fn holds(spot: &Spot, fill: &Fill) -> bool {
             };
             labels.iter().all(is_held)
         }
-        (_, Fill::Text(text)) if text.is_empty() => field.value.is_empty(),
-        (_, Fill::Text(text)) => same_text(&field.value, text),
+        (_, Fill::Text(text)) => field.value == *text || same_text(&field.value, text),
         _ => false,
     }
 }
@@ -203,7 +234,7 @@ impl Filler {
             self.me.has_code_apart |= spots.iter().any(|spot| is_phone_code(&spot.field));
             for spot in &spots {
                 let first = self.first.entry(spot.key.clone());
-                first.or_insert_with(|| spot.field.value.clone());
+                first.or_insert_with(|| read(&spot.field));
             }
             let mut new: Vec<Spot> = spots.into_iter().filter(|spot| self.is_new(spot)).collect();
             self.undecided = new.len();
@@ -312,7 +343,6 @@ impl Filler {
         if !unknown.is_empty() {
             return Err(self.ask_candidate(unknown).await?);
         }
-        self.undecided -= keys.len();
         self.tell();
         self.write().await?;
         for key in keys {
@@ -342,7 +372,7 @@ impl Filler {
 
     fn keep(&mut self, spot: &Spot, fill: Option<Fill>, source: Source) {
         let is_text = matches!(spot.field.control, Control::Text | Control::LongText);
-        let is_written_over = is_text && self.first.get(&spot.key) != Some(&spot.field.value);
+        let is_written_over = is_text && self.first.get(&spot.key) != Some(&read(&spot.field));
         let fill = fill.or_else(|| is_written_over.then(|| Fill::Text(String::new())));
         let next = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
         let position = *self.places.entry(spot.key.clone()).or_insert(next);
@@ -359,6 +389,7 @@ impl Filler {
             fill,
             state,
         };
+        self.undecided -= usize::from(self.is_new(spot));
         self.plan.insert(spot.key.clone(), planned);
     }
 
@@ -430,7 +461,7 @@ impl Filler {
                 self.set(key, AnswerState::Failed, None);
                 return Ok(());
             };
-            if holds(&spot, &fill) {
+            if holds(&spot.field, &fill) {
                 self.set(key, AnswerState::Filled, None);
                 return Ok(());
             }
@@ -544,7 +575,7 @@ impl Filler {
                     continue;
                 };
                 let is_right = match &planned.fill {
-                    Some(fill) => holds(&spot, fill),
+                    Some(fill) => holds(&spot.field, fill),
                     None => true,
                 };
                 let is_blank = spot.field.value.is_empty()
@@ -598,6 +629,25 @@ impl Filler {
         Err(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
     }
 
+    /// Keeps each answer that the candidate put in the form while they had it. On a page the app has
+    /// not read yet, it cannot tell theirs from the form's own.
+    pub async fn adopt(&mut self) -> Result<(), Stop> {
+        let spots = self.sheet.fields().await?;
+        if !spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
+            self.turn();
+        } else {
+            self.undecided = spots.iter().filter(|spot| self.is_new(spot)).count();
+            for spot in &spots {
+                let first = self.first.get(&spot.key);
+                if is_by_hand(self.plan.get(&spot.key), first, &spot.field) {
+                    self.keep(spot, held(&spot.field), Source::Candidate);
+                    self.set(&spot.key, AnswerState::Filled, None);
+                }
+            }
+        }
+        self.write().await
+    }
+
     /// Takes in what the form says is wrong, so the next look at the page answers those fields anew.
     pub fn put_right(&mut self, fields: Vec<(FieldKey, String)>) {
         for (key, error) in fields {
@@ -643,6 +693,9 @@ impl Filler {
         Ok(self.run.core.store.write(keep).await?)
     }
 }
+
+#[cfg(test)]
+mod hand_test;
 
 fn refused(key: &FieldKey, error: &str) -> Stop {
     let detail = format!("{}: {error}", key.label);

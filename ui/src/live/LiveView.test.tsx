@@ -1,25 +1,32 @@
 /** @vitest-environment jsdom */
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { screen, waitFor, within } from "@testing-library/dom";
+import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type FormRun, type LivePage } from "../api/types";
+import type { Input } from "../api/client";
+import { eventChannel, type FormRun, type Hand, type LivePage } from "../api/types";
 import { violations } from "../tests/axe";
-import { formOf } from "../tests/fake-applying";
+import { formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
 const going = { operation_id: "op-1", state: "running", waits_for: null } as const;
-const page: LivePage = { id: 7, application_id: id, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 } };
+const page: LivePage = { id: 7, application_id: id, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 }, is_taken: false };
 const run: FormRun = { id: "run-1", status: "submitted", code: null, detail: "", final_url: "", evidence_from: "page", evidence: "Thank you.", folder: "/data/run-1", screenshots: 0, started_at: 1, submitted_at: 2 };
 
 async function launch(...pages: LivePage[]) {
+  return launchAt(null, ...pages);
+}
+
+/** Opens the live view of a run that stands at `step` already. */
+async function launchAt(step: string | null, ...pages: LivePage[]) {
   const made = application(id, "Tideline", "queued");
   const core = fakeCore({ applications: [{ ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false } }] });
   core.answers.set("apply.get", formOf(id, { going }));
+  core.answers.set("operations.get", runOf("op-1", step));
   core.live.hold(...pages);
   mockIPC(core.answer, { shouldMockEvents: true });
   fakeDisplay();
@@ -56,6 +63,20 @@ async function runEnds(core: FakeCore, ...runs: FormRun[]): Promise<void> {
 
 function sent(core: FakeCore, action: string): unknown[] {
   return core.sent.filter(({ name }) => name === action).map(({ input }) => input);
+}
+
+/** Gives the window a picture of the page, and the candidate the page. */
+async function takesControl({ core, user }: Awaited<ReturnType<typeof launch>>): Promise<HTMLElement> {
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  core.live.send(7, "the form");
+  const take = await screen.findByRole("button", { name: "Take control" });
+  expect(take.title).toBe("Type into the page yourself. Autopilot waits.");
+  await user.click(take);
+  return screen.findByRole("application", { name: "Your keys and clicks go to this page" });
+}
+
+function hands(core: FakeCore): Hand[] {
+  return (sent(core, "browser.input") as Input<"browser.input">[]).flatMap(({ events }) => events);
 }
 
 afterEach(() => {
@@ -154,10 +175,6 @@ test("Stop this application cancels the run, and the view then says that nothing
   expect(failure.getByText("The app did not stop")).toBeTruthy();
   expect(screen.getByText("Opening the page")).toBeTruthy();
   core.refusals.clear();
-  core.answers.set("operations.cancel", {
-    id: "op-1", kind: "apply", state: "running", requested_by: "user", created_at: 1, started_at: 1, finished_at: null, progress: null, progress_note: null,
-    error_code: null, retried_as: null, application_id: id, contact_id: null, job_id: null,
-  });
   await user.click(failure.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(sent(core, "operations.cancel")).toEqual([{ id: "op-1" }, { id: "op-1" }]));
   await runEnds(core, { ...run, status: "cancelled", code: "cancelled" });
@@ -193,9 +210,9 @@ test("when the run ends, the view says how, and leads back to the application", 
   expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
 });
 
-test("a form that just closed does not look like one that opens, while the app writes down how the run ended", async () => {
+test.each(["filling", "captcha", "sending"])("a form that just closed at the step %s does not look like one that opens, while the app writes down how the run ended", async (step) => {
   const { core } = await launch(page);
-  await runGoes("filling");
+  await runGoes(step);
   await waitFor(() => expect(core.live.shown()?.page).toBe(7));
   await pagesChange(core);
   expect(await screen.findByText("No form is open.")).toBeTruthy();
@@ -272,4 +289,119 @@ test("a picture that the window can't draw says so", async () => {
   core.live.send(7, "broken");
   expect(await within(theFrame()).findByRole("alert")).toBeTruthy();
   expect(core.reported).toHaveLength(1);
+});
+
+test("the candidate takes the page, their mouse and keys go to it, and they hand it back", async () => {
+  const app = await launch(page);
+  const { core, user } = app;
+  app.window.resize({ width: 956, height: 469 });
+  const canvas = await takesControl(app);
+  expect(sent(core, "browser.take_control")).toEqual([{ page: 7 }]);
+  expect(screen.getByText("You have control")).toBeTruthy();
+  expect(screen.getByText("You have control.").parentElement?.textContent).toBe("You have control. Autopilot stopped after the field it was on and kept what you type.");
+  expect(screen.getByText("You are typing")).toBeTruthy();
+  expect(screen.queryByText(/frames a second/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Take control" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Stop this application" })).toBeTruthy();
+  expect(await violations()).toEqual([]);
+
+  fireEvent.pointerDown(canvas, { button: 0, buttons: 1, clientX: 100, clientY: 0 });
+  fireEvent.pointerMove(canvas, { buttons: 1, clientX: 200, clientY: 100 });
+  fireEvent.pointerMove(canvas, { buttons: 1, clientX: 478, clientY: 234.5 });
+  fireEvent.pointerUp(canvas, { button: 0, buttons: 0, clientX: 2000, clientY: 469 });
+  fireEvent.pointerDown(canvas, { button: 2, buttons: 2 });
+  fireEvent.pointerUp(canvas, { button: 2, buttons: 0 });
+  fireEvent.wheel(canvas, { deltaY: 120, clientX: 478, clientY: 469 });
+  await waitFor(() => expect(hands(core)).toHaveLength(4));
+  expect(hands(core)).toEqual([
+    { type: "mouse", action: "mousePressed", x: 0, y: 0, held: true, wheel: 0 },
+    { type: "mouse", action: "mouseMoved", x: 0.5, y: 0.5, held: true, wheel: 0 },
+    { type: "mouse", action: "mouseReleased", x: 1, y: 1, held: false, wheel: 0 },
+    { type: "mouse", action: "mouseWheel", x: 0.5, y: 1, held: false, wheel: 120 },
+  ]);
+
+  expect(fireEvent.keyDown(canvas, { key: "a", code: "KeyA", keyCode: 65 })).toBe(false);
+  fireEvent.keyUp(canvas, { key: "a", code: "KeyA", keyCode: 65 });
+  await waitFor(() => expect(hands(core).slice(4)).toEqual([true, false].map((down) => ({ type: "key", down, key: "a", code: "KeyA", key_code: 65 }))));
+
+  const handBack = within(screen.getByRole("banner")).getByRole("button", { name: "Hand back" });
+  expect(handBack.title).toBe("Give the page back to autopilot");
+  fireEvent.click(handBack);
+  fireEvent.keyDown(canvas, { key: "c", code: "KeyC", keyCode: 67 });
+  expect(await screen.findByText("Autopilot is typing.")).toBeTruthy();
+  expect(sent(core, "browser.hand_back")).toEqual([{ page: 7 }]);
+  fireEvent.pointerMove(canvas, { clientX: 300, clientY: 100 });
+  fireEvent.keyDown(canvas, { key: "b", code: "KeyB", keyCode: 66 });
+  expect(screen.queryByRole("application")).toBeNull();
+  app.window.resize({ width: 500, height: 400 });
+  await waitFor(() => expect(core.live.shown()).toEqual({ page: 7, width: 1000, height: 800 }));
+  expect(hands(core)).toHaveLength(6);
+  expect(core.reported).toEqual([]);
+});
+
+test("a shortcut of the window stays with the window, and Shift and Tab lead out of the page", async () => {
+  const app = await launch(page);
+  const canvas = await takesControl(app);
+  for (const press of [{ key: "v", metaKey: true }, { key: "v", ctrlKey: true }, { key: "Tab", shiftKey: true }]) {
+    expect(fireEvent.keyDown(canvas, press)).toBe(true);
+  }
+  fireEvent.keyDown(canvas, { key: "@", code: "KeyQ", keyCode: 81, ctrlKey: true, altKey: true });
+  await waitFor(() => expect(hands(app.core)).toEqual([{ type: "key", down: true, key: "@", code: "KeyQ", key_code: 81 }]));
+});
+
+test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on after they hand it back", async () => {
+  const app = await launch(page);
+  const { core, user } = app;
+  await runGoes("captcha");
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  core.live.send(7, "the puzzle");
+  expect(await screen.findAllByRole("button", { name: "Take control" })).toHaveLength(2);
+  expect(screen.getByText("Casey asked")).toBeTruthy();
+  const strip = screen.getByText("The app could not pass this one.").closest("div");
+  expect(strip?.textContent).toBe("The app could not pass this one. Solve it here and hand back. Nothing has been sent.Take control");
+  expect(screen.getByText("Live, 28 frames a second")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Stop this application" })).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  if (strip === null) throw new Error("no strip");
+  await user.click(within(strip).getByRole("button", { name: "Take control" }));
+  expect(await screen.findByText("You have control")).toBeTruthy();
+  await user.click(within(strip).getByRole("button", { name: "Hand back" }));
+  await runGoes("sending");
+  expect(await screen.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();
+  expect(screen.queryByText("Casey asked")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Take control" })).toBeNull();
+});
+
+test("a view that opens on a form at its CAPTCHA says so at once", async () => {
+  await launchAt("captcha", page);
+  expect(await screen.findByText("Casey asked")).toBeTruthy();
+});
+
+test("the candidate who leaves the live view hands the page back", async () => {
+  const app = await launch(page);
+  await takesControl(app);
+  await app.user.click(screen.getByRole("button", { name: "Discover" }));
+  await waitFor(() => expect(sent(app.core, "browser.hand_back")).toEqual([{ page: 7 }]));
+});
+
+test("a page that closes in the candidate's hands is not handed back", async () => {
+  const app = await launch(page);
+  await takesControl(app);
+  await runEnds(app.core, { ...run, status: "cancelled", code: "cancelled" });
+  expect(await screen.findByText("Not sent. You stopped it.")).toBeTruthy();
+  expect(sent(app.core, "browser.hand_back")).toEqual([]);
+  expect(app.core.reported).toEqual([]);
+});
+
+test("a page that the app does not give says why", async () => {
+  const { core, user } = await launch(page);
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  core.live.send(7, "the form");
+  core.refusals.set("browser.take_control", { code: "browser_timed_out", detail: "no answer" });
+  await user.click(await screen.findByRole("button", { name: "Take control" }));
+  const failure = within(await within(theFrame()).findByRole("alert"));
+  expect(screen.queryByText("You have control")).toBeNull();
+  core.refusals.clear();
+  await user.click(failure.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(within(theFrame()).queryByRole("alert")).toBeNull());
 });

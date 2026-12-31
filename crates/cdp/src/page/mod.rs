@@ -3,6 +3,7 @@
 
 mod cast;
 mod error;
+mod hands;
 mod keys;
 mod read;
 mod state;
@@ -34,6 +35,7 @@ use state::{Document, Listener, PageState};
 
 pub use cast::Cast;
 pub use error::PageError;
+pub use hands::{Driver, Hand};
 pub use keys::{Key, Keystroke, Leave, TypingPlan};
 pub use read::{AxEntry, Paper, PdfOptions};
 pub use state::{Dialog, DialogAnswer};
@@ -55,9 +57,10 @@ struct Tab {
     session: SessionId,
     state: Arc<watch::Sender<PageState>>,
     mouse: Mutex<Point>,
+    input: tokio::sync::Mutex<()>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 struct Point {
     x: f64,
     y: f64,
@@ -143,6 +146,7 @@ impl Page {
             session,
             state,
             mouse: Mutex::default(),
+            input: tokio::sync::Mutex::default(),
         }));
         listener.prepare(&page.0.session).await?;
         page.call(&SetFocusEmulationEnabled { enabled: true })
