@@ -112,7 +112,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.36][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.65][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.65][t-j11], [J11.69 to J11.73][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13] | None |
@@ -855,6 +855,11 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.63 | Alpaca's real Greenhouse form. The posting says "Remote - Europe, Americas", and the form asks whether the candidate may work in the country of the job. They may work at home | The run waits with that question for Alpaca. The home country does not answer it | [R11.1][sp11-1] |
 | J11.64 | Together AI's real Greenhouse form, for a posting that says only "Cambridge". The candidate's resume names Pune, and then no city. The model would answer every question with "Cambridge" | Both runs wait with the question "Location (City) (Cambridge)". The field gets neither Pune nor the model's word | [R11.3][sp11-3] |
 | J11.65 | Coupa's real Lever form. Its question about pronouns has a box "Custom" with no name, in no group | The app reads the page and begins to fill it | [R11.32][sp11-32] |
+| J11.69 | NICE's real Greenhouse form with every answer in, for a test run with `stops_before_submit` on. Then the setting goes off, and the form is sent again | The first run ends with `stopped_before_submit` and a picture of the form. The server that plays the recording gets no form, and the application is not sent. The second run presses Submit once | [R11.46][sp11-46] |
+| J11.70 | The same form. The setting goes on while the app already fills it | The run stops before Submit | [R11.46][sp11-46] |
+| J11.71 | The same form with the setting on. The app quits while it fills the form, and starts again | The run starts by itself, and it stops before Submit | [R11.46][sp11-46] |
+| J11.72 | The same form, which sends itself when Enter goes to a box of 1 line. The setting goes on while the candidate has the page, and they press Enter. In a second run it is on, and they ask for the page. In a third run, an answer has 2 lines | The page gets no Enter. The app does not give the page away. It types no Enter itself. The server gets no form | [R11.46][sp11-46] |
+| J11.73 | The run script, on an app that knows the setting, on one that does not, and on one that says it is off | Only the first app gets the word to start the form, and only after it said that the setting is on | [R11.46][sp11-46] |
 
 ### 11.12 Step 12: LinkedIn
 
@@ -1474,6 +1479,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp11-43]: ../specs/11-applier.md#r11-43
 [sp11-44]: ../specs/11-applier.md#r11-44
 [sp11-45]: ../specs/11-applier.md#r11-45
+[sp11-46]: ../specs/11-applier.md#r11-46
 [sp13-16]: ../specs/13-chat-agent.md#r13-16
 [sp13-17]: ../specs/13-chat-agent.md#r13-17
 [sp13-18]: ../specs/13-chat-agent.md#r13-18

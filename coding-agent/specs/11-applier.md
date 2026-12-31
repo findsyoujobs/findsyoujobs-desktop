@@ -97,6 +97,7 @@ The old app wired everything up to this step and submitted 0 of its 8 real tries
 | <a id="r11-43"></a>R11.43 | The candidate can tell Casey to take the nearest guess for the rest of 1 application or for the rest of the round. A round is the jobs in Up next when the candidate says it. While the instruction holds, a first-time question gets the nearest true answer the facts support, and Casey lists each guess in that application's thread after the submit. A guess never becomes a fact. The instruction ends with that application or that round | Decision, maintainer, 2026-12-21, the screen review, round 7 |
 | <a id="r11-44"></a>R11.44 | An optional box on a form, such as a talent pool, job alerts or marketing mail, is the candidate's choice. Casey asks the first time a form shows each kind, and the answer fills every later box of that kind. The kinds are the employer's future jobs, job alerts, marketing mail, and text messages. A menu that takes a yes or a no to one of them is the same choice, also when the form requires an answer. No rule and no model answers it. A required consent box is ticked as [R11.32][R11.32] says | Decision, maintainer, 2026-12-21, the screen review, round 7 |
 | <a id="r11-45"></a>R11.45 | Autopilot applies through a job board's own apply form when the posting has one, such as Naukri's Apply, Indeed's apply or Seek's Quick apply. It runs in the app's browser with the candidate's board account, 1 application at a time with Easy Apply's pacing ([`12-linkedin-plugin.md`][12linkedin] [R12.19][R12.19]). It settles by reading the board's own applied state, and the application joins Applications like any other | Decision, maintainer, 2026-12-21, the screen review, round 7 |
+| <a id="r11-46"></a>R11.46 | While the setting `stops_before_submit` is on, no form goes out. The app fills the form, takes its picture, and ends the run as `failed` with the code `stopped_before_submit` where it would press Submit. It also does not give the page to the candidate, and it sends no keys to a page that they already have, because a page can send its form on a press of Enter. At a CAPTCHA the run ends as `blocked` with `captcha_shown`, because nobody can take the page to solve it. The app reads the setting in the write that records a press, so the setting also stops a run that already fills. It holds for every run of the data folder, those of autopilot included, where No sending ([R13.18][R13.18]) holds for the runs of 1 chat. It is off by default. The data folder keeps it, so it holds after a restart. Casey can't change it, and no screen shows it. It is for test runs on live forms. The run script sets it, reads it back from the running app, and only then starts the form, so a build that lacks the setting opens no live address | Decision, manager, 2026-12-31, after [2 presses that nobody allowed][smarsh-pressed] |
 
 ## 5. Design
 
@@ -156,6 +157,7 @@ CREATE TABLE notifications (
 );
 
 ALTER TABLE settings ADD COLUMN autopilot_min_score INTEGER NOT NULL DEFAULT 75;   -- R11.22
+ALTER TABLE settings ADD COLUMN stops_before_submit INTEGER NOT NULL DEFAULT 0 CHECK (stops_before_submit IN (0, 1));   -- R11.46
 
 INSERT INTO schedules (id, kind, interval_minutes, next_due_at, enabled)
 VALUES ('<a fixed UUIDv7 written in the file>', 'autopilot', 30, 0, 1);   -- with every switch off, a tick queues nothing
@@ -293,6 +295,14 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | A round of 4 queued real forms, 2 first-time questions each; the candidate tells Casey "take the nearest guess for the rest of this round" | live | [R11.43][R11.43] |
 | 2 real forms with an optional talent-pool box and 1 with a marketing box | live | [R11.44][R11.44] |
 | A Naukri fixture posting with its own Apply and a Seek Quick apply fixture | Rust integration, fixture pages | [R11.45][R11.45] |
+| NICE's real Greenhouse form with every answer in and `stops_before_submit` on: the server that plays the form gets 1 request, for the page. The run ends as `failed` with `stopped_before_submit` and 1 picture, and the application is not sent. With the setting off again, the next run presses Submit once | Rust integration, real headless Chrome | [R11.46][R11.46] |
+| The setting goes on while a run already fills NICE's form: that run stops too | Rust integration, real headless Chrome | [R11.46][R11.46] |
+| The app quits while it fills NICE's form with the setting on, and starts again: the run starts by itself, and it stops too | Rust integration, real headless Chrome | [R11.46][R11.46] |
+| NICE's form sends itself when Enter goes to "First Name". With the setting on, the app does not give the page away, a page that the candidate already has gets no keys, and an answer of 2 lines types no Enter in a box of 1 line | Rust integration, real headless Chrome | [R11.46][R11.46] |
+| A new data folder has the setting off. It reads back as it was set, also after a restart. A value that is not true or false is refused, and so is Casey | Rust integration | [R11.46][R11.46] |
+| The run script starts no form when the running app does not know the setting, or says that it is off | Python, a stand-in for the app | [R11.46][R11.46] |
+| Unbuilt, because no recording has it: a form of 2 pages. The setting lets the app press "Next", and stops it at Submit on the second page | Rust integration, real headless Chrome | [R11.14][R11.14], [R11.46][R11.46] |
+| Unbuilt, because no recording has it: a CAPTCHA before the press with the setting on ends the run as `blocked` with `captcha_shown` | Rust integration, real headless Chrome | [R11.20][R11.20], [R11.46][R11.46] |
 
 **Faults seen in the lab, each needs a test.** The lab's runners hit each fault below on real forms ([X26][x26], [X36][x36], [X42][x42], [X43][x43]). Each one gets a fixture test that fails on the recorded case:
 
@@ -467,6 +477,8 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [R11.43]: 11-applier.md#r11-43
 [R11.44]: 11-applier.md#r11-44
 [R11.45]: 11-applier.md#r11-45
+[R11.46]: 11-applier.md#r11-46
+[smarsh-pressed]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-smarsh-pressed/README.md
 [R10.10]: 10-mail.md#r10-10
 [R13.16]: 13-chat-agent.md#r13-16
 [R13.18]: 13-chat-agent.md#r13-18
