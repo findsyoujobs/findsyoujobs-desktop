@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use crate::rig::{Outcome, Rig, done, path, reads, refused, typed};
 use crate::site::fixture;
-use crate::waits::Failure;
+use crate::waits::{Failure, MINUTE, within};
 
 const HEARS: &str = "(() => {
     const heard = [];
@@ -185,6 +185,29 @@ async fn r9_5_a_run_hears_that_the_candidate_took_the_page_and_gave_it_back() ->
     let gone = page.clone();
     done(page.close()).await?;
     let gone = refused(gone.take_control()).await?;
+    assert_eq!(gone.code(), "window_closed");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r9_5_a_press_that_closes_the_window_has_arrived() -> Outcome {
+    const BUSY: &str = "addEventListener('keydown', () => {
+        fetch('/never');
+        for (const since = performance.now(); performance.now() - since < 20_000;);
+    })";
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    reads(&page, BUSY).await?;
+    done(page.take_control()).await?;
+    let mut held = rig.site.held.subscribe();
+    let presses = [key(true, "x", 88), key(false, "x", 88)];
+    let (pressed, closed) = tokio::join!(done(page.forward(&presses)), async {
+        within(MINUTE, held.wait_for(|held| *held > 0)).await??;
+        done(page.close()).await
+    });
+    closed?;
+    pressed?;
+    let gone = refused(page.forward(&presses)).await?;
     assert_eq!(gone.code(), "window_closed");
     Ok(())
 }
