@@ -68,7 +68,9 @@
       (text) => typeof text === "string" && TRAP.test(text),
     );
 
-  const isControl = (node) => !(node.localName === "input" && BUTTONS.has(node.type)) && !node.closest("[role=listbox]");
+  const holdsNative = (node) => node.matches("[role=radio], [role=checkbox]") && [...node.querySelectorAll("input[type=radio], input[type=checkbox]")].some(isSeen);
+
+  const isControl = (node) => !(node.localName === "input" && BUTTONS.has(node.type)) && !node.closest("[role=listbox]") && !holdsNative(node);
 
   const isDummy = (node) => node.getAttribute("aria-hidden") === "true" && node.tabIndex < 0;
 

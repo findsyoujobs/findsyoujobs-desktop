@@ -54,6 +54,14 @@ The test adds 1 script to this recording, and that script is ours. It does what 
 |---|---|---|---|
 | `lever-pronouns.html` | 11:02:13 | It drew 11 boxes for pronouns. The first 10 have the name `pronouns`, and "Custom" has no name. The app's reader crashed on "Custom" | `d4f26fc254cfa172b51cfb6c8bc5fb7b8287c9f50781092a895a7db475dceedb` |
 
+`workable-drawn-radios.html` is [SupportYourApp's posting 6E21B9ACD9](https://apply.workable.com/supportyourapp/j/6E21B9ACD9/) on Workable, "(English C1) L1 Phone Technical Support Specialist, Home & Audio (remote)", recorded on 2026-12-31. The app had opened the form and typed nothing.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `workable-drawn-radios.html` | 11:24:50 | It drew each choice as an element with the role `radio`, around a radio of the browser that it hides from screen readers. The app read each of the 12 questions twice. In 6 of them, 1 of the 2 readings had options with no words | `8654bfde2863281d5efcb167d2a6ae293b7acb2d030aa653ab29d09b72502f39` |
+
+Its style sheet is on another host, so the recording leaves it out. The app reads the same fields without it.
+
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 
 The recording leaves out these parts of the page:
