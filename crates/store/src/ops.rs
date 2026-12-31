@@ -9,7 +9,7 @@ use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{DueAt, StoreError, apply, llm};
+use crate::{DueAt, StoreError, apply, chats, llm};
 
 macro_rules! columns {
     () => {
@@ -354,6 +354,7 @@ pub fn end(
     let ended = db.query_row(END, row, moved)?;
     if state == State::Cancelled {
         apply::cancelled(db, id, now_ms)?;
+        chats::stopped(db, id, now_ms)?;
     }
     db.execute(SET_RUNNING_MS, [running_ms])?;
     llm::forget_answers(db)?;

@@ -61,14 +61,7 @@ impl Outcome {
                 });
             }
         };
-        let broke = |work: &&Work| !matches!(work.state, State::Succeeded | State::Waiting);
-        let (state, code) = match work.iter().find(broke) {
-            Some(work) => (StepState::Failed, work.code.as_deref()),
-            None if work.iter().any(|work| work.state == State::Waiting) => {
-                (StepState::Waiting, None)
-            }
-            None => (StepState::Done, None),
-        };
+        let (state, code) = stands(work)?;
         let ended: String = work
             .iter()
             .map(|work| {
@@ -87,10 +80,27 @@ impl Outcome {
         let text = before + &fitted(returned, most);
         Ok(Self {
             state,
-            code: code.map(|code| known("error_code", code)).transpose()?,
+            code,
             told: format!("returned]\n{}", cut(&text, MOST_LETTERS)),
         })
     }
+}
+
+/// How a step stands whose tool returned, by the work it queued.
+pub(super) fn stands(work: &[Work]) -> Result<(StepState, Option<ErrorCode>), CoreError> {
+    let is_going =
+        |work: &Work| matches!(work.state, State::Queued | State::Running | State::Waiting);
+    let broke = |work: &&Work| work.state != State::Succeeded && !is_going(work);
+    if let Some(work) = work.iter().find(broke) {
+        let code = work.code.as_deref();
+        let code = code.map(|code| known("error_code", code)).transpose()?;
+        return Ok((StepState::Failed, code));
+    }
+    let state = match work.iter().any(is_going) {
+        true => StepState::Waiting,
+        false => StepState::Done,
+    };
+    Ok((state, None))
 }
 
 /// A result in at most `most` characters if it can be: its long lists and texts end early, and its short fields stay.

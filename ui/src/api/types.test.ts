@@ -154,11 +154,16 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "unknown_chat",
     "agent_unparseable",
     "too_many_calls",
+    "turn_stopped",
     "only_the_user",
     "autopilot_off",
     "no_sending",
     "read_only",
     "no_page",
+    "no_click",
+    "no_choose",
+    "no_type",
+    "no_upload",
     "element_expired",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);

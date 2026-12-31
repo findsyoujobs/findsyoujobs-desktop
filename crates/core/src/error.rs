@@ -138,11 +138,16 @@ pub enum ErrorCode {
     UnknownChat,
     AgentUnparseable,
     TooManyCalls,
+    TurnStopped,
     OnlyTheUser,
     AutopilotOff,
     NoSending,
     ReadOnly,
     NoPage,
+    NoClick,
+    NoChoose,
+    NoType,
+    NoUpload,
     ElementExpired,
 }
 

@@ -339,11 +339,16 @@ export type ErrorCode =
   | "unknown_chat"
   | "agent_unparseable"
   | "too_many_calls"
+  | "turn_stopped"
   | "only_the_user"
   | "autopilot_off"
   | "no_sending"
   | "read_only"
   | "no_page"
+  | "no_click"
+  | "no_choose"
+  | "no_type"
+  | "no_upload"
   | "element_expired";
 /**
  * Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the
@@ -744,6 +749,35 @@ export type MailProvider =
  * A provider with a sign-in of its own.
  */
 export type SignInAt = "google" | "microsoft";
+/**
+ * What Casey says, and what a press on it opens.
+ */
+export type Nudge =
+  | {
+      application_id: string;
+      company: string;
+      /**
+       * An employer asks for an interview or a test, or makes an offer.
+       */
+      type: "reply";
+    }
+  | {
+      company: string;
+      job_id: string;
+      score: number;
+      title: string;
+      /**
+       * A new job fits the user's resume.
+       */
+      type: "great_fit";
+    }
+  | {
+      number: number;
+      /**
+       * How many jobs are new since yesterday.
+       */
+      type: "new_jobs";
+    };
 /**
  * A step of onboarding, in the order the user meets them.
  */
@@ -1258,6 +1292,10 @@ export interface Contract {
     "mail.status": {
       input: NoInput;
       output: MailStatus;
+    };
+    "nudges.next": {
+      input: NoInput;
+      output: TodaysNudge;
     };
     "onboarding.complete": {
       input: At;
@@ -2123,7 +2161,7 @@ export interface Chat {
   card: ChatCard;
   messages: ChatMessage[];
   /**
-   * What the turn waits for before it goes on, or null.
+   * What the turn, or the work that a turn queued, waits for before it goes on, or null.
    */
   waits_for: Hold | null;
 }
@@ -3241,6 +3279,12 @@ export interface MailSignals {
    */
   total: number;
 }
+export interface TodaysNudge {
+  /**
+   * Null when the user had 1 today, or when nothing came.
+   */
+  nudge: Nudge | null;
+}
 /**
  * The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input
  * of `onboarding.complete`.
@@ -3934,7 +3978,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -4541,7 +4585,7 @@ export function readEnabled(value: unknown, at: string, fail: Fail): Enabled {
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "element_expired"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired"]);
 }
 
 export function readErrorWords(value: unknown, at: string, fail: Fail): ErrorWords {
@@ -5307,6 +5351,38 @@ export function readNotice(value: unknown, at: string, fail: Fail): Notice {
   }
 }
 
+export function readNudge(value: unknown, at: string, fail: Fail): Nudge {
+  switch (readTag(value, at, fail)) {
+    case "reply": {
+  const fields = readFields(value, at, fail, ["application_id", "company", "type"]);
+    return {
+      "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+      "company": readString(fields["company"], child(at, "company"), fail),
+      "type": "reply",
+    };
+    }
+    case "great_fit": {
+  const fields = readFields(value, at, fail, ["company", "job_id", "score", "title", "type"]);
+    return {
+      "company": readString(fields["company"], child(at, "company"), fail),
+      "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
+      "score": readInteger(fields["score"], child(at, "score"), fail, 0, 255),
+      "title": readString(fields["title"], child(at, "title"), fail),
+      "type": "great_fit",
+    };
+    }
+    case "new_jobs": {
+  const fields = readFields(value, at, fail, ["number", "type"]);
+    return {
+      "number": readInteger(fields["number"], child(at, "number"), fail, 0, 4294967295),
+      "type": "new_jobs",
+    };
+    }
+    default:
+      return fail(child(at, "type"), "one of \"reply\", \"great_fit\", \"new_jobs\"");
+  }
+}
+
 export function readOpenExternal(value: unknown, at: string, fail: Fail): OpenExternal {
   const fields = readFields(value, at, fail, ["url"]);
   return {
@@ -5893,6 +5969,13 @@ export function readTitlesCall(value: unknown, at: string, fail: Fail): TitlesCa
   };
 }
 
+export function readTodaysNudge(value: unknown, at: string, fail: Fail): TodaysNudge {
+  const fields = readFields(value, at, fail, ["nudge"]);
+  return {
+    "nudge": (fields["nudge"] === null ? null : readNudge(fields["nudge"], child(at, "nudge"), fail)),
+  };
+}
+
 export function readTriedForm(value: unknown, at: string, fail: Fail): TriedForm {
   const fields = readFields(value, at, fail, ["code", "evidence", "status"]);
   return {
@@ -6115,6 +6198,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "mail.sign_in": (value, fail) => readMailStatus(value, "", fail),
   "mail.signals": (value, fail) => readMailSignals(value, "", fail),
   "mail.status": (value, fail) => readMailStatus(value, "", fail),
+  "nudges.next": (value, fail) => readTodaysNudge(value, "", fail),
   "onboarding.complete": (value, fail) => readAt(value, "", fail),
   "onboarding.state": (value, fail) => readAt(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),

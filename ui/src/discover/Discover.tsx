@@ -462,7 +462,7 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
   );
 }
 
-function Pane({ shell, store, models, state: { jobs, view, detail, failed, started }, set, applications, track }: Props & Tracking & { models: ModelsStore; set: (setting: Setting) => void }): ReactNode {
+function Pane({ shell, store, models, state: { jobs, view, detail, failed, started }, set, applications, track, ask }: Props & Tracking & { models: ModelsStore; set: (setting: Setting) => void }): ReactNode {
   const { t } = shell;
   switch (detail?.phase) {
     case undefined:
@@ -472,13 +472,13 @@ function Pane({ shell, store, models, state: { jobs, view, detail, failed, start
     case "unopened":
       return <Failure t={t} title={t("discover.job_unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.select(detail.id)} />;
     case "shown":
-      return <JobDetail shell={shell} store={store} models={models} job={detail.job} moved={leaves(detail.job, view.tab)} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} />;
+      return <JobDetail shell={shell} store={store} models={models} job={detail.job} moved={leaves(detail.job, view.tab)} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} ask={ask} />;
   }
 }
 
 type Screen = { shell: Ready; store: DiscoverStore; models: ModelsStore; usage: UsageStore; wide: boolean; set: (setting: Setting) => void } & Tracking;
 
-export function Discover({ shell, store, models, usage, wide, set, applications, track }: Screen) {
+export function Discover({ shell, store, models, usage, wide, set, applications, track, ask }: Screen) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   const [open, setOpen] = useState<Open>();
   const { t } = shell;
@@ -503,7 +503,7 @@ export function Discover({ shell, store, models, usage, wide, set, applications,
         )}
       </div>
       <div key={detail?.id} className="scroll-pane min-h-0 ps-8 pe-[22px] pt-6 pb-12">
-        <Pane shell={shell} store={store} models={models} state={state} set={set} applications={applications} track={track} />
+        <Pane shell={shell} store={store} models={models} state={state} set={set} applications={applications} track={track} ask={ask} />
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}
       {jobs.phase === "shown" && open === "companies" && <Companies shell={shell} store={store} sources={jobs.sources} close={close} />}

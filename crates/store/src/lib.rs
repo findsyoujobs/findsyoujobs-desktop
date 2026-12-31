@@ -12,6 +12,7 @@ pub mod jobs;
 pub mod llm;
 pub mod mail;
 mod migrate;
+pub mod nudges;
 pub mod onboarding;
 mod open;
 pub mod ops;
@@ -52,6 +53,7 @@ pub const STATEMENTS: &[&[&str]] = &[
     jobs::STATEMENTS,
     llm::STATEMENTS,
     mail::STATEMENTS,
+    nudges::STATEMENTS,
     onboarding::STATEMENTS,
     ops::STATEMENTS,
     prefs::STATEMENTS,
