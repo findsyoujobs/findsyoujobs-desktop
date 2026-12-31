@@ -1,6 +1,3 @@
-//! How much the account may still do on the site, and when it may do more
-//! (`coding-agent/specs/12-linkedin-plugin.md`, R12.5 to R12.7).
-
 use findsyoujobs_people::{Budget, Choices, Meter, Window};
 use findsyoujobs_store::people::{Account, BackOff, Pause, Signal, Spend};
 use serde::{Deserialize, Serialize};

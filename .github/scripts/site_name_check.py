@@ -33,7 +33,6 @@ _FIELD = r'"linkedin"|\blinkedin:|\.linkedin\b'
 ALLOWED = (
     ("the feature that builds the crate in", r"crates/(app|core)/Cargo\.toml", r"linkedin"),
     ("the 1 place that takes the crate", r"crates/core/src/people/site\.rs", r'feature = "linkedin"|findsyoujobs_linkedin::'),
-    ("the spec and the design", r"crates/core/src/people/\w+\.rs", r"coding-agent/(specs/12-linkedin-plugin|docs/design/linkedin)\.md"),
     ("the candidate's profile link in the core", r"crates/core/src/(applicant|apply/rules|apply/words)\.rs", rf'{_FIELD}|"linkedin\.com"'),
     ("the candidate's profile link on a resume", r"crates/docs/src/tailor/about\.rs", r"linkedin\.com/in/|\[LinkedIn\]\(\{link\}\)"),
     ("the candidate's profile link on a screen", r"ui/src/(applicant/(Details\.tsx|store\.ts)|api/(schema\.json|types\.ts))", _FIELD),

@@ -1,6 +1,3 @@
-//! What a form gets that asks who referred the candidate (R11.38). The first question is Executive
-//! Aviation's own (`fixtures/apply/jazzhr-box-sets.html`).
-
 use findsyoujobs_store::apply::Source;
 use findsyoujobs_store::people::Referrer;
 
