@@ -186,15 +186,27 @@ const ACCEPT: [&str; 6] = [
     "authorize",
     "authorise",
 ];
-/// Words of a question about work the candidate has or had, and not about work they look for.
-const PAST: [&str; 7] = [
-    "previous",
-    "previously",
-    "past",
-    "ever",
-    "current",
-    "currently",
-    "experience",
+/// Words of a question about work the candidate had, which their resume answers.
+const PAST: [&str; 5] = ["previous", "previously", "past", "ever", "experience"];
+/// Words of a question about work the candidate looks for, which their search answers.
+const WANTED: [&str; 17] = [
+    "looking",
+    "look for",
+    "interested",
+    "interest",
+    "desired",
+    "desire",
+    "seeking",
+    "seek",
+    "prefer",
+    "preferred",
+    "preference",
+    "want",
+    "wanted",
+    "wish",
+    "open to",
+    "available for",
+    "applying for",
 ];
 /// Words that ask whether the candidate needs a visa from the employer.
 const SPONSOR: [&str; 10] = [
@@ -508,8 +520,16 @@ impl Me {
         if (label.has_any(&SECRETS) || asks_record(label)) && !asks_of_job(label) {
             return Some(missing(field));
         }
-        if let Some(kinds) = kinds(options).filter(|_| !label.has_any(&PAST)) {
-            return Some(self.kind_of_work(field, &kinds));
+        let is_wanted = label.has_any(&WANTED);
+        let kinds = kinds(options, if is_wanted { 2 } else { 3 });
+        let is_hours = |kind: &JobType| [JobType::FullTime, JobType::PartTime].contains(kind);
+        let has_hours = kinds.iter().flatten().any(|(_, kind)| is_hours(kind));
+        let asks_now = has_hours || label.has("employment status");
+        if (asks_now || is_wanted && kinds.is_some()) && !label.has_any(&PAST) {
+            return Some(match kinds.filter(|_| is_wanted) {
+                Some(kinds) => self.kind_of_work(field, &kinds),
+                None => missing(field),
+            });
         }
         if label.has_any(&PAY) {
             return self.pay(field, label, options);
@@ -1202,12 +1222,12 @@ fn asks_of_job(label: &Said) -> bool {
     is_question && needs && is_job && !is_theirs
 }
 
-/// The options that name 1 kind of work and nothing else, when 2 or more do.
-fn kinds(options: &[String]) -> Option<Vec<(&String, JobType)>> {
+/// The options that name 1 kind of work in at most `most` words, when 2 or more do.
+fn kinds(options: &[String], most: usize) -> Option<Vec<(&String, JobType)>> {
     let kind = |option: &String| match Said::new(option) {
         said if said.is("ft") => Some(JobType::FullTime),
         said if said.is("pt") => Some(JobType::PartTime),
-        said if said.count() > 2 => None,
+        said if said.count() > most => None,
         _ => JobType::from_text(option).first().copied(),
     };
     let named = options
@@ -1665,8 +1685,8 @@ mod tests {
         "Are you able to drive a company vehicle?",
         "Do you have a CDL?",
         "Do you drive?",
-        "Active Security Clearance(s)",
         "Do you have a car and a full clean licence?",
+        "Active Security Clearance(s)",
         "This position requires a Secret clearance. Do you hold one?",
     ];
 
@@ -1708,8 +1728,8 @@ mod tests {
         let me = me(None, "US");
         for label in [
             "How do you drive adoption of a new tool?",
-            "Why do you want to work on self-driving cars?",
             "How would you drive license renewals with our partners?",
+            "Why do you want to work on self-driving cars?",
             "Do you have experience with database-driven applications?",
             "Do you have a track record of driving results?",
         ] {
@@ -1778,14 +1798,14 @@ mod tests {
             ),
             (
                 &full,
-                "Work Type",
+                "Are you currently looking for part-time or full-time work?",
                 Control::Select,
                 &["Full-Time", "Contractor", "Internship"],
                 "picks Full-Time",
             ),
             (
                 &two,
-                "Work Type",
+                "Are you interested in Part-Time or Full-Time work?",
                 Control::Select,
                 &["Full-Time", "Part-Time"],
                 "asks the candidate",
@@ -1815,5 +1835,30 @@ mod tests {
         );
         let past_kinds = ["Employee", "Intern", "Other"];
         assert_eq!(says(&full, &past, &past_kinds), "asks a model");
+    }
+
+    #[test]
+    fn the_search_does_not_say_what_work_the_candidate_has_now() {
+        let me = Me {
+            job_types: vec![JobType::FullTime],
+            ..me(None, "US")
+        };
+        let bare = &["Full-Time", "Part-Time"][..];
+        let told = &["Employed full-time", "Employed part-time", "Not employed"];
+        for (label, kinds) in [
+            ("Employment status?", bare),
+            ("Work Type", bare),
+            ("What is your current employment status?", told),
+            ("Employment status", &["Full-Time", "Unemployed", "Student"]),
+            ("Do you presently work full-time or part-time?", bare),
+        ] {
+            let asked = says(&me, &field(label, Control::Select, true), kinds);
+            assert_eq!(asked, "asks the candidate", "{label}");
+            let left = says(&me, &field(label, Control::Select, false), kinds);
+            assert_eq!(left, "leaves it", "{label}");
+        }
+        let heard = field("How did you learn about this role?", Control::Select, true);
+        let sources = ["Coupa Career Site", "Other Job Board", "Other Event"];
+        assert_eq!(says(&me, &heard, &sources), "picks Coupa Career Site");
     }
 }
