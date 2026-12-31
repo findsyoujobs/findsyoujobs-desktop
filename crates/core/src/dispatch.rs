@@ -23,7 +23,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::{broadcast, watch};
 
-use crate::agent::chats;
+use crate::agent::{chats, nudges};
 use crate::app;
 use crate::applicant;
 use crate::applications;
@@ -107,6 +107,8 @@ pub enum Agent {
     StopsBeforeSending,
     /// Only the user may call it, for this reason.
     Excluded(&'static str),
+    /// Casey may not call it yet, with this code and for this reason.
+    Withheld(ErrorCode, &'static str),
 }
 
 /// Who calls an action.
@@ -408,7 +410,10 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::UnlessReadOnly,
+        agent: Agent::Withheld(
+            ErrorCode::NoChoose,
+            "a choice may send something in the user's name, and the app can't stop that yet",
+        ),
         #[cfg(feature = "schema")]
         input_schema: schema::<page::Choose>,
         #[cfg(feature = "schema")]
@@ -417,11 +422,14 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "browser.click",
-        description: "Clicks 1 button or link on the page, and says whether the page changed. It refuses a button that sends an application, an invite or a message",
+        description: "Clicks 1 button or link on the page, and says whether the page changed",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::UnlessReadOnly,
+        agent: Agent::Withheld(
+            ErrorCode::NoClick,
+            "a click may send something in the user's name, and the app can't stop that yet",
+        ),
         #[cfg(feature = "schema")]
         input_schema: schema::<page::ElementInput>,
         #[cfg(feature = "schema")]
@@ -482,7 +490,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "browser.observe",
-        description: "Lists the fields, the buttons and the links of the page. Each has an id for the other browser actions, which ends at the next look",
+        description: "Lists the fields, the buttons and the links of the page. Each has an id, which ends at the next look",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -564,7 +572,10 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::UnlessReadOnly,
+        agent: Agent::Withheld(
+            ErrorCode::NoType,
+            "a text may send something in the user's name as it goes in, and the app can't stop that yet",
+        ),
         #[cfg(feature = "schema")]
         input_schema: schema::<page::TypeText>,
         #[cfg(feature = "schema")]
@@ -577,7 +588,10 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::UnlessReadOnly,
+        agent: Agent::Withheld(
+            ErrorCode::NoUpload,
+            "an upload may send something in the user's name as it goes in, and the app can't stop that yet",
+        ),
         #[cfg(feature = "schema")]
         input_schema: schema::<page::Upload>,
         #[cfg(feature = "schema")]
@@ -1170,6 +1184,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, mail::status),
     },
     ActionSpec {
+        name: "nudges.next",
+        description: "The nudge that Casey shows beside its bubble today: a reply from an employer, a great fit, or how many jobs are new since yesterday. It counts as shown from then on. Null when the user had 1 today, or when nothing came",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::Excluded("a nudge that Casey takes is 1 that the user never sees"),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<nudges::TodaysNudge>,
+        call: |ctx, input| json_call(ctx, input, nudges::next),
+    },
+    ActionSpec {
         name: "onboarding.complete",
         description: "Completes the step of onboarding the user is at, and returns the next one. A step they completed before changes nothing, and one they have not reached is refused. The resume step needs a kept resume, and the last one a job title",
         cost: Cost::Free,
@@ -1444,7 +1471,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "sources.list",
-        description: "The job boards the candidate follows, each with what the last finished scan got from it, what that scan could not read or find, the boards that the app can't read yet, and when the next scan starts by itself",
+        description: "The job boards the candidate follows and the boards of many companies, each with what the last finished scan got from it, what that scan could not read or find, the boards that the app can't read yet, and when the next scan starts by itself",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -1454,6 +1481,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<sources::Sources>,
         call: |ctx, input| json_call(ctx, input, sources::list),
+    },
+    ActionSpec {
+        name: "sources.set_enabled",
+        description: "Turns a job board of many companies on or off, from the next scan on. The jobs it gave stay",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<sources::Enabled>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, sources::set_enabled),
     },
     ActionSpec {
         name: "sources.unfollow",
@@ -1623,6 +1663,7 @@ pub fn refusal(
     let sends = action.reversibility == Reversibility::Irreversible;
     match (action.agent, level) {
         (Agent::Excluded(reason), _) => Some((ErrorCode::OnlyTheUser, reason)),
+        (Agent::Withheld(code, reason), _) => Some((code, reason)),
         (Agent::UnlessReadOnly | Agent::StopsBeforeSending, Level::ReadOnly) => {
             Some((ErrorCode::ReadOnly, "the chat is at Read only"))
         }

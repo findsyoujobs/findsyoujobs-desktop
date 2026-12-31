@@ -20,6 +20,10 @@ harness = false
 name = "leave"
 harness = false
 
+[[test]]
+name = "job_board"
+harness = false
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -42,8 +46,13 @@ tauri-plugin-single-instance = "2.5.5"
 [dev-dependencies]
 findsyoujobs = { path = ".", features = ["test-seams"] }
 findsyoujobs-core = { path = "../core", features = ["schema"] }
+findsyoujobs-sources = { path = "../sources" }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 tauri = { version = "2", features = ["test"] }
 tempfile = "3"
+tokio = { version = "1", features = ["io-util", "net", "process", "rt"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 security-framework = "3"

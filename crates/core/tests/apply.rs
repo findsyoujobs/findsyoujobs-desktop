@@ -11,6 +11,7 @@ mod processes;
 
 use std::error::Error;
 use std::pin::pin;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -50,10 +51,15 @@ asha@example.com | +91 98765 43210 | Pune, India
 
 **B.Tech in Computer Science, Pune Institute of Computer Technology, 2013 - 2017**
 ";
+/// The end of the line that Cassia's form asks the candidate to sign.
+const TO_SIGN: &str = "(enter your full name and today's date to confirm this)";
 /// How long the app waits for a menu to open. No menu of a recording opens.
 const LIST_OPENS: Duration = Duration::from_secs(5);
 /// The app does nothing for this long before a test takes it to wait for what the page never does.
 const IDLE: Duration = Duration::from_secs(2);
+/// The longest wait for a page: an upload, and the answer to a submit. A test never passes more at once, so
+/// that Chrome stays open for its 5 minutes without a page.
+const LONGEST: Duration = Duration::from_mins(1);
 /// How long the app gives 1 act on the page, such as the typing of an answer. A slow computer needs a
 /// while for one, and the app is not idle meanwhile.
 const ACT: Duration = Duration::from_secs(12);
@@ -246,8 +252,9 @@ impl App {
     }
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
-    /// while, that clock passes `pause`, so that the app gives up what the page never does. With no
-    /// `pause`, or in the middle of an act on the page, the test fails after a minute.
+    /// while, that clock passes the shortest of the app's waits at once, and `pause` at least, so that the
+    /// app gives up what the page never does. With no `pause`, or in the middle of an act on the page, the
+    /// test fails after a minute.
     async fn soon<T>(
         &self,
         pause: Option<Duration>,
@@ -256,8 +263,10 @@ impl App {
         let clock = Clock::start(0);
         let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
         loop {
-            let is_acting = waits.borrow().iter().min() == Some(&ACT);
-            let pause = pause.filter(|_| !is_acting);
+            let shortest = waits.borrow().iter().min().copied();
+            let pause = pause
+                .filter(|_| shortest != Some(ACT))
+                .map(|pause| shortest.map_or(pause, |wait| wait.min(LONGEST).max(pause)));
             let limit = Deadline::lasting(pause.map_or(Duration::from_mins(1), |_| IDLE));
             let step = async {
                 select! {
@@ -397,6 +406,34 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
     chrome_is_gone(app.folder.path()).await
 }
 
+/// Cassia's form asks for shifts with 3 boxes, and a nurse may take several. The list of citizenships
+/// on the same form starts with "No answer".
+#[tokio::test]
+async fn r11_36_a_field_that_takes_several_options_gets_each_one_the_candidate_ticked() -> Outcome {
+    const SHIFTS: &str = "What shifts are you applying for?";
+    const STATUS: &str = "What's your citizenship / employment eligibility?";
+    let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
+    let (app, _employer, id) = posted(form).await?;
+    let form = answered_at_cassia(&app, &id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    let shifts = that_asks(&asked, SHIFTS)?;
+    assert_eq!(shifts["options"], json!(["Evenings", "Nights", "Days"]));
+    assert_eq!(shifts["kind"], "choices");
+    let status = that_asks(&asked, STATUS)?;
+    let first = &status["options"][0];
+    assert_eq!(first, "I am a U.S. Citizen/Permanent Resident");
+    assert_eq!(status["kind"], "choice");
+
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    let shifts = that_asks(&filled, SHIFTS)?;
+    let held = [&shifts["source"], &shifts["answer"], &shifts["state"]];
+    let ticked = ["candidate", "Evenings, Days", "filled"];
+    assert_eq!(held, ticked, "{:#}", form["runs"][0]);
+    app.closed().await
+}
+
 /// Clarisights' form has 2 consent boxes next to each other, and only the first is required. It writes
 /// "Required" for screen readers beside "First name", so the app once asked the candidate their name.
 #[tokio::test]
@@ -534,7 +571,8 @@ async fn answering_as(
     for question in applicant["questions"].as_array().into_iter().flatten() {
         let label = question["label"].as_str().unwrap_or_default();
         let mut said = said.iter().filter(|(words, _)| label.starts_with(words));
-        let first = question["options"][0].as_str().unwrap_or(other);
+        let first = question["options"][0].as_str();
+        let first = first.filter(|words| !words.is_empty()).unwrap_or(other);
         let answer = said.next().map_or(first, |(_, answer)| answer);
         let answer = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", answer).await?;
@@ -676,6 +714,85 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
     chrome_is_gone(app.folder.path()).await
 }
 
+/// The day on this computer, such as "5 January 2027".
+fn today() -> Outcome<String> {
+    let mut date = Command::new("date");
+    let date = date.env("LC_ALL", "C").arg("+%-d %B %Y").output()?;
+    Ok(String::from_utf8(date.stdout)?.trim().to_owned())
+}
+
+/// Cassia's form once the candidate gave 2 shifts, and the last option or "30" to all else that the app
+/// asks. The app never asks for the line to sign. The last answer starts the form again.
+async fn answered_at_cassia(app: &App, id: &Value) -> Outcome<Value> {
+    app.start(id).await?;
+    for _ in 0..4 {
+        let form = app.ended(id).await?;
+        let open = open_questions(app).await?;
+        if open.is_empty() {
+            return Ok(form);
+        }
+        let is_asked = that_asks(&open, TO_SIGN).is_ok();
+        assert!(!is_asked, "the app asks the candidate to sign");
+        for question in &open {
+            let last = question["options"].as_array().and_then(|all| all.last());
+            let answer = match question["kind"] == "choices" {
+                true => json!("Evenings\nDays"),
+                false => last.cloned().unwrap_or(json!("30")),
+            };
+            let input = json!({ "key": question["key"], "answer": answer });
+            app.call("applicant.answer", input).await?;
+        }
+    }
+    Err("the app asks again and again".into())
+}
+
+/// Cassia's form ends with a line of 28 words that asks for the full name and the date of the day.
+async fn is_signed_today(app: &App, id: &Value) -> Outcome {
+    let before = today()?;
+    let form = answered_at_cassia(app, id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    let line = that_asks(&filled, TO_SIGN)?;
+    let signed = line["answer"].as_str().unwrap_or_default();
+    let day = signed.strip_prefix("Asha Verma, ").unwrap_or_default();
+    assert!(day == before || day == today()?, "{line:#}");
+    let held = [&line["source"], &line["state"]];
+    assert_eq!(held, ["applicant", "filled"], "{line:#}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_30_a_form_that_asks_for_a_signature_is_signed_with_the_name_and_the_date() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
+    let (app, _employer, id) = posted(form).await?;
+    is_signed_today(&app, &id).await?;
+    app.closed().await
+}
+
+/// Neither the resume nor Applicant details hold a name at first.
+#[tokio::test]
+async fn r11_30_a_form_to_sign_waits_until_applicant_details_hold_a_name() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
+    let app = App::ready().await?;
+    let nameless = RESUME.replace("# Asha Verma", "");
+    let resume = json!({ "markdown": nameless, "source_format": "typed", "source_filename": null });
+    app.call("resume.save", resume).await?;
+    let mut unnamed = facts();
+    unnamed["first_name"] = json!("");
+    unnamed["last_name"] = json!("");
+    app.call("applicant.save", unnamed).await?;
+    let (_employer, id) = application_on(&app, form, "").await?;
+    let form = answered_at_cassia(&app, &id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["waiting_for_user", "name_needed"], "{run:#}");
+    let line = run["detail"].as_str().unwrap_or_default();
+    assert!(line.ends_with(TO_SIGN), "{run:#}");
+
+    app.call("applicant.save", facts()).await?;
+    is_signed_today(&app, &id).await?;
+    app.closed().await
+}
+
 /// Where the answer to a question came from, the answer, and what became of it.
 fn answered(form: &Value, label: &str) -> [Value; 3] {
     let answers = form["answers"].as_array().into_iter().flatten();
@@ -782,12 +899,14 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     .map(|label| answered(&form, label));
     let by_rule = ["rule", "Yes", "filled"];
     assert_eq!(ticked, [by_rule; 2], "{:#}", form["answers"]);
+    let dated = ["candidate", "0", "failed"];
+    assert_eq!(answered(&form, "Date"), dated, "{:#}", form["answers"]);
     let mut sent = employer.requests().into_iter();
     let sent = sent.find(|one| one.path.starts_with("/templates/"));
     let run = &form["runs"][0];
     assert!(sent.is_none(), "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
-    assert_eq!(ended, ["failed", "field_not_filled", "Date"]);
+    assert_eq!(ended, ["waiting_for_user", "needs_answer", "Date (InMobi)"]);
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
@@ -987,9 +1106,12 @@ async fn r11_1_a_posting_with_no_country_says_nothing_of_the_right_to_work() -> 
     app.closed().await
 }
 
-/// Extreme Networks' form on Lever, with its list of places open. Lever's own script takes the place when
-/// the mouse goes down and takes the options out of the page before the mouse comes up. The recording has
-/// no script, so this one does the same.
+/// Extreme Networks' form on Lever, with its list of places open. With no script, a press on a place
+/// changes nothing.
+const STILL_LEVER: &str = include_str!("../../../fixtures/apply/lever-open-list.html");
+
+/// The same form. Lever's own script takes the place when the mouse goes down and takes the options out of
+/// the page before the mouse comes up. The recording has no script, so this one does the same.
 const LEVER: &str = concat!(
     include_str!("../../../fixtures/apply/lever-open-list.html"),
     r#"<script>
@@ -1001,20 +1123,47 @@ document.querySelector(".dropdown-results").addEventListener("mousedown", (press
 </script>"#
 );
 
-/// Lever's form for a candidate who lives in the fourth place of its list.
-async fn in_puna() -> Outcome<(App, FakeLlm, Value)> {
+/// The same form, whose list draws its options again under the first press and takes the second.
+const SLOW_LEVER: &str = concat!(
+    include_str!("../../../fixtures/apply/lever-open-list.html"),
+    r#"<script>
+let isDrawn = false;
+document.querySelector(".dropdown-results").addEventListener("mousedown", (press) => {
+  const places = isDrawn ? [] : [...press.currentTarget.children].map((place) => place.cloneNode(true));
+  if (isDrawn) {
+    document.getElementById("location-input").value = press.target.textContent;
+    document.querySelector(".dropdown-container").style.display = "none";
+  }
+  isDrawn = true;
+  press.currentTarget.replaceChildren(...places);
+});
+</script>"#
+);
+
+/// Lever's form for a candidate who lives in a city of India.
+async fn in_india([city, region]: [&str; 2], form: &'static str) -> Outcome<(App, FakeLlm, Value)> {
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
-    own["city"] = json!("Puna");
-    own["region"] = json!("Himachal Pradesh");
+    own["city"] = json!(city);
+    own["region"] = json!(region);
     own["country"] = json!("IN");
-    answering_as(own, LEVER, &[], "60000").await
+    answering_as(own, form, &[], "60000").await
+}
+
+/// Lever's form for a candidate who lives in the fourth place of its list.
+async fn in_puna() -> Outcome<(App, FakeLlm, Value)> {
+    in_india(["Puna", "Himachal Pradesh"], LEVER).await
 }
 
 #[tokio::test]
 async fn r11_33_the_places_that_a_field_offers_are_no_part_of_its_question() -> Outcome {
     let (app, _employer, id) = answering(LEVER, &[], "60000").await?;
-    app.ended(&id).await?;
+    let form = app.ended(&id).await?;
+    let asks = &form["runs"][1];
+    let ended = [&asks["status"], &asks["code"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{asks:#}");
+    let mut labels = asks["detail"].as_str().unwrap_or_default().split("; ");
+    assert_eq!(labels.next(), Some("Current location"), "{asks:#}");
     let applicant = app.call("applicant.get", json!({})).await?;
     let asked = applicant["questions"].as_array().into_iter().flatten();
     let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
@@ -1038,6 +1187,30 @@ async fn r11_9_an_option_that_leaves_the_page_when_the_mouse_goes_down_is_picked
     app.closed().await
 }
 
+/// 3 of the 4 places in the list hold the "Pune" that the app typed, and 1 of them is in Manipur.
+#[tokio::test]
+async fn r11_9_the_word_that_the_app_typed_is_no_pick_of_its_list() -> Outcome {
+    let (app, _employer, id) = in_india(["Pune", "Maharashtra"], STILL_LEVER).await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let unfilled = ["failed", "field_not_filled", "Current location"];
+    assert_eq!(ended, unfilled, "{run:#}");
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_9_a_place_that_the_list_did_not_take_is_picked_again() -> Outcome {
+    let (app, _employer, id) = in_india(["Pune", "Maharashtra"], SLOW_LEVER).await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["unconfirmed", "submit_unconfirmed"], "{run:#}");
+    let place = answered(&form, "Current location");
+    assert_eq!(place, ["applicant", "Pune, Maharashtra, IND", "filled"]);
+    app.closed().await
+}
+
 /// Lever puts "Race" and all its choices in a `label`, and each choice in a `label` of its own.
 #[tokio::test]
 async fn r11_5_a_question_in_a_label_around_the_labels_of_its_choices_is_declined() -> Outcome {
@@ -1046,5 +1219,121 @@ async fn r11_5_a_question_in_a_label_around_the_labels_of_its_choices_is_decline
     let race = answered(&form, "Race");
     let declined = ["rule", "Decline to self-identify", "filled"];
     assert_eq!(race, declined, "{:#}", form["answers"]);
+    app.closed().await
+}
+
+/// Workable draws each choice as a box of its own, and hides the radio of the browser inside that box.
+#[tokio::test]
+async fn r11_32_a_choice_that_a_form_draws_over_a_hidden_radio_is_1_question() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/workable-drawn-radios.html");
+    let (app, _employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.ok_or("the app asked nothing")?;
+    let wordless = |question: &&Value| {
+        let options = question["options"].as_array().into_iter().flatten();
+        options.into_iter().any(|option| option == "")
+    };
+    let wordless: Vec<_> = asked.iter().filter(wordless).collect();
+    assert!(wordless.is_empty(), "{wordless:#?}");
+    let of = |words: &str| {
+        let about = asked.iter().filter(|one| {
+            one["label"]
+                .as_str()
+                .is_some_and(|label| label.starts_with(words))
+        });
+        about.map(|one| one["options"].clone()).collect::<Vec<_>>()
+    };
+    let pay = "Would you be comfortable with a compensation up to 1000 USD?";
+    assert_eq!(of(pay), [json!(["YES", "NO"])], "{asked:#?}");
+    assert!(of("How did you hear").is_empty(), "{asked:#?}");
+    app.closed().await
+}
+
+/// ALL.SPACE's form on Workable. The box of a menu does not say that the form requires it. The input that
+/// the form sends says so, and the page hides that one.
+const MENUS: &str = include_str!("../../../fixtures/apply/workable-hidden-required.html");
+const REQUIRED_MENU: &str = "Do you hold a dual citizenship?";
+
+#[tokio::test]
+async fn r11_5_the_candidate_gets_the_menu_that_a_form_requires_on_a_hidden_input() -> Outcome {
+    let (app, _employer, id) = posted(MENUS).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().into_iter().flatten();
+    let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
+    let citizenships = asked.iter().filter(|label| label.contains("citizenship"));
+    assert_eq!(
+        citizenships.collect::<Vec<_>>(),
+        [&REQUIRED_MENU],
+        "{asked:#?}"
+    );
+    app.closed().await
+}
+
+/// No script of the page runs here, so the menu opens no list and stays empty.
+#[tokio::test]
+async fn r11_32_an_empty_menu_that_a_form_requires_on_a_hidden_input_stops_the_press() -> Outcome {
+    let (app, _employer, id) = answering(MENUS, &[], "60000").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(
+        ended,
+        ["waiting_for_user", "needs_answer", REQUIRED_MENU],
+        "{run:#}"
+    );
+    app.closed().await
+}
+
+/// The same form with a script of ours. It tells the server each radio that turned on, and whether a real
+/// press of the mouse on its label came before.
+const WORKABLE: &str = concat!(
+    include_str!("../../../fixtures/apply/workable-drawn-radios.html"),
+    r#"<script>
+let pressed = null;
+addEventListener("mousedown", (press) => {
+  pressed = press.isTrusted ? press.target.closest("label") : null;
+}, true);
+addEventListener("change", ({ target }) => {
+  if (target.type !== "radio") return;
+  const choice = target.closest("label");
+  const question = document.getElementById(target.closest("fieldset").getAttribute("aria-labelledby"));
+  const said = { question: question.innerText, choice: choice.innerText, trusted: choice === pressed };
+  fetch("/turned-on", { method: "POST", body: JSON.stringify(said) });
+}, true);
+</script>"#
+);
+
+#[tokio::test]
+async fn r11_9_a_choice_that_a_form_draws_over_a_hidden_radio_gets_its_answer() -> Outcome {
+    let (app, employer, id) = answering(WORKABLE, &[], "60000").await?;
+    let form = app.ended(&id).await?;
+    let sent = employer.requests().into_iter();
+    let turned_on = sent.filter(|one| one.path == "/turned-on");
+    let turned_on: Vec<_> = turned_on.map(|one| one.json()).collect::<Result<_, _>>()?;
+    for question in [
+        "Are you at least 18 years of age?",
+        "Would you be comfortable with a compensation up to 1000 USD?",
+        "How did you hear about SupportYourApp?",
+    ] {
+        let on: Vec<_> = turned_on
+            .iter()
+            .filter(|one| one["question"] == question)
+            .collect();
+        let [on] = on[..] else {
+            return Err(format!("{question} turned on {on:#?}").into());
+        };
+        assert_eq!(on["trusted"], true, "{on:#}");
+        let answers = form["answers"].as_array().into_iter().flatten();
+        let read_back = answers.filter(|one| one["label"] == question);
+        let read_back: Vec<_> = read_back
+            .map(|one| [&one["answer"], &one["state"]])
+            .collect();
+        assert_eq!(read_back, [[&on["choice"], &json!("filled")]], "{question}");
+    }
     app.closed().await
 }

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { startApplicant } from "./applicant/store";
 import { startApplications } from "./applications/tracker";
+import { startChats } from "./casey/chats";
 import { startDiscover } from "./discover/store";
 import { startLive } from "./live/store";
 import { startChrome } from "./onboarding/chrome";
@@ -49,6 +50,7 @@ createRoot(root).render(
       wanted={wanted}
       mailbox={mailbox}
       usage={usage}
+      chats={startChats()}
     />
   </StrictMode>,
 );

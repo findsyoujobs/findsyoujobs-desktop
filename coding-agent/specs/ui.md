@@ -62,7 +62,7 @@ The app defines every value below once, as a CSS custom property on `:root` for 
 | `winSh` | `0 24px 70px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05)` | `0 30px 80px rgba(0,0,0,.6),0 0 0 1px #3A3A3F` | The shadow of the Casey panel, dialogs and menus |
 | `cardSh` | `0 1px 2px rgba(0,0,0,.06),0 0 0 1px rgba(0,0,0,.03)` | `0 0 0 1px #2C2C30` | Cards and panels |
 | `bubble` | `#F2F2F4` | `#2E2E33` | Casey's messages |
-| `mine` | `#167A90` | `#1F8EA5` | The candidate's messages |
+| `mine` | `#167A90` | `#1B8096` | The candidate's messages |
 | `ring` | `#E5E5EA` | `#3A3A3F` | The score ring's track and a dashed empty box |
 | `ringStrong` | `#D1D1D6` | `#48484E` | Onboarding's step circles, radio circles, check boxes and the drop zone's dashed border |
 | `listBg` | `#F7F7F9` | `#1C1C1F` | Casey's face rail and chat list |
@@ -100,8 +100,8 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 | Step | Values |
 |---|---|
 | Size, in px | 28, 26, 24, 23, 22, 20, 19, 18, 17, 16, 15, 14.5, 14, 13.5, 13, 12.5, 12, 11.5, 11, 10.5 |
-| Line height | normal, 1, 1.2, 1.25, 1.3, 1.4, 1.45, 1.5, 1.55, 1.6 |
-| Letter spacing | title -0.02em, panel -0.01em, name 0.02em, figure 0.07em, label 0.08em, group 0.09em, paper 0.12em |
+| Line height | normal, 1, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6 |
+| Letter spacing | title -0.02em, panel -0.01em, name 0.02em, menu 0.06em, figure 0.07em, label 0.08em, group 0.09em, paper 0.12em |
 | Weight | normal 400, medium 500, semibold 600, bold 700, extrabold 800 |
 
 **The roles.** A text of the same role has the same type on every screen.
@@ -314,11 +314,12 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 
   | Work | Tokens in and out of 1 call | By the dearest listed model, at $8 and $40 a million | The screen says |
   |---|---|---|---|
+  | A score, in a plan of Casey's | 5,000 and 800 ([estimate][d-9.1]) | $0.072 | $0.08 |
   | A tailored resume, 1 to 3 calls | 6,000 and 3,000 ([estimate][d-9.1]) | $0.168 | $0.17 |
   | A page of a form | 15,244 and 1,417 ([measured on 1 form][d-9.1]) | $0.179 | $0.18 |
   | A mail | 1,000 and 100, an estimate from the 2,000 characters it sends | $0.012 | $0.02 |
 
-  A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. A score has no row, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). The screen says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
+  A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. Every other screen shows no likely cost for a score, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). A plan of Casey's names no jobs yet, so the core has no price for it. The screen of a run says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
 - A call that went beyond a used-up plan says "Your plan is used up, so this call was paid extra usage." and its dollars, in place of "Your plan covers the call."
 - "Check key" says "The check is 1 small call." and its cost. In Settings, "Test" says "Test makes 1 small call." and its cost, until its answer names the real cost.
 - While the app keeps a resume that no model was asked to read, each way to a first model says that the model will read it, and the cost. The form of a key, "Connect" and "Continue with Claude Code" say "When you connect a provider, its model reads your resume 1 time to suggest job titles." "Use for all work" and the row "Reading your resume" say "When you give a model your work, it reads your resume 1 time to suggest job titles." The form of a model on this computer says it too, because the test that finds its model also gives it the work.
@@ -465,7 +466,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - "Jobs: 2,770, and 2,205 with an unclear place" stands under it when the tab lists such jobs, and "Hide them" turns the filter on. The first number leaves the unclear ones out, so the 2 add up to the count of the tab. If every job of the tab is unclear, the line says "Jobs with an unclear place: 506" and no 0. If the app has not read the page of some of them, " · Of these, the app has not read yet: 1,178" follows. Each of them has the chip "Place unclear" and comes after the sure ones ([R5.37][R5.37]). A chip "No unclear places" then turns the filter off. The pane of such a job says "Place unclear." and "The app can't tell if this place is one you want."
 - A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
 - "Sources not fully read: 1" shows under the title when a board gave the last scan an error. A click on it opens the list of those boards, each with its company, its kind and its reason, such as "This job board took too long to answer." The dialog of the followed companies names the reason for each of them too.
-- "Job boards the app can't read yet (India): LinkedIn" stands under it after a scan, 1 line for each country of the wanted places, in 12.5 px `ink3` ([R5.39][R5.39]). No board draws the line.
+- "Job boards the app can't read yet (India): LinkedIn" stands under the title after a scan, or under "Sources not fully read" when that shows ([R5.39][R5.39]). For 2 countries or more, "Job boards the app can't read yet" stands 1 time, over 1 row for each country, such as "Germany: Indeed, LinkedIn, and StepStone", with the country at weight 600. All of it is 12.5 px `ink3` with line height 1.3, and the rows stand 2 px apart. The boards of 2026-12-31 draw the 3 states: [`Discover`][discover-line], [`DiscoverUnread`][discover-unread] and [`DiscoverCountries`][discover-countries].
 - After the candidate changes the titles or the places, a line says that the last scan looked for the old ones, and how many jobs left the list. Its "Scan now" takes the place of the one in the title row, until a scan ends.
 - A wanted title that no job in the list has gets a line: "No posting has the title “EM”." or "No job for “Cook” matches the rest of your job search. Postings with that title: 7.". Up to 3 buttons such as "Look for Engineering Manager instead" put another title in its place and scan.
 - A job that names no place says "No place stated", and a remote job that names no country says "No country stated". While the app has not read the posting's page, both say "Place not read yet".
@@ -813,9 +814,21 @@ The foot box reads "Nothing is left to do here" (`good`). For a pending invite (
 
 ### 4.8 Casey
 
-Casey floats at the bottom right of every screen, the live view included. Docking it beside the live view is a v0.1.1 question for testers (Decision, maintainer, 2026-12-14, the screen review). Boards: `Shell`, `CaseyJob`, `CaseyOlder`, `Casey`, `CaseyDark`, `CaseyBig`, `CaseyBigDark`, `CaseyChats`, `CaseyChatsDark`, `CaseyJobChat`, `CaseyJobChatDark`, `CaseyNew`, `CaseyNewDark`, `CaseyRule`, `CaseyRuleDark`, `CaseyAuto`, `CaseyAutoDark`, `CaseyModel`, `CaseyModelDark`, `CaseyWorking`, `CaseyWorkingDark`, `CaseyNeeds`, `CaseyNeedsDark`, `CaseyFailed`, `CaseyFailedDark`, `CaseyNoModel`, `CaseyNoModelDark`, `CaseyLoading`, `CaseyLoadingDark`, `CaseyNarrow`, `CaseyLimit`, `CaseyCode`, `CaseyNotice`, `CaseyHelp`, `Tour`, `TourFirst1` to `TourFirst5`, `TourApply4`, `TourApply5`, `CaseyFaces`.
+Casey floats at the bottom right of every screen, the live view included. Docking it beside the live view is a v0.1.1 question for testers (Decision, maintainer, 2026-12-14, the screen review). Boards: `Shell`, `CaseyJob`, `CaseyOlder`, `Casey`, `CaseyDark`, `CaseyBig`, `CaseyBigDark`, `CaseyChats`, `CaseyChatsDark`, `CaseyJobChat`, `CaseyJobChatDark`, `CaseyNew`, `CaseyNewDark`, `CaseyRule`, `CaseyRuleDark`, `CaseyAuto`, `CaseyAutoDark`, `CaseyModel`, `CaseyModelDark`, `CaseyWorking`, `CaseyWorkingDark`, `CaseyNeeds`, `CaseyNeedsDark`, `CaseyFailed`, `CaseyFailedDark`, `CaseyNoModel`, `CaseyNoModelDark`, `CaseyLoading`, `CaseyLoadingDark`, `CaseyNarrow`, `CaseyLimit`, `CaseyCode`, `CaseyNotice`, `CaseyNudge`, `CaseyNudgeDark`, `CaseyNudgeFit`, `CaseyNudgeNew`, `CaseyStopped`, `CaseyStoppedDark`, `CaseyStoppedWork`, `CaseyStoppedWorkDark`, `CaseyHelp`, `Tour`, `TourFirst1` to `TourFirst5`, `TourApply4`, `TourApply5`, `CaseyFaces`.
 
 **The bubble.** A 64 px circle, 22 px from the right and the bottom, `accSoft`, with the shadow `0 8px 24px rgba(22,122,144,.28), 0 0 0 3px` in `bg`. Casey (wink, 46 px) sits inside. A badge of at least 20 px counts the unread chats, named "2 unread Casey chats" or "1 unread Casey chat" ([R13.16][R13.16]).
+
+**The nudge** ([13-chat-agent.md section 5.4][s13-ui]). A note beside the bubble tells 1 piece of news, and a press opens what it is about. While the window is open, the note does not show. Boards: [`CaseyNudge`][casey-nudge], [`CaseyNudgeFit`][casey-nudge-fit] and [`CaseyNudgeNew`][casey-nudge-new].
+
+- **The note** is 272 px wide and stands 14 px from the bubble, on `win` with `winSh`. Its lower edge is level with the bubble's. Its radius is 18 px, and 6 px at the lower corner beside Casey.
+- **The words** are in 13.5 px, 600. A second line says what a press opens, in `accText`, 12.5 px, 700.
+- **The x** is named "Hide this message" and closes the note.
+
+| News | Words | Second line | A press opens |
+|---|---|---|---|
+| A reply | "Halcyon Labs replied to your application." | "Open the application" | Applications, with that application open |
+| A great fit | "AI Engineer at Halcyon Labs is a great fit. Its score is 91." | "Open the job" | Discover, with that job open |
+| New jobs | "New jobs since yesterday: 12" | "Show the new jobs" | Discover, the tab "New" |
 
 **The panel.** A dialog named "Casey", 12 px from the top, the right and the bottom, radius 22, `win`, `winSh`. It is 452 px wide with the face rail, 600 px with the chat list, and 916 px expanded. At 1024 px the panel stays at 452 px and has no expand button.
 
@@ -824,7 +837,7 @@ Casey floats at the bottom right of every screen, the live view included. Dockin
 | Face rail (68 px, `listBg`) | "New chat" (a 40 px plus button, radius 12), 1 face per chat (40 px) named by its chat and state, such as "Today, working", "Referral asks, 1 unread", "Forward Deployed Engineer at Northwind Robotics, open", "Resume edits" for an idle chat, or "Berlin search, Dec 11" for an older one, then "Show older" over 2 lines (named "Show older conversations", with the count), the older faces (36 px, opacity 0.75) when shown, and "Help and tours" (help icon) at the bottom. Loading shows 4 skeleton faces |
 | Chat list (216 px, `listBg`, in the 600 px panel) | "Chats", a "…" named "More: rename, delete", a collapse button named "Collapse the chat list" with the tooltip "Collapse the list" (sidebar icon), and "New chat". A row has the face, the title, the time, a line, a tag chip ("Working" with refresh on `accSoft`, or "This job" with briefcase on `fill`), and a thumbnail when the chat made something, such as "Resume edits". "Show older conversations 3" folds the older rows, closed until opened |
 | Header | A 34 px face, the title (15 px, 800), a line with a 7 px dot, "Expand Casey" (expand) or "Shrink Casey back to the side" (minus), and "Minimize Casey" (minus), each 32 px |
-| Messages | The candidate's bubble (`mine`, white text, radius 18, 6, 18, 18), Casey's text (`bubble`, radius 6, 18, 18, 18), 13.5 px |
+| Messages | The candidate's bubble (`mine`, white text, radius 18, 6, 18, 18), Casey's text (`bubble`, radius 6, 18, 18, 18), 13.5 px. They stand 8 px apart. The last one ends 10 px above the composer, as [`CaseyStopped`][casey-stopped] draws it |
 | Footer | "Casey sees: Discover, Forward Deployed Engineer at Northwind Robotics" (eye icon), the composer, and the footer line |
 
 A chat about 1 job (`CaseyJob`, `CaseyJobChat`) opens from "Ask Casey". Its header reads "Forward Deployed Engineer" and "Northwind Robotics · a chat about this job". Casey opens it with "This chat is about Forward Deployed Engineer at Northwind Robotics. Ask me for a plan, or for something of your own." and offers the chips "Plan this application", "Who can refer me?" and "Is the pay fair?".
@@ -847,7 +860,7 @@ The Help chat's header reads "Help" and "Tours and how-to".
 **Blocks in a chat.**
 
 - **Work log.** A fold that reads "Worked for 41s · 6 actions", or "Working for 6s · 3 actions" with the live last step in `accText`. Each step is 1 line with an icon.
-- **Action card** (radius 14). A 30 px icon tile, a kicker (12 px), such as "Added to your facts", "Queued, 10:02", "Application started, 10:02", "Setting changed, Scoring", "Rule saved, 10:12", "Referral ask queued for 10:05" or "Application stopped, 10:12". Then the title (13.5 px, 600), a line, and "Undo" (undo icon), "Stop" or "Apply anyway". A card with "Stop" or "Apply anyway" carries its line: "Nothing is sent for 2 days, while it waits for a referral reply." (application started), "Sent from your own LinkedIn account. Stop takes both out of the queue." (referral ask queued) and "Apply anyway starts the form again and leaves the rule in place." (application stopped).
+- **Action card** (radius 14). A 30 px icon tile, a kicker (12 px), such as "Added to your facts", "Queued, 10:02", "Application started, 10:02", "Setting changed, Scoring", "Job board turned off, 10:20", "Rule saved, 10:12", "Referral ask queued for 10:05" or "Application stopped, 10:12". Then the title (13.5 px, 600), a line, and "Undo" (undo icon), "Stop" or "Apply anyway". A card with "Stop" or "Apply anyway" carries its line: "Nothing is sent for 2 days, while it waits for a referral reply." (application started), "Sent from your own LinkedIn account. Stop takes both out of the queue." (referral ask queued) and "Apply anyway starts the form again and leaves the rule in place." (application stopped).
 - **Plan card.** "Here is my plan", "1 of 4 done", 1 row per step (done, running or to do) with its right-hand text. The foot reads "About $0.06 in all, at Sonnet 5.5 prices. Nothing leaves your machine until step 2." with "Stop". The plan runs at once, with no Start button ([R13.5][R13.5]).
 - **Rules card** (`CaseyRule`). A gear, "Where this lives", "Settings, Applying, Your rules", each rule with "Edit" and "Remove", and "Change or remove either one here or in Settings."
 - **Notice card** (`CaseyNotice`). Its fields are these:
@@ -859,6 +872,9 @@ The Help chat's header reads "Help" and "Tours and how-to".
   - "Save", which turns to "Saved".
 - **Empty chat** (`CaseyNew`). Casey, "A new chat. Ask me anything about your search." and "I do anything the app's buttons do.", with the chips "Find backend jobs in Bengaluru", "Why did Marlow & Finch score 71?", "Apply to Halcyon Labs now" and "What did this week cost?".
 - A note under a working turn reads "Stop ends the turn. Nothing is sent."
+- **A turn that the user stopped** ([`CaseyStopped`][casey-stopped], [`CaseyStoppedWork`][casey-stopped-work]). It ends with the line "You stopped Casey." ([13-chat-agent.md section 5.1][s13-loop], item 5). The line has the stop icon (14 px) and is `ink3`, 12.5 px, 600. It stands outside Casey's bubble, because the app says it and not Casey.
+  - The work log stays open. The step that Stop cut off has the stop icon and the word "Stopped", such as "Score the 9 jobs · Stopped".
+  - In the plan, that step has the stop icon in its ring and reads "Stopped". A step that never began reads "Not started". In any other turn, such a step has no word.
 
 **Alert cards** carry a tone, an icon, a title, a body, buttons and a foot.
 
@@ -869,6 +885,14 @@ The Help chat's header reads "Help" and "Tours and how-to".
 | A code (`CaseyCode`, mail icon) | "Your turn: the code from Workday", "Workday sent a code to the email on your account. Type it below and I finish the form." | "Connect your mailbox" | |
 | Key refused (`CaseyFailed`, `bad`) | "Your Anthropic API key was refused", "The key was deleted or turned off at console.anthropic.com. Nothing was charged. Paste a new key, or answer with the Claude Max plan on this Mac." | "Paste a new key", "Use Claude Max instead", "Show details" | "Autopilot paused 3 runs. They go again once a key works." |
 | No model (`CaseyNoModel`, spark) | "Casey needs a model to answer", "No provider is set. Pick a model and this chat goes on, with what you typed kept." A note follows the card: "The app found the claude command on this Mac. Signing in takes about a minute." | "Pick a model", "Open Settings, AI providers" | "Jobs still get a keyword score. Scoring with a model, tailoring and applying wait for one." |
+
+**Built today.** 4 alerts are built: a spend limit, a refused key, any other hold of a provider, and no model. These parts differ from the boards, each by its row:
+
+- A spend limit holds the work that Casey queued, such as a run of scores, and never Casey's own answer. So the alert stays in the chat after the turn ended, until that work goes on.
+- The alert of a spend limit has no "Wait until midnight", because the work waits without a press. Its line says when the limit resets, and its foot says how much work waits ([R13.20][R13.20], [R13.24][R13.24]).
+- The alert of a refused key reads "OpenRouter refused this key.", as Settings does ([R13.21][R13.21]). Its buttons are "Paste a new key" and "Pick a model", which opens the menu of the models ([R13.22][R13.22]). Its title is `bad`, because `ink3` on `badSoft` has a contrast of 4.31 in light, and [R1.18][R1.18] asks for 4.5.
+- The alert of a missing model has no foot, because the app gives no keyword score ([R13.24][R13.24]). Its second button is "Open AI models", the name of that section in Settings ([R13.23][R13.23]).
+- The times, the counts and "Show older conversations" are `ink3` on `listBg`, where the boards draw `mute` with a contrast of 4.22 ([R1.18][R1.18]).
 
 **The composer** (radius 18) is named "Message Casey". Its placeholder reads "Ask Casey to do something…", "Casey is working. Type to add something.", "Type the answer, or open the live view" or "Type the code from Workday". It holds 2 chips and a 32 px round button.
 
@@ -998,7 +1022,7 @@ The title "Activity" heads the tabs named "What to look at", underlined in `accT
 
 <a id="44-settings"></a>
 
-Settings is a screen beside the window's sidebar, never a modal, because a modal can't hold Applicant details' 2 tables (Decision, maintainer, 2026-12-14, the screen review). "Settings" is the selected item in the sidebar's bottom row. Boards: `SetGeneral`, `SetGeneralDark`, `SetModels`, `SetModelsDark`, `SetModelsBad`, `SetSearch`, `SetSearchDark`, `SetSearchSave`, `SetSources`, `SetApplying`, `SetApplyingDark`, `SetRules`, `SetRef`, `SetRefDark`, `SetMail`, `SetMailDark`, `SetBrowser`, `SetBrowserDark`, `SetBrowserGone`, `SetAccounts`, `SetLimits`, `SetLimitsDark`, `SetPrivacy`, `SetPrivacyDark`, `SetPrivacyWindows`, `SetPrivacyLinux`, `SetDelete`, `SetAbout`, `SetAboutDark`, `SetFind`, `SetLoading`, `SetLoadingDark`, `SetNarrow`.
+Settings is a screen beside the window's sidebar, never a modal, because a modal can't hold Applicant details' 2 tables (Decision, maintainer, 2026-12-14, the screen review). "Settings" is the selected item in the sidebar's bottom row. Boards: `SetGeneral`, `SetGeneralDark`, `SetModels`, `SetModelsDark`, `SetModelsBad`, `SetSearch`, `SetSearchDark`, `SetSearchSave`, `SetSources`, `SetSourcesOff`, `SetSourcesOffDark`, `SetSourcesCountries`, `SetSourcesSignIn`, `SetApplying`, `SetApplyingDark`, `SetRules`, `SetRef`, `SetRefDark`, `SetMail`, `SetMailDark`, `SetBrowser`, `SetBrowserDark`, `SetBrowserGone`, `SetAccounts`, `SetLimits`, `SetLimitsDark`, `SetPrivacy`, `SetPrivacyDark`, `SetPrivacyWindows`, `SetPrivacyLinux`, `SetDelete`, `SetAbout`, `SetAboutDark`, `SetFind`, `SetLoading`, `SetLoadingDark`, `SetNarrow`.
 
 **The Settings nav** (236 px, 212 px narrow, `panel`) is named "Settings sections". It holds the title "Settings" (20 px, 800), a search button named "Find a setting", and the groups below, each with an uppercase label.
 
@@ -1088,7 +1112,19 @@ The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not se
 
 The group "Commute" ends with "Filters can then leave out an office job over 30, 45 or 60 minutes away. Remote jobs and jobs in other cities stay in." A save that failed (`SetSearchSave`) raises "Every hour did not save: Macintosh HD has 0 bytes free" and "The interval is still Every 4 hours. Free some space and press Save again.", with "Save again", "Reveal the disk in Finder" and the code `disk_full · Macintosh HD · 0 bytes free · 11:16`.
 
-**The Sources modal** (`SetSources`) opens from "Change the 19". It is named "Sources: job boards and their accounts", with a globe, the title "Where the app looks", "Boards come from your countries. Sign in where a board has its own Apply." and Close.
+**The Sources row and its window** ([R5.40][R5.40]). The row's line reads "17 of 18 are on. Company board systems: 11 · Job boards: 5 · RSS feeds: 1", and its button "Change the 17". The counts stand after a colon, because 13 languages count in different ways. A count of 0 job boards that are on stays, and the line leaves out the feeds when the candidate follows none (Decisions taken by the agent).
+
+The button opens the window that the boards of 2026-12-31 draw: [`SetSources`][sources-on], [`SetSourcesOff`][sources-off], [`SetSourcesOffDark`][sources-off-dark] and [`SetSourcesCountries`][sources-countries].
+
+- At the top stand a globe, the title "Where the app looks", "Boards come from your countries. A change counts from the next scan." and Close.
+- Above the rows stand "Job boards", then "7 of 10 are on", and at the end of that line "Last scan: Dec 14, 11:00 AM". Before the first scan the last part does not show.
+- The job boards stand in 2 columns, 32 px apart, in the order of the rows. Each row has a line above it, the board's name, its countries or "Every country", 1 line about its jobs, and its switch. A press anywhere on the row turns the switch.
+- The line of a board that is on is "37 jobs read, 2 in your list", or "Not read yet" when the last scan did not include it. If the last scan could not read it whole, the reason stands under that line in `bad`.
+- The line of a board that is off is "Off. Its 3 jobs stay in your list.", "Off. Its 1 job stays in your list." or "Off". It shows from the press on.
+- At the foot stands 1 box on `fill` with 2 rows. "Each scan also reads" has "Company board systems: 11 · RSS feeds: 1". "Job boards the app can't read yet" has 1 row for each country, such as "Germany: Indeed, LinkedIn, and StepStone" ([R5.39][R5.39]). If no such board is left, the second row does not show.
+- If the core refuses a change, the switch goes back and "Naukri did not change" stands over the job boards, with the reason. No board draws this (Decision taken by the agent).
+
+**The window with the sign-in, for later.** No part of the app signs in to a job board yet, and no web search is built. [`SetSourcesSignIn`][sources-sign-in] draws the window with both, and its state, its button and its foot come with the sign-in ([section 8.12](#812-sign-in-to-a-job-board)). There the line under the title is "Boards come from your countries. Sign in where a board has its own Apply."
 
 | Board | Countries | Line | State and button |
 |---|---|---|---|
@@ -1258,6 +1294,8 @@ A card under the tables reads "7 more facts no form has asked for yet. Your citi
 
 **States.** Empty reads "No form has asked you anything yet" with "Open Applications". A failed save (`FactsError`) reads "That answer did not save: Macintosh HD has 0 bytes free" and "What you typed is still in the box below. Free some space and press Save again.", with "Save again", "Reveal the disk in Finder" and the code `disk_full · Macintosh HD · 0 bytes free · 11:18`.
 
+**Built today, what forms asked.** The section "What forms asked you" lists each question in the form's own words, and an application shows those of its own form. A question that takes any text has a text box and "Save". A question that takes 1 option has a list, and a pick saves at once. A question that takes several options has a check box for each, and "Save" keeps every ticked one ([R11.36][R11.36]). It waits for "Save", because 1 tick may be half of the answer.
+
 ### 4.14 The 2 add modals
 
 Both are 620 px dialogs (radius 18) with "Cancel" and a primary button. Boards: `AppAddJob`, `AppAddJobError`, `AppAddApp`, `AppAddAppDark`, `AppAddAppError`.
@@ -1337,7 +1375,7 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | Settings names in other text | Text that names a Settings section uses the section's nav label. "Settings, Job discovery" becomes "Settings, Job search". "Settings, AI providers" becomes "Settings, AI models". "Settings, Data" becomes "Settings, Privacy and data". "Change in Your facts" and "in Job discovery" name "Applicant details" and "Job search". Casey's kicker "Setting changed, Job discovery" reads "Setting changed, Job search" | `DiscoverEmpty`, `Casey`, `CaseyNoModel`, `CaseyModel`, the Activity run pane, General's Indian forms row and Applicant details' expected CTC row use names the Settings nav doesn't have. The nav is the 1 place that draws the sections |
 | The autopilot card's second line | The 4 forms of the `Shell` board, listed in [section 4.1][s-shell] | The screen components draw other lines, such as "Applies at 75+ · next scan 9:00". The shell is the component that owns the sidebar |
 | Where the narrow layout starts | Below a window width of 1180 px, every screen uses its 1024 px layout | The canvas draws 1280 and 1024 only. At 1180 px the 216 px sidebar and the 380 px list leave too little for the detail pane |
-| Casey's footer with "Submit on autopilot" off | "Autopilot submits only when you press Apply now. Change it in Settings, Applying." | The canvas draws only the "on" line. The words come from onboarding's "No, only when I press Apply now" |
+| Casey's footer with "Submit on autopilot" off | "Submit on autopilot is off, so an application waits for your click. Change it in Settings, Applying." | The canvas draws only the "on" line. The app has no button named "Apply now" |
 | Casey's halo with Reduce Motion | The halo holds still at opacity 0.9 | The canvas stops every transition and the tour's pulse, and leaves the halo running. An endless pulse is the motion Reduce Motion asks to stop |
 | An offline banner | No banner. Each screen shows the failure where the work failed, such as Discover's error card and the inbox's "Offline" badge | The canvas draws the offline case as "The 11:00 scan failed: no internet" |
 | The focus ring | A visible 2 px `acc` ring with a 2 px offset on every control | The canvas draws no focus style, and [section 7][s-a11y] needs one |
@@ -1471,7 +1509,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 
 1. The candidate presses the Casey bubble, or "Ask Casey" on Job detail, which opens a chat about that job ([section 4.8][s-casey]).
 2. The candidate types in the composer, or presses a chip such as "Who can refer me?", then presses "Send".
-3. Casey works. The header reads "Casey · working for 6s", the work log grows, and "Stop Casey" replaces "Send".
+3. Casey works. The header reads "Casey · working for 6s", the work log grows, and "Stop Casey" replaces "Send". After a press on it, the chat reads "You stopped Casey."
 4. Before work that spends money, Casey shows its plan card and runs it. Each action shows as an action card with "Undo" or "Stop".
 5. A rule, such as "never apply to staffing agencies", saves as an action card "Rule saved, 10:12" and a rules card that names "Settings, Applying, Your rules".
 6. The model chip picks which model answers this chat. The autonomy chip picks "Autopilot", "No sending" or "Read only" for Casey alone.
@@ -1518,6 +1556,19 @@ The app also asks when the form refused every answer of its own, so a refused fi
 
 <!-- link targets -->
 [canvas]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r
+[casey-nudge]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/CaseyNudge.dc.html
+[casey-nudge-fit]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/CaseyNudgeFit.dc.html
+[casey-nudge-new]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/CaseyNudgeNew.dc.html
+[casey-stopped]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/CaseyStopped.dc.html
+[casey-stopped-work]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/CaseyStoppedWork.dc.html
+[discover-countries]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/DiscoverCountries.dc.html
+[discover-line]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/Discover.dc.html
+[discover-unread]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/DiscoverUnread.dc.html
+[sources-countries]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSourcesCountries.dc.html
+[sources-off]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSourcesOff.dc.html
+[sources-off-dark]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSourcesOffDark.dc.html
+[sources-on]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSources.dc.html
+[sources-sign-in]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2026-12-31/SetSourcesSignIn.dc.html
 [plan-rulings]: ../plans/2026-12-23-step-01-skeleton.md#rulings
 [adr-0001]: ../adr/0001-desktop-stack.md
 [chatagent]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
@@ -1535,6 +1586,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R5.29]: 05-discovery.md#r5-29
 [R5.37]: 05-discovery.md#r5-37
 [R5.39]: 05-discovery.md#r5-39
+[R5.40]: 05-discovery.md#r5-40
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24
@@ -1547,11 +1599,19 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.1]: 11-applier.md#r11-1
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
+[R11.36]: 11-applier.md#r11-36
 [R11.45]: 11-applier.md#r11-45
 [R12.24]: 12-linkedin-plugin.md#r12-24
 [R12.26]: 12-linkedin-plugin.md#r12-26
 [R13.5]: 13-chat-agent.md#r13-5
+[s13-ui]: 13-chat-agent.md#54-the-ui
 [R13.16]: 13-chat-agent.md#r13-16
+[R13.20]: 13-chat-agent.md#r13-20
+[R13.21]: 13-chat-agent.md#r13-21
+[R13.22]: 13-chat-agent.md#r13-22
+[R13.23]: 13-chat-agent.md#r13-23
+[R13.24]: 13-chat-agent.md#r13-24
+[s13-loop]: 13-chat-agent.md#51-the-loop
 [s2-5.9]: 02-store-and-runner.md#59-the-ui
 [R3.20]: 03-llm.md#r3-20
 [R3.21]: 03-llm.md#r3-21

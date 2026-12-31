@@ -1,6 +1,8 @@
 use findsyoujobs_store::apply::Kind;
 use serde_json::{Value, json};
 
+use crate::places::Names;
+
 use super::super::words::Want;
 use super::*;
 
@@ -10,7 +12,8 @@ fn field(control: &str, value: &str, choices: &Value) -> Result<Field, serde_jso
     serde_json::from_value(json!({
         "section": "", "within": "", "label": "Notice period", "control": control, "kind": "text",
         "required": true, "multiple": false, "value": value, "on": value == "on", "limit": null,
-        "format": "", "trap": false, "error": null, "refusal": null, "about": "", "choices": choices,
+        "format": "", "signs": false, "trap": false, "error": null, "refusal": null, "about": "",
+        "choices": choices,
     }))
 }
 
@@ -185,24 +188,85 @@ fn r11_32_a_menu_holds_an_answer_only_when_it_shows_that_and_nothing_more() -> O
 }
 
 #[test]
-fn r11_3_the_words_typed_in_a_list_are_no_answer_once_the_list_did_not_offer_them() -> Outcome {
-    let menu = field("combobox", "Brooklyn", &json!([]))?;
-    let town = || "Brooklyn".to_owned();
-    for (fill, state, is_shown) in [
-        (
-            Fill::Search(town(), Want::Named(town())),
-            AnswerState::Planned,
-            true,
-        ),
-        (
-            Fill::Search(town(), Want::Named(town())),
-            AnswerState::Failed,
-            false,
-        ),
-        (Fill::Pick(vec![town()]), AnswerState::Failed, true),
+fn r11_9_a_part_of_an_option_is_not_that_option() -> Outcome {
+    for (control, shown, option) in [
+        ("typeahead", "Pune", "Pune, Maharashtra, IND"),
+        ("select", "1", "10+"),
+        ("combobox", "+9", "India +91"),
     ] {
-        let planned = planned(Some(fill), state);
-        assert_eq!(planned.is_shown(&menu), is_shown, "{state:?}");
+        let field = field(control, shown, &json!([]))?;
+        let picked = Fill::Pick(vec![option.to_owned()]);
+        assert!(!holds(&field, &picked), "{shown:?} passes for {option:?}");
     }
     Ok(())
+}
+
+#[test]
+fn r11_3_the_words_typed_in_a_list_are_no_answer_until_the_list_offers_them() -> Outcome {
+    let town = || "Brooklyn".to_owned();
+    let typed = || Fill::Search(town(), Want::Named(town()));
+    for (control, fill, state, is_shown) in [
+        ("combobox", typed(), AnswerState::Planned, true),
+        ("combobox", typed(), AnswerState::Failed, false),
+        ("typeahead", typed(), AnswerState::Planned, false),
+        (
+            "combobox",
+            Fill::Pick(vec![town()]),
+            AnswerState::Failed,
+            true,
+        ),
+    ] {
+        let field = field(control, "Brooklyn", &json!([]))?;
+        let planned = planned(Some(fill), state);
+        assert_eq!(planned.is_shown(&field), is_shown, "{control} {state:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r11_36_an_answer_that_the_list_lacks_is_asked_again_on_an_optional_field_too() {
+    let missed = |source, required, want| Planned {
+        source,
+        required,
+        is_not_offered: true,
+        ..planned(
+            Some(Fill::Search("Autsin".to_owned(), want)),
+            AnswerState::Failed,
+        )
+    };
+    let named = || Want::Named("Autsin".to_owned());
+    let place = || Want::Place(Names::default());
+    for (source, want, required, asks) in [
+        (Source::Candidate, named(), true, true),
+        (Source::Candidate, named(), false, true),
+        (Source::Candidate, place(), false, true),
+        (Source::Posting, place(), true, true),
+        (Source::Posting, place(), false, false),
+        (Source::Resume, named(), true, false),
+    ] {
+        let planned = missed(source, required, want);
+        assert_eq!(planned.needs_another(), asks, "{source:?} {required}");
+        let offered = Planned {
+            is_not_offered: false,
+            ..planned
+        };
+        assert!(!offered.needs_another(), "{source:?} {required}");
+    }
+}
+
+#[test]
+fn r11_36_an_answer_that_a_late_list_took_is_not_asked_again() {
+    for required in [true, false] {
+        let picked = Want::Picked("Pune, India".to_owned());
+        let planned = Planned {
+            source: Source::Candidate,
+            required,
+            is_not_offered: true,
+            ..planned(
+                Some(Fill::Search("Pune".to_owned(), picked)),
+                AnswerState::Filled,
+            )
+        };
+        assert!(!planned.needs_another(), "{required}");
+    }
 }

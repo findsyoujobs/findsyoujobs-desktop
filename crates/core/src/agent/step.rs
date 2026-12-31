@@ -61,14 +61,7 @@ impl Outcome {
                 });
             }
         };
-        let broke = |work: &&Work| !matches!(work.state, State::Succeeded | State::Waiting);
-        let (state, code) = match work.iter().find(broke) {
-            Some(work) => (StepState::Failed, work.code.as_deref()),
-            None if work.iter().any(|work| work.state == State::Waiting) => {
-                (StepState::Waiting, None)
-            }
-            None => (StepState::Done, None),
-        };
+        let (state, code) = stands(work)?;
         let ended: String = work
             .iter()
             .map(|work| {
@@ -87,10 +80,32 @@ impl Outcome {
         let text = before + &fitted(returned, most);
         Ok(Self {
             state,
-            code: code.map(|code| known("error_code", code)).transpose()?,
+            code,
             told: format!("returned]\n{}", cut(&text, MOST_LETTERS)),
         })
     }
+}
+
+/// How a step stands whose tool returned, by the work it queued.
+pub(super) fn stands(work: &[Work]) -> Result<(StepState, Option<ErrorCode>), CoreError> {
+    let is_going =
+        |work: &Work| matches!(work.state, State::Queued | State::Running | State::Waiting);
+    let is_stopped = |work: &Work| work.state == State::Cancelled;
+    let broke =
+        |work: &&Work| work.state != State::Succeeded && !is_going(work) && !is_stopped(work);
+    if let Some(work) = work.iter().find(broke) {
+        let code = work.code.as_deref();
+        let code = code.map(|code| known("error_code", code)).transpose()?;
+        return Ok((StepState::Failed, code));
+    }
+    let state = if work.iter().any(is_going) {
+        StepState::Waiting
+    } else if work.iter().any(is_stopped) {
+        StepState::Stopped
+    } else {
+        StepState::Done
+    };
+    Ok((state, None))
 }
 
 /// A result in at most `most` characters if it can be: its long lists and texts end early, and its short fields stay.
@@ -169,5 +184,43 @@ pub(super) async fn settled(run: &OpCtx, mark: i64) -> Result<Vec<Work>, CoreErr
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn work(state: State) -> Work {
+        Work {
+            kind: "score".to_owned(),
+            state,
+            count: 1,
+            code: (state == State::Failed).then(|| "auth_failed".to_owned()),
+            detail: None,
+            usd: None,
+        }
+    }
+
+    #[test]
+    fn a_step_stands_as_the_work_that_it_queued() -> Result<(), CoreError> {
+        use State::{Cancelled, Failed, Running, Succeeded};
+        let cases: [(&[State], StepState); 7] = [
+            (&[], StepState::Done),
+            (&[Succeeded], StepState::Done),
+            (&[Cancelled], StepState::Stopped),
+            (&[Succeeded, Cancelled], StepState::Stopped),
+            (&[Cancelled, Running], StepState::Waiting),
+            (&[Cancelled, Running, Failed], StepState::Failed),
+            (&[State::Interrupted], StepState::Failed),
+        ];
+        for (states, stood) in cases {
+            let work: Vec<Work> = states.iter().copied().map(work).collect();
+            let (state, code) = stands(&work)?;
+            assert_eq!(state, stood, "{states:?}");
+            let why = states.contains(&Failed).then_some(ErrorCode::AuthFailed);
+            assert_eq!(code, why, "{states:?}");
+        }
+        Ok(())
     }
 }

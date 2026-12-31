@@ -3,6 +3,7 @@
 
 pub mod change;
 pub mod chats;
+pub mod nudges;
 pub mod plan;
 mod prompt;
 pub mod reply;
