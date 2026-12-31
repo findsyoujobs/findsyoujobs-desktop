@@ -25,8 +25,6 @@ Referrals lists the people at each company who can refer the user, and every ask
 
 ## Driving it with qa.py
 
-Nobody has driven these steps on this build yet. The names come from the tests of the screen. Correct each step that does not match on the first run, then delete this paragraph.
-
 These steps sign in to nothing and send nothing. The steps that need the user's own account are in [On a signed-in account](#on-a-signed-in-account).
 
 Preconditions:
@@ -48,7 +46,7 @@ Preconditions:
       add("jobs", id=key, canonical_url=f"https://jobs.example/{key}", title=title, company=company, location_text="Pune, India", workplace="onsite",
           description="We run payments on Kafka. " * 9, search_text=title, posted_at=now, source="greenhouse", origin="scan", ingested_at=now, feed_since=now, page_read_at=now)
       add("applications", id=key, job_id=key, stage="seeking_referral", origin="discovered")
-      add("referrals", application_id=key, wanted_at=now, searched_at=now, experience="payments on Kafka", employer="Acme", detail="Moved 40 services to Kafka")
+      add("referrals", application_id=key, wanted_at=now, searched_at=now if key == "one" else None, experience="payments on Kafka", employer="Acme", detail="Moved 40 services to Kafka")
   for key, name, degree, invited in (("rhea", "Rhea Fake", 2, 1), ("dev", "Dev Fake", 2, 1), ("ada", "Ada Fake", 3, 0)):
       add("contacts", id=key, handle=f"fake-{key}", name=name, headline="Staff engineer, payments", place="Pune", degree=degree, found_at=now)
       add("referral_people", application_id="one", contact_id=key, role="peer", is_invited=invited, found_at=now)
@@ -66,14 +64,14 @@ Preconditions:
 "Click" means `qa.py click --run <run> --role button --name "<name>"`.
 
 - **Read the screen with no account.** Click "Referrals". The snapshot has `- heading "LinkedIn is not connected"`, the lists "What the app does with it" and "What it never does", and `- button "Connect LinkedIn"`.
-- **Open the sign-in and leave it.** Click "Connect LinkedIn", then run `qa.py wait --run <run> --line 'text "Waiting for LinkedIn"'` and `qa.py shot --run <run> referrals-sign-in`. The dialog "Sign in to LinkedIn" shows LinkedIn's own page and its address. Type nothing there. Click "Cancel". The screen says "LinkedIn is not connected" again. Now quit, add the invented people, and run `qa.py launch --run <run> --expect-alert`.
+- **Open the sign-in and leave it.** Click "Connect LinkedIn", then run `qa.py wait --run <run> --line 'text "https://www.linkedin.com'` and `qa.py shot --run <run> referrals-sign-in`. The dialog "Sign in to LinkedIn" shows LinkedIn's own page and its address. If the picture has grey bars in place of the page, the page still loads, so take it again. Type nothing there. Click "Cancel", then run `qa.py wait --run <run> --line dialog --gone`. The screen says "LinkedIn is not connected" again. Now quit, add the invented people, and run `qa.py launch --run <run> --expect-alert`.
 - **Read the banner.** The first screen has an alert that starts with "LinkedIn signed you out", with "Sign in to LinkedIn" and "Show details". Click "Show details". Referrals opens, and its banner has no "Show details".
 - **Read the people.** The group "Data engineer, Fake Robotics" has a table with Rhea Fake, Dev Fake and Ada Fake. Rhea is "Paused", Dev is "Invite sent", and Ada is "Found". The pill of the group starts with "Applies".
 - **Answer which company it is.** The group "Backend engineer, Fake Pay" has the heading "Which company is Fake Pay on LinkedIn?" and 3 buttons. Run `qa.py shot --run <run> referrals-which`. The picture has a 1 beside the sidebar's "Referrals". Click the button of "Financial services, Pune" with its whole name from the snapshot. The heading is gone, and the next picture has no number beside "Referrals".
 - **Read an ask.** Click "Read the note, Rhea Fake". The dialog "Referral ask" has the words of the note under "The exact words that will go out". Click "Close".
-- **Stop an ask.** Pick the radio button "Asks", then click "Stop this ask, Rhea Fake". Rhea's next step says "You stopped this ask."
-- **Keep a person out.** Click "Read the invite, Dev Fake", then "Never ask this person again", then "Close". Click "More: archived people, people you never want asked". Dev Fake stands under "People you never want asked".
-- **Read the wait.** Pick "People", then click "Apply now" in the group "Data engineer, Fake Robotics". The box says "Apply now sends the application at once. Nothing sent can be taken back." Click "Keep waiting". Never click the second "Apply now", because it sends the application.
+- **Stop an ask.** Pick the radio button "Asks", then click "Stop this ask, Rhea Fake". Rhea's next step says "You stopped this ask." The app then queues an ask to Ada Fake, the next person of the job, and it is "Paused" too.
+- **Keep a person out.** Click "Read the invite, Dev Fake", then "Never ask this person again", then "Close". Click "More: archived people, people you never want asked". Dev Fake stands under "People you never want asked". Click "Close".
+- **Read the wait.** Pick "People", then run `qa.py click --run <run> --role button --name "Apply now" --first`, because each group has a button of that name. The first is in the group "Data engineer, Fake Robotics". The box says "Apply now sends the application at once. Nothing sent can be taken back." Click "Keep waiting". Never click the second "Apply now", because it sends the application.
 - **Change a choice.** Click "Where these limits come from". Settings opens on Referrals. Run `qa.py select --run <run> --role combobox --name "People per job" --option "3"`.
 - **Confirm it is kept.** Quit, and launch with `--expect-alert`. Referrals shows the same people and the stopped ask, and Fake Pay has no question. "People per job" is 3.
 
