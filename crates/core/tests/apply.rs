@@ -250,8 +250,9 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
     let form = include_str!("../../../fixtures/apply/jazzhr-yes-no-boxes.html");
     let (app, _employer, id) = posted(form).await?;
     app.start(&id).await?;
-    app.ended(&id).await?;
-    let told = app.told_the_model(SKILL).ok_or("no model saw it")?;
+    let form = app.ended(&id).await?;
+    let told = app.told_the_model(SKILL);
+    let told = told.ok_or_else(|| format!("no model saw it: {:#}", form["runs"][0]))?;
     assert_eq!(told["options"], json!(["Yes", "No"]));
     assert_eq!(told["several"], Value::Null);
     let applicant = app.call("applicant.get", json!({})).await?;
