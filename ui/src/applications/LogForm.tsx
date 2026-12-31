@@ -60,7 +60,7 @@ export function LogForm({ shell: { t }, store, logging: { saving, error } }: Pro
           </div>
           <CloseButton words={t("applications.detail.close")} close={close} />
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 pt-1 pb-4">
+        <div className="scroll-pane flex min-h-0 flex-1 flex-col gap-3.5 ps-5 pe-2.5 pt-1 pb-4">
           {error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("applications.detail.name") })} error={error} />}
           <Field name={t("applications.form.link")}>
             <input {...field("url")} type="text" inputMode="url" dir="ltr" autoComplete="off" spellCheck={false} className={line} />

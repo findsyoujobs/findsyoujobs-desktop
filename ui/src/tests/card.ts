@@ -28,7 +28,7 @@ export function button(name: string): HTMLButtonElement {
 /** The bar with the button of the open step. Only the step's body scrolls, and a sticky bar keeps old words on the screen in WebKit. */
 export function foot(name: string): HTMLElement {
   const bar = button(name).closest<HTMLElement>("section > :last-child");
-  if (bar === null || bar.closest(".overflow-y-auto, .sticky") !== null) throw new Error(`the button ${name} can scroll out of sight`);
+  if (bar === null || bar.closest(".scroll-pane, .sticky") !== null) throw new Error(`the button ${name} can scroll out of sight`);
   return bar;
 }
 

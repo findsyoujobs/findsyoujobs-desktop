@@ -121,7 +121,7 @@ function Review({ shell: { t }, cost, card, url, again, send, close }: What & { 
   ];
   return (
     <Dialog name={t("sending.review.title")} panel="w-full max-w-[540px] rounded-[18px]" close={close}>
-      <div className="flex flex-col gap-3.5 overflow-y-auto p-5">
+      <div className="scroll-pane flex flex-col gap-3.5 py-5 ps-5 pe-2.5">
         <h2 className="text-18 font-extrabold">{t("sending.review.title")}</h2>
         <dl className="flex flex-col gap-3 rounded-xl bg-bg px-3.5 py-3">
           {facts.map(({ name, words, host }) => (

@@ -30,7 +30,7 @@ function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" |
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
   ];
   return (
-    <nav aria-label={t("settings.sections")} className="min-h-0 overflow-y-auto border-e border-line bg-panel px-2.5 pt-[18px] pb-3">
+    <nav aria-label={t("settings.sections")} className="scroll-pane min-h-0 border-e border-line bg-panel ps-2.5 pt-[18px] pb-3">
       <h1 className="px-2 pb-2.5 text-20 font-extrabold tracking-title">{t("nav.settings")}</h1>
       {groups.map(({ title, items }) => (
         <div key={title}>
@@ -42,7 +42,7 @@ function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" |
                   type="button"
                   aria-current={item.section === section ? "page" : undefined}
                   onClick={() => open(item.section)}
-                  className={`flex min-h-[34px] w-full items-center gap-[9px] rounded-[9px] px-[9px] text-start text-13 ${
+                  className={`flex min-h-[34px] w-full items-center gap-[9px] rounded-[9px] px-[9px] text-start text-13 outline-offset-[-2px] ${
                     item.section === section ? "bg-accSoft font-bold text-accText" : "font-semibold text-ink2"
                   }`}
                 >

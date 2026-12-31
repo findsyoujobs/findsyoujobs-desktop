@@ -89,7 +89,7 @@ function Facts({ shell, document }: { shell: Ready; document: TailoredResume }) 
   const when = (at: number): string => new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(at);
   const cost = document.cost_usd === null ? t("tailored.cost_unknown") : dollars(settings.language, document.cost_usd);
   return (
-    <aside tabIndex={0} aria-label={t("tailored.about")} className="flex w-[330px] shrink-0 flex-col gap-5 overflow-y-auto border-s border-line bg-panel p-5 outline-offset-[-2px]">
+    <aside tabIndex={0} aria-label={t("tailored.about")} className="scroll-pane flex w-[330px] shrink-0 flex-col gap-5 border-s border-line bg-panel py-5 ps-5 pe-2.5 outline-offset-[-2px]">
       <WhatChanged shell={shell} changes={document.changes} />
       {document.notes.length > 0 && (
         <section aria-labelledby="why" className="flex flex-col gap-2">
@@ -274,7 +274,7 @@ export function TailoredDialog({ shell, store, models, reading }: Props & { mode
           <CloseButton words={t("applications.detail.close")} close={store.close} />
         </div>
         <div aria-busy={detail.phase === "loading"} className="flex min-h-0 flex-1">
-          <div tabIndex={0} role="group" aria-label={t("tailored.title")} className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto bg-bg p-5 outline-offset-[-2px]">
+          <div tabIndex={0} role="group" aria-label={t("tailored.title")} className="scroll-pane flex min-w-0 flex-1 flex-col gap-3 bg-bg py-5 ps-5 pe-2.5 outline-offset-[-2px]">
             {detail.phase === "unopened" && <Failure t={t} title={t("tailored.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(card)} />}
             {resume !== undefined && <Notices shell={shell} store={store} cost={cost} reading={reading} resume={resume} ask={ask} />}
             {document !== undefined && edit !== undefined && <Editor shell={shell} store={store} id={card.id} edit={edit} />}

@@ -171,8 +171,7 @@
 }
 
 @utility scroll-pane {
-  overflow-y: auto;
-  scrollbar-gutter: stable;
+  overflow-y: scroll;
 }
 
 ::-webkit-scrollbar {

@@ -162,6 +162,13 @@ test("ui.md section 3.3: a scroll bar is clear at rest, and its colour follows t
   expect(css).toContain("  * {\n    --bar: 0;\n  }");
 });
 
+test("ui.md section 3.3: every area that scrolls up and down keeps the strip of its bar free", () => {
+  const files = components();
+  expect(read("ui/src/index.css")).toContain("@utility scroll-pane {\n  overflow-y: scroll;\n}");
+  expect(files.flatMap((file) => [...read(file).matchAll(/(?<![\w-])overflow-(?:y-)?(?:auto|scroll)\b/g)].map(([style]) => `${file}: ${style}`))).toEqual([]);
+  expect(files.filter((file) => /(?<![\w-])scroll-pane\b/.test(read(file))).length).toBeGreaterThan(5);
+});
+
 test.each([
   ["body text", "ink", ["bg", "panel", "navSel", "segOn", "fill"]],
   ["an item that is not chosen", "ink2", ["bg", "panel", "fill"]],

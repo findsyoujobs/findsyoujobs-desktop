@@ -144,7 +144,7 @@ test("a step that opens takes the focus to its title, which does not scroll", as
   await press(user, "Start without AI");
   const title = await heading("Your resume");
   expect(document.activeElement).toBe(title);
-  expect(title.closest(".overflow-y-auto")).toBeNull();
+  expect(title.closest(".scroll-pane")).toBeNull();
 });
 
 test("Change on the first row at step 3 opens step 1, and Save there comes back to step 3", async () => {
@@ -866,7 +866,7 @@ test("when the kept resume does not open, the step offers no upload over it, and
 test("the button of the last step stays in sight below the titles and the filters", async () => {
   await launch(fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } }));
   await screen.findByText("Job types");
-  expect(foot("Continue").previousElementSibling?.className).toContain("overflow-y-auto");
+  expect(foot("Continue").previousElementSibling?.className).toContain("scroll-pane");
   expect(foot("Continue").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
 });
 

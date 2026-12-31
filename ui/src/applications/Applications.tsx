@@ -104,7 +104,7 @@ function Column({ shell, stage, cards, searching, open }: { shell: Ready; stage:
         <h2 className="text-14 font-bold">{t(`applications.stage.${stage}`)}</h2>
         <span className="text-12 font-semibold text-ink3">{new Intl.NumberFormat(settings.language).format(cards.length)}</span>
       </div>
-      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-1">
+      <div className="scroll-pane -ms-1 -me-3.5 flex min-h-0 flex-1 flex-col gap-2.5 p-1">
         {cards.map((card) => (
           <Card key={card.id} shell={shell} card={card} open={() => open(card.id)} />
         ))}

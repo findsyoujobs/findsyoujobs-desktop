@@ -214,7 +214,7 @@ function History({ shell, application: { card, history } }: { shell: Ready; appl
         <span className="text-12 text-ink3">{new Intl.NumberFormat(settings.language).format(history.length)}</span>
         <span className="ms-auto text-11.5 font-semibold text-ink2">{t("applications.history.newest")}</span>
       </div>
-      <ol tabIndex={0} aria-labelledby="history" className="min-h-0 flex-1 overflow-y-auto px-4 pb-2.5 outline-offset-[-2px]">
+      <ol tabIndex={0} aria-labelledby="history" className="scroll-pane min-h-0 flex-1 ps-4 pe-1.5 pb-2.5 outline-offset-[-2px]">
         {history.map((event, newer) => (
           <HistoryRow key={history.length - newer} shell={shell} event={event} />
         ))}
@@ -235,7 +235,7 @@ export function Detail({ shell, store, models, applicant, opened, draft }: Props
         <CloseButton words={t("applications.detail.close")} close={store.close} />
       </div>
       <div aria-busy={detail.phase === "loading"} className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto p-5">
+        <div className="scroll-pane flex min-w-0 flex-1 flex-col gap-2.5 py-5 ps-5 pe-2.5">
           {unsaved && (
             <Failure
               t={t}

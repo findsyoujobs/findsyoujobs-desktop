@@ -8,7 +8,7 @@ import { boardName, companyName } from "./words";
 export function Unread({ shell: { t }, boards, close }: { shell: Ready; boards: readonly UnreadBoard[]; close: () => void }) {
   return (
     <TitledDialog name={t("discover.unread_title")} closes={t("discover.follow.close")} close={close}>
-      <ul aria-label={t("discover.unread_title")} tabIndex={0} className="min-h-0 divide-y divide-line overflow-y-auto">
+      <ul aria-label={t("discover.unread_title")} tabIndex={0} className="scroll-pane -me-3.5 min-h-0 divide-y divide-line pe-1">
         {boards.map((board) => (
           <li key={board.url} className="flex items-center gap-3 py-2.5">
             <Avatar company={companyName(board)} size="row" />

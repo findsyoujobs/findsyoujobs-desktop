@@ -125,7 +125,7 @@ export function Companies({ shell, store, sources, close }: Props) {
       {sources.length === 0 ? (
         <p className="text-13 text-ink3">{t("discover.follow.none")}</p>
       ) : (
-        <ul aria-label={t("discover.companies")} className="min-h-0 divide-y divide-line overflow-y-auto">
+        <ul aria-label={t("discover.companies")} className="scroll-pane -me-3.5 min-h-0 divide-y divide-line pe-1">
           {sources.map((source) => (
             <Company key={source.url} shell={shell} source={source} stop={(name, url) => void stop(name, url)} />
           ))}
