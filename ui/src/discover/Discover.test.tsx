@@ -971,6 +971,14 @@ test("R5.39: after a scan Discover names the job boards that the app can't read 
   expect(await violations()).toEqual([]);
 });
 
+test("R5.39: when the app reads each job board of the wanted countries, Discover says nothing of them", async () => {
+  const core = full();
+  core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing: [] });
+  await launch(core);
+  expect(screen.getByText(/^Updated/)).toBeTruthy();
+  expect(screen.queryByText(new RegExp(`^${unreadable}`))).toBeNull();
+});
+
 test("R5.39: for 2 countries or more, the words stand 1 time over a row for each country", async () => {
   const core = full();
   const missing = [

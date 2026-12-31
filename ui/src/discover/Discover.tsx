@@ -1,7 +1,8 @@
 import { type KeyboardEvent, type ReactNode, type UIEvent, useState, useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
-import type { JobRow, JobSort, JobTab, LastScan } from "../api/types";
+import type { JobRow, JobSort, JobTab, LastScan, MissingBoards } from "../api/types";
 import { Casey } from "../Casey";
+import { countryName } from "../countries";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { ModelsStore } from "../settings/models";
@@ -104,8 +105,29 @@ function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans 
   );
 }
 
+function Missing({ shell: { t, settings }, missing }: Pick<Props, "shell"> & { missing: readonly MissingBoards[] }) {
+  const { language } = settings;
+  const rows = missing.map(({ country, boards }) => ({ country: countryName(language, country), boards: new Intl.ListFormat(language).format(boards.map(boardName)) }));
+  const [first, ...others] = rows;
+  if (first === undefined) return null;
+  if (others.length === 0) return <p className="text-12.5 leading-1.3 text-ink3">{t("discover.missing", first)}</p>;
+  return (
+    <div className="text-12.5 leading-1.3 text-ink3">
+      <p id="missing-boards">{t("discover.missing_title")}</p>
+      <ul aria-labelledby="missing-boards" className="mt-0.5 flex flex-col gap-0.5">
+        {rows.map(({ country, boards }) => (
+          <li key={country}>
+            <span className="font-semibold">{t("discover.missing_country", { country })}</span> {boards}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** What the last scan could not read, what it did not look for, and the titles it found no job for. */
-function ScanNotes({ shell: { t, settings }, store, lastScan, openUnread }: Omit<Props, "state"> & { lastScan: LastScan; openUnread: () => void }) {
+function ScanNotes({ shell, store, lastScan, missing, openUnread }: Omit<Props, "state"> & { lastScan: LastScan; missing: readonly MissingBoards[]; openUnread: () => void }) {
+  const { t, settings } = shell;
   const number = (value: number): string => count(settings.language, value);
   const { unread, is_search_old, empty_titles } = lastScan;
   return (
@@ -119,6 +141,7 @@ function ScanNotes({ shell: { t, settings }, store, lastScan, openUnread }: Omit
           </span>
         </button>
       )}
+      <Missing shell={shell} missing={missing} />
       {is_search_old && (
         <div role="status" className={box}>
           <p className="min-w-0 flex-1 text-13 font-semibold">{t("discover.search_old")}</p>
@@ -375,7 +398,7 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
           </p>
           <p className="text-12.5 font-medium text-mute">{schedule(shell, shown)}</p>
         </div>
-        {noted !== null && <ScanNotes shell={shell} store={store} lastScan={noted} openUnread={() => open("unread")} />}
+        {noted !== null && <ScanNotes shell={shell} store={store} lastScan={noted} missing={shown.missing} openUnread={() => open("unread")} />}
         <ScanFailure shell={shell} store={store} shown={shown} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
         <ScoringBar shell={shell} store={store} models={models} usage={usage} state={state} shown={shown} open={set} />
