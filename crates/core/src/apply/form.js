@@ -192,6 +192,7 @@
     return own ? own.validationMessage || "invalid" : null;
   };
 
+  const JAZZHR_DATE = ".resumator-datepicker";
   const TYPEAHEAD = /location-input|typeahead|autocomplete|pac-target/i;
 
   const controlOf = (node, question) => {
@@ -269,7 +270,7 @@
       value: isGroup ? "" : holds(node, control, question),
       on: !isGroup && control === "checkbox" && isOn(node),
       limit: node.maxLength > 0 ? node.maxLength : null,
-      format: clean(node.placeholder),
+      format: clean(node.placeholder) || (node.matches(JAZZHR_DATE) ? "YYYY-MM-DD" : ""),
       trap: isTrap(node, text),
       error: errorOf(group, question, label),
       refusal: refusalOf(group),

@@ -359,6 +359,30 @@ async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome
     chrome_is_gone(app.folder.path()).await
 }
 
+/// The date field on IPinfo's JazzHR form drops each letter that a person types.
+#[tokio::test]
+async fn r11_9_a_date_goes_in_the_way_jazzhr_writes_one() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-date-field.html");
+    let (app, _employer, id) = posted(form).await?;
+    let mut facts = facts();
+    facts["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", facts).await?;
+    let pay = json!({ "pay_floor": { "amount": 90_000, "currency": "USD" } });
+    app.call("prefs.save", pay).await?;
+    app.start(&id).await?;
+    let form = app.ended(&id).await?;
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    let start = that_asks(&filled, "Earliest start date?")?;
+    assert_eq!(start["state"], "filled", "{:#}", form["runs"][0]);
+    let date = start["answer"].as_str().unwrap_or_default();
+    assert!(
+        date.chars().all(|c| c.is_ascii_digit() || c == '-'),
+        "{date}"
+    );
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 #[tokio::test]
 async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
     let form = include_str!("../../../fixtures/apply/greenhouse-resume-refused.html");
