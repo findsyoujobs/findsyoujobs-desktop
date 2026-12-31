@@ -1,8 +1,7 @@
-"""Tests for the workflows' runners and check names. Run: python3 -m unittest discover .github/scripts
+"""Tests for the workflows' machines and check names. Run: python3 -m unittest discover .github/scripts
 
-Each job reads its runner from a repository variable and falls back to the
-hosted label when the variable is unset, so deleting the variables returns CI
-to GitHub-hosted runners (.github/runners/README.md). Branch protection on
+Each job runs on a machine of GitHub. The repo is public, so on a machine of
+ours the code of any pull request could run there. Branch protection on
 `main` requires the checks by name, so the names stay fixed.
 """
 
@@ -30,15 +29,7 @@ REQUIRED = {
     "UI (macos-15)",
     "Kani",
 }
-_FROM_VARIABLE = re.compile(r"""^\$\{\{ fromJSON\(vars\.(\w+) \|\| '"([\w.-]+)"'\) \}\}$""")
-_MATRIX_RUNNER = re.compile(r"""^\$\{\{ vars\.(\w+) \|\| '"([\w.-]+)"' \}\}$""")
-
-
-def variable_for(hosted: str) -> str:
-    return "RUNNER_" + re.sub(r"[-.]", "_", hosted).upper()
-
-
-RUNNER_RESET = "runner-reset.yml"
+GITHUBS_MACHINES = {"ubuntu-22.04", "ubuntu-latest", "macos-15", "macos-26", "windows-latest"}
 PUSHES = {"ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
 EVENTS = ("pull_request", "merge_group", "push")
 BRANCH_PUSH = "a push to a builder's branch"
@@ -57,11 +48,9 @@ SLOW_STEPS = {
 }
 
 
-def jobs(include_runner_reset: bool = False) -> list[tuple[str, str]]:
+def jobs() -> list[tuple[str, str]]:
     found = []
     for path in sorted(glob.glob(os.path.join(REPO, ".github", "workflows", "*.yml"))):
-        if os.path.basename(path) == RUNNER_RESET and not include_runner_reset:
-            continue
         with open(path, encoding="utf-8") as handle:
             body = handle.read().split("\njobs:\n", 1)[1]
         for block in re.split(r"^  (?=[\w-]+:\s*$)", body, flags=re.M):
@@ -72,10 +61,6 @@ def jobs(include_runner_reset: bool = False) -> list[tuple[str, str]]:
 
 def field(block: str, name: str) -> str:
     return re.search(rf"^    {name}: (.+)$", block, re.M).group(1).strip()
-
-
-def matrix(block: str) -> list[tuple[str, str]]:
-    return re.findall(r"^\s+- os: (\S+)\n\s+runner: (.+)$", block, re.M)
 
 
 def workflows() -> dict[str, str]:
@@ -133,10 +118,8 @@ def running(name: str, event: str, **state) -> list[str]:
 
 
 def matrix_os(block: str) -> list[str]:
-    listed = re.search(r"^\s+os: \[(.+)\]$", block, re.M)
-    if listed:
-        return [name.strip() for name in listed.group(1).split(",")]
-    return [os_name for os_name, _ in matrix(block)]
+    listed = re.search(r"^        os: \[(.+)\]$", block, re.M)
+    return listed.group(1).split(", ") if listed else []
 
 
 def check_names(block: str) -> set[str]:
@@ -154,30 +137,22 @@ class Workflows(unittest.TestCase):
     def test_the_jobs_are_found(self):
         self.assertGreaterEqual(len(jobs()), 10)
 
-    def test_every_job_reads_its_runner_from_a_variable_that_defaults_to_the_hosted_label(self):
+    def test_every_job_runs_on_a_machine_of_github_and_none_on_a_machine_of_ours(self):
         for workflow, block in jobs():
-            runs_on = field(block, "runs-on")
-            if runs_on == "${{ fromJSON(matrix.runner) }}":
-                pairs = [(os_name, _MATRIX_RUNNER.match(runner)) for os_name, runner in matrix(block)]
-                self.assertTrue(pairs, f"{workflow}: {runs_on} with no matrix of os and runner")
-            else:
-                pairs = [(None, _FROM_VARIABLE.match(runs_on))]
-            for os_name, match in pairs:
-                self.assertIsNotNone(match, f"{workflow}: {runs_on} reads no variable with a hosted default")
-                variable, hosted = match.groups()
-                self.assertEqual(variable, variable_for(hosted), f"{workflow}: {runs_on}")
-                if os_name is not None:
-                    self.assertEqual(os_name, hosted, f"{workflow}: the job name must print the hosted label")
+            machine = field(block, "runs-on")
+            machines = matrix_os(block) if machine == "${{ matrix.os }}" else [machine]
+            self.assertTrue(machines, f"{workflow}: {machine} with no list of systems")
+            self.assertLessEqual(set(machines), GITHUBS_MACHINES, workflow)
 
     def test_the_checks_that_branch_protection_requires_keep_their_names(self):
         names = set().union(*(check_names(block) for _, block in jobs()))
         self.assertEqual(sorted(REQUIRED - names), [])
 
     def test_only_4_jobs_keep_a_build_output_and_no_job_keeps_a_tool(self):
-        for workflow, block in jobs(include_runner_reset=True):
+        for workflow, block in jobs():
             self.assertNotIn("actions/cache", block, workflow)
             self.assertEqual(set(re.findall(r"^\s+cache: (.+)$", block, re.M)) - {"pnpm"}, set(), workflow)
-        keep = [field(block, "name") for _, block in jobs(include_runner_reset=True) if RUST_CACHE in block]
+        keep = [field(block, "name") for _, block in jobs() if RUST_CACHE in block]
         self.assertEqual(sorted(keep), sorted([MATRIX_JOBS[0], REACH_JOB, APP_JOB, CACHE_JOB]))
         for name in keep:
             self.assertIn("          cache-bin: false\n", dict(steps(job(name)))[RUST_CACHE], name)
@@ -193,7 +168,7 @@ class Workflows(unittest.TestCase):
 
     def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
         self.assertEqual(triggers("cache.yml"), "  push:\n    branches: [main]")
-        self.assertEqual(matrix(job(CACHE_JOB)), matrix(job(MATRIX_JOBS[0])))
+        self.assertEqual(matrix_os(job(CACHE_JOB)), matrix_os(job(MATRIX_JOBS[0])))
         for name in (CACHE_JOB, MATRIX_JOBS[0], REACH_JOB):
             step = dict(steps(job(name)))[RUST_CACHE]
             self.assertEqual("          save-if: false\n" in step, name != CACHE_JOB, name)
@@ -217,11 +192,11 @@ class Workflows(unittest.TestCase):
             self.assertEqual(running(REACH_JOB, event), [step for step, _ in steps(job(REACH_JOB))], event)
         self.assertIn('        run: python3 .github/scripts/reach_check.py rust "$BASE"\n', job(REACH_JOB))
 
-    def test_python_is_installed_on_linux_only_since_the_macos_installer_needs_sudo_that_mac_local_lacks(self):
+    def test_the_checks_that_need_python_run_on_linux_only(self):
         steps = [
             step
             for _, block in jobs()
-            if matrix(block)
+            if matrix_os(block)
             for step in re.split(r"^      - ", block, flags=re.M)[1:]
             if "actions/setup-python" in step or "reach_check.py" in step
         ]
@@ -235,17 +210,6 @@ class Workflows(unittest.TestCase):
         self.assertIn('"Kani Rust Verifier $KANI_VERSION (cargo plugin)"', kani)
         self.assertIn("cargo kani -p findsyoujobs-verify | tee kani.log", kani)
         self.assertIn("python3 .github/scripts/kani_proofs.py kani.log", kani)
-
-    def test_the_runner_reset_check_runs_on_the_runner_that_the_plant_ran_on(self):
-        blocks = [block for workflow, block in jobs(include_runner_reset=True) if workflow == RUNNER_RESET]
-        self.assertEqual(len(blocks), 2)
-        for block in blocks:
-            self.assertEqual(field(block, "runs-on"), '[self-hosted, "${{ matrix.runner }}"]')
-
-    def test_a_variable_name_follows_its_hosted_label(self):
-        self.assertEqual(variable_for("ubuntu-22.04"), "RUNNER_UBUNTU_22_04")
-        self.assertEqual(variable_for("macos-15"), "RUNNER_MACOS_15")
-        self.assertEqual(variable_for("ubuntu-latest"), "RUNNER_UBUNTU_LATEST")
 
     def test_every_workflow_with_a_required_check_runs_on_a_pull_request_and_in_the_merge_queue(self):
         required = {workflow for workflow, block in jobs() if check_names(block) & REQUIRED}

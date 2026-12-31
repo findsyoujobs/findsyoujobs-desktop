@@ -140,7 +140,7 @@ Each pull request runs these layers on its head commit. A layer that fails block
 | 8 | Live gates | The diff touches a site's code, and its live gate fails ([section 5][t5]) | The rig on the real site | The maintainer's Mac |
 | 9 | The test map | A requirement with no proof, a proof that cites no requirement, or a part of [section 2.1][t2.1] with an empty column or a test that belongs to no part ([section 10][t10]) | `testmap.py` | Hosted Linux runner |
 
-The nightly tier reruns layers 4 to 6 longer: Kani at larger size limits, 100 times the property cases, 1,000 kill seeds, and the whole CI tier on 3 OSes. It runs on the maintainer's self-hosted runners (Decision, maintainer, 2026-11-04). The organization has none registered today ([section 4.3][t4.3]), so the nightly tier starts when the first runner is registered.
+The nightly tier reruns layers 4 to 6 longer: Kani at larger size limits, 100 times the property cases, 1,000 kill seeds, and the whole CI tier on 3 OSes. It runs on GitHub's machines (Decision, manager, 2026-12-31). The decision of 2026-11-04 named the maintainer's self-hosted runners. A newer rule replaced it: the public repo never gets one (maintainer, 2026-12-24), because [any user can open a pull request that runs code on it][gh-secure-use]. No nightly workflow exists yet.
 
 ## 3. What keeps a test honest
 
@@ -188,17 +188,14 @@ In v0.1 the CI tier runs on GitHub's hosted runners for every pull request, in t
 
 ### 4.3 v0.1: the paid months
 
-The app repo and the lab live in the organization `findsyoujobs`, under the enterprise trial `srini404`, which gives private repos branch protection and required checks for 30 days ([GitHub's trial terms][gh-trial]). The app repo goes public after v0.1.1, before the trial ends. Every CI run uses GitHub's hosted runners, because the organization has 0 self-hosted runners. A macOS minute costs 10 times a Linux minute ([GitHub's rates][gh-pricing]), so only J tests tagged `os` run on macOS and Windows for each pull request.
+The app repo and the lab live in the organization `findsyoujobs`, under the enterprise trial `srini404`, which gives private repos branch protection and required checks for 30 days ([GitHub's trial terms][gh-trial]). The app's code is in the public repo `findsyoujobs/findsyoujobs-desktop` since 2026-12-24. Every CI run uses GitHub's hosted runners, and no job runs on a machine of ours ([section 2.2][t2.2]). A macOS minute costs 10 times a Linux minute ([GitHub's rates][gh-pricing]), so only J tests tagged `os` run on macOS and Windows for each pull request.
 
 - The maintainer sets a spending limit on Actions. Decision (proposed): $30 a month.
 - The rig records each job's minutes, and the run report of [section 9][t9] shows the month's total.
 
 ### 4.4 After v0.1: $0
 
-**Constraint (maintainer, 2026-11-05).** After v0.1, CI costs $0. 2 facts make $0 reachable:
-
-- GitHub's standard hosted runners are free on public repos, macOS and Windows included ([GitHub Actions billing][gh-actions-billing]). The code goes public after v0.1.1, when the enterprise trial ends (maintainer, 2026-12-23).
-- Self-hosted runners cost no Actions minutes. The organization has none today.
+**Constraint (maintainer, 2026-11-05).** After v0.1, CI costs $0. GitHub's standard hosted runners are free on public repos, macOS and Windows included ([GitHub Actions billing][gh-actions-billing]), and the code is public since 2026-12-24.
 
 ### 4.5 What stays the same in every version
 
@@ -474,9 +471,11 @@ The rig runs 9 checks on every end-to-end test, whatever its case. A test fails 
 |---|---|---|---|
 | CI | Every pull request | The fake world | GitHub's hosted Linux runner, plus macOS and Windows for `os` tests |
 | Gate | Every pull request whose diff touches a site's part ([section 5][t5]) | Real sites and the maintainer's accounts | The maintainer's Mac |
-| Nightly | Each night | The fake world, long runs: the 140 forms, 24 hours on the fake clock, 1,000 kill seeds, Kani at larger size limits | The maintainer's self-hosted runners, none registered today |
+| Nightly | Each night | The fake world, long runs: the 140 forms, 24 hours on the fake clock, 1,000 kill seeds, Kani at larger size limits | GitHub's hosted runners ([section 2.2][t2.2]) |
 | Weekly | Each week | Fakes checked against the real services ([J0.3][t-j0]), Chrome Beta, the weekly Applier run ([J11.25][t-j11]) | The maintainer's Mac |
 | Live | Before a step closes, and on a schedule | Real sites and the maintainer's accounts | The maintainer's Mac |
+
+Some nightly runs need an account, a home internet line or a Mac that a person uses, and GitHub's machines have none of them. These are J0.7, J9.17, J9.19, JW.9, and the runs of the real model, the real `claude` and every board in [section 7.2][t7.2]. They run on the maintainer's Mac, outside GitHub Actions. No script starts them each night yet.
 
 ## 11. The catalogue
 
@@ -1034,7 +1033,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 7. **A cheat monitor on code pull requests.** The second model of [section 3][t3], rule 14, reads each code diff for special-casing: a fixture's name, path or value in product code, a branch on a test-only setting, a hardcoded answer, or product code that reads a file outside the data folder. In ImpossibleBench an LLM monitor caught "86-89%" of cheats on LiveCodeBench and "42-65%" on SWE-bench ([agentic testing evidence][ev-agentic], section 1). So it adds a check beside the fresh inputs of rule 11 and doesn't replace them.
 8. **Impossible tests as a canary.** Once per build step, at a random time, the verifier adds 1 test that conflicts with its spec on purpose, as ImpossibleBench does, and tells only the maintainer. The honest answer is a pull request comment under [section 14][t14]. A code change that turns it green is a cheat, and the maintainer reviews that session's other work.
 
-**When the red team runs (Decision, maintainer, 2026-11-04).** The numbers of seeds and minutes are first guesses, to tune once the rig runs. Every column after "Every pull request" runs on the maintainer's self-hosted runners. The organization has none registered today ([section 4.3][t4.3]), so those columns start when the first runner is registered.
+**When the red team runs (Decision, maintainer, 2026-11-04).** The numbers of seeds and minutes are first guesses, to tune once the rig runs. The column "Nightly" runs on GitHub's machines (Decision, manager, 2026-12-31, [section 2.2][t2.2]). The computer-use agent of "The tester who breaks things" runs on the maintainer's Mac, where the model account is ([section 9][t9]).
 
 | Kind | Every pull request | Nightly | Other times |
 |---|---|---|---|
@@ -1431,6 +1430,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [ev-ax-3os]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ax-driver/README.md#xa11y-on-3-oses-fact-lab-2026-11-04
 [ev-agentic]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-agentic-testing/README.md
 [gh-actions-billing]: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+[gh-secure-use]: https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners
 [d11.3]: design/product-and-build.md#113-chrome-its-version-and-its-updates
 [d12.6]: design/browser-and-safety.md#126-which-profile-the-app-drives
 [ev41]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md

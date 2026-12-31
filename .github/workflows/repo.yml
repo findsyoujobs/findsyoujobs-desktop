@@ -19,7 +19,7 @@ env:
 jobs:
   docs:
     name: Doc lint
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Doc lint tests
@@ -35,7 +35,7 @@ jobs:
 
   comments:
     name: No comments outside the keep list
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,7 +45,7 @@ jobs:
 
   bans:
     name: Every ban fires on its past mistake
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Rust with Clippy
@@ -58,7 +58,7 @@ jobs:
 
   tdd:
     name: Code changes carry tests
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,7 +70,7 @@ jobs:
   size:
     name: The pull request is small enough to review
     if: github.event_name != 'push'
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
       - name: In the merge queue this passes, since each pull request's own size passed it
         if: github.event_name == 'merge_group'
@@ -85,7 +85,7 @@ jobs:
 
   license:
     name: License record
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: The AGPL text is present
@@ -93,7 +93,7 @@ jobs:
 
   dco:
     name: Developer Certificate of Origin
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
       - name: In the merge queue this passes, since each pull request's own commits passed it
         if: github.event_name == 'merge_group'
