@@ -2197,6 +2197,24 @@
             "key_code"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Writes a text at once, as a paste does.",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "type": {
+              "const": "text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "type": "object"
         }
       ],
       "title": "Hand"

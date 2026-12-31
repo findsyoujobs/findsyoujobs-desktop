@@ -2,7 +2,7 @@ use serde::Deserialize;
 use tokio::sync::MutexGuard;
 
 use super::{Page, PageError, Point, parsed};
-use crate::commands::input::{DispatchKeyEvent, DispatchMouseEvent, MouseAction};
+use crate::commands::input::{DispatchKeyEvent, DispatchMouseEvent, InsertText, MouseAction};
 
 /// Whose input the page takes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -35,6 +35,8 @@ pub enum Hand {
         code: String,
         key_code: u8,
     },
+    /// Writes a text at once, as a paste does.
+    Text { text: String },
 }
 
 impl Page {
@@ -113,6 +115,9 @@ impl Page {
                         windows_virtual_key_code: key_code,
                     };
                     self.call(&event).await?;
+                }
+                Hand::Text { text } => {
+                    self.call(&InsertText { text }).await?;
                 }
             }
         }

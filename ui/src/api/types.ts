@@ -424,6 +424,13 @@ export type Hand =
        * Presses or lifts a key, by its names in the browser's own events.
        */
       type: "key";
+    }
+  | {
+      text: string;
+      /**
+       * Writes a text at once, as a paste does.
+       */
+      type: "text";
     };
 /**
  * What the mouse does.
@@ -4263,8 +4270,15 @@ export function readHand(value: unknown, at: string, fail: Fail): Hand {
       "type": "key",
     };
     }
+    case "text": {
+  const fields = readFields(value, at, fail, ["text", "type"]);
+    return {
+      "text": readString(fields["text"], child(at, "text"), fail),
+      "type": "text",
+    };
+    }
     default:
-      return fail(child(at, "type"), "one of \"mouse\", \"key\"");
+      return fail(child(at, "type"), "one of \"mouse\", \"key\", \"text\"");
   }
 }
 
