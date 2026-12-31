@@ -123,6 +123,8 @@ test("Send starts the form, the screen says each step, and the page's own words 
   expect(sent(core, "apply.start")).toEqual([{ id }]);
   expect(await form.findByText("It starts soon.")).toBeTruthy();
   expect(form.queryByRole("button", { name: "Review and send" })).toBeNull();
+  await heard({ progress: 0, progress_note: "chrome" });
+  expect(await form.findByText("Google Chrome is starting. The first start can take a minute.")).toBeTruthy();
   await heard({ progress: 0.3, progress_note: "filling" });
   expect(await form.findByText("The app fills the form.")).toBeTruthy();
   await heard({ id: "op-2", progress: 0.9, progress_note: "sending" });
