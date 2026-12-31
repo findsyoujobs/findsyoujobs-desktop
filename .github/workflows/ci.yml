@@ -66,6 +66,14 @@ jobs:
         if: steps.scope.outputs.rust == 'true'
         with:
           tool: cargo-nextest@0.9.155
+      - name: Chrome draws without the Mac's virtual graphics processor, which hangs
+        if: runner.os == 'macOS' && steps.scope.outputs.rust == 'true'
+        run: |
+          policy="/Library/Managed Preferences/com.google.Chrome.plist"
+          sudo mkdir -p "/Library/Managed Preferences"
+          sudo plutil -create xml1 "$policy"
+          sudo plutil -insert HardwareAccelerationModeEnabled -bool false "$policy"
+          sudo chmod 644 "$policy"
       - name: The Rust tests, each with the time limit of .config/nextest.toml
         if: steps.scope.outputs.rust == 'true'
         env:
