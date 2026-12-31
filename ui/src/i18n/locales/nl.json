@@ -98,6 +98,7 @@
     "kept": "De vacatures hieronder komen uit de zoekactie van {{when}}.",
     "unread": "Niet volledig gelezen bronnen: {{number}}. De volgende zoekopdracht leest ze opnieuw.",
     "unread_title": "Niet volledig gelezen bronnen",
+    "missing": "Vacaturesites die de app nog niet kan lezen ({{country}}): {{boards}}",
     "search_old": "Wat je zoekt is na deze zoekactie gewijzigd. De volgende vindt de vacatures die erbij passen.",
     "no_title": "Geen vacature heeft de titel “{{title}}”.",
     "title_elsewhere": "Geen vacature voor “{{title}}” past bij de rest van wat je zoekt. Vacatures met die titel: {{number}}.",

@@ -102,7 +102,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The spend limits, a month and a day | v0.1.0 | 3 | A bill the candidate never agreed to | None yet | [J3.15][t-j3], [J3.16][t-j3] | None |
 | Resume import and the profile | v0.1.0 | 4 | A profile with wrong facts, which every form then repeats | [P21][vp21] | [J4.1 to J4.6][t-j4], [J4.18 to J4.21][t-j4], [J4.27][t-j4] | None |
 | Onboarding, country defaults and preferences | v0.1.0 | 4 | Jobs in the wrong place, pay or currency | None | [J4.7 to J4.17][t-j4], [J4.22 to J4.26][t-j4], [J4.28][t-j4] | None |
-| Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
+| Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5], [J5.32][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
 | Duplicates, filters, ageing, the list query and sort | v0.1.0 | 5 | The same job applied to twice, or a good job hidden | [P2][vp2], [P4][vp4], [P5][vp5], [P6][vp6] | [J5.6 to J5.12][t-j5], [J5.18][t-j5], [J5.19][t-j5], [J5.24][t-j5], [J5.27 to J5.30][t-j5] | None |
 | Company facts and the commute | v0.1.0 | 5 | An invented rating or salary, or a wrong commute | None | [J5.26][t-j5], [J5.31][t-j5], [J9.32][t-j9] | Google Maps reads ([section 7.2][t7.2]) |
 | Scoring: keyword, Jev and LLM, and the trust flags | v0.1.0 | 6 | Good jobs ranked low, or a scam ranked high | None | [J6.1 to J6.20][t-j6] | The bench, [J6.13][t-j6] |
@@ -131,7 +131,7 @@ Each pull request runs these layers on its head commit. A layer that fails block
 | # | Layer | What fails the pull request | Tool | Runs on |
 |---|---|---|---|---|
 | 1 | Type rules and lints | A compile error, a Clippy lint of [`verify.md` section 5][v5], or `unsafe` in the core | `rustc`, Clippy | Hosted Linux runner |
-| 2 | Module tests | A failing module test, or a code change with no test change (`tdd_check.py`) | `cargo test` | Hosted runners on 3 OSes |
+| 2 | Module tests | A failing module test, or a code change with no test change (`tdd_check.py`) | `cargo nextest run`, which ends a test after 5 minutes and names it | Hosted runners on 3 OSes |
 | 3 | Mutation | A surviving mutant in changed code, or in any file a P property covers ([section 3][t3], rule 12) | `cargo-mutants`, StrykerJS | Hosted Linux runner |
 | 4 | Proofs of the shipped code | A Kani proof of a P property fails on the Rust function ([section 1.3][t1.3]) | Kani | Hosted Linux runner |
 | 5 | Model checks and property tests | A Stateright model, its replay against the real code, or a property test of [`verify.md`][verifyplan] fails | Stateright, `proptest` | Hosted Linux runner |
@@ -654,6 +654,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J5.29 | Import a resume whose latest job is marked "Currently working here" at Brightwave, then scan a fixture with a Brightwave job | Brightwave is in Companies to skip with the reason You work here. The Brightwave job does not show. Removing Brightwave from the list shows the job after the next scan | [R5.36][sp5-36] |
 | J5.30 | A candidate whose only place is Texas, and 3 remote fixture jobs: "Remote in TX, CA, NY", "Remote in CA only" and "Remote, US" | The first and third pass. The first job's Location row reads "Remote in TX, CA, NY. You want TX" | [R5.37][sp5-37] |
 | J5.31 | Set a home address with fake directions pages, then filter Discover by a 45-minute commute | The address field says it stays on this computer, encrypted in the system keychain. Each hybrid and on-site job in the home metro shows a car icon and a public transport icon, each with its time. A click on the car time opens the modal browser view on that route, and Esc closes it. A job over 45 minutes leaves the list. A remote job, a job in another city and a job with no office address stay. A second scan reads no page. A failed read shows in Activity and the job stays. Settings, Privacy names Google Maps | [R5.38][sp5-38] |
+| J5.32 | A candidate in India with the places Pune and Berlin, and a scan of fake boards. Then the places change to Pune alone | After the scan Discover says "Job boards the app can't read yet (India): LinkedIn", and names Indeed, LinkedIn and StepStone for Germany. No board with a row for that country is on a line. After the change the line for Germany is gone | [R5.39][sp5-39] |
 
 ### 11.6 Step 6: scoring
 
@@ -973,7 +974,7 @@ Each journey runs every step it crosses, with [I1 to I9][t-inv] on.
 
 ## 12. Left to module tests
 
-These requirements describe how the app is built, so no end-to-end test can see them. Module tests cover them. The module tests run with `cargo test`, and rule 12's mutation scores come from `cargo-mutants`.
+These requirements describe how the app is built, so no end-to-end test can see them. Module tests cover them. The module tests run with `cargo nextest run`, and rule 12's mutation scores come from `cargo-mutants`.
 
 - Step 1: [R1.1][sp1-1], [R1.2][sp1-2], [R1.3][sp1-3], [R1.4][sp1-4], [R1.6][sp1-6], [R1.13][sp1-13].
 - Step 2: [R2.1][sp2-1], [R2.3][sp2-3], [R2.4][sp2-4], [R2.14][sp2-14], [R2.22][sp2-22], [R2.23][sp2-23], [R2.40][sp2-40].
@@ -1480,6 +1481,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp4-32]: ../specs/04-onboarding.md#r4-32
 [sp4-33]: ../specs/04-onboarding.md#r4-33
 [sp5-38]: ../specs/05-discovery.md#r5-38
+[sp5-39]: ../specs/05-discovery.md#r5-39
 [sp7-24]: ../specs/07-tailoring.md#r7-24
 [sp7-25]: ../specs/07-tailoring.md#r7-25
 [sp8-22]: ../specs/08-tracker.md#r8-22

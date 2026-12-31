@@ -22,7 +22,7 @@ export const noFilters: Filters = { days: null, without: [], onlyWithPay: false,
 /** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
 export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
 /** `view` is the one that the list is of. The user can already ask for another. */
-export type Shown = { phase: "shown"; view: View; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring } & Pick<Sources, "scan_every" | "next_scan_at">;
+export type Shown = { phase: "shown"; view: View; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring } & Pick<Sources, "scan_every" | "next_scan_at" | "missing">;
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
 export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";

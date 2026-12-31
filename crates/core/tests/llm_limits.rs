@@ -962,13 +962,16 @@ async fn r3_20_titles_the_user_asks_for_go_out_while_the_apps_own_call_waits_on_
 async fn r3_20_titles_the_user_asks_for_are_retried_past_a_limit_the_first_attempt_did_not_meet()
 -> Outcome {
     let app = titles_at_a_limit().await?;
-    app.fake.script(Reply::new(500, &[]).chunk("{}"));
+    let (first, reached, go) = Reply::new(500, &[]).hold();
+    app.fake.script(first.chunk("{}"));
     app.fake.script(streamed("{\"titles\": [\"Pilot\"]}"));
     app.set(json!({ "spend_limit_month_usd": 25 })).await?;
-    app.rests().await?;
+    reached.await?;
     assert_eq!(app.fake.requests().len(), 1);
     app.set(json!({ "spend_limit_month_usd": 0 })).await?;
     app.call("titles.from_resume", json!({})).await?;
+    go.send(()).map_err(|()| "the server let go of the reply")?;
+    app.rests().await?;
     app.seam.run(Duration::from_secs(4));
     app.rests().await?;
     assert_eq!(app.fake.requests().len(), 2);

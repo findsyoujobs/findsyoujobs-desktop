@@ -1,4 +1,5 @@
 use std::any::Any;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::future::{Future, poll_fn};
 use std::io;
@@ -1618,7 +1619,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "sources.list",
-        description: "The job boards the candidate follows, each with what the last finished scan got from it, what that scan could not read or find, and when the next scan starts by itself",
+        description: "The job boards the candidate follows, each with what the last finished scan got from it, what that scan could not read or find, the boards that the app can't read yet, and when the next scan starts by itself",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -1712,6 +1713,8 @@ pub struct Ctx {
     pub codes: Arc<apply::Codes>,
     /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
     pub job_boards: &'static [JobBoard],
+    /// The countries of each job board that the app can't read in all of them yet, by its name.
+    pub planned_boards: &'static BTreeMap<String, Vec<String>>,
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// The module that knows a site of people, when this build has one.
@@ -1748,7 +1751,8 @@ impl Ctx {
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
             codes: Arc::default(),
-            job_boards: job_boards.leak(),
+            job_boards: job_boards.rows.leak(),
+            planned_boards: Box::leak(Box::new(job_boards.planned)),
             mail: Arc::default(),
             schedule: Arc::default(),
             people: people::built_in(),

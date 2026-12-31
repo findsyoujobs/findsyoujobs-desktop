@@ -1,6 +1,19 @@
 # The job boards that the app reads in Chrome (coding-agent/specs/05-discovery.md, R5.26 and section 5.7).
 # A new board is 1 row. `JobBoard` in crates/sources/src/job_boards.rs says what each field holds.
 
+# The job boards of section 5.7 with a country that has no row yet, and the countries that each one serves. An empty list
+# is every country. Discover names them to a user who looks for a job there.
+[planned]
+adzuna = ["GB"]
+cvlibrary = ["GB"]
+cwjobs = ["GB"]
+glassdoor = ["IN", "US"]
+indeed = []
+linkedin = []
+seek = ["AU"]
+stepstone = ["DE"]
+totaljobs = ["GB"]
+
 [[board]]
 name = "arbeitsagentur"
 url = "https://www.arbeitsagentur.de/jobsuche"
@@ -18,7 +31,7 @@ facts = ".icon-lane > span > span:last-child"
 posted = "[id$='-veroeffentlichungsdatum']"
 text = "#detail-beschreibung-text-container"
 elsewhere = "#detail-beschreibung-extern"
-close = "#detailansicht-close"
+opens = { over = "#detailansicht-close" }
 dismiss = "[data-testid='bahf-cookie-disclaimer-btn-ablehnen']"
 
 [board.places]
@@ -51,6 +64,7 @@ place = "[data-testid='job-teaser-list-title'] + p + div"
 facts = "[data-xds='Marker']"
 posted = "[data-xds='Meta'] time"
 text = "[data-testid='expandable-content']"
+opens = "tab"
 dismiss = "[data-xds='PopUpWindow'] [data-dismiss='modal']"
 
 [board.places]
@@ -81,9 +95,178 @@ place = "[data-qa='job-metadata-location']"
 facts = "[data-qa='job-metadata'] > li"
 posted = "[data-qa='job-posted-by']"
 text = "body:not(:has([data-qa='placeholder-skills'])) [data-qa='job-description'] > div"
-close = "[data-qa='job-details-drawer-modal-header'] button"
+opens = { over = "[data-qa='job-details-drawer-modal-header'] button" }
 dismiss = "#onetrust-reject-all-handler"
 
 [board.places]
 Scotland = ""
 Wales = ""
+
+[[board]]
+name = "foundit"
+url = "https://www.foundit.in/srp/results"
+countries = ["IN"]
+needs_sign_in = false
+apply = "board_sign_in"
+search = "https://www.foundit.in/srp/results?query={title}&locations={place}&limit=100"
+total = ".job-count, .noResultsContainer .imageContainer"
+card = ".cardContainer"
+link = ".jobTitle"
+by_id = { attribute = "id", address = "https://www.foundit.in/job/{id}" }
+title = ".jobTitle"
+company = ".companyName"
+place = ".location"
+facts = ".experienceSalary .details, .location"
+posted = ".timeText"
+text = ".srpContainer:has(.activeCard[id='{id}']) #jobDescription"
+opens = "beside"
+
+[board.places]
+"Greater Noida" = ""
+Mangaluru = ""
+Mysuru = ""
+
+# Glassdoor gives about 10 jobs a minute, and refuses the next ones for 5 minutes.
+[[board]]
+name = "glassdoor"
+url = "https://www.glassdoor.co.in/Job"
+countries = ["IN"]
+needs_sign_in = false
+apply = "employer"
+search = "https://www.glassdoor.co.in/Job/{title}-jobs-SRCH{place}_KO0,{length}_IP{page}.htm?fromAge=7"
+total = "h1[data-test='search-title']"
+card = "li[data-test='jobListing']"
+link = "[data-test='job-card-wrapper']"
+by_id = { attribute = "data-jobid", address = "https://www.glassdoor.co.in/job-listing/-JV.htm?jl={id}" }
+title = "[data-test='job-title']"
+company = "[class*='EmployerProfile_compactEmployerName']"
+place = "[data-test='emp-location']"
+facts = "[data-test='detailSalary'], [data-test='emp-location']"
+posted = "[data-test='job-age']"
+text = "[data-brandviews*='joblisting-serp-page'][data-brandviews$='jlid={id}']"
+opens = "beside"
+seconds_a_job = 7
+dismiss = "[data-test='auth-modal-close-button']"
+
+[board.places]
+Ahmedabad = "_IC2935226"
+Bengaluru = "_IC2940587"
+Bhubaneswar = "_IC4469444"
+Chennai = "_IC2833209"
+Coimbatore = "_IC2836047"
+Delhi = "_IS4937"
+Faridabad = "_IC2919457"
+Ghaziabad = "_IC2835065"
+"Greater Noida" = "_IC4475367"
+Gurugram = "_IC2921225"
+Hyderabad = "_IC2865319"
+Indore = "_IC2876676"
+Jaipur = "_IC2942216"
+Kochi = "_IC2887994"
+Kolkata = "_IC2901633"
+Lucknow = "_IC2873112"
+Mangaluru = "_IC2931102"
+Mohali = "_IC4469455"
+Mumbai = "_IC2851180"
+Nagpur = "_IC2951950"
+"Navi Mumbai" = "_IC5021997"
+"New Delhi" = "_IC2891681"
+Noida = "_IC4477468"
+Pune = "_IC2856202"
+Thane = "_IC2933225"
+Thiruvananthapuram = "_IC2870859"
+Vadodara = "_IC2930179"
+Visakhapatnam = "_IC2879606"
+"*" = ""
+
+[[board]]
+name = "indeed"
+url = "https://in.indeed.com/jobs"
+countries = ["IN"]
+needs_sign_in = false
+apply = "board_sign_in"
+search = "https://in.indeed.com/jobs?q={title}&l={place}&fromage=7"
+total = "head > title"
+card = ".job_seen_beacon"
+link = "a.jcs-JobTitle"
+by_id = { attribute = "data-jk", address = "https://in.indeed.com/viewjob?jk={id}" }
+title = "a.jcs-JobTitle"
+company = "[data-testid='company-name']"
+place = "[data-testid='text-location']"
+facts = ".metadataContainer li, [data-testid='text-location']"
+text = "#rnvjContainerDesktop:has(a[href*='{id}']) .simple-job-description-html"
+opens = "beside"
+
+[[board]]
+name = "instahyre"
+url = "https://www.instahyre.com/search-jobs"
+countries = ["IN"]
+needs_sign_in = false
+apply = "board_sign_in"
+search = "https://www.instahyre.com/search-jobs?company_size=0&job_type=0&search=true&offset=0&skills={title}&location={place}"
+total = "[ng-show*='opportunities.length']:not(.ng-hide)"
+card = ".employer-block"
+link = "a#employer-profile-opportunity"
+title = ".company-name"
+company = ".company-name"
+between = " - "
+place = ".chip-location"
+facts = ".chip-location"
+text = ".job-description"
+opens = "tab"
+
+# Instahyre finds cities, Chandigarh, Delhi and Puducherry, and no other state.
+[board.places]
+Mangaluru = "Mangalore"
+"New Delhi" = "Delhi"
+"Andaman and Nicobar" = ""
+"Andhra Pradesh" = ""
+"Arunachal Pradesh" = ""
+Assam = ""
+Bihar = ""
+Chhattisgarh = ""
+"Dadra and Nagar Haveli and Daman and Diu" = ""
+Goa = ""
+Gujarat = ""
+Haryana = ""
+"Himachal Pradesh" = ""
+"Jammu and Kashmir" = ""
+Jharkhand = ""
+Karnataka = ""
+Kerala = ""
+Ladakh = ""
+Lakshadweep = ""
+"Madhya Pradesh" = ""
+Maharashtra = ""
+Manipur = ""
+Meghalaya = ""
+Mizoram = ""
+Nagaland = ""
+Odisha = ""
+Punjab = ""
+Rajasthan = ""
+Sikkim = ""
+"Tamil Nadu" = ""
+Telangana = ""
+Tripura = ""
+"Uttar Pradesh" = ""
+Uttarakhand = ""
+"West Bengal" = ""
+
+[[board]]
+name = "naukri"
+url = "https://www.naukri.com/jobs"
+countries = ["IN"]
+needs_sign_in = false
+apply = "board_sign_in"
+search = "https://www.naukri.com/jobs?k={title}&l={place}&pageNo={page}"
+total = "[class*='count-string'], [class*='nrc__heading']"
+card = ".srp-jobtuple-wrapper"
+link = "a.title"
+title = "a.title"
+company = ".comp-name"
+place = ".locWdth"
+facts = ".job-details [title]"
+posted = ".job-post-day"
+text = "[class*='JDC__dang-inner-html']"
+opens = "tab"
