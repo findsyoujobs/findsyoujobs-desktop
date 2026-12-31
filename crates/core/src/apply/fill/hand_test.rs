@@ -199,24 +199,23 @@ fn r11_9_a_part_of_an_option_is_not_that_option() -> Outcome {
 }
 
 #[test]
-fn r11_3_the_words_typed_in_a_list_are_no_answer_once_the_list_did_not_offer_them() -> Outcome {
-    let menu = field("combobox", "Brooklyn", &json!([]))?;
+fn r11_3_the_words_typed_in_a_list_are_no_answer_until_the_list_offers_them() -> Outcome {
     let town = || "Brooklyn".to_owned();
-    for (fill, state, is_shown) in [
+    let typed = || Fill::Search(town(), Want::Named(town()));
+    for (control, fill, state, is_shown) in [
+        ("combobox", typed(), AnswerState::Planned, true),
+        ("combobox", typed(), AnswerState::Failed, false),
+        ("typeahead", typed(), AnswerState::Planned, false),
         (
-            Fill::Search(town(), Want::Named(town())),
-            AnswerState::Planned,
+            "combobox",
+            Fill::Pick(vec![town()]),
+            AnswerState::Failed,
             true,
         ),
-        (
-            Fill::Search(town(), Want::Named(town())),
-            AnswerState::Failed,
-            false,
-        ),
-        (Fill::Pick(vec![town()]), AnswerState::Failed, true),
     ] {
+        let field = field(control, "Brooklyn", &json!([]))?;
         let planned = planned(Some(fill), state);
-        assert_eq!(planned.is_shown(&menu), is_shown, "{state:?}");
+        assert_eq!(planned.is_shown(&field), is_shown, "{control} {state:?}");
     }
     Ok(())
 }
