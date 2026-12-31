@@ -8,7 +8,6 @@ adzuna = ["GB"]
 cvlibrary = ["GB"]
 cwjobs = ["GB"]
 glassdoor = ["IN", "US"]
-indeed = []
 linkedin = []
 seek = ["AU"]
 stepstone = ["DE"]
@@ -179,23 +178,40 @@ Vadodara = "_IC2930179"
 Visakhapatnam = "_IC2879606"
 "*" = ""
 
+# The countries are those at https://www.indeed.com/worldwide.
 [[board]]
 name = "indeed"
-url = "https://in.indeed.com/jobs"
-countries = ["IN"]
+url = "https://{site}.indeed.com/jobs"
+sites = { GB = "uk", US = "www" }
+countries = [
+    "AE", "AR", "AT", "AU", "BE", "BH", "BR", "CA", "CH", "CL", "CN", "CO", "CR", "CZ", "DE", "DK",
+    "EC", "EG", "ES", "FI", "FR", "GB", "GR", "HK", "HU", "ID", "IE", "IL", "IN", "IT", "JP", "KR",
+    "KW", "LU", "MA", "MX", "NG", "NL", "NO", "NZ", "OM", "PA", "PE", "PH", "PK", "PL", "PT", "QA",
+    "RO", "SA", "SE", "SG", "TH", "TR", "TW", "UA", "US", "UY", "VE", "VN", "ZA",
+]
 needs_sign_in = false
 apply = "board_sign_in"
-search = "https://in.indeed.com/jobs?q={title}&l={place}&fromage=7"
-total = "head > title"
+search = "https://{site}.indeed.com/jobs?q={title}&l={place}&fromage=7"
+none = ".jobsearch-NoResult-messageContainer"
 card = ".job_seen_beacon"
 link = "a.jcs-JobTitle"
-by_id = { attribute = "data-jk", address = "https://in.indeed.com/viewjob?jk={id}" }
+by_id = { attribute = "data-jk", address = "https://{site}.indeed.com/viewjob?jk={id}" }
 title = "a.jcs-JobTitle"
 company = "[data-testid='company-name']"
 place = "[data-testid='text-location']"
 facts = ".metadataContainer li, [data-testid='text-location']"
-text = "#rnvjContainerDesktop:has(a[href*='{id}']) .simple-job-description-html"
+text = "#rnvjContainerDesktop:has(a[href*='{id}']) .simple-job-description-html, #jobsearch-ViewjobPaneWrapper:has([href*='{id}']) #jobDescriptionText"
 opens = "beside"
+
+[board.places]
+"Federal District" = "Distrito Federal"
+"İzmir Province" = "İzmir"
+"Lower Silesia" = "dolnośląskie"
+Mazovia = "mazowieckie"
+Pomerania = "pomorskie"
+"South Moravian" = "Jihomoravský kraj"
+"State of Berlin" = "Berlin"
+Subcarpathia = "podkarpackie"
 
 [[board]]
 name = "instahyre"
