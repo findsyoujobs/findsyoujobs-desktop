@@ -48,10 +48,10 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
   const now = standing(shell, card);
   const isStopped = now?.of === "form" && now.is !== "going";
   return (
-    <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh">
-      <span className="flex w-full items-start gap-[9px]">
+    <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh @container">
+      <span className="flex w-full flex-wrap items-start gap-[9px]">
         <Avatar company={company} size="card" />
-        <span className="min-w-0 flex-1">
+        <span className="order-last min-w-0 basis-full @min-[182px]:order-none @min-[182px]:flex-1">
           <strong dir="auto" className="block text-13.5 leading-1.3 font-semibold wrap-anywhere">
             {title}
           </strong>
@@ -60,12 +60,12 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
           </span>
         </span>
         {score !== null && (
-          <span title={t("applications.score")} className={`grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg px-1.5 text-13 font-extrabold ${badgeTone(score)}`}>
+          <span title={t("applications.score")} className={`ms-auto grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg px-1.5 text-13 font-extrabold ${badgeTone(score)}`}>
             {new Intl.NumberFormat(settings.language).format(score)}
           </span>
         )}
         {score === null && origin === "manual" && (
-          <span title={t("applications.unscored")} className="grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-fill text-ink3">
+          <span title={t("applications.unscored")} className="ms-auto grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-fill text-ink3">
             <Icon name="minus" size={12} />
           </span>
         )}
