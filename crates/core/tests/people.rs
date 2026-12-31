@@ -792,6 +792,25 @@ async fn r12_17_asking_turned_off_during_a_run_stops_it_before_the_click() -> Ou
 }
 
 #[tokio::test]
+async fn r12_15_a_person_who_accepts_no_invite_in_60_days_is_archived() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", one_person(2));
+    app.site.on("invite", sent(NOTED));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    app.stand(&[("Omar S.", "invite_sent")]).await?;
+    let is_archived = |list: &Value| list["jobs"][0]["people"][0]["is_archived"].clone();
+    app.seam.run(DAY * 59);
+    let list = app.until("referrals.list", |_| true).await?;
+    assert_eq!(is_archived(&list), false);
+    app.seam.run(DAY);
+    app.until("referrals.list", |list| is_archived(list) == true)
+        .await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn r12_10_an_invite_that_may_have_gone_out_is_looked_for_3_times_and_never_sent_again()
 -> Outcome {
     let app = App::connected().await?;
