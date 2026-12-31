@@ -10,7 +10,7 @@ pub const BAMBOO: &str = "https://acme.bamboohr.com/careers";
 pub const BAMBOO_API: &str = "acme.bamboohr.com/careers/list";
 pub const BAMBOO_PAGE: &str = "acme.bamboohr.com/careers/7/detail";
 
-fn place(id: u32, label: &str, kind: &str) -> Value {
+pub fn place(id: u32, label: &str, kind: &str) -> Value {
     json!({ "places": [{ "geonames_id": id, "label": label, "kind": kind }] })
 }
 

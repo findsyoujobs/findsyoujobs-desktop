@@ -293,6 +293,12 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - The registry has 356 boards of all 11 kinds: 200 Greenhouse, 46 Ashby, 36 Lever, 22 SmartRecruiters, 15 Teamtailor, 11 Workable, 10 Workday, 7 Personio, 6 Recruitee, 2 BambooHR and 1 Breezy. Each had at least 1 job on 2026-12-25 and answered the first full scan that day.
 - The registry also has the 5 open boards of [section 5.2][s5.2]: RemoteOK, Remotive, Arbeitnow, Hacker News and We Work Remotely. Their rows have no company, because each job names its own. A job that names none is one the app can't read. On 2026-12-31 they listed 100, 10, 2,556, 159 and 99 jobs, Arbeitnow up to its first status 429 ([proof][boards-proof]).
 - `sources.follow` also takes the link of a feed. The app knows a feed by its link: the link ends in `.rss`, `.xml`, `.atom` or `.rdf`, or a part of it is `rss`, `feed` or `atom`. A job's company comes from its own element, or from its title when most titles of the feed have the form "Acme: Pilot", "Pilot at Acme" or "Pilot // Acme". On 2026-12-31 the app read 9 of 11 feeds it tried. The feeds of VueJobs and Hasjob name no company, so the app says that it can read none of their jobs ([proof][boards-proof]).
+- 3 boards of [section 5.7][s5.7] are rows of `boards.toml`: Arbeitsagentur, Xing and Reed. The built code read each one on 2026-12-31, signed out, from a home line in India ([proof][boards-proof]). The other 12 have no row. LinkedIn waits for step 12, and the other 11 answered the app's Chrome with status 403 that day.
+- A scan searches a job board for each wanted title in each wanted place, if the board serves the country of that place. If the app can locate no wanted place, such as "Remote", it searches the boards of the candidate's country with no place. A board has no entry in `sources`, so the candidate can't turn 1 off yet.
+- A scan reads at most 4 pages of results for 1 title in 1 place. On a board of 25 jobs a page they hold 100 jobs, as many as 1 scan reads the texts of on 1 board. The first page of each search comes before any second page.
+- A row says what its board calls a place that it does not find by the app's name. Arbeitsagentur finds nothing for "Munich" and finds "München". If a board can't find a state at all, such as Xing with Hesse, the row makes the search cover the whole country, and the app leaves out the jobs that are elsewhere.
+- Reed ignores an order by date in its address, so its row asks for the jobs of the last week: 159 of 1,113 for "Software Engineer" in London on 2026-12-31.
+- Some results have no text on the board. Arbeitsagentur shows only a link to another site for them, and the app keeps such a job with the failure `posting_empty`. An advert of another site between Xing's results has no page on Xing, so the scan names it as a job it can't read.
 - Arbeitnow answers about 15 pages a minute and then sends status 429. The scan waits the 60 s it asks for and goes on at the next page.
 - A Hacker News comment is a job when its first line has the site's usual form, such as "Acme | Engineer | Berlin | ONSITE". The part with a word such as "engineer" or "designer" is the title. On 2026-12-31 the app read 159 of the 224 comments on the thread, and it names the other 65 as not read.
 - RemoteOK sends each byte of a letter outside ASCII as a letter of its own, so "ü" arrives as "Ã¼". The app puts the letters back.
@@ -349,7 +355,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 
 ### 5.7 The boards table
 
-`crates/sources/data/boards.toml` holds 1 row per job board ([R5.26][R5.26]). Step 1's country turns on every board whose row lists that country or lists every country ([`04-onboarding.md` section 5.6][04-5.6]). The rows it ships with, and what the lab saw on 2026-12-21 ([board reads][boardreads]):
+`crates/sources/data/boards.toml` holds 1 row per job board ([R5.26][R5.26]). Step 1's country turns on every board whose row lists that country or lists every country ([`04-onboarding.md` section 5.6][04-5.6]). The boards that get a row, and what the lab saw on 2026-12-21 ([board reads][boardreads]). [Section 5.6][s5.6] says which rows ship today.
 
 | Board | Countries | Read signed out | Apply leads to | Proof |
 |---|---|---|---|---|
@@ -362,7 +368,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 | Seek | AU | Yes | The employer, or Seek's form signed in | [design section 4.4][boards] |
 | StepStone | DE | From an address placed in Germany: the list and the full posting. Refuses addresses placed in India with 403 | A StepStone sign-in. Most postings also link to the employer's site | [board matrix][boardmatrix] |
 | Arbeitsagentur (Jobsuche) | DE | Yes: the list and the full posting | Contact details in the page, not followed | [board matrix][boardmatrix] |
-| Xing | DE | Yes: the list, a salary range on each job, the full posting | The employer's site | [board reads][boardreads] |
+| Xing | AT, CH, DE | Yes: the list, a salary range on each job, the full posting | The employer's site | [board reads][boardreads] |
 | Reed | GB | Yes: the list and the full posting | Reed's sign-in page | [board matrix][boardmatrix] |
 | CV-Library | GB | The list and the full posting, from 3 of 4 addresses. Blocked the home line in India | CV-Library's sign-in page | [board matrix][boardmatrix] |
 | Adzuna | GB | The list, from 3 of 4 addresses. A human check on the others. Postings not read | Not tried | [board matrix][boardmatrix] |
@@ -510,6 +516,7 @@ CREATE TABLE company_facts (
 [spec02]: 02-store-and-runner.md
 [personas]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [R5.38]: 05-discovery.md#r5-38
+[s5.6]: #56-the-ui
 [s5.7]: #57-the-boards-table
 [commute-nokey]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-commute-no-key/README.md
 [boardreads]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-board-reads/README.md

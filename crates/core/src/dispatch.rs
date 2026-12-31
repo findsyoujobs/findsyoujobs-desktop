@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::task::Poll;
 
 use findsyoujobs_sources::http::Http;
+use findsyoujobs_sources::job_boards::{self, JobBoard};
 use findsyoujobs_store::Store;
 #[cfg(feature = "schema")]
 use schemars::generate::SchemaSettings;
@@ -1167,6 +1168,8 @@ pub struct Ctx {
     pub live: Arc<Live>,
     /// The mailed codes that forms wait for.
     pub codes: Arc<apply::Codes>,
+    /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
+    pub job_boards: &'static [JobBoard],
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
@@ -1184,6 +1187,8 @@ impl Ctx {
             events.clone(),
         );
         let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
+        let job_boards = job_boards::shipped()
+            .map_err(|broken| CoreError::new(ErrorCode::InvalidOutput, broken.to_string()))?;
         Ok(Self {
             live: Arc::new(Live::new(Arc::clone(&clock), events.clone())),
             events,
@@ -1198,6 +1203,7 @@ impl Ctx {
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
             codes: Arc::default(),
+            job_boards: job_boards.leak(),
             mail: Arc::default(),
             schedule: Arc::default(),
             downloads: None,
