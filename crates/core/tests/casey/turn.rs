@@ -1,10 +1,11 @@
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_fake_llm::{Received, Reply};
 use findsyoujobs_store::Connection;
+use findsyoujobs_store::jobs::{self, ScannedJob};
 use serde_json::{Value, json};
 
 use super::model::{connect_to, streamed, streamed_after};
-use super::{App, Outcome, calls, code, says, shown, within};
+use super::{App, NOW, Outcome, calls, code, job, says, shown, within};
 
 /// The chat as the model reads it in 1 request, without the system text.
 pub fn told(request: &Received) -> Outcome<Vec<(String, String)>> {
@@ -116,12 +117,58 @@ async fn r13_4_the_model_gets_40_messages_and_6_000_characters_of_a_result() -> 
         ],
     )
     .await?;
+    let read = returned(&app)?;
+    let notes = read["notes"].as_str().ok_or("no notes")?;
+    assert!(notes.ends_with("nnn... (the rest is left out)"), "{notes}");
+    assert_eq!(read["card"], logged["card"]);
+    Ok(())
+}
+
+/// What the model reads of the last tool, which has at most 6,000 characters.
+fn returned(app: &App) -> Outcome<Value> {
     let last = app.fake.requests().pop().ok_or("no request")?;
-    let (_, result) = told(&last)?.into_iter().nth(2).ok_or("no result")?;
-    let (_, result) = result.split_once('\n').ok_or("no first line")?;
+    let messages = told(&last)?;
+    let mut results = messages
+        .iter()
+        .filter_map(|(_, text)| text.split_once("returned]\n"));
+    let (_, result) = results.next_back().ok_or("no result")?;
     let result = result.split("\n\n").next().unwrap_or_default();
-    assert_eq!(result.chars().count(), 6_000);
-    assert!(result.ends_with("(the rest is left out)"), "{result}");
+    assert!(result.chars().count() <= 6_000, "{result}");
+    Ok(serde_json::from_str(result)?)
+}
+
+#[tokio::test]
+async fn r13_1_a_long_list_still_names_the_jobs_to_score_and_the_price() -> Outcome {
+    let app = App::new().await?;
+    let keep = |db: &Connection| {
+        db.execute_batch(
+            "INSERT INTO resume (id, markdown, version, source_format, updated_at)
+            VALUES (1, '# Asha', 1, 'typed', 0);",
+        )?;
+        (1..=60).try_for_each(|number| {
+            let long = ScannedJob {
+                description: "We run payments on Kafka and Postgres. ".repeat(10),
+                posted_at: Some(NOW),
+                ..job(&format!("Data-engineer-{number}"))
+            };
+            jobs::insert(db, &long, NOW).map(|_| ())
+        })
+    };
+    app.ctx.store.write(keep).await?;
+    let look = [calls("I look.", "jobs.list", json!({})), says("60 jobs.")];
+    app.asked("What is new?", &look).await?;
+    let read = returned(&app)?;
+    let whole = app.call("jobs.list", json!({})).await?;
+    assert_eq!(whole["to_score"].as_array().map(Vec::len), Some(60));
+    assert_eq!(read["to_score"], whole["to_score"]);
+    assert_eq!(read["price"], whole["price"]);
+    let rows = read["jobs"].as_array().ok_or("no jobs")?;
+    let left = whole["jobs"].as_array().ok_or("no jobs")?.len() + 1 - rows.len();
+    assert!(rows.len() > 3, "{read}");
+    assert_eq!(
+        rows.last(),
+        Some(&json!(format!("{left} more are left out")))
+    );
     Ok(())
 }
 

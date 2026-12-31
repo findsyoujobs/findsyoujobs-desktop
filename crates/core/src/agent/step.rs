@@ -77,26 +77,65 @@ impl Outcome {
                 format!("{} {} {}{how}\n", work.count, work.kind, work.state)
             })
             .collect();
-        let text = match work.is_empty() {
-            true => returned.to_string(),
-            false => format!(
-                "What it queued has ended since:\n{ended}It returned before that:\n{returned}"
-            ),
+        let before = match work.is_empty() {
+            true => String::new(),
+            false => {
+                format!("What it queued has ended since:\n{ended}It returned before that:\n")
+            }
         };
+        let most = MOST_LETTERS.saturating_sub(before.chars().count());
+        let text = before + &fitted(returned, most);
         Ok(Self {
             state,
             code: code.map(|code| known("error_code", code)).transpose()?,
-            told: format!("returned]\n{}", cut(text)),
+            told: format!("returned]\n{}", cut(&text, MOST_LETTERS)),
         })
     }
 }
 
-fn cut(text: String) -> String {
-    const LEFT_OUT: &str = "... (the rest is left out)";
-    if text.chars().count() <= MOST_LETTERS {
-        return text;
+/// A result in at most `most` characters if it can be: its long lists and texts end early, and its short fields stay.
+fn fitted(result: &Value, most: usize) -> String {
+    let mut text = result.to_string();
+    let mut room = most;
+    while text.chars().count() > most && room > 0 {
+        text = shortened(result, room).to_string();
+        room /= 2;
     }
-    let kept = text.chars().take(MOST_LETTERS - LEFT_OUT.len());
+    text
+}
+
+/// A value whose lists and texts each have at most `room` characters.
+fn shortened(value: &Value, room: usize) -> Value {
+    match value {
+        Value::Object(fields) => {
+            let fields = fields.iter();
+            let short = fields.map(|(name, value)| (name.clone(), shortened(value, room)));
+            Value::Object(short.collect())
+        }
+        Value::Array(items) => {
+            let mut taken = 0;
+            let fits = |item: &&Value| {
+                taken += item.to_string().chars().count();
+                taken <= room
+            };
+            let mut kept: Vec<_> = items.iter().take_while(fits).cloned().collect();
+            let left = items.len() - kept.len();
+            if left > 0 {
+                kept.push(format!("{left} more are left out").into());
+            }
+            Value::Array(kept)
+        }
+        Value::String(text) => cut(text, room).into(),
+        other => other.clone(),
+    }
+}
+
+fn cut(text: &str, most: usize) -> String {
+    const LEFT_OUT: &str = "... (the rest is left out)";
+    if text.chars().count() <= most {
+        return text.to_owned();
+    }
+    let kept = text.chars().take(most.saturating_sub(LEFT_OUT.len()));
     kept.collect::<String>() + LEFT_OUT
 }
 
