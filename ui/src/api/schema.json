@@ -2742,6 +2742,16 @@
         "company": {
           "type": "string"
         },
+        "ended_at": {
+          "description": "When the wait ended, or null while it goes on.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "is_searched": {
           "description": "Whether it has looked at all.",
           "type": "boolean"
@@ -2789,6 +2799,7 @@
         "stage",
         "applies_at",
         "applies_because",
+        "ended_at",
         "is_searching",
         "is_searched",
         "people"
@@ -4002,6 +4013,58 @@
       "title": "NoOutput",
       "type": "object"
     },
+    "NotAsked": {
+      "description": "Why nothing goes to a person.",
+      "oneOf": [
+        {
+          "enum": [
+            "already_connected"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "never",
+          "description": "The candidate said never to ask them.",
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "The candidate stopped the ask.",
+          "type": "string"
+        },
+        {
+          "const": "already_invited",
+          "description": "The candidate had invited them before the app found them.",
+          "type": "string"
+        },
+        {
+          "const": "asks_for_email",
+          "description": "The site wants their email address with an invite.",
+          "type": "string"
+        },
+        {
+          "const": "no_invite",
+          "description": "The site offers no invite to them.",
+          "type": "string"
+        },
+        {
+          "const": "not_connected",
+          "description": "The site takes no message to them.",
+          "type": "string"
+        },
+        {
+          "const": "draft_in_the_way",
+          "description": "A message of the candidate's own waits in the box.",
+          "type": "string"
+        },
+        {
+          "const": "not_there",
+          "description": "It never showed on the site.",
+          "type": "string"
+        }
+      ],
+      "title": "NotAsked"
+    },
     "Notice": {
       "description": "When the candidate can leave the job they have.",
       "oneOf": [
@@ -4369,6 +4432,13 @@
             "null"
           ]
         },
+        "sent_url": {
+          "description": "The site's own list of the invites that wait, where the candidate takes one back.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "settings": {
           "$ref": "#/$defs/PeopleSettings"
         },
@@ -4398,6 +4468,7 @@
       },
       "required": [
         "site",
+        "sent_url",
         "state",
         "state_since",
         "name",
@@ -4974,6 +5045,13 @@
             "null"
           ]
         },
+        "found_at": {
+          "description": "When the app found them for this application.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
         "headline": {
           "type": "string"
         },
@@ -4981,7 +5059,7 @@
           "type": "boolean"
         },
         "is_never": {
-          "description": "Whether the candidate said never to ask them.",
+          "description": "Whether the candidate said never to ask them, also after an ask.",
           "type": "boolean"
         },
         "location": {
@@ -4991,11 +5069,15 @@
           "type": "string"
         },
         "not_asked": {
-          "description": "Why nothing goes to them, or null.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotAsked"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why nothing goes to them, or null when something did or when their turn may come."
         },
         "replies": {
           "description": "The oldest first.",
@@ -5030,12 +5112,13 @@
         "location",
         "degree",
         "role",
+        "found_at",
         "standing",
         "since",
         "not_asked",
         "accepted_at",
-        "is_never",
         "is_archived",
+        "is_never",
         "asks",
         "replies"
       ],
@@ -6723,17 +6806,17 @@
           "minimum": 0,
           "type": "integer"
         },
+        "span": {
+          "$ref": "#/$defs/PeopleWindow"
+        },
         "used": {
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
-        },
-        "window": {
-          "$ref": "#/$defs/PeopleWindow"
         }
       },
       "required": [
-        "window",
+        "span",
         "used",
         "most"
       ],

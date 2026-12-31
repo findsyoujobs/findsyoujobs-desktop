@@ -99,6 +99,7 @@ impl Site {
         Module {
             name: "Peoplesite",
             origin: "https://people.example".to_owned(),
+            sent: "/sent/",
             serve: Arc::new(move |request, end| Box::pin(site.clone().serve(request, end))),
         }
     }
@@ -398,6 +399,7 @@ async fn j12_the_app_finds_people_asks_them_and_applies_when_1_says_yes() -> Out
     app.site.on("people", two_people());
     app.site.on("invite", sent(NOTED));
     app.site.on("invite", sent(NOTED));
+    let before = app.ctx.clock.now();
     app.start().await?;
     let job = app
         .stand(&[
@@ -406,6 +408,14 @@ async fn j12_the_app_finds_people_asks_them_and_applies_when_1_says_yes() -> Out
             ("Dev K.", "found"),
         ])
         .await?;
+    let found = before..=app.ctx.clock.now();
+    let first = app.ask_of(&job, "Omar S.")?["goes_at"].as_i64();
+    let first = first.ok_or("the first ask has no time")?;
+    assert_eq!(
+        job["applies_at"],
+        first + 2 * 86_400_000,
+        "the days do not count from the first ask"
+    );
     let note = app.ask_of(&job, "Omar S.")?["text"].clone();
     let note = note.as_str().ok_or("the note is no text")?;
     assert!(note.starts_with("Hi Omar, "), "{note}");
@@ -474,12 +484,18 @@ async fn j12_the_app_finds_people_asks_them_and_applies_when_1_says_yes() -> Out
     let job = app.stand(&[("Omar S.", "referred")]).await?;
     let omar = &job["people"][0];
     assert_eq!(omar["replies"][0]["quote"], "Sure, I will refer you.");
+    let found_at = omar["found_at"].as_i64().ok_or("no time")?;
+    assert!(found.contains(&found_at), "{found_at} is not in {found:?}");
     let list = app
         .until("referrals.list", |list| {
             list["jobs"][0]["stage"] == "queued"
         })
         .await?;
     assert_eq!(list["jobs"][0]["applies_at"], Value::Null);
+    let ended_at = list["jobs"][0]["ended_at"].as_i64();
+    assert!(ended_at >= omar["replies"][0]["read_at"].as_i64());
+    let sent_url = "https://people.example/sent/";
+    assert_eq!(list["account"]["sent_url"], sent_url);
     Ok(())
 }
 

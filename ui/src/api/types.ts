@@ -718,6 +718,43 @@ export type AskState =
    */
   | "cancelled";
 /**
+ * Why nothing goes to a person.
+ */
+export type NotAsked =
+  | "already_connected"
+  /**
+   * The candidate said never to ask them.
+   */
+  | "never"
+  /**
+   * The candidate stopped the ask.
+   */
+  | "stopped"
+  /**
+   * The candidate had invited them before the app found them.
+   */
+  | "already_invited"
+  /**
+   * The site wants their email address with an invite.
+   */
+  | "asks_for_email"
+  /**
+   * The site offers no invite to them.
+   */
+  | "no_invite"
+  /**
+   * The site takes no message to them.
+   */
+  | "not_connected"
+  /**
+   * A message of the candidate's own waits in the box.
+   */
+  | "draft_in_the_way"
+  /**
+   * It never showed on the site.
+   */
+  | "not_there";
+/**
  * What a reply says to the ask.
  */
 export type ReplyAnswer =
@@ -1805,6 +1842,10 @@ export interface PeopleAccount {
    * When it last read the replies.
    */
   read_at: number | null;
+  /**
+   * The site's own list of the invites that wait, where the candidate takes one back.
+   */
+  sent_url: string | null;
   settings: PeopleSettings;
   /**
    * The operation that shows the sign-in page now.
@@ -1830,8 +1871,8 @@ export interface MeterUse {
 }
 export interface WindowUse {
   most: number;
+  span: PeopleWindow;
   used: number;
-  window: PeopleWindow;
 }
 /**
  * What the site showed, and until when the app stays away from it.
@@ -2928,6 +2969,10 @@ export interface JobReferral {
   applies_because: WaitEnd | null;
   company: string;
   /**
+   * When the wait ended, or null while it goes on.
+   */
+  ended_at: number | null;
+  /**
    * Whether it has looked at all.
    */
   is_searched: boolean;
@@ -2956,18 +3001,22 @@ export interface ReferralPerson {
    * 1, 2 or 3 steps from the candidate, or null when the site does not say.
    */
   degree: number | null;
+  /**
+   * When the app found them for this application.
+   */
+  found_at: number;
   headline: string;
   is_archived: boolean;
   /**
-   * Whether the candidate said never to ask them.
+   * Whether the candidate said never to ask them, also after an ask.
    */
   is_never: boolean;
   location: string;
   name: string;
   /**
-   * Why nothing goes to them, or null.
+   * Why nothing goes to them, or null when something did or when their turn may come.
    */
-  not_asked: string | null;
+  not_asked: NotAsked | null;
   /**
    * The oldest first.
    */
@@ -4215,12 +4264,13 @@ export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
 }
 
 export function readJobReferral(value: unknown, at: string, fail: Fail): JobReferral {
-  const fields = readFields(value, at, fail, ["application_id", "applies_at", "applies_because", "company", "is_searched", "is_searching", "job_id", "location", "people", "score", "stage", "title"]);
+  const fields = readFields(value, at, fail, ["application_id", "applies_at", "applies_because", "company", "ended_at", "is_searched", "is_searching", "job_id", "location", "people", "score", "stage", "title"]);
   return {
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
     "applies_at": (fields["applies_at"] === null ? null : readInteger(fields["applies_at"], child(at, "applies_at"), fail, 0, 9007199254740991)),
     "applies_because": (fields["applies_because"] === null ? null : readWaitEnd(fields["applies_because"], child(at, "applies_because"), fail)),
     "company": readString(fields["company"], child(at, "company"), fail),
+    "ended_at": (fields["ended_at"] === null ? null : readInteger(fields["ended_at"], child(at, "ended_at"), fail, 0, 9007199254740991)),
     "is_searched": readBoolean(fields["is_searched"], child(at, "is_searched"), fail),
     "is_searching": readBoolean(fields["is_searching"], child(at, "is_searching"), fail),
     "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
@@ -4560,6 +4610,10 @@ export function readNoOutput(value: unknown, at: string, fail: Fail): NoOutput {
   return readEmpty(value, at, fail);
 }
 
+export function readNotAsked(value: unknown, at: string, fail: Fail): NotAsked {
+  return readOneOf(value, at, fail, ["already_connected", "never", "stopped", "already_invited", "asks_for_email", "no_invite", "not_connected", "draft_in_the_way", "not_there"]);
+}
+
 export function readNotice(value: unknown, at: string, fail: Fail): Notice {
   switch (readTag(value, at, fail)) {
     case "available": {
@@ -4659,7 +4713,7 @@ export function readPayFloor(value: unknown, at: string, fail: Fail): PayFloor {
 }
 
 export function readPeopleAccount(value: unknown, at: string, fail: Fail): PeopleAccount {
-  const fields = readFields(value, at, fail, ["checked_at", "is_reading", "meters", "name", "pause", "read_at", "settings", "signing_in", "site", "state", "state_since"]);
+  const fields = readFields(value, at, fail, ["checked_at", "is_reading", "meters", "name", "pause", "read_at", "sent_url", "settings", "signing_in", "site", "state", "state_since"]);
   return {
     "checked_at": (fields["checked_at"] === null ? null : readInteger(fields["checked_at"], child(at, "checked_at"), fail, 0, 9007199254740991)),
     "is_reading": readBoolean(fields["is_reading"], child(at, "is_reading"), fail),
@@ -4667,6 +4721,7 @@ export function readPeopleAccount(value: unknown, at: string, fail: Fail): Peopl
     "name": readString(fields["name"], child(at, "name"), fail),
     "pause": (fields["pause"] === null ? null : readSitePause(fields["pause"], child(at, "pause"), fail)),
     "read_at": (fields["read_at"] === null ? null : readInteger(fields["read_at"], child(at, "read_at"), fail, 0, 9007199254740991)),
+    "sent_url": (fields["sent_url"] === null ? null : readString(fields["sent_url"], child(at, "sent_url"), fail)),
     "settings": readPeopleSettings(fields["settings"], child(at, "settings"), fail),
     "signing_in": (fields["signing_in"] === null ? null : readString(fields["signing_in"], child(at, "signing_in"), fail)),
     "site": (fields["site"] === null ? null : readString(fields["site"], child(at, "site"), fail)),
@@ -4803,18 +4858,19 @@ export function readReasonKind(value: unknown, at: string, fail: Fail): ReasonKi
 }
 
 export function readReferralPerson(value: unknown, at: string, fail: Fail): ReferralPerson {
-  const fields = readFields(value, at, fail, ["accepted_at", "asks", "contact_id", "degree", "headline", "is_archived", "is_never", "location", "name", "not_asked", "replies", "role", "since", "standing", "url"]);
+  const fields = readFields(value, at, fail, ["accepted_at", "asks", "contact_id", "degree", "found_at", "headline", "is_archived", "is_never", "location", "name", "not_asked", "replies", "role", "since", "standing", "url"]);
   return {
     "accepted_at": (fields["accepted_at"] === null ? null : readInteger(fields["accepted_at"], child(at, "accepted_at"), fail, 0, 9007199254740991)),
     "asks": readList(fields["asks"], child(at, "asks"), fail, (item, at) => readSentAsk(item, at, fail)),
     "contact_id": readString(fields["contact_id"], child(at, "contact_id"), fail),
     "degree": (fields["degree"] === null ? null : readInteger(fields["degree"], child(at, "degree"), fail, 1, 3)),
+    "found_at": readInteger(fields["found_at"], child(at, "found_at"), fail, 0, 9007199254740991),
     "headline": readString(fields["headline"], child(at, "headline"), fail),
     "is_archived": readBoolean(fields["is_archived"], child(at, "is_archived"), fail),
     "is_never": readBoolean(fields["is_never"], child(at, "is_never"), fail),
     "location": readString(fields["location"], child(at, "location"), fail),
     "name": readString(fields["name"], child(at, "name"), fail),
-    "not_asked": (fields["not_asked"] === null ? null : readString(fields["not_asked"], child(at, "not_asked"), fail)),
+    "not_asked": (fields["not_asked"] === null ? null : readNotAsked(fields["not_asked"], child(at, "not_asked"), fail)),
     "replies": readList(fields["replies"], child(at, "replies"), fail, (item, at) => readTheirReply(item, at, fail)),
     "role": readPersonRole(fields["role"], child(at, "role"), fail),
     "since": readInteger(fields["since"], child(at, "since"), fail, 0, 9007199254740991),
@@ -5276,11 +5332,11 @@ export function readWantedWorkplace(value: unknown, at: string, fail: Fail): Wan
 }
 
 export function readWindowUse(value: unknown, at: string, fail: Fail): WindowUse {
-  const fields = readFields(value, at, fail, ["most", "used", "window"]);
+  const fields = readFields(value, at, fail, ["most", "span", "used"]);
   return {
     "most": readInteger(fields["most"], child(at, "most"), fail, 0, 4294967295),
+    "span": readPeopleWindow(fields["span"], child(at, "span"), fail),
     "used": readInteger(fields["used"], child(at, "used"), fail, 0, 4294967295),
-    "window": readPeopleWindow(fields["window"], child(at, "window"), fail),
   };
 }
 

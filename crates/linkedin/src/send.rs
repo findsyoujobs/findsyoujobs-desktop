@@ -2,6 +2,7 @@ use findsyoujobs_people::{Fault, Found, Line, Meter, Outcome, Person, Why};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::SENT;
 use crate::human;
 use crate::inbox;
 use crate::link::{Link, changed};
@@ -134,8 +135,7 @@ pub(crate) async fn is_invited(
     origin: &str,
     person: &Person,
 ) -> Result<Found, Fault> {
-    link.open(&format!("{origin}/mynetwork/invitation-manager/sent/"))
-        .await?;
+    link.open(&format!("{origin}{SENT}")).await?;
     if link.see::<Value>("listed", &[]).await?.is_none() {
         return Ok(settled(link, Outcome::Unconfirmed));
     }

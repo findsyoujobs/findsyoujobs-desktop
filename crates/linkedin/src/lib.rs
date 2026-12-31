@@ -17,6 +17,8 @@ use link::Link;
 /// The site's name on a screen.
 pub const NAME: &str = "LinkedIn";
 pub const ORIGIN: &str = "https://www.linkedin.com";
+/// The path of the list of the invites that wait for an answer.
+pub const SENT: &str = "/mynetwork/invitation-manager/sent/";
 
 /// Serves 1 request over its end of the channel. Its last message is a result or an error.
 pub async fn serve(request: Request, end: ModuleEnd) {

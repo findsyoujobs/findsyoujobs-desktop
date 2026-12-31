@@ -22,6 +22,7 @@ use crate::dispatch::Ctx;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::JobInput;
+use crate::settings::known;
 
 /// Everybody the app found and every ask. A time is in milliseconds since 1970, UTC.
 #[derive(Serialize)]
@@ -53,6 +54,12 @@ pub struct JobReferral {
     pub applies_at: Option<i64>,
     /// Why it goes out then.
     pub applies_because: Option<WaitEnd>,
+    /// When the wait ended, or null while it goes on.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
+    )]
+    pub ended_at: Option<i64>,
     /// Whether the app looks for people now.
     pub is_searching: bool,
     /// Whether it has looked at all.
@@ -90,6 +97,30 @@ pub enum Standing {
     NotConfirmed,
 }
 
+/// Why nothing goes to a person.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum NotAsked {
+    /// The candidate said never to ask them.
+    Never,
+    /// The candidate stopped the ask.
+    Stopped,
+    /// The candidate had invited them before the app found them.
+    AlreadyInvited,
+    /// The site wants their email address with an invite.
+    AsksForEmail,
+    /// The site offers no invite to them.
+    NoInvite,
+    AlreadyConnected,
+    /// The site takes no message to them.
+    NotConnected,
+    /// A message of the candidate's own waits in the box.
+    DraftInTheWay,
+    /// It never showed on the site.
+    NotThere,
+}
+
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReferralPerson {
@@ -103,6 +134,12 @@ pub struct ReferralPerson {
     #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 3)))]
     pub degree: Option<u8>,
     pub role: Role,
+    /// When the app found them for this application.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
+    )]
+    pub found_at: i64,
     pub standing: Standing,
     /// When they came to it.
     #[cfg_attr(
@@ -110,16 +147,16 @@ pub struct ReferralPerson {
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
     )]
     pub since: i64,
-    /// Why nothing goes to them, or null.
-    pub not_asked: Option<String>,
+    /// Why nothing goes to them, or null when something did or when their turn may come.
+    pub not_asked: Option<NotAsked>,
     #[cfg_attr(
         feature = "schema",
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
     )]
     pub accepted_at: Option<i64>,
-    /// Whether the candidate said never to ask them.
-    pub is_never: bool,
     pub is_archived: bool,
+    /// Whether the candidate said never to ask them, also after an ask.
+    pub is_never: bool,
     /// What went to them or will, the oldest first.
     pub asks: Vec<SentAsk>,
     /// The oldest first.
@@ -223,16 +260,15 @@ fn seen(
     referral: &Referral,
     goes: &HashMap<String, i64>,
     origin: &str,
-) -> ReferralPerson {
+) -> Result<ReferralPerson, CoreError> {
     let (standing, since) = standing(desk, person, referral);
     let contact = &person.contact_id;
-    let is_open = desk.is_site_open();
     let asks = desk.asks_to(contact).map(|ask| SentAsk {
         id: ask.id.clone(),
         kind: ask.kind,
         text: ask.text.clone(),
         state: ask.state,
-        goes_at: goes.get(&ask.id).copied().filter(|_| is_open),
+        goes_at: goes.get(&ask.id).copied(),
         sent_at: ask.sent_at,
         settled_at: ask.settled_at,
     });
@@ -241,14 +277,17 @@ fn seen(
         answer: reply.answer,
         read_at: reply.read_at,
     });
-    let last = desk.asks_to(contact).last();
-    let refused = last.and_then(|ask| match ask.state {
-        AskState::NotSent => ask.why.clone(),
-        AskState::Cancelled => Some("stopped".to_owned()),
+    let refused = match desk.asks_to(contact).last() {
+        Some(ask) if ask.state == AskState::Cancelled => Some(NotAsked::Stopped),
+        Some(ask) if ask.state == AskState::NotSent => {
+            let why = ask.why.as_deref();
+            why.map(|why| known("why", why)).transpose()?
+        }
         _ => None,
-    });
-    let invited = person.is_invited.then(|| "already_invited".to_owned());
-    ReferralPerson {
+    };
+    let never = person.never_at.map(|_| NotAsked::Never);
+    let invited = person.is_invited.then_some(NotAsked::AlreadyInvited);
+    Ok(ReferralPerson {
         contact_id: contact.clone(),
         name: person.name.clone(),
         url: format!("{origin}/in/{}/", person.handle),
@@ -256,40 +295,45 @@ fn seen(
         location: person.place.clone(),
         degree: person.degree,
         role: person.role,
+        found_at: person.found_at,
         standing,
         since,
-        not_asked: refused.or(invited).filter(|_| standing == Standing::Found),
+        not_asked: never
+            .or(refused)
+            .or(invited)
+            .filter(|_| standing == Standing::Found),
         accepted_at: person.accepted_at,
-        is_never: person.never_at.is_some(),
         is_archived: person.archived_at.is_some(),
+        is_never: person.never_at.is_some(),
         asks: asks.collect(),
         replies: replies.collect(),
-    }
+    })
 }
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Referrals, CoreError> {
     let mut desk = desk(&ctx).await?;
     let account = account_of(&ctx, &desk).await?;
     let now = ctx.clock.now();
-    let (goes, origin) = match &ctx.people {
-        Some(module) => {
-            let budgets = site::budgets(&ctx).await?;
-            (desk.forecast(&budgets, now), module.origin.clone())
-        }
-        None => (HashMap::new(), String::new()),
+    let origin = ctx.people.as_ref().map(|module| module.origin.clone());
+    let origin = origin.unwrap_or_default();
+    let goes = if ctx.people.is_some() && desk.is_site_open() {
+        desk.forecast(&site::budgets(&ctx).await?, now)
+    } else {
+        HashMap::new()
     };
-    let jobs = desk.referrals.iter().map(|referral| {
+    let mut jobs = Vec::new();
+    for referral in &desk.referrals {
         let id = &referral.application_id;
-        let applies = plan::waits(referral).then(|| desk.applies_at(referral, now));
+        let applies = plan::waits(referral).then(|| desk.expects(referral, &goes, now));
         let people = desk.people_of(id);
         let mut people: Vec<_> = people
             .map(|person| seen(&desk, person, referral, &goes, &origin))
-            .collect();
+            .collect::<Result<_, _>>()?;
         people.sort_by_key(|person| {
             let is_found = person.standing == Standing::Found;
             (is_found, person.degree.unwrap_or(4), person.role)
         });
-        JobReferral {
+        jobs.push(JobReferral {
             application_id: id.clone(),
             job_id: referral.job_id.clone(),
             title: referral.title.clone(),
@@ -299,12 +343,12 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Referrals, CoreError> {
             stage: referral.stage,
             applies_at: applies.map(|(at, _)| at.max(now)),
             applies_because: applies.map(|(_, because)| because),
+            ended_at: referral.ended_at,
             is_searching: desk.is_searching(id),
             is_searched: referral.searched_at.is_some(),
             people,
-        }
-    });
-    let mut jobs: Vec<_> = jobs.collect();
+        });
+    }
     jobs.sort_by_key(|job| job.applies_at.is_none());
     Ok(Referrals { account, jobs })
 }

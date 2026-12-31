@@ -790,7 +790,8 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
             ("mail", 1),
             ("scoring", usize::MAX),
             ("apply", 1),
-            ("ai_writing", 4)
+            ("ai_writing", 4),
+            ("people", 1)
         ]
     );
     let rows = lab
@@ -820,6 +821,13 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
         "tailor",
         "titles",
         "apply",
+        "people_sign_in",
+        "people_check",
+        "people_send",
+        "people_read",
+        "people_find",
+        "referral_pitch",
+        "referral_reply",
     ];
     assert_eq!(
         requesters,
