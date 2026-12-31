@@ -7,7 +7,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
-use super::words::Said;
+use super::rules::shown;
+use super::words::{Said, Want};
 use crate::browser::{
     BrowserError, Key, MousePath, Node, Page, PageError, Pressed, Tab, TypingPlan,
 };
@@ -49,6 +50,16 @@ pub(super) enum Control {
 pub(super) struct Choice {
     pub label: String,
     pub on: bool,
+    /// The words between this box and the one before it, when they are no label. The first box of a set
+    /// has the words above the set.
+    pub above: Option<Above>,
+}
+
+/// Words above a box that may ask a question of their own.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub(super) struct Above {
+    pub label: String,
+    pub required: bool,
 }
 
 /// What the form says is wrong with a field.
@@ -342,33 +353,36 @@ impl Sheet {
     /// Every field that a person sees now.
     pub async fn seen_fields(&self) -> Result<Vec<Spot>, BrowserError> {
         let read = async |page: Page| page.survey::<Seen>(&call("fields()")).await;
-        let mut spots: Vec<Spot> = Vec::new();
+        let mut sets: Vec<(Node, Field, Vec<Node>)> = Vec::new();
         for (node, seen) in self.act(read).await? {
-            match seen {
-                Seen { field: Some(field) } => {
-                    let mut key = FieldKey {
-                        section: field.section.clone(),
-                        within: field.within.clone(),
-                        label: field.label.clone(),
-                        nth: 0,
-                    };
-                    let is_twin = |spot: &&Spot| {
-                        (&spot.key.section, &spot.key.within, &spot.key.label)
-                            == (&key.section, &key.within, &key.label)
-                    };
-                    key.nth = spots.iter().filter(is_twin).count();
-                    spots.push(Spot {
-                        node,
-                        key,
-                        field,
-                        choices: Vec::new(),
-                    });
-                }
-                Seen { field: None } => {
-                    if let Some(spot) = spots.last_mut() {
-                        spot.choices.push(node);
-                    }
-                }
+            match (seen.field, sets.last_mut()) {
+                (Some(field), _) => sets.push((node, field, Vec::new())),
+                (None, Some((_, _, choices))) => choices.push(node),
+                (None, None) => {}
+            }
+        }
+        let mut spots: Vec<Spot> = Vec::new();
+        for (first, set, choices) in sets {
+            let mut choices = choices.into_iter();
+            for field in questions(set) {
+                let mut key = FieldKey {
+                    section: field.section.clone(),
+                    within: field.within.clone(),
+                    label: field.label.clone(),
+                    nth: 0,
+                };
+                let is_twin = |spot: &&Spot| {
+                    (&spot.key.section, &spot.key.within, &spot.key.label)
+                        == (&key.section, &key.within, &key.label)
+                };
+                key.nth = spots.iter().filter(is_twin).count();
+                let choices: Vec<Node> = choices.by_ref().take(field.choices.len()).collect();
+                spots.push(Spot {
+                    node: choices.first().unwrap_or(&first).clone(),
+                    key,
+                    field,
+                    choices,
+                });
             }
         }
         Ok(spots)
@@ -614,6 +628,34 @@ impl Sheet {
     }
 }
 
+/// The questions that a set of boxes asks. Words between 2 boxes begin a new one when 2 or more boxes
+/// stand under each. A help text under each option begins none.
+fn questions(set: Field) -> Vec<Field> {
+    let mut asked: Vec<Field> = Vec::new();
+    for choice in &set.choices {
+        if let Some(Above { label, required }) = choice.above.clone() {
+            asked.push(Field {
+                label,
+                required,
+                choices: Vec::new(),
+                ..set.clone()
+            });
+        }
+        if let Some(last) = asked.last_mut() {
+            last.choices.push(choice.clone());
+        }
+    }
+    if asked.len() < 2 || asked.iter().any(|one| one.choices.len() < 2) {
+        asked = vec![set];
+    }
+    for one in &mut asked {
+        let options = shown(&one.choices);
+        let offers = |want: Want| want.among(&options).is_some();
+        one.multiple &= !(offers(Want::Yes) && offers(Want::No));
+    }
+    asked
+}
+
 /// Whether a field holds `text`, in its own format. A phone field puts spaces and brackets around the
 /// same digits.
 pub(super) fn same_text(read: &str, text: &str) -> bool {
@@ -675,6 +717,111 @@ mod tests {
         assert_eq!(shown().await?, [""; 0]);
         ctx.browser.close().await;
         Ok(())
+    }
+
+    /// A set of boxes under "Please answer". Words before a box stand between it and the one before it.
+    fn set(boxes: &[(&str, &str)]) -> Field {
+        let choices = boxes.iter().map(|&(above, label)| Choice {
+            label: label.to_owned(),
+            on: false,
+            above: (!above.is_empty()).then(|| Above {
+                label: above.to_owned(),
+                required: true,
+            }),
+        });
+        Field {
+            section: String::new(),
+            within: String::new(),
+            label: "Please answer".to_owned(),
+            control: Control::Checkboxes,
+            kind: "checkbox".to_owned(),
+            required: true,
+            multiple: true,
+            value: String::new(),
+            on: false,
+            limit: None,
+            format: String::new(),
+            trap: false,
+            error: None,
+            refusal: None,
+            about: String::new(),
+            choices: choices.collect(),
+        }
+    }
+
+    /// The label of each question, whether it takes several answers, and what it offers.
+    fn asked(boxes: &[(&str, &str)]) -> Vec<(String, bool, String)> {
+        let questions = questions(set(boxes)).into_iter();
+        let told = |one: Field| {
+            let labels: Vec<&str> = one.choices.iter().map(|one| one.label.as_str()).collect();
+            let labels = labels.join(", ");
+            (one.label, one.multiple, labels)
+        };
+        questions.map(told).collect()
+    }
+
+    #[test]
+    fn words_between_2_pairs_of_boxes_begin_a_question_of_their_own() {
+        let pairs = [
+            ("Please answer. Are you over 18?", "Yes"),
+            ("", "No"),
+            ("Can you work nights?", "Yes"),
+            ("", "No"),
+        ];
+        let yes_no = || "Yes, No".to_owned();
+        let questions = [
+            (
+                "Please answer. Are you over 18?".to_owned(),
+                false,
+                yes_no(),
+            ),
+            ("Can you work nights?".to_owned(), false, yes_no()),
+        ];
+        assert_eq!(asked(&pairs), questions);
+        let helped = [
+            ("Which do you know?", "Python"),
+            ("3.10 or later", "Rust"),
+            ("2021 edition", "Go"),
+        ];
+        let languages = "Python, Rust, Go".to_owned();
+        assert_eq!(
+            asked(&helped),
+            [("Please answer".to_owned(), true, languages)]
+        );
+    }
+
+    #[test]
+    fn boxes_that_say_yes_and_no_take_1_answer() {
+        let several = |labels: &[&str]| {
+            let boxes: Vec<(&str, &str)> = labels.iter().map(|&label| ("", label)).collect();
+            asked(&boxes).iter().any(|(_, multiple, _)| *multiple)
+        };
+        for labels in [
+            &["Yes", "No"][..],
+            &["Yes, I can", "No, I cannot"],
+            &[
+                "Yes, I have a disability (India)",
+                "No, I don't have a disability (India)",
+            ],
+            &[
+                "Yes",
+                "No",
+                "Not Applicable to the Position I am Applying For",
+            ],
+        ] {
+            assert!(!several(labels), "{labels:?}");
+        }
+        for labels in [
+            &["PT", "FT"][..],
+            &["Evenings", "Nights", "Days"],
+            &[
+                "No previous work experience",
+                "Internship(s)",
+                "Campus job(s)",
+            ],
+        ] {
+            assert!(several(labels), "{labels:?}");
+        }
     }
 
     #[test]
