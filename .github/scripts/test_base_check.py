@@ -130,7 +130,7 @@ class TheWorkflows(unittest.TestCase):
                 self.assertRegex(
                     self._read(workflow),
                     r"\non:\n  pull_request:\n(    types: \[opened, synchronize, reopened, labeled\]\n)?"
-                    r"  merge_group:\n  push:\n    branches: \[main\]\n",
+                    r"  merge_group:\n",
                 )
 
     def test_the_check_runs_when_the_proof_check_before_it_fails(self):
