@@ -1,6 +1,6 @@
 //! What a tool of Casey's changed, and how the user puts it back (R13.2).
 
-use findsyoujobs_sources::board::Board;
+use findsyoujobs_sources::board::{Board, is_open_board};
 use findsyoujobs_store::chats::{CardState, Message};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -96,8 +96,10 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
             let mut followed = before["sources"].as_array().into_iter().flatten();
             let board = followed.find(is_it).unwrap_or(&Value::Null);
             let (none, follow) = was(!board.is_null(), "sources.follow", "company", url);
-            let (_, switch) = switched(before, &board["source"], &json!(true));
-            (none, [follow, switch].concat())
+            let has_switch = is_open_board(board["source"].as_str().unwrap_or_default());
+            let was_on = json!(is_on(before, &board["source"]));
+            let switch = has_switch.then(|| switch(&board["source"], &was_on));
+            (none, follow.into_iter().chain(switch).collect())
         }
         "sources.set_enabled" => switched(before, &args["source"], &args["is_enabled"]),
         _ => values(asked, before, returned),
@@ -152,16 +154,23 @@ fn values(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec
 
 /// The switch of 1 kind of job board that is at `is_enabled` now. Following a board turns its kind on.
 fn switched(before: &Value, source: &Value, is_enabled: &Value) -> (Vec<FieldChange>, Vec<Call>) {
+    let call = switch(source, is_enabled);
+    let was = json!({ "is_enabled": is_on(before, source) });
+    values(&call, &was, &Value::Object(call.args.clone()))
+}
+
+fn is_on(before: &Value, source: &Value) -> bool {
     let mut off = before["turned_off"].as_array().into_iter().flatten();
-    let was_enabled = !off.any(|board| board == source);
+    !off.any(|board| board == source)
+}
+
+fn switch(source: &Value, is_enabled: &Value) -> Call {
     let args = [("source", source), ("is_enabled", is_enabled)];
     let args = args.map(|(name, value)| (name.to_owned(), value.clone()));
-    let call = Call {
+    Call {
         tool: "sources.set_enabled".to_owned(),
         args: Map::from_iter(args),
-    };
-    let now = Value::Object(call.args.clone());
-    values(&call, &json!({ "is_enabled": was_enabled }), &now)
+    }
 }
 
 /// The kinds of work that another model does now.
