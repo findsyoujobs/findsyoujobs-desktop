@@ -33,6 +33,7 @@ REQUIRED = {
 GITHUBS_MACHINES = {"ubuntu-22.04", "ubuntu-latest", "macos-15", "macos-26", "windows-latest"}
 PUSHES = {"ci.yml": '["*", "!main"]', "repo.yml": "[build]"}
 EVENTS = ("pull_request", "merge_group", "push")
+SYSTEMS = ("Linux", "macOS", "Windows")
 BRANCH_PUSH = "a push to a builder's branch"
 NEW_BRANCH = "the first push to a builder's branch"
 NEW_BUILD = "a push that makes build again"
@@ -365,11 +366,14 @@ class Workflows(unittest.TestCase):
         tests = next(text for _, text in steps(job(MATRIX_JOBS[0])) if "run: cargo nextest run" in text)
         self.assertIn("          TMP: ${{ runner.temp }}\n", tests)
 
-    def test_every_other_step_of_the_builds_runs_on_every_event(self):
+    def test_every_other_step_of_the_builds_runs_on_every_event_on_the_systems_it_names(self):
         for name in MATRIX_JOBS:
-            every = [step for step, _ in steps(job(name)) if step not in SLOW_STEPS[name]]
-            for event in EVENTS:
-                self.assertEqual([step for step in running(name, event) if step not in SLOW_STEPS[name]], every, name)
+            for os_name in SYSTEMS:
+                named = {step: re.findall(r"runner\.os == '(\w+)'", condition(text, 8)) for step, text in steps(job(name))}
+                every = [step for step, systems in named.items() if step not in SLOW_STEPS[name] and os_name in (systems or SYSTEMS)]
+                for event in EVENTS:
+                    ran = [step for step in running(name, event, os_name=os_name) if step not in SLOW_STEPS[name]]
+                    self.assertEqual(ran, every, f"{name} on {event} on {os_name}")
 
     def test_a_job_that_the_change_cannot_affect_runs_no_step_after_it_reads_the_scope(self):
         for name, output in SCOPED_JOBS.items():
