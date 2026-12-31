@@ -5,10 +5,12 @@ reach_cases/, which each run of the check in CI builds and runs beside the chang
 """
 
 import dataclasses
+import json
 import os
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import reach_check
 from reach_check import LANGUAGES, Spot, check, dead_lines, mark
@@ -178,6 +180,31 @@ class ARun(unittest.TestCase):
         _, problems = self.run_with("echo broken build; false")
         self.assertEqual(len(problems), 1)
         self.assertIn("broken build", problems[0])
+
+
+class Programs(unittest.TestCase):
+    """The command for the Rust tests, with a shell script in place of cargo."""
+
+    def test_nextest_runs_only_the_test_programs_that_hold_a_mark(self):
+        with tempfile.TemporaryDirectory() as root:
+            crates = [{"manifest_path": f"{root}/crates/{name}/Cargo.toml", "name": f"our-{name}"} for name in ("core", "cdp")]
+            built = {f"our-core::{name}": {"binary-path": f"{root}/{name}-1a"} for name in ("scan", "mail", "apply")}
+            files = {
+                "metadata": json.dumps({"packages": crates}),
+                "nextest": json.dumps({"rust-binaries": built}),
+                "cargo": '#!/bin/sh\nexec /bin/cat "${0%/*}/$1"\n',
+                "apply-1a.d": "apply.rs /marks/built/4\n",
+                "mail-1a.d": "mail.rs /marks.rs\n",
+                "scan-1a.d": "scan.rs /marks/built/19\n",
+            }
+            for name, text in files.items():
+                with open(os.path.join(root, name), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+            os.chmod(os.path.join(root, "cargo"), 0o755)
+            with mock.patch.dict(os.environ, PATH=root):
+                command = RUST.command(root, ["crates/core/tests/apply.rs", "crates/core/tests/scan/main.rs"], "/marks")
+        programs = "binary_id(=our-core::apply) + binary_id(=our-core::scan)"
+        self.assertEqual(command, ["cargo", "nextest", "run", "-p", "our-core", "-E", programs])
 
 
 class ChangedFiles(unittest.TestCase):
