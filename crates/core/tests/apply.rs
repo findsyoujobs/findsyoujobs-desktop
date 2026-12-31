@@ -451,6 +451,34 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
     app.closed().await
 }
 
+/// Cassia's form asks for shifts with 3 boxes, and a nurse may take several. The list of citizenships
+/// on the same form starts with "No answer".
+#[tokio::test]
+async fn r11_36_a_field_that_takes_several_options_gets_each_one_the_candidate_ticked() -> Outcome {
+    const SHIFTS: &str = "What shifts are you applying for?";
+    const STATUS: &str = "What's your citizenship / employment eligibility?";
+    let form = include_str!("../../../fixtures/apply/jazzhr-several-options.html");
+    let (app, _employer, id) = posted(form).await?;
+    let form = answered_at_cassia(&app, &id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let asked = applicant["questions"].as_array().cloned();
+    let asked = asked.unwrap_or_default();
+    let shifts = that_asks(&asked, SHIFTS)?;
+    assert_eq!(shifts["options"], json!(["Evenings", "Nights", "Days"]));
+    assert_eq!(shifts["kind"], "choices");
+    let status = that_asks(&asked, STATUS)?;
+    let first = &status["options"][0];
+    assert_eq!(first, "I am a U.S. Citizen/Permanent Resident");
+    assert_eq!(status["kind"], "choice");
+
+    let filled = form["answers"].as_array().cloned().unwrap_or_default();
+    let shifts = that_asks(&filled, SHIFTS)?;
+    let held = [&shifts["source"], &shifts["answer"], &shifts["state"]];
+    let ticked = ["candidate", "Evenings, Days", "filled"];
+    assert_eq!(held, ticked, "{:#}", form["runs"][0]);
+    app.closed().await
+}
+
 /// Clarisights' form has 2 consent boxes next to each other, and only the first is required. It writes
 /// "Required" for screen readers beside "First name", so the app once asked the candidate their name.
 #[tokio::test]
@@ -974,8 +1002,8 @@ fn today() -> Outcome<String> {
     Ok(String::from_utf8(date.stdout)?.trim().to_owned())
 }
 
-/// Cassia's form once the candidate gave the last option, or "30", to all that the app asks. The app
-/// never asks for the line to sign. The last answer starts the form again.
+/// Cassia's form once the candidate gave 2 shifts, and the last option or "30" to all else that the app
+/// asks. The app never asks for the line to sign. The last answer starts the form again.
 async fn answered_at_cassia(app: &App, id: &Value) -> Outcome<Value> {
     app.start(id).await?;
     for _ in 0..4 {
@@ -987,8 +1015,11 @@ async fn answered_at_cassia(app: &App, id: &Value) -> Outcome<Value> {
         let is_asked = that_asks(&open, TO_SIGN).is_ok();
         assert!(!is_asked, "the app asks the candidate to sign");
         for question in &open {
-            let answer = question["options"].as_array().and_then(|all| all.last());
-            let answer = answer.cloned().unwrap_or(json!("30"));
+            let last = question["options"].as_array().and_then(|all| all.last());
+            let answer = match question["kind"] == "choices" {
+                true => json!("Evenings\nDays"),
+                false => last.cloned().unwrap_or(json!("30")),
+            };
             let input = json!({ "key": question["key"], "answer": answer });
             app.call("applicant.answer", input).await?;
         }
