@@ -84,6 +84,21 @@ def branches_elsewhere(root: str) -> set[str]:
     return {head.removeprefix("ref: refs/heads/") for head in heads}
 
 
+def starts_app(words: list[str]) -> bool:
+    """Whether `open` with these arguments starts the app. With `-R` it only shows the app in Finder."""
+    names = []
+    for at, word in enumerate(words):
+        if word == "--args":
+            break
+        if word == "--reveal" or re.fullmatch(r"-[A-Za-z]*R", word):
+            return False
+        if by_name := re.fullmatch(r"-[eFfgjntW]*[ab](.*)", word):
+            names.append(by_name[1] or "".join(words[at + 1 : at + 2]))
+        elif word.endswith((".app", ".app/", ".app/.")):
+            names.append(word)
+    return any(posixpath.basename(posixpath.normpath(name)).lower() in APP for name in names)
+
+
 def split(word: Word, value: str) -> list[str]:
     expands = any(kind in ("var", "sub") for kind, _ in word.parts)
     return value.split() if expands and value.split() else [value]
@@ -176,6 +191,7 @@ class Guard:
         found = kind == "bare" and _ASSIGNMENT.match(first)
         if found:
             self.variables[found[1]] = value[found.end() :]
+            self.is_marked |= found[1] == MARK
         return bool(found)
 
     def command(self, words: list, stdin: str) -> str:
@@ -219,7 +235,7 @@ class Guard:
             return FOUND
         elif program == "kill":
             self.kill(arguments)
-        elif program == "open" and self.is_marked and any(posixpath.basename(a.rstrip("/")).lower() in APP for a in quoted):
+        elif program == "open" and self.is_marked and (starts_app(quoted) or starts_app(arguments)):
             raise Blocked(MARKED)
         elif program == "git":
             return self.apart(self.git, arguments)
@@ -246,7 +262,8 @@ class Guard:
             if program == "command" and option in ("-v", "-V"):
                 return ""
             step = 2 if option in WRAPPERS.get(program, ()) else 1
-            if program == "env" and option in ("-u", "--unset") and MARK in (value for _, value in words[at + 1 : at + 2]):
+            unset = option[2:] or "".join(value for _, value in words[at + 1 : at + 2])
+            if program == "env" and (option in ("-", "-i") or (option[:2] == "-u" and unset == MARK)):
                 self.is_marked = False
             if program == "xargs" and option[:2] in ("-I", "-J", "-i"):
                 placeholder = words[at + 1][1] if step == 2 else option[2:] or "{}"
