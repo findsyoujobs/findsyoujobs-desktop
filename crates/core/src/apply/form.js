@@ -70,11 +70,11 @@
   const isSeen = (node) =>
     node.type === "file" || (seen(node) && !isDummy(node)) || (/^(radio|checkbox)$/.test(node.type) && labelsOf(node).some(seen));
 
-  const isMenu = (node) => node.getAttribute("role") === "combobox" && drawn(node);
+  const parentOf = (node) => node.parentElement ?? node.getRootNode().host ?? null;
+
+  const isMenu = (node) => node.getAttribute("role") === "combobox" && drawn(node) && seen(parentOf(node));
 
   const controlsIn = (node) => [...node.querySelectorAll(CONTROL)].filter((one) => isControl(one) && (isSeen(one) || isMenu(one)));
-
-  const parentOf = (node) => node.parentElement ?? node.getRootNode().host ?? null;
 
   const questionOf = (group) => {
     let question = group[0];
@@ -285,7 +285,7 @@
     const inOrder = (one, other) => (one[0].compareDocumentPosition(other[0]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
     const pairs = yesNo();
     for (const pair of pairs) for (const box of parentOf(pair[0]).querySelectorAll("input")) taken.add(box);
-    const nodes = find(CONTROL).filter((node) => isControl(node) && !taken.has(node) && isSeen(node) && !node.closest(OUTSIDE) && !node.closest(COOKIES));
+    const nodes = find(CONTROL).filter((node) => isControl(node) && !taken.has(node) && (isSeen(node) || isMenu(node)) && !node.closest(OUTSIDE) && !node.closest(COOKIES));
     const groups = [];
     for (const node of nodes) {
       if (taken.has(node) || node.disabled || node.readOnly && node.getAttribute("role") !== "combobox") continue;
@@ -322,9 +322,11 @@
     const [named] = [...byId(field, "aria-controls"), ...byId(field, "aria-owns")];
     const inside = named && [...named.querySelectorAll("[role=option]")].filter(seen);
     if (inside?.length) return inside;
-    const all = find("[role=option]").filter(seen);
-    if (all.length) return all;
     const question = questionOf([field]);
+    const others = find("[aria-expanded=true]").filter((other) => other !== field && other.getRootNode() === field.getRootNode() && !question.contains(other));
+    const theirs = others.flatMap((other) => [...byId(other, "aria-controls"), ...byId(other, "aria-owns")]);
+    const all = find("[role=option]").filter((option) => seen(option) && !theirs.some((list) => list.contains(option)));
+    if (all.length) return all;
     const lists = [...question.querySelectorAll("[class*=dropdown], [class*=results], [class*=suggest], [class*=autocomplete], [class*=menu]")].filter(seen);
     const leaves = lists.flatMap((list) => [...list.children]).filter((item) => seen(item) && clean(item.innerText) && !item.contains(field) && !item.querySelector("input"));
     return leaves.filter((leaf) => !leaves.some((other) => other !== leaf && leaf.contains(other)));

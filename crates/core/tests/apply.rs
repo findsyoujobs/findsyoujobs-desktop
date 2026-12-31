@@ -49,6 +49,10 @@ asha@example.com
 
 **B.Tech in Computer Science, Pune Institute of Computer Technology, 2013 - 2017**
 ";
+/// How long the app waits for a menu to open. No menu of a recording opens.
+const LIST_OPENS: Duration = Duration::from_secs(5);
+/// The app does nothing for this long before a test takes it to wait for what the page never does.
+const IDLE: Duration = Duration::from_secs(2);
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
 fn facts() -> Value {
@@ -169,7 +173,7 @@ impl App {
                 events.recv().await?;
             }
         };
-        self.soon(Some(Duration::from_mins(1)), has_ended).await
+        self.soon(Some(LIST_OPENS), has_ended).await
     }
 
     /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
@@ -185,7 +189,7 @@ impl App {
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
-        let page = self.soon(None, is_read).await?;
+        let page = self.soon(Some(IDLE), is_read).await?;
         let drive = json!({ "page": page });
         self.call("browser.take_control", drive).await?;
         let is_out = async {
@@ -205,7 +209,7 @@ impl App {
         pause: Option<Duration>,
         wait: impl Future<Output = Outcome<T>>,
     ) -> Outcome<T> {
-        let limit = pause.map_or(Duration::from_mins(1), |_| Duration::from_secs(5));
+        let limit = pause.map_or(Duration::from_mins(1), |_| IDLE);
         let (clock, limit) = (Clock::start(0), Deadline::lasting(limit));
         let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
         loop {
@@ -274,36 +278,55 @@ async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
 /// Where Submit sends NICE's form.
 const NICE_SENDS: &str = "/nice/jobs/5089523101";
 /// What NICE's form holds, but for the notice period, which the page did not get.
-const SAID_TO_NICE: [(&str, &str); 6] = [
+const SAID_TO_NICE: [(&str, &str); 9] = [
+    ("Country", "+91"),
     ("Current Employer Name", "Brightwater"),
     ("Current Location", "India"),
     ("Current Compensation", "INR 2,500,000"),
     ("Notice Period (days)", "0"),
     ("Expected Compensation", "INR 50 LPA"),
     ("Total relevant experience (in Months)", "96"),
+    ("Do you hold any other offers?", "No"),
+    (
+        "Open to hybrid mode of work? (2 days office, 3 days WFH)",
+        "Yes",
+    ),
 ];
+/// The form shows "No" in this menu.
+const RELATIVES: &str = "Do you have any first degree/blood relatives working at NICE?";
 
 const NICE: &str = include_str!("../../../fixtures/apply/greenhouse-zero-answer.html");
 
-/// The app as it fills NICE's form once the candidate answered all that the form asks them.
-async fn at_nice(skill: &str) -> Outcome<(App, FakeLlm, Value)> {
-    let (app, employer, id) = posted(NICE).await?;
+/// The app as it fills a recorded form once the candidate answered all that the form asks them: what `said`
+/// has for a question, by its first words, or else its first option, or else `other`.
+async fn answering(
+    form: &'static str,
+    said: &[(&str, &str)],
+    other: &str,
+) -> Outcome<(App, FakeLlm, Value)> {
+    let (app, employer, id) = posted(form).await?;
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
+    own["notice"] = json!({ "type": "working", "days": 30 });
     app.call("applicant.save", own).await?;
     app.start(&id).await?;
     app.ended(&id).await?;
     let applicant = app.call("applicant.get", json!({})).await?;
     for question in applicant["questions"].as_array().into_iter().flatten() {
-        let mut said = SAID_TO_NICE
-            .iter()
-            .filter(|(label, _)| question["label"] == *label);
-        let answer = said.next().map_or(skill, |(_, answer)| answer);
+        let label = question["label"].as_str().unwrap_or_default();
+        let mut said = said.iter().filter(|(words, _)| label.starts_with(words));
+        let first = question["options"][0].as_str().unwrap_or(other);
+        let answer = said.next().map_or(first, |(_, answer)| answer);
         let answer = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", answer).await?;
     }
     app.start(&id).await?;
     Ok((app, employer, id))
+}
+
+async fn at_nice(skill: &str, has_relatives: &str) -> Outcome<(App, FakeLlm, Value)> {
+    let relatives = [(RELATIVES, has_relatives)];
+    answering(NICE, &[&relatives[..], &SAID_TO_NICE].concat(), skill).await
 }
 
 fn presses(employer: &FakeLlm) -> usize {
@@ -336,7 +359,7 @@ async fn r11_4_a_model_that_puts_dates_in_the_name_of_an_employer_is_asked_again
 
 #[tokio::test]
 async fn r11_9_an_answer_of_0_is_typed_before_the_app_presses_submit() -> Outcome {
-    let (app, employer, id) = at_nice("Kafka").await?;
+    let (app, employer, id) = at_nice("Kafka", "No").await?;
     let form = app.ended(&id).await?;
     let run = &form["runs"][0];
     assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
@@ -345,9 +368,21 @@ async fn r11_9_an_answer_of_0_is_typed_before_the_app_presses_submit() -> Outcom
 }
 
 #[tokio::test]
+async fn r11_32_a_menu_that_shows_another_answer_than_the_plan_stops_the_press() -> Outcome {
+    let (app, employer, id) = at_nice("Kafka", "Yes").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["failed", "field_not_filled", RELATIVES]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
 async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() -> Outcome {
     let takes_long_to_type = "Kafka, ".repeat(30);
-    let (app, employer, id) = at_nice(&takes_long_to_type).await?;
+    let (app, employer, id) = at_nice(&takes_long_to_type, "No").await?;
     let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
     let click = |action: &str, held: bool| json!({ "type": "mouse", "action": action, "x": 0.002, "y": 0.5, "held": held, "wheel": 0.0 });
     let press = |down: bool, key: &str, by: u8| json!({ "type": "key", "down": down, "key": key, "code": key, "key_code": by });
@@ -434,12 +469,14 @@ fn answered(form: &Value, label: &str) -> [Value; 3] {
 #[tokio::test]
 async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notice() -> Outcome {
     let form = include_str!("../../../fixtures/apply/greenhouse-school-dates.html");
-    let (app, _employer, id) = posted(form).await?;
-    let mut own = facts();
-    own["phone"] = json!("+91 9876543210");
-    own["notice"] = json!({ "type": "working", "days": 30 });
-    app.call("applicant.save", own).await?;
-    app.start(&id).await?;
+    let shown = [
+        ("Country", "+91"),
+        (
+            "Location (City)",
+            "San Francisco, California, United States",
+        ),
+    ];
+    let (app, _employer, id) = answering(form, &shown, "").await?;
     let form = app.ended(&id).await?;
     let years = ["Start date year", "End date year"].map(|label| answered(&form, label));
     let from_the_resume = ["2013", "2017"].map(|year| ["resume", year, "filled"]);
@@ -448,23 +485,35 @@ async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notic
     chrome_is_gone(app.folder.path()).await
 }
 
-/// The app on a recording of DoorDash's form. It asks the candidate for 2 groups of boxes, and they give
-/// the first box of each.
+/// What each menu of DoorDash's form shows, by the first words of its question.
+const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
+    ("Country", "+91"),
+    ("Location (City)", "Brooklyn Park, Minnesota, United States"),
+    ("Will you be able to perform", "Yes"),
+    ("Are you legally authorized", "No"),
+    ("Have you worked at DoorDash?", "I am a previous employee"),
+    ("Applicant Privacy Acknowledgement", "Yes"),
+    ("Would you like to receive communications", "No"),
+    ("If you are local", "Yes"),
+    ("Do you have an immediate family member", "No"),
+    ("Will you now require", "No"),
+    ("Will you in the future require", "No"),
+    (
+        "How would you describe your gender?",
+        "I don't wish to answer",
+    ),
+    ("Race", "I don't wish to answer"),
+    ("Protected Veteran Status", "I don't wish to answer"),
+    (
+        "Would you say you have a disability?",
+        "I don't wish to answer",
+    ),
+];
+
+/// The end of the app's run on a recording of DoorDash's form. The candidate gives the answers that its
+/// menus show, and the first box of each group.
 async fn at_doordash(form: &'static str) -> Outcome<Value> {
-    let (app, _employer, id) = posted(form).await?;
-    let mut own = facts();
-    own["phone"] = json!("+91 9876543210");
-    app.call("applicant.save", own).await?;
-    app.start(&id).await?;
-    app.ended(&id).await?;
-    let applicant = app.call("applicant.get", json!({})).await?;
-    let asked = applicant["questions"].as_array().ok_or("no questions")?;
-    assert_eq!(asked.len(), 2, "{asked:#?}");
-    for question in asked {
-        let answer = json!({ "key": question["key"], "answer": question["options"][0] });
-        app.call("applicant.answer", answer).await?;
-    }
-    app.start(&id).await?;
+    let (app, _employer, id) = answering(form, &SHOWN_AT_DOORDASH, "").await?;
     let form = app.ended(&id).await?;
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await?;

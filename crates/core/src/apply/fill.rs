@@ -168,7 +168,12 @@ fn holds(field: &Field, fill: &Fill) -> bool {
                 let is_part = |held: &&str| !held.is_empty() && label.contains(*held);
                 held.contains(&label.as_str()) || held.iter().any(is_part)
             };
-            labels.iter().all(is_held)
+            let is_planned = |held: &&str| labels.iter().any(|label| label.contains(*held));
+            labels.iter().all(is_held) && held.iter().all(is_planned)
+        }
+        (_, Fill::Search(_, want)) => {
+            let shown = std::slice::from_ref(&field.value);
+            !field.value.contains('\n') && want.among(shown).is_some()
         }
         (_, Fill::Text(text)) => field.value == *text || same_text(&field.value, text),
         _ => false,
