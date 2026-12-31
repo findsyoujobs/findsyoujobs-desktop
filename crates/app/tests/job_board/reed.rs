@@ -1,3 +1,5 @@
+#[path = "../listed/mod.rs"]
+mod listed;
 #[path = "../real_window/mod.rs"]
 mod real_window;
 #[path = "../../../sources/tests/sources/server.rs"]
@@ -20,7 +22,8 @@ use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::dispatch::Dispatcher;
 use findsyoujobs_core::seams::{CHROME, CLOCK};
 use findsyoujobs_store::Store;
-use real_window::{Screen, has_listed, keep_out_of_the_dock, unseen_context};
+use listed::has_listed;
+use real_window::{Screen, keep_out_of_the_dock, unseen_context};
 use serde_json::{Value, json};
 use server::{Answer, Request, Server, reply};
 use tauri::async_runtime::{block_on, spawn};
