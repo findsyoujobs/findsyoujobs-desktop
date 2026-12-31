@@ -38,7 +38,7 @@ The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.
 
 | File | Recorded at, IST | What the page did | SHA-256 |
 |---|---|---|---|
-| `wpforms-1-consent-ticked.html` | 09:25:10 | It has 2 required boxes with the name `wpforms[fields][40][]`: "I authorize direct deposit of my payments" and "I agree to the terms and conditions". The app read them as 1 question, ticked the first, left the second empty and went on to Submit | `2d4de1700c93e24996395d2fc931012af629f80fab8a8fb5675a254555e611f4` |
+| `wpforms-1-consent-ticked.html` | 09:25:10 | It has 2 required boxes with the name `wpforms[fields][40][]`: "I authorize direct deposit of my payments" and "I agree to the terms and conditions". The app read them as 1 question, ticked the first, left the second empty and went on to Submit. The required "Date" was empty too. Its input is read-only, because the page draws a calendar for it | `2d4de1700c93e24996395d2fc931012af629f80fab8a8fb5675a254555e611f4` |
 
 HTML can't hold the file that an input holds, so the app under test puts its own resume in.
 

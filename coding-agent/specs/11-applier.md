@@ -259,7 +259,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | NICE's real Greenhouse form, recorded with 1 required field empty: the candidate empties "First Name" in the live view and hands the page back, and the run stops before the click and names "First Name" | Rust integration | [R11.32][R11.32] |
 | DoorDash's real Greenhouse form, recorded with its last menu empty beside 3 menus that hold the answer planned for it: the run stops before the click and names the empty menu | Rust integration | [R11.32][R11.32] |
 | DoorDash's real Greenhouse form, recorded with 1 box ticked in each of its 2 required groups: the candidate gives each group's answer, and the app presses Submit | Rust integration | [R11.32][R11.32] |
-| WPForms' own live form, recorded with 1 of its 2 required consents ticked, both under 1 name: the app ticks each by rule, and the form that goes out holds both | Rust integration | [R11.32][R11.32] |
+| WPForms' own live form, recorded with 1 of its 2 required consents ticked, both under 1 name, and with a required "Date" empty that takes no typing: the app ticks each consent by rule, stops before the click and names "Date" | Rust integration | [R11.32][R11.32] |
 | NICE's real Greenhouse form shows "No" in a menu, and the candidate's answer is "Yes": the run stops before the click and names the menu | Rust integration | [R11.32][R11.32] |
 | 6sense's real Greenhouse form, recorded with its last menu answered: the picture of the whole form leaves Submit where it was | Rust integration | [R11.16][R11.16] |
 | 2 workspaces answer 1 label differently and each keeps its own; an edited answer reaches the next form; the lookup order picks the same employer's answer first | Rust integration | [R11.33][R11.33] |
@@ -310,6 +310,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 31. "What is your current and expected salary? What is your notice period?" got the 2 amounts and no notice ([the wrong facts][wrong-facts]). Now a text field gets each fact the question asks for, by its name. If 1 of them is not on file, or the field is a number or a menu, the question goes to the candidate.
 32. A rule answered "No" to every offer of marketing mail, and a model answered the rest ([the wrong facts][wrong-facts]). Both belong to the candidate. Now the app asks once for each kind of offer, in its own words, so 1 answer fits every form's words. A label that turns the offer round, such as "I do not want to receive marketing mail", goes to the candidate in the form's own words.
 33. The reader left out an answered menu of Greenhouse, because its input has an opacity of 0. So the read before Submit never compared such a menu with the plan ([the wrong facts][wrong-facts]). Now it reads each one. The options that another open menu of the page shows are not its own.
+34. The reader left out each input that takes no typing. WPForms draws a calendar for "Date", and its input is read-only, so the app went on to Submit with that required field empty ([the wrong facts][wrong-facts]). Now the reader counts a read-only input that is required and empty. The app can't pick a day in such a calendar yet, so the run stops and names the field.
 
 ## 7. Tasks
 
