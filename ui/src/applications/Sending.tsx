@@ -10,11 +10,12 @@ import { eachCost } from "../settings/cost";
 import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
+import { CodeCard } from "./CodeCard";
 import type { SendingStore } from "./forms";
 
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat";
 const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white";
-const steps = ["resume", "opening", "filling", "captcha", "sending"] as const;
+const steps = ["resume", "opening", "filling", "captcha", "sending", "code"] as const;
 
 type Props = { shell: Ready; store: SendingStore };
 type Running = { form: ApplicationForm; step: string | undefined; watch: () => void };
@@ -78,10 +79,10 @@ function Outcome({ shell: { t }, store, applicant, application, run }: Props & {
   );
 }
 
-function Going({ shell, store, form: { going }, step, watch }: Props & Running) {
+function Going({ shell, store, form: { going, code }, step, watch }: Props & Running) {
   const { t } = shell;
   if (going === null) return null;
-  const now = steps.find((one) => one === step);
+  const now = code === null ? steps.find((one) => one === step) : "code";
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p role="status" className="min-w-0 flex-[1_1_200px] text-13 font-semibold text-accText">
@@ -93,13 +94,14 @@ function Going({ shell, store, form: { going }, step, watch }: Props & Running) 
   );
 }
 
-function Shown({ shell, store, applicant, form, step, watch }: Props & Running & { applicant: ApplicantStore }) {
+function Shown({ shell, store, applicant, company, form, step, watch }: Props & Running & { applicant: ApplicantStore; company: string }) {
   const { t } = shell;
   const { going, refused, answers } = form;
   const [run] = form.runs;
   return (
     <>
       <Going shell={shell} store={store} form={form} step={step} watch={watch} />
+      <CodeCard shell={shell} store={store} company={company} />
       {going === null && run && <Outcome shell={shell} store={store} applicant={applicant} application={form.application_id} run={run} />}
       {going === null && refused !== null && refused !== "already_sent" && refused !== run?.code && <p className="text-13 leading-1.45">{t(`error.${refused}`)}</p>}
       <Answers t={t} answers={answers} />
@@ -178,8 +180,8 @@ export function Sending({ shell, store, models, applicant, watch, ...what }: Pro
         )}
       </div>
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
-      {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
-      {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} form={shown} step={step} watch={watch} />}
+      {failed !== undefined && failed.act !== "code" && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
+      {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} company={what.card.company} form={shown} step={step} watch={watch} />}
       {reviewing && canStart && (
         <Review
           shell={shell}

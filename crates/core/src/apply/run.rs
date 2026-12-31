@@ -11,6 +11,7 @@ use tokio::sync::Mutex;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::ask::Material;
+use super::code;
 use super::fill::{Filler, Stop};
 use super::form::{Button, Sheet};
 use super::rules::Me;
@@ -434,17 +435,29 @@ async fn through(mut filler: Filler, started: &Started) -> Result<End, Stop> {
             before: tries.before.clone(),
             started: Arc::clone(started),
         };
-        match settle(form, button).await? {
+        let clicked = settle(form, button).await?;
+        if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {
+            tries.before = Shown::before(&filler.sheet).await?;
+            if is_by_hand {
+                tries.has_solved |= is_puzzle;
+                filler.adopt().await?;
+            }
+        }
+        match clicked {
             Clicked::Ended(end) => return Ok(end),
             Clicked::Open(fields) => {
-                tries.before = Shown::before(&filler.sheet).await?;
-                if is_by_hand {
-                    tries.has_solved |= is_puzzle;
-                    filler.adopt().await?;
-                } else {
-                    tries.clicks += 1;
-                }
+                tries.clicks += u8::from(!is_by_hand);
                 filler.put_right(fields);
+            }
+            Clicked::Code(refused) => {
+                select! {
+                    biased;
+                    taken = page.taken() => {
+                        taken.map_err(BrowserError::from)?;
+                        filler.run.progress(0.3, "filling");
+                    }
+                    entered = code::enter(&filler, refused) => entered?,
+                }
             }
             Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}
             Clicked::Not(error) => {

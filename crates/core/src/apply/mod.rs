@@ -2,6 +2,7 @@
 //! page says of it (`coding-agent/specs/11-applier.md`).
 
 mod ask;
+mod code;
 mod fill;
 mod form;
 mod rules;
@@ -27,6 +28,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::llm::holds::Hold;
 use crate::settings::known;
 
+pub use code::{CodeStep, CodeWanted, Codes, TypedCode, answer, wait_for_code};
 pub(crate) use run::run;
 
 /// The kind of operation that fills and sends 1 form.
@@ -57,6 +59,8 @@ pub struct ApplicationForm {
     pub application_id: String,
     /// The operation that fills the form now.
     pub going: Option<Writing>,
+    /// The mailed code that the form waits for now. The run goes on once `apply.code` brings it.
+    pub code: Option<CodeWanted>,
     /// Every try, the newest first.
     pub runs: Vec<FormRun>,
     /// What the newest try put in the form, in the form's order.
@@ -204,6 +208,7 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
         None => None,
     };
     Ok(ApplicationForm {
+        code: ctx.codes.wanted(&input.id),
         application_id: input.id,
         going,
         runs: runs

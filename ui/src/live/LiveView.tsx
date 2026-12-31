@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, useCallback, useSyncExternalStore, type WheelEvent } from "react";
 import type { ApplyStatus, LivePage, MouseAction } from "../api/types";
+import { CodeCard } from "../applications/CodeCard";
 import type { ApplicationsStore } from "../applications/tracker";
 import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
@@ -122,7 +123,7 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
   const url = page?.url ?? (opened?.detail.phase === "found" ? opened.detail.application.url : null);
   const going = form.phase === "shown" ? form.form.going : undefined;
   const isQueued = going?.state === "queued";
-  const isClosed = page === undefined && !isQueued && ["filling", "captcha", "sending"].includes(step ?? "");
+  const isClosed = page === undefined && !isQueued && ["filling", "captcha", "sending", "code"].includes(step ?? "");
   const isOver = going === null || isClosed;
   const isIdle = isOver && pages.length === 0;
   const isResting = isOver || isQueued;
@@ -130,10 +131,12 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
   const isWatching = isShown && page.answers !== null;
   const isTaken = page?.is_taken === true;
   const isPuzzle = !isTaken && step === "captcha";
+  const waits = !isOver && !isTaken && card !== undefined && form.phase === "shown" && form.form.code !== null;
   const frames = page?.frames_a_second ?? 0;
   const hand = page && (isTaken || (isWatching && step !== "sending")) ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => store.drive(page.id, !isTaken) } : undefined;
   let pill: { tone: keyof typeof tones; words: string } = { tone: "acc", words: t(isWatching ? "live.watching" : "live.opening") };
   if (isPuzzle) pill = { tone: "warn", words: t("live.asked") };
+  if (waits) pill = { tone: "acc", words: t("code.waiting") };
   if (isTaken) pill = { tone: "good", words: t("live.taken") };
   if (isQueued) pill = { tone: "plain", words: t("applications.stage.queued") };
 
@@ -190,8 +193,8 @@ export function LiveView({ shell, store, applications, leave, queue }: Props) {
             </div>
           )}
         </section>
-        {unstopped && <Failure t={t} title={t(`sending.failed.${unstopped.act}`)} error={unstopped.error} again={t("failed.retry")} retry={unstopped.retry} />}
-        <Strip {...told()} />
+        {unstopped && unstopped.act !== "code" && <Failure t={t} title={t(`sending.failed.${unstopped.act}`)} error={unstopped.error} again={t("failed.retry")} retry={unstopped.retry} />}
+        {waits ? <CodeCard shell={shell} store={applications.sending} company={card.company} /> : <Strip {...told()} />}
       </div>
     </main>
   );

@@ -192,7 +192,7 @@ Kind `apply`, lane `apply`, priority 0, profile per [R11.27][R11.27]. Input: app
 7. At the form's last page, the live-page read runs ([R11.32][R11.32]). A clean fill submits at once ([R11.15][R11.15], [R11.16][R11.16]); the switch was checked when the operation was queued ([R11.23][R11.23]).
 8. Record fields, screenshots (1 per page, full page, under `<data>/apply_runs/<id>/`), the outcome and the evidence.
 
-Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 minutes, both through the browser host's deadlines.
+Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 minutes, both through the browser host's deadlines. A form that wants a mailed code keeps its page open for the candidate for up to 20 minutes more, once for each code that the page refuses. The candidate can take the page meanwhile and type the code there. If they hand it back with no code in it, the app asks for the code again.
 
 ### 5.4 Actions
 
@@ -201,6 +201,7 @@ Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 
 | `applicant.get`, `applicant.save` | Free, Read / ReversibleWrite | [R11.1][R11.1] |
 | `apply.start` | Application, ReversibleWrite (the fill leaves nothing on the employer's side until submit) | Queues `apply`. This is Apply now, and the autonomy rule of [R11.23][R11.23] runs here |
 | `apply.submit` | Application, Irreversible | The run's own submit click, inside the `apply` operation ([R11.23][R11.23]) |
+| `apply.code` | Application, Irreversible | Gives the open form the code that its site mailed to the candidate. The run types it and submits again ([R11.18][R11.18]) |
 | `apply.mark_submitted` | Free, ReversibleWrite | "I submitted it" on a run the user finished by hand: evidence channel `user` |
 | `apply.cancel` | Free, ReversibleWrite | Cancels before submit; after the point of no return, the settle rule runs |
 | `apply.runs`, `apply.run` | Free, Read | The history ([R11.25][R11.25]), 1 run with its fields and screenshots |

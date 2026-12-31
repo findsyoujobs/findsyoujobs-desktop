@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { EventOf } from "../api/client";
 import { type Application, type ApplicationCard, type ApplicationForm, eventChannel, type FormQuestion, type FormRun } from "../api/types";
 import { violations } from "../tests/axe";
-import { formOf } from "../tests/fake-applying";
+import { codeOf, formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { payers, pays } from "../tests/payers";
 import { application } from "../tests/tracker";
@@ -144,6 +144,47 @@ test("Send starts the form, the screen says each step, and the page's own words 
   expect(form.getByText("First name").nextElementSibling?.textContent).toBe("AshaFrom your applicant details");
   expect(form.getByText("Links · Website").nextElementSibling?.textContent).toBe("Left empty");
   expect(form.getByText("/data/apply_runs/run-1")).toBeTruthy();
+});
+
+test("a form that waits for a mailed code asks for it once, and goes on when it is whole", async () => {
+  const { core, user, form } = await launch({ going });
+  core.answers.set("apply.get", formOf(id, { going, code: codeOf() }));
+  await heard({ progress: 0.9, progress_note: "code" });
+  const code = within(await form.findByRole("region", { name: "Your turn: the code from Tideline" }));
+  expect(form.getByText("The form waits for a code from your email.")).toBeTruthy();
+  expect(code.getByText("Tideline sent a code to asha@example.com at 9:08 AM. Type it below and the app finishes the form.")).toBeTruthy();
+  expect(code.getByText("Nothing was sent to Tideline yet. The app keeps the page open until 9:28 AM.")).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  const send = code.getByRole<HTMLButtonElement>("button", { name: "Send the code" });
+  await user.type(code.getByRole("textbox", { name: "Type the code from Tideline" }), " hQ7r Tz2");
+  expect(send.disabled).toBe(true);
+  await user.type(code.getByRole("textbox"), "M{Enter}");
+  expect(sent(core, "apply.code")).toEqual([{ id, code: "hQ7rTz2M" }]);
+  await waitFor(() => expect(form.queryByRole("region")).toBeNull());
+  core.answers.set("apply.get", formOf(id, { going }));
+  await heard({ progress: 0.9, progress_note: "sending" });
+  expect(await form.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();
+});
+
+test("a code that the page refused is asked for again, with the page's words and an empty field", async () => {
+  const { core, user, form } = await launch({ going, code: codeOf() });
+  await user.type(form.getByRole("textbox"), "hQ7rTz2M");
+  core.answers.set("apply.get", formOf(id, { going, code: codeOf({ refused: "This code is not right.", asked_at: 1 }) }));
+  await heard({ progress: 0.9, progress_note: "code" });
+  expect(await form.findByText("This code is not right.")).toBeTruthy();
+  expect(form.queryByText(/sent a code/)).toBeNull();
+  expect(form.getByRole<HTMLInputElement>("textbox").value).toBe("");
+});
+
+test("a code that did not reach the form says so, and the candidate can send it again", async () => {
+  const { core, user, form } = await launch({ going, code: codeOf() });
+  core.refusals.set("apply.code", { code: "store_failed", detail: "the disk is full" });
+  await user.type(form.getByRole("textbox"), "hQ7rTz2M{Enter}");
+  const alert = within(await form.findByRole("alert"));
+  expect(alert.getByText("The code did not reach the form")).toBeTruthy();
+  core.refusals.clear();
+  await user.click(alert.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(form.queryByRole("textbox")).toBeNull());
 });
 
 test("Stop cancels the run", async () => {
