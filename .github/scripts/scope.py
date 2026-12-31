@@ -12,6 +12,9 @@ Each job runs this script itself and skips its later steps. A required check
 whose job depends on a failed job counts as skipped, which GitHub accepts as
 passed.
 
+The change is what HEAD holds since it left the base, so a base that moved on
+adds nothing to it.
+
 It runs before setup-python, on the Python of each runner, 3.9 on macOS.
 
 Run in CI: python3 .github/scripts/scope.py <base commit>
@@ -43,7 +46,7 @@ def jobs(changed: list[str]) -> set[str]:
 
 
 def main() -> int:
-    command = ["git", "diff", "--name-only", "--no-renames", "-z", sys.argv[1], "HEAD"]
+    command = ["git", "diff", "--name-only", "--no-renames", "-z", f"{sys.argv[1]}...HEAD"]
     changed = subprocess.run(command, check=True, stdout=subprocess.PIPE).stdout.decode("utf-8").split("\0")[:-1]
     needed = jobs(changed)
     for path in changed:
