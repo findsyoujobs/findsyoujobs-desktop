@@ -143,7 +143,7 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 [skips]: ../../.github/scripts/skips.toml
 [mutants-toml]: ../../.cargo/mutants.toml
 [stryker-config]: ../../.github/stryker.config.mjs
-[flow-pr]: ../agents/build-flow.md#pull-requests
+[flow-pr]: ../agents/ci-and-merge.md#pull-requests
 [plan-p19]: ../plans/2026-12-23-step-01-skeleton.md#pull-requests-in-landing-order
 [rattle]: https://github.com/anthropics/rattle
 [rattle-readme]: https://github.com/anthropics/rattle/blob/main/rattle/README.md
