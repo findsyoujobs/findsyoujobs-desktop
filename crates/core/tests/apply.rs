@@ -304,10 +304,20 @@ async fn answering(
     said: &[(&str, &str)],
     other: &str,
 ) -> Outcome<(App, FakeLlm, Value)> {
-    let (app, employer, id) = posted(form).await?;
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
     own["notice"] = json!({ "type": "working", "days": 30 });
+    answering_as(own, form, said, other).await
+}
+
+/// The same for a candidate with the facts `own`.
+async fn answering_as(
+    own: Value,
+    form: &'static str,
+    said: &[(&str, &str)],
+    other: &str,
+) -> Outcome<(App, FakeLlm, Value)> {
+    let (app, employer, id) = posted(form).await?;
     app.call("applicant.save", own).await?;
     app.start(&id).await?;
     app.ended(&id).await?;
@@ -574,8 +584,19 @@ async fn r11_32_each_required_consent_gets_its_own_tick_and_an_empty_date_stops_
     chrome_is_gone(app.folder.path()).await
 }
 
-/// Extreme Networks' form on Lever, with its list of places open.
-const LEVER: &str = include_str!("../../../fixtures/apply/lever-open-list.html");
+/// Extreme Networks' form on Lever, with its list of places open. Lever's own script takes the place when
+/// the mouse goes down and takes the options out of the page before the mouse comes up. The recording has
+/// no script, so this one does the same.
+const LEVER: &str = concat!(
+    include_str!("../../../fixtures/apply/lever-open-list.html"),
+    r#"<script>
+document.querySelector(".dropdown-results").addEventListener("mousedown", (press) => {
+  document.getElementById("location-input").value = press.target.textContent;
+  document.querySelector(".dropdown-container").style.display = "none";
+  press.currentTarget.replaceChildren();
+});
+</script>"#
+);
 
 #[tokio::test]
 async fn r11_33_the_places_that_a_field_offers_are_no_part_of_its_question() -> Outcome {
@@ -587,6 +608,27 @@ async fn r11_33_the_places_that_a_field_offers_are_no_part_of_its_question() -> 
     let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
     let mut places = asked.iter().filter(|label| label.contains("location"));
     assert_eq!(places.next(), Some(&"Current location"), "{asked:#?}");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
+async fn r11_9_an_option_that_leaves_the_page_when_the_mouse_goes_down_is_picked() -> Outcome {
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    own["city"] = json!("Puna");
+    own["region"] = json!("Himachal Pradesh");
+    own["country"] = json!("IN");
+    let (app, _employer, id) = answering_as(own, LEVER, &[], "60000").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["unconfirmed", "submit_unconfirmed"], "{run:#}");
+    let place = answered(&form, "Current location");
+    assert_eq!(
+        place,
+        ["posting", "Puna, Una, Himachal Pradesh, IND", "filled"]
+    );
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
 }
