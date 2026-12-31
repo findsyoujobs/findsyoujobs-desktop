@@ -246,7 +246,7 @@ test("Export PDF names the file it wrote, and a failed export says why and tries
   core.refusals.set("documents.export_pdf", { code: "browser_missing", detail: "no Chrome" });
   await user.click(dialog.getByRole("button", { name: "Export PDF" }));
   const alert = within(await dialog.findByRole("alert"));
-  expect(alert.getByText("Google Chrome is not on this computer. The app needs it to make a PDF.")).toBeTruthy();
+  expect(alert.getByText("Google Chrome is not on this computer. The app needs it.")).toBeTruthy();
   expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Export PDF" }).disabled).toBe(false);
   core.refusals.clear();
   core.answers.set("documents.export_pdf", { path: "/downloads/a.pdf", filename: "Asha Raman Resume - Tideline.pdf" });

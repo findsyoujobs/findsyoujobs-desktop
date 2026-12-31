@@ -302,7 +302,7 @@ fn typing(text: &str) -> TypingPlan {
     TypingPlan::even(text, gap.min(KEY_GAP))
 }
 
-pub(super) fn mouse() -> MousePath {
+pub(crate) fn mouse() -> MousePath {
     MousePath::straight(MOUSE_POINTS, MOUSE_GAP)
 }
 

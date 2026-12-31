@@ -1,10 +1,11 @@
 use std::collections::{HashSet, VecDeque};
 use std::iter;
+use std::mem;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use findsyoujobs_sources::board::{Board, Listing};
+use findsyoujobs_sources::board::{Listing, lists_newest};
 use findsyoujobs_sources::filters::{WantedTitle, named};
 use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_sources::identity::{JobKey, fingerprint, is_duplicate, role_key};
@@ -20,6 +21,7 @@ use serde_json::json;
 use tokio::task::{JoinError, JoinSet};
 
 use crate::app::NoInput;
+use crate::boards::{self, Reader};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::places::{self, WantedPlace};
@@ -228,7 +230,8 @@ fn count(counts: &mut [u32], named: &[bool]) {
 
 async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardReport>, CoreError> {
     let core = &ctx.core;
-    let sources = core.store.read(sources::enabled).await?;
+    let mut sources = core.store.read(sources::enabled).await?;
+    sources.extend(boards::serving(core, search));
     let total = sources.len();
     let mut waiting: VecDeque<Turn> = sources
         .into_iter()
@@ -293,7 +296,9 @@ async fn rest(ctx: Ctx, turn: Turn, pause: Duration) -> Turn {
 struct Turn {
     company: Option<String>,
     report: BoardReport,
-    /// The part of the list that the earlier turns read.
+    /// What reads the board, from its first turn on.
+    reader: Option<Reader>,
+    /// The part of the list that the earlier turns read. Its new jobs move on to `pages`, and their links stay.
     listing: Option<Listing>,
     /// The jobs whose pages are still to be read, once the list is done.
     pages: Option<Vec<(Why, Posting)>>,
@@ -321,6 +326,7 @@ impl Turn {
                 named: vec![0; search.titles().len()],
                 ..BoardReport::default()
             },
+            reader: None,
             listing: None,
             pages: None,
             lacks: None,
@@ -368,80 +374,96 @@ async fn read_board(
     mut turn: Turn,
     search: Arc<Search>,
 ) -> Result<(Turn, Next), CoreError> {
-    let next = take_turn(&ctx, &mut turn, &search).await?;
+    let known = turn.reader.take().map(Ok);
+    let mut reader = match known.unwrap_or_else(|| Reader::of(&ctx, &turn.report.url, &search)) {
+        Ok(reader) => reader,
+        Err(unknown) => {
+            let next = turn.stop(&unknown);
+            return Ok((turn, next));
+        }
+    };
+    let next = take_turn(&ctx, &mut reader, &mut turn, &search).await?;
+    turn.reader = Some(reader);
     Ok((turn, next))
 }
 
-async fn take_turn(ctx: &Ctx, turn: &mut Turn, search: &Search) -> Result<Next, CoreError> {
-    let board = match Board::find(&turn.report.url) {
-        Ok(board) => board,
-        Err(unknown) => return Ok(turn.stop(&unknown)),
-    };
-    if turn.pages.is_none() {
-        let mut listing = match turn.listing.take() {
-            Some(mut listing) => {
-                board.go_on(&mut listing, &ctx.http).await;
-                listing
+async fn take_turn(
+    ctx: &Ctx,
+    reader: &mut Reader,
+    turn: &mut Turn,
+    search: &Search,
+) -> Result<Next, CoreError> {
+    loop {
+        if turn.pages.is_none() {
+            let mut listing = match turn.listing.take() {
+                Some(mut listing) => {
+                    reader.go_on(&mut listing, ctx).await;
+                    listing
+                }
+                None => match reader.list(ctx).await {
+                    Ok(listing) => listing,
+                    Err(unread) => return Ok(turn.stop(&unread)),
+                },
+            };
+            turn.lacks.clone_from(&listing.stopped_by);
+            if turn.company.is_none() {
+                match company_of(ctx, reader, &turn.report.url).await? {
+                    Ok(company) => turn.company = company,
+                    Err(unread) => turn.lacks = turn.lacks.take().or(Some(unread)),
+                }
             }
-            None => match board.list(&ctx.http).await {
-                Ok(listing) => listing,
-                Err(unread) => return Ok(turn.stop(&unread)),
-            },
-        };
-        turn.lacks.clone_from(&listing.stopped_by);
-        if turn.company.is_none() {
-            match company_of(ctx, &board).await? {
-                Ok(company) => turn.company = company,
-                Err(unread) => turn.lacks = turn.lacks.take().or(Some(unread)),
+            if let Some(lacks) = turn.lacks.clone() {
+                let next = turn.stop(&lacks);
+                if !matches!(next, Next::Over) {
+                    turn.listing = Some(listing);
+                    return Ok(next);
+                }
             }
+            if let Some(company) = &turn.company {
+                for posting in &mut listing.postings {
+                    posting.company.clone_from(company);
+                }
+            }
+            let pages = keep_listed(ctx, &mut listing, &mut turn.report, search);
+            turn.pages = Some(pages.await?);
+            turn.listing = reader.has_more().then_some(listing);
         }
-        if let Some(lacks) = turn.lacks.clone() {
-            let next = turn.stop(&lacks);
-            if !matches!(next, Next::Over) {
-                turn.listing = Some(listing);
-                return Ok(next);
-            }
+        let next = describe(ctx, reader, turn, search).await?;
+        let is_read = matches!(next, Next::Over) && turn.report.failure.is_none();
+        if !is_read || !reader.has_more() {
+            return Ok(next);
         }
-        if let Some(company) = &turn.company {
-            for posting in &mut listing.postings {
-                posting.company.clone_from(company);
-            }
-        }
-        turn.pages = Some(keep_listed(ctx, &board, listing, &mut turn.report, search).await?);
+        turn.pages = None;
     }
-    describe(ctx, &board, turn, search).await
 }
 
-/// Keeps what the list says of its jobs, and closes the jobs that a whole list misses. Returns the
-/// jobs whose pages the scan reads, in that order.
+/// Keeps what the list says of its jobs, and closes the jobs that a whole list misses, except on a board that lists
+/// only its newest ones. Returns the jobs whose pages the scan reads, in that order.
 async fn keep_listed(
     ctx: &Ctx,
-    board: &Board,
-    listing: Listing,
+    listing: &mut Listing,
     report: &mut BoardReport,
     search: &Search,
 ) -> Result<Vec<(Why, Posting)>, CoreError> {
-    let is_complete = listing.is_complete();
-    report.fetched = (listing.postings.len() + listing.rejected.len()) as u32;
+    let is_every_job = listing.is_complete() && !lists_newest(&report.source);
+    report.fetched += listing.jobs() as u32;
     let unreadable: Vec<String> = listing.rejected.iter().map(|job| job.job.clone()).collect();
-    report.dropped = listing
-        .rejected
-        .into_iter()
-        .map(|rejected| DroppedJob {
-            job: rejected.job,
-            reason: rejected.reason,
-        })
-        .collect();
-    let (whole, mut on_pages): (Vec<_>, Vec<_>) = to_read(ctx, listing.postings, report, search)
-        .await?
-        .into_iter()
-        .partition(|(_, posting)| is_described(posting));
+    let dropped = listing.rejected.drain(..).map(|rejected| DroppedJob {
+        job: rejected.job,
+        reason: rejected.reason,
+    });
+    report.dropped.extend(dropped);
+    let (whole, mut on_pages): (Vec<_>, Vec<_>) =
+        to_read(ctx, mem::take(&mut listing.postings), report, search)
+            .await?
+            .into_iter()
+            .partition(|(_, posting)| is_described(posting));
     let whole = whole.into_iter().map(|(_, posting)| posting).collect();
     for batch in batches(whole) {
         keep(ctx, batch, TextFrom::List, report, search).await?;
     }
-    if is_complete {
-        let (url, now) = (board.url.clone(), search.now);
+    if is_every_job {
+        let (url, now) = (report.url.clone(), search.now);
         let closed = ctx
             .store
             .write(move |db| jobs::close_unlisted(db, &url, now, &unreadable));
@@ -454,11 +476,12 @@ async fn keep_listed(
 /// The company's name from the board's own page. The app keeps it, so no later scan asks for that page.
 async fn company_of(
     ctx: &Ctx,
-    board: &Board,
+    reader: &Reader,
+    url: &str,
 ) -> Result<Result<Option<String>, SourceError>, CoreError> {
-    let named = board.company(&ctx.http).await;
+    let named = reader.company(ctx).await;
     if let Ok(Some(company)) = &named {
-        let (url, company) = (board.url.clone(), company.clone());
+        let (url, company) = (url.to_owned(), company.clone());
         let kept = ctx.store.write(move |db| sources::name(db, &url, &company));
         kept.await?;
     }
@@ -515,7 +538,7 @@ async fn to_read(
                 let misses = still_misses(fits, &kept);
                 let is_left_unread = misses.is_some() && !kept.has_words;
                 if is_described(&posting) || is_left_unread && kept.page_read_at.is_none() {
-                    let is_unread = stays_on_board(misses) && !kept.has_words;
+                    let is_unread = stays_on_board(misses, posting.source) && !kept.has_words;
                     refresh(db, &scanned(posting, is_unread, now), now)?;
                 } else if let Some(why) = why_read(&kept, &posting.title, now)
                     && !is_left_unread
@@ -531,7 +554,7 @@ async fn to_read(
         to_read.extend(left);
         not_wanted += missed;
     }
-    report.seen_again = (total - to_read.len() - not_wanted) as u32;
+    report.seen_again += (total - to_read.len() - not_wanted) as u32;
     Ok(to_read)
 }
 
@@ -543,9 +566,9 @@ fn still_misses(fits: Fits, kept: &Kept) -> Option<SearchPart> {
 }
 
 /// Whether the text of a job that misses this part stays on its board. A job that misses a word of the text needs
-/// it, because the app judges the job by the text it has.
-fn stays_on_board(misses: Option<SearchPart>) -> bool {
-    misses.is_some_and(|part| part != SearchPart::Keyword)
+/// it, because the app judges the job by the text it has. A board that lists only its newest jobs can't give it later.
+fn stays_on_board(misses: Option<SearchPart>, source: &str) -> bool {
+    misses.is_some_and(|part| part != SearchPart::Keyword) && !lists_newest(source)
 }
 
 /// Keeps a new job that misses a part of the search other than the title, under that part.
@@ -556,7 +579,8 @@ fn leave_out(
     now: i64,
 ) -> Result<(), StoreError> {
     if misses != SearchPart::Title {
-        let job = scanned(posting, stays_on_board(Some(misses)), now);
+        let is_unread = stays_on_board(Some(misses), posting.source);
+        let job = scanned(posting, is_unread, now);
         let id = jobs::insert(db, &job, now)?;
         jobs::set_fit(db, &id, Some(&misses.to_string()), false)?;
     }
@@ -590,7 +614,7 @@ pub(crate) fn is_silent(error: &SourceError) -> bool {
 /// that it leaves with no description, and a later scan reads them.
 async fn describe(
     ctx: &Ctx,
-    board: &Board,
+    reader: &mut Reader,
     turn: &mut Turn,
     search: &Search,
 ) -> Result<Next, CoreError> {
@@ -601,7 +625,7 @@ async fn describe(
     while turn.pages_read < DESCRIPTIONS_A_BOARD
         && let Some((_, listed)) = left.front()
     {
-        let (posting, error) = match board.detail(listed.clone(), &ctx.http).await {
+        let (posting, error) = match reader.detail(listed.clone(), ctx).await {
             Ok(posting) if has_words(&posting) => (posting, None),
             Ok(posting) => (posting, Some(ErrorCode::PostingEmpty)),
             Err(silent) if is_silent(&silent) => {
@@ -687,7 +711,8 @@ async fn keep(
                 let says_less = !is_described(&posting)
                     && (kept.has_text || kept.has_words && !has_words(&posting));
                 if !says_less {
-                    let is_unread = stays_on_board(still_misses(fits, &kept)) && !kept.has_words;
+                    let misses = still_misses(fits, &kept);
+                    let is_unread = stays_on_board(misses, posting.source) && !kept.has_words;
                     refresh(db, &scanned(posting, is_unread, now), now)?;
                 }
                 seen_again += 1;
