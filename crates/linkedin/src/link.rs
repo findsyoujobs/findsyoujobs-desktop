@@ -112,12 +112,18 @@ impl Link {
         parsed(self.act(Act::Read { script }).await?)
     }
 
-    /// The same, as soon as the function gives something, or `None` when it never does.
+    /// Whether a function of `page.js` finds something in the page now.
+    pub(crate) async fn finds(&mut self, name: &str, arguments: &[&str]) -> Result<bool, Fault> {
+        let found: Vec<Value> = self.read(name, arguments).await?;
+        Ok(!found.is_empty())
+    }
+
+    /// What a function of `page.js` gives, as soon as it gives something.
     pub(crate) async fn see<T: DeserializeOwned>(
         &mut self,
         name: &str,
         arguments: &[&str],
-    ) -> Result<Option<T>, Fault> {
+    ) -> Result<T, Fault> {
         self.see_from(Who::Page, name, arguments).await
     }
 
@@ -126,17 +132,14 @@ impl Link {
         who: Who,
         name: &str,
         arguments: &[&str],
-    ) -> Result<Option<T>, Fault> {
+    ) -> Result<T, Fault> {
         let script = script(name, arguments);
         parsed(self.act(Act::Await { script, who }).await?)
     }
 
-    /// Ends once a function of `page.js` gives something, and fails when it never does.
+    /// Ends once a function of `page.js` gives something.
     pub(crate) async fn wait_for(&mut self, name: &str) -> Result<(), Fault> {
-        match self.see::<Value>(name, &[]).await? {
-            Some(_) => Ok(()),
-            None => Err(changed(name)),
-        }
+        self.see::<Value>(name, &[]).await.map(drop)
     }
 
     pub(crate) async fn click(&mut self, name: &str, arguments: &[&str]) -> Result<(), Fault> {

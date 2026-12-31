@@ -1,4 +1,5 @@
 (verbs) => {
+  const INVITE = 'a[href*="/preload/custom-invite/"]';
   const words = (text) => (text ?? "").replace(/\s+/g, " ").trim();
   const shown = (selector) => verbs.find(selector).filter(verbs.drawn);
   const names = (node) => [words(node.innerText), words(node.getAttribute("aria-label"))];
@@ -52,12 +53,10 @@
 
   const talks = () => shown("li[class*=conversation-listitem]").map((item) => [item, words(item.querySelector("[class*=participant-names]")?.innerText)]);
 
-  const near = (one, other) => {
-    const [a, b] = [one, other].map((node) => node.getBoundingClientRect());
-    return Math.hypot(a.left + a.width / 2 - b.left - b.width / 2, a.top + a.height / 2 - b.top - b.height / 2) < 400;
+  const ownInvites = () => {
+    const person = handleOf(location, "in").toLowerCase();
+    return shown(INVITE).filter((link) => new URL(link.href).searchParams.get("vanityName")?.toLowerCase() === person);
   };
-
-  const more = () => pressable(main()).filter((node) => reads(node, "More") || reads(node, "More actions"));
 
   return {
     warnings: () => shown("[role=alert], [role=alertdialog], [role=dialog], dialog, .artdeco-modal").map((node) => [node, words(node.innerText).slice(0, 2000)]),
@@ -116,16 +115,15 @@
       };
     },
 
-    invite: (name) => found(pressable().filter((node) => reads(node, `Invite ${name} to connect`))).slice(0, 1),
+    invite: () => found(ownInvites()).slice(0, 1),
 
-    more: () => found(more()).slice(0, 1),
-
-    inviteInMenu: (name) => {
-      const [opener] = more().filter(isOnTop);
-      const items = shown("[role=menuitem], [role=button], button, a, div[tabindex]");
-      const fits = (node) => reads(node, `Invite ${name} to connect`) || (reads(node, "Connect") && opener && near(node, opener));
-      return found(items.filter(fits)).slice(-1);
+    unknownInvite: (name) => {
+      const isTheirs = ([text, label]) => (label === "" ? text === "Connect" : label === `Invite ${name} to connect`);
+      const unknown = pressable().filter((node) => isTheirs(names(node)) && !node.matches(INVITE));
+      return [...ownInvites(), ...unknown].map((node) => [node, null]);
     },
+
+    more: () => found(pressable(main()).filter((node) => reads(node, "More") || reads(node, "More actions"))).slice(0, 1),
 
     form: () => {
       const form = dialog();
@@ -153,8 +151,11 @@
 
     chats: () => found(pressable().filter((node) => names(node).some((name) => /^Close your .*conversation/.test(name)))).slice(0, 1),
 
-    message: (name) =>
-      found(pressable(main()).filter((node) => names(node).some((text) => text === "Message" || text.startsWith(`Message ${name.split(" ")[0]}`)))).slice(0, 1),
+    message: () => {
+      const isOwn = (link) => main()?.contains(link) && !link.hasAttribute("aria-label") && reads(link, "Message");
+      const own = shown('a[href*="/messaging/compose/"]').filter(isOwn);
+      return new Set(own.map((link) => link.href)).size === 1 ? found(own).slice(0, 1) : [];
+    },
 
     box: () => {
       const box = boxes().at(-1);

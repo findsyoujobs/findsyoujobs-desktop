@@ -22,8 +22,7 @@ pub(crate) async fn at_company(
     page: u32,
 ) -> Result<Found, Fault> {
     link.open(&format!("{origin}/company/{company}/")).await?;
-    let staff: Option<String> = link.see("staff", &[]).await?;
-    let staff = staff.ok_or_else(|| changed("the people of the company"))?;
+    let staff: String = link.see("staff", &[]).await?;
     let page = if page > 1 {
         page.to_string()
     } else {
@@ -53,7 +52,7 @@ pub(crate) async fn at_company(
 }
 
 async fn cards(link: &mut Link) -> Result<Vec<Card>, Fault> {
-    if !lists_any(link).await? {
+    if !link.see::<bool>("results", &[]).await? {
         return Ok(vec![]);
     }
     scroll_through(link).await?;
@@ -72,18 +71,12 @@ pub(crate) async fn companies(link: &mut Link, page: &str, name: &str) -> Result
     );
     link.spend(Meter::Searches).await?;
     link.open(&search).await?;
-    let companies: Vec<Company> = if lists_any(link).await? {
+    let companies: Vec<Company> = if link.see::<bool>("results", &[]).await? {
         read_all(link, "companies").await?
     } else {
         vec![]
     };
     Ok(Found::Companies { companies })
-}
-
-/// Whether the search lists anything. The site says it in words when it lists nothing.
-async fn lists_any(link: &mut Link) -> Result<bool, Fault> {
-    let listed = link.see("results", &[]).await?;
-    listed.ok_or_else(|| changed("results"))
 }
 
 /// The list of a page that lists something. An empty read means that the reader no longer fits the page.

@@ -1,6 +1,5 @@
 use findsyoujobs_people::{Fault, Found, Line, Meter, Outcome, Person, Why};
 use serde::Deserialize;
-use serde_json::Value;
 
 use crate::SENT;
 use crate::human;
@@ -42,8 +41,7 @@ async fn profile(link: &mut Link, origin: &str, person: &Person) -> Result<Profi
     link.spend(Meter::Profiles).await?;
     link.open(&format!("{origin}/in/{}/", person.handle))
         .await?;
-    let shown: Option<Profile> = link.see("profile", &[]).await?;
-    shown.ok_or_else(|| changed("the name on the profile"))
+    link.see("profile", &[]).await
 }
 
 /// Sends 1 invite, and reads the site's own list of sent invites to say how it ended.
@@ -62,26 +60,23 @@ pub(crate) async fn invite(
     }
     link.look().await?;
     let name = shown.name.as_str();
-    let is_on_page = !link.read::<Value>("invite", &[name]).await?.is_empty();
-    if !is_on_page {
+    if !link.finds("invite", &[]).await? {
         link.click("more", &[]).await?;
         link.look().await?;
-        if link
-            .read::<Value>("inviteInMenu", &[name])
-            .await?
-            .is_empty()
-        {
-            return Ok(not_sent(link, Why::NoInvite));
+        if !link.finds("invite", &[]).await? {
+            return if link.finds("unknownInvite", &[name]).await? {
+                Err(changed("the person's own Connect"))
+            } else {
+                Ok(not_sent(link, Why::NoInvite))
+            };
         }
     }
     let mut meters = vec![Meter::Invites];
     meters.extend(note.map(|_| Meter::Notes));
     link.commit(meters).await?;
-    let button = if is_on_page { "invite" } else { "inviteInMenu" };
-    let why = match through_form(link, button, name, note).await {
-        Ok(why) => why,
-        Err(fault) if stops(&fault) => return Err(fault),
-        Err(_) => None,
+    let why = match through_form(link, name, note).await {
+        Err(Fault::Transient { .. } | Fault::TimedOut { .. }) => None,
+        ended => ended?,
     };
     if let Some(why) = why {
         return Ok(not_sent(link, why));
@@ -89,28 +84,23 @@ pub(crate) async fn invite(
     is_invited(link, origin, person).await
 }
 
-/// The site said that nothing went out, or the app left. Any other fault leaves the send in doubt.
-fn stops(fault: &Fault) -> bool {
-    matches!(fault, Fault::LimitReached { .. } | Fault::Cancelled)
-}
-
-/// Goes through the form that the invite button opens. It gives the reason when the form refuses.
+/// Goes through the form that the invite button opens, once it names the person. It gives the reason when the
+/// form refuses. A page that broke or never came leaves the send in doubt.
 async fn through_form(
     link: &mut Link,
-    button: &str,
     name: &str,
     note: Option<&str>,
 ) -> Result<Option<Why>, Fault> {
-    link.click(button, &[name]).await?;
-    let form: Option<Form> = link.see("form", &[]).await?;
-    let Some(form) = form else {
-        return Ok(None);
-    };
-    if let Some(fault @ Fault::LimitReached { .. }) = router::of_warning(&form.text) {
+    link.click("invite", &[]).await?;
+    let form: Form = link.see("form", &[]).await?;
+    if let Some(fault) = router::of_warning(&form.text) {
         return Err(fault);
     }
     if form.asks_for_email {
         return Ok(Some(Why::AsksForEmail));
+    }
+    if !form.text.contains(name) {
+        return Err(changed("the person's name in the invite form"));
     }
     link.look().await?;
     match note {
@@ -125,7 +115,7 @@ async fn through_form(
         None if form.can_send => link.click("button", &["Send without a note"]).await?,
         None => return Err(changed("Send without a note")),
     }
-    let _: Option<Value> = link.see("noForm", &[]).await?;
+    link.wait_for("noForm").await?;
     Ok(None)
 }
 
@@ -136,9 +126,7 @@ pub(crate) async fn is_invited(
     person: &Person,
 ) -> Result<Found, Fault> {
     link.open(&format!("{origin}{SENT}")).await?;
-    if link.see::<Value>("listed", &[]).await?.is_none() {
-        return Ok(settled(link, Outcome::Unconfirmed));
-    }
+    link.wait_for("listed").await?;
     let invited: Vec<String> = link.read("invited", &[]).await?;
     let is_there = invited
         .iter()
@@ -162,15 +150,17 @@ pub(crate) async fn message(
         return Ok(not_sent(link, Why::NotConnected));
     }
     let name = shown.name.as_str();
-    while !link.read::<Value>("chats", &[]).await?.is_empty() {
+    while link.finds("chats", &[]).await? {
         link.click("chats", &[]).await?;
         link.look().await?;
     }
     link.look().await?;
+    if !link.finds("message", &[]).await? {
+        return Err(changed("the person's own Message"));
+    }
     link.commit(vec![Meter::Messages]).await?;
-    link.click("message", &[name]).await?;
-    let chat: Option<Chat> = link.see("box", &[]).await?;
-    let chat = chat.ok_or_else(|| changed("the box of a new message"))?;
+    link.click("message", &[]).await?;
+    let chat: Chat = link.see("box", &[]).await?;
     if !chat.head.contains(name) {
         return Err(changed("the person's name over the message box"));
     }
@@ -181,11 +171,16 @@ pub(crate) async fn message(
     link.look().await?;
     link.click("send", &[]).await?;
     link.look().await?;
-    let outcome = last_is(link, text).await?;
+    let lines = link.read("lines", &[]).await?;
+    let outcome = if ends_with(&lines, name, text) {
+        Outcome::Sent
+    } else {
+        Outcome::Unconfirmed
+    };
     Ok(settled(link, outcome))
 }
 
-/// Opens the thread with a connection again, and reads whether this text is its last.
+/// Opens the thread with a connection again, and reads whether it ends with this text.
 pub(crate) async fn is_messaged(
     link: &mut Link,
     origin: &str,
@@ -193,7 +188,7 @@ pub(crate) async fn is_messaged(
     text: &str,
 ) -> Result<Found, Fault> {
     let lines = inbox::thread(link, origin, &person.name).await?;
-    let outcome = if lines.iter().any(|line| line.text == flat(text)) {
+    let outcome = if ends_with(&lines, &person.name, text) {
         Outcome::Sent
     } else {
         Outcome::NotSent { why: Why::NotThere }
@@ -201,16 +196,10 @@ pub(crate) async fn is_messaged(
     Ok(settled(link, outcome))
 }
 
-async fn last_is(link: &mut Link, text: &str) -> Result<Outcome, Fault> {
-    let lines: Vec<Line> = link.read("lines", &[]).await?;
-    let is_last = lines.last().is_some_and(|line| line.text == flat(text));
-    Ok(if is_last {
-        Outcome::Sent
-    } else {
-        Outcome::Unconfirmed
+/// Whether the last message of the thread with this person is the text, and not theirs.
+fn ends_with(lines: &[Line], person: &str, text: &str) -> bool {
+    lines.last().is_some_and(|line| {
+        let is_ours = !line.from.is_empty() && line.from != person;
+        is_ours && line.text.split_whitespace().eq(text.split_whitespace())
     })
-}
-
-fn flat(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }

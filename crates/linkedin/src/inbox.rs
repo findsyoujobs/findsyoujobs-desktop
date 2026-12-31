@@ -37,8 +37,8 @@ pub(crate) async fn thread(link: &mut Link, origin: &str, name: &str) -> Result<
     link.click("talk", &[name]).await?;
     link.wait_for("said").await?;
     link.look().await?;
-    let chat: Option<Chat> = link.see("box", &[]).await?;
-    if !chat.is_some_and(|chat| chat.head.contains(name)) {
+    let chat: Chat = link.see("box", &[]).await?;
+    if !chat.head.contains(name) {
         return Err(changed("the person's name over the conversation"));
     }
     link.read("lines", &[]).await

@@ -376,6 +376,7 @@ fn coded(fault: &Fault) -> CoreError {
         Fault::Restricted { .. } => (ErrorCode::PeoplePaused, "the site limits the account"),
         Fault::PersonGone => (ErrorCode::PersonGone, "the site shows no such person"),
         Fault::PageChanged { wanted } => (ErrorCode::SiteChanged, wanted.as_str()),
+        Fault::TimedOut { wanted } => (ErrorCode::BrowserTimedOut, wanted.as_str()),
         Fault::Transient { detail } => (ErrorCode::Network, detail.as_str()),
         Fault::Refused { detail } => (ErrorCode::PeoplePaused, detail.as_str()),
         Fault::Cancelled => (ErrorCode::Cancelled, "the run was cancelled"),
@@ -414,7 +415,10 @@ fn keep_fault(
                 store::not_sent(db, &ask.id, "person_gone", now)?;
             }
         }
-        Fault::PageChanged { .. } | Fault::Transient { .. } | Fault::Refused { .. } => {
+        Fault::PageChanged { .. }
+        | Fault::TimedOut { .. }
+        | Fault::Transient { .. }
+        | Fault::Refused { .. } => {
             if let Some(ask) = ask {
                 if ask.state == AskState::Sending {
                     look_again(db, ask, now)?;

@@ -81,7 +81,7 @@ pub enum Act {
     Open { url: String },
     /// What a script reads. It is a function that gets the app's page helpers.
     Read { script: String },
-    /// The same, as soon as the script reads something. The answer is null when `who` takes too long.
+    /// The same, as soon as the script reads something.
     Await { script: String, who: Who },
     /// Clicks the 1 node that a script finds.
     Click { find: String, path: Vec<Move> },
@@ -144,6 +144,8 @@ pub enum Broke {
     Status { status: u16 },
     /// No node, or more than 1, or one that the mouse can't reach.
     NoTarget { detail: String },
+    /// The page never showed what an [`Act::Await`] waits for.
+    TimedOut { detail: String },
     /// The network, the tab or the browser gave way.
     Lost { detail: String },
     /// The app allows no more of this now.
@@ -266,6 +268,10 @@ pub enum Fault {
     PersonGone,
     /// The page has not what it had when the module was written.
     PageChanged {
+        wanted: String,
+    },
+    /// The page never showed this, however long the app waited.
+    TimedOut {
         wanted: String,
     },
     /// Another try can work.
