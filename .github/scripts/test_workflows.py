@@ -6,6 +6,7 @@ ours the code of any pull request could run there. Branch protection on
 """
 
 import glob
+import json
 import os
 import re
 import subprocess
@@ -40,7 +41,17 @@ NEW_BUILD = "a push that makes build again"
 NO_COMMIT = "0" * 40
 SIGNED_SINCE = "f063ace41e9e4714091fa88ef3fce031600af497"
 SIZE_JOB = "The pull request is small enough to review"
-MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
+PARTS_JOB = "Rust tests (${{ matrix.os }}, ${{ matrix.part }} of ${{ matrix.of }})"
+RUST_JOB = "Rust (${{ matrix.os }})"
+MATRIX_JOBS = (PARTS_JOB, "UI (${{ matrix.os }})")
+IN_THE_LAST_PART = [
+    "Python for the crate lints check",
+    "Every crate takes the workspace lints",
+    "cargo fmt",
+    "cargo clippy",
+    "cargo clippy on the app as it ships, so a type that forgets its cfg_attr fails",
+    "The doc tests, which nextest does not run",
+]
 RUST_CACHE = "Swatinem/rust-cache@v2"
 DEBIAN = "./.github/actions/debian-packages"
 NEW_CHROME = "./.github/actions/newest-chrome"
@@ -48,9 +59,9 @@ OLDEST_CHROME = "159.0.8154.107"
 REACH_JOB = "Each assertion in a changed Rust test runs"
 APP_JOB = "The macOS app"
 CACHE_JOB = "The dependencies that CI starts from (${{ matrix.os }})"
-SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", REACH_JOB: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
+SCOPED_JOBS = {PARTS_JOB: "rust", REACH_JOB: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
 SLOW_STEPS = {
-    MATRIX_JOBS[0]: {"No mutant in the changed Rust survives"},
+    PARTS_JOB: {"No mutant in the changed Rust survives"},
     MATRIX_JOBS[1]: {"No mutant in the changed UI code survives"},
     "Kani": {"The proofs hold", "Each seeded defect turns its proof red"},
 }
@@ -94,7 +105,9 @@ def condition(text: str, indent: int) -> str:
     return found.group(1) if found else "true"
 
 
-def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[str, ...] = (), scope: str = "true"):
+def evaluate(
+    expression: str, event: str, os_name: str = "Linux", labels: tuple[str, ...] = (), scope: str = "true", last_part: bool = True
+):
     """The value of a GitHub expression that these workflows use, for 1 event."""
     fields = {
         "pull_request": {
@@ -115,7 +128,8 @@ def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[
     text = re.sub(r"contains\(github\.event\.pull_request\.labels\.\*\.name, '([\w-]+)'\)", lambda m: str(m[1] in labels), text)
     text = re.sub(r"steps\.scope\.outputs\.\w+", repr(scope), text)
     text = re.sub(r"(?<!['\w])(github|runner)\.[\w.]+", lambda m: repr(fields.get(m[0], "")), text)
-    text = text.replace("!cancelled()", "true").replace("&&", " and ").replace("||", " or ")
+    text = text.replace("matrix.part == matrix.of", str(last_part))
+    text = text.replace("!cancelled()", "true").replace("always()", "true").replace("&&", " and ").replace("||", " or ")
     return eval(text, {"__builtins__": {}}, {"true": True})
 
 
@@ -129,7 +143,15 @@ def running(name: str, event: str, **state) -> list[str]:
 
 def matrix_os(block: str) -> list[str]:
     listed = re.search(r"^        os: \[(.+)\]$", block, re.M)
-    return listed.group(1).split(", ") if listed else []
+    return listed.group(1).split(", ") if listed else list(parts(block))
+
+
+def parts(block: str) -> dict[str, list[str]]:
+    """The parts of a job on each system, such as "1 of 2"."""
+    found: dict[str, list[str]] = {}
+    for os_name, part, of in re.findall(r"^          - \{ os: (\S+), part: (\d), of: (\d) \}$", block, re.M):
+        found.setdefault(os_name, []).append(f"{part} of {of}")
+    return found
 
 
 def check_names(block: str) -> set[str]:
@@ -163,14 +185,14 @@ class Workflows(unittest.TestCase):
             self.assertNotIn("actions/cache", block, workflow)
             self.assertEqual(set(re.findall(r"^\s+cache: (.+)$", block, re.M)) - {"pnpm"}, set(), workflow)
         keep = [field(block, "name") for _, block in jobs() if RUST_CACHE in block]
-        self.assertEqual(sorted(keep), sorted([MATRIX_JOBS[0], REACH_JOB, APP_JOB, CACHE_JOB]))
+        self.assertEqual(sorted(keep), sorted([PARTS_JOB, REACH_JOB, APP_JOB, CACHE_JOB]))
         for name in keep:
             self.assertIn("          cache-bin: false\n", dict(steps(job(name)))[RUST_CACHE], name)
 
     def test_a_new_build_profile_or_a_new_build_command_starts_new_kept_dependencies(self):
         for name, key in (
             (CACHE_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
-            (MATRIX_JOBS[0], "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
+            (PARTS_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
             (REACH_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
             (APP_JOB, "app-${{ hashFiles('Cargo.toml', '.github/workflows/app.yml') }}"),
         ):
@@ -178,8 +200,8 @@ class Workflows(unittest.TestCase):
 
     def test_only_a_push_to_main_saves_the_rust_cache_so_copies_of_pull_requests_do_not_push_it_out(self):
         self.assertEqual(triggers("cache.yml"), "  push:\n    branches: [main]")
-        self.assertEqual(matrix_os(job(CACHE_JOB)), matrix_os(job(MATRIX_JOBS[0])))
-        for name in (CACHE_JOB, MATRIX_JOBS[0], REACH_JOB):
+        self.assertEqual(matrix_os(job(CACHE_JOB)), matrix_os(job(PARTS_JOB)))
+        for name in (CACHE_JOB, PARTS_JOB, REACH_JOB):
             step = dict(steps(job(name)))[RUST_CACHE]
             self.assertEqual("          save-if: false\n" in step, name != CACHE_JOB, name)
 
@@ -196,7 +218,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(condition(dict(steps(job(CACHE_JOB)))[DEBIAN], 8), "runner.os == 'Linux'")
 
     def test_a_job_that_runs_the_rust_tests_installs_the_newest_chrome_first(self):
-        for name, tests in ((MATRIX_JOBS[0], "run: cargo nextest run"), (REACH_JOB, "reach_check.py rust")):
+        for name, tests in ((PARTS_JOB, "run: cargo nextest run"), (REACH_JOB, "reach_check.py rust")):
             order = [step for step, text in steps(job(name)) if step == NEW_CHROME or tests in text]
             self.assertEqual(order[:1], [NEW_CHROME], name)
             self.assertEqual(len(order), 2, name)
@@ -240,7 +262,7 @@ class Workflows(unittest.TestCase):
             self.assertIn(f"        CHROME: ${{{{ runner.os == 'macOS' && '{paths[1]}' || '{paths[2]}' }}}}\n", handle.read())
 
     def test_the_reach_check_runs_beside_the_rust_job(self):
-        self.assertNotIn("reach_check.py", job(MATRIX_JOBS[0]))
+        self.assertNotIn("reach_check.py", job(PARTS_JOB))
         self.assertNotIn("    needs:", job(REACH_JOB))
         for event in EVENTS:
             self.assertEqual(running(REACH_JOB, event), [step for step, _ in steps(job(REACH_JOB))], event)
@@ -256,7 +278,7 @@ class Workflows(unittest.TestCase):
         ]
         self.assertEqual(len(steps), 3)
         for step in steps:
-            self.assertRegex(step, r"(?m)^        if: runner\.os == 'Linux'")
+            self.assertRegex(step, r"(?m)^        if: (matrix\.part == matrix\.of && )?runner\.os == 'Linux' && ")
 
     def test_the_kani_job_reinstalls_kani_checks_its_version_and_checks_every_proof_ran(self):
         kani = next(block for _, block in jobs() if field(block, "name") == "Kani")
@@ -285,6 +307,39 @@ class Workflows(unittest.TestCase):
     def test_a_job_with_a_matrix_has_no_condition_since_a_skipped_matrix_reports_no_name_per_os(self):
         for name in MATRIX_JOBS:
             self.assertEqual(condition(job(name), 4), "true", name)
+
+    def test_the_parts_of_the_rust_job_run_every_test_on_each_system_and_every_lint_once(self):
+        self.assertEqual(
+            parts(job(PARTS_JOB)),
+            {"ubuntu-22.04": ["1 of 2", "2 of 2"], "macos-15": ["1 of 3", "2 of 3", "3 of 3"], "windows-latest": ["1 of 2", "2 of 2"]},
+        )
+        for event in EVENTS:
+            whole = running(PARTS_JOB, event)
+            self.assertEqual(running(PARTS_JOB, event, last_part=False), [step for step in whole if step not in IN_THE_LAST_PART])
+            self.assertLessEqual(set(IN_THE_LAST_PART), set(whole))
+
+    def test_the_required_rust_checks_fail_and_name_the_part_unless_every_part_passed(self):
+        block = job(RUST_JOB)
+        self.assertEqual((field(block, "needs"), condition(block, 4)), ("rust_parts", "always()"))
+        self.assertIn("          RESULT: ${{ needs.rust_parts.result }}\n", block)
+        self.assertEqual(len(steps(block)), 1)
+        script = textwrap.dedent(block.split("        run: |\n", 1)[1])
+        ends = {"Rust tests (macos-15, 1 of 3)": "cancelled", "Rust tests (macos-15, 2 of 3)": "success", "UI (macos-15)": "failure"}
+        listed = {"jobs": [{"name": name, "conclusion": end, "html_url": f"https://job/{end}"} for name, end in ends.items()]}
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "gh"), "w", encoding="utf-8") as handle:
+                handle.write(f"#!/bin/sh\nfor filter; do :; done\necho '{json.dumps(listed)}' | jq -r \"$filter\"\n")
+            os.chmod(os.path.join(folder, "gh"), 0o755)
+            for result, code in {"success": 0, "failure": 1, "cancelled": 1, "skipped": 1, "": 1}.items():
+                ran = subprocess.run(
+                    ["bash", "--noprofile", "--norc", "-e", "-c", script],
+                    env={"PATH": f"{folder}:{os.defpath}", "RESULT": result, "GITHUB_REPOSITORY": "a/b", "GITHUB_RUN_ID": "7"},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(ran.returncode, code, f"{result}: {ran.stdout}{ran.stderr}")
+                named = [line for line in ran.stdout.splitlines() if "https://job" in line]
+                self.assertEqual(named, ["Rust tests (macos-15, 1 of 3): cancelled https://job/cancelled"] * code, result)
 
     def test_a_push_to_a_builders_branch_runs_every_step_of_the_rust_and_ui_jobs_that_a_push_to_build_runs(self):
         for name in (*MATRIX_JOBS, REACH_JOB):
@@ -405,11 +460,11 @@ class Workflows(unittest.TestCase):
         with open(os.path.join(REPO, ".config", "nextest.toml"), encoding="utf-8") as handle:
             limits = re.findall(r"^slow-timeout = (.+)$", handle.read(), re.M)
         self.assertEqual(limits, ['{ period = "1m", terminate-after = 5 }'])
-        runs = re.findall(r"^        run: (cargo (?:test|nextest) .+)$", job(MATRIX_JOBS[0]), re.M)
-        self.assertEqual(runs, ["cargo nextest run --workspace", "cargo test --workspace --doc"])
+        runs = re.findall(r"^        run: (cargo (?:test|nextest) .+)$", job(PARTS_JOB), re.M)
+        self.assertEqual(runs, ["cargo nextest run --workspace --partition count:${{ matrix.part }}/${{ matrix.of }}", "cargo test --workspace --doc"])
 
     def test_the_rust_tests_write_to_the_fast_disk_of_a_windows_machine(self):
-        tests = next(text for _, text in steps(job(MATRIX_JOBS[0])) if "run: cargo nextest run" in text)
+        tests = next(text for _, text in steps(job(PARTS_JOB)) if "run: cargo nextest run" in text)
         self.assertIn("          TMP: ${{ runner.temp }}\n", tests)
 
     def test_every_other_step_of_the_builds_runs_on_every_event_on_the_systems_it_names(self):

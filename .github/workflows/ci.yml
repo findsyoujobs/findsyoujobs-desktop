@@ -19,12 +19,19 @@ env:
   SLOW: ${{ contains(github.event.pull_request.labels.*.name, 'slow-checks') }}
 
 jobs:
-  rust:
-    name: Rust (${{ matrix.os }})
+  rust_parts:
+    name: Rust tests (${{ matrix.os }}, ${{ matrix.part }} of ${{ matrix.of }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-15, windows-latest]
+        include:
+          - { os: ubuntu-22.04, part: 1, of: 2 }
+          - { os: ubuntu-22.04, part: 2, of: 2 }
+          - { os: macos-15, part: 1, of: 3 }
+          - { os: macos-15, part: 2, of: 3 }
+          - { os: macos-15, part: 3, of: 3 }
+          - { os: windows-latest, part: 1, of: 2 }
+          - { os: windows-latest, part: 2, of: 2 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -44,25 +51,25 @@ jobs:
           shared-key: rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}
           save-if: false
       - name: Python for the crate lints check
-        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
+        if: matrix.part == matrix.of && runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Every crate takes the workspace lints
-        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
+        if: matrix.part == matrix.of && runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         run: python3 .github/scripts/crate_lints.py
       - name: cargo fmt
-        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
+        if: matrix.part == matrix.of && runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         run: cargo fmt --all --check
       - uses: ./.github/actions/debian-packages
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
       - uses: ./.github/actions/newest-chrome
         if: steps.scope.outputs.rust == 'true'
       - name: cargo clippy
-        if: steps.scope.outputs.rust == 'true'
+        if: matrix.part == matrix.of && steps.scope.outputs.rust == 'true'
         run: cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings
       - name: cargo clippy on the app as it ships, so a type that forgets its cfg_attr fails
-        if: steps.scope.outputs.rust == 'true'
+        if: matrix.part == matrix.of && steps.scope.outputs.rust == 'true'
         run: cargo clippy -p findsyoujobs -- -D warnings
       - uses: taiki-e/install-action@v2
         if: steps.scope.outputs.rust == 'true'
@@ -80,12 +87,12 @@ jobs:
         if: steps.scope.outputs.rust == 'true'
         env:
           TMP: ${{ runner.temp }}
-        run: cargo nextest run --workspace
+        run: cargo nextest run --workspace --partition count:${{ matrix.part }}/${{ matrix.of }}
       - name: The doc tests, which nextest does not run
-        if: steps.scope.outputs.rust == 'true'
+        if: matrix.part == matrix.of && steps.scope.outputs.rust == 'true'
         run: cargo test --workspace --doc
       - name: No mutant in the changed Rust survives
-        if: runner.os == 'Linux' && env.SLOW == 'true' && steps.scope.outputs.rust == 'true'
+        if: matrix.part == matrix.of && runner.os == 'Linux' && env.SLOW == 'true' && steps.scope.outputs.rust == 'true'
         shell: bash
         env:
           MUTANTS_VERSION: 27.1.0
@@ -95,6 +102,29 @@ jobs:
           cargo install --locked --force cargo-mutants --version "$MUTANTS_VERSION"
           cargo mutants --in-diff "$RUNNER_TEMP/rust.diff" --in-place --output "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/cargo-mutants.log"
           python3 .github/scripts/mutation_check.py cargo "$RUNNER_TEMP" "$RUNNER_TEMP/cargo-mutants.log" "$BASE"
+
+  rust:
+    name: Rust (${{ matrix.os }})
+    needs: rust_parts
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15, windows-latest]
+    runs-on: ubuntu-22.04
+    permissions:
+      actions: read
+    steps:
+      - name: Every part of the Rust tests passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.rust_parts.result }}
+        run: |
+          if [ "$RESULT" = success ]; then exit; fi
+          echo "::error::The parts of the Rust tests ended with '$RESULT'. The log of this step names each part that did not pass"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name | startswith("Rust tests (")) | select(.conclusion != "success") | "\(.name): \(.conclusion) \(.html_url)"'
+          exit 1
 
   reach:
     name: Each assertion in a changed Rust test runs
