@@ -108,3 +108,9 @@ test.each(codes.slice(1))("R1.5: %s.json leaves nothing in English but the words
   const shared = Object.keys(sameInEnglish).filter((key) => sameInEnglish[key].includes(code));
   expect(left.sort()).toEqual(shared.sort());
 });
+
+test("in Arabic a sentence sets a person's name apart, so the full stop of \"Arun M.\" stays at the end of the name", () => {
+  const named = ["discover.referrer.title", "applications.history.replied.yes", "applications.history.replied.no", "applications.history.replied.other", "referrals.account.named", "referrals.ended.reply", "referrals.card.follows", "referrals.foot.pending_line", "referrals.settings.connected"];
+  const arabic = texts("ar");
+  expect(named.filter((key) => !arabic.get(key)?.includes("\u2068{{name}}\u2069"))).toEqual([]);
+});
