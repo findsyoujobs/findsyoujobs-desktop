@@ -3,5 +3,5 @@ fail-fast = false
 slow-timeout = { period = "1m", terminate-after = 5 }
 
 [[profile.default.overrides]]
-filter = 'binary_id(findsyoujobs-verify::p22_migrations)'
+filter = 'binary_id(findsyoujobs-verify::p22_migrations) + binary_id(findsyoujobs-core::search_speed)'
 priority = 100
