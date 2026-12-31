@@ -576,6 +576,7 @@ fn pick(db: &Connection, desk: &Desk, referral: &Referral, now: i64) -> Result<u
         } else {
             (AskKind::Invite, String::new())
         };
+        let text = words::one_line(&text);
         queued += usize::from(store::queue(db, id, &person.contact_id, kind, &text, now)?);
     }
     Ok(queued)
@@ -613,6 +614,7 @@ fn follow_up(db: &Connection, desk: &Desk, now: i64) -> Result<usize, StoreError
             words::more(about, words::draw())
         };
         let (id, kind) = (&referral.application_id, AskKind::Message);
+        let text = words::one_line(&text);
         queued += usize::from(store::queue(db, id, contact, kind, &text, now)?);
     }
     Ok(queued)

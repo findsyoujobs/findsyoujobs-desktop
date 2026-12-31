@@ -619,6 +619,27 @@ fn one_person(degree: u8) -> Says {
 
 const WAYS: [(&str, u8, &[Meter]); 2] = [("invite", 2, NOTED), ("message", 1, WRITTEN)];
 
+/// A site can send a message at the line break.
+#[tokio::test]
+async fn r12_22_no_ask_has_a_line_break() -> Outcome {
+    for degree in [2, 1] {
+        let app = App::connected().await?;
+        let people = vec![card("omar-s", "Omar\nS.", "Engineering Manager", degree)];
+        app.site
+            .on("people", Says::Now(Ok(Found::People { people })));
+        app.site
+            .on("companies", companies(&[("lumen", "Lumen Health")]));
+        app.start_for("Backend\n Engineer").await?;
+        let job = app.stand(&[("Omar\nS.", "queued")]).await?;
+        let text = app.ask_of(&job, "Omar\nS.")?["text"].clone();
+        let text = text.as_str().ok_or("the ask is no text")?;
+        assert!(text.starts_with("Hi Omar, "), "{text}");
+        assert!(text.contains(" Backend Engineer at Lumen Health"), "{text}");
+        assert!(!text.contains('\n'), "{text}");
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn r12_17_with_asking_off_no_ask_goes_out_whoever_wants_it() -> Outcome {
     for (kind, degree, _) in WAYS {
