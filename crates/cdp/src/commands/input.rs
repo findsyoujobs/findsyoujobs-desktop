@@ -14,9 +14,11 @@ pub enum MouseAction {
     Press,
     #[serde(rename = "mouseReleased")]
     Release,
+    #[serde(rename = "mouseWheel")]
+    Wheel,
 }
 
-/// Moves, presses or releases the mouse, as a hand would.
+/// Moves, presses or releases the mouse or turns its wheel, as a hand would.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DispatchMouseEvent {
@@ -26,12 +28,15 @@ pub struct DispatchMouseEvent {
     y: f64,
     button: &'static str,
     click_count: u8,
+    delta_x: f64,
+    /// How many pixels down the wheel turns.
+    pub delta_y: f64,
 }
 
 impl DispatchMouseEvent {
     pub fn new(action: MouseAction, x: f64, y: f64) -> Self {
         let (button, click_count) = match action {
-            MouseAction::Move => ("none", 0),
+            MouseAction::Move | MouseAction::Wheel => ("none", 0),
             MouseAction::Press | MouseAction::Release => ("left", 1),
         };
         Self {
@@ -40,6 +45,8 @@ impl DispatchMouseEvent {
             y,
             button,
             click_count,
+            delta_x: 0.0,
+            delta_y: 0.0,
         }
     }
 }

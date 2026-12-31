@@ -37,7 +37,7 @@ pub use error::PageError;
 pub use keys::{Key, Keystroke, Leave, TypingPlan};
 pub use read::{AxEntry, Paper, PdfOptions};
 pub use state::{Dialog, DialogAnswer};
-pub use verbs::{MousePath, PathStep, Pressed};
+pub use verbs::{MousePath, PathStep, Pressed, WheelTurn};
 
 const WORLD: &str = "findsyoujobs";
 const VERBS: &str = include_str!("verbs.js").trim_ascii_end();

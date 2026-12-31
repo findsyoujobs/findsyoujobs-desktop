@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use findsyoujobs_cdp::page::{MousePath, PageError};
+use findsyoujobs_cdp::page::{MousePath, PageError, WheelTurn};
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, click, done, path, reads, refused, typed};
@@ -35,6 +35,25 @@ async fn j9_36_a_covered_button_is_never_pressed_and_the_cover_is_named() -> Out
         reads(&page, "document.body.dataset.far").await?,
         json!("clicked")
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_wheel_scrolls_the_page_with_events_the_page_trusts() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("veil.html").await?;
+    let hear = "addEventListener('wheel', (turn) => {
+        document.body.dataset.wheel = `${turn.isTrusted} ${turn.deltaY}`;
+    })";
+    reads(&page, hear).await?;
+    let gap = Duration::from_millis(5);
+    let turns = [120, 80].map(|down| WheelTurn { gap, down });
+    done(page.wheel(&turns)).await?;
+    let scrolled = "new Promise((read) => {
+        const look = () => (scrollY >= 200 ? read(document.body.dataset.wheel) : requestAnimationFrame(look));
+        look();
+    })";
+    assert_eq!(reads(&page, scrolled).await?, json!("true 80"));
     Ok(())
 }
 
