@@ -1,6 +1,6 @@
 //! Serves scripted replies to an app that runs by hand, as the recipe `ai-models.md` of the project
 //! skill `verify-findsyoujobs` does. It gives 1 reply per request, in the order of its arguments,
-//! and answers 599 after the last one. It ends when its input ends:
+//! and answers 599 after the last one. Each line of its input is 1 more reply. It ends when its input ends:
 //!
 //! `sleep 3600 | cargo run -p findsyoujobs-fake-llm --example serve -- models answer refused`
 //!
@@ -11,7 +11,8 @@
 //! lines, to tailor it. That choice puts the lines with a word of the guidance first and leaves out
 //! the last line. Guidance that starts with `Add` stands for a model that lies: its answer holds
 //! the guidance as a line of its own. `costly` is `scores` with each answer at $0.002, to reach a spend
-//! limit. Each score prints a line, `score <title>`. `busy` asks the app to wait 10 minutes.
+//! limit. Each score prints a line, `score <title>`. `busy` asks the app to wait 10 minutes. A reply that
+//! starts with `{` is the answer itself, such as 1 of Casey's.
 
 use std::error::Error;
 use std::io;
@@ -59,6 +60,7 @@ fn reply(name: &str) -> Result<Reply, String> {
         "busy" => Ok(Reply::new(429, &[("retry-after", "600")]).chunk(
             json!({ "error": { "code": 429, "message": "Too many requests." } }).to_string(),
         )),
+        _ if name.starts_with('{') => Ok(answer(name)),
         _ => Err(format!(
             "{name} is none of models, answer, titles, refused, busy, held, scores and costly"
         )),
@@ -149,9 +151,10 @@ fn scores(request: &Received, cost: f64) -> Reply {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn Error>> {
     let fake = FakeLlm::start().await?;
+    let url = fake.url().to_owned();
     let mut held = Vec::new();
-    for name in std::env::args().skip(1) {
-        match name.as_str() {
+    let mut play = move |name: &str| {
+        match name {
             "scores" => fake.otherwise(|request| scores(request, CHEAP)),
             "costly" => fake.otherwise(|request| scores(request, COSTLY)),
             "held" => {
@@ -159,11 +162,20 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 held.push((reached, release));
                 fake.script(reply);
             }
-            _ => fake.script(reply(&name)?),
+            _ => fake.script(reply(name)?),
         }
+        Ok::<(), String>(())
+    };
+    for name in std::env::args().skip(1) {
+        play(&name)?;
     }
-    println!("{}", fake.url());
-    let input = tokio::task::spawn_blocking(|| io::copy(&mut io::stdin(), &mut io::sink()));
+    println!("{url}");
+    let input = tokio::task::spawn_blocking(move || {
+        for line in io::stdin().lines() {
+            play(&line.map_err(|error| error.to_string())?)?;
+        }
+        Ok::<(), String>(())
+    });
     input.await??;
     Ok(())
 }

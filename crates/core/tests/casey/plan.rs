@@ -2,11 +2,13 @@ use serde_json::{Value, json};
 
 use super::model::streamed;
 use super::turn::told;
-use super::{App, Outcome, calls, says};
+use super::{App, NOW, Outcome, calls, job, says};
 use findsyoujobs_fake_llm::Reply;
+use findsyoujobs_store::Connection;
+use findsyoujobs_store::jobs::{self, ScannedJob};
 
 /// Casey's reply that shows a plan of steps and tools, and calls the tool of the first one.
-fn plans(say: &str, plan: &[(&str, &str)], args: Value) -> String {
+pub fn plans(say: &str, plan: &[(&str, &str)], args: Value) -> String {
     let steps: Vec<Value> = plan
         .iter()
         .map(|(step, tool)| json!({ "step": step, "tool": tool }))
@@ -20,7 +22,7 @@ fn model() -> Value {
 }
 
 /// Each plan card of the chat, as the text, the tool and the state of its steps.
-fn cards(chat: &Value) -> Vec<Vec<(String, String, String)>> {
+pub fn cards(chat: &Value) -> Vec<Vec<(String, String, String)>> {
     let word = |value: &Value| value.as_str().unwrap_or_default().to_owned();
     let messages = chat["messages"].as_array().into_iter().flatten();
     let plans = messages.filter_map(|message| message["plan"]["steps"].as_array());
@@ -38,7 +40,7 @@ fn cards(chat: &Value) -> Vec<Vec<(String, String, String)>> {
         .collect()
 }
 
-fn step(text: &str, tool: &str, state: &str) -> (String, String, String) {
+pub fn step(text: &str, tool: &str, state: &str) -> (String, String, String) {
     (text.to_owned(), tool.to_owned(), state.to_owned())
 }
 
@@ -222,5 +224,47 @@ async fn a_stop_leaves_the_running_step_of_the_plan_stopped() -> Outcome {
         cards(&chat),
         [[stopped, step("Count", "jobs.list", "todo")]]
     );
+    Ok(())
+}
+
+const SCORE: &str = "===SCORE===\n78\n===REASONS===\n- fit | Your resume names both. | \"We run payments on Kafka and Postgres.\"\n===BREAKDOWN===\n| Requirement | Importance | Basis | Evidence in the resume | Match |\n|---|---|---|---|---|\n| Kafka | high | stated | Kafka | strong |";
+
+#[tokio::test]
+async fn a_chat_says_what_its_queued_work_waits_for_and_then_how_that_work_ended() -> Outcome {
+    let refused = Reply::new(400, &[]).chunk("{\"error\":{\"message\":\"no\",\"code\":400}}");
+    for (reply, ended) in [(streamed(SCORE), "done"), (refused, "failed")] {
+        let app = App::new().await?;
+        app.application("An older job").await?;
+        let long = ScannedJob {
+            description: "We run payments on Kafka and Postgres.\n".repeat(40),
+            ..job("Data engineer")
+        };
+        let keep = move |db: &Connection| jobs::insert(db, &long, NOW);
+        let job = app.ctx.store.write(keep).await?;
+        app.call("settings.update", json!({ "spend_limit_day_usd": 0.0 }))
+            .await?;
+        let list = app.call("jobs.list", json!({})).await?;
+        let of_1 = json!({ "jobs": [job], "price": list["price"] });
+        let plan = [("Score the job", "scoring.run")];
+        let replies = [
+            plans("I score it.", &plan, of_1),
+            says("It waits for your limit."),
+        ];
+        let chat = app.asked("Score the job", &replies).await?;
+        assert_eq!(chat["waits_for"]["reason"], "spend_limit_day", "{chat}");
+        assert_eq!(cards(&chat), [[step(plan[0].0, plan[0].1, "waiting")]]);
+
+        app.fake.script(reply);
+        app.call("settings.update", json!({ "spend_limit_day_usd": 5.0 }))
+            .await?;
+        app.until_idle().await?;
+        let id = json!({ "id": chat["card"]["id"] });
+        let chat = app.call("chats.get", id).await?;
+        assert_eq!(chat["waits_for"], Value::Null);
+        assert_eq!(cards(&chat), [[step(plan[0].0, plan[0].1, ended)]]);
+        let log = &chat["messages"][2]["step"];
+        assert_eq!(log["state"], ended, "{log}");
+        assert_eq!(log["error_code"].is_string(), ended == "failed", "{log}");
+    }
     Ok(())
 }

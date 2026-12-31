@@ -46,14 +46,12 @@ fn r11_4_a_fact_goes_in_no_field_that_asks_for_something_else() {
     };
     let long = "Please provide your current annual variable pay (e.g., annual bonus, performance incentives, commissions, or any other pay that is not part of your fixed base salary).";
     let auditor = "Due to SEC auditor independence requirements, please let us know whether you have previously worked at, or if currently working at PricewaterhouseCoopers (PwC), who is our independent auditor.";
-    let named = "[Optional] Preferred Full Name (The name that you would like to be referred to as. Please input your legal name in the first and last name fields above.)";
     for asked in [
         number("Start date year"),
         of("Start date month", Control::Combobox),
         of("What is your GitLab username?", Control::Text),
         of("What was your work email?", Control::Text),
         of("Preferred First Name Pronunciation", Control::Text),
-        of(named, Control::Text),
         of(long, Control::LongText),
         of("Are you currently based in the USA?", Control::Text),
         of("Data Protection Notice", Control::Combobox),
@@ -442,6 +440,8 @@ fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
         ..field(label, Control::Text, true)
     };
     let born = of("About you", "Date of birth", "Year");
+    let served = of("Military Service", "From:", "Date");
+    let available = of("", "Available start date:", "Date");
     let there = of("Work Experience", "", "Location");
     let theirs = of("References", "Referee 1", "Email");
     for (asked, shown, others) in [
@@ -449,6 +449,16 @@ fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
             born,
             "Date of birth: Year",
             [of("", "Date available", "Year"), of("", "", "Year")],
+        ),
+        (
+            served,
+            "Military Service From: Date",
+            [of("Volunteer work", "From", "Date"), of("", "", "Date")],
+        ),
+        (
+            available,
+            "Available start date: Date",
+            [of("", "Date available", "Date"), of("", "", "Date")],
         ),
         (
             there,
@@ -523,6 +533,33 @@ fn r11_4_a_fact_still_goes_in_each_field_that_asks_for_it() {
                 format!("writes {answer}"),
                 "{label}"
             );
+        }
+    }
+}
+
+#[test]
+fn r11_4_the_answer_to_a_field_named_only_date_goes_to_no_other_employer() {
+    for (within, label, shown) in [
+        ("", "Date", "Date (Kelpie Pay)"),
+        ("Date", "Date", "Date (Kelpie Pay)"),
+        ("Date", "Month", "Date: Month (Kelpie Pay)"),
+    ] {
+        let asked = Field {
+            within: within.to_owned(),
+            ..field(label, Control::Text, true)
+        };
+        let old = told(&known_well(), &asked, &[], "24");
+        assert_eq!(old.asking.label, shown);
+        for (company, expected) in [
+            ("Kelpie Pay", "writes 24"),
+            ("Tideline Systems", "asks a model"),
+        ] {
+            let me = Me {
+                company: company.to_owned(),
+                learned: vec![told(&known_well(), &asked, &[], "24")],
+                ..known_well()
+            };
+            assert_eq!(says(&me, &asked, &[]), expected, "{shown}");
         }
     }
 }

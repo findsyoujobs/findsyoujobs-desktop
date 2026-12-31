@@ -71,6 +71,20 @@ The test adds 1 script to this recording, and that script is ours. It does what 
 |---|---|---|---|
 | `lever-pronouns.html` | 11:02:13 | It drew 11 boxes for pronouns. The first 10 have the name `pronouns`, and "Custom" has no name. The app's reader crashed on "Custom" | `d4f26fc254cfa172b51cfb6c8bc5fb7b8287c9f50781092a895a7db475dceedb` |
 
+`workable-drawn-radios.html` is [SupportYourApp's posting 6E21B9ACD9](https://apply.workable.com/supportyourapp/j/6E21B9ACD9/) on Workable, "(English C1) L1 Phone Technical Support Specialist, Home & Audio (remote)", recorded on 2026-12-31. The app had opened the form and typed nothing.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `workable-drawn-radios.html` | 11:24:50 | It drew each choice as an element with the role `radio`, around a radio of the browser that it hides from screen readers. The app read each of the 12 questions twice. In 6 of them, 1 of the 2 readings had options with no words | `8654bfde2863281d5efcb167d2a6ae293b7acb2d030aa653ab29d09b72502f39` |
+
+`workable-hidden-required.html` is [ALL.SPACE's posting 212445E14D](https://apply.workable.com/allspace/j/212445E14D/) on Workable, "Embedded Software Engineer", recorded on 2026-12-31. The app had opened the form and typed nothing.
+
+| File | Recorded at, IST | What the page did | SHA-256 |
+|---|---|---|---|
+| `workable-hidden-required.html` | 11:31:52 | It drew 2 menus. The form requires "Do you hold a dual citizenship?" and does not require "Have you ever held other citizenships in the past?". Only the hidden input beside the first menu has the `required` attribute. The app read both menus as optional | `a649749763c1fbb17b685630742bd0cf1e4845b5367b2adc1a454616b2a8ef27` |
+
+The style sheet of both Workable forms is on another host, so the recordings leave it out. The app reads the same fields without it.
+
 ## The lost city
 
 The file is [Together AI's posting 5309323007](https://job-boards.greenhouse.io/togetherai/jobs/5309323007) on Greenhouse, "Senior Software Engineer - AI Compute, Together Cloud", recorded on 2026-12-31. The posting's location is "India". The app gave "India" to "Location (City)", a list that offers cities only, and the run ended there. The recording is the page right before that field is filled. Chrome gave the file input a made-up resume, and a receiver on the same computer answered its upload, so Greenhouse did not get it. The page shows the resume's name.
@@ -102,7 +116,7 @@ Each recording leaves out these parts of the page:
 - the 244 countries in the phone field's list
 - every style rule that matches nothing in what is left, and the fonts
 
-`code-step.json` is what the app's own reader, `crates/core/src/apply/form.js`, gave for the fields of [Senior AI Engineer at Emergence AI](https://job-boards.greenhouse.io/emergenceai/jobs/4514510009) on 2026-12-30, once the page wanted a mailed code. Nobody clicked Submit for it. The app was on the real page in its own Chrome, and a script gave Greenhouse's own form component the state that the server's answer gives it. The page then drew its code step by itself. `code` holds all its fields, and `refused` the 8 boxes after an error. The address and the words "This code is not right." are ours, because the server sends those.
+`code-step.json` is what the app's own reader, `crates/core/src/apply/form.js`, gave for the fields of [Senior AI Engineer at Emergence AI](https://job-boards.greenhouse.io/emergenceai/jobs/4514510009) on 2026-12-30, once the page wanted a mailed code. Nobody clicked Submit for it. The app was on the real page in its own Chrome, and a script gave Greenhouse's own form component the state that the server's answer gives it. The page then drew its code step by itself. `code` holds all its fields, and `refused` the 8 boxes after an error. The address and the words "This code is not right." are ours, because the server sends those. `signs` came into the reader on 2026-12-31, after this reading, so its `false` on every field is ours too.
 
 ## The cookie banner of Qube Cinema's form
 
@@ -137,6 +151,23 @@ A further file, `jazzhr-date-field.html`, is [IPinfo's posting rfX3FIWx5Y](https
 
 Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page. So a test on it sees what the app types, and it does not see a letter dropped.
 
+## The several options of Cassia's form
+
+A further file, `jazzhr-several-options.html`, is [Cassia's posting LyXke9NF71](https://cassia.applytojob.com/apply/LyXke9NF71/Registered-Nurse-RN-5000-Bonus) on JazzHR, for a registered nurse, recorded on 2026-12-31 at 08:39:59 IST. Its required question "What shifts are you applying for?" has 3 boxes, and a nurse may take several shifts. The app let the candidate pick 1. The first option of its list of citizenships is "No answer", with the value `0`, and the page chooses it on load. The app offered it to the candidate as an answer. SHA-256: `92c14ddd5f3fe0bb90f5da3d6d2cb3439a928b1f44cffd741dc6a021813f1410`.
+
+Chrome pressed the same 2 buttons first as on Digital Green's form, and this recording leaves out the same parts of the page.
+
+## The short boxes of 43 Farms' form
+
+A further file, `forminator-yes-no-boxes.html`, is [43 Farms' landscaping application](https://43farmsnursery.com/landscaping-application/), recorded on 2026-12-31 at 10:40:28 IST. The WordPress plugin Forminator draws it. The plugin hides each real box and draws its own box and the word inside the label. The label itself takes no press, and only the drawn box and the word do. The middle of the short label "Yes" is the gap between them, so the app's press failed with `click_blocked` on 12 required questions. SHA-256: `c061c23f81d5387a6f2db23c5a448851212184ac19cab7bd3c2b0235cfdc63ec`.
+
+The recording leaves out these parts of the page:
+
+- everything outside the form
+- the scripts, the comments, the frames, the images, the hidden fields, and the `meta` and `link` tags
+- the employer's host in the form's address, so that a test can send nothing to the employer
+- every style rule that matches nothing in what is left
+
 ## The consent boxes of Clarisights' form
 
 A further file, `teamtailor-consent-boxes.html`, is [Clarisights' posting 8354887](https://clarisights.teamtailor.com/jobs/8354887-technical-account-manager/applications/new) on Teamtailor, for a technical account manager in Bengaluru, recorded on 2026-12-31 at 05:27:02 IST. 1 element of the page holds its 2 consent boxes and no other field. They are 2 questions, so a rule that joins any 2 boxes would be wrong. The form also writes "Required" beside the name of each required field, for screen readers alone. The app took that word into the label, and asked the candidate for "First name Required". SHA-256: `1445f9c81b7d7a3f6b138c8f129a84dbac16494b37583a982382bdcc33b02568`.
@@ -151,6 +182,12 @@ This recording leaves out these parts of the page:
 - the employer's host in the form's address, so that a test can send nothing to the employer
 - every style rule that matches nothing in what is left
 
+## The disability form of Embark Veterinary
+
+A further file, `jazzhr-disability-form.html`, is from [Embark Veterinary's posting WPOaiWtFRo](https://embarkvet.applytojob.com/apply/WPOaiWtFRo/Genetic-Results-Specialist) on JazzHR, "Genetic Results Specialist", recorded on 2026-08-11 at 17:11:37 IST by the old app's survey of forms. JazzHR draws the US disability form CC-305 at the end of the application. The form is signed in a field labelled only "Name", and no heading stands over it. SHA-256: `bac13ecabe1c7a23ec7896c2eb4061ef6ded2c44637063d2a1f7c9834406ac7f`.
+
+The recording holds the element of the disability form and nothing else of the page. It leaves out the scripts, the comments, and the 2 attributes that the survey and JazzHR's own tests put on a field.
+
 ## The questions of real forms
 
 `captured.json` holds questions of real application forms, word for word, with the address of each posting. The tests in `crates/core/src/apply/rules/captured_test.rs` read it. Nothing was sent to any of these employers for this file.
@@ -158,4 +195,12 @@ This recording leaves out these parts of the page:
 - **Read by the app.** A form with `"by": "form.js"` was open in the app's own headless Chrome on the day in `read`. The app's own reader, `crates/core/src/apply/form.js`, gave each field, and the app opened each list for its answers. The app keeps the first 600 characters around a field in `about`.
 - **Read by the lab.** A form with `"by": "lab"` comes from the lab's run on that posting. The lab kept the label, the kind of field, the list and whether the form requires it. The other parts of the field are empty here. It kept no answers of the lists of HPE, Motorola Solutions and OneTrust, so `options` is empty there. The form may be closed now.
 
+The reader gives `signs` since 2026-12-31, after these readings. It is `false` on every question here by hand. No question here asks for a name, so the rule that uses `signs` reads none of them.
+
 A form here has only the questions that a test names. The others were cut. `crates/core/tests/form_state/answers.rs` writes 3 of the questions to the store as the app does, in their own words.
+
+## The readings of 7 forms on Jotform
+
+`jotform-readings.json` holds all 354 fields of 7 employers' application forms on Jotform, in the order of the page, with the address of each form. The app's own reader, `crates/core/src/apply/form.js`, gave them in the app's own headless Chrome on 2026-12-31 at 09:48 to 09:51 IST. These are the readings from before the app touched a form, and the app sent nothing to these employers. The test in `crates/core/src/apply/rules/captured_test.rs` reads the file.
+
+The values in `value`, such as "12-31-2026", are the ones that the page itself held when it opened. The options of the lists were cut, so `choices` is empty. The reader gives `signs` since commit `c90d783f` of that day, after these readings, so it is `false` here by hand. The readings do not say whether the page calls a field a signature.

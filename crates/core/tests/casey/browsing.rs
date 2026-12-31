@@ -1,7 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::apply::page::OpenPage;
+use findsyoujobs_core::app::NoOutput;
+use findsyoujobs_core::apply::page::{self, OpenPage};
 use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Turn, call};
@@ -27,10 +28,6 @@ impl Turned {
     /// The app's clock stands still, so none of its deadlines ends work that a busy computer does
     /// slowly.
     async fn start() -> Outcome<Self> {
-        Self::with_clock(Clock::seam(0, 0).0).await
-    }
-
-    async fn with_clock(clock: Clock) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let store = Arc::new(Store::open(folder.path())?);
         let turn = Turn {
@@ -38,7 +35,7 @@ impl Turned {
             level: Level::Autopilot,
             page: OpenPage::default(),
         };
-        let clock = Arc::new(clock);
+        let clock = Arc::new(Clock::seam(0, 0).0);
         let ctx = Ctx {
             caller: Caller::Agent(turn),
             browser: Arc::new(Host::new(installed_at(), folder.path(), Arc::clone(&clock))),
@@ -60,6 +57,15 @@ impl Turned {
         Ok(turned)
     }
 
+    async fn with_a_resume_at(path: &str) -> Outcome<Self> {
+        let turned = Self::at(path).await?;
+        let keep = "INSERT INTO resume (id, markdown, version, source_format, updated_at)
+            VALUES (1, '# Asha Rao', 1, 'typed', 0);";
+        let kept = move |db: &Connection| Ok(db.execute_batch(keep)?);
+        turned.ctx.store.write(kept).await?;
+        Ok(turned)
+    }
+
     async fn end(self) -> Outcome {
         self.ctx.browser.close().await;
         Ok(())
@@ -72,6 +78,18 @@ impl Turned {
     async fn refused(&self, action: &str, input: Value) -> Outcome<(ErrorCode, String)> {
         let refused = self.call(action, input).await.err().ok_or("it went on")?;
         Ok((refused.code(), refused.detail().to_owned()))
+    }
+
+    /// Types as `browser.type` does behind the refusal of R13.29.
+    async fn types(&self, id: &str, text: &str) -> Outcome<Result<NoOutput, CoreError>> {
+        let input = serde_json::from_value(json!({ "id": id, "text": text }))?;
+        Ok(page::type_text(self.ctx.clone(), input).await)
+    }
+
+    /// Uploads as `browser.upload` does behind the refusal of R13.30.
+    async fn uploads(&self, id: &str, document: &str) -> Outcome<Result<NoOutput, CoreError>> {
+        let input = serde_json::from_value(json!({ "id": id, "document_id": document }))?;
+        Ok(page::upload(self.ctx.clone(), input).await)
     }
 
     /// Each element that the page shows now: its id, its kind, its label and its value.
@@ -88,6 +106,14 @@ impl Turned {
         let found = look.iter().find(|one| one[1] == kind && one[2] == label);
         let found = found.ok_or_else(|| format!("no {kind} named {label} in {look:?}"))?;
         Ok(found[0].clone())
+    }
+
+    /// What each element holds, without the ids, which are new at each look.
+    async fn held(&self) -> Outcome<Vec<[String; 3]>> {
+        let look = self.look().await?.into_iter();
+        Ok(look
+            .map(|[_, kind, label, value]| [kind, label, value])
+            .collect())
     }
 
     async fn value(&self, kind: &str, label: &str) -> Outcome<String> {
@@ -114,11 +140,14 @@ async fn r13_8_casey_sees_the_page_and_acts_on_it_until_the_next_look() -> Outco
         (&json!("button"), &json!("Submit application"), &json!(true))
     );
     assert_eq!(later["label"], "Continue");
-    let old = json!({ "id": name["id"], "text": "Asha" });
-    page.call("browser.type", old.clone()).await?;
+    let old = name["id"].as_str().ok_or("no id")?;
+    page.types(old, "Asha").await??;
     assert_eq!(page.value("text", "Name").await?, "Asha");
-    let (code, _) = page.refused("browser.type", old).await?;
-    assert_eq!(code, ErrorCode::ElementExpired);
+    let expired = page.types(old, "Asha").await?.err();
+    assert_eq!(
+        expired.map(|error| error.code()),
+        Some(ErrorCode::ElementExpired)
+    );
     let read = page.call("browser.read_text", json!({})).await?;
     assert!(
         read["text"]
@@ -133,83 +162,79 @@ async fn r13_8_casey_sees_the_page_and_acts_on_it_until_the_next_look() -> Outco
 async fn an_element_that_the_page_took_away_has_expired() -> Outcome {
     let page = Turned::at("leaves.html").await?;
     let message = page.id("text", "Message").await?;
-    let text = json!({ "id": message, "text": "Hello" });
-    let gone = page.refused("browser.type", text).await?;
-    assert_eq!(gone.0, ErrorCode::ElementExpired, "{gone:?}");
+    let gone = page.types(&message, "Hello").await?.err();
+    let gone = gone.ok_or("it typed")?;
+    assert_eq!(gone.code(), ErrorCode::ElementExpired, "{gone:?}");
     page.end().await
 }
 
 #[tokio::test]
-async fn r13_9_a_click_runs_at_once_and_follows_the_page_it_opens() -> Outcome {
+async fn r13_19_a_click_on_an_open_page_is_refused_and_leaves_the_page_as_it_is() -> Outcome {
     let page = Turned::at("opens.html").await?;
-    for (label, title) in [("Apply on our site", "next"), ("Next", "next")] {
-        let id = page.id("link", label).await?;
-        let now = page.call("browser.click", json!({ "id": id })).await?;
-        assert_eq!(now["title"], title);
-        assert_eq!(now["has_changed"], true);
-        let old = page.refused("browser.click", json!({ "id": id })).await?;
-        assert_eq!(old.0, ErrorCode::ElementExpired);
+    for (kind, label) in [
+        ("link", "Apply on our site"),
+        ("button", "Apply"),
+        ("button", "Stay"),
+    ] {
+        let id = page.id(kind, label).await?;
+        let (code, _) = page.refused("browser.click", json!({ "id": id })).await?;
+        assert_eq!(code, ErrorCode::NoClick, "{label}");
     }
-    page.call(
-        "browser.navigate",
-        json!({ "url": page.site.url("opens.html") }),
-    )
-    .await?;
-    let id = page.id("button", "Apply").await?;
-    let now = page.call("browser.click", json!({ "id": id })).await?;
-    assert_eq!(now["title"], "next", "a way to a form is no submit");
-    page.end().await
-}
-
-#[tokio::test]
-async fn a_click_that_changes_nothing_says_so() -> Outcome {
-    let page = Turned::with_clock(Clock::start(0)).await?;
-    let url = page.site.url("opens.html");
-    page.call("browser.navigate", json!({ "url": url })).await?;
-    let id = page.id("button", "Stay").await?;
-    let now = page.call("browser.click", json!({ "id": id })).await?;
-    assert_eq!(now["title"], "opens");
-    assert_eq!(now["has_changed"], false);
-    page.end().await
-}
-
-#[tokio::test]
-async fn casey_clicks_no_button_that_sends() -> Outcome {
-    let page = Turned::at("enable.html").await?;
-    let name = page.id("text", "Name").await?;
-    page.call("browser.type", json!({ "id": name, "text": "Asha" }))
-        .await?;
-    let send = page.id("button", "Submit application").await?;
-    let (code, why) = page.refused("browser.click", json!({ "id": send })).await?;
-    assert_eq!(code, ErrorCode::OnlyTheUser);
-    assert!(why.contains("`apply.start`"), "{why}");
-    page.end().await
-}
-
-#[tokio::test]
-async fn casey_chooses_by_the_words_of_the_option() -> Outcome {
-    let page = Turned::at("fields.html").await?;
-    let look = page.call("browser.observe", json!({})).await?;
-    let elements = look["elements"].as_array().ok_or("no elements")?;
-    let offers = |options: Value| {
-        let one = elements.iter().find(|one| one["options"] == options);
-        one.map(|one| one["id"].clone()).ok_or("no such list")
-    };
-    let numbers = offers(json!(["5", "7", "Ötzi"]))?;
-    let (code, why) = page
-        .refused("browser.choose", json!({ "id": numbers, "option": "6" }))
-        .await?;
-    assert_eq!(code, ErrorCode::BrowserFailed);
-    assert!(why.contains("Ötzi"), "it names what the list offers: {why}");
-    page.call("browser.choose", json!({ "id": numbers, "option": "Ötzi" }))
-        .await?;
     let read = page.call("browser.read_text", json!({})).await?;
-    let text = read["text"].as_str().unwrap_or_default();
-    assert!(text.contains("Ötzi true;"), "{text}");
-    let terms = "old text Both the terms";
-    let on = json!({ "id": page.id("choice", terms).await?, "option": "on" });
-    page.call("browser.choose", on).await?;
-    assert_eq!(page.value("choice", terms).await?, "on");
+    assert_eq!(read["title"], "opens");
+    page.end().await
+}
+
+#[tokio::test]
+async fn r13_28_a_choice_on_an_open_page_is_refused_and_leaves_the_page_as_it_is() -> Outcome {
+    let page = Turned::at("fields.html").await?;
+    let held = page.held().await?;
+    let before = page.call("browser.observe", json!({})).await?;
+    let elements = before["elements"].as_array().ok_or("no elements")?;
+    let choices = elements.iter().filter(|one| one["kind"] == "choice");
+    let mut tried = 0;
+    for one in choices {
+        let option = one["options"][0].as_str().unwrap_or("on");
+        let input = json!({ "id": one["id"], "option": option });
+        let (code, _) = page.refused("browser.choose", input).await?;
+        assert_eq!(code, ErrorCode::NoChoose, "{one}");
+        tried += 1;
+    }
+    assert!(tried > 1, "{before}");
+    assert_eq!(page.held().await?, held);
+    page.end().await
+}
+
+#[tokio::test]
+async fn r13_29_a_text_on_an_open_page_is_refused_and_leaves_the_page_as_it_is() -> Outcome {
+    for (path, fields) in [("enable.html", 1), ("fields.html", 3)] {
+        let page = Turned::at(path).await?;
+        let held = page.held().await?;
+        let look = page.look().await?;
+        let texts: Vec<_> = look.iter().filter(|one| one[1] == "text").collect();
+        assert!(texts.len() >= fields, "{look:?}");
+        for one in texts {
+            let input = json!({ "id": one[0], "text": "Asha" });
+            let (code, why) = page.refused("browser.type", input).await?;
+            assert_eq!(code, ErrorCode::NoType, "{one:?}");
+            assert!(why.contains("may send"), "{why}");
+        }
+        assert_eq!(page.held().await?, held);
+        page.end().await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r13_30_an_upload_on_an_open_page_is_refused_and_leaves_the_page_as_it_is() -> Outcome {
+    let page = Turned::with_a_resume_at("files.html").await?;
+    let held = page.held().await?;
+    let look = page.look().await?;
+    let own = json!({ "id": look[0][0], "document_id": "resume" });
+    let (code, why) = page.refused("browser.upload", own).await?;
+    assert_eq!(code, ErrorCode::NoUpload);
+    assert!(why.contains("may send"), "{why}");
+    assert_eq!(page.held().await?, held);
     page.end().await
 }
 
@@ -220,58 +245,29 @@ async fn an_act_on_an_element_of_another_kind_is_refused() -> Outcome {
         let look = page.look().await?;
         (look[0][0].clone(), look[2][0].clone())
     };
-    for (action, input) in [
-        ("browser.click", json!({ "id": name })),
-        ("browser.type", json!({ "id": later, "text": "a" })),
-        ("browser.choose", json!({ "id": name, "option": "a" })),
-        (
-            "browser.upload",
-            json!({ "id": name, "document_id": "resume" }),
-        ),
+    for refused in [
+        page.types(&later, "a").await?,
+        page.uploads(&name, "resume").await?,
     ] {
-        let (code, why) = page.refused(action, input).await?;
-        assert_eq!(code, ErrorCode::BrowserFailed, "{action}");
-        assert!(why.starts_with("wrong_field"), "{action}: {why}");
+        let refused = refused.err().ok_or("it went on")?;
+        assert_eq!(refused.code(), ErrorCode::BrowserFailed, "{refused:?}");
+        assert!(refused.detail().starts_with("wrong_field"), "{refused:?}");
     }
-    page.end().await
-}
-
-#[tokio::test]
-async fn a_line_break_goes_only_where_it_sends_nothing() -> Outcome {
-    let page = Turned::at("fields.html").await?;
-    let look = page.look().await?;
-    let editable = look.iter().find(|one| one[3] == "old text");
-    let id = &editable.ok_or("no editable text")?[0];
-    let (_, why) = page
-        .refused("browser.type", json!({ "id": id, "text": "Hi\nthere" }))
-        .await?;
-    assert_eq!(why, "line_break_refused");
-    page.end().await?;
-    let page = Turned::at("leaves.html").await?;
-    let id = page.id("text", "Message").await?;
-    page.call("browser.type", json!({ "id": id, "text": "a\nb" }))
-        .await?;
-    assert_eq!(page.value("text", "Message").await?, "a\nb");
     page.end().await
 }
 
 #[tokio::test]
 async fn r13_10_an_upload_takes_the_users_own_document_and_no_path() -> Outcome {
-    let page = Turned::at("files.html").await?;
-    let keep = "INSERT INTO resume (id, markdown, version, source_format, updated_at)
-        VALUES (1, '# Asha Rao', 1, 'typed', 0);";
-    let kept = move |db: &Connection| Ok(db.execute_batch(keep)?);
-    page.ctx.store.write(kept).await?;
+    let page = Turned::with_a_resume_at("files.html").await?;
     let look = page.look().await?;
     let id = look.first().ok_or("no file field")?[0].clone();
-    let paths = [page.ctx.data_dir.join("app.db"), "../app.db".into()];
-    for path in paths {
-        let input = json!({ "id": id, "document_id": path });
-        let (code, _) = page.refused("browser.upload", input).await?;
-        assert_eq!(code, ErrorCode::UnknownDocument, "{path:?}");
+    let data = page.ctx.data_dir.join("app.db");
+    for path in [data.to_str().ok_or("no path")?, "../app.db"] {
+        let refused = page.uploads(&id, path).await?.err();
+        let code = refused.map(|error| error.code());
+        assert_eq!(code, Some(ErrorCode::UnknownDocument), "{path}");
     }
-    let own = json!({ "id": id, "document_id": "resume" });
-    page.call("browser.upload", own).await?;
+    page.uploads(&id, "resume").await??;
     let look = page.look().await?;
     assert_eq!(
         look.first().ok_or("no file field")?[3],

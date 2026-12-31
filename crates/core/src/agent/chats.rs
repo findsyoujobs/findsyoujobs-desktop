@@ -1,18 +1,20 @@
 //! The chats of the window: the list, the messages, and what the user does to them
 //! (`coding-agent/specs/13-chat-agent.md` section 5.3).
 
+use std::collections::{HashMap, HashSet};
+
 use findsyoujobs_store::chats::{self as rows, CardState, Level, New, Role};
-use findsyoujobs_store::ops::{RequestedBy, State};
+use findsyoujobs_store::ops::{self, RequestedBy, State, Work};
 use findsyoujobs_store::{Connection, StoreError, holds, jobs, llm};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::change::{Change, FieldChange};
+use super::change::{BoardStep, Change, FieldChange};
 use super::plan::Plan;
 use super::reply::Call;
-use super::step::Ran;
+use super::step::{Ran, stands};
 use super::turn;
 use crate::app::NoOutput;
 use crate::dispatch::{ACTIONS, Ctx, call};
@@ -108,7 +110,7 @@ pub struct ChatTurn {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Chat {
     pub card: ChatCard,
-    /// What the turn waits for before it goes on, or null.
+    /// What the turn, or the work that a turn queued, waits for before it goes on, or null.
     pub waits_for: Option<Hold>,
     pub messages: Vec<ChatMessage>,
 }
@@ -165,7 +167,7 @@ pub enum StepState {
     Waiting,
     Done,
     Failed,
-    /// The turn ended before the tool did.
+    /// The turn ended before the tool did, or the user stopped the work that the tool queued.
     Stopped,
 }
 
@@ -245,14 +247,19 @@ pub(super) async fn changing<T: Send + 'static>(
     id: &str,
     job: impl FnOnce(&Connection, &str) -> Result<T, StoreError> + Send + 'static,
 ) -> Result<T, CoreError> {
-    let (events, id) = (ctx.events.clone(), id.to_owned());
-    let changed = Event::ChatChanged { id: id.clone() };
-    let tell = move |_: &T| {
+    let (tell, id) = (tell(ctx, id), id.to_owned());
+    let job = move |db: &_| job(db, &id);
+    Ok(ctx.store.write_then(job, |_| tell()).await?)
+}
+
+/// Tells every window that the chat changed.
+fn tell(ctx: &Ctx, id: &str) -> impl FnOnce() + Send + 'static {
+    let (events, changed) = (ctx.events.clone(), Event::ChatChanged { id: id.to_owned() });
+    move || {
         if let Err(error) = events.send(changed) {
             eprintln!("no window heard that a chat changed: {error}");
         }
-    };
-    Ok(ctx.store.write_then(move |db| job(db, &id), tell).await?)
+    }
 }
 
 impl TryFrom<rows::Chat> for ChatCard {
@@ -290,8 +297,12 @@ impl TryFrom<rows::Chat> for ChatCard {
     }
 }
 
-/// `goes_on` is the turn that has not ended.
-fn message(row: rows::Message, goes_on: Option<&str>) -> Result<ChatMessage, CoreError> {
+/// `goes_on` is the turn that has not ended, and `work` is what the message's own turn queued.
+fn message(
+    row: rows::Message,
+    goes_on: Option<&str>,
+    work: &[Work],
+) -> Result<ChatMessage, CoreError> {
     let has_ended = row.operation_id.as_deref() != goes_on;
     let mut plan = None;
     let mut change = None;
@@ -304,6 +315,7 @@ fn message(row: rows::Message, goes_on: Option<&str>) -> Result<ChatMessage, Cor
                 can_undo: state == CardState::Open,
             });
             let (state, error_code) = match ran.outcome {
+                Some(outcome) if outcome.state == StepState::Waiting => stands(work)?,
                 Some(outcome) => (outcome.state, outcome.code),
                 None if has_ended => (StepState::Stopped, None),
                 None => (StepState::Running, None),
@@ -317,6 +329,7 @@ fn message(row: rows::Message, goes_on: Option<&str>) -> Result<ChatMessage, Cor
         }
         Role::Casey if row.card.is_some() => {
             let mut shown = Plan::of(&row)?;
+            shown.settle(stands(work)?.0);
             if has_ended {
                 shown.end(StepState::Stopped, None);
             }
@@ -359,18 +372,23 @@ pub async fn get(ctx: Ctx, input: ChatInput) -> Result<Chat, CoreError> {
         let Some(chat) = rows::get(db, &id)? else {
             return Ok(None);
         };
-        let hold = match &chat.turn {
-            Some((turn, _)) => holds::of(db, turn)?,
-            None => None,
-        };
-        Ok(Some((chat, hold, rows::messages(db, &id)?)))
+        let messages = rows::messages(db, &id)?;
+        let turns = messages.iter().filter_map(|row| row.operation_id.clone());
+        let turns: HashSet<_> = turns.collect();
+        let work = |turn: String| Ok((ops::work_of(db, &turn, 0)?, turn));
+        let works: Result<Vec<_>, StoreError> = turns.into_iter().map(work).collect();
+        let works = works?.into_iter().map(|(work, turn)| (turn, work));
+        let works: HashMap<_, _> = works.collect();
+        Ok(Some((chat, holds::of_chat(db, &id)?, messages, works)))
     };
     let read = ctx.store.read(read).await?;
-    let (chat, hold, messages) = read.ok_or_else(|| unknown(&input.id))?;
+    let (chat, hold, messages, works) = read.ok_or_else(|| unknown(&input.id))?;
     let turn = chat.turn.as_ref().map(|(id, _)| id.clone());
-    let messages = messages
-        .into_iter()
-        .map(|row| message(row, turn.as_deref()));
+    let messages = messages.into_iter().map(|row| {
+        let work = row.operation_id.as_ref().and_then(|turn| works.get(turn));
+        let work = work.map(Vec::as_slice).unwrap_or_default();
+        message(row, turn.as_deref(), work)
+    });
     Ok(Chat {
         messages: messages.collect::<Result<_, _>>()?,
         waits_for: hold.map(Hold::of).transpose()?,
@@ -455,25 +473,56 @@ pub async fn delete(ctx: Ctx, input: ChatInput) -> Result<NoOutput, CoreError> {
 }
 
 /// Puts back what 1 step of Casey's changed, with the calls that its card keeps. They run as the
-/// user's own.
-pub async fn undo(ctx: Ctx, input: UndoChange) -> Result<Chat, CoreError> {
-    let (id, message_id) = (input.id.clone(), input.message_id.clone());
-    let read = move |db: &_| rows::messages(db, &id);
-    let mut messages = ctx.store.read(read).await?.into_iter();
-    let step = messages.find(|message| message.id == message_id);
+/// user's own. Those of a job board run in the transaction that reads the card and ends it, so the user's
+/// own turn of the switch never falls between them (R5.40).
+pub async fn undo(ctx: Ctx, UndoChange { id, message_id }: UndoChange) -> Result<Chat, CoreError> {
+    let (now, chat, message) = (ctx.clock.now(), id.clone(), message_id.clone());
+    let put_back = move |db: &Connection| {
+        let (change, steps) = match to_undo(db, &chat, &message) {
+            Ok(found) => found,
+            Err(error) => return Ok(Err(error)),
+        };
+        let Some(steps) = steps else {
+            return Ok(Ok(Some(change)));
+        };
+        for step in steps {
+            step.take(db, now)?;
+        }
+        rows::set_card(db, &message, Some(&(json!(change), CardState::Done)))?;
+        Ok(Ok(None))
+    };
+    let tell = tell(&ctx, &id);
+    let tell = |left: &Result<Option<Change>, _>| {
+        if matches!(left, Ok(None)) {
+            tell();
+        }
+    };
+    if let Some(change) = ctx.store.write_then(put_back, tell).await?? {
+        for Call { tool, args } in &change.undo {
+            call(ACTIONS, ctx.clone(), tool, Value::Object(args.clone())).await?;
+        }
+        let card = (json!(change), CardState::Done);
+        let undone = move |db: &Connection, _: &str| rows::set_card(db, &message_id, Some(&card));
+        changing(&ctx, &id, undone).await?;
+    }
+    get(ctx, ChatInput { id }).await
+}
+
+/// The change of a step that the user can still put back, and its steps when it is of a job board.
+fn to_undo(
+    db: &Connection,
+    chat: &str,
+    message: &str,
+) -> Result<(Change, Option<Vec<BoardStep>>), CoreError> {
+    let mut messages = rows::messages(db, chat)?.into_iter();
+    let step = messages.find(|one| one.id == message);
     let change = step.as_ref().map(Change::of).transpose()?.flatten();
-    let (Some(step), Some((change, CardState::Open))) = (step, change) else {
-        let detail = format!("the message {} has nothing to undo", input.message_id);
+    let Some((change, CardState::Open)) = change else {
+        let detail = format!("the message {message} has nothing to undo");
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     };
-    for Call { tool, args } in &change.undo {
-        call(ACTIONS, ctx.clone(), tool, Value::Object(args.clone())).await?;
-    }
-    let card = (json!(change), CardState::Done);
-    let undone =
-        move |db: &Connection, _: &str| rows::rewrite(db, &step.id, &step.body, Some(&card));
-    changing(&ctx, &input.id, undone).await?;
-    get(ctx, ChatInput { id: input.id }).await
+    let steps = change.board_steps()?;
+    Ok((change, steps))
 }
 
 /// Keeps the user's message and queues the turn that answers it. A turn that goes on reads the message

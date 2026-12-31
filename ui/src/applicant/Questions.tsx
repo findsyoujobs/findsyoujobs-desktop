@@ -1,5 +1,6 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { AskedQuestion, FormQuestion } from "../api/types";
+import { Icon } from "../icons";
 import { Select } from "../Select";
 import { strong } from "../settings/controls";
 import type { Ready } from "../shell";
@@ -12,7 +13,46 @@ export const factName = "text-13.5 leading-1.4 font-semibold";
 type Asked = FormQuestion & Partial<Pick<AskedQuestion, "refused" | "is_open">>;
 type Props = { shell: Ready; keep: (key: string, answer: string) => void; sent?: Sends | undefined };
 
-function Question({ shell: { t, settings }, keep, sent, question: { key, label, kind, options, answer, refused, is_open = false, sends } }: Props & { question: Asked }) {
+function Several({ t, keep, describedBy, labelledBy, question: { key, label, options, answer, refused } }: { t: Ready["t"]; keep: Props["keep"]; describedBy: string | undefined; labelledBy: string; question: Asked }) {
+  const kept = (answer ?? refused?.answer)?.split("\n");
+  const [ticked, tick] = useState(options.filter((option) => kept?.includes(option)));
+  return (
+    <form
+      role="group"
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      onSubmit={(event) => {
+        event.preventDefault();
+        keep(key, options.filter((option) => ticked.includes(option)).join("\n"));
+      }}
+      className="flex flex-col items-start gap-2"
+    >
+      {options.map((option) => (
+        <label key={option} className="flex items-start gap-2 text-13 leading-1.45">
+          <span className="mt-px grid size-4 shrink-0 place-items-center text-white *:[grid-area:1/1]">
+            <input
+              type="checkbox"
+              required={ticked.length === 0}
+              checked={ticked.includes(option)}
+              onChange={({ target }) => tick(target.checked ? [...ticked, option] : ticked.filter((one) => one !== option))}
+              className="size-4 appearance-none rounded-[5px] border-[1.5px] border-ringStrong bg-panel checked:border-acc checked:bg-acc"
+            />
+            {ticked.includes(option) && <Icon name="check" size={12} />}
+          </span>
+          <span dir="auto" className="wrap-anywhere">
+            {option}
+          </span>
+        </label>
+      ))}
+      <button type="submit" aria-label={`${t("applicant.keep")}, ${label}`} className={strong}>
+        {t("applicant.keep")}
+      </button>
+    </form>
+  );
+}
+
+function Question({ shell: { t, settings }, keep, sent, question }: Props & { question: Asked }) {
+  const { key, label, kind, options, answer, refused, is_open = false, sends } = question;
   const id = useId();
   const why = refused && is_open ? `${id}-why` : undefined;
   const going = sent?.key === key ? sent.companies : [];
@@ -39,7 +79,9 @@ function Question({ shell: { t, settings }, keep, sent, question: { key, label, 
           {refused.error !== "" && <span className="block font-normal">{refused.error}</span>}
         </p>
       )}
-      {options.length > 0 ? (
+      {kind === "choices" ? (
+        <Several key={answer} t={t} keep={keep} labelledBy={id} describedBy={about} question={question} />
+      ) : options.length > 0 ? (
         <Select labelledBy={id} describedBy={about} value={answer ?? ""} pick={(picked) => keep(key, picked)}>
           <option value="" disabled>
             {t("applicant.pick")}

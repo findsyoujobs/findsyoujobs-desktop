@@ -155,10 +155,10 @@ function Pill({ health, size, children }: { health: Health; size: string; childr
   );
 }
 
-function Tile({ company }: { company: Company }) {
+export function Tile({ company, small = false }: { company: Company; small?: boolean }) {
   return (
-    <span aria-hidden className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-15 font-extrabold text-ink2">
-      {company === "local" ? <Icon name="window" size={18} /> : companies[company].charAt(0)}
+    <span aria-hidden className={`grid shrink-0 place-items-center bg-fill font-extrabold text-ink2 ${small ? "size-[26px] rounded-[7px] text-12" : "size-[34px] rounded-[9px] text-15"}`}>
+      {company === "local" ? <Icon name="window" size={small ? 14 : 18} /> : companies[company].charAt(0)}
     </span>
   );
 }
