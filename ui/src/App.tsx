@@ -13,6 +13,7 @@ import type { OnboardingStore } from "./onboarding/store";
 import { sendReady } from "./ready";
 import { ReferralsBanner } from "./referrals/Banner";
 import { Referrals } from "./referrals/Referrals";
+import { SignInSheet } from "./referrals/SignIn";
 import type { ReferralsStore } from "./referrals/store";
 import { waitingOnYou } from "./referrals/words";
 import { Blocks, MyResume } from "./resume/MyResume";
@@ -135,6 +136,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         </div>
         <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} referrals={referrals} wide={wide} place={place} open={open} />
       </div>
+      <SignInSheet shell={shell} store={referrals} live={live} />
     </div>
   );
 }

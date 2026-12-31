@@ -1488,6 +1488,17 @@
       "then": "Daarna verstuurt de app hoogstens {{number}} uitnodigingen per dag.",
       "details": "Details tonen"
     },
+    "sheet": {
+      "page": "De eigen pagina van {{site}}",
+      "line": "Dit is de eigen pagina van {{site}}, in de eigen Chrome van de app. Je gewone Chrome blijft zoals die is, en de app bewaart je wachtwoord niet.",
+      "waiting": "Wachten op {{site}}",
+      "in": "Ingelogd.",
+      "again_one": "{{number}} verzoek om een aanbeveling gaat weer uit, in hetzelfde rustige tempo.",
+      "again_other": "{{number}} verzoeken om een aanbeveling gaan weer uit, in hetzelfde rustige tempo.",
+      "ready": "De app kan nu om aanbevelingen vragen.",
+      "failed": "Je bent niet ingelogd",
+      "over": "15 minuten lang logde niemand in, dus sloot de app de pagina."
+    },
     "settings": {
       "account": "Jouw {{site}}",
       "off": "Sollicitaties gaan uit zonder vraag om een aanbeveling.",

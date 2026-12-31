@@ -1488,6 +1488,17 @@
       "then": "After it the app sends at most {{number}} invites a day.",
       "details": "Show details"
     },
+    "sheet": {
+      "page": "{{site}}'s own page",
+      "line": "This is {{site}}'s own page, in the app's own Chrome. Your everyday Chrome stays as it is, and the app does not keep your password.",
+      "waiting": "Waiting for {{site}}",
+      "in": "Signed in.",
+      "again_one": "{{number}} referral ask goes out again, at the same slow pace.",
+      "again_other": "{{number}} referral asks go out again, at the same slow pace.",
+      "ready": "The app can ask for referrals now.",
+      "failed": "You are not signed in",
+      "over": "Nobody signed in for 15 minutes, so the app closed the page."
+    },
     "settings": {
       "account": "Your {{site}}",
       "off": "Applications go out with no referral ask.",

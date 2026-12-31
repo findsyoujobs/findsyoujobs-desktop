@@ -79,6 +79,7 @@ export function job(title: string, company: string, more: Partial<JobReferral> =
 /** What the core knows of the people and the asks, and what each action leaves behind. */
 export function fakeReferrals() {
   let list: Referrals = { account: off, jobs: [] };
+  let signIns = 0;
 
   function change(next: Partial<PeopleAccount>): PeopleAccount {
     list = { ...list, account: { ...list.account, ...next } };
@@ -94,6 +95,8 @@ export function fakeReferrals() {
       list = { account: account(more), jobs };
     },
     change,
+    /** The operation of the newest sign-in. */
+    signIn: () => `sign-in-${signIns}`,
     /** Moves a person to another standing, as the app's work does. */
     stand(name: string, standing: ReferralPerson["standing"]): void {
       everybody((one) => (one.name === name ? { ...one, standing, asks: one.asks.map((sent) => ({ ...sent, goes_at: null })) } : one));
@@ -107,7 +110,8 @@ export function fakeReferrals() {
         case "people.check":
           return list.account;
         case "people.connect":
-          return change({ signing_in: "sign-in-1" });
+          signIns += 1;
+          return change({ signing_in: `sign-in-${signIns}` });
         case "people.disconnect":
           return change({ state: "off", name: "", checked_at: null });
         case "people.resume":

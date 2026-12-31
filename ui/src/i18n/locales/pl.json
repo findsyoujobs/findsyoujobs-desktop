@@ -1508,6 +1508,19 @@
       "then": "Potem aplikacja wysyła dziennie najwyżej tyle zaproszeń: {{number}}.",
       "details": "Pokaż szczegóły"
     },
+    "sheet": {
+      "page": "Strona {{site}}",
+      "line": "To jest strona {{site}}, w osobnym Chrome aplikacji. Twój zwykły Chrome zostaje bez zmian, a aplikacja nie przechowuje twojego hasła.",
+      "waiting": "Czekanie na {{site}}",
+      "in": "Zalogowano.",
+      "again_one": "{{number}} prośba o polecenie znów wychodzi, w tym samym wolnym tempie.",
+      "again_few": "{{number}} prośby o polecenie znów wychodzą, w tym samym wolnym tempie.",
+      "again_many": "{{number}} próśb o polecenie znów wychodzi, w tym samym wolnym tempie.",
+      "again_other": "{{number}} prośby o polecenie znów wychodzi, w tym samym wolnym tempie.",
+      "ready": "Aplikacja może teraz prosić o polecenia.",
+      "failed": "Nie zalogowano",
+      "over": "Przez 15 minut nikt się nie zalogował, więc aplikacja zamknęła stronę."
+    },
     "settings": {
       "account": "Twój {{site}}",
       "off": "Zgłoszenia wychodzą bez prośby o polecenie.",

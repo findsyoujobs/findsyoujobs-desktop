@@ -1,14 +1,18 @@
 import { call, type Input, on } from "../api/client";
-import type { PeopleSettings, Referrals } from "../api/types";
+import type { ErrorCode, OperationState, PeopleSettings, Referrals } from "../api/types";
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
 type Listed = { phase: "listed"; list: Referrals };
 export type Act = "read" | "check" | "connect" | "disconnect" | "resume" | "set" | "find" | "stop" | "never" | "apply" | "start" | "link";
+/** A sign-in on the site's own page, and how it ended: with the candidate signed in, or with an error. */
+export type SignIn = { operation: string; ended?: "signed_in" | ErrorCode };
 export type ReferralsState = {
   people: Loading | Unopened | Listed;
   /** The last act that the core refused. */
   failed?: { act: Act; error: unknown } | undefined;
+  /** The sign-in whose sheet stands open. */
+  signIn?: SignIn | undefined;
 };
 export type ReferralsStore = {
   read: () => ReferralsState;
@@ -18,8 +22,8 @@ export type ReferralsStore = {
   readReplies: () => void;
   check: () => void;
   connect: () => void;
-  /** Ends the sign-in that shows its page now. */
-  cancelSignIn: (operation: string) => void;
+  /** Ends the sign-in that shows its page now, or closes the sheet of one that ended. */
+  leaveSignIn: () => void;
   disconnect: () => void;
   /** Goes on after the candidate did the site's check. */
   resume: () => void;
@@ -36,11 +40,12 @@ export type ReferralsStore = {
 
 const kinds = /^(people|referral)_/;
 
-/** Keeps the people, the asks and the account in step with the core. `moved` hears that an application moved. */
-export function startReferrals(moved: () => void): ReferralsStore {
+/** Keeps the people, the asks and the account in step with the core. `moved` hears that an application moved, and `signing` that a sign-in opens its page. */
+export function startReferrals(moved: () => void, signing: () => void): ReferralsStore {
   const watchers = new Set<() => void>();
   let state: ReferralsState = { people: { phase: "loading" } };
   let asked = 0;
+  let over: Required<SignIn> | undefined;
 
   function show(next: Partial<ReferralsState>): void {
     state = { ...state, ...next };
@@ -49,12 +54,31 @@ export function startReferrals(moved: () => void): ReferralsStore {
     }
   }
 
+  function signIn(operation: string | null): void {
+    if (operation === null || operation === state.signIn?.operation) return;
+    show({ signIn: operation === over?.operation ? over : { operation } });
+    signing();
+  }
+
+  function signInEnds(operation: string, stands: OperationState, code: ErrorCode | null): void {
+    if (stands === "cancelled") {
+      if (operation === state.signIn?.operation) show({ signIn: undefined });
+      return;
+    }
+    const ended = stands === "succeeded" ? "signed_in" : code;
+    if (ended === null) return;
+    over = { operation, ended };
+    if (operation === state.signIn?.operation) show({ signIn: over });
+  }
+
   async function load(): Promise<void> {
     asked += 1;
     const turn = asked;
     try {
       const list = await call("referrals.list", {});
-      if (turn === asked) show({ people: { phase: "listed", list } });
+      if (turn !== asked) return;
+      show({ people: { phase: "listed", list } });
+      signIn(list.account.signing_in);
     } catch (error: unknown) {
       reportError(error);
       if (turn === asked && state.people.phase !== "listed") show({ people: { phase: "unopened", error } });
@@ -89,7 +113,8 @@ export function startReferrals(moved: () => void): ReferralsStore {
     void load();
     moved();
   }).catch(reportError);
-  on("operation.changed", ({ kind, progress }) => {
+  on("operation.changed", ({ id, kind, state: stands, progress, error_code }) => {
+    if (kind === "people_sign_in") signInEnds(id, stands, error_code);
     if (kinds.test(kind) && progress === null) void load();
   }).catch(reportError);
 
@@ -104,8 +129,12 @@ export function startReferrals(moved: () => void): ReferralsStore {
     refresh: () => void load(),
     readReplies: () => run("read", "contacts.sync", {}),
     check: () => run("check", "people.check", {}),
-    connect: () => run("connect", "people.connect", {}),
-    cancelSignIn: (id) => run("connect", "operations.cancel", { id }),
+    connect: () => void act("connect", async () => signIn((await call("people.connect", {})).signing_in)),
+    leaveSignIn() {
+      const { signIn: sheet } = state;
+      if (sheet?.ended === undefined && sheet !== undefined) run("connect", "operations.cancel", { id: sheet.operation });
+      else show({ signIn: undefined });
+    },
     disconnect: () => run("disconnect", "people.disconnect", {}),
     resume: () => run("resume", "people.resume", {}),
     set: (settings) => run("set", "people.set", settings),

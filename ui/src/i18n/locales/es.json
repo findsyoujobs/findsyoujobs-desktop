@@ -1498,6 +1498,18 @@
       "then": "Después, la app envía como mucho {{number}} invitaciones al día.",
       "details": "Ver detalles"
     },
+    "sheet": {
+      "page": "La página de {{site}}",
+      "line": "Esta es la página de {{site}}, en el Chrome propio de la aplicación. Tu Chrome de siempre queda como está, y la aplicación no guarda tu contraseña.",
+      "waiting": "Esperando a {{site}}",
+      "in": "Sesión iniciada.",
+      "again_one": "{{number}} petición de recomendación vuelve a salir, al mismo ritmo lento.",
+      "again_many": "{{number}} de peticiones de recomendación vuelven a salir, al mismo ritmo lento.",
+      "again_other": "{{number}} peticiones de recomendación vuelven a salir, al mismo ritmo lento.",
+      "ready": "La aplicación ya puede pedir recomendaciones.",
+      "failed": "No has iniciado sesión",
+      "over": "Nadie inició sesión en 15 minutos, así que la aplicación cerró la página."
+    },
     "settings": {
       "account": "Tu {{site}}",
       "off": "Las candidaturas salen sin pedir recomendación.",

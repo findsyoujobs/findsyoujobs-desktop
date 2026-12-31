@@ -1488,6 +1488,17 @@
       "then": "Danach sendet die App höchstens {{number}} Einladungen am Tag.",
       "details": "Einzelheiten zeigen"
     },
+    "sheet": {
+      "page": "Die Seite von {{site}}",
+      "line": "Das ist die Seite von {{site}} selbst, im eigenen Chrome der App. Dein normales Chrome bleibt, wie es ist, und die App behält dein Passwort nicht.",
+      "waiting": "Warten auf {{site}}",
+      "in": "Angemeldet.",
+      "again_one": "{{number}} Bitte um eine Empfehlung geht wieder raus, im selben ruhigen Tempo.",
+      "again_other": "{{number}} Bitten um eine Empfehlung gehen wieder raus, im selben ruhigen Tempo.",
+      "ready": "Die App kann jetzt um Empfehlungen bitten.",
+      "failed": "Du bist nicht angemeldet",
+      "over": "15 Minuten lang hat sich niemand angemeldet, darum hat die App die Seite geschlossen."
+    },
     "settings": {
       "account": "Dein {{site}}",
       "off": "Bewerbungen gehen ohne Bitte um eine Empfehlung raus.",
