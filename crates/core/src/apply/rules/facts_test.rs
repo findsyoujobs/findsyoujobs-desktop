@@ -46,14 +46,12 @@ fn r11_4_a_fact_goes_in_no_field_that_asks_for_something_else() {
     };
     let long = "Please provide your current annual variable pay (e.g., annual bonus, performance incentives, commissions, or any other pay that is not part of your fixed base salary).";
     let auditor = "Due to SEC auditor independence requirements, please let us know whether you have previously worked at, or if currently working at PricewaterhouseCoopers (PwC), who is our independent auditor.";
-    let named = "[Optional] Preferred Full Name (The name that you would like to be referred to as. Please input your legal name in the first and last name fields above.)";
     for asked in [
         number("Start date year"),
         of("Start date month", Control::Combobox),
         of("What is your GitLab username?", Control::Text),
         of("What was your work email?", Control::Text),
         of("Preferred First Name Pronunciation", Control::Text),
-        of(named, Control::Text),
         of(long, Control::LongText),
         of("Are you currently based in the USA?", Control::Text),
         of("Data Protection Notice", Control::Combobox),

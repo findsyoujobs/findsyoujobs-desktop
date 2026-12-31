@@ -104,6 +104,7 @@ pub enum ErrorCode {
     NeedsAnswer,
     AnswerNotOffered,
     FileNeeded,
+    NameNeeded,
     AccountNeeded,
     CaptchaShown,
     EmailCodeNeeded,

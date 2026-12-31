@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use rusqlite::{Connection, Row};
@@ -16,9 +17,21 @@ const DROP_UNFOLLOWED: &str =
 const FOLLOWED: &str = "SELECT url, source, ifnull(company,
         (SELECT company FROM jobs WHERE board_url = sources.url LIMIT 1))
     FROM sources WHERE followed_at IS NOT NULL ORDER BY followed_at, rowid";
+const TURN_OFF: &str = "INSERT OR IGNORE INTO boards_off (source) VALUES (?1)";
+const TURN_ON: &str = "DELETE FROM boards_off WHERE source = ?1";
+const TURNED_OFF: &str = "SELECT source FROM boards_off";
 
-pub(crate) const STATEMENTS: &[&str] =
-    &[FOLLOW, ENABLED, NAME, UNFOLLOW, DROP_UNFOLLOWED, FOLLOWED];
+pub(crate) const STATEMENTS: &[&str] = &[
+    FOLLOW,
+    ENABLED,
+    NAME,
+    UNFOLLOW,
+    DROP_UNFOLLOWED,
+    FOLLOWED,
+    TURN_OFF,
+    TURN_ON,
+    TURNED_OFF,
+];
 
 /// 1 job board. The app ships with some, and the candidate follows others.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,7 +46,7 @@ pub struct Source {
 /// Adds a board the candidate follows. A board already there becomes followed and is turned on.
 pub fn follow(db: &Connection, url: &str, source: &str, now: i64) -> Result<(), StoreError> {
     db.execute(FOLLOW, (new_id(), url, source, now))?;
-    Ok(())
+    set_enabled(db, source, true)
 }
 
 /// The boards the scan reads: the followed ones, the oldest first, then the others in the order they ship in.
@@ -57,6 +70,20 @@ pub fn unfollow(db: &Connection, url: &str) -> Result<(), StoreError> {
 /// The boards the candidate follows, the oldest first.
 pub fn followed(db: &Connection) -> Result<Vec<Source>, StoreError> {
     boards(db, FOLLOWED)
+}
+
+/// Turns a job board of many companies on or off. Each one is on until the candidate turns it off.
+pub fn set_enabled(db: &Connection, source: &str, is_enabled: bool) -> Result<(), StoreError> {
+    let turn = if is_enabled { TURN_ON } else { TURN_OFF };
+    db.execute(turn, [source])?;
+    Ok(())
+}
+
+/// The job boards of many companies that the candidate turned off.
+pub fn turned_off(db: &Connection) -> Result<BTreeSet<String>, StoreError> {
+    let mut query = db.prepare(TURNED_OFF)?;
+    let read = query.query_map([], |row| row.get(0))?;
+    Ok(read.collect::<Result<_, _>>()?)
 }
 
 /// When a pause that a board's host asked for at `now` is over.

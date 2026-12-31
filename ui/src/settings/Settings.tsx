@@ -6,6 +6,7 @@ import type { ApplicationsStore } from "../applications/tracker";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import type { UsageStore } from "../usage/store";
+import { JobBoards } from "../wanted/JobBoards";
 import { Schedule } from "../wanted/Schedule";
 import { Wanted } from "../wanted/Wanted";
 import type { WantedStore } from "../wanted/store";
@@ -83,6 +84,7 @@ export function Settings({ shell, discover, applicant, models, wanted, mailbox, 
           {section === "wanted" && (
             <>
               <Wanted shell={shell} store={wanted} models={models} fix={() => open("models")} />
+              <JobBoards shell={shell} discover={discover} />
               <Schedule shell={shell} store={wanted} discover={discover} />
               <p className={foot}>{t("wanted.next_scan")}</p>
             </>

@@ -144,7 +144,7 @@ LANGUAGES = {
 
 
 def _changed(root: str, base: str) -> list[str]:
-    command = ["git", "diff", "--name-only", "--diff-filter=d", "-z", base, "HEAD"]
+    command = ["git", "diff", "--name-only", "--diff-filter=d", "-z", f"{base}...HEAD"]
     return subprocess.run(command, cwd=root, check=True, stdout=subprocess.PIPE, text=True).stdout.split("\0")[:-1]
 
 

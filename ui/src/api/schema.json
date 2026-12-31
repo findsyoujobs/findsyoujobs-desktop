@@ -2004,6 +2004,25 @@
       "title": "EmptyTitle",
       "type": "object"
     },
+    "Enabled": {
+      "additionalProperties": false,
+      "description": "The input of `sources.set_enabled`.",
+      "properties": {
+        "is_enabled": {
+          "type": "boolean"
+        },
+        "source": {
+          "description": "A `source` of the `job_boards` that `sources.list` returns, such as `naukri`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "is_enabled"
+      ],
+      "title": "Enabled",
+      "type": "object"
+    },
     "ErrorCode": {
       "description": "Why an action failed. The UI shows the translation of `error.<code>`.",
       "enum": [
@@ -2102,6 +2121,7 @@
         "needs_answer",
         "answer_not_offered",
         "file_needed",
+        "name_needed",
         "account_needed",
         "captcha_shown",
         "email_code_needed",
@@ -6350,6 +6370,45 @@
       "title": "SearchPart",
       "type": "string"
     },
+    "SearchedBoard": {
+      "description": "A job board of many companies. A scan searches it for the user's titles and places, or reads its newest jobs.",
+      "properties": {
+        "countries": {
+          "description": "The countries it has jobs in, by their ISO 3166-1 alpha-2 codes. Empty when it has jobs in every country.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "is_enabled": {
+          "description": "False once the user turned it off.",
+          "type": "boolean"
+        },
+        "last_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastRead"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the last finished scan did not include this board."
+        },
+        "source": {
+          "description": "The kind of job board, such as `naukri`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "countries",
+        "is_enabled",
+        "last_read"
+      ],
+      "title": "SearchedBoard",
+      "type": "object"
+    },
     "Sees": {
       "additionalProperties": false,
       "description": "The screen the user is on, and what is open on it.",
@@ -6703,8 +6762,21 @@
       "type": "string"
     },
     "Sources": {
-      "description": "The output of `sources.list`: the job boards the candidate follows, the oldest first.",
+      "description": "The output of `sources.list`: the job boards the candidate follows, the oldest first, and the boards of many companies.",
       "properties": {
+        "company_systems": {
+          "description": "How many kinds of company board a scan reads, such as Greenhouse and Lever.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "job_boards": {
+          "description": "The boards of many companies in the countries of the user's search, then those for every country. A scan reads\neach one that is on.",
+          "items": {
+            "$ref": "#/$defs/SearchedBoard"
+          },
+          "type": "array"
+        },
         "last_scan": {
           "anyOf": [
             {
@@ -6741,10 +6813,20 @@
             "$ref": "#/$defs/FollowedSource"
           },
           "type": "array"
+        },
+        "turned_off": {
+          "description": "Each `source` of a board of many companies that the user turned off, whatever countries it serves.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
         "sources",
+        "job_boards",
+        "turned_off",
+        "company_systems",
         "missing",
         "last_scan",
         "scan_every",
@@ -9207,6 +9289,22 @@
           ],
           "type": "object"
         },
+        "sources.set_enabled": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Enabled"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "sources.unfollow": {
           "additionalProperties": false,
           "properties": {
@@ -9373,6 +9471,7 @@
         "settings.update",
         "sources.follow",
         "sources.list",
+        "sources.set_enabled",
         "sources.unfollow",
         "titles.from_resume",
         "titles.suggest",

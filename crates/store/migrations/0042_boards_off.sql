@@ -1,0 +1,1 @@
+CREATE TABLE boards_off (source TEXT PRIMARY KEY) WITHOUT ROWID;

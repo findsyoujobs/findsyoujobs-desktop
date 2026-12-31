@@ -1444,7 +1444,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "sources.list",
-        description: "The job boards the candidate follows, each with what the last finished scan got from it, what that scan could not read or find, the boards that the app can't read yet, and when the next scan starts by itself",
+        description: "The job boards the candidate follows and the boards of many companies, each with what the last finished scan got from it, what that scan could not read or find, the boards that the app can't read yet, and when the next scan starts by itself",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -1454,6 +1454,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<sources::Sources>,
         call: |ctx, input| json_call(ctx, input, sources::list),
+    },
+    ActionSpec {
+        name: "sources.set_enabled",
+        description: "Turns a job board of many companies on or off, from the next scan on. The jobs it gave stay",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<sources::Enabled>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, sources::set_enabled),
     },
     ActionSpec {
         name: "sources.unfollow",

@@ -366,6 +366,15 @@ test("an answer that the form's list does not offer shows beside the question th
   await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "location city in united states", answer: "Austin" }]));
 });
 
+test("a form to sign for a candidate with no name on file says where to add it, and shows no box for it", async () => {
+  const detail = "Please Review the NDA and indicate your agreement by typing your full name below";
+  const { form } = await launch({ runs: [run({ status: "waiting_for_user", code: "name_needed", detail, evidence: "" })] });
+  expect(form.getByText("The form asks you to sign, and the app does not know your full legal name. Add it in Applicant details, then send it again.")).toBeTruthy();
+  expect(form.getByText(detail)).toBeTruthy();
+  expect(form.queryByRole("textbox", { name: detail })).toBeNull();
+  expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
+});
+
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {
   const { core, user, form } = await launch({
     refused: "already_sent",
