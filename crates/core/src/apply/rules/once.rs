@@ -132,9 +132,8 @@ pub(super) fn amount(answer: &str, currency: &str) -> Option<u32> {
     }
     let count: u32 = format!("{}{part}", groups.concat()).parse().ok()?;
     let parts = 10_u32.checked_pow(u32::try_from(part.len()).ok()?)?;
-    let unit = unit.unwrap_or(1);
-    let amount = count.checked_mul(unit / parts)?;
-    (unit.is_multiple_of(parts) && amount >= LEAST_PAY_A_YEAR).then_some(amount)
+    let amount = count.checked_mul(unit.unwrap_or(1) / parts)?;
+    (amount >= LEAST_PAY_A_YEAR).then_some(amount)
 }
 
 fn is_name_of(currency: &str, word: &str) -> bool {

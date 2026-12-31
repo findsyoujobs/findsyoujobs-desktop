@@ -166,6 +166,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_question",
             "needs_answer",
             "answer_not_offered",
+            "notice_unclear",
+            "pay_unclear",
             "file_needed",
             "name_needed",
             "account_needed",

@@ -478,7 +478,7 @@ const PERMITS: [Reading; 18] = [
         "picks No",
     ),
     (
-        "IN",
+        "US",
         HOME,
         "Are you legally authorized to work in the country (India) in which this role is located?",
         "picks Yes",
