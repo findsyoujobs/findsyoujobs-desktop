@@ -475,7 +475,6 @@
         "filling": "Candidatando…"
       },
       "answer": "Perguntas a responder: {{number}}",
-      "send": "Enviar agora",
       "finish": "Termine você",
       "tell": "Avisar o app"
     }

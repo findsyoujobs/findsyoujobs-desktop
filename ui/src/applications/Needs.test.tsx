@@ -84,7 +84,7 @@ test.each<[string, Partial<ApplicationCard>, string, string]>([
   ["account", { form: "account" }, "It wants an account", "Finish it yourself"],
   ["file", { form: "file" }, "It wants another file", "Finish it yourself"],
   ["not sent", { form: "not_sent" }, "Not sent", "Try again"],
-  ["answered", { form: "answered" }, "All answered, not sent yet", "Send it now"],
+  ["answered", { form: "answered" }, "All answered, not sent yet", "Send to Kelpie Pay"],
   ["no resume", { form: null, resume: "not_written" }, "No resume", "Write it"],
   ["no resume for the form", { form: "not_sent", resume: "not_written" }, "No resume", "Write it"],
 ])("%s: the board, the sidebar and the history say the same words", async (_, card, says, act) => {
@@ -155,19 +155,19 @@ test("a form whose questions are all answered goes out with 1 press", async () =
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "answered")], { runs: [run({ status: "waiting_for_user", code: "needs_answer" })] });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
   expect(form.getByRole("status").textContent).toBe("All answered, not sent yet");
-  await user.click(form.getByRole("button", { name: "Send it now" }));
+  await user.click(form.getByRole("button", { name: "Send to Kelpie Pay" }));
   await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id: "Engineer at Kelpie Pay" }]));
 });
 
 test("an answer reaches the board and the sidebar at once", async () => {
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], {
     runs: [run({ status: "waiting_for_user", code: "needs_answer" })],
-    questions: [{ key: "team", label: "Which team?", kind: "choice", options: ["Data", "Core"], answer: null, refused: null, is_open: true, sends: [] }],
+    questions: [{ key: "team", label: "Which team?", kind: "choice", options: ["Data", "Core"], answer: null, refused: null, is_open: true, sends: [], ready: [] }],
   });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
-  core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "filling").card] });
+  core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "answered").card] });
   await user.selectOptions(await form.findByRole("combobox"), "Core");
-  expect(await sidebar.findByRole("button", { name: "Kelpie Pay: Applying…", hidden: true })).toBeTruthy();
+  expect(await sidebar.findByRole("button", { name: "Kelpie Pay: All answered, not sent yet. Send to Kelpie Pay", hidden: true })).toBeTruthy();
 });
 
 test("the user's word on a form that may have gone out reaches the board and the sidebar at once", async () => {
@@ -213,7 +213,7 @@ test("Try again in the history shows what goes out first", async () => {
 });
 
 test("where the user's word is needed, the first row of the history leads to the first control that takes it", async () => {
-  const asked = { key: "team", label: "Which team?", kind: "choice" as const, options: ["Data"], answer: "Data", refused: null, is_open: false, sends: [] };
+  const asked = { key: "team", label: "Which team?", kind: "choice" as const, options: ["Data"], answer: "Data", refused: null, is_open: false, sends: [], ready: [] };
   const questions = [asked, { ...asked, key: "licence", label: "Licence?", kind: "text" as const, options: [], answer: null, is_open: true }];
   const { user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], { runs: [run({ status: "waiting_for_user", code: "needs_answer" })], questions });
   const { form, dialog } = await opened(user, sidebar, "Kelpie Pay");

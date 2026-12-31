@@ -33,7 +33,8 @@ export type ApplicantStore = {
   save: (patch: Partial<Facts>) => void;
   /** Keeps a text that its field can't turn into a fact, until the next save of that fact. */
   hold: (name: keyof Facts, typed: string) => void;
-  answer: (key: string, answer: string) => void;
+  /** Keeps the answer. When it `sends`, each form that waited for it alone goes out. */
+  answer: (key: string, answer: string, sends: boolean) => void;
 };
 
 /** Keeps what the app puts in forms in step with the core, again each time a form moves. It asks nothing before the first `open`. */
@@ -106,14 +107,14 @@ export function startApplicant(): ApplicantStore {
     return false;
   }
 
-  function answer(key: string, words: string): void {
+  function answer(key: string, words: string, sends: boolean): void {
     inTurn(
       async () => {
-        const { applicant, sends } = await call("applicant.answer", { key, answer: words });
-        change({ unanswered: undefined, sent: { key, companies: sends } });
-        return applicant;
+        const kept = await call("applicant.answer", { key, answer: words, sends });
+        change({ unanswered: undefined, sent: { key, companies: kept.sends } });
+        return kept.applicant;
       },
-      (error) => change({ unanswered: { key, error, retry: () => answer(key, words) } }),
+      (error) => change({ unanswered: { key, error, retry: () => answer(key, words, sends) } }),
     );
   }
 

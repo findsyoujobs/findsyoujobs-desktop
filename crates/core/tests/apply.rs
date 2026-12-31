@@ -334,7 +334,7 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
         } else {
             "30"
         };
-        let input = json!({ "key": question["key"], "answer": answer });
+        let input = json!({ "key": question["key"], "answer": answer, "sends": true });
         app.call("applicant.answer", input).await?;
     }
 
@@ -384,7 +384,7 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
     for question in asked.iter().filter(|one| one["label"] != HOURS) {
         let answer = question["options"].as_array().and_then(|all| all.last());
         let answer = answer.cloned().unwrap_or(json!("30"));
-        let input = json!({ "key": question["key"], "answer": answer });
+        let input = json!({ "key": question["key"], "answer": answer, "sends": true });
         app.call("applicant.answer", input).await?;
     }
 
@@ -418,7 +418,7 @@ async fn r12_26_a_form_names_the_referrer_only_once_they_allowed_it() -> Outcome
             assert!(!label.contains("referred"), "the app asks: {label}");
             let last = question["options"].as_array().and_then(|all| all.last());
             let last = last.cloned().unwrap_or(json!("30"));
-            let input = json!({ "key": question["key"], "answer": last });
+            let input = json!({ "key": question["key"], "answer": last, "sends": true });
             app.call("applicant.answer", input).await?;
         }
         let form = app.applied(&id).await?;
@@ -469,7 +469,7 @@ async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome
     let asks = &app.applied(&id).await?["questions"][0];
     let offer = "May employers keep your details and contact you about their future jobs?";
     assert_eq!(asks["label"], offer);
-    let no = json!({ "key": asks["key"], "answer": "No" });
+    let no = json!({ "key": asks["key"], "answer": "No", "sends": true });
     app.call("applicant.answer", no).await?;
     let form = app.ended(&id).await?;
     let answers = form["answers"].as_array().cloned().unwrap_or_default();
@@ -600,7 +600,7 @@ async fn answering_as(
         let first = question["options"][0].as_str();
         let first = first.filter(|words| !words.is_empty()).unwrap_or(other);
         let answer = said.next().map_or(first, |(_, answer)| answer);
-        let answer = json!({ "key": question["key"], "answer": answer });
+        let answer = json!({ "key": question["key"], "answer": answer, "sends": true });
         app.call("applicant.answer", answer).await?;
     }
     Ok((app, employer, id))
@@ -765,7 +765,7 @@ async fn answered_at_cassia(app: &App, id: &Value) -> Outcome<Value> {
                 true => json!("Evenings\nDays"),
                 false => last.cloned().unwrap_or(json!("30")),
             };
-            let input = json!({ "key": question["key"], "answer": answer });
+            let input = json!({ "key": question["key"], "answer": answer, "sends": true });
             app.call("applicant.answer", input).await?;
         }
     }
@@ -1068,7 +1068,7 @@ async fn on_an_empty_list(place: &str, asks: &str) -> Outcome<(Value, Vec<Value>
             true => json!("Autsin"),
             false => question["options"].get(0).cloned().unwrap_or(json!("No")),
         };
-        let answer = json!({ "key": question["key"], "answer": answer });
+        let answer = json!({ "key": question["key"], "answer": answer, "sends": true });
         app.call("applicant.answer", answer).await?;
     }
     let form = app.applied(&id).await?;

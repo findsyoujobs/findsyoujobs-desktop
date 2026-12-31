@@ -26,11 +26,16 @@
         },
         "key": {
           "type": "string"
+        },
+        "sends": {
+          "description": "Whether each form that waited for this answer alone goes out now. Otherwise the app keeps the answer and\nstarts no form.",
+          "type": "boolean"
         }
       },
       "required": [
         "key",
-        "answer"
+        "answer",
+        "sends"
       ],
       "title": "AnswerQuestion",
       "type": "object"
@@ -899,6 +904,13 @@
           },
           "type": "array"
         },
+        "ready": {
+          "description": "The employers whose waiting form has every answer it asked for, this one too. The same answer\nagain, with `sends` true, sends them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "refused": {
           "anyOf": [
             {
@@ -925,6 +937,7 @@
         "options",
         "answer",
         "sends",
+        "ready",
         "refused",
         "is_open"
       ],
@@ -2938,6 +2951,13 @@
           },
           "type": "array"
         },
+        "ready": {
+          "description": "The employers whose waiting form has every answer it asked for, this one too. The same answer\nagain, with `sends` true, sends them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "sends": {
           "description": "The employers whose waiting form the app sends by itself when the user saves an answer here.",
           "items": {
@@ -2952,7 +2972,8 @@
         "kind",
         "options",
         "answer",
-        "sends"
+        "sends",
+        "ready"
       ],
       "title": "FormQuestion",
       "type": "object"

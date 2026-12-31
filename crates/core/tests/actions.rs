@@ -702,7 +702,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "stage": "applied",
                 "applied_at": 0,
             }),
-            "applicant.answer" => json!({ "key": "your tax id", "answer": "none" }),
+            "applicant.answer" => json!({ "key": "your tax id", "answer": "none", "sends": true }),
             "applicant.save" => json!({
                 "first_name": "Asha",
                 "last_name": "Verma",

@@ -267,15 +267,35 @@ pub(crate) fn next(db: &Connection, ended: &Moved, now: i64) -> Result<Option<Ne
     Ok(None)
 }
 
-/// The employers whose form an answer to `key` sends, but not that of the application `own`.
-pub(crate) fn sends(
+/// The employers whose form waits for the answer to 1 question alone.
+#[derive(Default)]
+pub(crate) struct Waiting {
+    /// Those whose form an answer sends.
+    pub sends: Vec<String>,
+    /// Those whose form is not on its way, though the answer it waited for is kept.
+    pub ready: Vec<String>,
+}
+
+/// The employers whose form an answer to `key` sends. That of the application `own` is only in `ready`.
+pub(crate) fn waiting_for(
     db: &Connection,
     key: &str,
     own: Option<&str>,
-) -> Result<Vec<String>, StoreError> {
-    let forms = ready(db, apply::sent_by(db, key)?)?.into_iter();
-    let others = forms.filter(|form| form.sends && own != Some(&form.application_id));
-    Ok(others.map(|form| form.company).collect())
+) -> Result<Waiting, StoreError> {
+    let mut waiting = Waiting::default();
+    for form in ready(db, apply::sent_by(db, key)?)? {
+        let id = &form.application_id;
+        if !form.sends {
+            continue;
+        }
+        if apply::answered(db, id)?.is_some() && is_free(db, id)? {
+            waiting.ready.push(form.company.clone());
+        }
+        if own != Some(id) {
+            waiting.sends.push(form.company);
+        }
+    }
+    Ok(waiting)
 }
 
 pub(crate) fn due(db: &Connection, id: &str) -> Result<Option<(Subject, Value)>, StoreError> {
@@ -350,8 +370,8 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
             None => (Vec::new(), Vec::new()),
         };
         let asked = questions.into_iter().map(|ask| {
-            let sends = sends(db, &ask.question.key, Some(&id))?;
-            Ok((ask, sends))
+            let waiting = waiting_for(db, &ask.question.key, Some(&id))?;
+            Ok((ask, waiting))
         });
         let asked = asked.collect::<Result<Vec<_>, StoreError>>()?;
         let now = (last, hold, apply::is_taken_over(db, &id)?);
@@ -396,9 +416,9 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
             .collect::<Result<_, CoreError>>()?,
         questions: questions
             .into_iter()
-            .map(|(ask, sends)| {
+            .map(|(ask, waiting)| {
                 Ok(AskedQuestion {
-                    question: FormQuestion::of(ask.question, sends),
+                    question: FormQuestion::of(ask.question, waiting),
                     refused: ask.refused.map(|refused| RefusedAnswer {
                         answer: refused.answer,
                         error: refused.error,

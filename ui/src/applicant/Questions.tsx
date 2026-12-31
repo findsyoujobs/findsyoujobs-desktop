@@ -11,7 +11,12 @@ import type { Sends } from "./store";
 export const factName = "text-13.5 leading-1.4 font-semibold";
 
 type Asked = FormQuestion & Partial<Pick<AskedQuestion, "refused" | "is_open">>;
-type Props = { shell: Ready; keep: (key: string, answer: string) => void; sent?: Sends | undefined };
+type Props = { shell: Ready; keep: (key: string, answer: string, sends: boolean) => void; sent?: Sends | undefined };
+
+/** Whether the user picks the answer from a list. A pick alone sends no form. */
+export function isPicked({ kind, options }: FormQuestion): boolean {
+  return kind !== "choices" && options.length > 0;
+}
 
 function Several({ t, keep, describedBy, labelledBy, question: { key, label, options, answer, refused } }: { t: Ready["t"]; keep: Props["keep"]; describedBy: string | undefined; labelledBy: string; question: Asked }) {
   const kept = (answer ?? refused?.answer)?.split("\n");
@@ -23,7 +28,7 @@ function Several({ t, keep, describedBy, labelledBy, question: { key, label, opt
       aria-describedby={describedBy}
       onSubmit={(event) => {
         event.preventDefault();
-        keep(key, options.filter((option) => ticked.includes(option)).join("\n"));
+        keep(key, options.filter((option) => ticked.includes(option)).join("\n"), true);
       }}
       className="flex flex-col items-start gap-2"
     >
@@ -52,13 +57,15 @@ function Several({ t, keep, describedBy, labelledBy, question: { key, label, opt
 }
 
 function Question({ shell: { t, settings }, keep, sent, question }: Props & { question: Asked }) {
-  const { key, label, kind, options, answer, refused, is_open = false, sends } = question;
+  const { key, label, kind, options, answer, refused, is_open = false, sends, ready } = question;
   const id = useId();
   const why = refused && is_open ? `${id}-why` : undefined;
   const going = sent?.key === key ? sent.companies : [];
-  const goes = sends.length > 0 && String(sends) !== String(going) ? `${id}-goes` : undefined;
+  const goes = !isPicked(question) && sends.length > 0 && String(sends) !== String(going) ? `${id}-goes` : undefined;
   const about = [why, goes].filter(Boolean).join(" ") || undefined;
-  const names = (companies: readonly string[]) => t("applicant.sends", { companies: new Intl.ListFormat(settings.language).format(companies) });
+  const all = (companies: readonly string[]) => new Intl.ListFormat(settings.language).format(companies);
+  const names = (companies: readonly string[]) => t("applicant.sends", { companies: all(companies) });
+  const send = t("sending.review.send", { company: all(ready) });
   const field = {
     name: "answer",
     required: true,
@@ -81,8 +88,8 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
       )}
       {kind === "choices" ? (
         <Several key={answer} t={t} keep={keep} labelledBy={id} describedBy={about} question={question} />
-      ) : options.length > 0 ? (
-        <Select labelledBy={id} describedBy={about} value={answer ?? ""} pick={(picked) => keep(key, picked)}>
+      ) : isPicked(question) ? (
+        <Select labelledBy={id} describedBy={about} value={answer ?? ""} pick={(picked) => keep(key, picked, false)}>
           <option value="" disabled>
             {t("applicant.pick")}
           </option>
@@ -98,7 +105,7 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
           onSubmit={(event) => {
             event.preventDefault();
             const typed = new FormData(event.currentTarget).get("answer");
-            if (typeof typed === "string" && typed.trim() !== "") keep(key, typed);
+            if (typeof typed === "string" && typed.trim() !== "") keep(key, typed, true);
           }}
           className="flex items-end gap-2"
         >
@@ -107,6 +114,11 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
             {t("applicant.keep")}
           </button>
         </form>
+      )}
+      {isPicked(question) && answer !== null && ready.some((company) => sends.includes(company)) && (
+        <button type="button" aria-label={`${send}, ${label}`} onClick={() => keep(key, answer, true)} className={`self-start wrap-anywhere ${strong}`}>
+          {send}
+        </button>
       )}
       {goes !== undefined && (
         <p id={goes} className="text-12.5 leading-1.45 text-ink2 wrap-anywhere">

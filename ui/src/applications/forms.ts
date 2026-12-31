@@ -18,8 +18,8 @@ export type SendingStore = {
   settle: (run: string, sent: boolean) => void;
   /** Gives the form the code that the employer mailed. */
   code: (code: string) => void;
-  /** Keeps the answer to a question of the form. After the last one the core fills and sends it. */
-  answer: (key: string, words: string) => void;
+  /** Keeps the answer to a question of the form. The last one makes the core fill and send it, when it `sends`. */
+  answer: (key: string, words: string, sends: boolean) => void;
 };
 
 /** Asks the core about 1 form, 1 question at a time, so that the last answer is the newest. `changed` hears that the user changed something. */
@@ -102,9 +102,9 @@ export function startSending(changed: () => void): SendingStore {
     },
     settle: (run_id, sent) => act("settle", () => call("apply.settle", { run_id, sent })),
     code: (code) => act("code", (id) => call("apply.code", { id, code })),
-    answer(key, words) {
+    answer(key, words, sends) {
       act("settle", async (id) => {
-        await call("applicant.answer", { key, answer: words });
+        await call("applicant.answer", { key, answer: words, sends });
         return call("apply.get", { id });
       });
     },

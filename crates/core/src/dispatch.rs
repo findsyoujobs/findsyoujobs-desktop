@@ -204,7 +204,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "applicant.answer",
-        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it, and each form that waited for it alone goes out. `sends` names their employers",
+        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it. With `sends` true, each form that waited for it alone goes out, and the output names their employers",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,

@@ -7,7 +7,7 @@ import { because, needsTheUser } from "../usage/holds";
 export type Standing = { is: "going" | "needs_user" | "stopped"; of: "form" | "resume"; says: string; act?: string };
 
 const acts = {
-  answered: "applications.needs.send",
+  answered: "sending.review.send",
   captcha: "applications.needs.finish",
   email_code: "applications.needs.finish",
   account: "applications.needs.finish",
@@ -24,7 +24,7 @@ export function isForAPerson(form: FormState | null): boolean {
 }
 
 /** What the app does with an application now or what it needs, or undefined when it is neither. */
-export function standing(shell: Ready, { form, waits_for, resume, stage, open_questions, is_archived, is_sent }: ApplicationCard): Standing | undefined {
+export function standing(shell: Ready, { company, form, waits_for, resume, stage, open_questions, is_archived, is_sent }: ApplicationCard): Standing | undefined {
   const { t, settings } = shell;
   if (is_archived) return undefined;
   const isWaiting = form === null || form === "not_sent" || form === "stopped";
@@ -36,7 +36,7 @@ export function standing(shell: Ready, { form, waits_for, resume, stage, open_qu
   if (waits_for !== null) return { is: needsTheUser(waits_for) ? "needs_user" : "going", of: "form", says: because(shell, waits_for) };
   const says = t(`applications.needs.is.${form}`);
   if (form === "filling") return { is: "going", of: "form", says };
-  const act = form === "questions" ? t("applications.needs.answer", { number: count(settings.language, open_questions) }) : t(acts[form]);
+  const act = form === "questions" ? t("applications.needs.answer", { number: count(settings.language, open_questions) }) : t(acts[form], { company });
   return { is: form === "stopped" ? "stopped" : "needs_user", of: "form", says, act };
 }
 

@@ -64,9 +64,10 @@ export function fakeApplying() {
           facts = input as Facts;
           return applicant();
         case "applicant.answer": {
-          const { key, answer } = input as Input<"applicant.answer">;
-          questions = questions.map((question) => (question.key === key ? { ...question, answer } : question));
-          return { applicant: applicant(), sends: questions.find((question) => question.key === key)?.sends ?? [] };
+          const { key, answer, sends } = input as Input<"applicant.answer">;
+          const waiting = questions.find((question) => question.key === key)?.sends ?? [];
+          questions = questions.map((question) => (question.key === key ? { ...question, answer, ready: sends ? [] : waiting } : question));
+          return { applicant: applicant(), sends: sends ? waiting : [] };
         }
         case "apply.get":
         case "apply.take_over":

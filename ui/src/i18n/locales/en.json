@@ -473,7 +473,6 @@
         "filling": "Applying…"
       },
       "answer": "Questions to answer: {{number}}",
-      "send": "Send it now",
       "finish": "Finish it yourself",
       "tell": "Tell the app"
     }

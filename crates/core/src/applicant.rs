@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::app::NoInput;
-use crate::apply;
+use crate::apply::{self, Waiting};
 use crate::countries;
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
@@ -132,6 +132,9 @@ pub struct FormQuestion {
     pub answer: Option<String>,
     /// The employers whose waiting form the app sends by itself when the user saves an answer here.
     pub sends: Vec<String>,
+    /// The employers whose waiting form has every answer it asked for, this one too. The same answer
+    /// again, with `sends` true, sends them.
+    pub ready: Vec<String>,
 }
 
 /// The output of `applicant.answer`.
@@ -151,6 +154,9 @@ pub struct AnswerQuestion {
     pub key: String,
     /// With 1 option on each line when the question takes several.
     pub answer: String,
+    /// Whether each form that waited for this answer alone goes out now. Otherwise the app keeps the answer and
+    /// starts no form.
+    pub sends: bool,
 }
 
 impl Facts {
@@ -372,8 +378,8 @@ pub(crate) fn saved(facts: Option<serde_json::Value>) -> Result<Facts, CoreError
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
     let read = |db: &_| {
         let questions = applicant::questions(db)?.into_iter().map(|question| {
-            let sends = apply::sends(db, &question.key, None)?;
-            Ok((question, sends))
+            let waiting = apply::waiting_for(db, &question.key, None)?;
+            Ok((question, waiting))
         });
         Ok((
             read(db)?,
@@ -388,20 +394,21 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
         from_resume: of_resume.unwrap_or_default(),
         questions: questions
             .into_iter()
-            .map(|(question, sends)| FormQuestion::of(question, sends))
+            .map(|(question, waiting)| FormQuestion::of(question, waiting))
             .collect(),
     })
 }
 
 impl FormQuestion {
-    pub(crate) fn of(question: Question, sends: Vec<String>) -> Self {
+    pub(crate) fn of(question: Question, waiting: Waiting) -> Self {
         Self {
             key: question.key,
             label: question.asking.label,
             kind: question.asking.kind,
             options: question.asking.options,
             answer: question.answer,
-            sends,
+            sends: waiting.sends,
+            ready: waiting.ready,
         }
     }
 }
@@ -415,8 +422,8 @@ pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
     get(ctx, NoInput {}).await
 }
 
-/// Keeps the candidate's answer to a question of a form, and in the same write queues every form that
-/// waited for this answer alone. Every later form that asks the same gets it. An answer that Casey
+/// Keeps the candidate's answer to a question of a form. When it `sends`, the same write queues every form
+/// that waited for this answer alone. Every later form that asks the same gets it. An answer that Casey
 /// brings sends a form only when Casey may apply by itself (R13.6, R13.18).
 pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreError> {
     let answer = input.answer.trim().to_owned();
@@ -443,6 +450,9 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreErr
     let told = Arc::clone(&sends);
     let keep = move |db: &_| {
         applicant::answer(db, &input.key, &answer, now)?;
+        if !input.sends {
+            return Ok(Vec::new());
+        }
         let (companies, forms) = apply::answered(db, &input.key, may_send)?;
         told.get_or_init(|| companies);
         Ok(forms)

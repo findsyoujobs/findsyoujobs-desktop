@@ -38,7 +38,7 @@ function run(more: Partial<FormRun> = {}): FormRun {
 }
 
 function question(more: Partial<AskedQuestion> = {}): AskedQuestion {
-  return { key: "licence", label: "What is your driving licence number?", kind: "text", options: [], answer: null, refused: null, is_open: more.answer == null, sends: [], ...more };
+  return { key: "licence", label: "What is your driving licence number?", kind: "text", options: [], answer: null, refused: null, is_open: more.answer == null, sends: [], ready: [], ...more };
 }
 
 function waiting(...questions: AskedQuestion[]): Partial<ApplicationForm> {
@@ -223,11 +223,11 @@ test("the questions keep the order of the form, and after the last answer the sc
   expect(form.getByText("Not sent. The form asks something only you know.")).toBeTruthy();
   const order = () => within(form.getByRole("list", { name: "What forms asked you" })).getAllByRole("listitem").map((item) => item.querySelector("p")?.textContent);
   expect(order()).toEqual(["What is your driving licence number?", "Do you have a relative here?"]);
-  expect(form.getByText("Questions to answer: 2. After the last one, the app fills in and sends the form by itself.")).toBeTruthy();
+  expect(form.getByText("Questions to answer: 2.")).toBeTruthy();
   await user.type(form.getByRole("textbox"), "MH12");
   core.answers.set("apply.get", formOf(id, waiting(question(), { ...relative, answer: "No", is_open: false })));
   await user.selectOptions(form.getByRole("combobox"), "No");
-  expect(await form.findByText(/^Questions to answer: 1\./)).toBeTruthy();
+  expect(await form.findByText("Questions to answer: 1. After the last one, the app fills in and sends the form by itself.")).toBeTruthy();
   expect(order()).toEqual(["What is your driving licence number?", "Do you have a relative here?"]);
   await user.type(form.getByRole("textbox"), " 0001");
   core.answers.set("apply.get", formOf(id, { ...waiting(question({ answer: "MH12 0001" }), { ...relative, answer: "No", is_open: false }), going }));
@@ -235,10 +235,41 @@ test("the questions keep the order of the form, and after the last answer the sc
   expect(await form.findByText("It starts soon.")).toBeTruthy();
   expect(form.queryByRole("list", { name: "What forms asked you" })).toBeNull();
   expect(sent(core, "applicant.answer")).toEqual([
-    { key: "relative", answer: "No" },
-    { key: "licence", answer: "MH12 0001" },
+    { key: "relative", answer: "No", sends: false },
+    { key: "licence", answer: "MH12 0001", sends: true },
   ]);
   expect(sent(core, "apply.start")).toEqual([]);
+});
+
+test("the pick of the last answer sends nothing and can change, and 1 press of the button that names the employer sends the form", async () => {
+  const card = discovered({ form: "questions", open_questions: 1 });
+  const notice = question({ key: "notice", label: "What is your notice period?", options: ["30 Days", "90 Days"] });
+  const { core, user, form } = await launch(waiting(notice), fakeCore({ applications: [card] }));
+  expect(form.getByText("Questions to answer: 1.")).toBeTruthy();
+  expect(form.queryByRole("button", { name: /^Send to/ })).toBeNull();
+  core.answers.set("applications.get", discovered({ form: "answered" }));
+  for (const answer of ["90 Days", "30 Days"]) {
+    core.answers.set("apply.get", formOf(id, waiting({ ...notice, answer, is_open: false, ready: ["Tideline"] })));
+    await user.selectOptions(form.getByRole("combobox", { name: notice.label }), answer);
+    await waitFor(() => expect(form.getByRole<HTMLSelectElement>("combobox").value).toBe(answer));
+    expect(await form.findByText("All answered, not sent yet")).toBeTruthy();
+  }
+  expect(sent(core, "applicant.answer")).toEqual([
+    { key: "notice", answer: "90 Days", sends: false },
+    { key: "notice", answer: "30 Days", sends: false },
+  ]);
+  expect(sent(core, "apply.start")).toEqual([]);
+  await user.click(form.getByRole("button", { name: "Send to Tideline" }));
+  await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id }]));
+});
+
+test("a picked answer that other forms wait for too sends them all with 1 press that names each employer", async () => {
+  const shift = question({ key: "shift", label: "Which shift?", options: ["Day", "Night"], answer: "Day", sends: ["Kelpie Pay"], ready: ["Tideline", "Kelpie Pay"] });
+  const { core, user, form } = await launch(waiting(shift, question({ sends: ["Other Co"], ready: ["Tideline"] })));
+  expect(form.getAllByText(/^Saving an answer/).map(({ textContent }) => textContent)).toEqual(["Saving an answer also sends your application to Other Co."]);
+  expect(await violations()).toEqual([]);
+  await user.click(form.getByRole("button", { name: "Send to Tideline and Kelpie Pay, Which shift?" }));
+  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "shift", answer: "Day", sends: true }]));
 });
 
 test("an answer that the form refused stands on its question with the words of the form, and the user can finish it by hand", async () => {
@@ -302,7 +333,7 @@ test("a form that the user took over offers to send it once every question has i
   const { user, form } = await launch({ ...waiting(question({ answer: "MH12 0001" })), is_taken_over: true }, core);
   expect(form.getByText("You finish this form yourself, so no answer sends it.")).toBeTruthy();
   expect(form.getByRole("button", { name: "I sent it myself" })).toBeTruthy();
-  await user.click(form.getByRole("button", { name: "Send it now" }));
+  await user.click(form.getByRole("button", { name: "Send to Tideline" }));
   await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id }]));
 });
 
@@ -315,10 +346,10 @@ test("with an old resume the last answer sends nothing, the form says why, and t
   expect(await screen.findByRole("dialog", { name: "Tailored resume" })).toBeTruthy();
 });
 
-test("Send it now asks first when the resume is old", async () => {
+test("the button that sends an answered form asks first when the resume is old", async () => {
   const core = fakeCore({ applications: [discovered({ form: "answered", resume: "out_of_date" })] });
   const { user, form } = await launch(waiting(question({ answer: "MH12 0001" })), core);
-  await user.click(form.getByRole("button", { name: "Send it now" }));
+  await user.click(form.getByRole("button", { name: "Send to Tideline" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Send this application?" }));
   expect(dialog.getByText(/^You changed My resume/)).toBeTruthy();
   expect(sent(core, "apply.start")).toEqual([]);
@@ -365,7 +396,7 @@ test("an answer that the form's list does not offer shows beside the question th
   await user.clear(city);
   await user.type(city, "Austin");
   await user.click(form.getByRole("button", { name: `Save, ${asks}` }));
-  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "location city in united states", answer: "Austin" }]));
+  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "location city in united states", answer: "Austin", sends: true }]));
 });
 
 test("a form to sign for a candidate with no name on file says where to add it, and shows no box for it", async () => {
@@ -388,7 +419,7 @@ test("a question that takes several options keeps every ticked one, and only on 
   await user.click(shifts.getByRole("checkbox", { name: "Nights" }));
   expect(sent(core, "applicant.answer")).toEqual([]);
   await user.click(shifts.getByRole("button", { name: `Save, ${shift.label}` }));
-  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "shifts", answer: "Evenings\nDays" }]));
+  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "shifts", answer: "Evenings\nDays", sends: true }]));
 });
 
 test("a refused answer of several options keeps its ticks, so the user changes only what is wrong", async () => {

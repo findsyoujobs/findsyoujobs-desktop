@@ -477,7 +477,6 @@
         "filling": "Aplikowanie…"
       },
       "answer": "Pytania bez odpowiedzi: {{number}}",
-      "send": "Wyślij teraz",
       "finish": "Dokończ samodzielnie",
       "tell": "Powiedz aplikacji"
     }

@@ -89,7 +89,11 @@ impl Opened {
 
     /// Saves an answer, and gives the employers whose form the app says it sends.
     async fn answer(&self, key: &str, answer: &str) -> Outcome<Value> {
-        let input = json!({ "key": key, "answer": answer });
+        self.keeps(key, answer, true).await
+    }
+
+    async fn keeps(&self, key: &str, answer: &str, sends: bool) -> Outcome<Value> {
+        let input = json!({ "key": key, "answer": answer, "sends": sends });
         let saved = self.dispatcher.dispatch("applicant.answer", input).await?;
         Ok(saved["sends"].clone())
     }
@@ -117,12 +121,17 @@ impl Opened {
         Ok(self.store.read(read).await?)
     }
 
-    /// The employers that Applicant details names beside the question `key`.
-    async fn named(&self, key: &str) -> Outcome<Value> {
+    /// The question `key` as Applicant details has it.
+    async fn in_details(&self, key: &str) -> Outcome<Value> {
         let details = self.dispatcher.dispatch("applicant.get", json!({})).await?;
         let mut questions = details["questions"].as_array().into_iter().flatten();
         let question = questions.find(|one| one["key"] == key);
-        Ok(question.ok_or("no question")?["sends"].clone())
+        Ok(question.ok_or("no question")?.clone())
+    }
+
+    /// The employers that Applicant details names beside the question `key`.
+    async fn named(&self, key: &str) -> Outcome<Value> {
+        Ok(self.in_details(key).await?["sends"].clone())
     }
 }
 
@@ -197,6 +206,50 @@ async fn one_answer_sends_each_form_that_waits_for_it_alone_and_names_its_employ
     let nobody = app.answer("nobody asked", "x").await;
     let nobody = nobody.map_err(|error| error.to_string()).err();
     assert!(nobody.is_some_and(|error| error.contains("nobody asked")));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_36_an_answer_that_only_joins_the_others_sends_no_form_until_the_candidate_says_so()
+-> Outcome {
+    let app = Opened::queued().await?;
+    let beta = app.another(BETA).await?;
+    let keys = app.asked(&app.id, vec![(non_compete()?, None)]).await?;
+    app.asked(&beta, vec![(non_compete()?, None)]).await?;
+    for answer in ["Yes", "No"] {
+        assert_eq!(app.keeps(&keys[0], answer, false).await?, json!([]));
+        assert!(app.on_the_way().await?.is_empty());
+        assert_eq!(app.form().await?, "answered");
+        let form = app.call("apply.get", &app.id).await?;
+        assert_eq!(form["questions"][0]["answer"], answer);
+    }
+    let both = json!(["Kelpie Pay", BETA]);
+    assert_eq!(app.in_details(&keys[0]).await?["ready"], both);
+    let form = app.call("apply.get", &app.id).await?;
+    assert_eq!(form["questions"][0]["ready"], both, "1 press sends it too");
+    assert_eq!(form["questions"][0]["sends"], json!([BETA]));
+    assert_eq!(app.answer(&keys[0], "No").await?, both);
+    assert_eq!(app.on_the_way().await?, [app.id.clone(), beta]);
+    assert_eq!(app.in_details(&keys[0]).await?["ready"], json!([]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_36_no_press_offers_to_send_a_form_that_still_lacks_an_answer() -> Outcome {
+    let app = Opened::queued().await?;
+    let refused = Refused {
+        answer: "Yes".to_owned(),
+        error: "Pick another one.".to_owned(),
+    };
+    let beta = app.another(BETA).await?;
+    let asks = vec![(non_compete()?, Some(refused))];
+    let keys = app.asked(&app.id, asks).await?;
+    app.asked(&beta, vec![(non_compete()?, None)]).await?;
+    assert_eq!(app.in_details(&keys[0]).await?["ready"], json!([]));
+    app.keeps(&keys[0], "Yes", false).await?;
+    let question = app.in_details(&keys[0]).await?;
+    assert_eq!(question["sends"], json!(["Kelpie Pay", BETA]));
+    assert_eq!(question["ready"], json!([BETA]), "Kelpie Pay refused it");
     Ok(())
 }
 
@@ -341,7 +394,7 @@ async fn r13_18_an_answer_from_casey_sends_a_form_only_when_casey_may_apply() ->
         let keys = app.asked(&app.id, vec![(non_compete()?, None)]).await?;
         let switch = json!({ "autopilot_apply": is_on });
         app.dispatcher.dispatch("settings.update", switch).await?;
-        let input = json!({ "key": keys[0], "answer": "No" });
+        let input = json!({ "key": keys[0], "answer": "No", "sends": true });
         let saved = call(ACTIONS, casey(&app, level), "applicant.answer", input).await?;
         let named = match sends {
             true => json!(["Kelpie Pay"]),

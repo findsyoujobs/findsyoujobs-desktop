@@ -475,7 +475,6 @@
         "filling": "Candidatura in corso…"
       },
       "answer": "Domande a cui rispondere: {{number}}",
-      "send": "Invia ora",
       "finish": "Finisci tu",
       "tell": "Dillo all’app"
     }

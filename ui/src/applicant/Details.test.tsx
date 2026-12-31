@@ -229,17 +229,36 @@ test("the kept answer typed again takes the place of a refused one", async () =>
 
 test("the questions of every form stand first, and an answer can change", async () => {
   const core = fakeCore();
-  core.applying.ask({ key: "relative", label: "Do you have a relative here?", kind: "choice", options: ["Yes", "No"], answer: "No", sends: [] });
+  core.applying.ask({ key: "relative", label: "Do you have a relative here?", kind: "choice", options: ["Yes", "No"], answer: "No", sends: [], ready: [] });
   const { user, details } = await launch(core);
   const pick = await details.findByRole<HTMLSelectElement>("combobox", { name: "Do you have a relative here?" });
   expect(pick.value).toBe("No");
   await user.selectOptions(pick, "Yes");
-  await waitFor(() => expect(core.sent.at(-1)).toEqual({ name: "applicant.answer", input: { key: "relative", answer: "Yes" } }));
+  await waitFor(() => expect(core.sent.at(-1)).toEqual({ name: "applicant.answer", input: { key: "relative", answer: "Yes", sends: false } }));
+});
+
+test("a pick sends no form, and 1 press of a button sends each form that waited for it", async () => {
+  const core = fakeCore();
+  const shift = { key: "shift", label: "Which shift?", kind: "choice" as const, options: ["Day", "Night"], answer: null, sends: ["Fake Beta", "Fake Gamma"], ready: [] };
+  core.applying.ask(shift);
+  const { user, details } = await launch(core);
+  await user.selectOptions(await details.findByRole("combobox", { name: "Which shift?" }), "Night");
+  const button = await details.findByRole("button", { name: "Send to Fake Beta and Fake Gamma, Which shift?" });
+  expect(details.queryByText(/^Saving an answer/)).toBeNull();
+  expect(details.queryByRole("status")).toBeNull();
+  expect(await violations()).toEqual([]);
+  await user.click(button);
+  expect((await details.findByRole("status")).textContent).toBe("Saving an answer also sends your application to Fake Beta and Fake Gamma. It starts soon.");
+  expect(details.queryByRole("button", { name: /^Send to/ })).toBeNull();
+  expect(core.sent.filter(({ name }) => name === "applicant.answer").map(({ input }) => input)).toEqual([
+    { key: "shift", answer: "Night", sends: false },
+    { key: "shift", answer: "Night", sends: true },
+  ]);
 });
 
 test("an answer of several options shows each one ticked", async () => {
   const core = fakeCore();
-  core.applying.ask({ key: "shifts", label: "What shifts are you applying for?", kind: "choices", options: ["Evenings", "Nights", "Days"], answer: "Evenings\nDays", sends: [] });
+  core.applying.ask({ key: "shifts", label: "What shifts are you applying for?", kind: "choices", options: ["Evenings", "Nights", "Days"], answer: "Evenings\nDays", sends: [], ready: [] });
   const { details } = await launch(core);
   const shifts = within(await details.findByRole("group", { name: "What shifts are you applying for?" }));
   const ticked = shifts.getAllByRole<HTMLInputElement>("checkbox").map(({ checked }) => checked);
@@ -249,7 +268,7 @@ test("an answer of several options shows each one ticked", async () => {
 test("a question says which waiting form its answer sends, before the user saves it", async () => {
   const core = fakeCore();
   const licence = { key: "licence", label: "Your licence?", kind: "text" as const, options: [], answer: null };
-  core.applying.ask({ ...licence, sends: ["Kelpie Pay"] }, { ...licence, key: "team", label: "Which team?", sends: [] });
+  core.applying.ask({ ...licence, sends: ["Kelpie Pay"], ready: [] }, { ...licence, key: "team", label: "Which team?", sends: [], ready: [] });
   const { details } = await launch(core);
   const field = await details.findByRole("textbox", { name: "Your licence?", description: "Saving an answer also sends your application to Kelpie Pay." });
   expect(field).toBeTruthy();
@@ -259,15 +278,15 @@ test("a question says which waiting form its answer sends, before the user saves
 test("SRI-82: a save names exactly the forms that the core says it sends, 1 that joined since too", async () => {
   const core = fakeCore();
   const badge = { key: "badge", label: "What colour is your badge?", kind: "text" as const, options: [], answer: null };
-  core.applying.ask({ ...badge, sends: ["Fake Beta"] });
+  core.applying.ask({ ...badge, sends: ["Fake Beta"], ready: [] });
   const { user, details } = await launch(core);
   await user.type(await details.findByRole("textbox", { name: badge.label }), "Blue");
-  core.applying.ask({ ...badge, sends: ["Fake Beta", "Fake Gamma"] });
+  core.applying.ask({ ...badge, sends: ["Fake Beta", "Fake Gamma"], ready: [] });
   await user.click(details.getByRole("button", { name: `Save, ${badge.label}` }));
   const said = await details.findByRole("status");
   expect(said.textContent).toBe("Saving an answer also sends your application to Fake Beta and Fake Gamma. It starts soon.");
   expect(details.getAllByText(/^Saving an answer/)).toHaveLength(1);
-  core.applying.ask({ ...badge, answer: "Blue", sends: [] });
+  core.applying.ask({ ...badge, answer: "Blue", sends: [], ready: [] });
   await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null });
   expect(details.getByRole("status")).toBe(said);
   await user.click(screen.getByRole("button", { name: "Applicant details" }));
@@ -277,11 +296,11 @@ test("SRI-82: a save names exactly the forms that the core says it sends, 1 that
 test("SRI-82: an open screen names a form that starts to wait, and keeps what the user types", async () => {
   const core = fakeCore();
   const badge = { key: "badge", label: "What colour is your badge?", kind: "text" as const, options: [], answer: null };
-  core.applying.ask({ ...badge, sends: ["Fake Beta"] });
+  core.applying.ask({ ...badge, sends: ["Fake Beta"], ready: [] });
   const { user, details } = await launch(core);
   const field = await details.findByRole<HTMLTextAreaElement>("textbox", { name: badge.label });
   await user.type(field, "Bl");
-  core.applying.ask({ ...badge, sends: ["Fake Beta", "Fake Gamma"] });
+  core.applying.ask({ ...badge, sends: ["Fake Beta", "Fake Gamma"], ready: [] });
   await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "failed", progress: null, progress_note: null, error_code: "needs_answer" });
   await waitFor(() => expect(field.getAttribute("aria-describedby")).not.toBeNull());
   expect(await details.findByText("Saving an answer also sends your application to Fake Beta and Fake Gamma.")).toBeTruthy();
@@ -291,7 +310,7 @@ test("SRI-82: an open screen names a form that starts to wait, and keeps what th
 test("SRI-82: a text, a number and a date with the same words each take their own kind of answer", async () => {
   const core = fakeCore();
   const label = "Badge for the first morning";
-  const asked = (["text", "number", "date"] as const).map((kind) => ({ key: kind, label, kind, options: [], answer: null, sends: [] }));
+  const asked = (["text", "number", "date"] as const).map((kind) => ({ key: kind, label, kind, options: [], answer: null, sends: [], ready: [] }));
   core.applying.ask(...asked);
   const { user, details } = await launch(core);
   await details.findAllByLabelText(label);
@@ -306,9 +325,9 @@ test("SRI-82: a text, a number and a date with the same words each take their ow
   const saved = core.sent.filter(({ name }) => name === "applicant.answer").map(({ input }) => input);
   await waitFor(() => expect(core.sent.filter(({ name }) => name === "applicant.answer")).toHaveLength(3));
   expect(saved).toEqual([
-    { key: "text", answer: "In 3 weeks" },
-    { key: "number", answer: "21" },
-    { key: "date", answer: "2027-02-01" },
+    { key: "text", answer: "In 3 weeks", sends: true },
+    { key: "number", answer: "21", sends: true },
+    { key: "date", answer: "2027-02-01", sends: true },
   ]);
 });
 

@@ -1,6 +1,6 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import type { ApplicationCard, ApplicationForm, FormAnswer, FormRun } from "../api/types";
-import { Questions } from "../applicant/Questions";
+import { isPicked, Questions } from "../applicant/Questions";
 import { Dialog } from "../Dialog";
 import { count } from "../discover/words";
 import { Failure } from "../Failure";
@@ -79,11 +79,11 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
 /** What the form asked the user, how many answers it lacks, and what the app does after the last one. */
 function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows) {
   const { t, settings } = shell;
-  const open = questions.filter(({ is_open }) => is_open).length;
-  let next = open > 0 ? t("sending.goes_on") : "";
+  const open = questions.filter(({ is_open }) => is_open);
+  let next = open.length > 0 && !open.some(isPicked) ? t("sending.goes_on") : "";
   if (is_taken_over) next = t("sending.yours");
   else if (card.resume === "out_of_date") next = t("tailored.out_of_date");
-  const line = joined(open > 0 ? `${t("applications.needs.answer", { number: count(settings.language, open) })}.` : "", next);
+  const line = joined(open.length > 0 ? `${t("applications.needs.answer", { number: count(settings.language, open.length) })}.` : "", next);
   return (
     <>
       {line !== "" && <p className="text-13 leading-1.45">{line}</p>}

@@ -90,9 +90,9 @@ Nobody has driven these steps on a live form yet. The names come from the app's 
 2. If the form asks something only the user knows, the card says "It asks you something" and "Questions to answer:" with the count. The sidebar's button is "Applications: Needs you: 1", and the group "Working" has a button that starts with the company's name. Click that button.
 3. The questions stand in the form's order. A list saves the answer that you pick. A text field has its own button, such as "Save, What is your notice period, in days?". So has a question that takes several options, which has a check box for each of them.
 4. Click "Settings", then "Applicant details". An open question stands there too, with a line that names each company whose application the answer sends.
-5. Give the last answer. The app fills in and sends the form by itself. Wait for `text "Sent. The employer has it."` with `--seconds 180`. The card moves to Applied.
+5. Give the last answer. After "Save" the app fills in and sends the form by itself. After a pick in a list, click "Send to" with the company's name. Wait for `text "Sent. The employer has it."` with `--seconds 180`. The card moves to Applied.
 6. If the form refuses an answer, the question is back with "The form did not take it" and the form's own words.
-7. If you click "Finish it yourself" on a form that asks something, the application says "You finish this form yourself, so no answer sends it." After the last answer it shows "Send it now".
+7. If you click "Finish it yourself" on a form that asks something, the application says "You finish this form yourself, so no answer sends it." After the last answer it shows "Send to" with the company's name.
 
 ## Gotchas
 

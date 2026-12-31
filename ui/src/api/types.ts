@@ -1723,6 +1723,11 @@ export interface AnswerQuestion {
    */
   answer: string;
   key: string;
+  /**
+   * Whether each form that waited for this answer alone goes out now. Otherwise the app keeps the answer and
+   * starts no form.
+   */
+  sends: boolean;
 }
 /**
  * The output of `applicant.answer`.
@@ -1819,6 +1824,11 @@ export interface FormQuestion {
    * The answers the form offers, or empty when it takes any of its kind.
    */
   options: string[];
+  /**
+   * The employers whose waiting form has every answer it asked for, this one too. The same answer
+   * again, with `sends` true, sends them.
+   */
+  ready: string[];
   /**
    * The employers whose waiting form the app sends by itself when the user saves an answer here.
    */
@@ -2201,6 +2211,11 @@ export interface AskedQuestion {
    * The answers the form offers, or empty when it takes any of its kind.
    */
   options: string[];
+  /**
+   * The employers whose waiting form has every answer it asked for, this one too. The same answer
+   * again, with `sends` true, sends them.
+   */
+  ready: string[];
   /**
    * The answer that the form did not take, or null when it had none.
    */
@@ -4675,10 +4690,11 @@ export function readAnswerKind(value: unknown, at: string, fail: Fail): AnswerKi
 }
 
 export function readAnswerQuestion(value: unknown, at: string, fail: Fail): AnswerQuestion {
-  const fields = readFields(value, at, fail, ["answer", "key"]);
+  const fields = readFields(value, at, fail, ["answer", "key", "sends"]);
   return {
     "answer": readString(fields["answer"], child(at, "answer"), fail),
     "key": readString(fields["key"], child(at, "key"), fail),
+    "sends": readBoolean(fields["sends"], child(at, "sends"), fail),
   };
 }
 
@@ -4868,7 +4884,7 @@ export function readAskState(value: unknown, at: string, fail: Fail): AskState {
 }
 
 export function readAskedQuestion(value: unknown, at: string, fail: Fail): AskedQuestion {
-  const fields = readFields(value, at, fail, ["answer", "is_open", "key", "kind", "label", "options", "refused", "sends"]);
+  const fields = readFields(value, at, fail, ["answer", "is_open", "key", "kind", "label", "options", "ready", "refused", "sends"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
     "is_open": readBoolean(fields["is_open"], child(at, "is_open"), fail),
@@ -4876,6 +4892,7 @@ export function readAskedQuestion(value: unknown, at: string, fail: Fail): Asked
     "kind": readAnswerKind(fields["kind"], child(at, "kind"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
+    "ready": readList(fields["ready"], child(at, "ready"), fail, (item, at) => readString(item, at, fail)),
     "refused": (fields["refused"] === null ? null : readRefusedAnswer(fields["refused"], child(at, "refused"), fail)),
     "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readString(item, at, fail)),
   };
@@ -5431,13 +5448,14 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
 }
 
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
-  const fields = readFields(value, at, fail, ["answer", "key", "kind", "label", "options", "sends"]);
+  const fields = readFields(value, at, fail, ["answer", "key", "kind", "label", "options", "ready", "sends"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
     "key": readString(fields["key"], child(at, "key"), fail),
     "kind": readAnswerKind(fields["kind"], child(at, "kind"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
+    "ready": readList(fields["ready"], child(at, "ready"), fail, (item, at) => readString(item, at, fail)),
     "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readString(item, at, fail)),
   };
 }
