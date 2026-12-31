@@ -836,7 +836,11 @@
       "removed": "応募を削除",
       "restored": "求人を戻しました",
       "followed": "会社をフォロー",
-      "unfollowed": "会社のフォローを解除"
+      "unfollowed": "会社のフォローを解除",
+      "board_on": "求人サイトをオンに変更",
+      "board_off": "求人サイトをオフに変更",
+      "board_followed": "求人サイトをフォロー",
+      "board_unfollowed": "求人サイトのフォローを解除"
     },
     "plan": {
       "title": "これが私の計画です",

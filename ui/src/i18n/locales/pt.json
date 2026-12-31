@@ -842,7 +842,11 @@
       "removed": "Candidatura removida",
       "restored": "Vaga recuperada",
       "followed": "Empresa seguida",
-      "unfollowed": "Empresa não mais seguida"
+      "unfollowed": "Empresa não mais seguida",
+      "board_on": "Site de vagas ativado",
+      "board_off": "Site de vagas desativado",
+      "board_followed": "Site de vagas seguido",
+      "board_unfollowed": "Site de vagas não mais seguido"
     },
     "plan": {
       "title": "Este é o meu plano",

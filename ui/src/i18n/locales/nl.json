@@ -836,7 +836,11 @@
       "removed": "Sollicitatie verwijderd",
       "restored": "Baan teruggehaald",
       "followed": "Bedrijf gevolgd",
-      "unfollowed": "Bedrijf niet meer gevolgd"
+      "unfollowed": "Bedrijf niet meer gevolgd",
+      "board_on": "Vacaturesite aangezet",
+      "board_off": "Vacaturesite uitgezet",
+      "board_followed": "Vacaturesite gevolgd",
+      "board_unfollowed": "Vacaturesite niet meer gevolgd"
     },
     "plan": {
       "title": "Dit is mijn plan",
