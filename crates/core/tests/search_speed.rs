@@ -1,7 +1,9 @@
-//! What the search box of Discover reads for each letter, and how long it takes on a store of 10,000 jobs. The
-//! time depends on the machine, so the tests print it and never judge it: `-- --nocapture` shows it.
+//! What the search box of Discover reads for each letter, and how long it takes. The time depends on the machine,
+//! so the tests print it and never judge it. `FINDSYOUJOBS_SEARCH_JOBS=10000 cargo test -p findsyoujobs-core
+//! --test search_speed -- --nocapture` shows it on a store of 10,000 jobs, which takes minutes to fill.
 
 use std::collections::BTreeSet;
+use std::env::{self, VarError};
 use std::error::Error;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,7 +15,8 @@ use findsyoujobs_store::{Connection, STATEMENTS, Store, StoreError};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-const JOBS: usize = 10_000;
+const JOBS: &str = "FINDSYOUJOBS_SEARCH_JOBS";
+const ENOUGH_TO_COUNT: usize = 500;
 /// A job's text on the boards of the registry has 6,065 letters on average (a scan on 2026-12-26).
 const LETTERS_IN_A_TEXT: usize = 6_065;
 /// Another test on the same machine may slow 1 answer.
@@ -97,19 +100,31 @@ fn job(number: usize, between: &[&str]) -> ScannedJob {
     }
 }
 
-/// Types each text into the search box of a store of 10,000 jobs and prints the time of each letter. Each text
-/// finds the given number of jobs.
+/// How many jobs of the store a text finds.
+#[derive(Clone, Copy)]
+enum Found {
+    Each,
+    OneIn50,
+    None,
+}
+
+/// Types each text into the search box and prints the time of each letter.
 async fn type_in(
     between: &'static [&'static str],
-    texts: &[(&str, usize)],
+    texts: &[(&str, Found)],
 ) -> Result<(), Box<dyn Error>> {
+    let jobs = match env::var(JOBS) {
+        Ok(jobs) => jobs.parse()?,
+        Err(VarError::NotPresent) => ENOUGH_TO_COUNT,
+        Err(error) => return Err(error.into()),
+    };
     let folder = TempDir::new()?;
     let store = Arc::new(Store::open(folder.path())?);
     let clock = Arc::new(Clock::start(0));
     let ctx = Ctx::new(folder.path().to_owned(), Arc::clone(&store), clock)?;
     store
         .write(move |db| {
-            (0..JOBS).try_for_each(|number| jobs::insert(db, &job(number, between), 0).map(|_| ()))
+            (0..jobs).try_for_each(|number| jobs::insert(db, &job(number, between), 0).map(|_| ()))
         })
         .await?;
     let app = Dispatcher::start(ACTIONS, || ctx)?;
@@ -129,7 +144,12 @@ async fn type_in(
             }
             println!("{typed}: {} ms", took.as_millis());
             if typed == *text {
-                assert_eq!(list["counts"]["all"], *found, "{typed}");
+                let found = match found {
+                    Found::Each => jobs,
+                    Found::OneIn50 => jobs.div_ceil(50),
+                    Found::None => 0,
+                };
+                assert_eq!(list["counts"]["all"], found, "{typed}");
             }
         }
     }
@@ -249,40 +269,39 @@ async fn a_word_with_letters_outside_ascii_is_1_lookup_as_a_latin_word_is()
 }
 
 #[tokio::test]
-async fn each_text_typed_letter_by_letter_finds_its_jobs_among_10_000() -> Result<(), Box<dyn Error>>
-{
+async fn each_text_typed_letter_by_letter_finds_its_jobs() -> Result<(), Box<dyn Error>> {
     let texts = [
-        ("streams", 10_000),
-        ("kubernetes", 200),
-        ("bangalore", 200),
-        ("jerusalem", 0),
-        ("senior engineer pune", 0),
+        ("streams", Found::Each),
+        ("kubernetes", Found::OneIn50),
+        ("bangalore", Found::OneIn50),
+        ("jerusalem", Found::None),
+        ("senior engineer pune", Found::None),
     ];
     type_in(&[" "], &texts).await
 }
 
 #[tokio::test]
-async fn each_text_finds_its_jobs_among_10_000_in_german() -> Result<(), Box<dyn Error>> {
+async fn each_text_finds_its_jobs_in_german() -> Result<(), Box<dyn Error>> {
     let texts = [
-        ("streams", 10_000),
-        ("kubernetes", 200),
-        ("für", 10_000),
-        ("münchen", 0),
-        ("größe", 10_000),
+        ("streams", Found::Each),
+        ("kubernetes", Found::OneIn50),
+        ("für", Found::Each),
+        ("münchen", Found::None),
+        ("größe", Found::Each),
     ];
     type_in(&GERMAN, &texts).await
 }
 
 #[tokio::test]
-async fn each_text_finds_its_jobs_among_10_000_in_japanese() -> Result<(), Box<dyn Error>> {
+async fn each_text_finds_its_jobs_in_japanese() -> Result<(), Box<dyn Error>> {
     let texts = [
-        ("streams", 10_000),
-        ("kubernetes", 200),
-        ("実践", 10_000),
-        ("東京", 10_000),
-        ("東京都", 0),
-        ("tokyo", 0),
-        ("москва", 0),
+        ("streams", Found::Each),
+        ("kubernetes", Found::OneIn50),
+        ("実践", Found::Each),
+        ("東京", Found::Each),
+        ("東京都", Found::None),
+        ("tokyo", Found::None),
+        ("москва", Found::None),
     ];
     type_in(&JAPANESE, &texts).await
 }
