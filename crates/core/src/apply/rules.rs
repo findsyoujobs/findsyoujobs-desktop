@@ -1773,6 +1773,8 @@ mod tests {
         "Please Review the NDA and indicate your agreement by typing your full name below";
     const BLOCK: &str = "I certify that all of the information I have provided is correct and complete and realize that falsification or misrepresentation, including omission, on this or any other personnel record, or in the hiring process, may be grounds for refusal of employment, or if hired, may lead to disciplinary action, up to and including termination. By signing this Electronic Signature Acknowledgment Online Form, I agree that my electronic signature is the legally binding equivalent to my handwritten signature. Whenever I execute an electronic signature, it has the same validity and meaning as my handwritten signature. I will not, at any time in the future, repudiate the meaning of my electronic signature or claim that my electronic signature is not legally binding. Please sign by typing your Full Legal First, Middle Initial, and Last Name.";
     const LYFT: &str = "I certify that the facts set forth in this Application for Employment are true and complete to the best of my knowledge. I understand that if I am employed, false statements, omissions or misrepresentations may result in my dismissal. I authorize the Employer to make an investigation of any of the facts set forth in this application and release the Employer from any liability. The employer may contact any provided references.";
+    /// The words under Lyft's field, which the reader gives in `about` after the label.
+    const LYFT_HELP: &str = "Please enter your full name and today's date to signify your electronic signature for this statement.";
     const SERVICENOW: &str = "Name (Signature Field)";
     const EUROFINS: &str = "Please enter your full name.";
 
@@ -1788,9 +1790,18 @@ mod tests {
         }
     }
 
+    /// A text field as the reader gives it, with the words around it in `about`.
+    fn to_sign(label: &str, required: bool) -> Field {
+        let help = if label == LYFT { LYFT_HELP } else { "" };
+        Field {
+            about: format!("{label} {help}"),
+            ..field(label, Control::Text, required)
+        }
+    }
+
     #[test]
     fn a_line_to_sign_gets_the_candidates_full_name() {
-        for label in [RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
+        for label in [RUBRIK, BLOCK, SERVICENOW, EUROFINS] {
             for control in [Control::Text, Control::LongText] {
                 for required in [true, false] {
                     let line = field(label, control, required);
@@ -1802,23 +1813,24 @@ mod tests {
 
     #[test]
     fn a_line_to_sign_gets_the_date_only_when_it_asks_for_one() {
-        let line = field(CASSIA, Control::Text, true);
         let signed = "writes Ada Lovelace, 25 December 2026";
-        assert_eq!(says(&ada(), &line, &[]), signed);
+        for label in [CASSIA, LYFT] {
+            assert_eq!(says(&ada(), &to_sign(label, true), &[]), signed, "{label}");
+        }
         let start = "I accept the start date of this job. Type your full name to confirm.";
-        let line = field(start, Control::Text, true);
+        let line = to_sign(start, true);
         assert_eq!(says(&ada(), &line, &[]), "writes Ada Lovelace");
-        let apart = field("Today's date", Control::Text, true);
+        let apart = to_sign("Today's date", true);
         assert_eq!(says(&ada(), &apart, &[]), "writes 25 December 2026");
     }
 
     #[test]
     fn nobody_signs_for_a_candidate_whose_name_the_app_does_not_know() {
         for label in [CASSIA, RUBRIK, BLOCK, LYFT, SERVICENOW, EUROFINS] {
-            let line = field(label, Control::Text, true);
-            assert_eq!(says(&me(None, "US"), &line, &[]), "asks the candidate");
-            let line = field(label, Control::Text, false);
-            assert_eq!(says(&me(None, "US"), &line, &[]), "leaves it");
+            for (required, said) in [(true, "asks the candidate"), (false, "leaves it")] {
+                let line = to_sign(label, required);
+                assert_eq!(says(&me(None, "US"), &line, &[]), said, "{label}");
+            }
         }
     }
 
