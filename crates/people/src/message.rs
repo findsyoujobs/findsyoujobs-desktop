@@ -86,8 +86,10 @@ pub enum Act {
     /// Clicks the 1 node that a script finds.
     Click { find: String, path: Vec<Move> },
     /// A click that can send the ask. With the mouse on the node, the app counts these and marks the ask as
-    /// going out, and the press follows at once. The next ask waits `rest_ms` from the mark on. The app
-    /// refuses when no count is left, and presses nothing then.
+    /// going out. Then the script runs again, and the press follows only if it still finds that node alone.
+    /// If it does not, the app takes the count and the mark back. The page gets no event of a press that the
+    /// script no longer finds a node for. The next ask waits `rest_ms` from the mark on. The app refuses
+    /// when no count is left, and presses nothing then.
     Send {
         meters: Vec<Meter>,
         find: String,

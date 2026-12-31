@@ -172,6 +172,9 @@ async fn a_file_is_dropped_on_a_zone_and_a_deaf_zone_is_named() -> Outcome {
     Ok(())
 }
 
+const NEXT: &str =
+    "() => (document.body.dataset.other ? [] : [[document.querySelector('#next'), null]])";
+
 #[tokio::test]
 async fn a_click_asks_for_its_yes_with_the_mouse_on_the_node_and_a_no_presses_nothing() -> Outcome {
     const HEARS: &str = "globalThis.heard = []; for (const name of ['mouseover', 'mousedown'])
@@ -186,16 +189,43 @@ async fn a_click_asks_for_its_yes_with_the_mouse_on_the_node_and_a_no_presses_no
         heard.push(page.read("[...heard]").await);
         false
     };
-    let held_back = refused(page.click_if(&next, &path(), no)).await?;
+    let held_back = refused(page.click_if(&next, &path(), NEXT, no)).await?;
     assert_eq!(held_back, PageError::HeldBack);
     let yes = async {
         heard.push(page.read("[...heard]").await);
         true
     };
-    done(page.click_if(&next, &path(), yes)).await?;
+    done(page.click_if(&next, &path(), NEXT, yes)).await?;
     done(page.loaded_after(before)).await?;
     let on_the_node = Ok(json!(["mouseover"]));
     assert_eq!(heard, [on_the_node.clone(), on_the_node]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_node_that_the_page_gave_away_after_the_yes_gets_no_press() -> Outcome {
+    const HEARS: &str = "globalThis.heard = []; for (const name of ['mousedown', 'click'])
+        document.querySelector('#next').addEventListener(name, () => heard.push(name))";
+    const CHANGES: &str = "document.body.dataset.other = 'yes'";
+    const CHANGES_UNDER_THE_PRESS: &str = "delete document.body.dataset.other;
+        document.querySelector('#next').addEventListener('mousedown', () => (document.body.dataset.other = 'yes'))";
+    let rig = Rig::start().await?;
+    let page = rig.at("next.html").await?;
+    let before = page.mark();
+    reads(&page, HEARS).await?;
+    let next = done(page.find("#next")).await?;
+    let changes = async { page.read(CHANGES).await.is_ok() };
+    let held_back = refused(page.click_if(&next, &path(), NEXT, changes)).await?;
+    assert_eq!(held_back, PageError::HeldBack);
+    assert_eq!(reads(&page, "heard").await?, json!([]));
+
+    reads(&page, CHANGES_UNDER_THE_PRESS).await?;
+    let stopped = refused(page.click_if(&next, &path(), NEXT, async { true })).await?;
+    assert_eq!(stopped, PageError::ClickNotReceived);
+    assert_eq!(reads(&page, "heard").await?, json!(["mousedown"]));
+
+    done(page.click(&next, &path())).await?;
+    done(page.loaded_after(before)).await?;
     Ok(())
 }
 

@@ -7,7 +7,7 @@ use tokio::sync::broadcast::error::TryRecvError;
 use tokio::{join, select};
 
 use super::keys::{Key, Leave, TypingPlan, key_for, plain_key};
-use super::{Node, Page, PageError, Point, gone, parsed};
+use super::{Node, Page, PageError, Point, VERBS, gone, parsed};
 use crate::client::Command;
 use crate::commands::dom::{Focus, GetFrameOwner, SetFileInputFiles};
 use crate::commands::input::{
@@ -150,23 +150,40 @@ impl Page {
     /// Moves the mouse along `path` to the middle of `node` and clicks it. A checkbox or a radio
     /// button that the page draws through its label is clicked on that label.
     pub async fn click(&self, node: &Node, path: &MousePath) -> Result<Pressed, PageError> {
-        self.click_if(node, path, async { true }).await
+        self.press_if(node, path, async { Ok(true) }).await
     }
 
-    /// The same, and `may` decides with the mouse on `node`. Nothing runs between its yes and the press.
-    /// After a no the press fails with [`PageError::HeldBack`].
+    /// The same, for a `node` that the script `find` gives alone, and `may` decides with the mouse on it.
+    /// Only the script runs between its yes and the press. If it does not give `node` alone any more, or
+    /// after a no, nothing is pressed, and the click fails with [`PageError::HeldBack`]. The script runs
+    /// again in each event of the press, before the event gets to the document. From the event on in which
+    /// it gives something else the document gets none, and the click fails with [`PageError::ClickNotReceived`].
     pub async fn click_if(
         &self,
         node: &Node,
         path: &MousePath,
+        find: &str,
         may: impl Future<Output = bool>,
+    ) -> Result<Pressed, PageError> {
+        let watch = format!(
+            "((node) => {{ const verbs = {VERBS}; return verbs.watchPress(node, () => ({find})(verbs)); }})"
+        );
+        let may = async { Ok(may.await && self.call_on(node, &watch, vec![]).await?) };
+        self.press_if(node, path, may).await
+    }
+
+    async fn press_if(
+        &self,
+        node: &Node,
+        path: &MousePath,
+        may: impl Future<Output = Result<bool, PageError>>,
     ) -> Result<Pressed, PageError> {
         let at = self.reach(node, path, "click").await?;
         let mut events = self.0.client.events()?;
         let asked = self.asked();
         let press = async {
             let _input = self.input().await?;
-            if !may.await {
+            if !may.await? {
                 return Err(PageError::HeldBack);
             }
             self.mouse_event(MouseAction::Press, at).await?;

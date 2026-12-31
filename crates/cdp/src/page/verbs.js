@@ -184,6 +184,28 @@
       return hit === frame ? at : { blocked: describe(hit) };
     },
 
+    watchPress: (node, find) => {
+      const isStill = () => {
+        const found = find();
+        return found.length === 1 && found[0][0] === node;
+      };
+      const stop = (event) => {
+        if (isStill()) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      };
+      const over = new AbortController();
+      const { giveUp } = globalThis;
+      globalThis.giveUp = () => {
+        over.abort();
+        giveUp();
+      };
+      for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+        addEventListener(name, stop, { capture: true, signal: over.signal });
+      }
+      return isStill();
+    },
+
     receipt: () => globalThis.awaitReceipt(),
 
     awaited: () => globalThis.awaited,

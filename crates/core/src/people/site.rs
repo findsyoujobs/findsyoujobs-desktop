@@ -267,7 +267,7 @@ impl Browser<'_> {
         let (path, limit) = way(path);
         let click = |page: Page| async move {
             let node = only(&page, &find).await?;
-            page.click_if(&node, &path, may).await
+            page.click_if(&node, &path, &find, may).await
         };
         let clicked = tab.run(limit, click).await;
         if let Some(marked) = marked {
@@ -276,7 +276,12 @@ impl Browser<'_> {
             }
             self.is_committed = true;
         }
-        Ok(clicked.map(|_| Value::Null).map_err(broke))
+        match clicked {
+            Err(changed @ BrowserError::Page(PageError::HeldBack)) => {
+                Ok(self.take_back().await?.and(Err(broke(changed))))
+            }
+            clicked => Ok(clicked.map(|_| Value::Null).map_err(broke)),
+        }
     }
 
     async fn take_back(&mut self) -> Result<Result<Value, Broke>, CoreError> {
@@ -547,6 +552,7 @@ fn broke(error: BrowserError) -> Broke {
             | PageError::TargetDisabled
             | PageError::ClickBlocked { .. }
             | PageError::ClickNotReceived
+            | PageError::HeldBack
             | PageError::WrongField { .. }
             | PageError::ValueChanged { .. },
         ) => Broke::NoTarget { detail },
