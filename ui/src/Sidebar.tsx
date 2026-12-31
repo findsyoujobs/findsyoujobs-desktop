@@ -5,15 +5,15 @@ import { Icon, type IconName } from "./icons";
 import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
-export type Screen = "discover" | "applications" | "resume" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; applications: number; spent: number | undefined; go: (screen: Screen) => void };
+export type Screen = "discover" | "applications" | "referrals" | "resume" | "usage" | "settings";
+type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; applications: number; replies: number; spent: number | undefined; go: (screen: Screen) => void };
 
 const looks = {
   top: { row: "min-h-10 text-14", weight: "font-medium", icon: 18 },
   foot: { row: "min-h-[38px] text-13.5", weight: "font-semibold", icon: 17 },
 } as const;
 
-export function Sidebar({ shell: { t, settings }, wide, open, jobs, applications, spent, go }: Props) {
+export function Sidebar({ shell: { t, settings }, wide, open, jobs, applications, replies, spent, go }: Props) {
   function item(screen: Screen, icon: IconName, place: keyof typeof looks, holds = 0, line?: string) {
     const { row, weight, icon: size } = looks[place];
     const words = t(`nav.${screen}`);
@@ -46,6 +46,7 @@ export function Sidebar({ shell: { t, settings }, wide, open, jobs, applications
       <div className="mt-3 flex flex-col gap-0.5">
         {item("discover", "search", "top", jobs)}
         {item("applications", "briefcase", "top", applications)}
+        {item("referrals", "people", "top", replies)}
         {item("resume", "doc", "top")}
       </div>
       <div className="mt-auto flex flex-col gap-0.5 border-t border-line pt-1">

@@ -4,6 +4,7 @@ import type { ApplicantStore } from "../applicant/store";
 import type { DiscoverStore } from "../discover/store";
 import type { ApplicationsStore } from "../applications/tracker";
 import { Icon, type IconName } from "../icons";
+import type { ReferralsStore } from "../referrals/store";
 import type { Ready } from "../shell";
 import type { UsageStore } from "../usage/store";
 import { Schedule } from "../wanted/Schedule";
@@ -17,16 +18,17 @@ import { Mailbox } from "./Mailbox";
 import type { MailboxStore } from "./mail";
 import type { ModelsStore } from "./models";
 import { NotSaved } from "./NotSaved";
+import { Referrals } from "./Referrals";
 
-export type Section = "general" | "models" | "wanted" | "applicant" | "mailbox" | "about";
+export type Section = "general" | "models" | "wanted" | "applicant" | "mailbox" | "asks" | "about";
 
 type Group = { title: string; items: readonly { section: Section; icon: IconName }[] };
-type Props = { shell: Ready; discover: DiscoverStore; applicant: ApplicantStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; applications: ApplicationsStore; usage: UsageStore; wide: boolean; section: Section; open: (section: Section) => void };
+type Props = { shell: Ready; discover: DiscoverStore; applicant: ApplicantStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; applications: ApplicationsStore; usage: UsageStore; referrals: ReferralsStore; wide: boolean; section: Section; open: (section: Section) => void };
 
 function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" | "section" | "open">) {
   const groups: readonly Group[] = [
     { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }] },
-    { title: t("settings.job_search"), items: [{ section: "wanted", icon: "search" }, { section: "applicant", icon: "people" }, { section: "mailbox", icon: "mail" }] },
+    { title: t("settings.job_search"), items: [{ section: "wanted", icon: "search" }, { section: "applicant", icon: "people" }, { section: "asks", icon: "people" }, { section: "mailbox", icon: "mail" }] },
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
   ];
   return (
@@ -58,7 +60,7 @@ function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" |
   );
 }
 
-export function Settings({ shell, discover, applicant, models, wanted, mailbox, applications, usage, wide, section, open }: Props) {
+export function Settings({ shell, discover, applicant, models, wanted, mailbox, applications, usage, referrals, wide, section, open }: Props) {
   const { t, unsaved } = shell;
   const title = t(`settings.${section}`);
   const details = useSyncExternalStore(applicant.subscribe, applicant.read);
@@ -89,6 +91,7 @@ export function Settings({ shell, discover, applicant, models, wanted, mailbox, 
           )}
           {section === "applicant" && <Details shell={shell} store={applicant} />}
           {section === "mailbox" && <Mailbox shell={shell} store={mailbox} models={models} applications={applications} />}
+          {section === "asks" && <Referrals shell={shell} store={referrals} />}
           {section === "about" && <About shell={shell} />}
         </div>
       </section>
