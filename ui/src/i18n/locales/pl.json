@@ -813,6 +813,7 @@
     "paused": "Dostawca AI wciąż zawodził, więc aplikacja wstrzymała wywołania.",
     "unknown_question": "Aplikacja nie ma już tego pytania.",
     "needs_answer": "Formularz pyta o coś, na co tylko Ty możesz odpowiedzieć.",
+    "answer_not_offered": "Lista w formularzu nie ma tej odpowiedzi. Podaj inną.",
     "file_needed": "Formularz chce pliku, którego aplikacja nie ma.",
     "account_needed": "Formularz wymaga konta, a aplikacja jeszcze się tam nie loguje.",
     "captcha_shown": "Strona pokazuje zagadkę sprawdzającą, czy to człowiek. Aplikacja jeszcze jej nie rozwiązuje.",

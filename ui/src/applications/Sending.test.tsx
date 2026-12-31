@@ -235,6 +235,21 @@ test("a question that only the user can answer shows under the form that asked i
   expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
+test("an answer that the form's list does not offer shows beside the question that asks for another one", async () => {
+  const core = fakeCore({ applications: [discovered()] });
+  const asks = "Location (City) (United States)";
+  core.applying.ask(question({ key: "location city in united states", label: asks }));
+  const { user, form } = await launch(
+    { runs: [run({ status: "waiting_for_user", code: "answer_not_offered", detail: "Location (City): Autsin", evidence: "" })] },
+    core,
+  );
+  expect(form.getByText("The form's list does not offer this answer. Give another one.")).toBeTruthy();
+  expect(form.getByText(/Location \(City\): Autsin/)).toBeTruthy();
+  await user.type(await form.findByRole("textbox", { name: asks }), "Austin");
+  await user.click(form.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "location city in united states", answer: "Austin" }]));
+});
+
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {
   const { core, user, form } = await launch({
     refused: "already_sent",

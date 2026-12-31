@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use findsyoujobs_docs::about;
-use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::{applicant, applications, documents, resume};
 use tokio::select;
@@ -22,10 +22,10 @@ use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
 use crate::browser::{BrowserError, Jar, Node, PageError, Watched};
 use crate::clock::Deadline;
-use crate::countries::COUNTRIES;
+use crate::countries::{COUNTRIES, Country};
 use crate::documents as writing;
 use crate::error::{CoreError, ErrorCode};
-use crate::places::{self, Located};
+use crate::places::{Index, Located, index};
 use crate::prefs;
 use crate::runner::kinds::OpCtx;
 
@@ -206,38 +206,59 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
     })
 }
 
-async fn place_of(job: &Job, facts: &Facts) -> Result<Option<Located>, CoreError> {
-    let posted = places::index().await?.locate(&job.location_text);
+/// Where a form's location field says the candidate is, and who says so: the posting, or the candidate
+/// when they live in the country or the region that it names. No one does for a place that the app can't tell. Then the
+/// country that the posting names.
+fn place_of(
+    job: &Job,
+    facts: &Facts,
+    places: &Index,
+) -> (Option<Located>, Source, Option<&'static Country>) {
     let home = COUNTRIES
         .iter()
         .find(|country| country.code == facts.country);
     let own = |text: &String| (!text.is_empty()).then(|| text.clone());
-    Ok(posted.or_else(|| {
-        home.map(|country| Located {
-            city: own(&facts.city),
-            region: own(&facts.region),
-            country,
-        })
-    }))
+    let home = home.map(|country| Located {
+        city: own(&facts.city),
+        region: own(&facts.region),
+        country,
+    });
+    let text = &job.location_text;
+    if places.is_unclear(text) {
+        return (None, Source::Posting, None);
+    }
+    let is_around = |home: &Located| places.names_only_around(text, home);
+    let posted = places.locate(text);
+    let job_in = posted.as_ref().map(|posted| posted.country);
+    match posted.filter(|_| !home.as_ref().is_some_and(is_around)) {
+        Some(posted) => (Some(posted), Source::Posting, job_in),
+        None => (home, Source::Applicant, job_in),
+    }
 }
 
 async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Filler, Stop> {
     let ctx = run.core.clone();
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
-    let facts = found.facts.or(Facts::of_resume(&person));
+    let places = index().await?;
+    let facts = found.facts.or(Facts::of_resume(&person, places));
+    let (place, place_from, job_in) = place_of(&found.job, &facts, places);
     let pdf = writing::printed(&ctx, &found.tailored, "Resume").await?;
     let name = format!("{} {} Resume", facts.first_name, facts.last_name);
     let resume = writing::keep(folder.clone(), &name, "pdf", pdf).await?;
     let prefs = prefs::get(ctx.clone(), NoInput {}).await?;
     let mut me = Me {
-        place: place_of(&found.job, &facts).await?,
+        place,
+        place_from,
+        job_in,
+        places,
         facts,
         about: person,
         job_types: prefs.narrowed_types(),
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
         learned: found.learned.into_iter().collect(),
         company: found.job.company.clone(),
+        job_text: found.job.location_text.clone(),
         applied_to: found.applied_to,
         today: [1970, 1, 1],
         resume,

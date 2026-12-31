@@ -9,9 +9,9 @@ use findsyoujobs_store::apply::{self, Answer, AnswerState, Source, Status};
 use serde_json::{Value, json};
 
 use super::ask::{self, Material};
-use super::form::{Choice, Control, Field, FieldKey, Sheet, Spot, same_text};
+use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
-use super::words::Said;
+use super::words::{Said, Want};
 use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
 use crate::documents;
@@ -63,11 +63,32 @@ struct Planned {
     position: u32,
     section: String,
     label: String,
+    /// The field's question, as the app asks the candidate.
+    asked: String,
     required: bool,
     source: Source,
     /// `None` leaves the field as it is.
     fill: Option<Fill>,
     state: AnswerState,
+    /// Whether the field's list answered and has no option for this.
+    is_not_offered: bool,
+}
+
+impl Planned {
+    /// Whether the run waits for another answer from the candidate, because the list does not offer theirs or the
+    /// city that the app means.
+    fn needs_another(&self) -> bool {
+        let is_place = matches!(self.fill, Some(Fill::Search(_, Want::Place(_))));
+        self.required && self.is_not_offered && (is_place || self.source == Source::Candidate)
+    }
+}
+
+/// What became of an answer in its field.
+enum Put {
+    /// What the field took.
+    Held(Fill),
+    NotOffered,
+    Lost,
 }
 
 /// What the form said was wrong with a field, and every answer it refused.
@@ -358,14 +379,35 @@ impl Filler {
             }
         }
         if !unknown.is_empty() {
-            return Err(self.ask_candidate(unknown).await?);
+            let labels: Vec<&str> = unknown.iter().map(|one| one.label.as_str()).collect();
+            let detail = labels.join("; ");
+            self.ask_candidate(unknown).await?;
+            let (status, code) = (Status::WaitingForUser, ErrorCode::NeedsAnswer);
+            return Err(Stop::new(status, code, detail));
         }
         self.tell();
         self.write().await?;
-        for key in keys {
-            self.put(&key).await?;
+        for key in &keys {
+            self.put(key).await?;
         }
-        self.write().await
+        self.write().await?;
+        let planned = keys.iter().filter_map(|key| self.plan.get(key));
+        let missed: Vec<&Planned> = planned.filter(|planned| planned.needs_another()).collect();
+        if missed.is_empty() {
+            return Ok(());
+        }
+        let asked = missed.iter();
+        let asked = asked.map(|planned| self.question(&planned.asked, json!([])));
+        self.ask_candidate(asked.collect()).await?;
+        let details = missed.iter().map(|planned| {
+            let answer = planned.fill.as_ref().map(said).unwrap_or_default();
+            format!("{}: {answer}", planned.label)
+        });
+        Err(Stop::new(
+            Status::WaitingForUser,
+            ErrorCode::AnswerNotOffered,
+            details.collect::<Vec<_>>().join("; "),
+        ))
     }
 
     /// Another way to say what the form refused.
@@ -401,10 +443,12 @@ impl Filler {
             position,
             section: spot.field.section.clone(),
             label: spot.field.label.clone(),
+            asked: self.me.asked(&spot.key, &spot.field),
             required: spot.field.required,
             source,
             fill,
             state,
+            is_not_offered: false,
         };
         self.undecided -= usize::from(self.is_new(spot));
         self.plan.insert(spot.key.clone(), planned);
@@ -441,20 +485,13 @@ impl Filler {
         }
     }
 
-    async fn ask_candidate(&self, questions: Vec<Question>) -> Result<Stop, CoreError> {
-        let labels: Vec<&str> = questions.iter().map(|one| one.label.as_str()).collect();
-        let detail = labels.join("; ");
+    async fn ask_candidate(&self, questions: Vec<Question>) -> Result<(), CoreError> {
         let now = self.run.core.clock.now();
         let keep = move |db: &_| {
             let mut questions = questions.iter();
             questions.try_for_each(|question| applicant::ask(db, question, now))
         };
-        self.run.core.store.write(keep).await?;
-        Ok(Stop::new(
-            Status::WaitingForUser,
-            ErrorCode::NeedsAnswer,
-            detail,
-        ))
+        Ok(self.run.core.store.write(keep).await?)
     }
 
     async fn letter(&self, text: &str) -> Result<PathBuf, CoreError> {
@@ -482,11 +519,16 @@ impl Filler {
                 return Ok(());
             }
             match self.act(&spot, &fill).await {
-                Ok(Some(held)) => {
+                Ok(Put::Held(held)) => {
                     self.set(key, AnswerState::Filled, Some(held));
                     return Ok(());
                 }
-                Ok(None) => {}
+                Ok(Put::NotOffered) => {
+                    if let Some(planned) = self.plan.get_mut(key) {
+                        planned.is_not_offered = true;
+                    }
+                }
+                Ok(Put::Lost) => {}
                 Err(error @ (BrowserError::Deadline | BrowserError::PageClosed)) => {
                     return Err(error.into());
                 }
@@ -514,14 +556,16 @@ impl Filler {
         self.tell();
     }
 
-    /// Gives what the field took, or `None` when it has no option for the answer.
-    async fn act(&self, spot: &Spot, fill: &Fill) -> Result<Option<Fill>, BrowserError> {
+    async fn act(&self, spot: &Spot, fill: &Fill) -> Result<Put, BrowserError> {
         let sheet = &self.sheet;
         let nodes = spot.field.choices.iter().zip(&spot.choices);
         match (spot.field.control, fill) {
             (Control::File, Fill::File(path)) => {
                 let is_there = sheet.upload(&spot.node, path).await?;
-                return Ok(is_there.then(|| fill.clone()));
+                return Ok(match is_there {
+                    true => Put::Held(fill.clone()),
+                    false => Put::Lost,
+                });
             }
             (Control::Checkbox, Fill::Tick(on)) => sheet.set_checked(&spot.node, *on).await?,
             (Control::Select, Fill::Pick(labels)) => {
@@ -553,26 +597,31 @@ impl Filler {
                         let own = offered.iter().position(|one| one == label);
                         own.or_else(|| SOURCE.among(offered))
                     };
-                    let Some(leaf) = sheet.pick(spot, "", is_it).await? else {
-                        return Ok(None);
-                    };
-                    held.push(leaf);
+                    match sheet.pick(spot, "", is_it).await? {
+                        Picked::Option(leaf) => held.push(leaf),
+                        Picked::NotOffered => return Ok(Put::NotOffered),
+                        Picked::Lost => return Ok(Put::Lost),
+                    }
                 }
                 if spot.field.multiple {
                     sheet.finish(spot).await?;
                 }
-                return Ok(Some(Fill::Pick(held)));
+                return Ok(Put::Held(Fill::Pick(held)));
             }
             (_, Fill::Search(typed, want)) => {
                 let picked = sheet
                     .pick(spot, typed, |offered| want.among(offered))
                     .await?;
-                return Ok(picked.map(|label| Fill::Pick(vec![label])));
+                return Ok(match picked {
+                    Picked::Option(label) => Put::Held(Fill::Pick(vec![label])),
+                    Picked::NotOffered => Put::NotOffered,
+                    Picked::Lost => Put::Lost,
+                });
             }
             (_, Fill::Text(text)) => sheet.type_text(&spot.node, text).await?,
-            _ => return Ok(None),
+            _ => return Ok(Put::Lost),
         }
-        Ok(Some(fill.clone()))
+        Ok(Put::Held(fill.clone()))
     }
 
     /// Compares every field with the plan, and puts right once what a later answer changed. The app

@@ -163,6 +163,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_application",
             "unknown_question",
             "needs_answer",
+            "answer_not_offered",
             "file_needed",
             "account_needed",
             "captcha_shown",

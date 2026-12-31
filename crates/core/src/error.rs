@@ -102,6 +102,7 @@ pub enum ErrorCode {
     UnknownApplication,
     UnknownQuestion,
     NeedsAnswer,
+    AnswerNotOffered,
     FileNeeded,
     AccountNeeded,
     CaptchaShown,
