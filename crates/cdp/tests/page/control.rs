@@ -137,6 +137,13 @@ async fn r9_5_the_candidate_drives_only_between_take_control_and_hand_back() -> 
     done(page.forward(&keys)).await?;
     let rows = "[...document.getElementById('editable').children].length";
     assert_ne!(reads(&page, rows).await?, json!(0), "Enter began no line");
+    let pasted = Hand::Text {
+        text: "correct Horse, 9 \u{20ac}".into(),
+    };
+    done(page.forward(&[mouse(Press, on_text), mouse(Release, on_text), pasted])).await?;
+    let holds =
+        "document.getElementById('editable').textContent.includes('correct Horse, 9 \u{20ac}')";
+    assert_eq!(reads(&page, holds).await?, json!(true));
     let mut wheel = mouse(Wheel, on_text);
     if let Hand::Mouse { wheel, .. } = &mut wheel {
         *wheel = 120.0;

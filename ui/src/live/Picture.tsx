@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, useCallback, type WheelEvent } from "react";
+import { type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, useCallback, type WheelEvent } from "react";
 import type { LivePage, MouseAction } from "../api/types";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
@@ -48,6 +48,10 @@ export function Picture({ t, store, page: { id, is_taken } }: { t: Translate; st
     onPointerUp: (event: OnCanvas<PointerEvent>) => mouse("mouseReleased", event),
     onWheel: (event: OnCanvas<WheelEvent>) => mouse("mouseWheel", event, event.deltaY),
     onKeyDown: press, onKeyUp: press,
+    onPaste(event: ClipboardEvent) {
+      event.preventDefault();
+      store.send({ type: "text", text: event.clipboardData.getData("text/plain") });
+    },
   };
   return (
     <>
