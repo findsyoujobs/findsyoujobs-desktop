@@ -291,6 +291,8 @@ pub(super) enum Want {
     /// The first of these that an option has.
     FirstOf(&'static [&'static str]),
     Place(Names),
+    /// This option of a list, which the app picked.
+    Picked(String),
 }
 
 impl Want {
@@ -331,8 +333,16 @@ impl Want {
                 .iter()
                 .find_map(|name| first(&said, |option| option.has(name))),
             Self::Place(names) => names.among(options),
+            Self::Picked(label) => options.iter().position(|option| shows(option, label)),
         }
     }
+}
+
+/// Whether a field that shows `shown` holds the option `label`. A menu of countries shows "+91" for "India +91".
+pub(super) fn shows(shown: &str, label: &str) -> bool {
+    let code = shown.strip_prefix('+').unwrap_or_default();
+    let is_code = !code.is_empty() && code.chars().all(|c| c.is_ascii_digit());
+    shown == label || is_code && label.ends_with(shown)
 }
 
 fn first(said: &[Said], is_it: impl Fn(&Said) -> bool) -> Option<usize> {

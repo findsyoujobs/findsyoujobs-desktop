@@ -28,9 +28,7 @@ jobs:
           fetch-depth: 0
       - name: A product change links its video and screenshots, and a check change is countersigned
         if: github.event_name != 'merge_group'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 .github/scripts/proof_check.py "$BASE..HEAD" "$GITHUB_EVENT_PATH"
+        run: python3 .github/scripts/proof_check.py "HEAD^1..HEAD" "$GITHUB_EVENT_PATH"
       - name: Every other check ran on the base this pull request has now
         if: ${{ !cancelled() && github.event_name != 'merge_group' }}
         env:
