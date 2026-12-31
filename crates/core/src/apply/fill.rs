@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use findsyoujobs_store::applicant::{self, Question};
 use findsyoujobs_store::apply::{self, Answer, AnswerState, Source, Status};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::ask::{self, Material};
 use super::form::{Choice, Control, Field, FieldKey, Sheet, Spot, same_text};
@@ -314,7 +314,10 @@ impl Filler {
             match decision {
                 Decision::Fill(fill, source) => self.keep(&spot, Some(fill), source),
                 Decision::Leave => self.keep(&spot, None, Source::LeftEmpty),
-                Decision::AskCandidate => unknown.push((spot, options)),
+                Decision::AskCandidate => unknown.push(self.of_the_form(&spot, &options)),
+                Decision::AskOnce(asked) => {
+                    unknown.extend(asked.iter().map(|asked| self.question(asked, json!([]))));
+                }
                 Decision::NeedsFile => {
                     let label = spot.field.label;
                     return Err(Stop::new(Status::Blocked, ErrorCode::FileNeeded, label));
@@ -341,7 +344,9 @@ impl Filler {
                         self.refuse_twice(&asked.spot.key, &fill)?;
                         self.keep(&asked.spot, Some(fill), Source::Model);
                     }
-                    None if asked.spot.field.required => unknown.push((asked.spot, asked.options)),
+                    None if asked.spot.field.required => {
+                        unknown.push(self.of_the_form(&asked.spot, &asked.options));
+                    }
                     None => self.keep(&asked.spot, None, Source::LeftEmpty),
                 }
             }
@@ -411,35 +416,34 @@ impl Filler {
         Ok(self.sheet.offered(spot).await?)
     }
 
-    async fn ask_candidate(&self, unknown: Vec<(Spot, Vec<String>)>) -> Result<Stop, CoreError> {
-        let labels: Vec<String> = unknown
-            .iter()
-            .map(|(spot, _)| spot.field.label.clone())
-            .collect();
+    fn of_the_form(&self, spot: &Spot, options: &[String]) -> Question {
+        let options = match spot.field.control {
+            Control::Checkbox => json!(["Yes", "No"]),
+            _ => json!(options),
+        };
+        self.question(&self.me.asked(&spot.key, &spot.field), options)
+    }
+
+    fn question(&self, asked: &str, options: Value) -> Question {
+        let (key, label) = self.me.question(asked);
+        Question {
+            key,
+            label,
+            options,
+            answer: None,
+            application_id: Some(self.application_id.clone()),
+        }
+    }
+
+    async fn ask_candidate(&self, questions: Vec<Question>) -> Result<Stop, CoreError> {
+        let labels: Vec<&str> = questions.iter().map(|one| one.label.as_str()).collect();
+        let detail = labels.join("; ");
         let now = self.run.core.clock.now();
-        let questions: Vec<Question> = unknown
-            .into_iter()
-            .map(|(spot, options)| {
-                let (key, label) = self.me.question(&self.me.asked(&spot.key, &spot.field));
-                let options = match spot.field.control {
-                    Control::Checkbox => json!(["Yes", "No"]),
-                    _ => json!(options),
-                };
-                Question {
-                    key,
-                    label,
-                    options,
-                    answer: None,
-                    application_id: Some(self.application_id.clone()),
-                }
-            })
-            .collect();
         let keep = move |db: &_| {
             let mut questions = questions.iter();
             questions.try_for_each(|question| applicant::ask(db, question, now))
         };
         self.run.core.store.write(keep).await?;
-        let detail = labels.join("; ");
         Ok(Stop::new(
             Status::WaitingForUser,
             ErrorCode::NeedsAnswer,

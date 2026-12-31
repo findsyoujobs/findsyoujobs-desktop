@@ -93,6 +93,8 @@ pub(super) enum Decision {
     AskModel,
     /// The candidate alone knows the answer.
     AskCandidate,
+    /// So does the candidate, and the app asks in its own words, so that the answer fits other forms.
+    AskOnce(Vec<String>),
     /// The form wants a file that the app does not have.
     NeedsFile,
 }
@@ -207,7 +209,7 @@ const SELF_ID: [&str; 17] = [
     "protected veteran",
     "age range",
 ];
-const PAY: [&str; 8] = [
+const PAY: [&str; 12] = [
     "salary",
     "ctc",
     "compensation",
@@ -216,7 +218,21 @@ const PAY: [&str; 8] = [
     "package",
     "salaries",
     "wage",
+    "hourly rate",
+    "daily rate",
+    "day rate",
+    "monthly rate",
 ];
+/// What a form calls a currency when it does not write the code in capitals.
+const MONEY: [(&str, [&str; 4]); 4] = [
+    ("USD", ["$", "dollar", "dollars", "usd"]),
+    ("EUR", ["€", "euro", "euros", "eur"]),
+    ("GBP", ["£", "pound", "pounds", "gbp"]),
+    ("INR", ["₹", "rupee", "rupees", "inr"]),
+];
+const OTHER_DOLLARS: [&str; 5] = ["AUD", "CAD", "HKD", "NZD", "SGD"];
+/// Codes of currencies that a question in capitals holds as plain words.
+const NOT_MONEY: [&str; 3] = ["ALL", "TOP", "TRY"];
 const CONSENT: [&str; 14] = [
     "agree",
     "consent",
@@ -973,11 +989,6 @@ impl Me {
     }
 
     fn pay(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
-        let asks_part =
-            label.has("variable pay") && !label.has_any(&["ctc", "fixed and variable pay"]);
-        if asks_part || label.is_yes_or_no() || label.has_any(&["hourly", "per hour"]) {
-            return None;
-        }
         let is_current = label.has_any(&["current", "present", "last drawn", "existing"]);
         let is_wanted = label.has_any(&[
             "expected",
@@ -992,69 +1003,119 @@ impl Me {
             && label.has_any(&["requirement", "requirements", "minimum", "require", "range"]);
         let current = self.facts.current_pay.as_ref();
         let current = current.map(|pay| (pay.amount, pay.currency.clone()));
-        let is_exact = field.kind == "number" || !options.is_empty();
-        let (pays, source) = match (is_current, is_wanted) {
-            (true, true) if is_exact => return None,
-            (true, true) => (vec![current, self.floor.clone()], Source::Applicant),
-            (true, false) => (vec![current], Source::Applicant),
-            (false, true) => (vec![self.floor.clone()], Source::Search),
-            (false, false) => return None,
-        };
-        let pays = pays
-            .into_iter()
-            .map(|pay| self.amount(field, label, is_exact, pay?));
-        let Some(pays) = pays.collect::<Option<Vec<_>>>() else {
-            return options.is_empty().then(|| missing(field));
-        };
-        let say = match &pays[..] {
-            [(current, _), (wanted, _)] => {
+        let named = self.currency_in(&format!("{} {}", field.label, field.format));
+        let named = named.or_else(|| self.currency_in(&options.join(" ")));
+        let asks_part =
+            label.has("variable pay") && !label.has_any(&["ctc", "fixed and variable pay"]);
+        if asks_part
+            || label.is_yes_or_no()
+            || label.has_any(&["hourly", "per hour", "daily", "per day", "day rate"])
+            || !is_current && !is_wanted
+        {
+            let mut saved = current.iter().chain(&self.floor);
+            let is_other = saved.any(|(_, own)| named.is_some_and(|named| named != own));
+            return is_other.then(|| missing(field));
+        }
+        let has_digits = |option: &String| option.contains(|c: char| c.is_ascii_digit());
+        let is_exact = field.kind == "number" || options.iter().any(has_digits);
+        let in_lakhs =
+            label.has_any(&["lpa", "lakh", "lakhs", "lacs"]) || field.format.contains("LPA");
+        let is_bare = is_exact || in_lakhs || label.has("numbers only");
+        let is_local = is_bare || label.has("local currency") && !label.has("your local currency");
+        let counts_in = named
+            .or(in_lakhs.then_some("INR"))
+            .or(self.local_currency().filter(|_| is_local));
+
+        let mut pays = Vec::new();
+        let mut unknown = Vec::new();
+        for (name, is_asked, saved) in [
+            ("current", is_current, current),
+            ("expected", is_wanted, self.floor.clone()),
+        ] {
+            if !is_asked {
+                continue;
+            }
+            let Some((yearly, currency)) = saved else {
+                return options.is_empty().then(|| missing(field));
+            };
+            let Some(other) = counts_in.filter(|asked| *asked != currency) else {
+                pays.push((yearly, currency));
+                continue;
+            };
+            let asked = format!(
+                "What is your {name} pay a year in {other}, before tax? Write the number alone."
+            );
+            let given = self.learned.get(Said::new(&asked).key());
+            match given.and_then(|answer| number_alone(answer, other)) {
+                Some(yearly) => pays.push((yearly, other.to_owned())),
+                None => unknown.push(asked),
+            }
+        }
+        if !unknown.is_empty() {
+            return Some(match field.required {
+                true => Decision::AskOnce(unknown),
+                false => Decision::Leave,
+            });
+        }
+        let is_monthly = label.has_any(&["monthly", "per month", "a month"]);
+        let written = pays.iter().map(|(yearly, currency)| {
+            let amount = yearly / if is_monthly { 12 } else { 1 };
+            let text = match in_lakhs {
+                true => tenths(amount / 10_000),
+                false if is_bare => amount.to_string(),
+                false => format!("{currency} {}", grouped(amount)),
+            };
+            let unit = if in_lakhs { 100_000.0 } else { 1.0 };
+            (text, f64::from(amount) / unit)
+        });
+        let say = match &written.collect::<Vec<_>>()[..] {
+            [(text, amount)] => Answer::Say(text.clone(), Want::Number(*amount)),
+            [(current, _), (wanted, _)] if !is_exact => {
                 let both = format!("Current: {current}. Expected: {wanted}");
                 Answer::Say(both.clone(), Want::Named(both))
             }
-            _ => {
-                let (text, amount) = pays.into_iter().next()?;
-                Answer::Say(text, Want::Number(amount))
-            }
+            _ => return None,
+        };
+        let source = match is_current {
+            true => Source::Applicant,
+            false => Source::Search,
         };
         let fill = fitted(field, options, say);
         Some(fill.map_or(Decision::AskModel, |fill| Decision::Fill(fill, source)))
     }
 
-    /// A year's pay in the words of a field and as its number, or `None` when the field takes a number
-    /// alone and counts in another currency.
-    fn amount(
-        &self,
-        field: &Field,
-        label: &Said,
-        is_exact: bool,
-        (yearly, currency): (u32, String),
-    ) -> Option<(String, f64)> {
-        let amount = match label.has_any(&["monthly", "per month", "a month"]) {
-            true => yearly / 12,
-            false => yearly,
-        };
-        let in_lakhs =
-            label.has_any(&["lpa", "lakh", "lakhs", "lacs"]) || field.format.contains("LPA");
-        let is_bare = is_exact || in_lakhs || label.has("numbers only");
-        let mut words = field.label.split(|c: char| !c.is_alphanumeric());
-        let named = words.find_map(|word| COUNTRIES.iter().find(|one| one.currency == word));
-        let country = named.or_else(|| self.place.as_ref().map(|place| place.country));
-        let counts_in = match in_lakhs {
-            true => Some("INR"),
-            false => country.map(|country| country.currency),
-        };
-        if is_bare && counts_in.is_some_and(|other| other != currency) {
-            return None;
+    fn local_currency(&self) -> Option<&'static str> {
+        self.place.as_ref().map(|place| place.country.currency)
+    }
+
+    /// The currency that a text names. A text that names several gives examples, and asks for none.
+    fn currency_in(&self, text: &str) -> Option<&'static str> {
+        let words = text.split(|c: char| !c.is_alphanumeric());
+        let mut named: Vec<&str> = words
+            .filter(|word| !NOT_MONEY.contains(word))
+            .filter_map(|word| COUNTRIES.iter().find(|one| one.currency == word))
+            .map(|country| country.currency)
+            .collect();
+        if named.is_empty() {
+            let said = Said::new(text);
+            let is_us = text.contains("US$") || said.has_any(&["us dollar", "us dollars"]);
+            let local = self.local_currency().filter(|_| !is_us);
+            let calls = |name: &str| match name.is_ascii() && name != "$" {
+                true => said.has(name),
+                false => text.contains(name),
+            };
+            for (code, names) in MONEY {
+                if names.into_iter().any(calls) {
+                    let own = local.filter(|own| code == "USD" && OTHER_DOLLARS.contains(own));
+                    named.push(own.unwrap_or(code));
+                }
+            }
         }
-        let text = match in_lakhs {
-            true => tenths(amount / 10_000),
-            false if is_bare => amount.to_string(),
-            false => format!("{currency} {}", grouped(amount)),
-        };
-        Some((
-            text,
-            f64::from(amount) / if in_lakhs { 100_000.0 } else { 1.0 },
-        ))
+        named.dedup();
+        match named[..] {
+            [one] => Some(one),
+            _ => None,
+        }
     }
 
     fn phone_country(&self) -> Option<&'static Country> {
@@ -1328,6 +1389,14 @@ fn tenths(count: u32) -> String {
     }
 }
 
+/// The amount that the candidate wrote as a number alone, such as "60,000" or "USD 60,000".
+fn number_alone(answer: &str, currency: &str) -> Option<u32> {
+    let bare = answer
+        .replace(currency, "")
+        .replace([',', ' ', '$', '€', '£', '₹'], "");
+    bare.parse().ok()
+}
+
 fn grouped(amount: u32) -> String {
     let digits = amount.to_string();
     let mut grouped = String::new();
@@ -1372,6 +1441,9 @@ pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
 }
 
 #[cfg(test)]
+mod pay_test;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::applicant::WorkRight;
@@ -1380,7 +1452,7 @@ mod tests {
     const YES_NO: [&str; 2] = ["Yes", "No"];
 
     /// A candidate who said `right` of Germany, for a job in the country `job`.
-    fn me(right: Option<RightToWork>, job: &str) -> Me {
+    pub fn me(right: Option<RightToWork>, job: &str) -> Me {
         let facts = Facts {
             work_rights: vec![WorkRight {
                 country: "DE".to_owned(),
@@ -1407,7 +1479,7 @@ mod tests {
         }
     }
 
-    fn field(label: &str, control: Control, required: bool) -> Field {
+    pub fn field(label: &str, control: Control, required: bool) -> Field {
         Field {
             section: String::new(),
             within: String::new(),
@@ -1429,7 +1501,7 @@ mod tests {
     }
 
     /// What `me` says to a field, as 1 word and the answer.
-    fn says(me: &Me, field: &Field, options: &[&str]) -> String {
+    pub fn says(me: &Me, field: &Field, options: &[&str]) -> String {
         let key = FieldKey {
             section: field.section.clone(),
             within: field.within.clone(),
@@ -1445,6 +1517,7 @@ mod tests {
             Decision::Leave => "leaves it".to_owned(),
             Decision::AskModel => "asks a model".to_owned(),
             Decision::AskCandidate => "asks the candidate".to_owned(),
+            Decision::AskOnce(asked) => format!("asks once: {}", asked.join(" | ")),
             Decision::NeedsFile => "needs a file".to_owned(),
         }
     }
@@ -1605,7 +1678,7 @@ mod tests {
     }
 
     /// A candidate who gave every fact, for a job in Pune.
-    fn known_well() -> Me {
+    pub fn known_well() -> Me {
         let mut me = me(Some(RightToWork::Unrestricted), "IN");
         let own = str::to_owned;
         let pay = |amount| PayFloor {
@@ -1706,11 +1779,7 @@ mod tests {
             (number("Notice Period (In days)"), "writes 30"),
             (
                 text("Please indicate your desired gross compensation per month (in USD)."),
-                "writes INR 416,666",
-            ),
-            (
-                number("What is your expected monthly salary in USD?"),
-                "asks the candidate",
+                "asks once: What is your expected pay a year in USD, before tax? Write the number alone.",
             ),
             (number("Expected annual salary"), "writes 5000000"),
             (
@@ -1726,12 +1795,6 @@ mod tests {
         ] {
             assert_eq!(says(&me, &asked, &[]), answer, "{}", asked.label);
         }
-        let abroad = Me {
-            place: self::me(None, "US").place,
-            ..known_well()
-        };
-        let asked = number("Desired Salary");
-        assert_eq!(says(&abroad, &asked, &[]), "asks the candidate");
         let weeks = ["Up to 4 weeks", "5-8 weeks", "9-12 weeks", "12+ weeks"];
         let mixed = ["15 days", "1 month", "2-3 months", "More than 3 months"];
         let below = ["Immediate", "Less than 30", "30 days", "60 days"];
