@@ -822,6 +822,9 @@ The foot box reads "Nothing is left to do here" (`good`). For a pending invite (
 - A job's stage is "Seeking referral" from the press on, as [section 8.4][s-apply-referral] says, so no job reads "Queued" while it waits. After the stage stands what its card on Applications says of the work, such as "Seeking referral · Writing the resume" and "Seeking referral · Applying…". `Ref` reads "Queued, tailoring the resume" and "Seeking referral, form running". 1 piece of work has the same words on both screens.
 - An invite note that took the last one reads "The last note for the month, 3 of 3. Every fact in it is on your resume." An invite that found none reads "No note. 3 of 3 for the month had gone out by Dec 8." The boards name December, but the limit counts the last 31 days. "3 of 3" also reads well for a limit of 1. The app calls the resume "My resume" and never "master resume".
 - A bare invite reads "The ask goes out as a message once Jonas B. accepts, with no 200-character limit." The board says "the moment Jonas accepts", but the app reads who accepted every 6 hours. The app writes whole names, because it can't tell the first name of "G Arun Kumar".
+- The history of an ask has 1 line for each thing that happened. The line of an invite also names when the app read it back, so the card above it does not repeat that. What the app does next stands on the person's row, so the history has no "No accept in 7 days".
+- "Withdraw opens LinkedIn's own Sent page in your browser", because the button opens the candidate's default browser.
+- While the screen loads, it shows no account strip. The account comes in the same answer as the people.
 - The card of a message after the accept is named "More detail, after they accepted". The app knows nobody's pronouns.
 - "Where these limits come from" opens Settings, Referrals.
 - "Read replies" is off while the account is signed out, paused or waits for a check.

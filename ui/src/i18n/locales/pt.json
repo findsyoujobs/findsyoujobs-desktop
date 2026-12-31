@@ -1467,6 +1467,7 @@
       "noted": "Convite {{when}}, com o pedido na nota.",
       "last_note": "Usa a última nota deste mês.",
       "bare": "Convite sem nota {{when}}. O pedido segue depois do aceite.",
+      "none_left": "Convite sem nota {{when}}. Não resta nenhuma nota, então o pedido segue depois do aceite.",
       "message": "Mensagem de indicação {{when}}.",
       "soon": "Sai assim que os limites permitirem.",
       "reading": "O pedido saiu na nota. O app procura uma resposta a cada 6 horas.",

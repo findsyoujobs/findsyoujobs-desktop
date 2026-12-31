@@ -1467,6 +1467,7 @@
       "noted": "Invito {{when}}, con la richiesta nella nota.",
       "last_note": "Usa l'ultima nota di questo mese.",
       "bare": "Invito senza nota {{when}}. La richiesta segue l'accettazione.",
+      "none_left": "Invito senza nota {{when}}. Non resta nessuna nota, quindi la richiesta segue l'accettazione.",
       "message": "Messaggio di segnalazione {{when}}.",
       "soon": "Parte appena i limiti lo permettono.",
       "reading": "La richiesta è partita nella nota. L'app cerca una risposta ogni 6 ore.",

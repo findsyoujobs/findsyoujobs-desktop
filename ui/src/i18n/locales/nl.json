@@ -1459,6 +1459,7 @@
       "noted": "Uitnodiging {{when}}, met de vraag in de notitie.",
       "last_note": "Dit neemt de laatste notitie van deze maand.",
       "bare": "Uitnodiging zonder notitie {{when}}. De vraag volgt na het accepteren.",
+      "none_left": "Uitnodiging zonder notitie {{when}}. Er is geen notitie over, dus de vraag volgt na het accepteren.",
       "message": "Bericht met de vraag {{when}}.",
       "soon": "Gaat uit zodra de limieten het toelaten.",
       "reading": "De vraag ging uit in de notitie. De app kijkt elke 6 uur of er antwoord is.",

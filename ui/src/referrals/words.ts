@@ -158,7 +158,7 @@ export function nextStep(shell: Ready, account: PeopleAccount, { job, person }: 
       if (next.goes_at === null) return held(shell, account);
       const when = whenSaid(shell, next.goes_at);
       if (next.kind === "message") return t("referrals.step.message", { when });
-      if (next.text === "") return t("referrals.step.bare", { when });
+      if (next.text === "") return t(next.spent_notes === null ? "referrals.step.bare" : "referrals.step.none_left", { when });
       return [t("referrals.step.noted", { when }), ...(next.spent_notes === null ? [] : [t("referrals.step.last_note")])].join(" ");
     }
     case "paused":

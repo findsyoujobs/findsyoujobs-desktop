@@ -89,6 +89,6 @@ Only the user of a LinkedIn account takes these steps, because each one works on
 
 - "Apply with referral" sends real invites once an account is connected. A build for a proof without a send sets no account, or uses the seed above.
 - 2 navigations have a button "Referrals" while Settings is open. Go to another screen first, then click "Referrals".
-- A sent invite can't be taken back in the app. "Withdraw it on LinkedIn" opens LinkedIn's own list in the computer's browser.
+- A sent invite can't be taken back in the app. "Withdraw it in LinkedIn" opens LinkedIn's own list in the computer's browser.
 - The number beside "Referrals" in the sidebar is in no snapshot. Read it in the picture.
 - "Years there" says "Not known" for everybody, because the app opens no page to look at a person.

@@ -1475,6 +1475,7 @@
       "noted": "Zaproszenie {{when}}, z prośbą w notatce.",
       "last_note": "Zużywa ostatnią notatkę w tym miesiącu.",
       "bare": "Zaproszenie bez notatki {{when}}. Prośba idzie po przyjęciu.",
+      "none_left": "Zaproszenie bez notatki {{when}}. Nie ma już notatek, więc prośba idzie po przyjęciu.",
       "message": "Wiadomość z prośbą {{when}}.",
       "soon": "Wychodzi, gdy tylko limity na to pozwolą.",
       "reading": "Prośba poszła w notatce. Aplikacja sprawdza odpowiedzi co 6 godzin.",
