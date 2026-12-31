@@ -268,6 +268,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 | `jobs.restore` | Free, ReversibleWrite | Takes a job out of the trash, or brings a left-out job into the list with its text |
 | `jobs.delete_forever` | Free, ReversibleWrite | Deletes and tombstones ([R5.14][R5.14]). Reversible in the dispatcher's sense: nothing left the machine |
 | `jobs.dismiss_duplicate` | Free, ReversibleWrite | "They're different" |
+| `jobs.set_referrer` | Free, ReversibleWrite | Keeps or takes away who refers the candidate for 1 job: a name, an email address or a phone number, and whether a form may name them ([R12.26][R12.26]) |
 | `sources.list`, `sources.set_enabled`, `sources.add`, `sources.remove` | Free, Read / ReversibleWrite | The registry and the feeds |
 | `sources.follow`, `sources.unfollow` | Free, ReversibleWrite | [R5.19][R5.19], from a job or from a URL |
 | `discovery.report` | Free, Read | The last 10 scans' per-source reports |
@@ -563,3 +564,4 @@ CREATE TABLE company_facts (
 [board-identities]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-boards/headless-matrix.md
 [boards-proof]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-boards/README.md
 [registry-scan]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-25-registry-scan/README.md
+[R12.26]: 12-linkedin-plugin.md#r12-26

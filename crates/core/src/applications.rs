@@ -4,10 +4,11 @@ use findsyoujobs_sources::words::words;
 use findsyoujobs_store::applications::{
     self, Application as Row, Event, EventKind, Logged, Origin, Stage,
 };
-use findsyoujobs_store::apply::{self, Run, Status};
+use findsyoujobs_store::apply::{self, Run, Source, Status};
 use findsyoujobs_store::jobs::ManualJob;
 use findsyoujobs_store::mail::Kind;
 use findsyoujobs_store::ops::{RequestedBy, State};
+use findsyoujobs_store::people::{self, Answer, Heard};
 use findsyoujobs_store::{Connection, StoreError, holds};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -208,6 +209,28 @@ pub struct ApplicationEvent {
     pub mail: Option<CausingMail>,
     /// How the try ended, of a `form_tried`.
     pub form: Option<TriedForm>,
+    /// Who wrote back and what, of a `person_replied`.
+    pub reply: Option<HeardReply>,
+    /// What the form asked and got, of a `referral_answered`.
+    pub answer: Option<ReferralAnswer>,
+}
+
+/// What a form that went out said of who referred the candidate.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct ReferralAnswer {
+    pub question: String,
+    pub answer: String,
+}
+
+/// What a person whom the app asked for a referral wrote back.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct HeardReply {
+    pub name: String,
+    /// The first line of the reply.
+    pub quote: String,
+    pub answer: Answer,
 }
 
 /// How 1 try to send a form ended.
@@ -318,12 +341,13 @@ impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
     }
 }
 
-/// The rows of an application, its history, its tries to send its form and its mails.
 pub(crate) struct Found {
     row: Row,
     hold: Option<holds::Hold>,
     events: Vec<Event>,
     runs: Vec<Run>,
+    replies: Vec<Heard>,
+    sent: Option<(i64, Vec<apply::Answer>)>,
     mails: Vec<MailSignal>,
 }
 
@@ -331,11 +355,22 @@ pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreErro
     let Some((row, events)) = applications::get(db, id)? else {
         return Ok(None);
     };
+    let runs = apply::of_application(db, id)?;
+    let mut sent = runs.iter().filter_map(|run| {
+        let went_out = matches!(run.status, Status::Submitted | Status::Unconfirmed);
+        Some((&run.id, run.submitted_at.filter(|_| went_out)?))
+    });
+    let sent = match sent.next() {
+        Some((run, at)) => Some((at, apply::answers(db, run)?)),
+        None => None,
+    };
     Ok(Some(Found {
         hold: hold_of(db, &row)?,
         row,
         events,
-        runs: apply::of_application(db, id)?,
+        sent,
+        runs,
+        replies: people::heard(db, id)?,
         mails: mail::of(db, id)?,
     }))
 }
@@ -355,6 +390,28 @@ impl From<Event> for ApplicationEvent {
                 received_at: mail.received_at,
             }),
             form: None,
+            reply: None,
+            answer: None,
+        }
+    }
+}
+
+impl From<Heard> for ApplicationEvent {
+    fn from(heard: Heard) -> Self {
+        Self {
+            kind: EventKind::PersonReplied,
+            from_stage: None,
+            to_stage: None,
+            made_by: RequestedBy::App,
+            at: heard.read_at,
+            mail: None,
+            form: None,
+            reply: Some(HeardReply {
+                name: heard.name,
+                quote: heard.quote,
+                answer: heard.answer,
+            }),
+            answer: None,
         }
     }
 }
@@ -376,30 +433,46 @@ fn tried(run: Run) -> Result<Option<ApplicationEvent>, CoreError> {
             code: code.map(|code| known_name("code", code)).transpose()?,
             evidence: run.evidence,
         }),
+        reply: None,
+        answer: None,
     }))
 }
 
-/// The events and the tries together, the newest first. Each keeps its own order, whatever the clock
-/// did. A stage that a try changed stands above the try.
-fn history(events: Vec<Event>, runs: Vec<Run>) -> Result<Vec<ApplicationEvent>, CoreError> {
-    let tries: Vec<_> = runs
-        .into_iter()
-        .filter_map(|run| tried(run).transpose())
-        .collect::<Result<_, _>>()?;
-    let mut tries = tries.into_iter().peekable();
-    let mut history = Vec::new();
+fn answered(sent: Option<(i64, Vec<apply::Answer>)>) -> Vec<ApplicationEvent> {
+    let (at, answers) = sent.unwrap_or_default();
+    let answers = answers.into_iter().rev();
+    let answers = answers.filter(|one| one.source == Source::Referral);
+    let events = answers.map(|one| ApplicationEvent {
+        kind: EventKind::ReferralAnswered,
+        from_stage: None,
+        to_stage: None,
+        made_by: RequestedBy::App,
+        at,
+        mail: None,
+        form: None,
+        reply: None,
+        answer: Some(ReferralAnswer {
+            question: one.label,
+            answer: one.answer,
+        }),
+    });
+    events.collect()
+}
+
+fn woven(events: Vec<ApplicationEvent>, others: Vec<ApplicationEvent>) -> Vec<ApplicationEvent> {
+    let mut others = others.into_iter().peekable();
+    let mut woven = Vec::new();
     for event in events {
         let is_change = event.kind == EventKind::StageChange;
-        let is_above = |one: &ApplicationEvent| {
-            one.at > event.created_at || (one.at == event.created_at && !is_change)
-        };
-        while let Some(one) = tries.next_if(is_above) {
-            history.push(one);
+        let is_above =
+            |one: &ApplicationEvent| one.at > event.at || (one.at == event.at && !is_change);
+        while let Some(one) = others.next_if(is_above) {
+            woven.push(one);
         }
-        history.push(event.into());
+        woven.push(event);
     }
-    history.extend(tries);
-    Ok(history)
+    woven.extend(others);
+    woven
 }
 
 impl TryFrom<Found> for Application {
@@ -407,13 +480,18 @@ impl TryFrom<Found> for Application {
 
     fn try_from(found: Found) -> Result<Self, CoreError> {
         let mut row = found.row;
+        let events = found.events.into_iter().map(ApplicationEvent::from);
+        let tries = found.runs.into_iter().map(tried);
+        let tries: Vec<_> = tries.collect::<Result<_, _>>()?;
+        let replies = found.replies.into_iter().map(ApplicationEvent::from);
+        let history = woven(events.collect(), tries.into_iter().flatten().collect());
         Ok(Self {
             mails: found.mails,
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
             card: (row, found.hold).try_into()?,
-            history: history(found.events, found.runs)?,
+            history: woven(woven(history, answered(found.sent)), replies.collect()),
         })
     }
 }

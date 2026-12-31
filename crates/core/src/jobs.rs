@@ -3,11 +3,13 @@ use findsyoujobs_sources::place::names_a_place;
 use findsyoujobs_sources::words::{fold, words};
 use findsyoujobs_store::jobs::{self, Query, Tab};
 use findsyoujobs_store::ops::State;
+use findsyoujobs_store::people::{self, Referrer};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::app::NoOutput;
+use crate::applicant::contact_problem;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::CallPrice;
@@ -240,6 +242,8 @@ pub struct Job {
     pub score_error: Option<ErrorCode>,
     /// The price of a score of it, or null until the app has a resume and a model.
     pub price: Option<CallPrice>,
+    /// The person outside the people site whom the user entered for it.
+    pub referrer: Option<Referrer>,
 }
 
 /// Another job that may be the same role.
@@ -263,6 +267,15 @@ pub struct Duplicate {
 #[serde(deny_unknown_fields)]
 pub struct JobInput {
     pub id: String,
+}
+
+/// The input of `jobs.set_referrer`: who refers the user for 1 job, or null for nobody.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct JobReferrer {
+    pub id: String,
+    pub referrer: Option<Referrer>,
 }
 
 /// The input of `jobs.dismiss_duplicate`: 2 jobs that are different.
@@ -383,8 +396,11 @@ fn missed(part: Option<String>) -> Result<Option<SearchPart>, CoreError> {
 
 pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
     let id = input.id.clone();
-    let read = move |db: &_| Ok((jobs::get(db, &id)?, price(db, &[id])?));
-    let (Some((job, twins)), price) = ctx.store.read(read).await? else {
+    let read = move |db: &_| {
+        let referrer = people::referrer(db, &id)?;
+        Ok((jobs::get(db, &id)?, referrer, price(db, &[id])?))
+    };
+    let (Some((job, twins)), referrer, price) = ctx.store.read(read).await? else {
         return Err(CoreError::new(ErrorCode::UnknownJob, input.id));
     };
     let duplicates = twins.into_iter().map(|twin| Duplicate {
@@ -431,6 +447,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         scoring: job.scoring,
         score_error: score_error.transpose()?,
         price,
+        referrer,
     })
 }
 
@@ -459,4 +476,28 @@ pub async fn dismiss_duplicate(ctx: Ctx, input: JobPair) -> Result<NoOutput, Cor
         .write(move |db| jobs::dismiss_pair(db, &input.id, &input.other_id, now))
         .await?;
     Ok(NoOutput {})
+}
+
+/// Keeps who refers the user for 1 job. The name and the contact lose the spaces around them.
+pub async fn set_referrer(ctx: Ctx, input: JobReferrer) -> Result<Job, CoreError> {
+    let JobReferrer { id, mut referrer } = input;
+    let job = JobInput { id: id.clone() };
+    get(ctx.clone(), job.clone()).await?;
+    if let Some(Referrer { name, contact, .. }) = &mut referrer {
+        *name = name.trim().to_owned();
+        *contact = contact.trim().to_owned();
+        if name.is_empty() {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "a referrer needs a name",
+            ));
+        }
+        if let Some(problem) = contact_problem(contact) {
+            return Err(problem);
+        }
+    }
+    ctx.store
+        .write(move |db| people::set_referrer(db, &id, referrer.as_ref()))
+        .await?;
+    get(ctx, job).await
 }

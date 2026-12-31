@@ -87,7 +87,7 @@ pub struct Sources {
 pub struct MissingBoards {
     /// The country's ISO 3166-1 alpha-2 code.
     pub country: String,
-    /// The kinds of job board, such as `linkedin`.
+    /// The kinds of job board, such as `seek`.
     pub boards: Vec<String>,
 }
 

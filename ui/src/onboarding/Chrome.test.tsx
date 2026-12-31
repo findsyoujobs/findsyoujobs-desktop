@@ -6,7 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type Prefs, type WantedPlace } from "../api/types";
 import { violations } from "../tests/axe";
-import { asked, button, card, foot, heading, press } from "../tests/card";
+import { asked, button, card, foot, heading, press, skipToDiscover } from "../tests/card";
 import { chrome, type FakeCore, fakeCore, fakeDisplay, hold, openPage } from "../tests/fakes";
 
 const without = "Continue without Chrome for now";
@@ -43,10 +43,10 @@ afterEach(() => {
 test("Change on a Chrome the app found shows its version and its place, and Continue goes back to the user's own step", async () => {
   const core = fakeCore({ ...kept, step: "model" });
   const user = await launch(core);
-  await heading("Set up your job search. 2 of 6 ready.", 1);
+  await heading("Set up your job search. 2 of 7 ready.", 1);
   await press(user, "Change, Google Chrome");
   await heading("Google Chrome");
-  expect(screen.getByText("Step 5 of 6")).toBeTruthy();
+  expect(screen.getByText("Step 5 of 7")).toBeTruthy();
   expect(card().slice(0, 2)).toEqual(["Language and country | English · India | Change", "2 | AI model | You are here"]);
   expect(screen.getByText("Google Chrome 143.0.7499.110")).toBeTruthy();
   expect(screen.getByText("/Applications/Google Chrome.app").parentElement?.textContent).toBe("/Applications/Google Chrome.app · found when the app started");
@@ -96,20 +96,18 @@ test("a Chrome installed while step 5 waits shows by itself, and Continue goes o
   expect(screen.queryByRole("alert")).toBeNull();
   expect(asked(core, "onboarding.complete")).toEqual([]);
   await press(user, "Continue");
-  await press(user, "Skip this step");
-  await heading("Discover", 1);
+  await skipToDiscover(user);
 });
 
 test("a Chrome installed during an earlier step marks its row, and the setup then passes step 5 over", async () => {
   const core = bare({ step: "wanted" });
   const user = await launch(core);
-  await heading("Set up your job search. 2 of 6 ready, 1 skipped.", 1);
+  await heading("Set up your job search. 2 of 7 ready, 1 skipped.", 1);
   await install(core);
-  await heading("Set up your job search. 3 of 6 ready, 1 skipped.", 1);
+  await heading("Set up your job search. 3 of 7 ready, 1 skipped.", 1);
   expect(card()[4]).toBe("Google Chrome | Found on this Mac · version 143 | Change");
   await press(user, "Continue");
-  await press(user, "Skip this step");
-  await heading("Discover", 1);
+  await skipToDiscover(user);
 });
 
 test("a save on an earlier row never ends the setup for a user at step 5", async () => {

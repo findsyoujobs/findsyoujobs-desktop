@@ -172,6 +172,12 @@ NEW_TEST_INPUT = hunk(
 
 RUST_TEST = "use findsyoujobs_core::score;\n\n#[test]\nfn the_score_is_2() {\n    assert_eq!(score(), 2);\n}\n"
 TS_TEST = 'import { expect, it } from "vitest";\n\nit("scores 2", () => {\n  expect(score()).toBe(2);\n});\n'
+TABLE_TESTS = {
+    "a table": "test.each([2])(",
+    "a table with a type": "test.each<number>([2])(",
+    "a type that holds a function": "it.each<[string, (core: Core) => unknown]>([2])(",
+    "a table and a type on lines of their own": "test.each<\n  number\n>([\n  2,\n])(",
+}
 PY_TEST = "import unittest\n\n\nclass Score(unittest.TestCase):\n    def test_the_score_is_2(self):\n        self.assertEqual(score(), 2)\n"
 
 
@@ -554,6 +560,17 @@ class AnExistingTestThatLosesAnAssertion(unittest.TestCase):
                         [f"{path}: `{header}` had an assertion that can fail, and now has none"],
                     )
 
+    def test_a_test_with_a_table_that_loses_its_assertion_beside_a_code_change_fails(self):
+        before = [' test("the score is 2", () => {', "   expect(score()).toBe(2);", " });"]
+        for spelling, opener in TABLE_TESTS.items():
+            with self.subTest(spelling=spelling):
+                table = [f" {line}" for line in f'{opener}"the title in %s is the name", () => {{'.split("\n")]
+                emptied = hunk(modified("ui/src/title.test.ts"), *before, *table, f"-{TS_ASSERTION}", " });")
+                self.assertEqual(
+                    check(CODE_CHANGE + emptied + OTHER_TEST),
+                    ['ui/src/title.test.ts: `"the title in %s is the name"` had an assertion that can fail, and now has none'],
+                )
+
     def test_1_of_2_assertions_deleted_with_no_code_change_fails(self):
         weakened = hunk(
             modified("crates/app/tests/window.rs"), *NAME_TEST, f"-{NAME_ASSERTION}", "     assert_eq!(identity().version, version());", " }"
@@ -682,6 +699,16 @@ class WhatCountsAsATest(unittest.TestCase):
 
     def test_a_new_typescript_test_counts(self):
         self.assertEqual(check(CODE_CHANGE + new_file("ui/src/score.test.ts", TS_TEST)), [])
+
+    def test_a_new_typescript_test_with_a_table_counts(self):
+        for spelling, opener in TABLE_TESTS.items():
+            with self.subTest(spelling=spelling):
+                text = f'{opener}"scores %d", (points) => {{\n  expect(score()).toBe(points);\n}});\n'
+                self.assertEqual(check(CODE_CHANGE + new_file("ui/src/score.test.ts", text)), [])
+                self.assertEqual(
+                    check(deleted_file("ui/src/score.test.ts", text)),
+                    ["The change deletes 1 test and changes no code: ui/src/score.test.ts"],
+                )
 
     def test_a_new_python_test_counts(self):
         self.assertEqual(check(CODE_CHANGE + new_file(".github/scripts/test_score.py", PY_TEST)), [])

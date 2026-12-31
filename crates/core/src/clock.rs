@@ -50,8 +50,10 @@ impl Deadline {
     /// new to it for seconds before a kill reaches it.
     pub const CLI_END: Self = Self(Duration::from_secs(5));
 
-    /// From Chrome's start to its first answer. The slowest start on the lab's Mac took 0.7 s.
-    pub const BROWSER_LAUNCH: Self = Self(Duration::from_secs(20));
+    /// From Chrome's start to its first answer. On 24 machines that had not started Chrome before, 1 Chrome
+    /// took 0.9 to 8.4 s, and 4 at once took up to 43.7 s.
+    /// <https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52983508443>
+    pub const BROWSER_LAUNCH: Self = Self(Duration::from_mins(1));
 
     /// A new tab, or 1 read or act on a page.
     pub const PAGE_ACTION: Self = Self(Duration::from_secs(10));
@@ -119,6 +121,13 @@ impl Deadline {
     /// How long the page of a form stays open for the candidate to type the code that its site mailed.
     /// It is the budget of a whole run (`coding-agent/specs/11-applier.md`, section 5.3).
     pub const CODE_TYPED: Self = Self(Duration::from_mins(20));
+
+    /// From a click or a load to what a script of a people site draws.
+    pub const SITE_SHOWS: Self = Self(Duration::from_secs(20));
+
+    /// How long the sign-in page of a people site waits for the candidate, who may have to find a password
+    /// or a phone first.
+    pub const SITE_SIGN_IN: Self = Self(Duration::from_mins(15));
 
     /// This deadline, and the time a paced act takes by its own plan.
     #[must_use]

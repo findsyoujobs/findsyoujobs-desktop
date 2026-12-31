@@ -5,6 +5,7 @@ import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { type CallPrice, type ErrorCode, eventChannel, type Event, type Fit, type Hold, type Job, type JobList, type JobRow, type LastScan, type Operation, type OperationState, type ResumeState, type Scoring, type ScoringRun, type Sources, type UsageSummary } from "../api/types";
+import { choices } from "../tests/fake-referrals";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { violations } from "../tests/axe";
 import { payers, pays } from "../tests/payers";
@@ -1618,6 +1619,97 @@ test("Start application says that it sends nothing, follows the resume until it 
   await user.click(press("Open it"));
   const dialog = within(await screen.findByRole("dialog", { name: "Application" }));
   expect(await dialog.findByRole("region", { name: "Tailored resume" })).toBeTruthy();
+});
+
+test("Apply with referral stands beside Start application once an account is connected, says what it does, and then says when the job applies", async () => {
+  const core = full();
+  core.referrals.hold({});
+  const { user } = await launch(core);
+  const button = press("Apply with referral");
+  expect(button.title).toBe("Asks 2 people for a referral, then sends the application within 2 days");
+  expect(screen.getByText(/^Asks 2 people for a referral, then sends the application within 2 days\. It writes the asks with 1 to 3 calls to the AI model\./)).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  tracks(core);
+  await user.click(button);
+  expect(sent(core, "referrals.start")).toEqual([{ id: "1" }]);
+  expect(sent(core, "jobs.apply")).toEqual([]);
+  expect(await screen.findByText(/^Applies .*2 days after you chose a referral\.$/)).toBeTruthy();
+});
+
+test("a job offers no referral while no account is connected or the user asks nobody, and says why when it did not start", async () => {
+  const core = full();
+  const { user } = await launch(core);
+  expect(screen.queryByRole("button", { name: "Apply with referral" })).toBeNull();
+  core.referrals.hold({ settings: { ...choices, asks_first: false } });
+  await emit(eventChannel, { type: "people.changed" } satisfies Event);
+  await vi.waitFor(() => expect(sent(core, "referrals.list")).toHaveLength(2));
+  expect(screen.queryByRole("button", { name: "Apply with referral" })).toBeNull();
+  core.referrals.hold({ settings: { ...choices, wait_days: 0, people_per_job: 1 } });
+  await emit(eventChannel, { type: "people.changed" } satisfies Event);
+  const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Apply with referral" });
+  expect(button.title).toBe("Asks 1 person for a referral and sends the application at once");
+  core.refusals.set("referrals.start", { code: "no_resume", detail: "no resume" });
+  await user.click(button);
+  expect(await screen.findByText("The application did not start")).toBeTruthy();
+});
+
+test("R12.26: Add a referrer keeps a name, a contact and whether a form may name them, and the job says what a form gets", async () => {
+  const { core, user } = await launch();
+  await user.click(press("Add a referrer"));
+  const dialog = within(await screen.findByRole("dialog", { name: "Add a referrer" }));
+  const save = dialog.getByRole<HTMLButtonElement>("button", { name: "Save" });
+  expect(save.disabled).toBe(true);
+  expect(dialog.queryByRole("button", { name: "Remove" })).toBeNull();
+  await user.type(dialog.getByRole("textbox", { name: "Name" }), "Mira K.");
+  await user.type(dialog.getByRole("textbox", { name: "Email or phone" }), "mira@");
+  expect(await violations()).toEqual([]);
+  core.refusals.set("jobs.set_referrer", { code: "email_invalid", detail: "the email is not 1 address" });
+  await user.click(save);
+  expect((await dialog.findByRole("alert")).textContent).toContain("The referrer is not saved");
+  expect(dialog.getByRole<HTMLInputElement>("textbox", { name: "Name" }).value).toBe("Mira K.");
+
+  core.refusals.delete("jobs.set_referrer");
+  const mira = { name: "Mira K.", contact: "mira@example.com", may_name: false };
+  core.answers.set("jobs.set_referrer", job({ referrer: mira }));
+  core.answers.set("jobs.get", job({ referrer: mira }));
+  await user.type(dialog.getByRole("textbox", { name: "Email or phone" }), "example.com");
+  await user.click(save);
+  expect(await screen.findByText("Mira K. refers you.")).toBeTruthy();
+  expect(screen.queryByRole("dialog", { name: "Add a referrer" })).toBeNull();
+  expect(sent(core, "jobs.set_referrer").at(-1)).toEqual({ id: "1", referrer: mira });
+  expect(screen.getByText(/gets No, because they have not said/)).toBeTruthy();
+
+  await user.click(press("Change"));
+  const again = within(await screen.findByRole("dialog", { name: "Add a referrer" }));
+  expect(again.getByRole<HTMLInputElement>("textbox", { name: "Name" }).value).toBe("Mira K.");
+  const allowed = { ...mira, may_name: true };
+  core.answers.set("jobs.set_referrer", job({ referrer: allowed }));
+  core.answers.set("jobs.get", job({ referrer: allowed }));
+  await user.click(again.getByRole("checkbox", { name: "They said I may use their name" }));
+  await user.click(again.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText(/A form for this job that asks gets this name\./)).toBeTruthy();
+  expect(sent(core, "jobs.set_referrer").at(-1)).toEqual({ id: "1", referrer: allowed });
+
+  await user.click(press("Change"));
+  core.answers.set("jobs.set_referrer", job());
+  core.answers.set("jobs.get", job());
+  await user.click(within(await screen.findByRole("dialog", { name: "Add a referrer" })).getByRole("button", { name: "Remove" }));
+  expect(await screen.findByRole("button", { name: "Add a referrer" })).toBeTruthy();
+  expect(sent(core, "jobs.set_referrer").at(-1)).toEqual({ id: "1", referrer: null });
+});
+
+test("a job keeps its referrer while its application waits, and offers none once the form went out or the job closed", async () => {
+  const { core, user } = await launch();
+  const made = started("ready");
+  tracks(core, "ready");
+  await user.click(press("Start application"));
+  expect(await screen.findByRole("button", { name: "Add a referrer" })).toBeTruthy();
+  core.answers.set("applications.list", { applications: [{ ...made.card, is_sent: true }] });
+  await emit(eventChannel, { type: "operation.changed", id: "op-2", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null } satisfies Event);
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Add a referrer" })).toBeNull());
+  core.answers.set("jobs.get", job({ closed_at: now }));
+  await user.click(screen.getByRole("button", { name: /^Backend Engineer/ }));
+  expect(screen.queryByRole("button", { name: "Add a referrer" })).toBeNull();
 });
 
 test("a job whose application just started does not say that its posting is too short to score", async () => {

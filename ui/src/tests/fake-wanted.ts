@@ -1,7 +1,7 @@
 import type { Input } from "../api/client";
 import type { ErrorCode, Prefs, Step, TitlesCall, WantedPlace } from "../api/types";
 
-const order: readonly Step[] = ["language", "model", "resume", "wanted", "chrome", "mailbox", "done"];
+const order: readonly Step[] = ["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "done"];
 const currencies: Readonly<Record<string, string>> = { DE: "EUR", FR: "EUR", IN: "INR", US: "USD" };
 const cities: readonly WantedPlace[] = [
   { geonames_id: 2950159, label: "Berlin, Germany", kind: "city" },
@@ -20,6 +20,7 @@ const titles = ["Platform Engineer", "Platform Software Engineer", "Data Enginee
 /** The core's onboarding and search preferences as the app sees them. A model finds `resumeTitles` in the resume at once, unless the test holds it. */
 export function fakeWanted(first: Step, kept: Partial<Prefs>) {
   let step = first;
+  let site: string | null = "LinkedIn";
   let isHeld = false;
   let calls = 0;
   let prefs: Omit<Prefs, "default_currency" | "places"> & { places: WantedPlace[] | undefined } = {
@@ -68,6 +69,9 @@ export function fakeWanted(first: Step, kept: Partial<Prefs>) {
   return {
     step: () => step,
     prefs: () => prefs,
+    knowsNoSite: () => {
+      site = null;
+    },
     /** How many times a model was asked for titles. */
     calls: () => calls,
     hold: () => {
@@ -84,10 +88,11 @@ export function fakeWanted(first: Step, kept: Partial<Prefs>) {
     run(name: string, input: unknown, country: string | null): unknown {
       switch (name) {
         case "onboarding.state":
-          return { step };
+          return { step, site };
         case "onboarding.complete":
           if ((input as Input<"onboarding.complete">).step === step) step = order[order.indexOf(step) + 1] ?? "done";
-          return { step };
+          if (step === "people" && site === null) step = "done";
+          return { step, site };
         case "prefs.get":
           return answer(country);
         case "prefs.save":

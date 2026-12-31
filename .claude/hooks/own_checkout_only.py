@@ -3,14 +3,18 @@
 
 Many agents share 1 machine, each in its own git worktree. On 2026-12-23 a
 `pkill -f` pattern matched every agent's test run. On 2026-12-24 an agent deleted
-a folder in the shared temporary folder that another session owned.
+a folder in the shared temporary folder that another session owned. On 2026-12-31
+T3 Code, the program that runs the agents, killed the installed app 3 times. It
+kills every process with the variable T3CODE_CLAUDE_CLI of a session that it
+closes, and a plain `open` hands that variable to the app.
 
 The hook reads a shell command the way a shell does, with the splitting code of
 no_paid_calls.py, and runs nothing. It blocks a kill by name, port or process
 group. It blocks a delete or an overwrite outside 3 places: the worktree of the
 command's working folder, this session's scratch folder, and a folder from
 `mktemp -d`. It blocks a change to git state that worktrees share, and a docker
-command that takes every container or volume.
+command that takes every container or volume. It blocks an `open` of the app that
+keeps T3 Code's variable.
 
 No variable, flag or file turns the hook off. It cannot see inside a script file
 or a compiled program that the command runs, and it does not follow a symlink.
@@ -35,6 +39,12 @@ NAME = "kills processes found by name or port"
 GROUP = "kills a whole process group"
 OUTSIDE = "outside this agent's own places"
 SHARED = "changes git state that other worktrees share"
+MARK = "T3CODE_CLAUDE_CLI"
+APP = {"com.findsyoujobs.app", "finds you jobs", "finds you jobs.app"}
+MARKED = (
+    "opens the app with T3 Code's mark, and T3 Code kills the app when it closes this session. "
+    f'Run `env -u {MARK} open -g "$HOME/Applications/Finds you jobs.app"`'
+)
 LOOKUPS = {"fuser", "lsof", "pgrep", "pidof", "ps"}
 _BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
 _DEVICE = re.compile(r"-|\d+|/dev/(?:null|stdout|stderr|tty|fd/\d+)")
@@ -87,6 +97,7 @@ class Guard:
         self.scratch = re.compile(scratch if session else r"(?!)")
         self.variables: dict[str, str] = {}
         self.looked_up = False
+        self.is_marked = True
 
     def check(self, command: str) -> None:
         command = re.sub(r"\$\{(\w+):\?[^{}]*\}", r"${\1}", command)
@@ -177,7 +188,10 @@ class Guard:
         words = [*((words[0][0], one) for one in split(*words[0])), *words[1:]]
         program = os.path.basename(words[0][1]).lower()
         if program in WRAPPERS or program == "setsid":
-            return self.wrapped(program, words[1:], stdin)
+            is_marked = self.is_marked
+            printed = self.wrapped(program, words[1:], stdin)
+            self.is_marked = is_marked
+            return printed
         if program in DECLARERS:
             for word, value in words[1:]:
                 self.assign(word, value)
@@ -205,6 +219,8 @@ class Guard:
             return FOUND
         elif program == "kill":
             self.kill(arguments)
+        elif program == "open" and self.is_marked and any(posixpath.basename(a.rstrip("/")).lower() in APP for a in quoted):
+            raise Blocked(MARKED)
         elif program == "git":
             return self.apart(self.git, arguments)
         elif program == "docker":
@@ -230,6 +246,8 @@ class Guard:
             if program == "command" and option in ("-v", "-V"):
                 return ""
             step = 2 if option in WRAPPERS.get(program, ()) else 1
+            if program == "env" and option in ("-u", "--unset") and MARK in (value for _, value in words[at + 1 : at + 2]):
+                self.is_marked = False
             if program == "xargs" and option[:2] in ("-I", "-J", "-i"):
                 placeholder = words[at + 1][1] if step == 2 else option[2:] or "{}"
             at += step

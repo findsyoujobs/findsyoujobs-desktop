@@ -15,9 +15,11 @@ CI runs on each push to a pull request, on each merge group, and on each push to
 - **Skipped.** A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)).
 - **The reach check.** The job `Each assertion in a changed Rust test runs` runs each test program that holds a changed test a second time, with a mark at each assertion. It runs beside the `Rust` jobs, so none of them waits for it.
 - **Kept.** Both Rust jobs start from dependencies that are already built. [`cache.yml`](../../.github/workflows/cache.yml) builds them again for each operating system when a push to `main` changes the dependencies, the root [`Cargo.toml`](../../Cargo.toml) with the build profile, or `cache.yml` itself. If a `Rust` job prints `Compiling serde`, the kept set doesn't fit the build, and the job builds everything. The jobs build our own crates each time. The Linux jobs install their 139 Debian packages from the cache too, through [the action `debian-packages`](../../.github/actions/debian-packages/action.yml). On 2026-12-31 Ubuntu's mirror took up to 17 minutes to send them. A new machine image has other packages, so its first job downloads a new set.
+- **The newest Chrome.** GitHub's machine images hold an older one, 159.0.8154.58 on Ubuntu and 159.0.8154.59 on macOS on 2026-12-31. Before 159.0.8154.107, Chrome can lose a row of a form when the page arrives in 2 parts ([the cause][lost-row]). So each job that runs the Rust tests on Linux or macOS first installs Google's newest stable Chrome, through [the action `newest-chrome`](../../.github/actions/newest-chrome/action.yml). It prints the version, and it fails if that version is older than 159.0.8154.107. It takes 12 to 14 s on Linux and 36 to 38 s on macOS ([run 52998091240](https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52998091240)). No test starts Chrome on Windows.
 - **The time limit.** `cargo-nextest` runs each Rust test in its own process. It ends a test after 5 minutes, names it, and runs the rest ([`.config/nextest.toml`](../../.config/nextest.toml)). For the same limit on your machine, install `cargo-nextest` and run `cargo nextest run`.
 - **The order.** `cargo-nextest` starts the programs in the order of their names, so the migration proof `p22_migrations` started last. On Windows it then ran alone for 126 s while 3 of 4 processors had no test ([job 163920270730](https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52945004627/job/163920270730)). Its `priority` in [`.config/nextest.toml`](../../.config/nextest.toml) now starts it first. Give one to any other test that still runs when the rest have ended.
 - **The Windows disk.** On GitHub's Windows machines the tests write to `D:`, by the variable `TMP`. The tests took 453 to 483 s with their files on `C:` and 243 to 251 s with them on `D:` ([run 52928370102](https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52928370102)). A disk in memory saved 5% on Linux and nothing on macOS, so those 2 keep their own temp folder.
+- **The Mac's graphics processor.** GitHub's Mac has a virtual graphics processor that hangs by chance. The page of a Chrome test then loads late or not at all. So a step of the `Rust` job turns it off with Chrome's own policy `HardwareAccelerationModeEnabled`, and Chrome draws without it. With the policy 1 of 3,727 pages took over 15 s ([run 52993689565](https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52993689565)), and without it 56 of 3,316 ([run 52992219355](https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/52992219355)).
 - **Slow.** Mutation testing runs only on a pull request labelled `slow-checks`. The Kani proofs also run on merge groups and on `build`.
 - **The app.** Each push to `build` also builds the macOS app, so nobody compiles it on the Mac ([how to install it](#the-installed-app)). While 1 build runs, only the newest push waits for the next.
 - **Proof.** The `Proof` check reads the links to the video and the screenshots from a pull request's body. A push to `build` has no body, so the check judges that work on the pull request from `build` to `main`, before it reaches `main`.
@@ -54,8 +56,9 @@ If no test can kill a mutant, rewrite the code so the mutant is gone. If that fa
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | After a pull request changes its base branch, every check runs again before it passes | `.github/scripts/base_check.py` |
 | No agent makes a paid call or reads a key without the maintainer's word in chat. The hook runs only in Claude Code, so every delegate brief also carries the line "Make no paid call and read no key" | `.claude/hooks/no_paid_calls.py` |
-| An agent's command leaves other agents' processes, files and git state alone. It kills no process by name, port or group, and it deletes or overwrites nothing outside its worktree, its scratch folder and its `mktemp -d` folders. The hook runs only in Claude Code | `.claude/hooks/own_checkout_only.py` |
+| An agent's command leaves other agents' processes, files and git state alone. It kills no process by name, port or group, and it deletes or overwrites nothing outside its worktree, its scratch folder and its `mktemp -d` folders. It opens the installed app only without T3 Code's mark, the variable `T3CODE_CLAUDE_CLI`, because [T3 Code kills each process with the mark][app-killed] when it closes the agent's session. The hook runs only in Claude Code | `.claude/hooks/own_checkout_only.py` |
 | A pull request adds at most 800 lines of hand-written product code. The pull request from `build` to `main` has no limit, by the director's order of 2026-12-31: "One feature branch: go and build everything in that feature branch, and then merge it directly to main." Test files don't count, product code loads no test file, a Rust file that is not a test adds no `#[path]` and no `include!`, and no pull request adds a symlink | `.github/scripts/size_check.py` |
+| Only the crate `linkedin` knows LinkedIn ([R12.1](../specs/12-linkedin-plugin.md#r12-1)). No other product file names it, except for the candidate's own profile link, the feature that builds the crate in, the list of job boards that the app can't read yet ([R5.39](../specs/05-discovery.md#r5-39)), and the address whose mails the app reads. An app built without the crate holds no address of the site | `.github/scripts/site_name_check.py`, `.github/workflows/ci.yml` |
 | A CI job skips its work only when the change can't affect it. A path that `scope.py` does not list runs every job | `.github/scripts/scope.py`, `.github/workflows/ci.yml` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
 | Every commit carries a DCO sign-off, and so does a merge commit. Exception: the check reads no commit up to `f063ace41e9e4714091fa88ef3fce031600af497`, the tip of `build` on 2026-12-31. 17 merge commits up to there have no sign-off, and adding it would rewrite the history that every builder's branch starts from. None of the 17 is on `main`, where each pull request lands as 1 squashed commit | `.github/workflows/repo.yml` |
@@ -78,6 +81,12 @@ gh run view "$run" -R $repo --json headSha -q .headSha
 
 The last line prints the commit that the app was built from.
 
+3. Open it without T3 Code's mark:
+
+```sh
+env -u T3CODE_CLAUDE_CLI open -g "$HOME/Applications/Finds you jobs.app"
+```
+
 ## Pull requests
 
 `build` goes to `main` in 1 pull request for each verified chunk, after CI passes and the manager made a real run in the installed app. The queue squashes it. After a merge GitHub deletes the pull request's branch, so the ruleset ["build stays"][stays] refuses to delete `build`. It refuses a force push to `build` too.
@@ -96,7 +105,9 @@ The body has the headings of `.github/pull_request_template.md`:
 - `## Verification` links the video, a screenshot of each changed screen, the test seen failing first, the gates and the live runs. `proof_check.py` fails a product change with no video, or with no screenshot of a changed screen.
 - A change to `.github/workflows/`, `.github/actions/`, `.github/scripts/`, `.claude/hooks/` or `.claude/settings.json` needs a line that starts with `Countersigned by the verifier:` and a URL.
 
+[app-killed]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-30-app-killed/report.md
 [limits]: https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners
+[lost-row]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-rust-tests-by-chance/a-form-row-that-chrome-never-draws.md
 [queue]: https://github.com/findsyoujobs/findsyoujobs-desktop/rules/30359465
 [stays]: https://github.com/findsyoujobs/findsyoujobs-desktop/rules/30977118
 [secure-use]: https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners

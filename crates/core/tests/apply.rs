@@ -171,18 +171,25 @@ impl App {
         self.ended(id).await
     }
 
-    /// Queues the form of an application and waits until the app fills it.
-    async fn start(&self, id: &Value) -> Outcome {
+    /// Queues the form of an application, waits until the app fills it, and returns the steps up to there.
+    async fn start(&self, id: &Value) -> Outcome<Vec<String>> {
         let mut events = self.ctx.events.subscribe();
         self.call("apply.start", json!({ "id": id })).await?;
         let is_filling = async {
-            loop {
-                if let Event::OperationChanged { progress_note, .. } = events.recv().await?
-                    && progress_note.as_deref() == Some("filling")
+            let mut steps = Vec::new();
+            while steps.last().is_none_or(|step| step != "filling") {
+                if let Event::OperationChanged {
+                    kind,
+                    progress_note: Some(step),
+                    ..
+                } = events.recv().await?
+                    && kind == "apply"
                 {
-                    return Ok(());
+                    steps.push(step);
                 }
             }
+            steps.dedup();
+            Ok(steps)
         };
         self.soon(None, is_filling).await
     }
@@ -324,7 +331,8 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
     const VISIT: &str = "Are you willing to come for an in person interview ?";
     let form = include_str!("../../../fixtures/apply/jazzhr-yes-no-boxes.html");
     let (app, _employer, id) = posted(form).await?;
-    app.start(&id).await?;
+    let steps = app.start(&id).await?;
+    assert_eq!(steps, ["chrome", "resume", "opening", "filling"]);
     let form = app.ended(&id).await?;
     let told = app.told_the_model(SKILL);
     let told = told.ok_or_else(|| format!("no model saw it: {:#}", form["runs"][0]))?;
@@ -406,6 +414,38 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
     }
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
+async fn r12_26_a_form_names_the_referrer_only_once_they_allowed_it() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-box-sets.html");
+    for (may_name, answer) in [(false, "No"), (true, "Mira K.")] {
+        let (app, _employer, id) = posted(form).await?;
+        let application = app.call("applications.get", json!({ "id": id })).await?;
+        let mira = json!({ "name": "Mira K.", "contact": "", "may_name": may_name });
+        let input = json!({ "id": application["card"]["job_id"], "referrer": mira });
+        app.call("jobs.set_referrer", input).await?;
+        app.call("prefs.save", json!({ "job_types": ["full_time"] }))
+            .await?;
+        app.applied(&id).await?;
+        let applicant = app.call("applicant.get", json!({})).await?;
+        for question in applicant["questions"].as_array().into_iter().flatten() {
+            let label = question["label"].as_str().unwrap_or_default();
+            assert!(!label.contains("referred"), "the app asks: {label}");
+            let last = question["options"].as_array().and_then(|all| all.last());
+            let last = last.cloned().unwrap_or(json!("30"));
+            let input = json!({ "key": question["key"], "answer": last });
+            app.call("applicant.answer", input).await?;
+        }
+        let form = app.applied(&id).await?;
+        let answers = form["answers"].as_array().cloned().unwrap_or_default();
+        let field = that_asks(&answers, "who referred you?")?;
+        let held = [&field["source"], &field["answer"], &field["state"]];
+        assert_eq!(held, ["referral", answer, "filled"], "{form:#}");
+        app.ctx.browser.close().await;
+        chrome_is_gone(app.folder.path()).await?;
+    }
+    Ok(())
 }
 
 /// Cassia's form asks for shifts with 3 boxes, and a nurse may take several. The list of citizenships
