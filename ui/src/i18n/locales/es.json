@@ -873,6 +873,7 @@
     "needs_answer": "El formulario pregunta algo que solo tú puedes responder.",
     "answer_not_offered": "La lista del formulario no ofrece esta respuesta. Da otra.",
     "file_needed": "El formulario pide un archivo que la app no tiene.",
+    "name_needed": "El formulario te pide que firmes y la app no sabe tu nombre legal completo. Añádelo en Datos del candidato y vuelve a enviarlo.",
     "account_needed": "El formulario exige una cuenta, y la app aún no inicia sesión allí.",
     "captcha_shown": "La página muestra una prueba para personas. La app aún no la resuelve.",
     "email_code_needed": "La página pide un código de tu correo y no lo recibió.",
