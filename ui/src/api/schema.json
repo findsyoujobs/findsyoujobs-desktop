@@ -1432,7 +1432,11 @@
         "mail_moved",
         "unknown_mail",
         "email_invalid",
-        "phone_invalid"
+        "phone_invalid",
+        "only_the_user",
+        "autopilot_off",
+        "no_sending",
+        "read_only"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -5275,6 +5279,10 @@
     "Settings": {
       "description": "The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.",
       "properties": {
+        "autopilot_apply": {
+          "description": "\"Submit on autopilot\": whether the app and Casey may send an application on their own. The user's\nown press on \"Apply now\" always may.",
+          "type": "boolean"
+        },
         "country": {
           "description": "ISO 3166-1 alpha-2, or null until the user picks 1.",
           "type": [
@@ -5343,7 +5351,8 @@
         "scoring_cap",
         "spend_limit_month_usd",
         "spend_limit_day_usd",
-        "extra_usage_allowed"
+        "extra_usage_allowed",
+        "autopilot_apply"
       ],
       "title": "Settings",
       "type": "object"
@@ -5352,6 +5361,9 @@
       "additionalProperties": false,
       "description": "The input of `settings.update`. A field it leaves out stays as it is.",
       "properties": {
+        "autopilot_apply": {
+          "type": "boolean"
+        },
         "country": {
           "type": "string"
         },

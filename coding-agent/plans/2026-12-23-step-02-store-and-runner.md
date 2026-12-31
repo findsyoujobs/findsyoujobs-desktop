@@ -313,7 +313,7 @@ A pull request merges only with all of these ticked in its `## Verification`:
 [s5.8]: ../specs/02-store-and-runner.md#58-actions-and-events
 [s6]: ../specs/02-store-and-runner.md#6-tests
 [s01-dispatch]: ../specs/01-skeleton.md#52-the-dispatcher
-[s13-5.2]: ../specs/13-chat-agent.md#52-migration-0011
+[s13-5.2]: ../specs/13-chat-agent.md#52-the-tables
 [r1-5]: ../specs/01-skeleton.md#r1-5
 [r1-7]: ../specs/01-skeleton.md#r1-7
 [r11-26]: ../specs/11-applier.md#r11-26

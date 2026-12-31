@@ -131,6 +131,15 @@ pub enum ErrorCode {
     UnknownMail,
     EmailInvalid,
     PhoneInvalid,
+    UnknownChat,
+    AgentUnparseable,
+    TooManyCalls,
+    OnlyTheUser,
+    AutopilotOff,
+    NoSending,
+    ReadOnly,
+    NoPage,
+    ElementExpired,
 }
 
 impl fmt::Display for ErrorCode {

@@ -847,7 +847,16 @@
     "mail_timeout": "Es kam nicht rechtzeitig eine Mail mit einem Code oder Link.",
     "mail_unparseable": "Die Antwort des KI-Modells zu dieser Mail hatte nicht die Form, die die App lesen kann.",
     "mail_moved": "Diese Mail hat schon eine Bewerbung verschoben und bleibt deshalb bei ihr.",
-    "unknown_mail": "Die App hat diese Mail nicht mehr."
+    "unknown_mail": "Die App hat diese Mail nicht mehr.",
+    "unknown_chat": "Die App hat diesen Chat nicht mehr.",
+    "agent_unparseable": "Caseys Antwort hatte nicht die Form, die die App lesen kann.",
+    "too_many_calls": "Casey hat nach 8 Aktionen in 1 Runde angehalten. Sag Casey, dass es weitergehen soll.",
+    "only_the_user": "Das kannst nur du tun. Casey kann es nicht.",
+    "autopilot_off": "Absenden per Autopilot ist in den Einstellungen unter Bewerben aus, darum sendet Casey das nicht.",
+    "no_sending": "Caseys Chat steht auf Nichts senden, darum wurde nichts gesendet.",
+    "read_only": "Dieser Chat steht auf Nur lesen, darum ändert Casey nur Dokumente.",
+    "no_page": "Casey hat keine Seite offen.",
+    "element_expired": "Die Seite hat sich geändert, bevor Casey etwas tun konnte."
   },
   "tailored": {
     "title": "Angepasster Lebenslauf",

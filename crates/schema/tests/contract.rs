@@ -1,10 +1,12 @@
+#![recursion_limit = "256"]
+
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::Path;
 
 use findsyoujobs_core::app::NoInput;
 use findsyoujobs_core::dispatch::{
-    ACTIONS, ActionSpec, Cost, Ctx, Reversibility, json_call, schema,
+    ACTIONS, ActionSpec, Agent, Cost, Ctx, Reversibility, json_call, schema,
 };
 use findsyoujobs_core::error::CoreError;
 use findsyoujobs_core::event::CORE_EVENT;
@@ -191,14 +193,26 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "mail_moved",
             "unknown_mail",
             "email_invalid",
-            "phone_invalid"
+            "phone_invalid",
+            "unknown_chat",
+            "agent_unparseable",
+            "too_many_calls",
+            "only_the_user",
+            "autopilot_off",
+            "no_sending",
+            "read_only",
+            "no_page",
+            "element_expired"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;
     let changed = &events["oneOf"][0];
     let browser = &events["oneOf"][1];
     let pages = &events["oneOf"][2];
-    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(3));
+    let chat = &events["oneOf"][3];
+    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(4));
+    assert_eq!(chat["properties"]["type"]["const"], json!("chat.changed"));
+    assert_eq!(keys(&chat["properties"]), BTreeSet::from(["type", "id"]));
     assert_eq!(
         browser["properties"]["type"]["const"],
         json!("browser.status_changed")
@@ -441,6 +455,7 @@ static TWO_TYPES_ONE_NAME: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         input_schema: schema::<NoInput>,
         output_schema: schema::<first::Same>,
         call: |ctx, input| json_call(ctx, input, first_same),
@@ -451,6 +466,7 @@ static TWO_TYPES_ONE_NAME: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        agent: Agent::AtEveryLevel,
         input_schema: schema::<NoInput>,
         output_schema: schema::<second::Same>,
         call: |ctx, input| json_call(ctx, input, second_same),
@@ -471,6 +487,7 @@ static AN_UNTITLED_OUTPUT: &[ActionSpec] = &[ActionSpec {
     cost: Cost::Free,
     reversibility: Reversibility::Read,
     autonomy: None,
+    agent: Agent::AtEveryLevel,
     input_schema: schema::<NoInput>,
     output_schema: || schemars::Schema::from(true),
     call: |ctx, input| json_call(ctx, input, first_same),

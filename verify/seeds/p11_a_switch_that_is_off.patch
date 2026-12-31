@@ -1,0 +1,11 @@
+--- a/crates/core/src/dispatch.rs
++++ b/crates/core/src/dispatch.rs
+@@ -1387,7 +1387,7 @@
+         (Agent::UnlessReadOnly | Agent::StopsBeforeSending, Level::ReadOnly) => {
+             Some((ErrorCode::ReadOnly, "the chat is at Read only"))
+         }
+-        _ if action.autonomy.is_some_and(|rule| !is_on(rule)) => Some((
++        _ if action.autonomy.is_some_and(is_on) => Some((
+             ErrorCode::AutopilotOff,
+             "\"Submit on autopilot\" is off in Settings, Applying",
+         )),

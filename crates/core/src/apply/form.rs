@@ -192,6 +192,16 @@ const OPENS: [&str; 12] = [
     "i m interested",
     "apply",
 ];
+/// What sends an invite or a message, on a site where the user writes to people.
+const WRITES_TO: [&str; 7] = [
+    "connect",
+    "invite",
+    "send invitation",
+    "send invite",
+    "send message",
+    "send now",
+    "send without a note",
+];
 const ADDS: [&str; 5] = [
     "add",
     "add another",
@@ -232,6 +242,16 @@ impl Button {
     /// It sends the form it stands under.
     pub fn sends(&self) -> bool {
         !self.link && self.is_one_of(&SENDS)
+    }
+
+    /// A click on it may send something in the user's name. On a page that `asks_contact`, with an
+    /// email or a file among its fields, any submit counts that opens no next page.
+    pub fn may_send(&self, asks_contact: bool) -> bool {
+        let sends_form = match asks_contact {
+            true => self.sends() || self.submits && !self.moves_on(),
+            false => self.sends() && self.opens_form().is_none(),
+        };
+        sends_form || self.is_one_of(&WRITES_TO)
     }
 
     /// It opens the next page of a form.
@@ -316,11 +336,11 @@ impl Sheet {
         self.tab.run(Deadline::PAGE_LOAD, load).await.map(drop)
     }
 
-    /// The tab that this page opened. This one closes.
-    pub async fn opened(self) -> Result<Self, BrowserError> {
+    /// The tab that this page opened.
+    pub async fn opened(&self) -> Result<Self, BrowserError> {
         let page = self.act(async |page: Page| page.opened().await).await?;
         let tab = self.tab.beside(page);
-        Ok(Self::new(self.ctx, tab))
+        Ok(Self::new(self.ctx.clone(), tab))
     }
 
     /// Presses the button of a cookie banner that gives away least, and waits until that button is gone.
@@ -803,5 +823,40 @@ mod banner_tests {
         ];
         let ended: Vec<&str> = buttons.into_iter().filter(ends).collect();
         assert_eq!(ended, ["Decline all non-necessary cookies"]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Button;
+
+    fn button(text: &str, submits: bool) -> Button {
+        Button {
+            text: text.to_owned(),
+            submits,
+            link: false,
+            outside: false,
+            off: false,
+            section: String::new(),
+            over: String::new(),
+        }
+    }
+
+    #[test]
+    fn casey_leaves_every_button_that_may_send() {
+        for (text, submits, alone, in_a_form) in [
+            ("Submit application", false, true, true),
+            ("Send", false, true, true),
+            ("Connect", false, true, true),
+            ("Send without a note", false, true, true),
+            ("Apply now", false, false, true),
+            ("Done", true, false, true),
+            ("Next", true, false, false),
+            ("Search", false, false, false),
+        ] {
+            let button = button(text, submits);
+            assert_eq!(button.may_send(false), alone, "{text} on its own");
+            assert_eq!(button.may_send(true), in_a_form, "{text} in a form");
+        }
     }
 }

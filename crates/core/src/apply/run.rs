@@ -106,10 +106,12 @@ async fn whole(run: OpCtx, input: ApplyTo, started: &Started) -> Result<NoOutput
     let ctx = run.core.clone();
     let (application, operation, now) = (id.clone(), run.id.clone(), ctx.clock.now());
     let (document, link) = (found.document_id.clone(), found.link.clone());
-    let start = move |db: &_| apply::start(db, &application, &operation, &document, &link, now);
+    let sends = input.sends;
+    let start =
+        move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
     let run_id = ctx.store.write(start).await?;
     started.lock().await.replace(run_id.clone());
-    let sent = async { through(opened(run, &run_id, id, found).await?, started).await };
+    let sent = async { through(opened(run, &run_id, id, found).await?, sends, started).await };
     let end = match sent.await {
         Ok(end) => end,
         Err(stop) => {
@@ -384,7 +386,13 @@ struct Tries {
     pressed_at: i64,
 }
 
-async fn to_the_button(filler: &mut Filler, tries: &mut Tries) -> Result<Node, Stop> {
+/// Fills page after page up to the button that sends the form. When the run does not `sends`, it stops
+/// there.
+async fn to_the_button(
+    filler: &mut Filler,
+    sends: bool,
+    tries: &mut Tries,
+) -> Result<Node, Stop> {
     let sheet = Arc::clone(&filler.sheet);
     for _ in 0..MOST_PAGES {
         filler.run.progress(0.3, "filling");
@@ -430,6 +438,10 @@ async fn to_the_button(filler: &mut Filler, tries: &mut Tries) -> Result<Node, S
             continue;
         }
         filler.picture().await?;
+        if !sends {
+            let detail = "the form is filled up to the button that sends it";
+            return Err(Stop::new(Status::Cancelled, ErrorCode::NoSending, detail));
+        }
         tries.before = Shown::before(&sheet).await?;
         return Ok(node);
     }
@@ -437,14 +449,14 @@ async fn to_the_button(filler: &mut Filler, tries: &mut Tries) -> Result<Node, S
 }
 
 /// Fills each page, sends the form once, and settles it. The candidate can take the page meanwhile.
-async fn through(mut filler: Filler, started: &Started) -> Result<End, Stop> {
+async fn through(mut filler: Filler, sends: bool, started: &Started) -> Result<End, Stop> {
     let (mut tries, mut blocked) = (Tries::default(), 0);
     let page = filler.sheet.tab.page().clone();
     loop {
         let found = select! {
             biased;
             taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
-            node = to_the_button(&mut filler, &mut tries) => node.map(Some),
+            node = to_the_button(&mut filler, sends, &mut tries) => node.map(Some),
         };
         let is_puzzle = matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
         if is_puzzle {
