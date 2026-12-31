@@ -74,8 +74,8 @@ On 2026-12-31 these rows are unbuilt, or the half named here is. An unbuilt row 
 | [R12.18][R12.18] | The read of the employer's own apply link | It needs a recording of a signed-in job page |
 | [R12.19][R12.19] | Easy Apply | It needs a recording of its steps, up to the review |
 | [R12.20][R12.20] | The model that names a page no rule knows. The rules are built | No code asks the model yet, so a test has nothing to run |
-| [R12.21][R12.21] | The notification. The banner is built | The app has no code that sends a notification, so a test has nothing to run |
-| [R12.24][R12.24] | Jobs from posts | It needs a recording of a signed-in search for posts |
+| [R12.21][R12.21] | The notification. The banner is built | A notification is an unread thread of Casey and a notification of the system ([`ui.md` section 6][s-notdrawn]). No run can write in a thread yet ([R13.16][R13.16]), and the app has no code for the system's own |
+| [R12.24][R12.24] | Jobs from posts | It needs a recording of a signed-in search for posts. The scam check needs real posts with a label, and nobody has collected any |
 | [R12.25][R12.25] | The poster on a job | The poster comes from the posts of [R12.24][R12.24] |
 
 ## 5. Design
@@ -358,6 +358,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [people-words]: ../../crates/core/src/people/words.rs
 [s4.1]: 12-linkedin-plugin.md#41-rows-with-no-code-yet
 [s5.4]: 12-linkedin-plugin.md#54-operations-and-the-plan
+[s-notdrawn]: ui.md#6-not-drawn
 [ui-47]: ui.md#47-referrals
 [ui-411]: ui.md#411-settings
 [R12.26]: 12-linkedin-plugin.md#r12-26
@@ -366,5 +367,6 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 [R12.25]: 12-linkedin-plugin.md#r12-25
 [R13.2]: 13-chat-agent.md#r13-2
 [R13.6]: 13-chat-agent.md#r13-6
+[R13.16]: 13-chat-agent.md#r13-16
 [s05-5.7]: 05-discovery.md#57-the-boards-table
 [R4.29]: 04-onboarding.md#r4-29
