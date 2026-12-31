@@ -1,5 +1,5 @@
 ((verbs) => {
-  const { drawn, everyRoot, find, judge, labelsOf, valueOf } = verbs;
+  const { drawn, everyRoot, find, judge, valueOf } = verbs;
   const CONTROL =
     "input, textarea, select, button[aria-haspopup=listbox], [contenteditable=true], [role=radio], [role=checkbox], [role=switch], [role=combobox]:not(input)";
   const OUTSIDE = "header, nav, footer, [role=banner], [role=navigation], [role=search], [role=contentinfo]";
@@ -23,6 +23,8 @@
   const CONSENT = /\b(agree|accept|consent|acknowledge|certify|confirm|authori[sz]e|attest|declare|have read|understand that|terms|privacy)\b/i;
   const REFUSAL = /^no\b|\b(not|don.t|decline to) (agree|accept|consent|acknowledge|confirm|authori[sz]e)\b/i;
   const NOTHING_FOUND = /\bno (options|results|matches|locations?|items)\b|nothing found|(type|start typing) to search/i;
+
+  const labelsOf = (node) => verbs.labelsOf(node).filter((label, _, all) => !all.some((other) => other !== label && label.contains(other)));
 
   const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
 

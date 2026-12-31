@@ -633,6 +633,23 @@ async fn r11_9_an_option_that_leaves_the_page_when_the_mouse_goes_down_is_picked
     chrome_is_gone(app.folder.path()).await
 }
 
+/// Lever puts "Race" and all its choices in a `label`, and each choice in a `label` of its own.
+#[tokio::test]
+async fn r11_5_a_question_in_a_label_around_the_labels_of_its_choices_is_declined() -> Outcome {
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    own["city"] = json!("Puna");
+    own["region"] = json!("Himachal Pradesh");
+    own["country"] = json!("IN");
+    let (app, _employer, id) = answering_as(own, LEVER, &[], "60000").await?;
+    let form = app.ended(&id).await?;
+    let race = answered(&form, "Race");
+    let declined = ["rule", "Decline to self-identify", "filled"];
+    assert_eq!(race, declined, "{:#}", form["answers"]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 /// Lever's question about pronouns has 10 boxes with 1 name, and "Custom" with none. The app fills a form
 /// only once it has read the page.
 #[tokio::test]
