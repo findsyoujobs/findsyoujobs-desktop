@@ -1,6 +1,8 @@
 use findsyoujobs_store::apply::Kind;
 use serde_json::{Value, json};
 
+use crate::places::Names;
+
 use super::super::words::Want;
 use super::*;
 
@@ -205,4 +207,35 @@ fn r11_3_the_words_typed_in_a_list_are_no_answer_once_the_list_did_not_offer_the
         assert_eq!(planned.is_shown(&menu), is_shown, "{state:?}");
     }
     Ok(())
+}
+
+#[test]
+fn r11_36_an_answer_that_the_list_lacks_is_asked_again_on_an_optional_field_too() {
+    let missed = |source, required, want| Planned {
+        source,
+        required,
+        is_not_offered: true,
+        ..planned(
+            Some(Fill::Search("Autsin".to_owned(), want)),
+            AnswerState::Failed,
+        )
+    };
+    let named = || Want::Named("Autsin".to_owned());
+    let place = || Want::Place(Names::default());
+    for (source, want, required, asks) in [
+        (Source::Candidate, named(), true, true),
+        (Source::Candidate, named(), false, true),
+        (Source::Candidate, place(), false, true),
+        (Source::Posting, place(), true, true),
+        (Source::Posting, place(), false, false),
+        (Source::Resume, named(), true, false),
+    ] {
+        let planned = missed(source, required, want);
+        assert_eq!(planned.needs_another(), asks, "{source:?} {required}");
+        let offered = Planned {
+            is_not_offered: false,
+            ..planned
+        };
+        assert!(!offered.needs_another(), "{source:?} {required}");
+    }
 }

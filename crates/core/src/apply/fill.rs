@@ -79,7 +79,7 @@ impl Planned {
     /// city that the app means.
     fn needs_another(&self) -> bool {
         let is_place = matches!(self.fill, Some(Fill::Search(_, Want::Place(_))));
-        self.required && self.is_not_offered && (is_place || self.source == Source::Candidate)
+        self.is_not_offered && (self.source == Source::Candidate || self.required && is_place)
     }
 
     /// Whether the page shows the answer. The words that the app typed to search a list are none, when no
