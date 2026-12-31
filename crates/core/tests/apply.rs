@@ -168,27 +168,27 @@ impl App {
         self.soon(Some(Duration::from_mins(1)), has_ended).await
     }
 
-    /// Gives the page to the candidate once the app has read its form, and waits until the run says that
-    /// the form may be out.
-    async fn given_away(&self, id: &Value) -> Outcome {
+    /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
+    /// the run says that the form may be out.
+    async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
         let is_read = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
                 let live = self.call("browser.pages", json!({})).await?;
-                if live["pages"][0]["answers"].is_object() {
+                if is_time(&live["pages"][0]["answers"]) {
                     return Ok(live["pages"][0]["id"].clone());
                 }
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
         let page = self.soon(None, is_read).await?;
-        self.call("browser.take_control", json!({ "page": page }))
-            .await?;
+        let drive = json!({ "page": page });
+        self.call("browser.take_control", drive).await?;
         let is_out = async {
             while self.call("apply.get", json!({ "id": id })).await?["runs"][0]["status"]
                 != "submitting"
             {}
-            Ok(())
+            Ok(page)
         };
         self.soon(None, is_out).await
     }
@@ -267,13 +267,78 @@ async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
     never_goes_out_without_its_resume(form).await
 }
 
+/// Where Submit sends NICE's form.
+const NICE_SENDS: &str = "/nice/jobs/5089523101";
+/// What NICE's form holds, but for the notice period, which the page did not get.
+const SAID_TO_NICE: [(&str, &str); 6] = [
+    ("Current Employer Name", "Brightwater"),
+    ("Current Location", "India"),
+    ("Current Compensation", "INR 2,500,000"),
+    ("Notice Period (days)", "0"),
+    ("Expected Compensation", "INR 50 LPA"),
+    ("Total relevant experience (in Months)", "96"),
+];
+
+/// The app as it fills NICE's form once the candidate answered all that the form asks them.
+async fn at_nice(skill: &str) -> Outcome<(App, FakeLlm, Value)> {
+    let form = include_str!("../../../fixtures/apply/greenhouse-zero-answer.html");
+    let (app, employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    app.call("applicant.save", own).await?;
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let applicant = app.call("applicant.get", json!({})).await?;
+    for question in applicant["questions"].as_array().into_iter().flatten() {
+        let mut said = SAID_TO_NICE
+            .iter()
+            .filter(|(label, _)| question["label"] == *label);
+        let answer = said.next().map_or(skill, |(_, answer)| answer);
+        let answer = json!({ "key": question["key"], "answer": answer });
+        app.call("applicant.answer", answer).await?;
+    }
+    app.start(&id).await?;
+    Ok((app, employer, id))
+}
+
+fn presses(employer: &FakeLlm) -> usize {
+    let asked = employer.requests().into_iter();
+    asked.filter(|one| one.path.starts_with(NICE_SENDS)).count()
+}
+
+#[tokio::test]
+async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() -> Outcome {
+    let takes_long_to_type = "Kafka, ".repeat(30);
+    let (app, employer, id) = at_nice(&takes_long_to_type).await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    let click = |action: &str, held: bool| json!({ "type": "mouse", "action": action, "x": 0.002, "y": 0.5, "held": held, "wheel": 0.0 });
+    let press = |down: bool, key: &str, by: u8| json!({ "type": "key", "down": down, "key": key, "code": key, "key_code": by });
+    let mut events = vec![click("mousePressed", true), click("mouseReleased", false)];
+    let to_the_first_name = [("Tab", 9); 5];
+    for (key, by) in to_the_first_name.into_iter().chain([("Backspace", 8)]) {
+        events.extend([press(true, key, by), press(false, key, by)]);
+    }
+    let input = json!({ "page": page, "events": events });
+    app.call("browser.input", input).await?;
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["failed", "field_not_filled", "First Name"]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
 const FORM: &str = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
 
 #[tokio::test]
 async fn r9_5_what_the_candidate_types_in_the_form_stays_after_the_hand_back() -> Outcome {
     let (app, _employer, id) = posted(FORM).await?;
     app.start(&id).await?;
-    app.given_away(&id).await?;
+    app.given_away(&id, Value::is_object).await?;
     let press = |down: bool, key: &str, code: &str, key_code: u8| json!({ "type": "key", "down": down, "key": key, "code": code, "key_code": key_code });
     let to_the_first_name = [("Tab", "Tab", 9), ("Tab", "Tab", 9), ("k", "KeyK", 75)];
     let keys = to_the_first_name.into_iter();
@@ -304,7 +369,7 @@ async fn r9_5_what_the_candidate_types_in_the_form_stays_after_the_hand_back() -
 async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> Outcome {
     let (app, _employer, id) = posted(FORM).await?;
     app.start(&id).await?;
-    app.given_away(&id).await?;
+    app.given_away(&id, Value::is_object).await?;
     apply::recover(&app.ctx).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
     let runs = form["runs"].as_array().cloned().unwrap_or_default();

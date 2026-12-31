@@ -128,3 +128,26 @@ fn r11_32_a_file_that_the_page_lost_in_their_hands_is_still_the_apps() -> Outcom
     }
     Ok(())
 }
+
+#[test]
+fn r11_32_a_required_field_with_nothing_in_it_is_missing() -> Outcome {
+    let none = json!([{ "label": "Yes", "on": false }, { "label": "No", "on": false }]);
+    let no = json!([{ "label": "Yes", "on": false }, { "label": "No", "on": true }]);
+    for (control, value, choices, is_blank) in [
+        ("text", "", &none, true),
+        ("text", "0", &none, false),
+        ("select", "", &none, true),
+        ("file", "", &none, true),
+        ("radio", "", &none, true),
+        ("radio", "", &no, false),
+        ("checkbox", "", &none, false),
+    ] {
+        let mut field = field(control, value, choices)?;
+        assert_eq!(is_missing(&field), is_blank, "{control} {value}");
+        field.required = false;
+        assert!(!is_missing(&field), "an optional {control}");
+        (field.required, field.trap) = (true, true);
+        assert!(!is_missing(&field), "a trap in a {control}");
+    }
+    Ok(())
+}
