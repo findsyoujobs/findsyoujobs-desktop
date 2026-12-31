@@ -284,7 +284,8 @@
     const name = box && (box.querySelectorAll(CONTROL).length > 1 || node.getAttribute("role") === "spinbutton") && (byId(box, "aria-labelledby")[0] ?? box.querySelector(":scope > legend"));
     const around = name ? readable(words(name)) : "";
     const label = nameOf(text);
-    const required = !OPTIONAL.test(text) && (isMarked(group, text, from) || isMarked([], around, []));
+    const hidden = [...question.querySelectorAll("input")].filter(isDummy);
+    const required = !OPTIONAL.test(text) && (isMarked([...group, ...hidden], text, from) || isMarked([], around, []));
     const aboveOf = (one, at) => {
       if (control !== "checkboxes" || (at > 0 && one.name && one.name === group[at - 1].name)) return null;
       const asked = at > 0 ? readable(between(question, group[at - 1], one)) : questionText(group).text;
