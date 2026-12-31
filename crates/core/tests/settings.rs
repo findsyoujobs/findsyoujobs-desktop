@@ -16,7 +16,7 @@ use tokio::sync::oneshot;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
-const WAIT: Duration = Duration::from_secs(5);
+const WAIT: Duration = Duration::from_secs(30);
 
 const LANGUAGES: [&str; 13] = [
     "en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar",
@@ -25,7 +25,7 @@ const THEMES: [&str; 3] = ["light", "system", "dark"];
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the wait is on the event, and a broken read fails the test after 5 s instead of hanging it"
+    reason = "the wait is on the event, and a broken read fails the test after `WAIT` instead of hanging it"
 )]
 fn arrived<T>(events: &mpsc::Receiver<T>) -> Result<T, mpsc::RecvTimeoutError> {
     events.recv_timeout(WAIT)

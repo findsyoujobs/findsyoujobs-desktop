@@ -16,6 +16,7 @@ use crate::waits::{Failure, MINUTE, within};
 const SET_COOKIE: &str = "document.cookie = 'who=asha; max-age=3600'";
 const COOKIE: &str = "document.cookie";
 
+/// Its clock stands still, so a slow computer ends no start.
 fn host(chromes: Vec<PathBuf>, data: &TempDir) -> Host {
     Host::new(chromes, data.path(), Arc::new(Clock::seam(0, 0).0))
 }
