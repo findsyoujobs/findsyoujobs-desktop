@@ -562,6 +562,29 @@ async fn a_page_the_app_does_not_know_stays_on_the_disk_for_whoever_fixes_the_re
     app.close_chrome().await
 }
 
+#[tokio::test]
+async fn the_window_shows_no_page_of_the_site_that_the_app_still_opens() -> Outcome {
+    let app = App::on_a_site(Some(a_site_that_changed())).await?;
+    let mut events = app.ctx.events.subscribe();
+    app.call("people.connect", json!({})).await?;
+    let ended = async {
+        let mut has_shown = false;
+        loop {
+            match events.recv().await? {
+                Event::PagesChanged => has_shown = true,
+                Event::OperationChanged {
+                    error_code: Some(_),
+                    ..
+                } => return Outcome::Ok(has_shown),
+                _ => {}
+            }
+        }
+    };
+    let has_shown = soon(&app.seam, ended).await??;
+    assert!(!has_shown, "a blank page stood where the sign-in comes");
+    app.close_chrome().await
+}
+
 fn is_theirs_at(url: &str) -> impl Fn(&[Value]) -> bool {
     move |pages| pages.len() == 1 && pages[0]["is_taken"] == true && pages[0]["url"] == url
 }

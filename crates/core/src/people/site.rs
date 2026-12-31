@@ -73,18 +73,10 @@ pub fn built_in() -> Option<Module> {
     None
 }
 
-/// What a request may do besides reading.
-#[derive(Clone, Default)]
-pub(super) struct About {
-    /// The ask that a `commit` of the module sends.
-    pub ask_id: Option<String>,
-    /// Whether the candidate has to see the page and work on it.
-    pub is_for_candidate: bool,
-}
-
 struct Browser<'r> {
     run: &'r OpCtx,
-    about: About,
+    /// The ask that a `commit` of the module sends.
+    ask_id: Option<String>,
     budgets: Vec<Budget>,
     tab: Option<(Tab, Option<Watched>)>,
     is_committed: bool,
@@ -94,12 +86,12 @@ struct Browser<'r> {
 pub(super) async fn ask(
     run: &OpCtx,
     ask: Ask,
-    about: About,
+    ask_id: Option<String>,
 ) -> Result<Result<Found, Fault>, CoreError> {
     let module = module(&run.core)?;
     let mut browser = Browser {
         run,
-        about,
+        ask_id,
         budgets: budgets(&run.core).await?,
         tab: None,
         is_committed: false,
@@ -251,7 +243,7 @@ impl Browser<'_> {
     /// The 1 point of no return. The write that counts the ask also says that it goes out, so a crash
     /// from here on leaves an ask that the app only reads about.
     async fn commit(&mut self, meters: Vec<Meter>) -> Result<Result<Value, Broke>, CoreError> {
-        let Some(id) = self.about.ask_id.clone() else {
+        let Some(id) = self.ask_id.clone() else {
             return Ok(Err(refused("this request sends nothing")));
         };
         let (budgets, now) = (self.budgets.clone(), self.run.core.clock.now());
@@ -293,11 +285,8 @@ impl Browser<'_> {
 
     async fn tab(&mut self) -> Result<&Tab, BrowserError> {
         if self.tab.is_none() {
-            let core = &self.run.core;
-            let tab = core.browser.open(Jar::Profile).await?;
-            let is_live = self.about.is_for_candidate;
-            let live = is_live.then(|| core.live.watch(None, tab.page()));
-            self.tab = Some((tab, live));
+            let tab = self.run.core.browser.open(Jar::Profile).await?;
+            self.tab = Some((tab, None));
         }
         let open = self.tab.as_ref().map(|(tab, _)| tab);
         open.ok_or(BrowserError::PageClosed)
@@ -334,10 +323,15 @@ impl Browser<'_> {
             Who::Candidate => {
                 let limit = Deadline::SITE_SIGN_IN;
                 let cancel = self.run.cancel.clone();
+                let core = &self.run.core;
                 self.tab().await?;
-                let Some((tab, Some(live))) = &self.tab else {
+                let Some((tab, live)) = &mut self.tab else {
                     return Err(BrowserError::PageClosed);
                 };
+                let (tab, live) = (
+                    &*tab,
+                    &*live.get_or_insert_with(|| core.live.watch(None, tab.page())),
+                );
                 let over = async move {
                     if clock.within(limit, cancel.cancelled()).await.is_err() {
                         eprintln!("nobody signed in on the page of the people site in time");
