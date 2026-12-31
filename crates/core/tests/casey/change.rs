@@ -188,48 +188,116 @@ async fn r5_40_the_undo_turns_on_a_job_board_that_serves_none_of_the_wanted_coun
 }
 
 /// Each row says whether the user follows Remotive and whether it is on, before Casey's call and after it.
+/// Whether the user follows Remotive, and whether its switch is on.
+async fn remotive(app: &App) -> Outcome<[bool; 2]> {
+    let list = app.call("sources.list", json!({})).await?;
+    let of = |name: &str| {
+        let mut boards = list[name].as_array().into_iter().flatten();
+        boards.find(|board| board["source"] == "remotive").cloned()
+    };
+    let is_on = of("job_boards").ok_or("no Remotive")?["is_enabled"] == true;
+    Ok([of("sources").is_some(), is_on])
+}
+
+/// The user follows Remotive or not, and turns its switch.
+async fn start_at(app: &App, [is_followed, is_on]: [bool; 2]) -> Outcome {
+    let (tool, link) = if is_followed { FOLLOW } else { UNFOLLOW };
+    app.call(tool, json!({ link: REMOTIVE })).await?;
+    app.call("sources.set_enabled", turned("remotive", is_on))
+        .await?;
+    assert_eq!(remotive(app).await?, [is_followed, is_on]);
+    Ok(())
+}
+
+fn turned(source: &str, is_enabled: bool) -> Value {
+    json!({ "source": source, "is_enabled": is_enabled })
+}
+
+const REMOTIVE: &str = "https://remotive.com";
+const FOLLOW: (&str, &str) = ("sources.follow", "company");
+const UNFOLLOW: (&str, &str) = ("sources.unfollow", "url");
+
 #[tokio::test]
 async fn r5_40_the_undo_of_a_follow_or_an_unfollow_puts_the_switch_back_too() -> Outcome {
     let app = App::new().await?;
     let other = json!({ "source": "hackernews", "is_enabled": false });
     app.call("sources.set_enabled", other).await?;
-    let remotive = "https://remotive.com";
-    let follow = ("sources.follow", json!({ "company": remotive }));
-    let unfollow = ("sources.unfollow", json!({ "url": remotive }));
-    let now = async || {
-        let list = app.call("sources.list", json!({})).await?;
-        let of = |name: &str| {
-            let mut boards = list[name].as_array().into_iter().flatten();
-            boards.find(|board| board["source"] == "remotive").cloned()
-        };
-        let is_on = of("job_boards").ok_or("no Remotive")?["is_enabled"] == true;
-        Ok::<_, Box<dyn std::error::Error>>([of("sources").is_some(), is_on])
-    };
-    for ((tool, args), before, after) in [
-        (&follow, [false, true], [true, true]),
-        (&follow, [false, false], [true, true]),
-        (&follow, [true, false], [true, true]),
-        (&unfollow, [true, true], [false, true]),
-        (&unfollow, [true, false], [false, false]),
+    for ((tool, link), before, after) in [
+        (FOLLOW, [false, true], [true, true]),
+        (FOLLOW, [false, false], [true, true]),
+        (FOLLOW, [true, false], [true, true]),
+        (UNFOLLOW, [true, true], [false, true]),
+        (UNFOLLOW, [true, false], [false, false]),
     ] {
-        let [is_followed, is_on] = before;
-        let (first, link) = if is_followed { &follow } else { &unfollow };
-        app.call(first, link.clone()).await?;
-        let switch = json!({ "source": "remotive", "is_enabled": is_on });
-        app.call("sources.set_enabled", switch).await?;
-        assert_eq!(now().await?, before);
-        let (chat, call) = changed(&app, tool, args.clone()).await?;
-        assert_eq!(now().await?, after, "{tool} at {before:?}");
+        start_at(&app, before).await?;
+        let (chat, call) = changed(&app, tool, json!({ link: REMOTIVE })).await?;
+        assert_eq!(remotive(&app).await?, after, "{tool} at {before:?}");
         let switched = json!([{ "name": "is_enabled", "from": ["false"], "to": ["true"] }]);
-        let fields = if after[1] == is_on {
+        let fields = if after[1] == before[1] {
             json!([])
         } else {
             switched
         };
         assert_eq!(call["change"]["fields"], fields, "{tool} at {before:?}");
         undo(&app, &chat, &call).await?;
-        assert_eq!(now().await?, before, "the undo of {tool}");
+        assert_eq!(remotive(&app).await?, before, "the undo of {tool}");
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_40_the_undo_of_a_follow_or_an_unfollow_leaves_the_switch_that_the_user_turned_since()
+-> Outcome {
+    let app = App::new().await?;
+    let turn = |source, is_on| ("sources.set_enabled", turned(source, is_on));
+    let [on, off] = [true, false].map(|is_on| turn("remotive", is_on));
+    let followed = ("sources.follow", json!({ "company": REMOTIVE }));
+    for ((tool, link), before, by_hand, after) in [
+        (FOLLOW, [false, false], vec![&off, &on], [false, true]),
+        (FOLLOW, [false, false], vec![&off], [false, false]),
+        (FOLLOW, [false, false], vec![&followed], [false, true]),
+        (FOLLOW, [true, false], vec![&off, &on], [true, true]),
+        (FOLLOW, [false, true], vec![&off], [false, false]),
+        (UNFOLLOW, [true, true], vec![&off], [true, false]),
+        (UNFOLLOW, [true, true], vec![&off, &on], [true, true]),
+        (UNFOLLOW, [true, false], vec![&on], [true, true]),
+    ] {
+        start_at(&app, before).await?;
+        let (chat, call) = changed(&app, tool, json!({ link: REMOTIVE })).await?;
+        for (action, input) in &by_hand {
+            app.call(action, input.clone()).await?;
+        }
+        undo(&app, &chat, &call).await?;
+        let now = remotive(&app).await?;
+        assert_eq!(now, after, "{tool} at {before:?}, then {by_hand:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_40_only_the_users_own_turn_of_that_switch_stays() -> Outcome {
+    let app = App::new().await?;
+    let follow = json!({ "company": REMOTIVE });
+    start_at(&app, [false, false]).await?;
+    let (chat, call) = changed(&app, "sources.follow", follow.clone()).await?;
+    for is_on in [false, true] {
+        app.call("sources.set_enabled", turned("hackernews", is_on))
+            .await?;
+        changed(&app, "sources.set_enabled", turned("remotive", is_on)).await?;
+    }
+    assert_eq!(remotive(&app).await?, [true, true]);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(remotive(&app).await?, [false, false]);
+
+    start_at(&app, [false, true]).await?;
+    let off = turned("remotive", false);
+    let (chat, call) = changed(&app, "sources.set_enabled", off.clone()).await?;
+    for by_hand in [turned("remotive", true), off] {
+        app.call("sources.set_enabled", by_hand).await?;
+    }
+    undo(&app, &chat, &call).await?;
+    let now = remotive(&app).await?;
+    assert_eq!(now, [false, true], "the undo of a turn is a turn");
     Ok(())
 }
 
