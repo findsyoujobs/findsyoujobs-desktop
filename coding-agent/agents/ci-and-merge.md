@@ -7,6 +7,7 @@ Read this file when you own CI, or when you merge. The code and its pull request
 CI runs on each push to a pull request, on each merge group and on each push to `build`. A merge group is the commit that GitHub's merge queue builds: `main`, the pull requests ahead, and this one. If it passes, that same commit becomes `main`, so a push to `main` runs no check again.
 
 - **Required.** `main` requires 17 checks (GitHub's settings, 2026-12-31). The size job is not 1 of them, so [`size_check.py`](../../.github/scripts/size_check.py) turns red above 800 lines of product code and blocks nothing. The pull request from `build` to `main` has no limit.
+- **Compared.** A check that reads the change compares `HEAD` with `HEAD^1`, the `main` that GitHub merged the pull request into. So it judges the pull request's own change only. On a push to `build` it compares with the commit before the push.
 - **Skipped.** A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)).
 - **Clippy.** On Linux and Windows, Clippy has a job of its own, `Clippy`, beside the `Rust` job, so the tests don't wait for it. On macOS it stays in the `Rust` job, because GitHub runs only 5 macOS machines at once for all our work.
 - **The reach check.** The job `Each assertion in a changed Rust test runs` runs the tests of each changed crate a second time, with a mark at each assertion. It runs beside the `Rust` jobs, so none of them waits for it.

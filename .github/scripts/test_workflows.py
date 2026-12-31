@@ -106,11 +106,10 @@ def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[
     """The value of a GitHub expression that these workflows use, for 1 event."""
     fields = {
         "pull_request": {
-            "github.event.pull_request.base.sha": "pr-base",
             "github.event.pull_request.number": "7",
             "github.ref": "refs/pull/7/merge",
         },
-        "merge_group": {"github.event.merge_group.base_sha": "queue-base", "github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
+        "merge_group": {"github.ref": "refs/heads/gh-readonly-queue/main/pr-7-base"},
         "push": {"github.event.before": "pushed-over", "github.ref": "refs/heads/build"},
     }[event]
     fields |= {"github.event_name": event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
@@ -278,11 +277,21 @@ class Workflows(unittest.TestCase):
         for name in (*MATRIX_JOBS, CLIPPY_JOB):
             self.assertEqual(condition(job(name), 4), "true", name)
 
-    def test_the_base_of_a_change_is_right_for_each_event(self):
+    def test_a_check_compares_with_the_main_that_the_change_was_merged_into(self):
         for name in ("ci.yml", "repo.yml"):
             base = re.search(r"^  BASE: (.+)$", workflows()[name], re.M).group(1)
-            self.assertEqual([evaluate(base, event) for event in EVENTS], ["pr-base", "queue-base", "pushed-over"])
-            self.assertEqual(workflows()[name].count("base.sha"), 1, f"{name}: a step reads a base of its own")
+            self.assertEqual([evaluate(base, event) for event in EVENTS], ["HEAD^1", "HEAD^1", "pushed-over"], name)
+        self.assertIn('proof_check.py "HEAD^1..HEAD"', workflows()["proof.yml"])
+        for name, text in workflows().items():
+            self.assertNotRegex(text, r"base[._]sha", f"{name}: GitHub can name a main that is older than the merge")
+
+    def test_a_job_that_compares_with_the_base_has_the_history_to_find_it(self):
+        compares = [block for _, block in jobs() if "$BASE" in block or "HEAD^1" in block]
+        self.assertGreaterEqual(len(compares), 9)
+        for block in compares:
+            checkout = next(text for step, text in steps(block) if step.startswith("actions/checkout@"))
+            self.assertIn("          fetch-depth: 0\n", checkout, field(block, "name"))
+            self.assertNotIn("git fetch", block, field(block, "name"))
 
     def test_no_run_waits_for_or_cancels_the_run_of_another_event(self):
         for name in ("ci.yml", "repo.yml", "proof.yml"):
