@@ -11,7 +11,7 @@ use crate::place::names_a_place;
 use crate::posting::{Posting, Workplace};
 use crate::salary::{Period, Salary};
 use crate::sources::{
-    arbeitnow, ashby, bamboohr, breezy, greenhouse, hackernews, lever, personio, recruitee,
+    arbeitnow, ashby, bamboohr, breezy, feed, greenhouse, hackernews, lever, personio, recruitee,
     remoteok, remotive, smartrecruiters, teamtailor, workable, workday,
 };
 use crate::text::plain;
@@ -50,6 +50,8 @@ pub static SOURCES: &[Source] = &[
     remotive::SOURCE,
     arbeitnow::SOURCE,
     hackernews::SOURCE,
+    feed::WE_WORK_REMOTELY,
+    feed::SOURCE,
 ];
 
 /// Whether the source of this name lists the newest jobs of many companies. A job that leaves such a list can still

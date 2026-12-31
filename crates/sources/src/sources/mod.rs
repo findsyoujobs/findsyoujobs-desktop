@@ -2,6 +2,7 @@ pub(crate) mod arbeitnow;
 pub(crate) mod ashby;
 pub(crate) mod bamboohr;
 pub(crate) mod breezy;
+pub(crate) mod feed;
 pub(crate) mod greenhouse;
 pub(crate) mod hackernews;
 pub(crate) mod lever;

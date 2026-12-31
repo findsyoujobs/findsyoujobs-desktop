@@ -136,7 +136,8 @@ This table seeds the sources registry. A new source is 1 registry row, plus a re
 | Remotive | open board | `remotive.com/api/remote-jobs`, the 10 newest jobs | in the list |
 | Arbeitnow | open board | `www.arbeitnow.com/api/job-board-api`, page by page. Each reply says whether a page comes after it | in the list |
 | Hacker News | open board | `hn.algolia.com/api/v1/search_by_date`. The first request finds the newest "Ask HN: Who is hiring?" thread, and the second reads its comments | in the list |
-| RSS or Atom | fallback | any feed URL the user adds | in the list |
+| We Work Remotely | open board | `weworkremotely.com/remote-jobs.rss`, the 100 newest jobs | in the list |
+| RSS or Atom | feed | any feed whose link the user follows, in RSS, Atom or RDF | in the list |
 | Brave Search | keyed search | `api.search.brave.com/res/v1/web/search`, 20 results a query, past week, `site:` each of 6 ATS hosts (`boards.greenhouse.io`, `job-boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com`, `apply.workable.com`, `jobs.smartrecruiters.com`) for up to 2 title-and-place pairs a scan | each result URL is read through its ATS source's posting read ([R5.24][R5.24]) |
 | Apify | keyed search | `api.apify.com/v2/acts/...` run-sync, per the actor the user picks | in the list |
 
@@ -288,9 +289,10 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 
 **Built today: the job boards that ship with the app, and those of the companies the candidate follows.** A scan reads all of them, so a candidate who follows no company gets jobs. These parts differ from the sections above or are not built yet (Decisions taken by the agent):
 
-- The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql`, [`0018_registry.sql`][m18], `0022_every_title_match.sql`, `0025_place_unclear.sql`, `0026_plain_digits.sql`, `0027_text_error.sql`, `0028_place_states.sql`, `0029_linked_places.sql`, `0030_scan_schedule.sql` and `0034_open_boards.sql`. It holds the jobs, the boards and the duplicate pairs. Tombstones, the search ledger and the 3 lifecycle windows are not in it.
+- The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql`, [`0018_registry.sql`][m18], `0022_every_title_match.sql`, `0025_place_unclear.sql`, `0026_plain_digits.sql`, `0027_text_error.sql`, `0028_place_states.sql`, `0029_linked_places.sql`, `0030_scan_schedule.sql` `0034_open_boards.sql` and `0035_we_work_remotely.sql`. It holds the jobs, the boards and the duplicate pairs. Tombstones, the search ledger and the 3 lifecycle windows are not in it.
 - The registry has 356 boards of all 11 kinds: 200 Greenhouse, 46 Ashby, 36 Lever, 22 SmartRecruiters, 15 Teamtailor, 11 Workable, 10 Workday, 7 Personio, 6 Recruitee, 2 BambooHR and 1 Breezy. Each had at least 1 job on 2026-12-25 and answered the first full scan that day.
-- The registry also has the 4 open boards of [section 5.2][s5.2]: RemoteOK, Remotive, Arbeitnow and Hacker News. Their rows have no company, because each job names its own. A job that names none is one the app can't read. On 2026-12-31 they listed 100, 10, 2,556 and 159 jobs, Arbeitnow up to its first status 429 ([proof][boards-proof]).
+- The registry also has the 5 open boards of [section 5.2][s5.2]: RemoteOK, Remotive, Arbeitnow, Hacker News and We Work Remotely. Their rows have no company, because each job names its own. A job that names none is one the app can't read. On 2026-12-31 they listed 100, 10, 2,556, 159 and 99 jobs, Arbeitnow up to its first status 429 ([proof][boards-proof]).
+- `sources.follow` also takes the link of a feed. The app knows a feed by its link: the link ends in `.rss`, `.xml`, `.atom` or `.rdf`, or a part of it is `rss`, `feed` or `atom`. A job's company comes from its own element, or from its title when most titles of the feed have the form "Acme: Pilot", "Pilot at Acme" or "Pilot // Acme". On 2026-12-31 the app read 9 of 11 feeds it tried. The feeds of VueJobs and Hasjob name no company, so the app says that it can read none of their jobs ([proof][boards-proof]).
 - Arbeitnow answers about 15 pages a minute and then sends status 429. The scan waits the 60 s it asks for and goes on at the next page.
 - A Hacker News comment is a job when its first line has the site's usual form, such as "Acme | Engineer | Berlin | ONSITE". The part with a word such as "engineer" or "designer" is the title. On 2026-12-31 the app read 159 of the 224 comments on the thread, and it names the other 65 as not read.
 - RemoteOK sends each byte of a letter outside ASCII as a letter of its own, so "ü" arrives as "Ã¼". The app puts the letters back.
@@ -343,7 +345,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - A job that misses an excluded word of its text keeps that text, also when an earlier search left it out with no text. The app judges a job by the text it has, so without it the job would stay in the list.
 - The rows load 100 at a time as the candidate scrolls, and the browser skips drawing the rows off screen. So the list needs no `@tanstack/react-virtual`.
 - "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a new company starts a scan of all boards at once, and its board is read first.
-- Add a job, Add link, Delete forever, the search preferences, the order by salary, and the RSS, Brave and Apify sources are not built.
+- Add a job, Add link, Delete forever, the search preferences, the order by salary, and the Brave and Apify sources are not built.
 
 ### 5.7 The boards table
 

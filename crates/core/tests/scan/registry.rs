@@ -74,7 +74,13 @@ fn the_app_ships_at_least_300_boards_of_at_least_5_kinds_and_can_read_each_one()
         assert!(!company.contains(".co/"), "{company}");
     }
     assert!(kinds.len() >= 5, "{kinds:?}");
-    for open in ["remoteok", "remotive", "arbeitnow", "hackernews"] {
+    for open in [
+        "remoteok",
+        "remotive",
+        "arbeitnow",
+        "hackernews",
+        "weworkremotely",
+    ] {
         assert!(kinds.contains(open), "{open} is not in {kinds:?}");
     }
     Ok(())

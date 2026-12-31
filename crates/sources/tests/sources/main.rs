@@ -5,6 +5,7 @@ use tokio::time::error::Elapsed;
 mod board_edges;
 mod boards;
 mod canonical;
+mod feeds;
 mod filters;
 mod http;
 mod identity;
