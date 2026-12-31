@@ -1,5 +1,5 @@
 use std::pin::pin;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError, mpsc};
 use std::task::{Context, Waker};
 use std::{iter, mem};
 
@@ -373,10 +373,14 @@ async fn r5_40_a_turn_of_the_switch_after_the_press_on_undo_stays() -> Outcome {
                     move |db: &Connection| [holds(db, FOLLOWS), !holds(db, IS_OFF)] != kept;
                 turn_after(&app, moment, by_hand.clone())?;
             } else {
+                let (release, released) = mpsc::channel::<()>();
+                let until_released = move |_: &_| while released.recv().is_ok() {};
+                app.ctx.store.before_commit(until_released)?;
                 let pressed = undone
                     .as_mut()
                     .poll(&mut Context::from_waker(Waker::noop()));
                 assert!(pressed.is_pending(), "the undo waits for the store");
+                drop(release);
                 for is_on in &by_hand {
                     app.call("sources.set_enabled", turned("remotive", *is_on))
                         .await?;
