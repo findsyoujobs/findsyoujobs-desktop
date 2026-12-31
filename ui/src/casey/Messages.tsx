@@ -159,7 +159,7 @@ export function Messages({ shell, store, models, opened, failed, view, alert }: 
           ))}
           <Note t={t} chat={chat} />
           {alert}
-          <div key={messages.length} ref={toTheEnd} />
+          <div key={messages.length} ref={toTheEnd} className="-mt-2" />
         </>
       );
     }
