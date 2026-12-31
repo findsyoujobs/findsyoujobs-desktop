@@ -311,9 +311,10 @@ const PAY: [&str; 12] = [
     "day rate",
     "monthly rate",
 ];
-const START: [&str; 14] = [
+const START: [&str; 15] = [
     "start date",
     "available to start",
+    "available to begin",
     "start work",
     "can you start",
     "could you start",
@@ -616,13 +617,13 @@ const SOURCES: &[&str] = &[
     "internet",
     "other",
 ];
-const DATE_SIGNED: [&str; 5] = [
-    "date",
+const DATE_SIGNED: [&str; 4] = [
     "today s date",
     "date signed",
     "signature date",
     "date of signature",
 ];
+const BARE_DATE: [&str; 4] = ["date", "date month", "date day", "date year"];
 const SIGNATURE: [&str; 7] = [
     "signature",
     "your signature",
@@ -692,8 +693,11 @@ impl ToSign {
             return None;
         }
         let is_own = Part::of(key).is_none() && !is_about_another(key);
-        if label.is_any(&DATE_SIGNED) {
+        if field.dates_signature || label.is_any(&DATE_SIGNED) {
             return is_own.then_some(Self::Date);
+        }
+        if is_part_of_date(field) {
+            return None;
         }
         let help = Said::new(&field.about);
         let heading = Said::new(&format!("{} {}", key.section, key.within));
@@ -827,13 +831,18 @@ impl Me {
 
     /// The words of a question, with the date, the person or the entry of the resume that it is about.
     pub fn asked(&self, key: &FieldKey, field: &Field) -> String {
-        let label = if is_part_of_date(field) {
-            format!("{}: {}", field.within, field.label)
-        } else if is_about_another(key)
+        let group = Said::new(&field.within);
+        let is_part = is_part_of_date(field) && group != Said::new(&field.label);
+        let is_span = is_part && group.is_any(&["from", "to"]) && self.head(key).is_none();
+        let under =
+            |heading: &str| format!("{}: {}", heading.trim().trim_end_matches(':'), field.label);
+        let label = if is_part && !is_span {
+            under(&field.within)
+        } else if is_span
+            || is_about_another(key)
             || is_about_high_school(key) && !names_high_school(&field.label)
         {
-            let heading = format!("{} {}", key.section, key.within);
-            format!("{}: {}", heading.trim(), field.label)
+            under(&format!("{} {}", key.section, key.within))
         } else {
             field.label.clone()
         };
@@ -1348,7 +1357,7 @@ impl Me {
     /// The key and the words that the app keeps a question under. A question about a place has 1 answer for
     /// each place that a posting names, by the posting's own words when the app can't tell the place. A question
     /// about the right to work that names no country has 1 for each country, and 1 for each employer whose
-    /// posting names no country.
+    /// posting names no country. A field named only "Date" has 1 for each employer.
     fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
         let asks_where = asks_home(&said) || said.is_any(&COUNTRY) || said.is_any(&REGION);
@@ -1365,6 +1374,8 @@ impl Me {
                 Some(country) => ("in", country.name.to_owned()),
                 None => ("at", self.company.clone()),
             }
+        } else if said.is_any(&BARE_DATE) {
+            ("at", self.company.clone())
         } else {
             return (said.key().to_owned(), label.to_owned());
         };
@@ -2076,8 +2087,19 @@ fn counted(count: u32, name: &str) -> String {
     }
 }
 
+/// Whether `field` asks for a date and no more, in the same section and group as `before`, which is a line
+/// to sign. A group named "Date" is the date itself, so then the section alone counts.
+pub(super) fn is_date_of(field: &Field, key: &FieldKey, before: &Field) -> bool {
+    let is_date = |words: &str| Said::new(words).is_any(&["date"]);
+    let is_group = is_date(&field.within);
+    let is_bare = is_date(&field.label) || is_group && is_part_of_date(field);
+    let is_near = field.section == key.section && (is_group || field.within == key.within);
+    let line = || ToSign::of(key, before, &Said::new(&before.label));
+    is_bare && is_near && matches!(line(), Some(ToSign::Name { .. }))
+}
+
 fn is_part_of_date(field: &Field) -> bool {
-    let is_part = Said::new(&field.label).is_any(&["month", "day", "year"]);
+    let is_part = Said::new(&field.label).is_any(&["date", "month", "day", "year"]);
     is_part && !field.within.is_empty()
 }
 
@@ -2316,6 +2338,7 @@ mod tests {
             about: String::new(),
             choices: Vec::new(),
             twins: 0,
+            dates_signature: false,
         }
     }
 
@@ -3120,6 +3143,7 @@ mod tests {
         let help = if label == LYFT { LYFT_HELP } else { "" };
         Field {
             about: format!("{label} {help}"),
+            dates_signature: label == "Date",
             ..field(label, Control::Text, required)
         }
     }
@@ -3248,11 +3272,15 @@ mod tests {
     /// Workday gives a date 3 fields.
     #[test]
     fn each_part_of_a_date_beside_a_signature_gets_its_number() {
-        for (label, number) in [("Month", "12"), ("Day", "25"), ("Year", "2026")] {
-            let part = Field {
-                within: "Date".to_owned(),
-                ..to_sign(label, true)
-            };
+        let section = "VOLUNTARY SELF-IDENTIFICATION OF DISABILITY";
+        let line = placed(section, "", "Name");
+        for (label, number) in [
+            ("Month", "12"),
+            ("Day", "25"),
+            ("Year", "2026"),
+            ("Date", "25 December 2026"),
+        ] {
+            let part = after(&line, placed(section, "Date", label));
             assert_eq!(says(&ada(), &part, &[]), format!("writes {number}"));
         }
     }
@@ -3273,6 +3301,79 @@ mod tests {
             assert_eq!(says(&ada, &below("Date"), &[]), day, "{section}");
             let signed = says(&ada, &below(RUBRIK), &[]);
             assert_eq!(signed, "writes Ada Lovelace", "{section}");
+        }
+    }
+
+    fn after(line: &Field, date: Field) -> Field {
+        Field {
+            dates_signature: is_date_of(&date, &key_of(line), line),
+            ..date
+        }
+    }
+
+    fn placed(section: &str, within: &str, label: &str) -> Field {
+        Field {
+            section: section.to_owned(),
+            within: within.to_owned(),
+            ..field(label, Control::Text, true)
+        }
+    }
+
+    #[test]
+    fn r11_30_a_field_named_only_date_gets_the_day_of_the_submit_only_after_a_line_to_sign() {
+        let name = |section: &str| Field {
+            signs: true,
+            ..placed(section, "", "Name")
+        };
+        let disability = "How do you know if you have a disability?";
+        for section in [disability, "Apply for this position", ""] {
+            let date = after(&name(section), placed(section, "", "Date"));
+            assert_eq!(
+                says(&ada(), &date, &[]),
+                "writes 25 December 2026",
+                "{section}"
+            );
+        }
+        let consent = Field {
+            control: Control::Checkbox,
+            ..placed(
+                "Employee Information",
+                "Authorization",
+                "I agree to the terms and conditions",
+            )
+        };
+        let equal = "EQUAL EMPLOYMENT OPPORTUNITY QUESTIONAIRE";
+        let jobs = "Positions available:";
+        for (before, within) in [
+            (placed("General Information", "", "Name (print)"), "Date"),
+            (placed(equal, "", "Tilte of Position Applied for"), "Date"),
+            (placed(jobs, "", "Full Name"), ""),
+            (consent, ""),
+        ] {
+            let date = after(&before, placed(&before.section, within, "Date"));
+            let says = says(&ada(), &date, &[]);
+            assert_eq!(says, "asks a model", "{}", before.label);
+        }
+        let named = placed("CDL Driver Application", "Today's Date", "Date");
+        assert_eq!(says(&ada(), &named, &[]), "writes 25 December 2026");
+        let far = after(&name(disability), placed(jobs, "", "Date"));
+        assert_eq!(says(&ada(), &far, &[]), "asks a model");
+        let service = "Military Service";
+        let other = after(&name(service), placed(service, "From:", "Date"));
+        assert_eq!(says(&ada(), &other, &[]), "asks a model");
+    }
+
+    #[test]
+    fn r11_30_a_date_in_a_group_of_a_signature_which_no_recording_shows_never_gets_the_name() {
+        let line = Field {
+            signs: true,
+            ..placed("", "Signature", "Name")
+        };
+        let signed = after(&line, placed("", "Signature", "Date"));
+        assert_eq!(says(&ada(), &signed, &[]), "writes 25 December 2026");
+        for part in ["Date", "Month", "Day", "Year"] {
+            let alone = placed("", "Signature", part);
+            assert_eq!(says(&ada(), &alone, &[]), "asks a model", "{part}");
         }
     }
 
@@ -3365,6 +3466,7 @@ mod tests {
                 let line = Field {
                     label: label.to_owned(),
                     section: section.to_owned(),
+                    dates_signature: label == "Date",
                     ..one.clone()
                 };
                 for options in [&[][..], &["Ada", "Grace", "Mary"]] {

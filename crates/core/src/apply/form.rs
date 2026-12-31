@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
-use super::rules::shown;
+use super::rules::{is_date_of, shown};
 use super::words::{Said, Want};
 use crate::browser::{
     BrowserError, Key, MousePath, Node, Page, PageError, Pressed, Tab, TypingPlan,
@@ -104,6 +104,9 @@ pub(super) struct Field {
     /// How many fields before it on the page ask the same words.
     #[serde(default)]
     pub twins: u32,
+    /// It asks for a date and no more, and a line to sign is before it in the same section and group.
+    #[serde(default)]
+    pub dates_signature: bool,
 }
 
 impl Field {
@@ -439,6 +442,9 @@ impl Sheet {
                 let said = Said::new(&field.label);
                 let asks = |spot: &&Spot| Said::new(&spot.field.label) == said;
                 field.twins = spots.iter().filter(asks).map(|_| 1).sum();
+                let mut before = spots.iter();
+                field.dates_signature =
+                    before.any(|spot| is_date_of(&field, &spot.key, &spot.field));
                 let mut key = FieldKey {
                     section: field.section.clone(),
                     within: field.within.clone(),
@@ -952,14 +958,15 @@ mod banner_tests {
             let fields = sheet.fields().await?.into_iter().map(|spot| spot.field);
             let read: Vec<_> = fields
                 .filter(|one| ["Name", "Date"].contains(&one.label.as_str()))
-                .map(|one| (one.section, one.label, one.required, one.signs))
+                .map(|one| (one.section, one.label, one.signs, one.dates_signature))
                 .collect();
+            let read_as =
+                |label: &str, signs, dates| (heading.to_owned(), label.to_owned(), signs, dates);
             let [name, date] = &read[..] else {
                 return Err(format!("{read:?}").into());
             };
-            let line = (heading.to_owned(), "Name".to_owned(), false, true);
-            assert_eq!(name, &line);
-            assert_eq!((&date.0, &date.1), (&line.0, &"Date".to_owned()));
+            assert_eq!(name, &read_as("Name", true, false));
+            assert_eq!(date, &read_as("Date", !heading.is_empty(), true));
             sheet.ctx.browser.close().await;
         }
         Ok(())
@@ -994,6 +1001,7 @@ mod banner_tests {
             about: String::new(),
             choices: choices.collect(),
             twins: 0,
+            dates_signature: false,
         }
     }
 
