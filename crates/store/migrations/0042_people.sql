@@ -87,6 +87,7 @@ CREATE TABLE referral_asks (
   due_at         INTEGER NOT NULL,
   sent_at        INTEGER,
   settled_at     INTEGER,
+  spent_notes    INTEGER,
   CHECK (state NOT IN ('sending', 'sent', 'unconfirmed') OR sent_at IS NOT NULL),
   CHECK (kind = 'invite' OR text <> '')
 );

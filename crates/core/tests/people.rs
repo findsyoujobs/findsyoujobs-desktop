@@ -562,11 +562,21 @@ async fn r12_22_with_no_note_left_the_invite_goes_bare_and_the_ask_follows_the_a
     app.site.on("invite", sent(NOTED));
     app.site.on("invite", sent(BARE));
     app.start().await?;
+    let job = app
+        .stand(&[("Omar S.", "queued"), ("Rhea Nair", "queued")])
+        .await?;
+    assert_ne!(app.ask_of(&job, "Omar S.")?["text"], "");
+    assert_eq!(app.ask_of(&job, "Omar S.")?["spent_notes"], 1);
+    assert_eq!(app.ask_of(&job, "Rhea Nair")?["spent_notes"], 1);
     app.seam.run(FIRST);
     app.stand(&[("Omar S.", "invite_sent")]).await?;
     app.seam.run(MINUTE);
     let job = app.stand(&[("Rhea Nair", "invite_sent")]).await?;
     assert_eq!(app.ask_of(&job, "Rhea Nair")?["text"], "");
+    locked(&app.site.budgets)[1].most = 5;
+    let job = app.stand(&[("Rhea Nair", "invite_sent")]).await?;
+    assert_eq!(app.ask_of(&job, "Omar S.")?["spent_notes"], 1);
+    assert_eq!(app.ask_of(&job, "Rhea Nair")?["spent_notes"], 1);
     assert_eq!(
         app.site.asked()[3..],
         ["invite omar-s with a note", "invite rhea-n with no note"]

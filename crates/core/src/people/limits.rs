@@ -66,6 +66,15 @@ pub(super) fn used(meter: Meter, window: Window, spends: &[Spend], now: i64) -> 
     u32::try_from(of.count()).unwrap_or(u32::MAX)
 }
 
+/// How many invite notes the account has for the month, and how many of them are left. `None` says that
+/// nothing limits them.
+pub(super) fn notes_left(budgets: &[Budget], spends: &[Spend], now: i64) -> Option<(u32, u32)> {
+    let mut budgets = budgets.iter();
+    let of = budgets.find(|budget| budget.meter == Meter::Notes)?;
+    let used = used(Meter::Notes, of.window, spends, now);
+    Some((of.most, of.most.saturating_sub(used)))
+}
+
 /// When the account may do it again, or `None` when a budget of 0 forbids it.
 pub(super) fn free_at(meter: Meter, budgets: &[Budget], spends: &[Spend], now: i64) -> Option<i64> {
     let of_meter = budgets.iter().filter(|budget| budget.meter == meter);

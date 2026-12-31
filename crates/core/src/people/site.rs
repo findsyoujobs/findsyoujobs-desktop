@@ -263,7 +263,14 @@ impl Browser<'_> {
                 return Ok(Err(out));
             }
             let names: Vec<_> = meters.iter().map(|meter| meter.name()).collect();
-            Ok(Ok(store::sending(db, &id, &names, now)?))
+            let goes = store::sending(db, &id, &names, now)?;
+            if goes
+                && meters.contains(&Meter::Notes)
+                && let Some((most, 1)) = limits::notes_left(&budgets, &spends, now)
+            {
+                store::spent_notes(db, &id, most)?;
+            }
+            Ok(Ok(goes))
         };
         Ok(match self.run.core.store.write(commit).await? {
             Ok(true) => {

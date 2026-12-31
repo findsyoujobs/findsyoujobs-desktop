@@ -15,7 +15,7 @@ use crate::{StoreError, new_id};
 macro_rules! ask {
     () => {
         "SELECT id, application_id, contact_id, kind, text, state, why, reads, created_at, due_at,
-            sent_at, settled_at
+            sent_at, settled_at, spent_notes
         FROM referral_asks"
     };
 }
@@ -88,14 +88,17 @@ const SENDING: &str =
     "UPDATE referral_asks SET state = 'sending', sent_at = ?2 WHERE id = ?1 AND state = 'queued'";
 const BARE: &str =
     "UPDATE referral_asks SET text = '' WHERE id = ?1 AND state = 'queued' AND kind = 'invite'";
+const SPENT_NOTES: &str = "UPDATE referral_asks SET spent_notes = ?2 WHERE id = ?1";
 const LATER: &str = "UPDATE referral_asks SET due_at = ?2 WHERE id = ?1 AND state = 'queued'";
-const BACK: &str = "UPDATE referral_asks SET state = 'queued', sent_at = NULL, due_at = ?2
+const BACK: &str = "UPDATE referral_asks SET state = 'queued', sent_at = NULL, due_at = ?2,
+        spent_notes = iif(text = '', spent_notes, NULL)
     WHERE id = ?1 AND state IN ('queued', 'sending')";
 const READ_AGAIN: &str = "UPDATE referral_asks SET reads = reads + 1, due_at = ?2,
         state = iif(reads + 1 >= ?3, 'unconfirmed', state),
         settled_at = iif(reads + 1 >= ?3, ?4, NULL)
     WHERE id = ?1 AND state = 'sending' RETURNING state";
-const SETTLE: &str = "UPDATE referral_asks SET state = ?2, why = ?3, settled_at = ?4
+const SETTLE: &str = "UPDATE referral_asks SET state = ?2, why = ?3, settled_at = ?4,
+        spent_notes = iif(?2 = 'not_sent', NULL, spent_notes)
     WHERE id = ?1 AND state IN ('queued', 'sending', 'unconfirmed')";
 const STOP: &str = "UPDATE referral_asks SET state = 'cancelled', settled_at = ?2 WHERE id = ?1 AND state = 'queued'";
 const STOP_OF: &str = "UPDATE referral_asks SET state = 'cancelled', settled_at = ?2
@@ -167,6 +170,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     QUEUE,
     SENDING,
     BARE,
+    SPENT_NOTES,
     LATER,
     BACK,
     READ_AGAIN,
@@ -493,6 +497,8 @@ pub struct Ask {
     pub due_at: i64,
     pub sent_at: Option<i64>,
     pub settled_at: Option<i64>,
+    /// How many notes the account had for the month, when this invite took the last one or found none left.
+    pub spent_notes: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -818,6 +824,7 @@ fn ask(row: &Row<'_>) -> rusqlite::Result<Ask> {
         due_at: row.get("due_at")?,
         sent_at: row.get("sent_at")?,
         settled_at: row.get("settled_at")?,
+        spent_notes: row.get("spent_notes")?,
     })
 }
 
@@ -859,6 +866,12 @@ pub fn sending(db: &Connection, id: &str, meters: &[&str], now: i64) -> Result<b
 /// Takes the note off an invite that has not gone out.
 pub fn make_bare(db: &Connection, id: &str) -> Result<(), StoreError> {
     db.execute(BARE, [id])?;
+    Ok(())
+}
+
+/// Keeps that an invite took the last of the month's `most` notes, or found none left.
+pub fn spent_notes(db: &Connection, id: &str, most: u32) -> Result<(), StoreError> {
+    db.execute(SPENT_NOTES, (id, most))?;
     Ok(())
 }
 

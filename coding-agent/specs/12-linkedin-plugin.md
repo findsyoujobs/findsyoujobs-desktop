@@ -229,7 +229,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | A wait that runs out names itself and keeps the page | Rust integration, in a real Chrome | [R12.20][R12.20] |
 | Casey sets every choice of `people.set` but the switch, and starts a referral only while "Submit on autopilot" is on | Rust integration | [R13.2][R13.2], [R13.6][R13.6] |
 | Settle for invites and DMs: each outcome, a last line that is theirs, and a retry of an unconfirmed send that reads first | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
-| The note rule: with notes left, the invite carries the ask; with the month's 3 spent, the invite goes bare and the ask waits as a message for the accept; the candidate's own choice of a bare invite does the same | Rust integration | [R12.22][R12.22] |
+| The note rule: with notes left, the invite carries the ask; with the month's 3 spent, the invite goes bare and the ask waits as a message for the accept; the candidate's own choice of a bare invite does the same. An invite that takes the last note or finds none keeps how many the month had, so a later change of the limit does not change what the screen says of it | Rust integration | [R12.22][R12.22] |
 | Gap draws: 10,000 samples have the floor, the cap and a shape under 1 | Rust unit | [R12.11][R12.11] |
 | Typing plans: a 262-character DM plans about 45 s and a 524-character one about 84 s; consecutive key gaps are never constant | Rust unit | [R12.12][R12.12], [R12.9][R12.9] |
 | Company resolution: the only company with the name needs no question. 3 companies ask once, and the answer serves the next job | Rust integration | [R12.13][R12.13] |

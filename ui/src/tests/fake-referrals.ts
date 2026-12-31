@@ -32,7 +32,7 @@ export function account(more: Partial<PeopleAccount> = {}): PeopleAccount {
 }
 
 export function ask(more: Partial<SentAsk> = {}): SentAsk {
-  return { id: "ask-1", kind: "invite", text: "Hi Mira, I would like to get a referral for the role of Backend Engineer at Lumen Health.", state: "queued", goes_at: null, sent_at: null, settled_at: null, ...more };
+  return { id: "ask-1", kind: "invite", text: "Hi Mira, I would like to get a referral for the role of Backend Engineer at Lumen Health.", state: "queued", goes_at: null, sent_at: null, settled_at: null, spent_notes: null, ...more };
 }
 
 export function person(name: string, more: Partial<ReferralPerson> = {}): ReferralPerson {
