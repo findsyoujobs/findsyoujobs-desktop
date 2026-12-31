@@ -238,6 +238,8 @@ A plan that is used up raises 1 of 2 banners, by the setting "Paid extra usage" 
 | "Sign in to LinkedIn" | "LinkedIn's sign-in page opened in the app's own Chrome window. Your everyday Chrome stays as it is." | "Waiting for LinkedIn" | "Signed in. 3 referral asks go out again, at the same slow pace." |
 | "Sign in to Gmail" | "Google's sign-in page opened in your browser. Pick asha.raman.jobs@gmail.com and allow reading mail. The app never sends mail." | "Waiting for Google" | "Signed in. The app reads the mail it missed since 6:40." |
 
+Built today, "Sign in to LinkedIn": the sheet holds LinkedIn's own page, so no second window opens and the candidate signs in inside the app. While the page is open the sheet is at most 1040 px wide. Its body reads "This is LinkedIn's own page, in the app's own Chrome. Your everyday Chrome stays as it is, and the app does not keep your password." If nobody signs in for 15 minutes, the app closes the page, and the sheet reads "You are not signed in" with "Try again" ([step 12 section 5.6][s12-built]).
+
 The app shows no toast and has no command palette. A finished run shows in Done, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
 **Built today, the run inbox.** "Applications" has the line "Needs you: 5" under it while an application waits for the candidate ([section 4.5][s-apps]). The group "Working" lists each application that waits, then each that the app fills or writes a resume for. A row shows the company, the state and the action, and opens the application. At 1024 px the button is named "Working: 6. Needs you: 5" and opens Applications. The group "Done", the scans and the other kinds of run are not in it yet.
@@ -317,6 +319,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
   | A tailored resume, 1 to 3 calls | 6,000 and 3,000 ([estimate][d-9.1]) | $0.168 | $0.17 |
   | A page of a form | 15,244 and 1,417 ([measured on 1 form][d-9.1]) | $0.179 | $0.18 |
   | A mail | 1,000 and 100, an estimate from the 2,000 characters it sends | $0.012 | $0.02 |
+  | The words of a referral ask, 1 to 3 calls | 4,000 and 300, an estimate from the resume and the first 6,000 characters of the posting | $0.044 | $0.05 |
 
   A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. A score has no row, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). The screen says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
 - A call that went beyond a used-up plan says "Your plan is used up, so this call was paid extra usage." and its dollars, in place of "Your plan covers the call."
@@ -476,7 +479,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - A bar over the rows reads "Jobs to score: 40" with "Score now", over "Each job is 1 call to your AI model. The app can repeat a failed call. After $0.12 in all, it starts no more. A running call can end above that." ([section 4.2][s-onb], [R6.26][sp6-26]). If the press can go over a spend limit, it names the limit and how many calls the limit lets through at this price. The Fit card says the same for 1 job beside "Score this job", "Score it again" and "Try again". During a run it reads "Scoring, 12 of 40 jobs" with "Stop". A second line has "Score now" for the jobs in sight that the run does not hold. A run that waits for the user has the button that lets it go on, and a run that goes on after a quit says so. A run that ended early reads, for example, "This was cancelled. Scored: 3. Left: 7." under "Score now". After 3 tries with no score the bar stays and says what failed. "Sort the list again" shows in the bar after a run, because the rows keep their places while scores arrive. The bar is at least 156 px high, and 176 px in the narrow window, so its text changes and the rows below it stay ([R6.26][sp6-26]). With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
 - The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
 - The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
-- "Start application" is the primary button of a job, and "Apply with referral" is not built. A line under it says that it writes a resume with 1 to 3 calls to the AI model, what each call likely costs, and that it sends nothing. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
+- "Start application" is the primary button of a job. "Apply with referral" stands beside it once a LinkedIn account is connected and asking is on ([section 4.4][s-job]). A line under "Start application" says that it writes a resume with 1 to 3 calls to the AI model, what each call likely costs, and that it sends nothing. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
 - After a press the job leaves the list, and the detail stays on it with the button off, so a second click does nothing. A box under the buttons reads "Application started." with the state of the resume, "Undo" and "Open it" ([step 7 section 5.6][s7-built]).
 
 ### 4.4 Job detail
@@ -495,7 +498,7 @@ The detail pane (`bg`, padding 24, 32 and 48 px, gap 16 px) shows the selected j
 
 | Action | Label and behaviour |
 |---|---|
-| First slot | "Apply with referral" (people icon, primary), with the tooltip "Asks 2 people for a referral, then applies within 2 days". On a job already in work it becomes a label with a check: "Queued for autopilot" or "Autopilot is on it", with the tooltip "Already queued for autopilot", or "Applied", with the tooltip "Already applied" |
+| First slot | "Apply with referral" (people icon, primary), with the tooltip "Asks 2 people for a referral, then applies within 2 days". On a job already in work it becomes a label with a check: "Queued for autopilot" or "Autopilot is on it", with the tooltip "Already queued for autopilot", or "Applied", with the tooltip "Already applied". Built today: the tooltip reads "Asks 2 people for a referral, then sends the application within 2 days", and a line under the buttons adds the calls to the AI model and their cost. The button is hidden while no account is connected or asking is off, because the core would refuse the press ([R12.17][R12.17]) |
 | Second slot | "Apply now" (up icon), with the tooltip "Skips the 2-day referral wait". It is primary on a job in work that isn't applying. While applying it reads "Applying now" with the refresh icon and the tooltip "The form is open now". It hides once applied |
 | Open posting | The external icon, named "Open posting", with the tooltip "Open posting in your browser" |
 | "Ask Casey" | The spark icon. It opens a chat about this job ([section 4.8][s-casey]) |
@@ -767,6 +770,8 @@ With no invite notes left (`RefQuota`), an info line reads "No invite notes left
 
 **People.** 1 group per job: an avatar, the title, "Northwind Robotics · Bengaluru · Queued, tailoring the resume", the score badge, and a wait pill such as "Applies Dec 17 at 10:05, 2 days after the first ask" with "Apply now". A table follows: "Person", "Years there", "How you connect", "Why the app picked them", and "The ask" (a chip, the next step, and "Read the note"). The group ends with "+ Find 10 more people at Northwind Robotics".
 
+**The company question,** which no board draws ([R12.13][R12.13]). If LinkedIn lists 2 or more companies that an employer can be, a card takes the place of "+ Find 10 more people". It reads "Which company is Kelpie Pay on LinkedIn?" and "The app looks for people only at the company you pick. It keeps your answer for every job at Kelpie Pay." Under them stand 1 button per company with its trade and its city, and "None of these". The header and the sidebar count an open question with the replies that wait on the candidate, 1 time per employer.
+
 **The wait popover** (`RefWait`). "The 2-day wait", "The resume and the cover letter are written during the wait. A reply ends it early, as Arun M.'s did at 9:50." and "Apply now sends the application at once. Nothing sent can be taken back.", with the tooltip "The form goes to the employer". The buttons are "Apply now", "Keep waiting", and the link "Change the wait in Settings, Referrals".
 
 | Ask chip | Colours |
@@ -799,6 +804,17 @@ The foot box reads "Nothing is left to do here" (`good`). For a pending invite (
 | Signed out | The banner "**LinkedIn signed you out at 6:12.** It does that when you sign in on another device. Nothing is lost: 3 asks wait, and applications still go out after their 2-day wait." with "Sign in to LinkedIn" and "Show details". A paused row reads "Paused since 6:12. It goes out about 20 minutes after you sign in again." |
 | Restricted | The banner (`bad`, shield) "**LinkedIn limited invitations on your account on Dec 13 at 21:40.** Every LinkedIn action is paused until Dec 20 at 21:40, the week LinkedIn named. After it the daily invite cap is 10, not 13. Applications keep going out." with "Show details" |
 | Narrow | The inbox button reads "Runs: 3 referral asks working" |
+
+**Built today, where the screen differs from its boards:**
+
+- "Years there" reads "Not known". LinkedIn shows the years only on a person's own page, and the app opens no page to look at a person.
+- Each time is a clock time, such as "replies read 10:09 AM", in place of "2 hours ago". It stays true while the screen stands open.
+- The meter "Invite notes" names the day the next note is free in place of "resets Jan 1". The limit counts the last 31 days.
+- The wait popover names only the resume, because the app writes no cover letter yet.
+- "Where these limits come from" opens Settings, Referrals.
+- "Read replies" is off while the account is signed out, paused or waits for a check.
+- The banner stands on every screen. On Referrals it has no "Show details", because "Show details" opens Referrals.
+- The inbox has no row for a referral ask yet. The sidebar's "Referrals" counts what needs the candidate.
 
 `RefOff`'s 2 lists, each line with a check or an x:
 
@@ -1128,8 +1144,10 @@ An open rule (`SetRules`) shows a text area named "The rule, in your words", wit
 | | "People per job" | "2", "1", "3", "4". Tooltip "It looks for engineers on the team and for people who held your job there." |
 | | "Wait before applying" | "2 days", "1 day", "3 days", "Don't wait". "Apply now on a job skips the wait." |
 | | "Invite notes a month" | A mail tile and "2 of 3 used". "LinkedIn allows 3 a month on a free account. After 3, an invite goes out with no note and the ask follows the accept." |
-| "The risk to your account" | "Back off after a signal" | A shield tile and "Change it". "A cap drops to 80% of the count that drew the signal and climbs back 10% a month." |
-| | "What each site has shown" | An activity tile and "Open Risk". "LinkedIn paused itself once, on Dec 13, after its invitation restriction screen." |
+| "The risk to your account" | "Back off after a signal" | A shield tile and "Change it". "A cap drops to 80% of the count that drew the signal and climbs back 10% a month." Built: a select with "Safest", "Moderate" and "Most aggressive" in place of "Change it" |
+| | "What each site has shown" | An activity tile and "Open Risk". "LinkedIn paused itself once, on Dec 13, after its invitation restriction screen." Not built, because Activity has no Risk yet |
+
+[R12.5][R12.5] adds 2 rows that the board does not draw. "Your LinkedIn plan" has "Free account", "Premium account", "Sales Navigator account" and "Recruiter Lite account", and the limits follow it. "How much of the limits to use" has "100%", "75%", "50%" and "25%".
 
 The risk group ends with "LinkedIn's rules do not allow tools like this. The app keeps a slow, human pace and stops on any warning, and LinkedIn could still limit your account."
 
@@ -1546,6 +1564,9 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
 [R11.45]: 11-applier.md#r11-45
+[R12.5]: 12-linkedin-plugin.md#r12-5
+[R12.13]: 12-linkedin-plugin.md#r12-13
+[R12.17]: 12-linkedin-plugin.md#r12-17
 [R12.24]: 12-linkedin-plugin.md#r12-24
 [R12.26]: 12-linkedin-plugin.md#r12-26
 [R13.5]: 13-chat-agent.md#r13-5
@@ -1572,6 +1593,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [user-walk]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-26-user-walk/report.md
 [s7-built]: 07-tailoring.md#56-the-ui
 [s6-built]: 06-scoring.md#55-the-ui
+[s12-built]: 12-linkedin-plugin.md#56-the-ui
 [s5-built]: 05-discovery.md#56-the-ui
 [s3-built]: 03-llm.md#57-the-ui
 [s-disc]: #43-discover
