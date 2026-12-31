@@ -101,7 +101,7 @@ def _cargo_metadata(root: str) -> dict:
 def _cargo_test(root: str, paths: list[str], folder: str) -> list[str]:
     crates = {os.path.dirname(package["manifest_path"]): package["name"] for package in _cargo_metadata(root)["packages"]}
     names = {crates[crate] for crate in crates for path in paths if os.path.join(root, path).startswith(f"{crate}/")}
-    return ["cargo", "test", *(argument for name in sorted(names) for argument in ("-p", name))]
+    return ["cargo", "nextest", "run", *(argument for name in sorted(names) for argument in ("-p", name))]
 
 
 def _cargo_built(root: str, folder: str, count: int) -> set[int]:

@@ -163,7 +163,7 @@ A new Ed25519 keypair signs updates; it's separate from the old app's (that one 
 
 | Job | Runs on | Steps | Added in |
 |---|---|---|---|
-| rust | ubuntu-22.04, macos-15, windows-latest | `cargo fmt --all --check` (Linux), `cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings` with the workspace bans (`lint-cases` holds the past mistakes each ban must fire on), `cargo test --workspace`. A check fails each product crate whose `Cargo.toml` lacks `[lints] workspace = true` | P1.1 |
+| rust | ubuntu-22.04, macos-15, windows-latest | `cargo fmt --all --check` (Linux), `cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings` with the workspace bans (`lint-cases` holds the past mistakes each ban must fire on), `cargo nextest run --workspace` and, for the doc tests, `cargo test --workspace --doc`. A check fails each product crate whose `Cargo.toml` lacks `[lints] workspace = true` | P1.1 |
 | ui | ubuntu-22.04, macos-15, windows-latest | ESLint with the bans of `lint/eslint.bans.mjs`, `tsc --noEmit`. P1.4 adds `pnpm codegen` then `git diff --exit-code`, and `vitest run` | P1.1 |
 | j | ubuntu-22.04, macos-15, windows-latest | Build the test build, run the J tests through the rig, and upload the J report and the window recordings. Branch protection requires this job | P1.2 |
 | kani | ubuntu-22.04 | The Kani proofs: P11 from P1.3, P20 from P1.5 | P1.3 |

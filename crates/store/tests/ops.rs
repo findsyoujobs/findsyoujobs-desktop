@@ -4,7 +4,6 @@ use findsyoujobs_store::ops::{self, End, Filter, New, RequestedBy, State, Subjec
 use findsyoujobs_store::{MIGRATIONS, StoreError, add_functions};
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use tempfile::TempDir;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
@@ -16,21 +15,14 @@ const ALL: Filter = Filter {
 
 struct Queue {
     db: Connection,
-    _folder: TempDir,
 }
 
 impl Queue {
     fn open() -> Result<Self, Box<dyn Error>> {
-        let folder = TempDir::new()?;
-        let db = Connection::open(folder.path().join("ops.sqlite"))?;
+        let db = Connection::open_in_memory()?;
         add_functions(&db)?;
-        for migration in MIGRATIONS {
-            db.execute_batch(migration)?;
-        }
-        Ok(Self {
-            db,
-            _folder: folder,
-        })
+        db.execute_batch(&MIGRATIONS.concat())?;
+        Ok(Self { db })
     }
 
     /// Each row is older by the clock than the row before it, as after a clock set back.

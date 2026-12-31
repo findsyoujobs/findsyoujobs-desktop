@@ -24,5 +24,8 @@ todo = "deny"
 unimplemented = "deny"
 unwrap_used = "deny"
 
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.dev.package.libsqlite3-sys]
 opt-level = 3
