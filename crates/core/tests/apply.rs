@@ -279,10 +279,11 @@ const SAID_TO_NICE: [(&str, &str); 6] = [
     ("Total relevant experience (in Months)", "96"),
 ];
 
+const NICE: &str = include_str!("../../../fixtures/apply/greenhouse-zero-answer.html");
+
 /// The app as it fills NICE's form once the candidate answered all that the form asks them.
 async fn at_nice(skill: &str) -> Outcome<(App, FakeLlm, Value)> {
-    let form = include_str!("../../../fixtures/apply/greenhouse-zero-answer.html");
-    let (app, employer, id) = posted(form).await?;
+    let (app, employer, id) = posted(NICE).await?;
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
     app.call("applicant.save", own).await?;
@@ -304,6 +305,29 @@ async fn at_nice(skill: &str) -> Outcome<(App, FakeLlm, Value)> {
 fn presses(employer: &FakeLlm) -> usize {
     let asked = employer.requests().into_iter();
     asked.filter(|one| one.path.starts_with(NICE_SENDS)).count()
+}
+
+#[tokio::test]
+async fn r11_4_a_model_that_puts_dates_in_the_name_of_an_employer_is_asked_again() -> Outcome {
+    let (app, _employer, id) = posted(NICE).await?;
+    let named =
+        |name: &str| streamed(&json!({ "answers": [{ "id": 1, "answer": name }] }).to_string());
+    let (dated, bare) = (
+        named("Brightwater (Mar 2021 - Present)"),
+        named("Brightwater"),
+    );
+    app.llm.script(dated);
+    app.llm.script(bare);
+    app.start(&id).await?;
+    app.ended(&id).await?;
+    let asked = app.llm.requests();
+    let [.., first, again] = &asked[..] else {
+        return Err("the app asked the model once".into());
+    };
+    let says = |body: &[u8]| String::from_utf8_lossy(body).contains("has no dates");
+    assert_eq!([says(&first.body), says(&again.body)], [false, true]);
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
 }
 
 #[tokio::test]
