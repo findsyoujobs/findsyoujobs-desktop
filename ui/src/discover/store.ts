@@ -25,7 +25,7 @@ export type Scans = { going: Operation | undefined; ended: Operation | undefined
 export type Shown = { phase: "shown"; view: View; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring } & Pick<Sources, "scan_every" | "next_scan_at" | "job_boards" | "company_systems" | "missing">;
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
-export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
+export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "send" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
 /** A job board that the user turned on or off. */
@@ -43,7 +43,8 @@ export type DiscoverStore = {
   look: (change: Partial<View>) => void;
   more: () => void;
   select: (id: string) => void;
-  apply: (id: string) => void;
+  /** Makes an application of a job. When it `sends`, the app fills and sends the form too, once the resume is written. */
+  apply: (id: string, sends: boolean) => void;
   trash: (id: string) => void;
   /** Takes a job out of the trash, or brings 1 that was left out into the list. */
   restore: (id: string) => void;
@@ -236,14 +237,15 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     }
   }
 
-  async function apply(id: string): Promise<void> {
+  async function apply(id: string): Promise<string> {
     try {
-      await call("jobs.apply", { id });
+      const { card } = await call("jobs.apply", { id });
+      tracked();
+      return card.id;
     } catch (error: unknown) {
       show({ started: undefined });
       throw error;
     }
-    tracked();
   }
 
   async function score(jobs: string[], price: CallPrice): Promise<void> {
@@ -296,9 +298,12 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       show({ started: undefined });
       void detail(id);
     },
-    apply(id) {
+    apply(id, sends) {
       show({ started: id });
-      void act("apply", () => apply(id));
+      void act("apply", async () => {
+        const application = await apply(id);
+        if (sends) await act("send", () => call("apply.start", { id: application }));
+      });
     },
     trash: (id) => void act("trash", () => call("jobs.trash", { id })),
     restore: (id) => void act("restore", () => call("jobs.restore", { id })),

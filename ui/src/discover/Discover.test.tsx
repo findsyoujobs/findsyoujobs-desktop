@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { type CallPrice, type ErrorCode, eventChannel, type Event, type Fit, type Hold, type Job, type JobList, type JobRow, type LastScan, type Operation, type OperationState, type ResumeState, type Scoring, type ScoringRun, type Sources, type UsageSummary } from "../api/types";
 import { choices } from "../tests/fake-referrals";
+import { formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { violations } from "../tests/axe";
 import { payers, pays } from "../tests/payers";
@@ -1604,14 +1605,17 @@ function tracks(core: FakeCore, resume?: ResumeState): void {
   core.answers.set("jobs.get", job({ is_tracked: true, can_score: false }));
 }
 
-test("Start application says that it sends nothing, follows the resume until it is ready, and Open it shows it in Applications", async () => {
-  const { core, user } = await launch();
+const asksFirst = { settings: { autopilot_apply: false } };
+
+test("with Submit on autopilot off, Start application says that it sends nothing, follows the resume until it is ready, and Open it shows it in Applications", async () => {
+  const { core, user } = await launch(full(asksFirst));
   expect(sent(core, "jobs.apply")).toEqual([]);
   expect(screen.queryByRole("button", { name: "Apply now" })).toBeNull();
   tracks(core);
   await user.click(press("Start application"));
   expect(await screen.findByText("The app is writing a resume for it. Nothing is sent.")).toBeTruthy();
   expect(sent(core, "jobs.apply")).toEqual([{ id: "1" }]);
+  expect(sent(core, "apply.start")).toEqual([]);
   expect(await violations()).toEqual([]);
   tracks(core, "ready");
   await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "tailor", state: "succeeded", progress: null, progress_note: null, error_code: null } satisfies Event);
@@ -1619,6 +1623,45 @@ test("Start application says that it sends nothing, follows the resume until it 
   await user.click(press("Open it"));
   const dialog = within(await screen.findByRole("dialog", { name: "Application" }));
   expect(await dialog.findByRole("region", { name: "Tailored resume" })).toBeTruthy();
+});
+
+test("R11.15: with Submit on autopilot on, Start application goes to the end with no other press, and the job says so before and after it", async () => {
+  const { core, user } = await launch();
+  expect(screen.getByText(/^“Start application” writes a resume/).textContent).toBe(
+    "“Start application” writes a resume for this job with 1 to 3 calls to your AI model, and puts the job in Applications. The app fills the employer's form and presses submit by itself. You can stop it before that. After that, nobody can take it back. The app can call your AI model for some answers.",
+  );
+  tracks(core);
+  const { card } = started();
+  const stands = (more: Partial<typeof card>) => core.answers.set("applications.list", { applications: [{ ...card, ...more }] });
+  stands({ form: "filling" });
+  core.answers.set("apply.start", formOf(card.id, { going: { operation_id: "op-2", state: "queued", waits_for: null } }));
+  await user.click(press("Start application"));
+  const pane = await screen.findByRole("article", { name: "AI Engineer" });
+  expect(await within(pane).findByText("Applying…")).toBeTruthy();
+  expect(sent(core, "jobs.apply")).toEqual([{ id: "1" }]);
+  expect(sent(core, "apply.start")).toEqual([{ id: card.id }]);
+  expect(within(pane).queryByText(/Nothing is sent/)).toBeNull();
+  expect(await violations()).toEqual([]);
+  for (const [more, says] of [
+    [{ form: "questions", open_questions: 2 }, "It asks you something"],
+    [{ form: null, is_sent: true }, "This application went out already, or may have."],
+  ] as const) {
+    stands(more);
+    await moved("succeeded", "apply");
+    expect(await within(pane).findByText(says)).toBeTruthy();
+    expect(within(pane).queryByText(/Nothing is sent/)).toBeNull();
+  }
+});
+
+test("a form that did not start says so, and the application stays", async () => {
+  const { core, user } = await launch();
+  tracks(core);
+  core.refusals.set("apply.start", { code: "store_failed", detail: "the disk is full" });
+  await user.click(press("Start application"));
+  const alert = within(await screen.findByRole("alert"));
+  expect(alert.getByRole("heading", { name: "The app did not start on the form" })).toBeTruthy();
+  expect(await screen.findByText("Application started.")).toBeTruthy();
+  expect(press("Open it")).toBeTruthy();
 });
 
 test("Apply with referral stands beside Start application once an account is connected, says what it does, and then says when the job applies", async () => {
@@ -1733,6 +1776,7 @@ test("SRI-81: 3 fast clicks and a double click start 1 application, because the 
   expect(button.disabled).toBe(true);
   expect(screen.getByRole("article", { name: "AI Engineer" })).toBeTruthy();
   expect(sent(core, "jobs.apply")).toEqual([{ id: "1" }]);
+  expect(sent(core, "apply.start")).toEqual([{ id: "AI Engineer" }]);
 });
 
 test("SRI-81: Undo beside the started application takes it back, and the job can start again", async () => {
@@ -1800,11 +1844,18 @@ test.each(payers("").map(([who, input, words]) => [who, input, words.includes("l
 });
 
 test.each(payers("$0.17"))("before Start application, with %s, the job says how many calls it is and what each one costs", async (_, input, words) => {
-  const core = full();
+  const core = full(asksFirst);
   await pays(core, input);
   await launch(core);
   const line = `“Start application” writes a resume for this job with 1 to 3 calls to your AI model, and puts the job in Applications. It sends nothing. ${words}`;
   expect(await screen.findByText(line)).toBeTruthy();
+});
+
+test("with Submit on autopilot on, the job names the cost of the calls for the form too", async () => {
+  const core = full();
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  await launch(core);
+  await vi.waitFor(() => expect(screen.getByText(/^“Start application” writes a resume/).textContent).toMatch(/Applications\. .*\$0\.17.* The app fills .* The app can call your AI model for some answers\. .*\$/));
 });
 
 test.each([{ is_tracked: true }, { closed_at: now }, { trashed_at: now }] satisfies Partial<Job>[])("a job with %j that can't start names no call", async (more) => {
@@ -1829,7 +1880,7 @@ test("a score that failed names the call and its cost beside Try again, and also
 });
 
 test("Discover and Applications ask again who pays each time they open, because a plan can be used up since the start", async () => {
-  const core = full();
+  const core = full(asksFirst);
   const made = started("ready");
   core.answers.set("applications.list", { applications: [made.card] });
   core.answers.set("applications.get", made);

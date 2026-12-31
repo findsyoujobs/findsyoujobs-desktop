@@ -1,6 +1,6 @@
 # Tailoring
 
-A press of "Start application" on a job makes an application and writes a resume for that job from the lines of My resume. The user reads it as the PDF shows it, sees what changed, edits it, asks for a new version and exports a PDF. The app sends nothing.
+A press of "Start application" on a job makes an application and writes a resume for that job from the lines of My resume. The user reads it as the PDF shows it, sees what changed, edits it, asks for a new version and exports a PDF. With "Submit on autopilot" off, the app sends nothing.
 
 ## Sub-features
 
@@ -40,6 +40,7 @@ Preconditions:
 - Onboarding is over and a resume is kept, by [the short way through](./onboarding.md#the-short-way-through).
 - 1 board is followed and a model is set, as in [Scoring](./scoring.md). Do not press "Score now".
 
+- **Send nothing by itself.** Click "Settings", then "Applying", then the switch "Submit on autopilot", which is on in a new profile. Look at the picture of the screen: the switch must be off before the next step. With it on, "Start application" fills the employer's real form and presses submit.
 - **Apply.** Click "Discover", then the button of the first job, then "Score this job" in the Fit card, and wait for `region "Fit"`. Run `qa.py shot --run <run> 1-job`. Click "Start application". Run `qa.py wait --run <run> --line 'button "Open it"'` and `qa.py shot --run <run> 2-applied`. The job is not in the list. Its detail stays open with "Start application" off, and the box says how far the resume is.
 - **Read it.** Click "Open it". The `region "Tailored resume"` has a button "Open" while the app writes. The button is "Read it" when the region says `text "It is ready."`. Run `qa.py wait --run <run> --line 'button "Read it"' --seconds 30`, then click "Read it" and wait for `article "The resume as the PDF shows it"`. The snapshot has `Nothing added. Every line is from My resume.` Run `qa.py shot --run <run> 3-resume`.
 - **Edit it.** Click "Edit". Fill "The text of the resume, in markdown" with the same text and 1 new line, `- Speaks Dutch`. Click "Save" and wait for the article. "Not in My resume" lists `Speaks Dutch`. Run `qa.py shot --run <run> 4-edited`.

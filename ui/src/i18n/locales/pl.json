@@ -309,7 +309,8 @@
     "not_wanted": "Żadna nowa oferta nie pasuje do tego, czego szukasz",
     "change_wanted": "Zmień, czego szukasz",
     "apply": "Rozpocznij aplikację",
-    "apply_line": "„Rozpocznij aplikację” pisze CV pod tę ofertę za pomocą od 1 do 3 wywołań Twojego modelu AI i przenosi ją do Aplikacji. Niczego nie wysyła.",
+    "apply_line": "„Rozpocznij aplikację” pisze CV pod tę ofertę za pomocą od 1 do 3 wywołań Twojego modelu AI i przenosi ją do Aplikacji.",
+    "sends_nothing": "Niczego nie wysyła.",
     "applied": {
       "title": "Zgłoszenie rozpoczęte.",
       "writing": "Aplikacja pisze do niej CV. Nic nie jest wysyłane.",

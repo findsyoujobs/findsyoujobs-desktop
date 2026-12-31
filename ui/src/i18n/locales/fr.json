@@ -307,7 +307,8 @@
     "not_wanted": "Aucune nouvelle offre ne correspond à ce que vous cherchez",
     "change_wanted": "Changer ce que vous cherchez",
     "apply": "Commencer la candidature",
-    "apply_line": "« Commencer la candidature » écrit un CV pour cette offre avec 1 à 3 appels à votre modèle d'IA et la place dans Candidatures. Rien n'est envoyé.",
+    "apply_line": "« Commencer la candidature » écrit un CV pour cette offre avec 1 à 3 appels à votre modèle d'IA et la place dans Candidatures.",
+    "sends_nothing": "Rien n'est envoyé.",
     "applied": {
       "title": "Candidature commencée.",
       "writing": "L'app écrit un CV pour elle. Rien n'est envoyé.",

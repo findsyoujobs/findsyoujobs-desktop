@@ -1,7 +1,8 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { standing } from "../applications/needs";
 import type { ApplicationsStore } from "../applications/tracker";
 import { CoreError } from "../api/client";
-import type { Duplicate, ErrorCode, Job, Missing } from "../api/types";
+import type { ApplicationCard, Duplicate, ErrorCode, Job, Missing } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { ReferralsStore } from "../referrals/store";
@@ -179,7 +180,23 @@ export type Tracking = { applications: ApplicationsStore; track: (id: string) =>
 
 const written = { writing: "discover.applied.writing", ready: "discover.applied.ready", out_of_date: "discover.applied.ready", not_written: "discover.applied.not_written" } as const;
 
-/** The application of this job: how far its resume is, the way to it and the way back. */
+/** What "Start application" does, and what each of its calls costs. */
+function startWords(shell: Ready, known: ModelsState): string {
+  const { t, settings } = shell;
+  const writes = t("discover.apply_line");
+  const cost = eachCost(shell, known, "tailor");
+  if (!settings.autopilot_apply) return joined(writes, t("discover.sends_nothing"), cost);
+  return joined(writes, cost, t("sending.review.how"), t("sending.calls"), eachCost(shell, known, "apply"));
+}
+
+/** How far the application of this job is: its form once the app started on it, and its resume before that. */
+function progress(shell: Ready, card: ApplicationCard): string {
+  if (card.is_sent) return shell.t("error.already_sent");
+  const now = standing(shell, card);
+  return now?.of === "form" ? now.says : shell.t(written[card.resume ?? "not_written"]);
+}
+
+/** The application of this job: how far it is, the way to it and the way back. */
 function Started({ shell, store, job, referrals, applications, track }: Props & { referrals: ReferralsStore } & Omit<Tracking, "ask">) {
   const { t } = shell;
   const { list, moved } = useSyncExternalStore(applications.subscribe, applications.read);
@@ -190,7 +207,7 @@ function Started({ shell, store, job, referrals, applications, track }: Props & 
   const wait = people.phase === "listed" && asked ? waitPill(shell, asked, people.list.account.settings.wait_days) : undefined;
   return (
     <div role="status" className="flex flex-col gap-2">
-      <State icon="check" title={t("discover.applied.title")} line={wait ? `${wait.words}.` : t(written[card.resume ?? "not_written"])}>
+      <State icon="check" title={t("discover.applied.title")} line={wait ? `${wait.words}.` : progress(shell, card)}>
         {!card.is_sent && (
           <button type="button" title={t("applications.put.remove_tip")} onClick={() => applications.put("remove", card)} className={small}>
             {t("applications.undo")}
@@ -259,7 +276,7 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
           </button>
         )}
         {isOpen && (
-          <button type="button" disabled={!canApply} onClick={() => store.apply(job.id)} className={referral ? `${quiet} disabled:opacity-50` : main}>
+          <button type="button" disabled={!canApply} onClick={() => store.apply(job.id, settings.autopilot_apply)} className={referral ? `${quiet} disabled:opacity-50` : main}>
             {t("discover.apply")}
           </button>
         )}
@@ -281,9 +298,10 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
         )}
       </div>
       {canApply && isOpen && referral && <p className="text-12.5 leading-1.45 text-ink3">{joined(`${referral.tip}.`, referral.line)}</p>}
-      {canApply && isOpen && <p className="text-12.5 leading-1.45 text-ink3">{joined(t("discover.apply_line"), eachCost(shell, known, "tailor"))}</p>}
+      {canApply && isOpen && <p className="text-12.5 leading-1.45 text-ink3">{startWords(shell, known)}</p>}
       {referral?.failed}
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
+      {failed?.act === "send" && <Failure t={t} title={t("sending.failed.start")} error={failed.error} />}
       {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}
       {canApply && isOpen && <Refers key={job.id} shell={shell} store={store} job={job} />}
       {job.is_tracked && <Started shell={shell} store={store} job={job} referrals={referrals} applications={applications} track={track} />}

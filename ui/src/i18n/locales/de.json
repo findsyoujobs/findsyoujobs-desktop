@@ -305,7 +305,8 @@
     "not_wanted": "Kein neuer Job passt zu deiner Jobsuche",
     "change_wanted": "Jobsuche ändern",
     "apply": "Bewerbung beginnen",
-    "apply_line": "„Bewerbung beginnen“ schreibt mit 1 bis 3 Aufrufen deines KI-Modells einen Lebenslauf für diese Stelle und legt sie unter Bewerbungen ab. Es wird nichts gesendet.",
+    "apply_line": "„Bewerbung beginnen“ schreibt mit 1 bis 3 Aufrufen deines KI-Modells einen Lebenslauf für diese Stelle und legt sie unter Bewerbungen ab.",
+    "sends_nothing": "Es wird nichts gesendet.",
     "applied": {
       "title": "Bewerbung begonnen.",
       "writing": "Die App schreibt einen Lebenslauf dafür. Es wird nichts gesendet.",

@@ -305,7 +305,8 @@
     "not_wanted": "No new job matches your job search",
     "change_wanted": "Change your job search",
     "apply": "Start application",
-    "apply_line": "“Start application” writes a resume for this job with 1 to 3 calls to your AI model, and puts the job in Applications. It sends nothing.",
+    "apply_line": "“Start application” writes a resume for this job with 1 to 3 calls to your AI model, and puts the job in Applications.",
+    "sends_nothing": "It sends nothing.",
     "applied": {
       "title": "Application started.",
       "writing": "The app is writing a resume for it. Nothing is sent.",

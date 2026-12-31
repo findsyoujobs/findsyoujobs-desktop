@@ -70,6 +70,7 @@ export function fakeApplying() {
           return { applicant: applicant(), sends: sends ? waiting : [] };
         }
         case "apply.get":
+        case "apply.start":
         case "apply.take_over":
           return formOf((input as Input<"apply.get">).id);
         case "apply.code":

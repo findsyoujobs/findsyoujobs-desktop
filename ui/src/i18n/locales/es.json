@@ -307,7 +307,8 @@
     "not_wanted": "Ningún empleo nuevo encaja con lo que buscas",
     "change_wanted": "Cambiar lo que buscas",
     "apply": "Empezar candidatura",
-    "apply_line": "«Empezar candidatura» escribe un currículum para este empleo con 1 a 3 llamadas a tu modelo de IA y lo pone en Candidaturas. No envía nada.",
+    "apply_line": "«Empezar candidatura» escribe un currículum para este empleo con 1 a 3 llamadas a tu modelo de IA y lo pone en Candidaturas.",
+    "sends_nothing": "No envía nada.",
     "applied": {
       "title": "Candidatura empezada.",
       "writing": "La app está escribiendo un currículum para ella. No se envía nada.",

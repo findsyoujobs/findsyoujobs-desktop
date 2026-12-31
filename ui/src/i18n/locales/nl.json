@@ -305,7 +305,8 @@
     "not_wanted": "Geen nieuwe vacature past bij wat je zoekt",
     "change_wanted": "Wijzigen wat je zoekt",
     "apply": "Sollicitatie beginnen",
-    "apply_line": "‘Sollicitatie beginnen’ schrijft met 1 tot 3 aanroepen van je AI-model een cv voor deze baan en zet de baan in Sollicitaties. Er wordt niets verstuurd.",
+    "apply_line": "‘Sollicitatie beginnen’ schrijft met 1 tot 3 aanroepen van je AI-model een cv voor deze baan en zet de baan in Sollicitaties.",
+    "sends_nothing": "Er wordt niets verstuurd.",
     "applied": {
       "title": "Sollicitatie begonnen.",
       "writing": "De app schrijft er een cv voor. Er wordt niets verstuurd.",
