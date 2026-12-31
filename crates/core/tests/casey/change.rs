@@ -375,6 +375,34 @@ async fn r5_40_only_the_users_own_turn_of_that_switch_stays() -> Outcome {
 }
 
 #[tokio::test]
+async fn r13_2_each_step_of_a_turn_keeps_its_own_change_of_a_job_board() -> Outcome {
+    let app = App::new().await?;
+    start_at(&app, [false, false]).await?;
+    let kelpie = "https://boards.greenhouse.io/kelpie";
+    let off = turned("hackernews", false);
+    let replies = [
+        calls("Off.", "sources.set_enabled", off),
+        calls("Follow.", "sources.follow", json!({ "company": REMOTIVE })),
+        calls("Follow.", "sources.follow", json!({ "company": kelpie })),
+        says("Done."),
+    ];
+    let chat = app.asked("Change 3 boards", &replies).await?;
+    let id = chat["card"]["id"].as_str().ok_or("no id")?;
+    let messages = chat["messages"].as_array().into_iter().flatten();
+    let steps: Vec<_> = messages.filter(|one| one["role"] == "tool").collect();
+    let about: Vec<_> = steps.iter().map(|step| &step["change"]["about"]).collect();
+    assert_eq!(json!(about), json!([["hackernews"], [REMOTIVE], [kelpie]]));
+    undo(&app, id, steps[1]).await?;
+    assert_eq!(remotive(&app).await?, [false, false]);
+    let list = app.call("sources.list", json!({})).await?;
+    assert_eq!(list["sources"][0]["url"], kelpie, "{list}");
+    let mut boards = list["job_boards"].as_array().into_iter().flatten();
+    let board = boards.find(|board| board["source"] == "hackernews");
+    assert_eq!(board.ok_or("no Hacker News")?["is_enabled"], false);
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_unfollow_by_any_link_into_the_board_has_its_undo() -> Outcome {
     let app = App::new().await?;
     let board = "https://boards.greenhouse.io/kelpie";
