@@ -117,6 +117,11 @@ const REPLY: &str = "INSERT INTO replies (id, contact_id, quote, read_at) VALUES
 const ANSWER: &str = "UPDATE replies SET answer = ?2 WHERE id = ?1 AND answer IS NULL";
 const REPLIES: &str =
     "SELECT id, contact_id, quote, answer, read_at FROM replies ORDER BY read_at, rowid";
+const HEARD: &str = "SELECT c.name, r.quote, r.answer, r.read_at
+    FROM replies AS r JOIN contacts AS c ON c.id = r.contact_id
+    WHERE r.answer IS NOT NULL AND r.contact_id IN (SELECT contact_id FROM referral_asks
+        WHERE application_id = ?1 AND state IN ('sending', 'sent', 'unconfirmed'))
+    ORDER BY r.read_at DESC, r.rowid DESC";
 
 pub(crate) const STATEMENTS: &[&str] = &[
     ACCOUNT,
@@ -158,6 +163,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     REPLY,
     ANSWER,
     REPLIES,
+    HEARD,
 ];
 
 /// The longest window of a budget. A spend that is older counts nowhere.
@@ -475,6 +481,16 @@ pub struct Reply {
     pub quote: String,
     /// `None` until a model has read it.
     pub answer: Option<Answer>,
+    pub read_at: i64,
+}
+
+/// A reply that a model has read, from a person whom 1 application asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Heard {
+    pub name: String,
+    /// The first line of the reply.
+    pub quote: String,
+    pub answer: Answer,
     pub read_at: i64,
 }
 
@@ -897,6 +913,20 @@ pub fn replies(db: &Connection) -> Result<Vec<Reply>, StoreError> {
             quote: row.get(2)?,
             answer: row.get(3)?,
             read_at: row.get(4)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// What the people whom an application asked wrote back, the newest first.
+pub fn heard(db: &Connection, application_id: &str) -> Result<Vec<Heard>, StoreError> {
+    let mut query = db.prepare(HEARD)?;
+    let rows = query.query_map([application_id], |row| {
+        Ok(Heard {
+            name: row.get(0)?,
+            quote: row.get(1)?,
+            answer: row.get(2)?,
+            read_at: row.get(3)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)

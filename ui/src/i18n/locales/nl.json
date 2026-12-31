@@ -355,7 +355,12 @@
       "free": "Gratis",
       "started": "Je bent deze sollicitatie begonnen",
       "resume_written": "De app schreef een cv op maat",
-      "resume_edited": "Je hebt het cv bewerkt"
+      "resume_edited": "Je hebt het cv bewerkt",
+      "replied": {
+        "yes": "{{name}} zei ja op een aanbeveling",
+        "no": "{{name}} zei nee op een aanbeveling",
+        "other": "{{name}} schreef terug over een aanbeveling"
+      }
     },
     "by": {
       "user": "Jij",

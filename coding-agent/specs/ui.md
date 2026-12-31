@@ -662,7 +662,7 @@ These parts differ from the boards (Decisions taken by the agent):
 
 - The badge does not say "Casey asked", and the footer does not say "Open live view", because neither is built. The footer names the action.
 - "Resume ready" shows only while the form needs nothing, because a card that is stopped must not look ready.
-- The top of the history holds the state and its action. "Questions to answer" and "Tell the app" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words.
+- The top of the history holds the state and its action. "Questions to answer" and "Tell the app" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words. So does each reply to a referral ask, such as "Mira K. said yes to a referral" with "They replied:" and its first line, as `AppDetail` draws it. A reply that says neither yes nor no reads "Mira K. wrote back about a referral" ([R12.23][R12.23]).
 
 ### 4.6 The live view and the Queue
 
@@ -1567,6 +1567,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R12.5]: 12-linkedin-plugin.md#r12-5
 [R12.13]: 12-linkedin-plugin.md#r12-13
 [R12.17]: 12-linkedin-plugin.md#r12-17
+[R12.23]: 12-linkedin-plugin.md#r12-23
 [R12.24]: 12-linkedin-plugin.md#r12-24
 [R12.26]: 12-linkedin-plugin.md#r12-26
 [R13.5]: 13-chat-agent.md#r13-5

@@ -359,7 +359,12 @@
       "free": "Za darmo",
       "started": "Rozpoczęto to zgłoszenie",
       "resume_written": "Aplikacja napisała dopasowane CV",
-      "resume_edited": "Zmieniono CV ręcznie"
+      "resume_edited": "Zmieniono CV ręcznie",
+      "replied": {
+        "yes": "{{name}}: zgoda na polecenie",
+        "no": "{{name}}: odmowa polecenia",
+        "other": "{{name}}: odpowiedź w sprawie polecenia"
+      }
     },
     "by": {
       "user": "Ty",

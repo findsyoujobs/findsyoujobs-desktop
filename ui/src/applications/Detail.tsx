@@ -194,14 +194,15 @@ function NowRow({ now: { is, says, act }, go }: { now: Standing; go: () => void 
 }
 
 function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: ApplicationEvent }) {
-  const { kind, from_stage, to_stage, made_by, at, mail, form } = event;
+  const { kind, from_stage, to_stage, made_by, at, mail, form, reply } = event;
   const { name, look } = mail ? byMail : makers[made_by];
   const reason = form?.code;
   let title: string;
   if (form !== null) title = t(`sending.status.${form.status}`);
   else if (kind === "stage_change") title = t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) });
-  else if (kind !== "form_tried") title = t(`applications.history.${kind}`);
-  else throw new Error("the core sent a form_tried with no form");
+  else if (reply !== null) title = t(`applications.history.replied.${reply.answer}`, { name: reply.name });
+  else if (kind !== "form_tried" && kind !== "person_replied") title = t(`applications.history.${kind}`);
+  else throw new Error(`the core sent a ${kind} that does not say what happened`);
   const isFree = name === "user" && kind !== "started" && kind !== "resume_written";
   return (
     <li className="flex gap-2.5 border-t border-line py-[9px]">
@@ -213,6 +214,11 @@ function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: Ap
         {form && form.evidence !== "" && (
           <p dir="auto" className="mt-0.5 text-12 leading-1.45 wrap-anywhere text-ink3">
             {form.evidence}
+          </p>
+        )}
+        {reply && (
+          <p dir="auto" className="mt-0.5 text-12 leading-1.45 wrap-anywhere text-ink3">
+            {t("referrals.past.replied", { quote: reply.quote })}
           </p>
         )}
         {mail && (

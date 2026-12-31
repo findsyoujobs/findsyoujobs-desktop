@@ -261,6 +261,49 @@ fn a_reply_is_kept_once_and_labelled_once() -> Outcome {
 }
 
 #[test]
+fn r12_23_each_labelled_reply_belongs_to_the_application_that_asked() -> Outcome {
+    let rig = Rig::new()?;
+    let rhea = rig.find("rhea", 2)?;
+    let dev = rig.find("dev", 2)?;
+    let never_asked = rig.find("ada", 2)?;
+    rig.queue(&rhea, AskKind::Invite, NOTE)?;
+    rig.queue(&dev, AskKind::Invite, NOTE)?;
+    for ask in people::asks(&rig.db)? {
+        people::sending(&rig.db, &ask.id, &["invites"], NOW)?;
+        people::sent(&rig.db, &ask.id, NOW)?;
+    }
+    let said = [
+        (&rhea, "Can you send me the job link?", Answer::Other),
+        (&rhea, "Done, I referred you", Answer::Yes),
+        (&dev, "Happy to refer you", Answer::Yes),
+        (&never_asked, "Hello", Answer::Other),
+    ];
+    for (after, (contact, quote, _)) in (1..).zip(&said) {
+        people::reply(&rig.db, contact, quote, NOW + after)?;
+    }
+    assert!(people::heard(&rig.db, &rig.application)?.is_empty());
+    for (reply, (_, _, answer)) in people::replies(&rig.db)?.iter().zip(said) {
+        people::answer(&rig.db, &reply.id, answer)?;
+    }
+    let heard = people::heard(&rig.db, &rig.application)?;
+    let rows: Vec<_> = heard
+        .iter()
+        .map(|one| (one.quote.as_str(), one.answer, one.read_at))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("Happy to refer you", Answer::Yes, NOW + 3),
+            ("Done, I referred you", Answer::Yes, NOW + 2),
+            ("Can you send me the job link?", Answer::Other, NOW + 1),
+        ]
+    );
+    let other = application(&rig.db, "Tideline")?;
+    assert!(people::heard(&rig.db, &other)?.is_empty());
+    Ok(())
+}
+
+#[test]
 fn a_spend_counts_for_31_days() -> Outcome {
     let rig = Rig::new()?;
     people::spend(&rig.db, "searches", None, NOW)?;

@@ -411,6 +411,17 @@
           ],
           "description": "The mail that made the app write it, or null."
         },
+        "reply": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeardReply"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who wrote back and what, of a `person_replied`."
+        },
         "to_stage": {
           "anyOf": [
             {
@@ -429,7 +440,8 @@
         "made_by",
         "at",
         "mail",
-        "form"
+        "form",
+        "reply"
       ],
       "title": "ApplicationEvent",
       "type": "object"
@@ -459,6 +471,11 @@
         {
           "const": "form_tried",
           "description": "A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.",
+          "type": "string"
+        },
+        {
+          "const": "person_replied",
+          "description": "A person whom the app asked for a referral wrote back. `replies` holds it, so no event is ever\nstored for it.",
           "type": "string"
         }
       ],
@@ -3199,6 +3216,28 @@
         }
       ],
       "title": "Hand"
+    },
+    "HeardReply": {
+      "description": "What a person whom the app asked for a referral wrote back.",
+      "properties": {
+        "answer": {
+          "$ref": "#/$defs/ReplyAnswer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "quote": {
+          "description": "The first line of the reply.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "quote",
+        "answer"
+      ],
+      "title": "HeardReply",
+      "type": "object"
     },
     "Hold": {
       "description": "Why calls wait, and for how long.",

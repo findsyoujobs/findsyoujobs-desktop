@@ -154,6 +154,7 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
                 "at": at,
                 "mail": null,
                 "form": null,
+                "reply": null,
             }],
             "mails": [],
         })

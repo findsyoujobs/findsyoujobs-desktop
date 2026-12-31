@@ -355,7 +355,12 @@
       "free": "Free",
       "started": "You started this application",
       "resume_written": "The app wrote a tailored resume",
-      "resume_edited": "You edited the resume"
+      "resume_edited": "You edited the resume",
+      "replied": {
+        "yes": "{{name}} said yes to a referral",
+        "no": "{{name}} said no to a referral",
+        "other": "{{name}} wrote back about a referral"
+      }
     },
     "by": {
       "user": "You",

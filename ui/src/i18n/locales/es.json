@@ -357,7 +357,12 @@
       "free": "Gratis",
       "started": "Empezaste esta candidatura",
       "resume_written": "La app escribió un currículum adaptado",
-      "resume_edited": "Editaste el currículum"
+      "resume_edited": "Editaste el currículum",
+      "replied": {
+        "yes": "{{name}} dijo que sí a una recomendación",
+        "no": "{{name}} dijo que no a una recomendación",
+        "other": "{{name}} respondió sobre la recomendación"
+      }
     },
     "by": {
       "user": "Tú",
