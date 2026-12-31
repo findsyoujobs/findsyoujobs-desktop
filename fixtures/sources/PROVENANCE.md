@@ -63,6 +63,7 @@ The pages of 5 more boards are in `boards/` too. The app's own headless Chrome, 
 | `indeed-us.html` | `https://www.indeed.com/jobs?q=Software+Engineer&l=Chicago&fromage=7`, after a click on the third result | That result and its job beside it kept. The address of the apply link keeps only the job's id |
 | `indeed-jp.html` | `https://jp.indeed.com/jobs?q=Software+Engineer&l=Tokyo&fromage=7`, after a click on the fifth result | That result and its job beside it kept, and of each link to the company's page only the job's id |
 | `indeed-de-none.html` | `https://de.indeed.com/jobs?q=zzqx+blorf&l=Berlin&fromage=7` | The words for no result kept |
+| `indeed-worldwide.html` | `https://www.indeed.com/worldwide`, on 2027-01-01 | The heading and the 62 countries kept, each with its code in `data-country-code` and the address of its site |
 | `instahyre.html` | `https://www.instahyre.com/search-jobs?company_size=0&job_type=0&search=true&offset=0&skills=Software+Engineer&location=Bengaluru` | The heading and 3 of 20 results kept |
 | `instahyre-detail.html` | `https://www.instahyre.com/job-444818-principal-staff-software-engineer-at-nykaa-bangalore-noida/` | The title and the text kept |
 | `instahyre-none.html` | `https://www.instahyre.com/search-jobs?company_size=0&job_type=0&search=true&offset=0&skills=zzqx+blorf&location=Bengaluru` | The heading kept |
