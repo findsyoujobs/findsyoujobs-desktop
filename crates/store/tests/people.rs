@@ -1,0 +1,285 @@
+use std::error::Error;
+
+use findsyoujobs_store::applications;
+use findsyoujobs_store::jobs::{self, ManualJob};
+use findsyoujobs_store::ops::RequestedBy;
+use findsyoujobs_store::people::{self, Answer, Ask, AskKind, AskState, Found, Role};
+use findsyoujobs_store::{MIGRATIONS, add_functions};
+use rusqlite::Connection;
+
+type Outcome<T = ()> = Result<T, Box<dyn Error>>;
+
+const DAY: i64 = 24 * 60 * 60 * 1_000;
+const NOW: i64 = 100 * DAY;
+const NOTE: &str = "Hi Rhea, I would like to get a referral.";
+
+struct Rig {
+    db: Connection,
+    application: String,
+}
+
+impl Rig {
+    fn new() -> Outcome<Self> {
+        let db = Connection::open_in_memory()?;
+        add_functions(&db)?;
+        db.execute_batch(&MIGRATIONS.concat())?;
+        db.execute_batch("PRAGMA foreign_keys = ON")?;
+        let application = application(&db, "Kelpie Pay")?;
+        people::want(&db, &application, NOW)?;
+        Ok(Self { db, application })
+    }
+
+    /// The contact behind a handle, found for the application of the rig.
+    fn find(&self, handle: &str, degree: u8) -> Outcome<String> {
+        people::found(&self.db, &self.application, &[person(handle, degree)], NOW)?;
+        let mut people = people::people(&self.db)?.into_iter();
+        let found = people.find(|person| person.handle == handle);
+        Ok(found.ok_or("nobody has this handle")?.contact_id)
+    }
+
+    fn queue(&self, contact: &str, kind: AskKind, text: &str) -> Outcome<bool> {
+        let queued = people::queue(&self.db, &self.application, contact, kind, text, NOW)?;
+        Ok(queued)
+    }
+
+    fn only_ask(&self) -> Outcome<Ask> {
+        let mut asks = people::asks(&self.db)?;
+        assert_eq!(asks.len(), 1);
+        Ok(asks.pop().ok_or("no ask")?)
+    }
+
+    fn spent(&self) -> Outcome<Vec<String>> {
+        let spends = people::spends(&self.db, NOW)?;
+        Ok(spends.into_iter().map(|spend| spend.meter).collect())
+    }
+}
+
+fn application(db: &Connection, company: &str) -> Outcome<String> {
+    let job = ManualJob {
+        canonical_url: Some(format!("https://jobs.example/{company}")),
+        content_hash: None,
+        fingerprint: None,
+        title: "Engineer".to_owned(),
+        company: company.to_owned(),
+        description: String::new(),
+        search_text: String::new(),
+        role_key: None,
+    };
+    let job = jobs::find_or_insert(db, &job, 1)?;
+    Ok(applications::start(db, &job, RequestedBy::User, 1)?.ok_or("no application")?)
+}
+
+fn person(handle: &str, degree: u8) -> Found {
+    Found {
+        handle: handle.to_owned(),
+        name: "Rhea N.".to_owned(),
+        headline: "Staff Engineer at Kelpie Pay".to_owned(),
+        place: "Pune".to_owned(),
+        degree: Some(degree),
+        role: Role::Peer,
+        is_invited: false,
+    }
+}
+
+#[test]
+fn a_person_gets_1_invite_and_1_message_whatever_the_application() -> Outcome {
+    let rig = Rig::new()?;
+    let contact = rig.find("rhea", 2)?;
+    assert!(rig.queue(&contact, AskKind::Invite, NOTE)?);
+    assert!(!rig.queue(&contact, AskKind::Invite, "")?);
+    let other = application(&rig.db, "Tideline")?;
+    people::want(&rig.db, &other, NOW)?;
+    assert!(!people::queue(
+        &rig.db,
+        &other,
+        &contact,
+        AskKind::Invite,
+        NOTE,
+        NOW
+    )?);
+    assert!(rig.queue(&contact, AskKind::Message, "Hi")?);
+    Ok(())
+}
+
+#[test]
+fn an_ask_that_is_out_never_goes_out_again() -> Outcome {
+    let rig = Rig::new()?;
+    let contact = rig.find("rhea", 2)?;
+    rig.queue(&contact, AskKind::Invite, NOTE)?;
+    let ask = rig.only_ask()?;
+    assert!(people::sending(
+        &rig.db,
+        &ask.id,
+        &["invites", "notes"],
+        NOW
+    )?);
+    assert_eq!(rig.spent()?, ["invites", "notes"]);
+    assert!(!people::sending(&rig.db, &ask.id, &["invites"], NOW)?);
+    assert!(!people::stop(&rig.db, &ask.id, NOW)?);
+    assert_eq!(rig.spent()?.len(), 2);
+    for (read, state) in [
+        (1, AskState::Sending),
+        (2, AskState::Sending),
+        (3, AskState::Unconfirmed),
+    ] {
+        let now_is = people::read_again(&rig.db, &ask.id, NOW + read, 3, NOW)?;
+        assert_eq!(now_is, Some(state), "read {read}");
+    }
+    assert!(!rig.queue(&contact, AskKind::Invite, NOTE)?);
+    assert_eq!(rig.spent()?.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn what_never_went_out_is_given_back_and_can_be_asked_again() -> Outcome {
+    let rig = Rig::new()?;
+    let contact = rig.find("rhea", 2)?;
+    rig.queue(&contact, AskKind::Invite, NOTE)?;
+    let ask = rig.only_ask()?;
+    people::sending(&rig.db, &ask.id, &["invites"], NOW)?;
+    people::put_back(&rig.db, &ask.id, NOW + DAY)?;
+    let back = rig.only_ask()?;
+    assert_eq!((back.state, back.due_at), (AskState::Queued, NOW + DAY));
+    assert!(rig.spent()?.is_empty());
+    people::sending(&rig.db, &ask.id, &["invites"], NOW)?;
+    people::not_sent(&rig.db, &ask.id, "asks_for_email", NOW)?;
+    let ended = rig.only_ask()?;
+    assert_eq!(ended.state, AskState::NotSent);
+    assert_eq!(ended.why.as_deref(), Some("asks_for_email"));
+    assert!(rig.spent()?.is_empty());
+    assert!(rig.queue(&contact, AskKind::Invite, "")?);
+    Ok(())
+}
+
+#[test]
+fn a_person_the_candidate_never_wants_asked_gets_nothing_more() -> Outcome {
+    let rig = Rig::new()?;
+    let contact = rig.find("rhea", 2)?;
+    rig.queue(&contact, AskKind::Invite, NOTE)?;
+    people::never_ask(&rig.db, &contact, NOW)?;
+    assert_eq!(rig.only_ask()?.state, AskState::Cancelled);
+    assert!(!rig.queue(&contact, AskKind::Message, "Hi")?);
+    Ok(())
+}
+
+#[test]
+fn the_end_of_a_wait_stops_what_did_not_go_out() -> Outcome {
+    let rig = Rig::new()?;
+    for (handle, goes_out) in [("rhea", true), ("dev", false)] {
+        let contact = rig.find(handle, 2)?;
+        rig.queue(&contact, AskKind::Invite, NOTE)?;
+        if goes_out {
+            let ask = rig.only_ask()?;
+            people::sending(&rig.db, &ask.id, &["invites"], NOW)?;
+            people::sent(&rig.db, &ask.id, NOW)?;
+        }
+    }
+    people::end(&rig.db, &rig.application, NOW + DAY)?;
+    let states: Vec<_> = people::asks(&rig.db)?.iter().map(|ask| ask.state).collect();
+    assert_eq!(states, [AskState::Sent, AskState::Cancelled]);
+    let [referral] = &people::referrals(&rig.db)?[..] else {
+        return Err("not 1 referral".into());
+    };
+    assert_eq!(referral.ended_at, Some(NOW + DAY));
+    Ok(())
+}
+
+#[test]
+fn an_accept_counts_only_for_a_person_the_app_invited() -> Outcome {
+    let rig = Rig::new()?;
+    let contact = rig.find("rhea", 2)?;
+    rig.find("dev", 2)?;
+    rig.queue(&contact, AskKind::Invite, NOTE)?;
+    let ask = rig.only_ask()?;
+    people::sending(&rig.db, &ask.id, &["invites"], NOW)?;
+    people::sent(&rig.db, &ask.id, NOW)?;
+    let handles = ["Rhea", "dev", "a-stranger"].map(str::to_owned);
+    assert_eq!(people::accepted(&rig.db, &handles, NOW + 1)?, 1);
+    assert_eq!(people::accepted(&rig.db, &handles, NOW + 2)?, 0);
+    let people = people::people(&rig.db)?;
+    let accepted: Vec<_> = people
+        .iter()
+        .map(|person| (person.handle.as_str(), person.accepted_at, person.degree))
+        .collect();
+    assert!(accepted.contains(&("rhea", Some(NOW + 1), Some(1))));
+    assert!(accepted.contains(&("dev", None, Some(2))));
+    Ok(())
+}
+
+#[test]
+fn an_invite_nobody_took_for_60_days_puts_the_person_away() -> Outcome {
+    let rig = Rig::new()?;
+    let contact = rig.find("rhea", 2)?;
+    rig.queue(&contact, AskKind::Invite, NOTE)?;
+    let ask = rig.only_ask()?;
+    people::sending(&rig.db, &ask.id, &["invites"], NOW)?;
+    people::sent(&rig.db, &ask.id, NOW)?;
+    let later = NOW + 60 * DAY;
+    assert_eq!(people::archive_stale(&rig.db, NOW - 1, later)?, 0);
+    assert_eq!(people::archive_stale(&rig.db, NOW, later)?, 1);
+    assert_eq!(people::archive_stale(&rig.db, NOW, later)?, 0);
+    Ok(())
+}
+
+#[test]
+fn a_reply_is_kept_once_and_labelled_once() -> Outcome {
+    let rig = Rig::new()?;
+    let contact = rig.find("rhea", 1)?;
+    assert!(people::reply(
+        &rig.db,
+        &contact,
+        "Sure, send me the link",
+        NOW
+    )?);
+    assert!(!people::reply(
+        &rig.db,
+        &contact,
+        "Sure, send me the link",
+        NOW
+    )?);
+    assert!(people::reply(
+        &rig.db,
+        &contact,
+        "Done, I referred you",
+        NOW + 1
+    )?);
+    let replies = people::replies(&rig.db)?;
+    assert!(replies.iter().all(|reply| reply.answer.is_none()));
+    people::answer(&rig.db, &replies[0].id, Answer::Other)?;
+    people::answer(&rig.db, &replies[1].id, Answer::Yes)?;
+    people::answer(&rig.db, &replies[1].id, Answer::No)?;
+    let answers: Vec<_> = people::replies(&rig.db)?
+        .iter()
+        .map(|reply| reply.answer)
+        .collect();
+    assert_eq!(answers, [Some(Answer::Other), Some(Answer::Yes)]);
+    Ok(())
+}
+
+#[test]
+fn a_spend_counts_for_31_days() -> Outcome {
+    let rig = Rig::new()?;
+    people::spend(&rig.db, "searches", None, NOW)?;
+    let last = NOW + 31 * DAY - 1;
+    assert_eq!(people::spends(&rig.db, last)?.len(), 1);
+    assert!(people::spends(&rig.db, last + 1)?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn the_same_search_again_finds_nobody_new() -> Outcome {
+    let rig = Rig::new()?;
+    let page = [person("rhea", 2), person("dev", 3)];
+    assert_eq!(people::found(&rig.db, &rig.application, &page, NOW)?, 2);
+    let mut again = page.to_vec();
+    again[0].headline = "Principal Engineer at Kelpie Pay".to_owned();
+    assert_eq!(people::found(&rig.db, &rig.application, &again, NOW)?, 0);
+    let headlines: Vec<_> = people::people(&rig.db)?
+        .into_iter()
+        .map(|person| person.headline)
+        .collect();
+    assert!(headlines.contains(&"Principal Engineer at Kelpie Pay".to_owned()));
+    let referrals = people::referrals(&rig.db)?;
+    assert_eq!(referrals[0].next_page, 3);
+    Ok(())
+}
