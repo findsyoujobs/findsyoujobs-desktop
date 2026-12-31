@@ -40,7 +40,7 @@ export function person(name: string, more: Partial<ReferralPerson> = {}): Referr
   return {
     contact_id: handle,
     name,
-    url: `https://www.linkedin.com/in/${handle}/`,
+    url: `https://people.example/in/${handle}/`,
     headline: "Backend Engineer, payments",
     location: "Berlin",
     degree: 2,
