@@ -10,7 +10,7 @@ use findsyoujobs_store::{
     FILE_NAME, MIGRATIONS, STATEMENTS, Store, StoreError, add_functions, new_id, onboarding, prefs,
     resume, settings,
 };
-use rusqlite::types::Type;
+use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::json;
 use tempfile::TempDir;
@@ -193,37 +193,55 @@ fn r2_2_the_migrations_before_the_one_that_fails_stay_applied() -> Outcome {
     Ok(())
 }
 
-/// Each table, index and trigger of a database, and how many rows each table has.
-fn shape(db: &Connection) -> rusqlite::Result<Vec<(String, i64)>> {
+/// What a user has at version 16: a job, an application for it, and a saved answer to a form's question.
+const A_USERS_ROWS: &str = r#"
+    INSERT INTO jobs (id, canonical_url, title, company, description, source, origin, ingested_at, feed_since)
+    VALUES ('job', 'https://jobs.example/1', 'Cook', 'Hôtel Écu', 'Soups, stocks and sauces.', 'lever', 'scan', 1, 1);
+    INSERT INTO applications (id, job_id, stage, origin, notes, applied_at)
+    VALUES ('application', 'job', 'applied', 'discovered', 'Ask for Ana.', 2);
+    INSERT INTO questions (key, label, options, answer, application_id, asked_at, answered_at)
+    VALUES ('notice', 'Notice period', '[]', '30 days', 'application', 3, 4);"#;
+
+/// Each table, index and trigger of a database, and each row of each table. The migrations give each source
+/// a random id, so a source counts by its address.
+fn content(db: &Connection) -> rusqlite::Result<Vec<String>> {
     let schema =
         "SELECT type || ' ' || name || ' ' || coalesce(sql, '') FROM sqlite_schema ORDER BY 1";
-    let mut shape = db
+    let mut content = db
         .prepare(schema)?
-        .query_map([], |row| Ok((row.get(0)?, 0)))?
+        .query_map([], |row| row.get(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for table in tables(db)? {
-        let rows = db.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
-            row.get(0)
-        })?;
-        shape.push((table, rows));
+        let read = if table == "sources" { "url" } else { "*" };
+        let mut select = db.prepare(&format!("SELECT {read} FROM {table}"))?;
+        let columns = 0..select.column_count();
+        let mut rows = select.query([])?;
+        while let Some(row) = rows.next()? {
+            let values = columns.clone().map(|column| row.get::<_, Value>(column));
+            let values = values.collect::<rusqlite::Result<Vec<_>>>()?;
+            content.push(format!("{table} {values:?}"));
+        }
     }
-    Ok(shape)
+    Ok(content)
 }
 
 #[test]
 fn r2_2_a_crash_at_any_point_of_the_migrations_leaves_a_whole_version_that_opens() -> Outcome {
-    let mut whole = Vec::new();
-    let steps = Connection::open_in_memory()?;
-    add_functions(&steps)?;
-    whole.push(shape(&steps)?);
-    for migration in MIGRATIONS {
-        steps.execute_batch(migration)?;
-        whole.push(shape(&steps)?);
-    }
+    for (start, held) in [(0, ""), (16, A_USERS_ROWS)] {
+        let steps = Connection::open_in_memory()?;
+        add_functions(&steps)?;
+        let mut whole = vec![content(&steps)?];
+        for (migration, version) in MIGRATIONS.iter().zip(1..) {
+            steps.execute_batch(migration)?;
+            if version == start {
+                steps.execute_batch(held)?;
+            }
+            whole.push(content(&steps)?);
+        }
 
-    for start in [0, 16] {
         let folder = TempDir::new()?;
         Store::open_with(folder.path(), &MIGRATIONS[..start])?.close()?;
+        Connection::open(database(folder.path()))?.execute_batch(held)?;
         let store = Store::open(folder.path())?;
         let main = fs::read(database(folder.path()))?;
         let log = fs::read(beside(folder.path(), "-wal"))?;
@@ -257,7 +275,7 @@ fn r2_2_a_crash_at_any_point_of_the_migrations_leaves_a_whole_version_that_opens
                 db.execute_batch("PRAGMA synchronous = OFF;")?;
                 add_functions(&db)?;
                 let version = user_version(&db)? as usize;
-                assert_eq!(shape(&db)?, whole[version], "version {version}, {when}");
+                assert_eq!(content(&db)?, whole[version], "version {version}, {when}");
                 let check: String = db.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
                 assert_eq!(check, "ok", "version {version}, {when}");
                 db.close().map_err(|(_, error)| error)?;
@@ -265,7 +283,7 @@ fn r2_2_a_crash_at_any_point_of_the_migrations_leaves_a_whole_version_that_opens
                     Store::open(crashed.path())?.close()?;
                     let db = read_only(&database(crashed.path()))?;
                     assert_eq!(
-                        shape(&db)?,
+                        content(&db)?,
                         whole[MIGRATIONS.len()],
                         "from version {version}"
                     );

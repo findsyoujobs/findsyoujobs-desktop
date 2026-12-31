@@ -3636,6 +3636,10 @@ export interface Sources {
    */
   last_scan: LastScan | null;
   /**
+   * The job boards that the app can't read yet, for each country of the user's search that has some.
+   */
+  missing: MissingBoards[];
+  /**
    * When the app starts the next scan by itself, in milliseconds since 1970, UTC. Null while a scan is
    * queued or runs, and when the user picked no interval.
    */
@@ -3704,6 +3708,19 @@ export interface UnreadBoard {
    */
   source: string;
   url: string;
+}
+/**
+ * The job boards of 1 country that the app can't read there yet.
+ */
+export interface MissingBoards {
+  /**
+   * The kinds of job board, such as `linkedin`.
+   */
+  boards: string[];
+  /**
+   * The country's ISO 3166-1 alpha-2 code.
+   */
+  country: string;
 }
 /**
  * A job board the candidate follows, and what the last scan got from it.
@@ -5127,6 +5144,14 @@ export function readMissing(value: unknown, at: string, fail: Fail): Missing {
   return readOneOf(value, at, fail, ["resume", "model"]);
 }
 
+export function readMissingBoards(value: unknown, at: string, fail: Fail): MissingBoards {
+  const fields = readFields(value, at, fail, ["boards", "country"]);
+  return {
+    "boards": readList(fields["boards"], child(at, "boards"), fail, (item, at) => readString(item, at, fail)),
+    "country": readString(fields["country"], child(at, "country"), fail),
+  };
+}
+
 export function readModelUsage(value: unknown, at: string, fail: Fail): ModelUsage {
   const fields = readFields(value, at, fail, ["cost_sources", "model", "provider", "used"]);
   return {
@@ -5680,9 +5705,10 @@ export function readSourceFormat(value: unknown, at: string, fail: Fail): Source
 }
 
 export function readSources(value: unknown, at: string, fail: Fail): Sources {
-  const fields = readFields(value, at, fail, ["last_scan", "next_scan_at", "scan_every", "sources"]);
+  const fields = readFields(value, at, fail, ["last_scan", "missing", "next_scan_at", "scan_every", "sources"]);
   return {
     "last_scan": (fields["last_scan"] === null ? null : readLastScan(fields["last_scan"], child(at, "last_scan"), fail)),
+    "missing": readList(fields["missing"], child(at, "missing"), fail, (item, at) => readMissingBoards(item, at, fail)),
     "next_scan_at": (fields["next_scan_at"] === null ? null : readInteger(fields["next_scan_at"], child(at, "next_scan_at"), fail, 0, 9007199254740991)),
     "scan_every": readScanEvery(fields["scan_every"], child(at, "scan_every"), fail),
     "sources": readList(fields["sources"], child(at, "sources"), fail, (item, at) => readFollowedSource(item, at, fail)),

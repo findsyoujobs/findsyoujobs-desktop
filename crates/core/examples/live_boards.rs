@@ -6,6 +6,7 @@
 use std::error::Error;
 use std::sync::Arc;
 
+use findsyoujobs_core::browser::Screen;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::runner::dispatch_loop;
@@ -29,6 +30,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
     ctx.secrets = Secrets::in_memory()?;
     let boards = ctx.job_boards.iter().filter(|row| row.name == board);
     ctx.job_boards = boards.cloned().collect::<Vec<_>>().leak();
+    ctx.browser.is_on(Screen {
+        width: 3456,
+        height: 2234,
+        scale: 2.0,
+    });
     let no_registry = |db: &_| {
         Ok(findsyoujobs_store::Connection::execute(
             db,
