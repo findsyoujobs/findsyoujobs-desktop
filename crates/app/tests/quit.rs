@@ -32,7 +32,7 @@ use real_window::{Helper, Screen, keep_out_of_the_dock, unseen_context};
 use serde_json::json;
 use tauri::async_runtime::block_on;
 use tauri::plugin::{self, TauriPlugin};
-use tauri::{App, AppHandle, Builder, Listener, Manager, RunEvent, Wry};
+use tauri::{AppHandle, Builder, Listener, Manager, RunEvent, Wry};
 use tempfile::TempDir;
 
 type Outcome = Result<(), Box<dyn Error>>;
