@@ -1,0 +1,51 @@
+name: Second press probe
+on:
+  push:
+    branches: [ci/second-press-probe]
+permissions:
+  contents: read
+jobs:
+  loop:
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [old, fixed]
+        key: [as it is, slow]
+    name: The ${{ matrix.test }} test again and again, the key read ${{ matrix.key }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      NAME: r6_26_a_press_while_a_run_goes_on_adds_its_jobs_after_those_of_the_first
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: false
+          shared-key: rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}
+          save-if: false
+      - uses: ./.github/actions/debian-packages
+      - if: matrix.test == 'old'
+        run: cp probe/old.rs crates/core/tests/scoring_jobs.rs
+      - if: matrix.key == 'slow'
+        run: python3 probe/slow_key.py
+      - run: |
+          set -o pipefail
+          cargo test -p findsyoujobs-core --test scoring_jobs --no-run 2>&1 | tee build.log
+      - name: 3,200 runs, 16 at once
+        run: |
+          set +e +o pipefail
+          program="$PWD/$(sed -n 's/.*Executable.*scoring_jobs.*(\(.*\))/\1/p' build.log)"
+          mkdir runs
+          nproc
+          cd crates/core
+          seq 3200 | xargs -P 16 -I{} sh -c '"$1" --nocapture --exact "$NAME" > "../../runs/$2.txt" 2>&1' run "$program" {}
+          cd ../..
+          echo "RESULT passed $(grep -l 'test result: ok. 1 passed' runs/*.txt | wc -l) failed $(grep -l 'test result: FAILED' runs/*.txt | wc -l)"
+          cat runs/*.txt | grep -ho 'ORDER.*' | sort | uniq -c | sed 's/^/RESULT /'
+          cat runs/*.txt | grep -h -A3 'panicked at' | grep -v '^--' | sed 's/([0-9]*)//' | sort | uniq -c | sort -rn | head -20 | sed 's/^/RESULT /'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: runs ${{ matrix.test }} ${{ matrix.key }}
+          path: runs
