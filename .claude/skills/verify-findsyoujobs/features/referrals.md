@@ -15,6 +15,7 @@ Referrals lists the people at each company who can refer the user, and every ask
 - `referrals-limits` counts the notes, the invites and the messages against the app's own limits.
 - `referrals-held` pauses every ask when LinkedIn signs the user out, wants a check, or limits the account. A banner on every screen says what to do.
 - `referrals-settings` sets how many people the app asks, how long it waits, what the invite says and how near the limits it goes.
+- `referrals-own-limits` takes a number of the user's own in place of a limit that the app estimates.
 - `referrals-kept` shows the same people, asks and settings after a quit and a new start.
 
 ## How to get to it (user POV)
@@ -73,7 +74,8 @@ Preconditions:
 - **Keep a person out.** Click "Read the invite, Dev Fake", then "Never ask this person again", then "Close". Click "More: archived people, people you never want asked". Dev Fake stands under "People you never want asked". Click "Close".
 - **Read the wait.** Pick "People", then run `qa.py click --run <run> --role button --name "Apply now" --first`, because each group has a button of that name. The first is in the group "Data engineer, Fake Robotics". The box says "Apply now sends the application at once. Nothing sent can be taken back." Click "Keep waiting". Never click the second "Apply now", because it sends the application.
 - **Change a choice.** Click "Where these limits come from". Settings opens on Referrals. Run `qa.py select --run <run> --role combobox --name "People per job" --option "3"`.
-- **Confirm it is kept.** Quit, and launch with `--expect-alert`. Referrals shows the same people and the stopped ask, and Fake Pay has no question. "People per job" is 3.
+- **Set a limit by hand.** Run `qa.py fill --run <run> --role spinbutton --name "Invites in 1 day" --value 5`, then `qa.py press --run <run> --key Enter`. The line below the field says "Your own number. Empty the field, and the app's estimate counts again." Run `qa.py shot --run <run> referrals-own-limits`. Go to "Referrals": the strip says "1 of 5 today" beside "Invites".
+- **Confirm it is kept.** Quit, and launch with `--expect-alert`. Referrals shows the same people and the stopped ask, and Fake Pay has no question. "People per job" is 3, and "Invites in 1 day" is 5.
 
 ### On a signed-in account
 

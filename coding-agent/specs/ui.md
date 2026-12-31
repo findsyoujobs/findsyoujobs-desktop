@@ -1157,6 +1157,8 @@ An open rule (`SetRules`) shows a text area named "The rule, in your words", wit
 
 [R12.5][R12.5] adds 2 rows that the board does not draw. "Your LinkedIn plan" has "Free account", "Premium account", "Sales Navigator account" and "Recruiter Lite account", and the limits follow it. "How much of the limits to use" has "100%", "75%", "50%" and "25%".
 
+A last group, "Your own limits", has 1 number field for each limit that the app counts, such as "Invites in 1 day" and "Messages in 1 week" (Decision taken by the agent, because no board draws the limits that [R12.5][R12.5] lets the candidate set). An empty field stands for the app's estimate, which its line names: "The app's estimate is 13." With a number in it, the line reads "Your own number. Empty the field, and the app's estimate counts again." The field takes 1 to 1,000. The group ends with "Above the app's estimate, LinkedIn is more likely to limit your account. A change of your LinkedIn plan takes your own numbers away."
+
 The risk group ends with "LinkedIn's rules do not allow tools like this. The app keeps a slow, human pace and stops on any warning, and LinkedIn could still limit your account."
 
 **Mailbox.** The line under the title reads "The 1 address your whole job search uses."

@@ -864,7 +864,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J12.1 | A full session with LinkedIn off, then turn it on | 0 requests to the people source fakes while off. The risk notice shows before the first request | [R12.3][sp12-3] |
 | J12.2 | Build with the LinkedIn feature off, then read the binary and every screen | The site's address and the crate's name appear nowhere. "LinkedIn" is on a screen in 2 places only: the label of the candidate's own profile link, which employers' forms ask for, and Discover's line of the job boards that the app can't read yet ([R5.39][sp5-39]) | [R12.1][sp12-1], [design section 19.4][d19.4] |
 | J12.3 | Search jobs logged out, press Next page, move the clock 12 hours | 10 a page, Next works, the cursor expires, and the meter allows 7 pages an hour | [R12.4][sp12-4] |
-| J12.4 | Set each membership and a risk percent | The caps shown match, and sends stop at the cap | [R12.5][sp12-5] |
+| J12.4 | Set each membership, a risk percent and 1 limit by hand | The caps shown match, and sends stop at the cap. Another membership takes the limit set by hand away | [R12.5][sp12-5] |
 | J12.5 | A send that hits the limit dialog | The send is charged, then refunded | [R12.6][sp12-6] |
 | J12.6 | 429, 999, the limit dialog and "unusual activity", in turn | Each pauses every LinkedIn operation and shows when the pause ends, by the pause rules | [R12.7][sp12-7] |
 | J12.7 | 503, 401, 403 and 404 | 3 retries, an expired session, then the person skipped | [R12.8][sp12-8] |
