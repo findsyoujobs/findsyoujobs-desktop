@@ -144,8 +144,8 @@ async fn a_feed_that_the_user_follows_by_its_address_brings_its_jobs_into_the_li
     Ok(())
 }
 
-pub fn remotive(is_enabled: bool, last_read: &Value) -> Value {
-    json!({ "source": "remotive", "countries": [], "is_enabled": is_enabled, "last_read": last_read })
+pub fn remotive(is_enabled: bool, in_list: u32, last_read: &Value) -> Value {
+    json!({ "source": "remotive", "countries": [], "is_enabled": is_enabled, "in_list": in_list, "last_read": last_read })
 }
 
 #[tokio::test]
@@ -153,17 +153,17 @@ async fn r5_40_the_user_turns_an_open_board_off_and_its_jobs_stay_open() -> Outc
     let boards = Boards::default();
     boards.set(REMOTIVE_API, list(&[job(1, "Pilot", "Initech", "India")]));
     let app = App::with_registry(boards, &[REMOTIVE]).await?;
-    assert_eq!(app.job_boards().await?, [remotive(true, &Value::Null)]);
+    assert_eq!(app.job_boards().await?, [remotive(true, 0, &Value::Null)]);
     app.scan().await?;
     let read = json!({ "at": NOW, "jobs": 1, "not_wanted": 0, "failure": null });
-    assert_eq!(app.job_boards().await?, [remotive(true, &read)]);
+    assert_eq!(app.job_boards().await?, [remotive(true, 1, &read)]);
 
     app.turn("remotive", false).await?;
-    assert_eq!(app.job_boards().await?, [remotive(false, &read)]);
+    assert_eq!(app.job_boards().await?, [remotive(false, 1, &read)]);
     app.seam.move_wall(DAY);
     assert_eq!(last(&app.scan().await?, "state"), "succeeded");
     assert_eq!(app.server.paths().len(), 1, "the board was not asked again");
-    assert_eq!(app.job_boards().await?, [remotive(false, &Value::Null)]);
+    assert_eq!(app.job_boards().await?, [remotive(false, 1, &Value::Null)]);
     assert_eq!(app.titles(json!({})).await?, ["Pilot"]);
     let closed = app.jobs(json!({ "tab": "closed" })).await?;
     assert_eq!(closed, Vec::<Value>::new());
@@ -175,12 +175,64 @@ async fn r5_40_the_user_turns_an_open_board_off_and_its_jobs_stay_open() -> Outc
     Ok(())
 }
 
+/// Of the 6 jobs of Remotive 2 stay in the list. A job of Acme's own board is none of them.
+#[tokio::test]
+async fn r5_40_a_job_board_counts_only_its_jobs_that_are_in_the_list() -> Outcome {
+    let boards = Boards::default();
+    let of = |number, title, company| job(number, title, company, "India");
+    let jobs = [
+        of(1, "Pilot", "Initech"),
+        of(2, "Pilot", "Hooli"),
+        of(3, "Pilot", "Trashed"),
+        of(4, "Pilot", "Closed"),
+        of(5, "Pilot", "Applied"),
+        of(6, "Cook", "Left out"),
+    ];
+    boards.set(REMOTIVE_API, list(&jobs));
+    let pilot = greenhouse_job(7, "Pilot", "Pune", "2026-12-20T00:00:00Z");
+    boards.list(GREENHOUSE_API, &[pilot]);
+    let app = App::with_registry(boards, &[REMOTIVE]).await?;
+    app.call("prefs.save", json!({ "titles": ["Pilot"] }))
+        .await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let in_list = async || {
+        let boards = app.job_boards().await?;
+        Ok::<_, Box<dyn Error>>(boards[0]["in_list"].clone())
+    };
+    assert_eq!(in_list().await?, 5, "all but the cook");
+    let jobs = app.jobs(json!({})).await?;
+    assert_eq!(jobs.len(), 6);
+    let id = |company: &str| {
+        let job = jobs.iter().find(|job| job["company"] == company);
+        job.and_then(|job| job["id"].as_str().map(str::to_owned))
+    };
+    app.call("jobs.trash", json!({ "id": id("Trashed") }))
+        .await?;
+    assert_eq!(in_list().await?, 4);
+    let closed = id("Closed");
+    let close = "UPDATE jobs SET closed_at = 1 WHERE id = ?1";
+    let close = move |db: &Connection| Ok(db.execute(close, [closed])?);
+    app.ctx.store.write(close).await?;
+    assert_eq!(in_list().await?, 3);
+    let sent = json!({
+        "title": "Pilot", "company": "Applied", "stage": "applied", "applied_at": NOW,
+        "url": "https://remotive.com/remote-jobs/software/5",
+    });
+    app.call("applications.add_manual", sent).await?;
+    assert_eq!(in_list().await?, 2);
+    app.turn("remotive", false).await?;
+    app.scan().await?;
+    assert_eq!(in_list().await?, 2, "they stay while the board is off");
+    Ok(())
+}
+
 #[tokio::test]
 async fn r5_40_a_board_stays_off_after_a_restart() -> Outcome {
     let app = App::with_registry(Boards::default(), &[REMOTIVE]).await?;
     app.turn("remotive", false).await?;
     let app = app.restarted(NOW + DAY).await?;
-    assert_eq!(app.job_boards().await?, [remotive(false, &Value::Null)]);
+    assert_eq!(app.job_boards().await?, [remotive(false, 0, &Value::Null)]);
     app.scan().await?;
     assert_eq!(app.server.paths(), Vec::<String>::new());
     Ok(())
@@ -238,7 +290,7 @@ async fn r5_40_an_open_board_that_the_user_follows_turns_on() -> Outcome {
     let app = App::with_registry(boards, &[REMOTIVE]).await?;
     app.turn("remotive", false).await?;
     app.follow(&[REMOTIVE]).await?;
-    assert_eq!(app.job_boards().await?, [remotive(true, &Value::Null)]);
+    assert_eq!(app.job_boards().await?, [remotive(true, 0, &Value::Null)]);
     app.scan().await?;
     assert_eq!(app.titles(json!({})).await?, ["Pilot"]);
     Ok(())

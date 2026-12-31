@@ -537,7 +537,7 @@ async fn r5_40_a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_o
     let app = App::in_chrome(&["naukri", "reed", "xing"], none).await?;
     let places = json!({ "places": [berlin()["places"][0], london()["places"][0]] });
     app.look_for("Pilot", places).await?;
-    let unread = |source, countries, is_enabled| json!({ "source": source, "countries": countries, "is_enabled": is_enabled, "last_read": null });
+    let unread = |source, countries, is_enabled| json!({ "source": source, "countries": countries, "is_enabled": is_enabled, "in_list": 0, "last_read": null });
     let reed = json!(["GB"]);
     let xing = json!(["AT", "CH", "DE"]);
     assert_eq!(
@@ -655,6 +655,7 @@ async fn r5_40_the_jobs_of_a_board_in_chrome_stay_open_while_it_is_off() -> Outc
     assert_eq!(app.pages_asked().len(), asked);
     assert_eq!(app.whole("all").await?, jobs);
     assert_eq!(app.whole("closed").await?, Vec::<Value>::new());
+    assert_eq!(app.job_boards().await?[0]["in_list"], 2);
     app.close().await
 }
 
