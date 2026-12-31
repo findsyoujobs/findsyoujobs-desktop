@@ -187,7 +187,7 @@ class Workflows(unittest.TestCase):
             (CACHE_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
             (MATRIX_JOBS[0], "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
             (REACH_JOB, "rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}"),
-            (APP_JOB, "app-${{ hashFiles('Cargo.toml') }}"),
+            (APP_JOB, "app-${{ hashFiles('Cargo.toml', '.github/workflows/app.yml') }}"),
         ):
             self.assertIn(f"          shared-key: {key}\n", dict(steps(job(name)))[RUST_CACHE], name)
 
