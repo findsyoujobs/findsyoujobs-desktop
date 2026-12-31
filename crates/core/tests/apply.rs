@@ -307,6 +307,16 @@ fn presses(employer: &FakeLlm) -> usize {
 }
 
 #[tokio::test]
+async fn r11_9_an_answer_of_0_is_typed_before_the_app_presses_submit() -> Outcome {
+    let (app, employer, id) = at_nice("Kafka").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await
+}
+
+#[tokio::test]
 async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() -> Outcome {
     let takes_long_to_type = "Kafka, ".repeat(30);
     let (app, employer, id) = at_nice(&takes_long_to_type).await?;

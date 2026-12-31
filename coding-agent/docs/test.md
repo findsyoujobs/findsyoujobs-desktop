@@ -835,7 +835,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.47 | Live: a family misses its floor | The rig runs `main` on 5 more fresh jobs in that family, and the status says whether the change or the site failed | [R11.25][sp11-25] |
 | J11.48 | Live: a change to the Naukri or Seek apply path | 3 real applies on that board settle on the board's applied state | [R11.45][sp11-45] |
 | J11.49 | InMobi's real Greenhouse form, recorded after it lost the resume, once with its error and once with no word of it | The run stops before Submit and names "Resume/CV". The server that plays the recording gets 1 request, for the page | [R11.32][sp11-32] |
-| J11.50 | NICE's real Greenhouse form, recorded with its answers in. The candidate empties "First Name" in the live view and hands the page back | The run stops before Submit and names "First Name" | [R11.32][sp11-32] |
+| J11.50 | NICE's real Greenhouse form, recorded with "Notice Period (days)" empty and its other answers in. The candidate's answer to the empty field is 0. In a second run they also empty "First Name" in the live view and hand the page back | The app types the 0 and presses Submit once. The second run stops before Submit and names "First Name" | [R11.9][sp11-9], [R11.32][sp11-32] |
 
 ### 11.12 Step 12: LinkedIn
 

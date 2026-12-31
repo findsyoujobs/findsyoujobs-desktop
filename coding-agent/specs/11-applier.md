@@ -249,6 +249,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 | A run's plan rows exist before a real form's page opens; a killed run replays the same answers; a field the plan lacks makes 1 model call and joins the plan | live | [R11.31][R11.31] |
 | Unbuilt. The fixture forms are deleted. A fixture form with a required field and a consent box that its fixture API omits: the run stops before the click and names both | Rust integration | [R11.32][R11.32] |
 | InMobi's real Greenhouse form, recorded after it lost the resume, once with its error and once with no word of it: the run stops before the click and names "Resume/CV" | Rust integration | [R11.32][R11.32] |
+| NICE's real Greenhouse form, recorded with "Notice Period (days)" empty, and the candidate's answer to it is 0: the app types it, and only then presses Submit | Rust integration | [R11.9][R11.9], [R11.32][R11.32] |
 | NICE's real Greenhouse form, recorded with 1 required field empty: the candidate empties "First Name" in the live view and hands the page back, and the run stops before the click and names "First Name" | Rust integration | [R11.32][R11.32] |
 | 6sense's real Greenhouse form, recorded with its last menu answered: the picture of the whole form leaves Submit where it was | Rust integration | [R11.16][R11.16] |
 | 2 workspaces answer 1 label differently and each keeps its own; an edited answer reaches the next form; the lookup order picks the same employer's answer first | Rust integration | [R11.33][R11.33] |
@@ -289,6 +290,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 21. Ashby runs its own check only at the Submit click. It refused 5 lab tries, for a skipped resume and a missed field, and each settled as `not_sent`.
 22. Greenhouse's page asks for the keys of its uploads after its load event. A resume put in before they came was lost, the hidden file input still held it, and the app went on to Submit ([the lost resume][resume-lost]).
 23. The picture of the filled form took the page's scroll bar away. The bar came back while the mouse was down on Submit, the button moved 24 px, and the release missed it. The page got no click, and the run waited 60 s and ended `unconfirmed` ([the lost press][press-lost]). Chrome runs with no scroll bars ([step 9][browser-flags]).
+24. The read-back forgave a number the zeros in front of it, so an empty field counted as one that holds 0. The app never typed the 0, recorded the field as filled, and pressed Submit on NICE's form with "Notice Period (days)" empty ([the lost zero][zero-lost]). It also took the last digits of any number for the whole, such as 0 for 30. Now an empty field holds no answer, and only a phone number may lack its first digits, those of the country code.
 
 ## 7. Tasks
 
