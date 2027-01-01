@@ -3,7 +3,9 @@ use std::error::Error;
 use findsyoujobs_store::applications;
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
-use findsyoujobs_store::people::{self, Answer, Ask, AskKind, AskState, Found, Referrer, Role};
+use findsyoujobs_store::people::{
+    self, Answer, Ask, AskKind, AskState, Found, NotAsked, Referrer, Role,
+};
 use findsyoujobs_store::{MIGRATIONS, add_functions};
 use rusqlite::Connection;
 use serde_json::Value;
@@ -146,11 +148,14 @@ fn what_never_went_out_is_given_back_and_can_be_asked_again() -> Outcome {
     assert!(rig.spent()?.is_empty());
     people::sending(&rig.db, &ask.id, &["invites"], NOW)?;
     people::spent_notes(&rig.db, &ask.id, 3)?;
-    people::not_sent(&rig.db, &ask.id, "asks_for_email", NOW)?;
+    people::not_sent(&rig.db, &ask.id, NotAsked::PersonGone, NOW)?;
     let ended = rig.only_ask()?;
     assert_eq!(ended.state, AskState::NotSent);
     assert_eq!(ended.spent_notes, None);
-    assert_eq!(ended.why.as_deref(), Some("asks_for_email"));
+    assert_eq!(ended.why, Some(NotAsked::PersonGone));
+    let word = "SELECT why FROM referral_asks WHERE id = ?1";
+    let word: String = rig.db.query_row(word, [&ask.id], |row| row.get(0))?;
+    assert_eq!(word, "person_gone");
     assert!(rig.spent()?.is_empty());
     assert!(rig.queue(&contact, AskKind::Invite, "")?);
     Ok(())
@@ -171,6 +176,25 @@ fn a_sent_invite_has_no_words_when_no_note_was_counted_for_it() -> Outcome {
         people::sent(&rig.db, &ask.id, NOW)?;
         assert_eq!(rig.only_ask()?.text, text, "{meters:?}");
     }
+    Ok(())
+}
+
+#[test]
+fn an_invite_that_settles_after_40_days_still_knows_that_its_note_went_out() -> Outcome {
+    let rig = Rig::new()?;
+    let contact = rig.find("rhea", 2)?;
+    rig.queue(&contact, AskKind::Invite, NOTE)?;
+    let ask = rig.only_ask()?;
+    people::sending(&rig.db, &ask.id, &["invites", "notes"], NOW)?;
+    let later = NOW + 40 * DAY;
+    people::spend(&rig.db, "profiles", None, later)?;
+    people::sent(&rig.db, &ask.id, later)?;
+    assert_eq!(rig.only_ask()?.text, NOTE);
+    people::spend(&rig.db, "profiles", None, later)?;
+    let kept: i64 = rig
+        .db
+        .query_row("SELECT count(*) FROM people_spends", [], |row| row.get(0))?;
+    assert_eq!(kept, 2, "a settled ask keeps its old counts");
     Ok(())
 }
 

@@ -9,7 +9,7 @@ mod price;
 use std::error::Error;
 use std::iter;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
@@ -673,6 +673,35 @@ async fn stop_ends_the_calls_that_run_and_the_queue_and_leaves_no_error_on_a_job
     assert_eq!(names(&list).len(), 6);
     assert_eq!(list["jobs"][1]["score"], Value::Null, "{list}");
     assert_eq!(list["jobs"][1]["has_score_failed"], false);
+    assert_eq!(app.asked().len(), 5);
+    Ok(())
+}
+
+#[tokio::test]
+async fn stop_ends_the_calls_that_run_before_the_store_has_written_it() -> Outcome {
+    let titles = ["First 50", "A 1", "B 2", "C 3", "D 4", "E 5", "F 6"];
+    let app = App::with(&titles).await?;
+    let mut held = app.hold_4();
+    app.run(json!({}), 7).await?;
+    held.reached().await?;
+    let (release, released) = mpsc::channel::<()>();
+    app.ctx
+        .store
+        .before_commit(move |_| while released.recv().is_ok() {})?;
+    let (stopped, left) = tokio::join!(app.call("scoring.stop", json!({})), async {
+        let limit = Deadline::lasting(Duration::from_secs(30));
+        let left = Clock::start(0)
+            .within(limit, app.fake.until_a_client_left())
+            .await;
+        drop(release);
+        left
+    });
+    left??;
+    stopped?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 1, "left": 6, "error": "cancelled" })
+    );
     assert_eq!(app.asked().len(), 5);
     Ok(())
 }

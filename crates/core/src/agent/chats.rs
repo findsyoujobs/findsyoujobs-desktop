@@ -11,7 +11,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::change::{BoardStep, Change, FieldChange};
+use super::change::{BoardStep, Change, FieldChange, SourceKind};
 use super::plan::Plan;
 use super::reply::Call;
 use super::step::{Ran, stands};
@@ -148,6 +148,8 @@ pub struct ChatStep {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ChatChange {
+    /// What the source is, or null for a change of something else.
+    pub source: Option<SourceKind>,
     /// The title and the company of the job, or the board, or nothing for a setting.
     pub about: Vec<String>,
     /// The old value and the new one of each setting that changed.
@@ -322,11 +324,14 @@ fn message(
     let (text, step) = match row.role {
         Role::Tool => {
             let ran = Ran::read(&row.body)?;
-            change = Change::of(&row)?.map(|(change, state)| ChatChange {
-                about: change.about,
-                fields: change.fields,
-                can_undo: state == CardState::Open,
-            });
+            if let Some((changed, state)) = Change::of(&row)? {
+                change = Some(ChatChange {
+                    source: changed.board_steps()?.as_deref().map(SourceKind::of),
+                    about: changed.about,
+                    fields: changed.fields,
+                    can_undo: state == CardState::Open,
+                });
+            }
             let (state, error_code) = match ran.outcome {
                 Some(outcome) if outcome.state == StepState::Waiting => stands(work)?,
                 Some(outcome) => (outcome.state, outcome.code),

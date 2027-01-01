@@ -480,9 +480,9 @@ async fn a_board_that_refuses_the_users_own_chrome_too_is_not_read() -> Outcome 
     app.close().await
 }
 
-/// 1 of 8,728 starts of Chrome on a Mac hung on 2026-12-31.
+/// The browser host starts Chrome again after 15 s, so the board needs no second try.
 #[tokio::test]
-async fn a_board_gets_its_second_try_when_chrome_hangs_at_its_start() -> Outcome {
+async fn a_board_is_read_in_its_first_try_when_chrome_hangs_at_its_start() -> Outcome {
     let folder = TempDir::new()?;
     let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
     let chrome = chrome.ok_or("this computer has no Google Chrome")?;
@@ -500,16 +500,31 @@ async fn a_board_gets_its_second_try_when_chrome_hangs_at_its_start() -> Outcome
     let xings = |port| rows(&["xing"], port);
     let app = App::in_the_first_of(vec![hangs_once], folder, xings, xing).await?;
     app.look_for("Software Engineer", berlin()).await?;
-    let a_minute_passes = async {
+    let the_first_hangs = async {
         spawn_blocking(|| fs::read(started)).await??;
         assert_eq!(app.pages_asked(), Vec::<String>::new());
-        app.seam.run(A_MINUTE);
+        app.seam.run(STANDS_STILL);
         Ok::<_, Box<dyn Error>>(())
     };
-    let (report, passed) = tokio::join!(app.report(), a_minute_passes);
+    let (report, passed) = tokio::join!(app.report(), the_first_hangs);
     passed?;
     assert_eq!(report?["failure"], Value::Null);
     assert_eq!(app.whole("all").await?.len(), 2);
+    app.close().await
+}
+
+#[tokio::test]
+async fn a_board_whose_chrome_does_not_start_gets_1_try() -> Outcome {
+    let folder = TempDir::new()?;
+    let [breaks, starts] = ["breaks", "starts"].map(|name| folder.path().join(name));
+    let script = format!("#!/bin/sh\necho 1 >>'{}'\nexit 3\n", starts.display());
+    write_program(&breaks, &script)?;
+    let xings = |port| rows(&["xing"], port);
+    let app = App::in_the_first_of(vec![breaks], folder, xings, xing).await?;
+    app.look_for("Software Engineer", berlin()).await?;
+    let report = app.report().await?;
+    assert_eq!(report["failure"]["code"], "browser_failed");
+    assert_eq!(fs::read_to_string(starts)?, "1\n");
     app.close().await
 }
 
@@ -621,6 +636,44 @@ async fn only_the_american_site_of_indeed_gets_the_state_of_a_wanted_city() -> O
             "/jobsuche/suche?angebotsart=1&was=Pilot&wo=Berlin&umkreis=25&sort=veroeffdatum&page=1",
         ]
     );
+    app.close().await
+}
+
+/// The label of each of these places means another one too: a part of Visakhapatnam, a part of Hyderabad, a state of the
+/// United States, and the city of New York.
+#[tokio::test]
+async fn r5_37_a_scan_searches_the_wanted_place_and_not_another_one_that_its_name_means() -> Outcome
+{
+    let none = |request: &server::Request| recorded(request, &[("/jobs", "indeed-none.html")]);
+    let app = App::in_chrome(&["indeed IN", "indeed US"], none).await?;
+    let wanted = [
+        place(1_253_102, "Visakhapatnam, Andhra Pradesh, India", "city"),
+        place(1_256_922, "Secunderabad, Telangana, India", "city"),
+        place(614_540, "Georgia", "country"),
+        place(5_128_638, "New York, United States", "region"),
+    ];
+    let places: Vec<_> = wanted.iter().map(|wanted| &wanted["places"][0]).collect();
+    app.look_for("Pilot", json!({ "places": places })).await?;
+    app.scan().await?;
+    let mut asked = app.pages_asked();
+    asked.sort();
+    let searches = ["New+York", "Secunderabad", "Visakhapatnam"];
+    assert_eq!(
+        asked,
+        searches.map(|place| format!("/jobs?q=Pilot&l={place}&fromage=7"))
+    );
+    app.close().await
+}
+
+/// The index has no Koregaon Park.
+#[tokio::test]
+async fn a_scan_searches_the_city_that_the_words_of_a_typed_place_name() -> Outcome {
+    let none = |request: &server::Request| recorded(request, &[("/jobs", "indeed-none.html")]);
+    let app = App::in_chrome(&["indeed IN"], none).await?;
+    let typed = json!({ "geonames_id": null, "label": "Koregaon Park, Pune", "kind": "typed" });
+    app.look_for("Pilot", json!({ "places": [typed] })).await?;
+    app.scan().await?;
+    assert_eq!(app.pages_asked(), ["/jobs?q=Pilot&l=Pune&fromage=7"]);
     app.close().await
 }
 

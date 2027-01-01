@@ -1,6 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::path::Path;
+use std::process;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::Value;
@@ -33,7 +34,8 @@ impl Received {
     }
 }
 
-/// The server. It listens on a free port of this computer until it is dropped.
+/// The server. It listens on a free port of this computer until it is dropped. Another program can still
+/// call the server that had this port before, so only a request below `url` gets a reply and counts.
 pub struct FakeLlm {
     url: String,
     state: Arc<State>,
@@ -43,6 +45,7 @@ pub struct FakeLlm {
 type Answer = Box<dyn Fn(&Received) -> Reply + Send + Sync>;
 
 struct State {
+    own_path: String,
     recordings: HashMap<String, Recording>,
     scripted: Mutex<VecDeque<Reply>>,
     otherwise: Mutex<Option<Answer>>,
@@ -62,14 +65,24 @@ impl FakeLlm {
     }
 
     pub async fn with_recordings(folder: &Path) -> io::Result<Self> {
+        Self::listening(folder, format!("/{}", process::id())).await
+    }
+
+    /// Stands for a web site. Its pages name paths of their own, so each request to its port counts.
+    pub async fn site() -> io::Result<Self> {
+        Self::listening(&recorded_folder(), String::new()).await
+    }
+
+    async fn listening(folder: &Path, own_path: String) -> io::Result<Self> {
         let state = Arc::new(State {
+            own_path: own_path.clone(),
             recordings: Recording::all_in(folder)?,
             scripted: Mutex::default(),
             otherwise: Mutex::default(),
             log: watch::Sender::default(),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await?;
-        let url = format!("http://{}", listener.local_addr()?);
+        let url = format!("http://{}{own_path}", listener.local_addr()?);
         let accepting = tokio::spawn(accept(listener, Arc::clone(&state)));
         Ok(Self {
             url,
@@ -158,7 +171,11 @@ async fn accept(listener: TcpListener, state: Arc<State>) -> io::Error {
 
 async fn serve(mut socket: TcpStream, state: Arc<State>) -> io::Result<()> {
     socket.set_nodelay(true)?;
-    let request = receive(&mut socket).await?;
+    let mut request = receive(&mut socket).await?;
+    let Some(path) = request.path.strip_prefix(&state.own_path) else {
+        return send(&mut socket, Reply::new(404, &[])).await;
+    };
+    request.path = path.to_owned();
     let reply = state.reply_to(&request);
     state.log.send_modify(|log| log.requests.push(request));
     let sent = send(&mut socket, reply).await;

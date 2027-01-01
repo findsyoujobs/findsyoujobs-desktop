@@ -1,13 +1,13 @@
 use findsyoujobs_people::{Ask as Want, Card, Fault, Found, Line, Outcome, Person, Talk, Why};
 use findsyoujobs_store::people::{
-    self as store, AccountState, Ask, AskKind, AskState, Employer, Referral, Signal,
+    self as store, AccountState, Ask, AskKind, AskState, Employer, NotAsked, Referral, Signal,
 };
 use findsyoujobs_store::{Connection, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::limits::{self, Shown};
-use super::plan::{ALREADY_CONNECTED, LOOK_AGAIN_MS, meter};
+use super::plan::{LOOK_AGAIN_MS, meter};
 use super::site;
 use super::{changed, employer, words};
 use crate::app::{NoInput, NoOutput};
@@ -17,7 +17,7 @@ use crate::runner::kinds::OpCtx;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1_000;
 const AFTER_SIGN_IN_MS: i64 = 20 * 60 * 1_000;
-const LONGEST_REST_MS: i64 = 15 * 60 * 1_000;
+const LONGEST_REST_MS: u64 = 15 * 60 * 1_000;
 const MOST_LOOKS: u32 = 3;
 const MOST_QUOTE: usize = 200;
 
@@ -196,12 +196,10 @@ fn settle(
         Outcome::NotSent {
             why: Why::DraftInTheWay,
         } => store::put_off(db, &ask.id, now + DAY_MS)?,
-        Outcome::NotSent { why } => store::not_sent(db, &ask.id, word(*why), now)?,
+        Outcome::NotSent { why } => store::not_sent(db, &ask.id, reason(*why), now)?,
     }
     if fresh.state == AskState::Sending && ask.state == AskState::Queued {
-        let mut account = store::account(db)?;
-        account.next_send_at = now.saturating_add(i64::try_from(rest_ms).unwrap_or(i64::MAX));
-        store::set_account(db, &account)?;
+        site::rest(db, rest_ms, now)?;
     }
     Ok(())
 }
@@ -214,15 +212,15 @@ fn look_again(db: &Connection, ask: &Ask, now: i64) -> Result<(), StoreError> {
     store::put_off(db, &ask.id, now + DAY_MS)
 }
 
-fn word(why: Why) -> &'static str {
+fn reason(why: Why) -> NotAsked {
     match why {
-        Why::AsksForEmail => "asks_for_email",
-        Why::NoInvite => "no_invite",
-        Why::AlreadyInvited => "already_invited",
-        Why::AlreadyConnected => ALREADY_CONNECTED,
-        Why::NotConnected => "not_connected",
-        Why::DraftInTheWay => "draft_in_the_way",
-        Why::NotThere => "not_there",
+        Why::AsksForEmail => NotAsked::AsksForEmail,
+        Why::NoInvite => NotAsked::NoInvite,
+        Why::AlreadyInvited => NotAsked::AlreadyInvited,
+        Why::AlreadyConnected => NotAsked::AlreadyConnected,
+        Why::NotConnected => NotAsked::NotConnected,
+        Why::DraftInTheWay => NotAsked::DraftInTheWay,
+        Why::NotThere => NotAsked::NotThere,
     }
 }
 
@@ -396,7 +394,7 @@ fn keep_fault(
             if let Some(ask) = ask
                 && !is_out(ask)?
             {
-                store::not_sent(db, &ask.id, "person_gone", now)?;
+                store::not_sent(db, &ask.id, NotAsked::PersonGone, now)?;
             }
         }
         Fault::PageChanged { .. }
@@ -423,9 +421,7 @@ fn keep_fault(
         && ask.state == AskState::Queued
         && is_out(ask)?
     {
-        let mut account = store::account(db)?;
-        account.next_send_at = account.next_send_at.max(now + LONGEST_REST_MS);
-        store::set_account(db, &account)?;
+        site::rest(db, LONGEST_REST_MS, now)?;
     }
     Ok(())
 }

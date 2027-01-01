@@ -15,6 +15,7 @@ use findsyoujobs_store::{Connection, Store, StoreError, prefs as rows, settings}
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
 
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::Workplace;
@@ -78,6 +79,8 @@ pub(crate) struct Search {
     pub now: i64,
     /// The new jobs of every board, those still being read too, so the live count is that of the list.
     pub found: AtomicU32,
+    /// A board holds it for each write of its scan.
+    pub writing: Mutex<()>,
 }
 
 impl Search {
@@ -90,6 +93,7 @@ impl Search {
             index,
             now,
             found: AtomicU32::new(0),
+            writing: Mutex::default(),
         })
     }
 
@@ -101,7 +105,7 @@ impl Search {
     fn located(&self) -> Vec<Located> {
         let wanted = self.places.iter();
         wanted
-            .filter_map(|place| self.index.locate(&place.label))
+            .filter_map(|place| self.index.locate_wanted(place))
             .collect()
     }
 
@@ -252,4 +256,77 @@ pub(crate) fn posting(job: FoundJob) -> Result<Posting, CoreError> {
         }),
         ..Posting::default()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::places::{PlaceKind, every_place, loaded};
+
+    /// What forms and job boards call 4 of the cities.
+    const OTHER_NAMES: [(&str, &str); 4] = [
+        ("Frankfurt am Main", "Frankfurt"),
+        ("Köln", "Cologne"),
+        ("New York City", "New York"),
+        ("Århus", "Aarhus"),
+    ];
+
+    /// The index writes 2 equal parts in a row 1 time, so the city of Delhi is "Delhi, India".
+    fn written(parts: &str) -> String {
+        let mut parts: Vec<&str> = parts.split(", ").collect();
+        parts.dedup();
+        parts.join(", ")
+    }
+
+    /// The name to search for and the parts around it, as the label of the wanted place gives them.
+    fn named(wanted: &WantedPlace) -> (PlaceKind, String) {
+        let label = &wanted.label;
+        let (own, around) = label.split_once(", ").unwrap_or((label, ""));
+        let other = OTHER_NAMES.iter().find(|(name, _)| *name == own);
+        let label = other.map_or(label.clone(), |(_, other)| format!("{other}, {around}"));
+        (wanted.kind, written(&label))
+    }
+
+    fn searched(place: Located) -> (PlaceKind, String) {
+        let kind = match (&place.city, &place.region) {
+            (Some(_), _) => PlaceKind::City,
+            (None, Some(_)) => PlaceKind::Region,
+            (None, None) => PlaceKind::Country,
+        };
+        let country = Some(place.country.name.to_owned());
+        let parts = [place.city, place.region, country];
+        let parts: Vec<String> = parts.into_iter().flatten().collect();
+        (kind, written(&parts.join(", ")))
+    }
+
+    #[test]
+    fn r5_37_each_place_of_the_index_is_searched_by_its_own_name() {
+        let index = loaded();
+        let mut count = 0;
+        let mut wrong = Vec::new();
+        for wanted in every_place(index) {
+            let own = named(&wanted);
+            let search = Search {
+                preferences: Preferences::default(),
+                places: vec![wanted],
+                country: None,
+                index,
+                now: 0,
+                found: AtomicU32::new(0),
+                writing: Mutex::default(),
+            };
+            let searches: Vec<_> = search.located().into_iter().map(searched).collect();
+            count += 1;
+            if searches != [own.clone()] {
+                wrong.push((own, searches));
+            }
+        }
+        assert_eq!(count, 38_266);
+        assert!(
+            wrong.is_empty(),
+            "{} places, such as {:#?}",
+            wrong.len(),
+            &wrong[..wrong.len().min(5)]
+        );
+    }
 }
