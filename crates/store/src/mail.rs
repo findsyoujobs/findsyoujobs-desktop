@@ -96,7 +96,7 @@ const UNSORTED: &str = concat!(
     is_picked!(),
     " AND EXISTS (SELECT 1 FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
         WHERE t.mail_id = m.id AND a.removed_at IS NULL)
-      AND NOT EXISTS (SELECT 1 FROM operations WHERE kind = 'mail' AND input ->> 'id' = m.id
+      AND m.id NOT IN (SELECT input ->> 'id' FROM operations WHERE kind = 'mail'
         AND state IN ('queued', 'running', 'waiting'))
     ORDER BY m.received_at, m.rowid"
 );
