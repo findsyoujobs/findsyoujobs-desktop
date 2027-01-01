@@ -43,6 +43,7 @@ fn row(operations: impl Into<Value>, logs: impl Into<Value>) -> Value {
         "spend_limit_day_usd": 3.0,
         "extra_usage_allowed": false,
         "autopilot_apply": true,
+        "stops_before_submit": false,
     })
 }
 
@@ -58,6 +59,7 @@ fn arabic_and_dark() -> Value {
         "spend_limit_day_usd": 3.0,
         "extra_usage_allowed": false,
         "autopilot_apply": true,
+        "stops_before_submit": false,
     })
 }
 
@@ -514,5 +516,34 @@ async fn r2_1_each_store_failure_crosses_with_its_own_code_and_what_failed() -> 
         let detail = failure.to_string();
         assert_eq!(CoreError::from(failure), CoreError::new(code, detail));
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_46_the_stop_before_submit_reads_back_as_it_was_set_and_holds_after_a_restart()
+-> Outcome {
+    let folder = TempDir::new()?;
+    let (store, dispatcher) = open(&folder)?;
+    let stops = json!({ "stops_before_submit": true });
+    dispatcher.dispatch("settings.update", stops).await?;
+    dispatcher
+        .dispatch("settings.update", json!({ "theme": "dark" }))
+        .await?;
+    store.close()?;
+    let (_store, dispatcher) = open(&folder)?;
+    let told = dispatcher.dispatch("settings.get", json!({})).await?;
+    assert_eq!(told["stops_before_submit"], true);
+    for wrong in [json!("true"), json!(1), Value::Null] {
+        let refused = dispatcher
+            .dispatch(
+                "settings.update",
+                json!({ "stops_before_submit": wrong.clone() }),
+            )
+            .await;
+        let code = refused.err().map(|error| error.code());
+        assert_eq!(code, Some(ErrorCode::InvalidInput), "{wrong}");
+    }
+    let told = dispatcher.dispatch("settings.get", json!({})).await?;
+    assert_eq!(told["stops_before_submit"], true);
     Ok(())
 }

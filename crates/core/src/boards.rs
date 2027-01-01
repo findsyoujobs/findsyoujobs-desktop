@@ -18,7 +18,7 @@ use serde_json::json;
 
 use crate::apply::mouse;
 use crate::browser::{BrowserError, Identity, Jar, Node, Page, PageError, Tab};
-use crate::clock::Deadline;
+use crate::clock::{Clock, Deadline};
 use crate::countries;
 use crate::dispatch::Ctx;
 use crate::search::Search;
@@ -158,6 +158,22 @@ struct Results {
     listed: usize,
 }
 
+/// The page of results that the app reads: its address, and the clock that ends the wait for its load.
+#[derive(Clone, Copy)]
+struct Shown<'a> {
+    url: &'a str,
+    clock: &'a Clock,
+}
+
+impl Shown<'_> {
+    /// Loads the page of results. A page can draw its jobs and never end its load.
+    async fn load(self, page: &Page) -> Result<(), PageError> {
+        page.go_to(self.url).await?;
+        let loaded = self.clock.within(Deadline::LOAD_END, page.loaded()).await;
+        loaded.unwrap_or(Ok(()))
+    }
+}
+
 /// A job board in a tab of the app's Chrome, and how far the app has read it.
 pub(crate) struct InChrome {
     board: &'static JobBoard,
@@ -257,7 +273,14 @@ impl InChrome {
             self.show(ctx).await?;
         }
         let results = url.clone();
-        let open = |page, board| async move { open(&page, board, &results, &link).await };
+        let clock = &ctx.clock;
+        let open = |page, board| async move {
+            let results = Shown {
+                url: &results,
+                clock,
+            };
+            open(&page, board, results, &link).await
+        };
         let html = self
             .run("open a job", open)
             .await?
@@ -303,7 +326,8 @@ impl InChrome {
     async fn load(&mut self, ctx: &Ctx) -> Result<(), SourceError> {
         ctx.http.page_pause().await;
         let url = self.shown.clone().unwrap_or_default();
-        let load = |page: Page, _| async move { page.navigate(&url).await.map(drop) };
+        let clock = &ctx.clock;
+        let load = |page: Page, _| async move { Shown { url: &url, clock }.load(&page).await };
         self.run("load its results", load).await
     }
 
@@ -378,7 +402,7 @@ async fn cards(page: &Page, board: &JobBoard) -> Result<(usize, Vec<(Node, Card)
 async fn open(
     page: &Page,
     board: &JobBoard,
-    results: &str,
+    results: Shown<'_>,
     link: &str,
 ) -> Result<Option<String>, PageError> {
     while let Some((result, card)) = result_of(page, board, link).await? {
@@ -407,7 +431,7 @@ async fn press(
     page: &Page,
     node: &Node,
     board: &JobBoard,
-    results: &str,
+    results: Shown<'_>,
 ) -> Result<bool, PageError> {
     let dismiss = vec![json!(board.dismiss)];
     let pressed = match page.ask(node, IN_REACH, dismiss).await {
@@ -416,7 +440,7 @@ async fn press(
         Err(broken) => Err(broken),
     };
     match pressed {
-        Err(PageError::ClickNotReceived) => page.navigate(results).await.map(|_| false),
+        Err(PageError::ClickNotReceived) => results.load(page).await.map(|()| false),
         Err(
             PageError::NodeGone { .. } | PageError::TargetHidden | PageError::ClickBlocked { .. },
         ) => Ok(false),
@@ -447,7 +471,7 @@ async fn text_of(
     page: &Page,
     board: &JobBoard,
     text: &str,
-    results: &str,
+    results: Shown<'_>,
 ) -> Result<String, PageError> {
     let own = match &board.opens {
         Opens::Tab => page.opened().await?,
@@ -479,6 +503,6 @@ async fn text_of(
             return Ok(html);
         }
     }
-    page.navigate(results).await?;
+    results.load(page).await?;
     Ok(html)
 }

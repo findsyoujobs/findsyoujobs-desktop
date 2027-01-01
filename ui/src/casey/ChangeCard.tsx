@@ -42,7 +42,7 @@ function didToBoard(tool: string, fields: readonly FieldChange[]) {
 }
 
 type Referrer = "referrer_name" | "referrer_contact" | "may_name_referrer";
-type Field = Exclude<keyof SettingsPatch, "autopilot_apply"> | keyof PrefsPatch | Exclude<keyof PeoplePatch, "asks_first" | "limit"> | Kind | Referrer | "stage" | "notes" | "is_enabled";
+type Field = Exclude<keyof SettingsPatch, "autopilot_apply" | "stops_before_submit"> | keyof PrefsPatch | Exclude<keyof PeoplePatch, "asks_first" | "limit"> | Kind | Referrer | "stage" | "notes" | "is_enabled";
 type OwnLimit = `${PeopleMeter}_${PeopleWindow}`;
 
 const labels = {
