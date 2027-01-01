@@ -67,7 +67,7 @@ function StepRow({ shell, step: { says, is, at, line, fields = [], act, pause },
           {pause && <Hint words={pause === "no" ? t("row.pause_tip") : ""}>{(hint) => <button type="button" aria-describedby={hint} onClick={() => hold(pause === "no")} className={`min-h-[22px] shrink-0 rounded-[7px] bg-fill px-[9px] text-12 font-semibold text-ink2 ${pause === "no" ? "opacity-0 group-focus-within/step:opacity-100 group-hover/step:opacity-100" : ""}`}>{t(pause === "no" ? "row.pause" : "row.pause_off")}</button>}</Hint>}
           {(is === "now" || at) && <span className="shrink-0 text-11.5 text-mute">{is === "now" ? t("row.now") : timeOf(shell, at ?? 0)}</span>}
         </div>
-        {isPaused && is === "now" ? <p role="status" className="mt-[3px] text-13 leading-1.45 text-ink3">{t("row.paused")}</p> : line && <p role={is === "now" ? "status" : undefined} className={`mt-[3px] text-13 leading-1.45 wrap-anywhere ${is === "now" ? "thinking" : "text-ink3"}`}>{line}</p>}
+        {isPaused && is === "now" ? <p role="status" className="mt-[3px] text-13 leading-1.45 text-ink3">{t("row.paused")}</p> : line && <p role={is === "now" ? "status" : undefined} className={`mt-[3px] text-13 leading-1.45 wrap-anywhere whitespace-pre-line ${is === "now" ? "thinking" : "text-ink3"}`}>{line}</p>}
         {act && <button type="button" onClick={() => press(act.of)} className={`mt-2 min-h-9 rounded-[9px] px-3.5 text-13 font-bold ${is === "ask" ? "bg-acc text-white" : "bg-fill"}`}>{act.name}</button>}
         {children}
         {isSeen && <Fields fields={fields} />}
@@ -109,21 +109,22 @@ function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn
   const isAtWork = page !== undefined && !page.is_taken;
   const isLoading = (page !== undefined && drawn !== page.id) || isOpening;
   const resting = resume === undefined ? (page || isOpening ? undefined : last) : { is: "paper" as const, html: resume };
+  const rests = resting === undefined ? t("live.nothing") : resting.is === "paper" ? t("tailored.title") : t("row.picture", { when: timeOf(shell, resting.at) });
   return (
-    <section aria-label={t(page || isOpening ? "live.page" : "row.last")} aria-busy={isLoading && failed === undefined} className="flex min-h-0 min-w-0 flex-col gap-3 px-4 pt-3.5 pb-4">
+    <section aria-label={page || isOpening ? t("live.page") : rests} aria-busy={isLoading && failed === undefined} className="flex min-h-0 min-w-0 flex-col gap-3 px-4 pt-3.5 pb-4">
       <div className="flex h-9 shrink-0 items-center gap-2">
         {page && <Address url={page.url} says={page.is_taken ? t("live.by_hand") : <span className="inline-flex items-center gap-1.5 text-12 font-bold text-blueInk"><span className="size-[7px] rounded-full bg-blue pulse" />{t("row.live")}</span>} />}
-        {resting && <Address icon="doc" url={resting.is === "picture" ? t("row.picture", { when: timeOf(shell, resting.at) }) : t("tailored.title")} />}
+        {resting && <Address icon="doc" url={rests} />}
         {resume !== undefined && <button type="button" onClick={() => live.reading(false)} className="h-9 shrink-0 rounded-[10px] bg-fill px-3.5 text-13 font-bold whitespace-nowrap">{t("row.back")}</button>}
         {hand && <Hint words={hand.tip}>{(hint) => <button type="button" aria-describedby={hint} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}</Hint>}
       </div>
-      {page && withheld === page.id && <p role="status" className="shrink-0 text-13 leading-1.45 text-ink2">{t("live.withheld")}</p>}
+      {page && withheld === page.id && <p role="status" className="shrink-0 text-13 leading-1.45 whitespace-pre-line text-ink2">{t("live.test_strip")}</p>}
       <div className={`relative min-h-0 flex-1 ${isAtWork ? "at-page" : ""}`}>
         <div className="absolute inset-0 overflow-hidden rounded-xl bg-panel shadow-flat">
           {page && <Picture key={page.id} t={t} store={live} page={page} />}
           {isLoading && <Skeleton />}
-          {resting?.is === "picture" && <div tabIndex={0} role="group" aria-label={t("row.last")} className="scroll-pane h-full bg-white outline-offset-[-2px]"><Still name={t("row.picture", { when: timeOf(shell, resting.at) })} picture={resting.picture} /></div>}
-          {resting?.is === "paper" && <div tabIndex={0} role="group" aria-label={t("tailored.title")} className="scroll-pane h-full p-4 outline-offset-[-2px]"><Page name={t("tailored.preview")} store={applications.tailored} html={resting.html} /></div>}
+          {resting?.is === "picture" && <div tabIndex={0} role="group" aria-label={rests} className="scroll-pane h-full bg-white outline-offset-[-2px]"><Still name={rests} picture={resting.picture} /></div>}
+          {resting?.is === "paper" && <div tabIndex={0} role="group" aria-label={rests} className="scroll-pane h-full p-4 outline-offset-[-2px]"><Page name={t("tailored.preview")} store={applications.tailored} html={resting.html} /></div>}
           {!page && !isOpening && !resting && !failed && <div className="grid h-full place-items-center content-center gap-3"><Casey width={96} pose="calm" /><p className="text-13 text-ink3">{t("live.nothing")}</p></div>}
           {failed && <div className="absolute inset-0 bg-panel p-[18px]"><Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} /></div>}
         </div>
@@ -186,8 +187,8 @@ export function RowView({ shell, live, applications, chats, wide, go, card: open
     <main ref={follow} className="flex min-h-0 min-w-0 flex-col">
       {application ? <Header shell={shell} applications={applications} opened={opened} application={application} open={() => openCard(id)} stop={going && step !== "sending" ? () => applications.sending.stop(going.operation_id) : undefined} /> : <div className="h-16 shrink-0 border-b border-line" />}
       <div className={`grid min-h-0 flex-1 ${wide ? "grid-cols-[372px_minmax(0,1fr)]" : "grid-cols-[320px_minmax(0,1fr)]"}`}>
-        <section aria-label={t("row.title")} aria-busy={opened.detail.phase === "loading"} className="flex min-h-0 flex-col border-e border-line">
-          <div tabIndex={0} role="group" aria-label={t("row.title")} className="scroll-pane flex min-h-0 flex-1 flex-col gap-3 ps-4 pe-1.5 pt-4 pb-2 outline-offset-[-2px]">
+        <section aria-label={t("applications.history.title")} aria-busy={opened.detail.phase === "loading"} className="flex min-h-0 flex-col border-e border-line">
+          <div tabIndex={0} role="group" aria-label={t("applications.history.title")} className="scroll-pane flex min-h-0 flex-1 flex-col gap-3 ps-4 pe-1.5 pt-4 pb-2 outline-offset-[-2px]">
             <Failures shell={shell} state={state} sending={sending} tracked={tracked} applications={applications} />
             <ol key={id}>
               {steps.map((one, at) => (
