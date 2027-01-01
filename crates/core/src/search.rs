@@ -15,6 +15,7 @@ use findsyoujobs_store::{Connection, Store, StoreError, prefs as rows, settings}
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
 
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::Workplace;
@@ -78,6 +79,8 @@ pub(crate) struct Search {
     pub now: i64,
     /// The new jobs of every board, those still being read too, so the live count is that of the list.
     pub found: AtomicU32,
+    /// A board holds it for each write of its scan.
+    pub writing: Mutex<()>,
 }
 
 impl Search {
@@ -90,6 +93,7 @@ impl Search {
             index,
             now,
             found: AtomicU32::new(0),
+            writing: Mutex::default(),
         })
     }
 
@@ -309,6 +313,7 @@ mod tests {
                 index,
                 now: 0,
                 found: AtomicU32::new(0),
+                writing: Mutex::default(),
             };
             let searches: Vec<_> = search.located().into_iter().map(searched).collect();
             count += 1;

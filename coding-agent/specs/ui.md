@@ -302,7 +302,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 - A bad key shows an alert, "OpenRouter refused this key.", with "Details" over the provider's own words. The field for a new key stays open under it.
 - A row shows the last result. "Not working" after a Test that failed turns to "Ready" once a call of real work gets an answer.
 - A good key shows "The key works.", then the model that answered, its time and the cost of the check.
-- Every press that makes a call names the call and its likely cost before it runs. The words come from who pays the provider, so onboarding and Settings say the same:
+- Every press that makes a call names the call and its likely cost before it runs, in the button's tooltip (Decision, maintainer, 2027-01-01: "If it's related to a button, make it hover"). The tooltip shows on hover and on keyboard focus, and a screen reader reads it. **Built today:** the app still shows these words on the screen, beside or under the button. The words come from who pays the provider, so onboarding and Settings say the same:
 
   | Who pays | The call that reads the resume | The call that checks a provider |
   |---|---|---|
@@ -312,9 +312,9 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
   | A plan with a key, such as the Z.ai Coding Plan | "Your plan covers the call." | The same |
   | Nobody, for a model on this computer | "This call costs nothing." | The same |
 
-- A press that starts other work names the calls and what each one likely costs, on the screen and in no tooltip. So does each "Try again" after such a press. For a plan with a command the words are the same as in the table, with "Each call" in place of "This call". For a plan with a key they are "Your plan covers each call.", and for a model on this computer "Each call costs nothing." For the rest they are "Each call likely costs less than $0.17." with the amount of the work:
+- A press that starts other work names the calls and what each one likely costs, in the same place. So does each "Try again" after such a press. For a plan with a command the words are the same as in the table, with "Each call" in place of "This call". For a plan with a key they are "Your plan covers each call.", and for a model on this computer "Each call costs nothing." For the rest they are "Each call likely costs less than $0.17." with the amount of the work:
 
-  | Work | Tokens in and out of 1 call | By the dearest listed model, at $8 and $40 a million | The screen says |
+  | Work | Tokens in and out of 1 call | By the dearest listed model, at $8 and $40 a million | The tooltip says |
   |---|---|---|---|
   | A score, in a plan of Casey's | 5,000 and 800 ([estimate][d-9.1]) | $0.072 | $0.08 |
   | A tailored resume, 1 to 3 calls | 6,000 and 3,000 ([estimate][d-9.1]) | $0.168 | $0.17 |
@@ -322,10 +322,10 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
   | A mail | 1,000 and 100, an estimate from the 2,000 characters it sends | $0.012 | $0.02 |
   | The words of a referral ask, 1 to 3 calls | 4,000 and 300, an estimate from the resume and the first 6,000 characters of the posting | $0.044 | $0.05 |
 
-  A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. Every other screen shows no likely cost for a score, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). A plan of Casey's names no jobs yet, so the core has no price for it. The screen of a run says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
+  A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the tooltip says. Every other screen shows no likely cost for a score, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). A plan of Casey's names no jobs yet, so the core has no price for it. The screen of a run says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
 - A call that went beyond a used-up plan says "Your plan is used up, so this call was paid extra usage." and its dollars, in place of "Your plan covers the call."
-- "Check key" says "The check is 1 small call." and its cost. In Settings, "Test" says "Test makes 1 small call." and its cost, until its answer names the real cost.
-- While the app keeps a resume that no model was asked to read, each way to a first model says that the model will read it, and the cost. The form of a key, "Connect" and "Continue with Claude Code" say "When you connect a provider, its model reads your resume 1 time to suggest job titles." "Use for all work" and the row "Reading your resume" say "When you give a model your work, it reads your resume 1 time to suggest job titles." The form of a model on this computer says it too, because the test that finds its model also gives it the work.
+- The tooltip of "Check key" says "The check is 1 small call." and its cost. In Settings, the tooltip of "Test" says "Test makes 1 small call." and its cost. The answer of a test stands on the screen with its real cost.
+- While the app keeps a resume that no model was asked to read, each way to a first model says in its tooltip that the model will read it, and the cost. "Check key", "Connect" and "Continue with Claude Code" say "When you connect a provider, its model reads your resume 1 time to suggest job titles." "Use for all work" and the row "Reading your resume" say "When you give a model your work, it reads your resume 1 time to suggest job titles." The button that tests a model on this computer says it too, because the test that finds its model also gives it the work.
 - The button names the provider that is picked, "Continue with Claude Code". It gives that provider every kind of work. "Start without AI" stays beside it until a provider works.
 - The CAPTCHA solver key is in Settings only ([R4.19][R4.19]).
 
@@ -339,14 +339,14 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 | Pasting | "The text of your resume, in markdown" over "Plain text works too. In markdown, # starts a heading and - starts a bullet point.", a text box for the whole resume, the resume check of the text in it, and "Cancel" |
 | Unreadable | An alert: "Asha_Raman_Scan.pdf has no text the app can read." and "Save it again from Word or Google Docs, or paste the text.", with "Paste the text" and "Show details" over the code `pdf_no_text · 2 pages, 0 words found · 1.1 MB`. A good file that is not saved yet stays under the alert, which then offers no "Paste the text" |
 
-"Continue" saves the resume that shows, waits for the save, then opens step 4. The step has no other button that saves. The line beside "Continue" says what the press does or what is missing:
+"Continue" saves the resume that shows, waits for the save, then opens step 4. The step has no other button that saves. While the button is off, the line beside it says what is missing, because a disabled button takes no keyboard focus. While it is on, its tooltip says what the press does:
 
-| State | "Continue" | The line |
+| State | "Continue" | The line, or the tooltip |
 |---|---|---|
 | No file, or an unreadable one with no good file before it | Disabled | "Add your resume to go on." |
 | Reading | Disabled | "Reading your resume." |
 | Read, or text in the box | On | "Continue saves it, and so does opening another step.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles." and its cost, such as "This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra." A candidate who came back to this step sees "Save keeps it, and so does opening another step." |
-| Not saved | On, and it tries again | The same line as Read |
+| Not saved | On, and it tries again | The same tooltip as Read |
 
 **Build my profile.** "Fill in my profile by hand" opens 4 pages, with a "Profile pages" row of pills ("You", "Jobs", "Education and skills", "Your resume") and "2 pages left", "1 page left" or "Last page".
 
@@ -488,7 +488,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - A bar over the rows reads "Jobs to score: 40" with "Score now", over "Each job is 1 call to your AI model. The app can repeat a failed call. After $0.12 in all, it starts no more. A running call can end above that." ([section 4.2][s-onb], [R6.26][sp6-26]). If the press can go over a spend limit, it names the limit and how many calls the limit lets through at this price. The Fit card says the same for 1 job beside "Score this job", "Score it again" and "Try again". During a run it reads "Scoring, 12 of 40 jobs" with "Stop". A second line has "Score now" for the jobs in sight that the run does not hold. A run that waits for the user has the button that lets it go on, and a run that goes on after a quit says so. A run that ended early reads, for example, "This was cancelled. Scored: 3. Left: 7." under "Score now". After 3 tries with no score the bar stays and says what failed. "Sort the list again" shows in the bar after a run, because the rows keep their places while scores arrive. The bar is at least 156 px high, and 176 px in the narrow window, so its text changes and the rows below it stay ([R6.26][sp6-26]). With no resume or no model it says which one is missing and, while no run goes on, is as tall as those words, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
 - The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
 - The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
-- "Start application" is the primary button of a job. "Apply with referral" stands beside it once a LinkedIn account is connected and asking is on ([section 4.4][s-job]). A line under "Start application" says that it writes a resume with 1 to 3 calls to the AI model, what each call likely costs, and that it sends nothing. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
+- "Start application" is the primary button of a job. "Apply with referral" stands beside it once a LinkedIn account is connected and asking is on ([section 4.4][s-job]). The tooltip of "Start application" says that it writes a resume with 1 to 3 calls to the AI model, what each call likely costs, and that it sends nothing. "Score this job" says its call and cost the same way ([the rule][s-onb]). The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
 - After a press the job leaves the list, and the detail stays on it with the button off, so a second click does nothing. A box under the buttons reads "Application started." with the state of the resume, "Undo" and "Open it" ([step 7 section 5.6][s7-built]).
 
 ### 4.4 Job detail
@@ -647,7 +647,7 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 - Writing shows "Writing it now", "Started 40 seconds ago on Sonnet 5.5." and "Stop" (`AppDocsWriting`).
 - A failed fact check shows the alert "The fact check stopped this resume", `It wrote "led a team of 8". Your master resume says you mentored 2 engineers.` and "Nothing went to Northwind Robotics. It rewrote the resume 3 times.", with "Write it again" and "Open your master resume" (`AppDocsFailed`).
 
-**Built today.** A card shows the job's score and 1 pill in place of the 4 segments: "Writing the resume", "Resume ready" or "No resume". The dialog is named "Tailored resume" and has no cover letter tab ([step 7 section 5.6][s7-built]). "Write it", and "Try again" after a writing that failed, stand beside "This is 1 to 3 calls to your AI model." and what each call likely costs ([section 4.2][s-onb]). These parts differ from the boards (Decisions taken by the agent):
+**Built today.** A card shows the job's score and 1 pill in place of the 4 segments: "Writing the resume", "Resume ready" or "No resume". The dialog is named "Tailored resume" and has no cover letter tab ([step 7 section 5.6][s7-built]). The tooltips of "Write it", and of "Try again" after a writing that failed, say "This is 1 to 3 calls to your AI model." and what each call likely costs ([section 4.2][s-onb]). These parts differ from the boards (Decisions taken by the agent):
 
 - The left column is the resume, drawn as the PDF draws it. The right column lists what changed from My resume under "Not in My resume", "Moved up", "Shortened or in a new order" and "Left out", then the model's reasons, the model and the cost. The user's own resume is not beside it, because a list of the changes is shorter to check.
 - "Edit" opens the text in markdown with "Save" and "Cancel". The words stay when a save fails or the dialog closes.
@@ -1123,7 +1123,7 @@ The group "Which model does each job" gives each kind of work 2 selects: the pro
 
 The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits." While a plan scores the jobs, the select offers "1", "2" and "4", and the line reads "Your plan runs 4 calls at once at most, for all the work in the app." Once Claude Code is connected, the group also holds the switch "Paid extra usage", off at install, with the line "Once your plan is used up, the app goes on and each call costs money, if your account allows it. While this is off, the work waits until your plan resets. The calls that find out can still cost a part."
 
-**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again". If work waits, a line beside "Try again" says that it is 1 call and what that likely costs. A refused key keeps the field for a new key open on its row. The providers show as in step 2 of [onboarding][s-onb], with "Connect" on a plan and "Use for all work" on a provider that lacks some work ([step 3 section 5.7][s3-built]).
+**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again". If work waits, the tooltip of "Try again" says that it is 1 call and what that likely costs. A refused key keeps the field for a new key open on its row. The providers show as in step 2 of [onboarding][s-onb], with "Connect" on a plan and "Use for all work" on a provider that lacks some work ([step 3 section 5.7][s3-built]).
 
 **Job search.**
 
@@ -1376,9 +1376,9 @@ Each screen spec names these states, and the screen tests take a screenshot of e
 | Narrow | The 1024 by 680 window, with the 68 px sidebar |
 | Dark | The dark tokens of [section 3.1][s-color] |
 
-**The words on every screen.** A label that names its control carries no line under it. An empty state is 1 line and 1 button, and an error names what failed in 1 line, then the action. The text that stays is facts: numbers, times, names, sources, and what the app does next (Decision, maintainer, 2026-12-15, the screen review, round 2).
+**The words on every screen.** A label that names its control carries no line under it. An empty state is 1 line and 1 button, and an error names what failed in 1 line, then the action. The text that stays is facts: numbers, times, names, sources, and what the app does next (Decision, maintainer, 2026-12-15, the screen review, round 2). The skill [`ux-review`](../../.claude/skills/ux-review/SKILL.md) holds the steps that decide where each text goes.
 
-A reason belongs in a tooltip. A reason that guards the candidate's trust stays on screen, 1 clause each, such as "Applications go out under your name with no click" and "The app never sends mail from your address" (canvas note, Settings, round 2). The words that name the computer follow the running system ([R1.20][R1.20]).
+A reason belongs in a tooltip, and so does what a button does, costs or calls (Decision, maintainer, 2027-01-01). A reason that guards the candidate's trust stays on screen, 1 clause each, such as "Applications go out under your name with no click" and "The app never sends mail from your address" (canvas note, Settings, round 2). The words that name the computer follow the running system ([R1.20][R1.20]).
 
 ## 6. Not drawn
 
@@ -1479,7 +1479,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 
 ### 8.3 Apply now
 
-**Built today.** The boards send a form from 1 press. The app takes 2, because a candidate could not tell which press sends ([user walk of 2026-12-26][user-walk], S5). "Start application" in Discover makes the application and its resume, and sends nothing. "Review and send" in the application opens the dialog "Send this application?". It names the job, the company and the site of the form, says what goes out, and says that nobody can take it back after the submit. If My resume changed after the app wrote this one, it says so with "Write it again". It says that the app can call the AI model for some answers, and what each call likely costs. "Send to Northwind Robotics" starts the form, and "Cancel" sends nothing. The steps below are the boards'.
+**Built today.** The boards send a form from 1 press. The app takes 2, because a candidate could not tell which press sends ([user walk of 2026-12-26][user-walk], S5). "Start application" in Discover makes the application and its resume, and sends nothing. "Review and send" in the application opens the dialog "Send this application?". It names the job, the company and the site of the form, says what goes out, and says that nobody can take it back after the submit. If My resume changed after the app wrote this one, it says so with "Write it again". "Send to Northwind Robotics" starts the form. Its tooltip says that the app can call the AI model for some answers, and what each call likely costs. "Cancel" sends nothing. The steps below are the boards'.
 
 1. On Discover, the candidate selects a job. Job detail shows the ring, the Fit card and "Safety checks" ([section 4.4][s-job]).
 2. The candidate presses "Apply now". The job goes to the top of the Queue, and its application lands in Applications' "Queued" column ([section 4.5][s-apps]).

@@ -30,7 +30,7 @@ pub struct Rig {
 
 /// On Linux, the program that `/usr/bin/google-chrome` starts. That script sends Chrome's log through `cat`,
 /// which a kill of the group ends too, so its log can end while a Chrome process still runs.
-fn chrome_itself() -> Vec<PathBuf> {
+pub fn chrome_itself() -> Vec<PathBuf> {
     if cfg!(target_os = "linux") {
         vec!["/opt/google/chrome/chrome".into()]
     } else {
