@@ -14,6 +14,7 @@ The app reads the mail that answers the user's applications. A receipt, a reject
 - `mail-scope` lets the app read all mail, or 1 folder or label.
 - `mail-move` moves an application when a mail answers it, and marks its card with "New mail" until the user opens it.
 - `mail-in-application` shows "From your mail" in the application, and "Your mail" with the sender and the subject in its history.
+- `mail-confirms` settles a form that no page confirmed. Until then the card says when the app last looked. It asks the user only to pick between mails that fit another application too, and 1 line over the board says when the app can't read the mailbox.
 - `mail-next-step` shows "Coding test, due" with a date on a card.
 - `mail-code` shows a code that an employer sent to finish an application.
 - `mail-no-match` lists a mail that fits no application, and "Attach to an application" ties it to one.
@@ -58,6 +59,41 @@ Preconditions:
 - **Sign out.** Click "Sign out". The 3 buttons are back, and the list is gone. Click "Applications". Both cards stay under their stages. Run `qa.py shot --run <run> 10-signed-out`.
 - **Confirm the password left no copy.** Run `grep -rl "abcdefghijklmnop" <run>/data <run>/app.log`. It prints nothing.
 
+### A form that no page confirmed
+
+This part needs a new run with the fake mail server, as above. It opens no form and sends nothing, because it writes the end of 3 tries into the database.
+
+1. Take [the short way through](./onboarding.md#the-short-way-through), quit the app, and run this with the run's folder. Then launch again on the same run, with the same variable.
+
+   ```sh
+   python3 - <run> <<'PY'
+   import sqlite3, sys, time
+   db = sqlite3.connect(sys.argv[1] + "/data/findsyoujobs.sqlite")
+   db.create_function("split_signs", 1, lambda text: None)
+   db.execute("UPDATE sources SET enabled = 0")
+   version = db.execute("SELECT version FROM resume").fetchone()[0]
+   press = int(time.time() * 1000) - 1_800_000
+   for id, title, company, page in [
+       ("tide-1", "Backend Engineer", "Tideline Systems", "https://job-boards.greenhouse.io/tideline/jobs/4410021"),
+       ("tide-2", "Backend Engineer", "Tideline Systems", "https://job-boards.greenhouse.io/tideline/jobs/4410022"),
+       ("lumen-1", "Senior Data Engineer", "Lumen Health", "https://jobs.ashbyhq.com/lumenhealth/5b1c"),
+   ]:
+       db.execute("INSERT INTO jobs (id, canonical_url, title, company, location_text, workplace, description, search_text, posted_at, source, origin, ingested_at, feed_since, page_read_at)"
+                  " VALUES (?1, ?2, ?3, ?4, 'Pune, India', 'onsite', ?5, ?3, ?6, 'greenhouse', 'scan', ?6, ?6, ?6)", (id, page, title, company, "We run payments on Kafka. " * 9, press))
+       db.execute("INSERT INTO applications (id, job_id, stage, origin) VALUES (?1, ?1, 'queued', 'discovered')", (id,))
+       db.execute("INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at) VALUES (?1, ?1, 'started', 'queued', 'user', ?2)", (id, press))
+       db.execute("INSERT INTO documents (id, application_id, operation_id, markdown, model, resume_markdown, resume_version, created_at) VALUES (?1, ?1, ?1, '# M', 'a-model', '# M', ?2, ?3)", (id, version, press))
+       db.execute("INSERT INTO apply_runs (id, application_id, operation_id, document_id, status, code, source_url, final_url, clicks, started_at, submitted_at, ended_at)"
+                  " VALUES (?1, ?1, ?1, ?1, 'unconfirmed', 'submit_unconfirmed', ?2, ?2, 1, ?3, ?3, ?3)", (id, page, press))
+   db.commit()
+   PY
+   ```
+2. Click "Applications: Needs you: 1". The line over the board says "Not confirmed: 3. The app can't read your mail for the receipts." Each of the 3 cards says "Not confirmed", in grey. Run `qa.py shot --run <run> confirm-1-no-mailbox`.
+3. Click "Connect your mailbox". Settings opens on "Mailbox". Connect and pick "All mail", as above. Click "Applications". The line is gone, and so is "Needs you". Open the card of "Lumen Health". The form says "Not confirmed. No receipt yet. Last look:" with the time. Run `qa.py shot --run <run> confirm-2-last-look`, and click "Close".
+4. Deliver `ashby-receipt` and `greenhouse-receipt`, and click "Check now" in "Mailbox". Click the button "Applications". "Senior Data Engineer" stands under "Applied". The 2 cards of "Tideline Systems" say "Which mail is it?" and "Pick the mail". Open 1 of them. Under "Which mail is about this application?" stands 1 button with "Thank you for applying to Tideline Systems". Run `qa.py shot --run <run> confirm-3-which-mail`.
+5. Click that button. The form says "Sent. The employer has it." Click "Close". The card stands under "Applied", and the other one says "Not confirmed" again.
+6. Run `echo refuse > "$box/say"`, and click "Check now" in "Mailbox". Wait for `alert`, and click "Applications: Needs you: 1". The line is back with "Sign in again". Run `qa.py shot --run <run> confirm-4-refused`.
+
 ### Sign in with Google
 
 This part needs a new run. A program stands in for Google and for the user's browser, so nothing opens on this computer. It answers for the user, and it shows no page.
@@ -96,4 +132,4 @@ FINDSYOUJOBS_MAIL_AUTHORITY="$box/authority" FINDSYOUJOBS_GOOGLE="<google>" FIND
 - `qa.py` snapshots show what a password box holds. The picture shows dots.
 - "How to make one" and "Open the link" open the computer's browser. Leave them out of a run on someone's computer, or set `FINDSYOUJOBS_LINKS`.
 - macOS gives the password only to the binary that saved it, as in [AI models](./ai-models.md).
-- These paths are not in this recipe: a sign-in at the real Google, a sign-in with Microsoft, which the app does not have yet, a model that sorts an unclear mail, a mail that fits 2 applications, a code that finishes an application, and a server that changes its numbers. `crates/core/tests/mail/` covers all but the first.
+- These paths are not in this recipe: a sign-in at the real Google, a sign-in with Microsoft, which the app does not have yet, a model that sorts an unclear mail, a code that finishes an application, and a server that changes its numbers. `crates/core/tests/mail/` covers all but the first.
