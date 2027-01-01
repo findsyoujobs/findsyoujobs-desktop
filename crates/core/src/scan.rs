@@ -118,14 +118,6 @@ impl BoardReport {
         let dropped = self.dropped.len() as u32;
         self.fetched - self.inserted - self.seen_again - self.waiting - dropped
     }
-
-    /// Counts a job whose page this scan did not read.
-    fn left_for_later(&mut self, why: Why) {
-        match why {
-            Why::New => self.waiting += 1,
-            Why::Unread | Why::Renamed | Why::Aged(_) => self.seen_again += 1,
-        }
-    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -188,11 +180,18 @@ pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, Core
         boards = read_boards(&ctx, &search) => boards,
         () = ctx.cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the scan stopped")),
     };
-    let checked =
-        store.write(move |db| Ok((search::check(db, index, None), jobs::open_titles(db)?)));
-    let (checked, open) = checked.await?;
-    checked?;
+    let mut next = Some(String::new());
+    while let Some(last) = next {
+        let clock = Arc::clone(&ctx.core.clock);
+        let some = move |db: &_| {
+            let ends_at = clock.running() + LONGEST_WRITE;
+            let goes_on = || clock.running() < ends_at;
+            Ok(search::check_after(db, index, &last, goes_on))
+        };
+        next = store.write(some).await??;
+    }
     let boards = boards?;
+    let open = store.read(jobs::open_titles).await?;
     Ok(ScanReport {
         titles: found_titles(search.titles(), &boards, &open).await?,
         places: search.places.clone(),
@@ -662,19 +661,23 @@ async fn describe(
     }
     if matches!(next, Next::Over) {
         turn.report.failure = stopped_by.map(BoardFailure::from);
-        for (why, _) in &left {
-            turn.report.left_for_later(*why);
-        }
+        turn.report.seen_again += left.len() as u32;
         let new = left.iter().filter(|(why, _)| *why == Why::New);
         let new: Vec<Posting> = new.map(|(_, posting)| posting.clone()).collect();
-        search.found.fetch_add(new.len() as u32, Ordering::Relaxed);
         for batch in batches(new) {
             let batch = fitted(batch, search);
-            let add_unread = move |db: &_, (fits, posting): (Fits, _), (): &mut ()| {
-                let job = scanned(posting, true, now);
-                add(db, &job, fits.is_place_unclear, now).map(drop)
+            let add_unread = move |db: &_, (fits, posting): (Fits, Posting), added: &mut u32| {
+                if jobs::see(db, posting.url.as_deref(), now)?.is_none() {
+                    let job = scanned(posting, true, now);
+                    add(db, &job, fits.is_place_unclear, now)?;
+                    *added += 1;
+                }
+                Ok(())
             };
-            write_each(ctx, search, batch, add_unread).await?;
+            let added = write_each(ctx, search, batch, add_unread).await?;
+            search.found.fetch_add(added, Ordering::Relaxed);
+            turn.report.waiting += added;
+            turn.report.seen_again -= added;
         }
     }
     turn.pages = Some(left.into());
@@ -782,10 +785,11 @@ async fn write_each<T: Send + 'static, S: Default + Send + 'static>(
         let clock = Arc::clone(&ctx.clock);
         let some = move |db: &Connection| {
             let ends_at = clock.running() + LONGEST_WRITE;
-            while clock.running() < ends_at
-                && let Some(item) = left.pop_front()
-            {
+            while let Some(item) = left.pop_front() {
                 job(db, item, &mut sum)?;
+                if clock.running() >= ends_at {
+                    break;
+                }
             }
             Ok((left, sum))
         };
