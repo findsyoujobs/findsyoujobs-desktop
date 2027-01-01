@@ -364,12 +364,50 @@ fn a_run_that_ended_says_how_it_left_the_step_that_it_was_at() {
 
 #[test]
 fn a_run_that_was_to_send_nothing_did_all_that_it_was_to_do() {
-    let over = Run {
-        code: Some(ErrorCode::NoSending.to_string()),
-        ..run(Status::Cancelled)
-    };
-    let steps = list(&over, &did(&[OPENED, PAGE_1]), &[], None, true);
-    assert!(steps.iter().all(|step| step.state == RunStepState::Done));
+    for (status, code) in [
+        (Status::Cancelled, ErrorCode::NoSending),
+        (Status::Failed, ErrorCode::StoppedBeforeSubmit),
+    ] {
+        let over = Run {
+            code: Some(code.to_string()),
+            ..run(status)
+        };
+        let steps = list(&over, &did(&[OPENED, PAGE_1]), &[], None, true);
+        let done = [StepKind::Opened, StepKind::Page].map(|kind| (kind, RunStepState::Done));
+        assert_eq!(rows(&steps), done, "{code}");
+    }
+}
+
+#[test]
+fn a_form_that_is_open_is_at_page_1_before_the_app_read_it() {
+    let given_back = [OPENED, (DidKind::Taken, 0), (DidKind::HandedBack, 0)];
+    for kinds in [&[OPENED][..], &given_back] {
+        for (status, state) in [
+            (Status::Filling, RunStepState::Now),
+            (Status::Cancelled, RunStepState::Stopped),
+            (Status::Blocked, RunStepState::Failed),
+        ] {
+            let steps = listed(status, kinds, None, false);
+            let (before, own) = steps.split_at(kinds.len());
+            assert!(before.iter().all(|step| step.state == RunStepState::Done));
+            let mut wanted = vec![(StepKind::Page, state)];
+            if state == RunStepState::Now {
+                wanted.push((StepKind::NextPageOrSubmit, RunStepState::Planned));
+            }
+            assert_eq!(rows(own), wanted, "{status}");
+            assert_eq!(
+                (own[0].page, own[0].at),
+                (Some(1), before[kinds.len() - 1].at)
+            );
+        }
+    }
+    for (kinds, status) in [
+        (&given_back[..2], Status::Filling),
+        (&given_back[..1], Status::AlreadyApplied),
+    ] {
+        let steps = listed(status, kinds, None, false);
+        assert!(steps.iter().all(|step| step.kind != StepKind::Page));
+    }
 }
 
 #[test]
