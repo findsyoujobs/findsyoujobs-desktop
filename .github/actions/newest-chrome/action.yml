@@ -7,13 +7,13 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       run: |
-        curl -sSfL --retry 5 https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o "$RUNNER_TEMP/chrome.deb"
+        curl -sSfL --retry 5 --retry-all-errors https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o "$RUNNER_TEMP/chrome.deb"
         sudo dpkg --install "$RUNNER_TEMP/chrome.deb"
     - name: Google's disk image for macOS
       if: runner.os == 'macOS'
       shell: bash
       run: |
-        curl -sSfL --retry 5 https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg -o "$RUNNER_TEMP/chrome.dmg"
+        curl -sSfL --retry 5 --retry-all-errors https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg -o "$RUNNER_TEMP/chrome.dmg"
         hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/chrome" "$RUNNER_TEMP/chrome.dmg"
         sudo rm -rf "/Applications/Google Chrome.app"
         sudo cp -R "$RUNNER_TEMP/chrome/Google Chrome.app" /Applications/
