@@ -14,7 +14,7 @@ pstack's `poteto-mode` skill routes each task to a playbook. In Claude Code, rea
 1. **Plan.** The manager writes the step's plan file in `coding-agent/plans/`: 1 section per feature, with its files, the change, the live check and the perf check. A fork that a run can settle gets a prototype first. The manager gives the "go", and takes a question of [product direction or money](manager.md#when-to-go-to-the-director) to the director first.
 2. **Linear.** The builder cuts its feature into Linear issues, as [the manager's loop](manager.md#the-loop) says.
 3. **Build.** 1 builder per feature follows [`builder.md`](builder.md). The first line of each brief is `Read <pstack>/skills/poteto-mode/worker.md before anything else.` Each brief also carries "Make no paid call and read no key".
-4. **Verify.** The manager starts Grok through T3 Code for each of the 2 checks in [`verifier.md`](verifier.md). pstack's `interrogate` runs on a contested design before the code.
+4. **Verify.** The manager starts [the verifier's model](manager.md#the-loop) through T3 Code for each of the 2 checks in [`verifier.md`](verifier.md). pstack's `interrogate` runs on a contested design before the code.
 5. **Merge.** A delegate follows [`ci-and-merge.md`](ci-and-merge.md).
 
 **When each pstack skill runs on its own**, with no ask to the maintainer:

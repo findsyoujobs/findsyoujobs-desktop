@@ -1,7 +1,7 @@
 #![cfg(unix)]
 
 mod chrome;
-mod crash_handler;
+mod chrome_log;
 mod program;
 mod waits;
 
@@ -140,7 +140,7 @@ fn kill_what_an_exited_chrome_left(profile: &Profile) -> Outcome {
 impl Drop for Browser {
     fn drop(&mut self) {
         drop(self.chrome.take());
-        let gone = self.profile.wait_until_every_process_is_gone();
+        let gone = self.profile.log.wait_until_every_process_is_gone();
         let removed = fs::remove_dir_all(&self.profile.folder);
         if !thread::panicking() {
             assert!(gone.is_ok(), "a Chrome process outlived its test: {gone:?}");
@@ -163,6 +163,16 @@ async fn heard<E: EventKind>(
         }
     })
     .await?
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Serialize)]
+struct GetInfo {}
+
+#[cfg(target_os = "macos")]
+impl Command for GetInfo {
+    const METHOD: &'static str = "SystemInfo.getInfo";
+    type Reply = Value;
 }
 
 #[derive(Serialize)]
@@ -518,6 +528,23 @@ async fn a_target_that_appears_and_goes_is_seen_twice_and_refuses_a_session() ->
     Ok(())
 }
 
+/// The virtual graphics processor of GitHub's Mac hangs by chance, so a step of ci.yml turns it off with a policy.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn on_githubs_mac_chrome_draws_without_the_graphics_processor() -> Outcome {
+    let browser = Browser::start().await?;
+    let info = browser.ask(None, &GetInfo {}).await?;
+    let status = &info["gpu"]["featureStatus"];
+    let drawn = &status["gpu_compositing"];
+    assert!(drawn.is_string(), "{status}");
+    let on_githubs_mac = std::env::var_os("GITHUB_ACTIONS").is_some();
+    assert!(
+        !on_githubs_mac || drawn == "disabled_software",
+        "Chrome does not follow the policy: {status}"
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_launch_of_a_missing_chrome_fails_with_the_shells_exit_code() -> Outcome {
     let (profile, stderr) = Profile::new()?;
@@ -527,7 +554,7 @@ async fn a_launch_of_a_missing_chrome_fails_with_the_shells_exit_code() -> Outco
         return Err("a missing Chrome started".into());
     };
     assert!(matches!(status.code(), Some(126 | 127)), "{status}");
-    let log = profile.wait_until_every_process_is_gone()?;
+    let log = profile.log.wait_until_every_process_is_gone()?;
     assert!(log.contains("no such Chrome"), "{log}");
     fs::remove_dir_all(&profile.folder)?;
     Ok(())
@@ -542,7 +569,7 @@ async fn a_program_that_never_answers_is_killed_with_its_helper_when_its_caller_
     write_program(&silent, and_a_helper)?;
     let launched = within(AT_ONCE, launch(&silent, &profile.flags(), stderr)).await;
     assert!(launched.is_err());
-    profile.wait_until_every_process_is_gone()?;
+    profile.log.wait_until_every_process_is_gone()?;
     fs::remove_dir_all(&profile.folder)?;
     Ok(())
 }
@@ -565,7 +592,7 @@ async fn a_chrome_that_ends_is_seen_at_once_while_a_helper_it_started_lives_on()
         return Err("a program that exits started".into());
     };
     assert_eq!(status.code(), Some(3));
-    profile.wait_until_every_process_is_gone()?;
+    profile.log.wait_until_every_process_is_gone()?;
     fs::remove_dir_all(&profile.folder)?;
     Ok(())
 }

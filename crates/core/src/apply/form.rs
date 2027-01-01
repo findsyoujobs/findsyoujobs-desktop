@@ -106,6 +106,8 @@ pub(super) struct Field {
     pub twins: u32,
     #[serde(default)]
     pub dates_signature: bool,
+    #[serde(default)]
+    pub is_of_another: bool,
 }
 
 pub(super) fn keyed<'a>(
@@ -1046,6 +1048,7 @@ mod banner_tests {
             choices: choices.collect(),
             twins: 0,
             dates_signature: false,
+            is_of_another: false,
         }
     }
 

@@ -9,6 +9,7 @@ use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status};
 
 use super::ask::{self, Material};
+use super::contact::{Contact, mark_those_of_another};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
 use super::words::{Said, Want, shows};
@@ -253,6 +254,8 @@ impl Filler {
     pub fn turn(&mut self) {
         self.page += 1;
         self.filled_before += self.count(AnswerState::Filled);
+        let asked = self.plan.keys().filter_map(Contact::of_the_candidate);
+        self.me.asked_on_earlier_pages.extend(asked);
         self.plan.clear();
         self.wrong.clear();
         self.places.clear();
@@ -277,9 +280,9 @@ impl Filler {
     pub async fn fill_page(&mut self) -> Result<(), Stop> {
         for _ in 0..MOST_LOOKS {
             self.sheet.end_banner().await?;
-            let mut spots = self.sheet.fields().await?;
+            let mut spots = self.fields().await?;
             if self.add_entries(&spots).await? {
-                spots = self.sheet.fields().await?;
+                spots = self.fields().await?;
             }
             self.me.has_code_apart |= spots.iter().any(|spot| is_phone_code(&spot.field));
             for spot in &spots {
@@ -306,6 +309,13 @@ impl Filler {
         Err(Stop::new(Status::Failed, ErrorCode::FormStuck, detail))
     }
 
+    async fn fields(&self) -> Result<Vec<Spot>, BrowserError> {
+        let mut spots = self.sheet.fields().await?;
+        let page = spots.iter_mut().map(|spot| (&spot.key, &mut spot.field));
+        mark_those_of_another(page.collect(), &self.me.asked_on_earlier_pages);
+        Ok(spots)
+    }
+
     /// Presses "Add" until the page has room for every job and every degree of the resume.
     async fn add_entries(&self, spots: &[Spot]) -> Result<bool, Stop> {
         let mut has_added = false;
@@ -316,8 +326,7 @@ impl Filler {
             for _ in shown..self.me.heads(part).len() {
                 let buttons = self.sheet.buttons().await?.into_iter();
                 let mut adds = buttons.filter(|(_, one)| {
-                    let heading = Said::new(&format!("{} {}", one.section, one.text));
-                    one.adds() && Part::named(&heading) == Some(part)
+                    one.adds() && Part::named([&one.section, &one.text]) == Some(part)
                 });
                 let Some((node, _)) = adds.next() else {
                     break;
@@ -692,7 +701,7 @@ impl Filler {
                 };
                 return Err(self.not_filled(&lost, code).await?);
             }
-            let spots = self.sheet.fields().await?;
+            let spots = self.fields().await?;
             for spot in spots {
                 if is_missing(&spot.field) {
                     strays.push(spot);
@@ -767,7 +776,7 @@ impl Filler {
     /// Keeps each answer that the candidate put in the form while they had it. On a page the app has
     /// not read yet, it cannot tell theirs from the form's own.
     pub async fn adopt(&mut self) -> Result<(), Stop> {
-        let spots = self.sheet.fields().await?;
+        let spots = self.fields().await?;
         if !spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
             self.turn();
         } else {

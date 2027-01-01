@@ -268,6 +268,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         today: [1970, 1, 1],
         resume,
         has_code_apart: false,
+        asked_on_earlier_pages: Vec::new(),
     };
     let tab = ctx.browser.open(Jar::Profile).await?;
     let sheet = Sheet::new(ctx.clone(), tab);
@@ -286,6 +287,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
     me.today = sheet.today().await?;
     let material = Material {
         facts: me.sheet(),
+        own: me.own_contacts(),
         resume: found.own,
         posting: format!(
             "Title: {}\nCompany: {}\nLocation: {}\n\n{}",

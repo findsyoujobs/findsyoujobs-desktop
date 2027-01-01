@@ -3,6 +3,7 @@
 
 mod ask;
 mod code;
+mod contact;
 mod fill;
 mod form;
 pub mod page;

@@ -15,9 +15,27 @@ const HOUR: i64 = 3_600_000;
 /// Midnight of that day.
 const TODAY: i64 = NOW - 9 * HOUR;
 
+/// Each country that Indeed lists, and its site there.
+fn sites_of_indeed() -> Result<Vec<(String, String)>, Box<dyn std::error::Error>> {
+    let page = Document::from(fixture("boards/indeed-worldwide.html")?);
+    let mut sites = Vec::new();
+    for link in page.select("li a").iter() {
+        let country = match &*link.attr("data-country-code").ok_or("no country")? {
+            "uk" => "GB".to_owned(),
+            code => code.to_uppercase(),
+        };
+        let site = link.attr("href").ok_or("no address")?;
+        sites.push((country, site.to_string()));
+    }
+    sites.sort();
+    Ok(sites)
+}
+
 fn row(name: &str) -> Result<&'static JobBoard, Box<dyn std::error::Error>> {
     let rows: &'static [JobBoard] = shipped()?.rows.leak();
-    let row = rows.iter().find(|row| row.name == name);
+    let sites: Vec<_> = rows.iter().filter(|row| row.name == name).collect();
+    let of_india = sites.iter().find(|row| row.serves("IN"));
+    let row = of_india.or(sites.first()).copied();
     Ok(row.ok_or(format!("no row {name}"))?)
 }
 
@@ -54,13 +72,16 @@ fn posted_at(posted: &str) -> Result<Option<i64>, Box<dyn std::error::Error>> {
 #[test]
 fn every_row_says_where_a_job_board_works_and_where_its_apply_button_leads() -> Checked {
     let rows = shipped()?.rows;
-    let read: Vec<_> = rows
-        .iter()
-        .map(|row| {
-            let countries: Vec<&str> = row.countries.iter().map(String::as_str).collect();
-            (&*row.name, countries, row.needs_sign_in, row.apply)
-        })
-        .collect();
+    let sites = sites_of_indeed()?;
+    let of_indeed = sites.iter().map(|(country, _)| &**country).collect();
+    let mut read: Vec<(&str, Vec<&str>, bool, ApplyAt)> = Vec::new();
+    for row in &rows {
+        let countries = row.countries.iter().map(String::as_str);
+        match read.last_mut().filter(|(name, ..)| *name == row.name) {
+            Some((_, sites, ..)) => sites.extend(countries),
+            None => read.push((&row.name, countries.collect(), row.needs_sign_in, row.apply)),
+        }
+    }
     assert_eq!(
         read,
         [
@@ -69,7 +90,7 @@ fn every_row_says_where_a_job_board_works_and_where_its_apply_button_leads() -> 
             ("reed", vec!["GB"], false, ApplyAt::BoardSignIn),
             ("foundit", vec!["IN"], false, ApplyAt::BoardSignIn),
             ("glassdoor", vec!["IN"], false, ApplyAt::Employer),
-            ("indeed", vec!["IN"], false, ApplyAt::BoardSignIn),
+            ("indeed", of_indeed, false, ApplyAt::BoardSignIn),
             ("instahyre", vec!["IN"], false, ApplyAt::BoardSignIn),
             ("naukri", vec!["IN"], false, ApplyAt::BoardSignIn),
         ]
@@ -233,7 +254,10 @@ fn every_row_reads_the_results_of_its_recorded_page() -> Checked {
     ] {
         let row = row(name)?;
         let page = Document::from(fixture(&format!("boards/{name}.html"))?);
-        assert!(page.select(&row.total).exists(), "{name} says no total");
+        let total = row.total.iter().any(|total| page.select(total).exists());
+        let none = row.none.iter().any(|none| page.select(none).exists());
+        assert_ne!(total, row.none.is_some(), "{name} says no total");
+        assert!(!none, "{name} says that it has no job");
         let mut listing = Listing::default();
         row.add(&mut listing, cards(row, &page), Some(country), NOW);
         let read = (listing.postings.len(), listing.rejected.len());
@@ -274,6 +298,10 @@ fn a_search_goes_to_the_address_of_its_page_by_the_boards_own_place_names() -> C
     assert_eq!(agency.place("Bavaria"), "Bayern (Bundesland)");
     assert_eq!(agency.place("Leipzig"), "Leipzig");
     assert_eq!(row("reed")?.place("Scotland"), "");
+    assert_eq!(row("indeed")?.place("State of Berlin"), "Berlin");
+    assert_eq!(row("indeed")?.place("Mazovia"), "mazowieckie");
+    assert_eq!(row("indeed")?.place("İzmir Province"), "İzmir");
+    assert_eq!(row("indeed")?.place("Munich"), "Munich");
     let third = agency.results("C++ & Rust", &agency.place("Munich"), 3);
     let asked =
         "?angebotsart=1&was=C%2B%2B+%26+Rust&wo=M%C3%BCnchen&umkreis=25&sort=veroeffdatum&page=3";
@@ -282,6 +310,22 @@ fn a_search_goes_to_the_address_of_its_page_by_the_boards_own_place_names() -> C
     let second = glassdoor.results("Bürokraft Pune", &glassdoor.place("Pune"), 2);
     let asked = "B%C3%BCrokraft%20Pune-jobs-SRCH_IC2856202_KO0,14_IP2.htm?fromAge=7";
     assert_eq!(second, format!("https://www.glassdoor.co.in/Job/{asked}"));
+    Ok(())
+}
+
+#[test]
+fn a_board_with_a_site_for_each_country_searches_the_one_of_the_wanted_country() -> Checked {
+    let rows = shipped()?.rows;
+    for (country, site) in sites_of_indeed()? {
+        let mut sites = rows.iter().filter(|row| row.name == "indeed");
+        let row = sites.find(|row| row.serves(&country)).ok_or(&*country)?;
+        assert_eq!(row.url, format!("{site}/jobs"));
+        assert_eq!(row.countries, [&*country]);
+        let search = format!("{site}/jobs?q=Pilot&l=&fromage=7");
+        assert_eq!(row.results("Pilot", "", 1), search);
+        let job = row.by_id.as_ref().ok_or(&*country)?;
+        assert_eq!(job.address, format!("{site}/viewjob?jk={{id}}"));
+    }
     Ok(())
 }
 
@@ -306,7 +350,8 @@ fn only_a_board_with_the_page_in_its_address_has_a_second_page() -> Checked {
     }
     let single: Vec<_> = paged.iter().filter(|(_, is_paged)| !is_paged).collect();
     let names: Vec<_> = single.iter().map(|(name, _)| &**name).collect();
-    assert_eq!(names, ["foundit", "indeed", "instahyre"]);
+    let indeed = vec!["indeed"; sites_of_indeed()?.len()];
+    assert_eq!(names, [&["foundit"], &indeed[..], &["instahyre"]].concat());
     Ok(())
 }
 

@@ -217,3 +217,13 @@ A form here has only the questions that a test names. The others were cut. `crat
 `jotform-readings.json` holds all 354 fields of 7 employers' application forms on Jotform, in the order of the page, with the address of each form. The app's own reader, `crates/core/src/apply/form.js`, gave them in the app's own headless Chrome on 2026-12-31 at 09:48 to 09:51 IST. These are the readings from before the app touched a form, and the app sent nothing to these employers. The test in `crates/core/src/apply/rules/captured_test.rs` reads the file.
 
 The values in `value`, such as "12-31-2026", are the ones that the page itself held when it opened. The options of the lists were cut, so `choices` is empty. The reader gives `signs` since commit `c90d783f` of that day, after these readings, so it is `false` here by hand. The readings do not say whether the page calls a field a signature.
+
+## The readings of Cook's and TLC Nurseries' forms
+
+`contact-readings.json` holds all 145 fields of 2 employers' application forms, [Cook's Buffet](https://cooksbuffetdeland.com/apply.html) with 48 and [TLC Nurseries](https://www.tlcnurseries.com/employment) with 97, in the order of the page. The app's own reader gave them on the same morning and in the same way as the 7 on Jotform, and the app sent nothing to these employers. The options of the lists were cut, and `signs` is `false` by hand, as there. The test in `crates/core/src/apply/rules/contact_test.rs` reads both files.
+
+## The 2 addresses of MedSpeed
+
+A further file, `jobvite-2-addresses.html`, is from [MedSpeed's posting onJyAfwY](https://jobs.jobvite.com/medspeed/job/onJyAfwY/apply) on Jobvite, "Box Truck Driver", recorded on 2026-08-11 at 17:31:36 IST by the old app's survey of forms. The form asks for the candidate's address, and later under the same heading for an "Address" once more. SHA-256: `09bf7d6e95edfdf38ea9dda845ff299af3acb75689afe11555f84e0cfa0a1ef1`.
+
+The recording holds the first 21 questions of the form, up to "Expiration Date", and its button to send. It leaves out the questions after them, the part for the resume, the scripts, the comments, the frames, the images, and the attributes that Angular, Jobvite's own scripts and the survey put on an element.
