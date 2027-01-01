@@ -63,7 +63,7 @@ export function inProgress(cards: readonly ApplicationCard[]): number {
   return cards.filter(({ stage, is_archived }) => stage !== "rejected" && !is_archived).length;
 }
 
-/** Asks the core for the applications, again each time a resume moves or the app read new mail, and sends it 1 change at a time, so that the last answer holds every change before it. `putAway` hears that a job came back to Discover or left it. */
+/** Asks the core for the applications, again each time a resume moves or the app read new mail or a reply to a referral ask, and sends it 1 change at a time, so that the last answer holds every change before it. `putAway` hears that a job came back to Discover or left it. */
 export function startApplications(putAway: () => void): ApplicationsStore {
   const watchers = new Set<() => void>();
   let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: false, showArchived: false, drafts: new Map() };
@@ -214,7 +214,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
 
   startLoad();
   on("operation.changed", ({ id, kind, state: now, progress, progress_note }) => {
-    if ((kind === "mail_check" || kind === "mail") && now !== "queued" && now !== "running") reload();
+    if ((kind === "mail_check" || kind === "mail" || kind === "referral_reply") && now !== "queued" && now !== "running") reload();
     if (kind === "apply" && progress !== null) sending.moved(id, progress_note);
     if ((kind !== "tailor" && kind !== "apply") || progress !== null) return;
     reload();

@@ -130,9 +130,15 @@ impl Search {
         }
         let mut places: Vec<String> = Vec::new();
         for place in located {
-            let name = place.city.or(place.region).unwrap_or_default();
+            let code = place.country.code;
+            let name = match (place.city, place.region) {
+                (Some(city), Some(state)) if board.with_state.iter().any(|with| with == code) => {
+                    format!("{city}, {state}")
+                }
+                (city, region) => city.or(region).unwrap_or_default(),
+            };
             let name = board.place(&name);
-            if board.serves(place.country.code) && !places.contains(&name) {
+            if board.serves(code) && !places.contains(&name) {
                 places.push(name);
             }
         }

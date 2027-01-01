@@ -42,9 +42,9 @@ test("R4.23, R4.29: step 6 says what the mailbox is for, advises a new address, 
   const core = atMailbox();
   const user = await launch(core);
   await heading("Job-search mailbox");
-  await heading("Set up your job search. 4 of 6 ready, 1 skipped.", 1);
-  expect(screen.getByText("Step 6 of 6")).toBeTruthy();
-  expect(screen.getByText("Optional")).toBeTruthy();
+  await heading("Set up your job search. 4 of 7 ready, 1 skipped.", 1);
+  expect(screen.getByText("Step 6 of 7")).toBeTruthy();
+  expect(screen.getAllByText("Optional")).toHaveLength(2);
   expect(await screen.findByText("The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. If you skip this step, each application stays Not confirmed until you mark it.")).toBeTruthy();
   expect(text("Best: a new address only for your job search. The app reads all mail in the mailbox, so keep your personal mail out of it.")).toBeTruthy();
   await vi.waitFor(() => expect(text(`Your resume shows ${onResume}. Sign in to that mailbox, so 1 address is used everywhere.`)).toBeTruthy());
@@ -57,12 +57,12 @@ test("R4.23, R4.29: step 6 says what the mailbox is for, advises a new address, 
   await press(user, "Make a Gmail address");
   expect(asked(core, "app.open_external")).toEqual([{ url: "https://accounts.google.com/signup" }]);
   await press(user, skip);
-  await heading("Discover", 1);
+  await heading("LinkedIn");
   expect(asked(core, "onboarding.complete")).toEqual([{ step: "mailbox" }]);
   expect(asked(core, "mail.enable")).toEqual([]);
 });
 
-test("a sign-in with Google turns the reading of all mail on, shows the mailbox, and Continue ends the setup", async () => {
+test("a sign-in with Google turns the reading of all mail on, shows the mailbox, and Continue goes to step 7", async () => {
   const core = atMailbox("asha.jobs@gmail.com");
   const yes = hold(core, "mail.sign_in");
   const user = await launch(core);
@@ -78,7 +78,7 @@ test("a sign-in with Google turns the reading of all mail on, shows the mailbox,
   expect(screen.queryByRole("button", { name: skip })).toBeNull();
   expect(asked(core, "onboarding.complete")).toEqual([]);
   await press(user, "Continue");
-  await heading("Discover", 1);
+  await heading("LinkedIn");
 });
 
 test("a skip while Google waits ends the sign-in too", async () => {
@@ -88,7 +88,7 @@ test("a skip while Google waits ends the sign-in too", async () => {
   await press(user, "Sign in with Google");
   await screen.findByRole("heading", { name: "Waiting for Google" });
   await press(user, skip);
-  await heading("Discover", 1);
+  await heading("LinkedIn");
   expect(asked(core, "mail.cancel_sign_in")).toHaveLength(1);
 });
 
@@ -157,7 +157,7 @@ test("a change that the core refuses says so above the button", async () => {
   expect(alert.textContent).toContain("keychain_unavailable");
 });
 
-test("a mailbox state that did not open says why, and a skip still ends the setup", async () => {
+test("a mailbox state that did not open says why, and a skip still goes to step 7", async () => {
   const core = atMailbox();
   core.refusals.set("mail.status", { code: "store_failed", detail: "disk full" });
   const user = await launch(core);
@@ -166,7 +166,7 @@ test("a mailbox state that did not open says why, and a skip still ends the setu
   await press(user, "Try again");
   await screen.findByRole("button", { name: "Sign in with Google" });
   await press(user, skip);
-  await heading("Discover", 1);
+  await heading("LinkedIn");
 });
 
 test("the row of step 6 keeps its line until the user is there, and waits for them while they change an earlier step", async () => {

@@ -1,20 +1,24 @@
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import type { ApplicationsStore } from "../applications/tracker";
 import { CoreError } from "../api/client";
 import type { Duplicate, ErrorCode, Job, Missing } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
+import type { ReferralsStore } from "../referrals/store";
+import { waitPill } from "../referrals/words";
 import { eachCost } from "../settings/cost";
-import type { ModelsStore } from "../settings/models";
+import type { ModelsState, ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
 import { Avatar } from "../Avatar";
 import { Fit, type Setting } from "./Fit";
+import { ReferrerForm } from "./ReferrerForm";
 import { Ring } from "./Score";
 import type { DiscoverStore, Failed } from "./store";
-import { ago, boardName, moment, parts, payWords, place } from "./words";
+import { ago, boardName, count, daysWords, moment, parts, payWords, place } from "./words";
 
 const quiet = "flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-fill px-3.5 text-14 font-semibold";
+const main = "flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-acc px-4 text-14 font-bold text-white disabled:opacity-50";
 const small = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat";
 
 type Props = { shell: Ready; store: DiscoverStore; job: Job };
@@ -146,19 +150,47 @@ function NotApplied({ shell: { t }, error, set }: { shell: Ready; error: unknown
   );
 }
 
+function Refers({ shell, store, job }: Props) {
+  const { t } = shell;
+  const [isOpen, setOpen] = useState(false);
+  const { referrer } = job;
+  const open = () => setOpen(true);
+  return (
+    <>
+      {referrer === null ? (
+        <button type="button" onClick={open} className="flex min-h-[31px] items-center gap-2 self-start rounded-[9px] bg-fill px-3 text-13 font-semibold">
+          <Icon name="people" size={15} />
+          {t("discover.referrer.add")}
+        </button>
+      ) : (
+        <State icon="people" title={t("discover.referrer.title", { name: referrer.name })} line={t(referrer.may_name ? "discover.referrer.named" : "discover.referrer.unnamed")}>
+          <button type="button" onClick={open} className={small}>
+            {t("discover.referrer.change")}
+          </button>
+        </State>
+      )}
+      {isOpen && <ReferrerForm shell={shell} store={store} job={job} close={() => setOpen(false)} />}
+    </>
+  );
+}
+
 /** The applications, and the way to 1 of them. */
 export type Tracking = { applications: ApplicationsStore; track: (id: string) => void; ask: (job: string) => void };
 
 const written = { writing: "discover.applied.writing", ready: "discover.applied.ready", out_of_date: "discover.applied.ready", not_written: "discover.applied.not_written" } as const;
 
 /** The application of this job: how far its resume is, the way to it and the way back. */
-function Started({ shell: { t }, job, applications, track }: { shell: Ready; job: Job } & Omit<Tracking, "ask">) {
+function Started({ shell, store, job, referrals, applications, track }: Props & { referrals: ReferralsStore } & Omit<Tracking, "ask">) {
+  const { t } = shell;
   const { list, moved } = useSyncExternalStore(applications.subscribe, applications.read);
+  const { people } = useSyncExternalStore(referrals.subscribe, referrals.read);
   const card = list.phase === "listed" ? list.cards.find(({ job_id }) => job_id === job.id) : undefined;
   if (card === undefined) return null;
+  const asked = people.phase === "listed" ? people.list.jobs.find(({ job_id }) => job_id === job.id) : undefined;
+  const wait = people.phase === "listed" && asked ? waitPill(shell, asked, people.list.account.settings.wait_days) : undefined;
   return (
     <div role="status" className="flex flex-col gap-2">
-      <State icon="check" title={t("discover.applied.title")} line={t(written[card.resume ?? "not_written"])}>
+      <State icon="check" title={t("discover.applied.title")} line={wait ? `${wait.words}.` : t(written[card.resume ?? "not_written"])}>
         {!card.is_sent && (
           <button type="button" title={t("applications.put.remove_tip")} onClick={() => applications.put("remove", card)} className={small}>
             {t("applications.undo")}
@@ -169,18 +201,36 @@ function Started({ shell: { t }, job, applications, track }: { shell: Ready; job
         </button>
       </State>
       {moved?.error !== undefined && moved.card.id === card.id && <Failure t={t} title={t(`applications.failed.${moved.act}`)} error={moved.error} />}
+      {!card.is_sent && <Refers key={job.id} shell={shell} store={store} job={job} />}
     </div>
   );
 }
 
-export function JobDetail(props: Props & Tracking & { models: ModelsStore; moved: boolean; failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void; starting: boolean }) {
-  const { shell, store, models, job, moved, failed, missing, set, starting, applications, track, ask } = props;
+function useReferral(shell: Ready, store: ReferralsStore, known: ModelsState): { tip: string; line: string; failed: ReactNode } | undefined {
+  const { people, failed } = useSyncExternalStore(store.subscribe, store.read);
+  if (people.phase !== "listed") return undefined;
+  const { t, settings } = shell;
+  const { state, settings: chosen } = people.list.account;
+  if (state === "off" || !chosen.asks_first) return undefined;
+  const { people_per_job, wait_days } = chosen;
+  const words = { count: people_per_job, number: count(settings.language, people_per_job), days: daysWords(settings.language, wait_days) };
+  return {
+    tip: t(wait_days === 0 ? "referrals.start.tip_at_once" : "referrals.start.tip", words),
+    line: joined(t("referrals.start.line"), eachCost(shell, known, "draft")),
+    failed: failed?.act === "start" ? <Failure t={t} title={t("referrals.failed.start")} error={failed.error} /> : null,
+  };
+}
+
+export function JobDetail(props: Props & Tracking & { models: ModelsStore; referrals: ReferralsStore; moved: boolean; failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void; starting: boolean }) {
+  const { shell, store, models, referrals, job, moved, failed, missing, set, starting, applications, track, ask } = props;
   const { t, settings } = shell;
   const known = useSyncExternalStore(models.subscribe, models.read);
   const { language } = settings;
   const { url } = job;
   const act = shownHere.find((name) => name === failed?.act);
   const board = boardName(job.source);
+  const referral = useReferral(shell, referrals, known);
+  const isOpen = job.closed_at === null && job.trashed_at === null;
   const canApply = !starting && !job.is_tracked && !job.duplicates.some(({ is_tracked }) => is_tracked);
   return (
     <article aria-label={job.title} className="flex max-w-[860px] flex-col gap-4">
@@ -202,13 +252,14 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; moved
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {job.closed_at === null && job.trashed_at === null && (
-          <button
-            type="button"
-            disabled={!canApply}
-            onClick={() => store.apply(job.id)}
-            className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-acc px-4 text-14 font-bold text-white disabled:opacity-50"
-          >
+        {isOpen && referral && (
+          <button type="button" title={referral.tip} disabled={!canApply} onClick={() => void referrals.start(job.id)} className={main}>
+            <Icon name="people" size={16} />
+            {t("referrals.start.button")}
+          </button>
+        )}
+        {isOpen && (
+          <button type="button" disabled={!canApply} onClick={() => store.apply(job.id)} className={referral ? `${quiet} disabled:opacity-50` : main}>
             {t("discover.apply")}
           </button>
         )}
@@ -229,12 +280,13 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; moved
           </button>
         )}
       </div>
-      {canApply && job.closed_at === null && job.trashed_at === null && (
-        <p className="text-12.5 leading-1.45 text-ink3">{joined(t("discover.apply_line"), eachCost(shell, known, "tailor"))}</p>
-      )}
+      {canApply && isOpen && referral && <p className="text-12.5 leading-1.45 text-ink3">{joined(`${referral.tip}.`, referral.line)}</p>}
+      {canApply && isOpen && <p className="text-12.5 leading-1.45 text-ink3">{joined(t("discover.apply_line"), eachCost(shell, known, "tailor"))}</p>}
+      {referral?.failed}
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}
-      {job.is_tracked && <Started shell={shell} job={job} applications={applications} track={track} />}
+      {canApply && isOpen && <Refers key={job.id} shell={shell} store={store} job={job} />}
+      {job.is_tracked && <Started shell={shell} store={store} job={job} referrals={referrals} applications={applications} track={track} />}
       <States shell={shell} store={store} job={job} moved={moved} />
       <Fit shell={shell} store={store} models={known} job={job} missing={missing} failed={failed} />
       <Posting shell={shell} store={store} job={job} failed={failed} />

@@ -315,6 +315,8 @@ export type ErrorCode =
   | "field_not_filled"
   | "submit_refused"
   | "submit_unconfirmed"
+  | "stopped_before_submit"
+  | "request_held_back"
   | "already_sent"
   | "form_on_its_way"
   | "application_rejected"
@@ -348,7 +350,14 @@ export type ErrorCode =
   | "no_choose"
   | "no_type"
   | "no_upload"
-  | "element_expired";
+  | "element_expired"
+  | "people_off"
+  | "people_signed_out"
+  | "people_checkpoint"
+  | "people_paused"
+  | "person_gone"
+  | "site_changed"
+  | "ask_is_out";
 /**
  * Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the
  * form went out or may have, and an application has 1 such run at most.
@@ -402,11 +411,31 @@ export type ApplicationEventKind =
   /**
    * A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.
    */
-  | "form_tried";
+  | "form_tried"
+  /**
+   * A person whom the app asked for a referral wrote back. `replies` holds it, so no event is ever
+   * stored for it.
+   */
+  | "person_replied"
+  /**
+   * The form that went out said who referred the candidate. `form_answers` holds it, so no event is
+   * ever stored for it.
+   */
+  | "referral_answered";
 /**
  * Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
  */
 export type RequestedBy = "user" | "agent" | "schedule" | "app";
+/**
+ * What a reply says to the ask.
+ */
+export type ReplyAnswer =
+  | "yes"
+  | "no"
+  /**
+   * A question, or a request such as a link to the job.
+   */
+  | "other";
 /**
  * Who found out what a mail says.
  */
@@ -427,6 +456,10 @@ export type AnswerSource =
    * What the candidate looks for, such as the pay floor.
    */
   | "search"
+  /**
+   * Who refers the candidate for this job.
+   */
+  | "referral"
   /**
    * A rule of the app, such as the decline option of a question about gender.
    */
@@ -504,6 +537,13 @@ export type Hand =
        * Presses or lifts a key, by its names in the browser's own events.
        */
       type: "key";
+    }
+  | {
+      text: string;
+      /**
+       * Writes a text at once, as a paste does.
+       */
+      type: "text";
     };
 /**
  * What the mouse does.
@@ -591,6 +631,56 @@ export type Kind = "score" | "tailor" | "cover" | "research" | "extract" | "draf
  * Who a message is from. `tool` is 1 step of Casey's.
  */
 export type ChatRole = "user" | "casey" | "tool";
+/**
+ * What an account spends on the site.
+ */
+export type PeopleMeter = "notes" | "invites" | "messages";
+/**
+ * How far back a budget looks.
+ */
+export type PeopleWindow = "hour" | "day" | "week" | "month";
+/**
+ * What the site showed.
+ */
+export type PeopleSignal =
+  /**
+   * It asked the app to slow down.
+   */
+  | "throttled"
+  /**
+   * It takes no more sends of 1 kind.
+   */
+  | "limit"
+  /**
+   * It limits the account.
+   */
+  | "restricted";
+/**
+ * How far a cap drops after the site gave a signal, and whether the pause doubles.
+ */
+export type BackOff = "safest" | "moderate" | "most_aggressive";
+/**
+ * What the candidate pays the site for.
+ */
+export type PeopleMembership = "free" | "premium" | "sales_navigator" | "recruiter_lite";
+/**
+ * Where the candidate's account on the site stands.
+ */
+export type PeopleAccountState =
+  | "connected"
+  | "signed_out"
+  /**
+   * The candidate has not connected it, or disconnected it.
+   */
+  | "off"
+  /**
+   * The site asks the candidate to prove who they are.
+   */
+  | "checkpoint"
+  /**
+   * The session works again after a check, and the candidate has not said that asks go on.
+   */
+  | "to_continue";
 export type FindingCode =
   | "line_twice"
   | "nothing_picked"
@@ -810,6 +900,11 @@ export type Step =
    */
   | "mailbox"
   /**
+   * The site where the app asks for referrals, which the user may skip. A build with no module
+   * for a site has no such step.
+   */
+  | "people"
+  /**
    * The user finished, and sees onboarding no more.
    */
   | "done";
@@ -842,6 +937,129 @@ export type ScanEvery =
  * Where the work happens.
  */
 export type WantedWorkplace = "remote" | "hybrid" | "onsite";
+/**
+ * Why an application goes out when it does.
+ */
+export type WaitEnd =
+  /**
+   * The days that the candidate chose are over.
+   */
+  | "days_over"
+  /**
+   * Somebody answered.
+   */
+  | "reply"
+  /**
+   * Nobody is left to ask or to wait for.
+   */
+  | "nobody_left"
+  /**
+   * The candidate chose not to wait.
+   */
+  | "no_wait";
+export type AskKind =
+  | "message"
+  /**
+   * A connection invite. Its text is the note, and an empty one goes with no note.
+   */
+  | "invite";
+/**
+ * Where an ask stands. From `sending` on it went out or may have.
+ */
+export type AskState =
+  | "queued"
+  | "sent"
+  /**
+   * The app is past the click, and reads what became of it.
+   */
+  | "sending"
+  /**
+   * Nothing went out, and the site proves it.
+   */
+  | "not_sent"
+  /**
+   * The app cannot tell. It never sends it again.
+   */
+  | "unconfirmed"
+  /**
+   * The candidate stopped it before it went out.
+   */
+  | "cancelled";
+/**
+ * Why nothing goes to a person.
+ */
+export type NotAsked =
+  | "already_connected"
+  /**
+   * The candidate said never to ask them.
+   */
+  | "never"
+  /**
+   * The candidate stopped the ask.
+   */
+  | "stopped"
+  /**
+   * The candidate had invited them before the app found them.
+   */
+  | "already_invited"
+  /**
+   * The site wants their email address with an invite.
+   */
+  | "asks_for_email"
+  /**
+   * The site offers no invite to them.
+   */
+  | "no_invite"
+  /**
+   * The site takes no message to them.
+   */
+  | "not_connected"
+  /**
+   * A message of the candidate's own waits in the box.
+   */
+  | "draft_in_the_way"
+  /**
+   * It never showed on the site.
+   */
+  | "not_there";
+/**
+ * What a person does at the company, from their own headline.
+ */
+export type PersonRole = "hiring_manager" | "peer" | "recruiter" | "leadership" | "other";
+/**
+ * Where a person stands, from the ask to the answer.
+ */
+export type PersonStanding =
+  | "queued"
+  | "invite_sent"
+  | "message_sent"
+  | "accepted"
+  | "referred"
+  | "declined"
+  /**
+   * Nobody asked them.
+   */
+  | "found"
+  /**
+   * The ask waits for the site.
+   */
+  | "paused"
+  /**
+   * The app is past the click, and looks for it on the site.
+   */
+  | "checking"
+  /**
+   * The application went on, and no answer came.
+   */
+  | "no_reply"
+  /**
+   * They wrote, and the candidate has to write back.
+   */
+  | "replied"
+  /**
+   * The app cannot tell whether the ask went out.
+   */
+  | "not_confirmed";
 /**
  * The output of `resume.get`: `null` before the first save.
  */
@@ -940,6 +1158,10 @@ export type Work =
    */
   | "mail_check"
   /**
+   * Finding people who can refer the candidate, and asking them.
+   */
+  | "referral"
+  /**
    * The test of a provider.
    */
   | "llm_test";
@@ -977,6 +1199,13 @@ export type Event =
        * A chat has a new message, name, level or turn.
        */
       type: "chat.changed";
+    }
+  | {
+      /**
+       * Something changed about the people who can refer the candidate, or about the account on their
+       * site. `referrals.list` has it all.
+       */
+      type: "people.changed";
     };
 
 /**
@@ -1059,6 +1288,10 @@ export interface Contract {
     "apply.take_over": {
       input: ApplicationInput;
       output: ApplicationForm;
+    };
+    "asks.stop": {
+      input: AskInput;
+      output: NoOutput;
     };
     "browser.choose": {
       input: Choose;
@@ -1152,6 +1385,14 @@ export interface Contract {
       input: UndoChange;
       output: Chat;
     };
+    "contacts.never_ask": {
+      input: ContactInput;
+      output: NoOutput;
+    };
+    "contacts.sync": {
+      input: NoInput;
+      output: PeopleAccount;
+    };
     "countries.list": {
       input: NoInput;
       output: Countries;
@@ -1194,6 +1435,10 @@ export interface Contract {
     };
     "jobs.restore": {
       input: JobInput;
+      output: Job;
+    };
+    "jobs.set_referrer": {
+      input: JobReferrer;
       output: Job;
     };
     "jobs.trash": {
@@ -1302,11 +1547,11 @@ export interface Contract {
     };
     "onboarding.complete": {
       input: At;
-      output: At;
+      output: Onboarding;
     };
     "onboarding.state": {
       input: NoInput;
-      output: At;
+      output: Onboarding;
     };
     "operations.cancel": {
       input: OperationInput;
@@ -1324,6 +1569,30 @@ export interface Contract {
       input: OperationInput;
       output: Operation;
     };
+    "people.check": {
+      input: NoInput;
+      output: PeopleAccount;
+    };
+    "people.connect": {
+      input: NoInput;
+      output: PeopleAccount;
+    };
+    "people.disconnect": {
+      input: NoInput;
+      output: PeopleAccount;
+    };
+    "people.get": {
+      input: NoInput;
+      output: PeopleAccount;
+    };
+    "people.resume": {
+      input: NoInput;
+      output: PeopleAccount;
+    };
+    "people.set": {
+      input: PeoplePatch;
+      output: PeopleAccount;
+    };
     "places.suggest": {
       input: Typed;
       output: SuggestedPlaces;
@@ -1335,6 +1604,22 @@ export interface Contract {
     "prefs.save": {
       input: PrefsPatch;
       output: Prefs;
+    };
+    "referrals.discover": {
+      input: ApplicationInput;
+      output: NoOutput;
+    };
+    "referrals.list": {
+      input: NoInput;
+      output: Referrals;
+    };
+    "referrals.resolve_company": {
+      input: CompanyInput;
+      output: NoOutput;
+    };
+    "referrals.start": {
+      input: JobInput;
+      output: Application;
     };
     "resume.get": {
       input: NoInput;
@@ -1681,6 +1966,10 @@ export interface Hold {
  * 1 change in an application's history. A change of the notes names no stage.
  */
 export interface ApplicationEvent {
+  /**
+   * What the form asked and got, of a `referral_answered`.
+   */
+  answer: ReferralAnswer | null;
   at: number;
   /**
    * How the try ended, of a `form_tried`.
@@ -1693,7 +1982,18 @@ export interface ApplicationEvent {
    * The mail that made the app write it, or null.
    */
   mail: CausingMail | null;
+  /**
+   * Who wrote back and what, of a `person_replied`.
+   */
+  reply: HeardReply | null;
   to_stage: ApplicationStage | null;
+}
+/**
+ * What a form that went out said of who referred the candidate.
+ */
+export interface ReferralAnswer {
+  answer: string;
+  question: string;
 }
 /**
  * How 1 try to send a form ended.
@@ -1714,6 +2014,17 @@ export interface CausingMail {
   sender: string;
   sender_name: string;
   subject: string;
+}
+/**
+ * What a person whom the app asked for a referral wrote back.
+ */
+export interface HeardReply {
+  answer: ReplyAnswer;
+  name: string;
+  /**
+   * The first line of the reply.
+   */
+  quote: string;
 }
 /**
  * What the app kept of 1 mail. The text is not here, because the app does not keep it.
@@ -1963,6 +2274,12 @@ export interface Settle {
   sent: boolean;
 }
 /**
+ * The input of `asks.stop`.
+ */
+export interface AskInput {
+  id: string;
+}
+/**
  * The input of `browser.choose`.
  */
 export interface Choose {
@@ -2059,9 +2376,9 @@ export interface LivePage {
    */
   answers: Answers | null;
   /**
-   * The application whose form it holds.
+   * The application whose form it holds, or null for a page that the candidate signs in on.
    */
-  application_id: string;
+  application_id: string | null;
   /**
    * How many pictures of it the window got in the last second. A page that stands still sends none.
    */
@@ -2375,6 +2692,110 @@ export interface UndoChange {
   message_id: string;
 }
 /**
+ * The input of `contacts.never_ask`.
+ */
+export interface ContactInput {
+  id: string;
+}
+/**
+ * The candidate's account on the site, and what they chose for the asks. A time is in milliseconds
+ * since 1970, UTC.
+ */
+export interface PeopleAccount {
+  /**
+   * When the app last read the session as working.
+   */
+  checked_at: number | null;
+  /**
+   * Whether the app reads the session or the replies now.
+   */
+  is_reading: boolean;
+  meters: MeterUse[];
+  /**
+   * The candidate's name there.
+   */
+  name: string;
+  /**
+   * What stops the work there now.
+   */
+  pause: SitePause | null;
+  /**
+   * When it last read the replies.
+   */
+  read_at: number | null;
+  /**
+   * The site's own list of the invites that wait, where the candidate takes one back.
+   */
+  sent_url: string | null;
+  settings: PeopleSettings;
+  /**
+   * The operation that shows the sign-in page now.
+   */
+  signing_in: string | null;
+  /**
+   * The site's name, or null when this build has no module for one.
+   */
+  site: string | null;
+  state: PeopleAccountState;
+  state_since: number;
+}
+/**
+ * How much of 1 meter is used.
+ */
+export interface MeterUse {
+  /**
+   * When the account may do the next one, or null when it may now.
+   */
+  free_at: number | null;
+  meter: PeopleMeter;
+  windows: WindowUse[];
+}
+export interface WindowUse {
+  most: number;
+  /**
+   * The number that the candidate set by hand, which takes the place of the app's estimate.
+   */
+  own: number | null;
+  span: PeopleWindow;
+  used: number;
+}
+/**
+ * What the site showed, and until when the app stays away from it.
+ */
+export interface SitePause {
+  /**
+   * The meter that a limit stops. Any other signal stops all work.
+   */
+  meter: PeopleMeter | null;
+  signal: PeopleSignal;
+  since: number;
+  /**
+   * Null when the site says that it lasts for good.
+   */
+  until: number | null;
+}
+/**
+ * The choices of Settings, Referrals.
+ */
+export interface PeopleSettings {
+  /**
+   * Whether the app asks people for a referral at all.
+   */
+  asks_first: boolean;
+  back_off: BackOff;
+  membership: PeopleMembership;
+  /**
+   * Whether the note of an invite carries the ask. If not, the ask follows the accept.
+   */
+  note_asks: boolean;
+  people_per_job: number;
+  /**
+   * How much of the site's estimated limit the app may use.
+   */
+  risk_pct: number;
+  wait_days: number;
+}
+/**
  * The output of `countries.list`.
  */
 export interface Countries {
@@ -2602,6 +3023,10 @@ export interface Job {
    */
   price: CallPrice | null;
   /**
+   * The person outside the people site whom the user entered for it.
+   */
+  referrer: Referrer | null;
+  /**
    * Why the last try to score it failed.
    */
   score_error: ErrorCode | null;
@@ -2716,6 +3141,20 @@ export interface CallPrice {
   each_usd: number | null;
   model: string;
   provider: string;
+}
+/**
+ * A person outside the people site who refers the candidate for 1 job.
+ */
+export interface Referrer {
+  /**
+   * An email address, a phone number or nothing.
+   */
+  contact: string;
+  /**
+   * They said that the candidate may use their name. Without it, a form that asks gets "No".
+   */
+  may_name: boolean;
+  name: string;
 }
 /**
  * The input of `jobs.list`. A field it leaves out filters nothing.
@@ -2893,6 +3332,13 @@ export interface JobRow {
   text_error: ErrorCode | null;
   title: string;
   workplace: Workplace;
+}
+/**
+ * The input of `jobs.set_referrer`: who refers the user for 1 job, or null for nobody.
+ */
+export interface JobReferrer {
+  id: string;
+  referrer?: Referrer | null;
 }
 /**
  * Every hold that stops a call now, the oldest first. One whose wait is over lets the next call try.
@@ -3293,10 +3739,23 @@ export interface TodaysNudge {
   nudge: Nudge | null;
 }
 /**
- * The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input
- * of `onboarding.complete`.
+ * The input of `onboarding.complete`.
  */
 export interface At {
+  step: Step;
+}
+/**
+ * The output of `onboarding.state` and `onboarding.complete`.
+ */
+export interface Onboarding {
+  /**
+   * The name of the site where the app asks for referrals, or null when this build has no module
+   * for one.
+   */
+  site: string | null;
+  /**
+   * The step the user is at.
+   */
   step: Step;
 }
 /**
@@ -3329,6 +3788,33 @@ export interface Operations {
    * How many operations match, on every page together.
    */
   total: number;
+}
+/**
+ * The input of `people.set`. A field it leaves out stays as it is.
+ */
+export interface PeoplePatch {
+  /**
+   * Only the user changes it.
+   */
+  asks_first?: boolean;
+  back_off?: BackOff;
+  limit?: OwnLimit;
+  membership?: PeopleMembership;
+  note_asks?: boolean;
+  people_per_job?: number;
+  risk_pct?: number;
+  wait_days?: number;
+}
+/**
+ * A limit that the candidate sets by hand. A change of `membership` takes every one away.
+ */
+export interface OwnLimit {
+  meter: PeopleMeter;
+  /**
+   * Null brings the app's estimate back.
+   */
+  most?: number | null;
+  span: PeopleWindow;
 }
 /**
  * The input of `places.suggest` and `titles.suggest`: what the user typed so far.
@@ -3437,6 +3923,160 @@ export interface PrefsPatch {
   scan_every?: ScanEvery;
   titles?: string[];
   workplaces?: WantedWorkplace[];
+}
+/**
+ * Everybody the app found and every ask. A time is in milliseconds since 1970, UTC.
+ */
+export interface Referrals {
+  account: PeopleAccount;
+  /**
+   * The applications that wait or waited for a referral: those that wait first, then the best-scored
+   * job first.
+   */
+  jobs: JobReferral[];
+}
+/**
+ * The people for 1 application.
+ */
+export interface JobReferral {
+  application_id: string;
+  /**
+   * When the application goes out, or null when it waits no more.
+   */
+  applies_at: number | null;
+  /**
+   * Why it goes out then.
+   */
+  applies_because: WaitEnd | null;
+  /**
+   * The companies on the site that the employer can be, while the candidate has to say which. The app
+   * looks for nobody until then.
+   */
+  companies: ListedCompany[];
+  company: string;
+  /**
+   * When the wait ended, or null while it goes on.
+   */
+  ended_at: number | null;
+  /**
+   * Whether it has looked at all.
+   */
+  is_searched: boolean;
+  /**
+   * Whether the app looks for people now.
+   */
+  is_searching: boolean;
+  job_id: string;
+  location: string;
+  /**
+   * The people the app asks come first, in the order it picked them.
+   */
+  people: ReferralPerson[];
+  score: number | null;
+  stage: ApplicationStage;
+  title: string;
+}
+/**
+ * A company as the site lists it.
+ */
+export interface ListedCompany {
+  /**
+   * What the site says under the name, such as the trade and the city.
+   */
+  about: string;
+  /**
+   * The last part of the address of its page.
+   */
+  handle: string;
+  name: string;
+}
+export interface ReferralPerson {
+  accepted_at: number | null;
+  /**
+   * What went to them or will, the oldest first.
+   */
+  asks: SentAsk[];
+  contact_id: string;
+  /**
+   * 1, 2 or 3 steps from the candidate, or null when the site does not say.
+   */
+  degree: number | null;
+  /**
+   * When the app found them for this application.
+   */
+  found_at: number;
+  headline: string;
+  is_archived: boolean;
+  /**
+   * Whether the candidate said never to ask them, also after an ask.
+   */
+  is_never: boolean;
+  location: string;
+  name: string;
+  /**
+   * Why nothing goes to them, or null when something did or when their turn may come.
+   */
+  not_asked: NotAsked | null;
+  /**
+   * The oldest first.
+   */
+  replies: TheirReply[];
+  role: PersonRole;
+  /**
+   * When they came to it.
+   */
+  since: number;
+  standing: PersonStanding;
+  /**
+   * The address of their page on the site.
+   */
+  url: string;
+}
+export interface SentAsk {
+  /**
+   * About when it goes out, or null when it went or the app can't tell.
+   */
+  goes_at: number | null;
+  id: string;
+  kind: AskKind;
+  sent_at: number | null;
+  /**
+   * When the app read on the site how it ended.
+   */
+  settled_at: number | null;
+  /**
+   * How many notes the account has for the month, when this invite takes the last one or finds none left.
+   */
+  spent_notes: number | null;
+  state: AskState;
+  /**
+   * The exact words. An invite with no note has none.
+   */
+  text: string;
+}
+export interface TheirReply {
+  /**
+   * What it says to the ask, or null until a model has read it.
+   */
+  answer: ReplyAnswer | null;
+  /**
+   * Its first line.
+   */
+  quote: string;
+  read_at: number;
+}
+/**
+ * The input of `referrals.resolve_company`.
+ */
+export interface CompanyInput {
+  /**
+   * The handle of 1 of the job's `companies`, or none when the employer is none of them.
+   */
+  handle?: string | null;
+  /**
+   * The application whose employer it is.
+   */
+  id: string;
 }
 /**
  * The user's resume. Its version goes up by 1 with each save.
@@ -3649,6 +4289,10 @@ export interface Settings {
    * no limit.
    */
   spend_limit_month_usd: number | null;
+  /**
+   * Whether the app fills each form and sends none, for a test run on an employer's live form.
+   */
+  stops_before_submit: boolean;
   theme: Theme;
 }
 /**
@@ -3664,6 +4308,7 @@ export interface SettingsPatch {
   scoring_cap?: 1 | 2 | 4 | 8 | 20 | null;
   spend_limit_day_usd?: number | null;
   spend_limit_month_usd?: number | null;
+  stops_before_submit?: boolean;
   theme?: Theme;
 }
 /**
@@ -3835,7 +4480,7 @@ export interface UnreadBoard {
  */
 export interface MissingBoards {
   /**
-   * The kinds of job board, such as `linkedin`.
+   * The kinds of job board, such as `seek`.
    */
   boards: string[];
   /**
@@ -3980,7 +4625,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "request_held_back", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired", "people_off", "people_signed_out", "people_checkpoint", "people_paused", "person_gone", "site_changed", "ask_is_out"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -4053,7 +4698,7 @@ export function readAnswerQuestion(value: unknown, at: string, fail: Fail): Answ
 }
 
 export function readAnswerSource(value: unknown, at: string, fail: Fail): AnswerSource {
-  return readOneOf(value, at, fail, ["resume", "posting", "model", "left_empty", "applicant", "search", "rule", "candidate"]);
+  return readOneOf(value, at, fail, ["resume", "posting", "model", "left_empty", "applicant", "search", "referral", "rule", "candidate"]);
 }
 
 export function readAnswerState(value: unknown, at: string, fail: Fail): AnswerState {
@@ -4132,20 +4777,22 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
 }
 
 export function readApplicationEvent(value: unknown, at: string, fail: Fail): ApplicationEvent {
-  const fields = readFields(value, at, fail, ["at", "form", "from_stage", "kind", "made_by", "mail", "to_stage"]);
+  const fields = readFields(value, at, fail, ["answer", "at", "form", "from_stage", "kind", "made_by", "mail", "reply", "to_stage"]);
   return {
+    "answer": (fields["answer"] === null ? null : readReferralAnswer(fields["answer"], child(at, "answer"), fail)),
     "at": readInteger(fields["at"], child(at, "at"), fail, -9007199254740991, 9007199254740991),
     "form": (fields["form"] === null ? null : readTriedForm(fields["form"], child(at, "form"), fail)),
     "from_stage": (fields["from_stage"] === null ? null : readApplicationStage(fields["from_stage"], child(at, "from_stage"), fail)),
     "kind": readApplicationEventKind(fields["kind"], child(at, "kind"), fail),
     "made_by": readRequestedBy(fields["made_by"], child(at, "made_by"), fail),
     "mail": (fields["mail"] === null ? null : readCausingMail(fields["mail"], child(at, "mail"), fail)),
+    "reply": (fields["reply"] === null ? null : readHeardReply(fields["reply"], child(at, "reply"), fail)),
     "to_stage": (fields["to_stage"] === null ? null : readApplicationStage(fields["to_stage"], child(at, "to_stage"), fail)),
   };
 }
 
 export function readApplicationEventKind(value: unknown, at: string, fail: Fail): ApplicationEventKind {
-  return readOneOf(value, at, fail, ["logged", "stage_change", "notes", "resume_edited", "started", "resume_written", "form_tried"]);
+  return readOneOf(value, at, fail, ["logged", "stage_change", "notes", "resume_edited", "started", "resume_written", "form_tried", "person_replied", "referral_answered"]);
 }
 
 export function readApplicationForm(value: unknown, at: string, fail: Fail): ApplicationForm {
@@ -4220,6 +4867,21 @@ export function readApplyStatus(value: unknown, at: string, fail: Fail): ApplySt
   return readOneOf(value, at, fail, ["filling", "submitted", "failed", "cancelled", "interrupted", "submitting", "already_applied", "not_submitted", "unconfirmed", "waiting_for_user", "blocked"]);
 }
 
+export function readAskInput(value: unknown, at: string, fail: Fail): AskInput {
+  const fields = readFields(value, at, fail, ["id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
+export function readAskKind(value: unknown, at: string, fail: Fail): AskKind {
+  return readOneOf(value, at, fail, ["message", "invite"]);
+}
+
+export function readAskState(value: unknown, at: string, fail: Fail): AskState {
+  return readOneOf(value, at, fail, ["queued", "sent", "sending", "not_sent", "unconfirmed", "cancelled"]);
+}
+
 export function readAskedQuestion(value: unknown, at: string, fail: Fail): AskedQuestion {
   const fields = readFields(value, at, fail, ["answer", "is_open", "key", "kind", "label", "options", "refused", "sends"]);
   return {
@@ -4251,6 +4913,10 @@ export function readAttachMail(value: unknown, at: string, fail: Fail): AttachMa
 
 export function readAxis(value: unknown, at: string, fail: Fail): Axis {
   return readOneOf(value, at, fail, ["hard_requirements", "core_stack", "years", "level", "location_preference", "logistics", "nice_to_haves"]);
+}
+
+export function readBackOff(value: unknown, at: string, fail: Fail): BackOff {
+  return readOneOf(value, at, fail, ["safest", "moderate", "most_aggressive"]);
 }
 
 export function readBilling(value: unknown, at: string, fail: Fail): Billing {
@@ -4469,6 +5135,14 @@ export function readCompany(value: unknown, at: string, fail: Fail): Company {
   return readOneOf(value, at, fail, ["anthropic", "openai", "google", "xai", "zai", "openrouter", "opencode", "local"]);
 }
 
+export function readCompanyInput(value: unknown, at: string, fail: Fail): CompanyInput {
+  const fields = readFields(value, at, fail, ["handle", "id"]);
+  return {
+    ...(fields["handle"] === undefined ? {} : { "handle": (fields["handle"] === null ? null : readString(fields["handle"], child(at, "handle"), fail)) }),
+    "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
 export function readConnect(value: unknown, at: string, fail: Fail): Connect {
   const fields = readFields(value, at, fail, ["base_url", "key", "provider"]);
   return {
@@ -4497,6 +5171,13 @@ export function readConnectedProvider(value: unknown, at: string, fail: Fail): C
     "has_key": readBoolean(fields["has_key"], child(at, "has_key"), fail),
     "key_hint": (fields["key_hint"] === null ? null : readString(fields["key_hint"], child(at, "key_hint"), fail)),
     "last_test": (fields["last_test"] === null ? null : readLastTest(fields["last_test"], child(at, "last_test"), fail)),
+  };
+}
+
+export function readContactInput(value: unknown, at: string, fail: Fail): ContactInput {
+  const fields = readFields(value, at, fail, ["id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
   };
 }
 
@@ -4588,7 +5269,7 @@ export function readEnabled(value: unknown, at: string, fail: Fail): Enabled {
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "request_held_back", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired", "people_off", "people_signed_out", "people_checkpoint", "people_paused", "person_gone", "site_changed", "ask_is_out"]);
 }
 
 export function readErrorWords(value: unknown, at: string, fail: Fail): ErrorWords {
@@ -4632,8 +5313,14 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
       "type": "chat.changed",
     };
     }
+    case "people.changed": {
+  const fields = readFields(value, at, fail, ["type"]);
+    return {
+      "type": "people.changed",
+    };
+    }
     default:
-      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\", \"chat.changed\"");
+      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\", \"chat.changed\", \"people.changed\"");
   }
 }
 
@@ -4841,9 +5528,25 @@ export function readHand(value: unknown, at: string, fail: Fail): Hand {
       "type": "key",
     };
     }
+    case "text": {
+  const fields = readFields(value, at, fail, ["text", "type"]);
+    return {
+      "text": readString(fields["text"], child(at, "text"), fail),
+      "type": "text",
+    };
+    }
     default:
-      return fail(child(at, "type"), "one of \"mouse\", \"key\"");
+      return fail(child(at, "type"), "one of \"mouse\", \"key\", \"text\"");
   }
+}
+
+export function readHeardReply(value: unknown, at: string, fail: Fail): HeardReply {
+  const fields = readFields(value, at, fail, ["answer", "name", "quote"]);
+  return {
+    "answer": readReplyAnswer(fields["answer"], child(at, "answer"), fail),
+    "name": readString(fields["name"], child(at, "name"), fail),
+    "quote": readString(fields["quote"], child(at, "quote"), fail),
+  };
 }
 
 export function readHold(value: unknown, at: string, fail: Fail): Hold {
@@ -4889,7 +5592,7 @@ export function readInstalledChrome(value: unknown, at: string, fail: Fail): Ins
 }
 
 export function readJob(value: unknown, at: string, fail: Fail): Job {
-  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_place_unclear", "is_place_unread", "is_tracked", "is_unread", "last_seen_at", "location", "misses", "names_place", "pay", "posted_at", "price", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
+  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_place_unclear", "is_place_unread", "is_tracked", "is_unread", "last_seen_at", "location", "misses", "names_place", "pay", "posted_at", "price", "referrer", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
   return {
     "can_score": readBoolean(fields["can_score"], child(at, "can_score"), fail),
     "closed_at": (fields["closed_at"] === null ? null : readInteger(fields["closed_at"], child(at, "closed_at"), fail, -9007199254740991, 9007199254740991)),
@@ -4909,6 +5612,7 @@ export function readJob(value: unknown, at: string, fail: Fail): Job {
     "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
     "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
     "price": (fields["price"] === null ? null : readCallPrice(fields["price"], child(at, "price"), fail)),
+    "referrer": (fields["referrer"] === null ? null : readReferrer(fields["referrer"], child(at, "referrer"), fail)),
     "score_error": (fields["score_error"] === null ? null : readErrorCode(fields["score_error"], child(at, "score_error"), fail)),
     "scoring": (fields["scoring"] === null ? null : readOperationState(fields["scoring"], child(at, "scoring"), fail)),
     "source": readString(fields["source"], child(at, "source"), fail),
@@ -4967,6 +5671,34 @@ export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
     ...(fields["sort"] === undefined ? {} : { "sort": (fields["sort"] === null ? null : readJobSort(fields["sort"], child(at, "sort"), fail)) }),
     ...(fields["tab"] === undefined ? {} : { "tab": (fields["tab"] === null ? null : readJobTab(fields["tab"], child(at, "tab"), fail)) }),
     ...(fields["without_workplaces"] === undefined ? {} : { "without_workplaces": (fields["without_workplaces"] === null ? null : readList(fields["without_workplaces"], child(at, "without_workplaces"), fail, (item, at) => readWorkplace(item, at, fail))) }),
+  };
+}
+
+export function readJobReferral(value: unknown, at: string, fail: Fail): JobReferral {
+  const fields = readFields(value, at, fail, ["application_id", "applies_at", "applies_because", "companies", "company", "ended_at", "is_searched", "is_searching", "job_id", "location", "people", "score", "stage", "title"]);
+  return {
+    "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "applies_at": (fields["applies_at"] === null ? null : readInteger(fields["applies_at"], child(at, "applies_at"), fail, 0, 9007199254740991)),
+    "applies_because": (fields["applies_because"] === null ? null : readWaitEnd(fields["applies_because"], child(at, "applies_because"), fail)),
+    "companies": readList(fields["companies"], child(at, "companies"), fail, (item, at) => readListedCompany(item, at, fail)),
+    "company": readString(fields["company"], child(at, "company"), fail),
+    "ended_at": (fields["ended_at"] === null ? null : readInteger(fields["ended_at"], child(at, "ended_at"), fail, 0, 9007199254740991)),
+    "is_searched": readBoolean(fields["is_searched"], child(at, "is_searched"), fail),
+    "is_searching": readBoolean(fields["is_searching"], child(at, "is_searching"), fail),
+    "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
+    "location": readString(fields["location"], child(at, "location"), fail),
+    "people": readList(fields["people"], child(at, "people"), fail, (item, at) => readReferralPerson(item, at, fail)),
+    "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
+    "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
+export function readJobReferrer(value: unknown, at: string, fail: Fail): JobReferrer {
+  const fields = readFields(value, at, fail, ["id", "referrer"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    ...(fields["referrer"] === undefined ? {} : { "referrer": (fields["referrer"] === null ? null : readReferrer(fields["referrer"], child(at, "referrer"), fail)) }),
   };
 }
 
@@ -5117,6 +5849,15 @@ export function readListInput(value: unknown, at: string, fail: Fail): ListInput
   };
 }
 
+export function readListedCompany(value: unknown, at: string, fail: Fail): ListedCompany {
+  const fields = readFields(value, at, fail, ["about", "handle", "name"]);
+  return {
+    "about": readString(fields["about"], child(at, "about"), fail),
+    "handle": readString(fields["handle"], child(at, "handle"), fail),
+    "name": readString(fields["name"], child(at, "name"), fail),
+  };
+}
+
 export function readListedCountry(value: unknown, at: string, fail: Fail): ListedCountry {
   const fields = readFields(value, at, fail, ["code", "currency"]);
   return {
@@ -5129,7 +5870,7 @@ export function readLivePage(value: unknown, at: string, fail: Fail): LivePage {
   const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "url"]);
   return {
     "answers": (fields["answers"] === null ? null : readAnswers(fields["answers"], child(at, "answers"), fail)),
-    "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
     "frames_a_second": readInteger(fields["frames_a_second"], child(at, "frames_a_second"), fail, 0, 4294967295),
     "id": readInteger(fields["id"], child(at, "id"), fail, 0, 4294967295),
     "is_taken": readBoolean(fields["is_taken"], child(at, "is_taken"), fail),
@@ -5255,6 +5996,15 @@ export function readMailboxStatus(value: unknown, at: string, fail: Fail): Mailb
   };
 }
 
+export function readMeterUse(value: unknown, at: string, fail: Fail): MeterUse {
+  const fields = readFields(value, at, fail, ["free_at", "meter", "windows"]);
+  return {
+    "free_at": (fields["free_at"] === null ? null : readInteger(fields["free_at"], child(at, "free_at"), fail, 0, 9007199254740991)),
+    "meter": readPeopleMeter(fields["meter"], child(at, "meter"), fail),
+    "windows": readList(fields["windows"], child(at, "windows"), fail, (item, at) => readWindowUse(item, at, fail)),
+  };
+}
+
 export function readMethod(value: unknown, at: string, fail: Fail): Method {
   return readOneOf(value, at, fail, ["llm"]);
 }
@@ -5327,6 +6077,10 @@ export function readNoOutput(value: unknown, at: string, fail: Fail): NoOutput {
   return readEmpty(value, at, fail);
 }
 
+export function readNotAsked(value: unknown, at: string, fail: Fail): NotAsked {
+  return readOneOf(value, at, fail, ["already_connected", "never", "stopped", "already_invited", "asks_for_email", "no_invite", "not_connected", "draft_in_the_way", "not_there"]);
+}
+
 export function readNotice(value: unknown, at: string, fail: Fail): Notice {
   switch (readTag(value, at, fail)) {
     case "available": {
@@ -5386,6 +6140,14 @@ export function readNudge(value: unknown, at: string, fail: Fail): Nudge {
   }
 }
 
+export function readOnboarding(value: unknown, at: string, fail: Fail): Onboarding {
+  const fields = readFields(value, at, fail, ["site", "step"]);
+  return {
+    "site": (fields["site"] === null ? null : readString(fields["site"], child(at, "site"), fail)),
+    "step": readStep(fields["step"], child(at, "step"), fail),
+  };
+}
+
 export function readOpenExternal(value: unknown, at: string, fail: Fail): OpenExternal {
   const fields = readFields(value, at, fail, ["url"]);
   return {
@@ -5436,6 +6198,15 @@ export function readOperations(value: unknown, at: string, fail: Fail): Operatio
   return {
     "operations": readList(fields["operations"], child(at, "operations"), fail, (item, at) => readOperation(item, at, fail)),
     "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+  };
+}
+
+export function readOwnLimit(value: unknown, at: string, fail: Fail): OwnLimit {
+  const fields = readFields(value, at, fail, ["meter", "most", "span"]);
+  return {
+    "meter": readPeopleMeter(fields["meter"], child(at, "meter"), fail),
+    ...(fields["most"] === undefined ? {} : { "most": (fields["most"] === null ? null : readInteger(fields["most"], child(at, "most"), fail, 1, 1000)) }),
+    "span": readPeopleWindow(fields["span"], child(at, "span"), fail),
   };
 }
 
@@ -5490,6 +6261,79 @@ export function readPayFloor(value: unknown, at: string, fail: Fail): PayFloor {
     "amount": readInteger(fields["amount"], child(at, "amount"), fail, 1, 2000000000),
     "currency": readString(fields["currency"], child(at, "currency"), fail),
   };
+}
+
+export function readPeopleAccount(value: unknown, at: string, fail: Fail): PeopleAccount {
+  const fields = readFields(value, at, fail, ["checked_at", "is_reading", "meters", "name", "pause", "read_at", "sent_url", "settings", "signing_in", "site", "state", "state_since"]);
+  return {
+    "checked_at": (fields["checked_at"] === null ? null : readInteger(fields["checked_at"], child(at, "checked_at"), fail, 0, 9007199254740991)),
+    "is_reading": readBoolean(fields["is_reading"], child(at, "is_reading"), fail),
+    "meters": readList(fields["meters"], child(at, "meters"), fail, (item, at) => readMeterUse(item, at, fail)),
+    "name": readString(fields["name"], child(at, "name"), fail),
+    "pause": (fields["pause"] === null ? null : readSitePause(fields["pause"], child(at, "pause"), fail)),
+    "read_at": (fields["read_at"] === null ? null : readInteger(fields["read_at"], child(at, "read_at"), fail, 0, 9007199254740991)),
+    "sent_url": (fields["sent_url"] === null ? null : readString(fields["sent_url"], child(at, "sent_url"), fail)),
+    "settings": readPeopleSettings(fields["settings"], child(at, "settings"), fail),
+    "signing_in": (fields["signing_in"] === null ? null : readString(fields["signing_in"], child(at, "signing_in"), fail)),
+    "site": (fields["site"] === null ? null : readString(fields["site"], child(at, "site"), fail)),
+    "state": readPeopleAccountState(fields["state"], child(at, "state"), fail),
+    "state_since": readInteger(fields["state_since"], child(at, "state_since"), fail, 0, 9007199254740991),
+  };
+}
+
+export function readPeopleAccountState(value: unknown, at: string, fail: Fail): PeopleAccountState {
+  return readOneOf(value, at, fail, ["connected", "signed_out", "off", "checkpoint", "to_continue"]);
+}
+
+export function readPeopleMembership(value: unknown, at: string, fail: Fail): PeopleMembership {
+  return readOneOf(value, at, fail, ["free", "premium", "sales_navigator", "recruiter_lite"]);
+}
+
+export function readPeopleMeter(value: unknown, at: string, fail: Fail): PeopleMeter {
+  return readOneOf(value, at, fail, ["notes", "invites", "messages"]);
+}
+
+export function readPeoplePatch(value: unknown, at: string, fail: Fail): PeoplePatch {
+  const fields = readFields(value, at, fail, ["asks_first", "back_off", "limit", "membership", "note_asks", "people_per_job", "risk_pct", "wait_days"]);
+  return {
+    ...(fields["asks_first"] === undefined ? {} : { "asks_first": readBoolean(fields["asks_first"], child(at, "asks_first"), fail) }),
+    ...(fields["back_off"] === undefined ? {} : { "back_off": readBackOff(fields["back_off"], child(at, "back_off"), fail) }),
+    ...(fields["limit"] === undefined ? {} : { "limit": readOwnLimit(fields["limit"], child(at, "limit"), fail) }),
+    ...(fields["membership"] === undefined ? {} : { "membership": readPeopleMembership(fields["membership"], child(at, "membership"), fail) }),
+    ...(fields["note_asks"] === undefined ? {} : { "note_asks": readBoolean(fields["note_asks"], child(at, "note_asks"), fail) }),
+    ...(fields["people_per_job"] === undefined ? {} : { "people_per_job": readInteger(fields["people_per_job"], child(at, "people_per_job"), fail, 1, 4) }),
+    ...(fields["risk_pct"] === undefined ? {} : { "risk_pct": readInteger(fields["risk_pct"], child(at, "risk_pct"), fail, 10, 100) }),
+    ...(fields["wait_days"] === undefined ? {} : { "wait_days": readInteger(fields["wait_days"], child(at, "wait_days"), fail, 0, 3) }),
+  };
+}
+
+export function readPeopleSettings(value: unknown, at: string, fail: Fail): PeopleSettings {
+  const fields = readFields(value, at, fail, ["asks_first", "back_off", "membership", "note_asks", "people_per_job", "risk_pct", "wait_days"]);
+  return {
+    "asks_first": readBoolean(fields["asks_first"], child(at, "asks_first"), fail),
+    "back_off": readBackOff(fields["back_off"], child(at, "back_off"), fail),
+    "membership": readPeopleMembership(fields["membership"], child(at, "membership"), fail),
+    "note_asks": readBoolean(fields["note_asks"], child(at, "note_asks"), fail),
+    "people_per_job": readInteger(fields["people_per_job"], child(at, "people_per_job"), fail, 1, 4),
+    "risk_pct": readInteger(fields["risk_pct"], child(at, "risk_pct"), fail, 10, 100),
+    "wait_days": readInteger(fields["wait_days"], child(at, "wait_days"), fail, 0, 3),
+  };
+}
+
+export function readPeopleSignal(value: unknown, at: string, fail: Fail): PeopleSignal {
+  return readOneOf(value, at, fail, ["throttled", "limit", "restricted"]);
+}
+
+export function readPeopleWindow(value: unknown, at: string, fail: Fail): PeopleWindow {
+  return readOneOf(value, at, fail, ["hour", "day", "week", "month"]);
+}
+
+export function readPersonRole(value: unknown, at: string, fail: Fail): PersonRole {
+  return readOneOf(value, at, fail, ["hiring_manager", "peer", "recruiter", "leadership", "other"]);
+}
+
+export function readPersonStanding(value: unknown, at: string, fail: Fail): PersonStanding {
+  return readOneOf(value, at, fail, ["queued", "invite_sent", "message_sent", "accepted", "referred", "declined", "found", "paused", "checking", "no_reply", "replied", "not_confirmed"]);
 }
 
 export function readPickedScope(value: unknown, at: string, fail: Fail): PickedScope {
@@ -5597,6 +6441,53 @@ export function readReasonKind(value: unknown, at: string, fail: Fail): ReasonKi
   return readOneOf(value, at, fail, ["fit", "gap"]);
 }
 
+export function readReferralAnswer(value: unknown, at: string, fail: Fail): ReferralAnswer {
+  const fields = readFields(value, at, fail, ["answer", "question"]);
+  return {
+    "answer": readString(fields["answer"], child(at, "answer"), fail),
+    "question": readString(fields["question"], child(at, "question"), fail),
+  };
+}
+
+export function readReferralPerson(value: unknown, at: string, fail: Fail): ReferralPerson {
+  const fields = readFields(value, at, fail, ["accepted_at", "asks", "contact_id", "degree", "found_at", "headline", "is_archived", "is_never", "location", "name", "not_asked", "replies", "role", "since", "standing", "url"]);
+  return {
+    "accepted_at": (fields["accepted_at"] === null ? null : readInteger(fields["accepted_at"], child(at, "accepted_at"), fail, 0, 9007199254740991)),
+    "asks": readList(fields["asks"], child(at, "asks"), fail, (item, at) => readSentAsk(item, at, fail)),
+    "contact_id": readString(fields["contact_id"], child(at, "contact_id"), fail),
+    "degree": (fields["degree"] === null ? null : readInteger(fields["degree"], child(at, "degree"), fail, 1, 3)),
+    "found_at": readInteger(fields["found_at"], child(at, "found_at"), fail, 0, 9007199254740991),
+    "headline": readString(fields["headline"], child(at, "headline"), fail),
+    "is_archived": readBoolean(fields["is_archived"], child(at, "is_archived"), fail),
+    "is_never": readBoolean(fields["is_never"], child(at, "is_never"), fail),
+    "location": readString(fields["location"], child(at, "location"), fail),
+    "name": readString(fields["name"], child(at, "name"), fail),
+    "not_asked": (fields["not_asked"] === null ? null : readNotAsked(fields["not_asked"], child(at, "not_asked"), fail)),
+    "replies": readList(fields["replies"], child(at, "replies"), fail, (item, at) => readTheirReply(item, at, fail)),
+    "role": readPersonRole(fields["role"], child(at, "role"), fail),
+    "since": readInteger(fields["since"], child(at, "since"), fail, 0, 9007199254740991),
+    "standing": readPersonStanding(fields["standing"], child(at, "standing"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readReferrals(value: unknown, at: string, fail: Fail): Referrals {
+  const fields = readFields(value, at, fail, ["account", "jobs"]);
+  return {
+    "account": readPeopleAccount(fields["account"], child(at, "account"), fail),
+    "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readJobReferral(item, at, fail)),
+  };
+}
+
+export function readReferrer(value: unknown, at: string, fail: Fail): Referrer {
+  const fields = readFields(value, at, fail, ["contact", "may_name", "name"]);
+  return {
+    "contact": readString(fields["contact"], child(at, "contact"), fail),
+    "may_name": readBoolean(fields["may_name"], child(at, "may_name"), fail),
+    "name": readString(fields["name"], child(at, "name"), fail),
+  };
+}
+
 export function readRefusedAnswer(value: unknown, at: string, fail: Fail): RefusedAnswer {
   const fields = readFields(value, at, fail, ["answer", "error"]);
   return {
@@ -5611,6 +6502,10 @@ export function readRenameChat(value: unknown, at: string, fail: Fail): RenameCh
     "id": readString(fields["id"], child(at, "id"), fail),
     "title": readString(fields["title"], child(at, "title"), fail),
   };
+}
+
+export function readReplyAnswer(value: unknown, at: string, fail: Fail): ReplyAnswer {
+  return readOneOf(value, at, fail, ["yes", "no", "other"]);
 }
 
 export function readRequestedBy(value: unknown, at: string, fail: Fail): RequestedBy {
@@ -5770,6 +6665,20 @@ export function readSees(value: unknown, at: string, fail: Fail): Sees {
   };
 }
 
+export function readSentAsk(value: unknown, at: string, fail: Fail): SentAsk {
+  const fields = readFields(value, at, fail, ["goes_at", "id", "kind", "sent_at", "settled_at", "spent_notes", "state", "text"]);
+  return {
+    "goes_at": (fields["goes_at"] === null ? null : readInteger(fields["goes_at"], child(at, "goes_at"), fail, 0, 9007199254740991)),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "kind": readAskKind(fields["kind"], child(at, "kind"), fail),
+    "sent_at": (fields["sent_at"] === null ? null : readInteger(fields["sent_at"], child(at, "sent_at"), fail, 0, 9007199254740991)),
+    "settled_at": (fields["settled_at"] === null ? null : readInteger(fields["settled_at"], child(at, "settled_at"), fail, 0, 9007199254740991)),
+    "spent_notes": (fields["spent_notes"] === null ? null : readInteger(fields["spent_notes"], child(at, "spent_notes"), fail, 0, 4294967295)),
+    "state": readAskState(fields["state"], child(at, "state"), fail),
+    "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
 export function readSetAllRoutes(value: unknown, at: string, fail: Fail): SetAllRoutes {
   const fields = readFields(value, at, fail, ["model", "provider"]);
   return {
@@ -5788,7 +6697,7 @@ export function readSetRoute(value: unknown, at: string, fail: Fail): SetRoute {
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
-  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "theme"]);
+  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
   return {
     "autopilot_apply": readBoolean(fields["autopilot_apply"], child(at, "autopilot_apply"), fail),
     "country": (fields["country"] === null ? null : readString(fields["country"], child(at, "country"), fail)),
@@ -5799,12 +6708,13 @@ export function readSettings(value: unknown, at: string, fail: Fail): Settings {
     "scoring_cap": readOneOf(fields["scoring_cap"], child(at, "scoring_cap"), fail, [1, 2, 4, 8, 20, null]),
     "spend_limit_day_usd": (fields["spend_limit_day_usd"] === null ? null : readNumber(fields["spend_limit_day_usd"], child(at, "spend_limit_day_usd"), fail)),
     "spend_limit_month_usd": (fields["spend_limit_month_usd"] === null ? null : readNumber(fields["spend_limit_month_usd"], child(at, "spend_limit_month_usd"), fail)),
+    "stops_before_submit": readBoolean(fields["stops_before_submit"], child(at, "stops_before_submit"), fail),
     "theme": readTheme(fields["theme"], child(at, "theme"), fail),
   };
 }
 
 export function readSettingsPatch(value: unknown, at: string, fail: Fail): SettingsPatch {
-  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "theme"]);
+  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
   return {
     ...(fields["autopilot_apply"] === undefined ? {} : { "autopilot_apply": readBoolean(fields["autopilot_apply"], child(at, "autopilot_apply"), fail) }),
     ...(fields["country"] === undefined ? {} : { "country": readString(fields["country"], child(at, "country"), fail) }),
@@ -5815,6 +6725,7 @@ export function readSettingsPatch(value: unknown, at: string, fail: Fail): Setti
     ...(fields["scoring_cap"] === undefined ? {} : { "scoring_cap": readOneOf(fields["scoring_cap"], child(at, "scoring_cap"), fail, [1, 2, 4, 8, 20, null]) }),
     ...(fields["spend_limit_day_usd"] === undefined ? {} : { "spend_limit_day_usd": (fields["spend_limit_day_usd"] === null ? null : readNumber(fields["spend_limit_day_usd"], child(at, "spend_limit_day_usd"), fail)) }),
     ...(fields["spend_limit_month_usd"] === undefined ? {} : { "spend_limit_month_usd": (fields["spend_limit_month_usd"] === null ? null : readNumber(fields["spend_limit_month_usd"], child(at, "spend_limit_month_usd"), fail)) }),
+    ...(fields["stops_before_submit"] === undefined ? {} : { "stops_before_submit": readBoolean(fields["stops_before_submit"], child(at, "stops_before_submit"), fail) }),
     ...(fields["theme"] === undefined ? {} : { "theme": readTheme(fields["theme"], child(at, "theme"), fail) }),
   };
 }
@@ -5858,6 +6769,16 @@ export function readSignInMailbox(value: unknown, at: string, fail: Fail): SignI
   };
 }
 
+export function readSitePause(value: unknown, at: string, fail: Fail): SitePause {
+  const fields = readFields(value, at, fail, ["meter", "signal", "since", "until"]);
+  return {
+    "meter": (fields["meter"] === null ? null : readPeopleMeter(fields["meter"], child(at, "meter"), fail)),
+    "signal": readPeopleSignal(fields["signal"], child(at, "signal"), fail),
+    "since": readInteger(fields["since"], child(at, "since"), fail, 0, 9007199254740991),
+    "until": (fields["until"] === null ? null : readInteger(fields["until"], child(at, "until"), fail, 0, 9007199254740991)),
+  };
+}
+
 export function readSortedBy(value: unknown, at: string, fail: Fail): SortedBy {
   return readOneOf(value, at, fail, ["rule", "model"]);
 }
@@ -5884,7 +6805,7 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
 }
 
 export function readStep(value: unknown, at: string, fail: Fail): Step {
-  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "mailbox", "done"]);
+  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "done"]);
 }
 
 export function readStepState(value: unknown, at: string, fail: Fail): StepState {
@@ -5955,6 +6876,15 @@ export function readTestAnswer(value: unknown, at: string, fail: Fail): TestAnsw
     "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
     "latency_ms": readInteger(fields["latency_ms"], child(at, "latency_ms"), fail, 0, 9007199254740991),
     "model": readString(fields["model"], child(at, "model"), fail),
+  };
+}
+
+export function readTheirReply(value: unknown, at: string, fail: Fail): TheirReply {
+  const fields = readFields(value, at, fail, ["answer", "quote", "read_at"]);
+  return {
+    "answer": (fields["answer"] === null ? null : readReplyAnswer(fields["answer"], child(at, "answer"), fail)),
+    "quote": readString(fields["quote"], child(at, "quote"), fail),
+    "read_at": readInteger(fields["read_at"], child(at, "read_at"), fail, 0, 9007199254740991),
   };
 }
 
@@ -6085,6 +7015,10 @@ export function readUsed(value: unknown, at: string, fail: Fail): Used {
   };
 }
 
+export function readWaitEnd(value: unknown, at: string, fail: Fail): WaitEnd {
+  return readOneOf(value, at, fail, ["days_over", "reply", "nobody_left", "no_wait"]);
+}
+
 export function readWantedPlace(value: unknown, at: string, fail: Fail): WantedPlace {
   const fields = readFields(value, at, fail, ["geonames_id", "kind", "label"]);
   return {
@@ -6098,8 +7032,18 @@ export function readWantedWorkplace(value: unknown, at: string, fail: Fail): Wan
   return readOneOf(value, at, fail, ["remote", "hybrid", "onsite"]);
 }
 
+export function readWindowUse(value: unknown, at: string, fail: Fail): WindowUse {
+  const fields = readFields(value, at, fail, ["most", "own", "span", "used"]);
+  return {
+    "most": readInteger(fields["most"], child(at, "most"), fail, 0, 4294967295),
+    "own": (fields["own"] === null ? null : readInteger(fields["own"], child(at, "own"), fail, 0, 4294967295)),
+    "span": readPeopleWindow(fields["span"], child(at, "span"), fail),
+    "used": readInteger(fields["used"], child(at, "used"), fail, 0, 4294967295),
+  };
+}
+
 export function readWork(value: unknown, at: string, fail: Fail): Work {
-  return readOneOf(value, at, fail, ["scan", "score", "tailor", "cover", "research", "draft", "apply", "chat", "extract", "mail", "mail_check", "llm_test"]);
+  return readOneOf(value, at, fail, ["scan", "score", "tailor", "cover", "research", "draft", "apply", "chat", "extract", "mail", "mail_check", "referral", "llm_test"]);
 }
 
 export function readWorkRight(value: unknown, at: string, fail: Fail): WorkRight {
@@ -6144,6 +7088,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),
   "apply.take_over": (value, fail) => readApplicationForm(value, "", fail),
+  "asks.stop": (value, fail) => readNoOutput(value, "", fail),
   "browser.choose": (value, fail) => readNoOutput(value, "", fail),
   "browser.click": (value, fail) => readPageNow(value, "", fail),
   "browser.hand_back": (value, fail) => readNoOutput(value, "", fail),
@@ -6167,6 +7112,8 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "chats.send": (value, fail) => readChatCard(value, "", fail),
   "chats.set_level": (value, fail) => readChatCard(value, "", fail),
   "chats.undo": (value, fail) => readChat(value, "", fail),
+  "contacts.never_ask": (value, fail) => readNoOutput(value, "", fail),
+  "contacts.sync": (value, fail) => readPeopleAccount(value, "", fail),
   "countries.list": (value, fail) => readCountries(value, "", fail),
   "documents.export_pdf": (value, fail) => readExportedFile(value, "", fail),
   "documents.generate": (value, fail) => readApplicationResume(value, "", fail),
@@ -6178,6 +7125,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "jobs.list": (value, fail) => readJobList(value, "", fail),
   "jobs.read": (value, fail) => readJob(value, "", fail),
   "jobs.restore": (value, fail) => readJob(value, "", fail),
+  "jobs.set_referrer": (value, fail) => readJob(value, "", fail),
   "jobs.trash": (value, fail) => readJob(value, "", fail),
   "llm.holds.list": (value, fail) => readHolds(value, "", fail),
   "llm.holds.retry": (value, fail) => readHolds(value, "", fail),
@@ -6204,15 +7152,25 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "mail.signals": (value, fail) => readMailSignals(value, "", fail),
   "mail.status": (value, fail) => readMailStatus(value, "", fail),
   "nudges.next": (value, fail) => readTodaysNudge(value, "", fail),
-  "onboarding.complete": (value, fail) => readAt(value, "", fail),
-  "onboarding.state": (value, fail) => readAt(value, "", fail),
+  "onboarding.complete": (value, fail) => readOnboarding(value, "", fail),
+  "onboarding.state": (value, fail) => readOnboarding(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),
   "operations.get": (value, fail) => readOperation(value, "", fail),
   "operations.list": (value, fail) => readOperations(value, "", fail),
   "operations.retry": (value, fail) => readOperation(value, "", fail),
+  "people.check": (value, fail) => readPeopleAccount(value, "", fail),
+  "people.connect": (value, fail) => readPeopleAccount(value, "", fail),
+  "people.disconnect": (value, fail) => readPeopleAccount(value, "", fail),
+  "people.get": (value, fail) => readPeopleAccount(value, "", fail),
+  "people.resume": (value, fail) => readPeopleAccount(value, "", fail),
+  "people.set": (value, fail) => readPeopleAccount(value, "", fail),
   "places.suggest": (value, fail) => readSuggestedPlaces(value, "", fail),
   "prefs.get": (value, fail) => readPrefs(value, "", fail),
   "prefs.save": (value, fail) => readPrefs(value, "", fail),
+  "referrals.discover": (value, fail) => readNoOutput(value, "", fail),
+  "referrals.list": (value, fail) => readReferrals(value, "", fail),
+  "referrals.resolve_company": (value, fail) => readNoOutput(value, "", fail),
+  "referrals.start": (value, fail) => readApplication(value, "", fail),
   "resume.get": (value, fail) => readKeptResume(value, "", fail),
   "resume.import": (value, fail) => readImportedResume(value, "", fail),
   "resume.save": (value, fail) => readResume(value, "", fail),

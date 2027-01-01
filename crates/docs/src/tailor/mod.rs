@@ -78,6 +78,16 @@ pub fn name(markdown: &str) -> Option<String> {
 /// The candidate's own resume, taken apart.
 pub struct Master(Outline);
 
+/// A numbered line of the resume, and the job, the degree or the project that it belongs to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub line: String,
+    /// The lines that name the job, the degree or the project. Empty when the line belongs to none.
+    pub head: Vec<String>,
+    /// Every line under that head. A line that belongs to nothing stands alone here.
+    pub lines: Vec<String>,
+}
+
 /// A line that a number stands for: a group's head, or 1 line of the group.
 struct Numbered<'m> {
     section: usize,
@@ -137,6 +147,26 @@ impl Master {
             }
         }
         text
+    }
+
+    /// Where the line with this number in [`Master::numbered`] stands. `None` when no line has it.
+    pub fn entry(&self, number: usize) -> Option<Entry> {
+        let at = self.lines().into_iter().nth(number.checked_sub(1)?)?;
+        let section = self.0.sections.get(at.section)?;
+        let head = section.head_of(at.group);
+        let line = match at.line {
+            Some(line) => line.text.clone(),
+            None => head.join(", "),
+        };
+        let lines = match head.is_empty() {
+            true => vec![line.clone()],
+            false => {
+                let lines = &section.groups.get(at.group)?.lines;
+                lines.iter().map(|line| line.text.clone()).collect()
+            }
+        };
+        let head = head.into_iter().map(str::to_owned).collect();
+        Some(Entry { line, head, lines })
     }
 
     /// The resume that the picks make, or what is wrong with them. A skill in a list takes the

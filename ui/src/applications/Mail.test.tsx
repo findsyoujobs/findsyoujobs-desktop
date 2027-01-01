@@ -23,6 +23,8 @@ function answered(card: Partial<ApplicationCard>, ...mails: MailSignal[]): Appli
     at,
     mail: { sender, sender_name, subject, received_at: at },
     form: null,
+    reply: null,
+    answer: null,
   }));
   return { ...made, card: { ...made.card, ...card }, mails, history: [...caused, ...made.history] };
 }
