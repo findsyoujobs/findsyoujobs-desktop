@@ -230,6 +230,73 @@ async fn a_node_that_the_page_gave_away_after_the_yes_gets_no_press() -> Outcome
 }
 
 #[tokio::test]
+async fn a_press_that_lands_on_another_button_reaches_neither() -> Outcome {
+    const TWO_BUTTONS: &str = "globalThis.heard = [];
+        const next = document.querySelector('#next');
+        const other = document.body.appendChild(document.createElement('button'));
+        other.textContent = 'Other';
+        other.style = 'position: fixed; left: -500px; top: 0';
+        for (const node of [next, other])
+            for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+                node.addEventListener(name, () => heard.push(`${name} on ${node.textContent}`));
+        globalThis.move = (left) => {
+            next.style = `position: fixed; top: 0; left: ${left ? 300 : 0}px; width: 100px; height: 40px`;
+            other.style = `position: fixed; top: 0; left: ${left ? 0 : 300}px; width: 100px; height: 40px`;
+        };
+        move(false)";
+    const COMES_BACK: &str =
+        "void addEventListener('pointerdown', () => move(false), { capture: true })";
+    let rig = Rig::start().await?;
+    let page = rig.at("next.html").await?;
+    reads(&page, &format!("{{ {TWO_BUTTONS}; }}")).await?;
+    let next = done(page.find("#next")).await?;
+    for comes_back in [false, true] {
+        if comes_back {
+            reads(&page, &format!("move(false); {COMES_BACK}")).await?;
+        }
+        let moves = async { page.read("move(true)").await.is_ok() };
+        let stopped = refused(page.click_if(&next, &path(), NEXT, moves)).await?;
+        assert_eq!(stopped, PageError::ClickNotReceived, "{comes_back}");
+        assert_eq!(reads(&page, "heard").await?, json!([]), "{comes_back}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_press_goes_through_what_stands_in_the_button_of_a_recorded_page() -> Outcome {
+    const JOBVITE: &str = include_str!("../../../../fixtures/apply/jobvite-2-addresses.html");
+    const WORKABLE: &str = include_str!("../../../../fixtures/apply/workable-hidden-required.html");
+    const TEAMTAILOR: &str =
+        include_str!("../../../../fixtures/apply/teamtailor-consent-boxes.html");
+    const LINKEDIN: &str = include_str!("../../../../fixtures/linkedin/profile.html");
+    let rig = Rig::start().await?;
+    for (recorded, button, lands_on) in [
+        (JOBVITE, "button[type=submit]", "SPAN"),
+        (WORKABLE, "button[aria-haspopup=true]", "SPAN"),
+        (TEAMTAILOR, ".iti__selected-country", "DIV"),
+        (LINKEDIN, "[aria-label='Profile photo']", "IMG"),
+    ] {
+        let page = rig.at("next.html").await?;
+        let draw = format!(
+            "{{ document.open(); document.write({}); document.close();
+                addEventListener('click', (click) => {{
+                    click.preventDefault();
+                    document.body.dataset.hit = click.target.tagName;
+                }}); }}",
+            json!(recorded)
+        );
+        reads(&page, &draw).await?;
+        let node = done(page.find(button)).await?;
+        let find = format!("() => [[document.querySelector({}), null]]", json!(button));
+        let pressed = done(page.click_if(&node, &path(), &find, async { true })).await;
+        pressed.map_err(|error| format!("{button}: {error}"))?;
+        let hit = reads(&page, "document.body.dataset.hit").await?;
+        assert_eq!(hit, json!(lands_on), "{button}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_click_that_sends_a_form_ends_before_the_server_answers() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.at("slow-form.html").await?;

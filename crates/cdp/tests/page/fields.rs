@@ -164,6 +164,8 @@ async fn a_key_goes_only_into_the_node_that_the_script_still_gives() -> Outcome 
             own.addEventListener('input', () => own.innerText.length === letters && change());
         const at = (letter, change) =>
             own.addEventListener('keydown', ({ key }) => key === letter && change());
+        const during = (event, letter, change) =>
+            own.addEventListener(event, ({ key, data }) => (key ?? data) === letter && change());
         const gives_another_during = (letter) => {
             addEventListener('keydown', ({ key }) => key === letter && gives_another(), true);
             addEventListener('keyup', () => delete document.body.dataset.other, true);
@@ -178,6 +180,11 @@ async fn a_key_goes_only_into_the_node_that_the_script_still_gives() -> Outcome 
         ("after(3, () => { own.remove(); other.focus(); })", "abc"),
         ("at('d', () => other.focus())", "abc"),
         ("at('d', gives_another)", "abc"),
+        ("during('keypress', 'd', () => other.focus())", "abc"),
+        ("during('beforeinput', 'd', () => other.focus())", "abc"),
+        ("during('keypress', 'd', () => framed.focus())", "abc"),
+        ("during('beforeinput', 'd', () => own.blur())", "abc"),
+        ("during('beforeinput', 'é', () => other.focus())", "abcd"),
         ("gives_another_during('d')", "abc"),
         ("after(4, () => other.focus())", "abcd"),
         ("after(5, gives_another)", "abcdé"),

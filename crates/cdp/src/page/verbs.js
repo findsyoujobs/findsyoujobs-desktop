@@ -128,24 +128,29 @@
     return spots.find((spot) => activates(over(spot), node)) ?? { blocked: describe(over(spots[0])) };
   };
 
+  const isInUse = (node) => node.getRootNode().activeElement === node;
+
   const givesOnly = (node, find) => {
     const found = find();
     return found.length === 1 && found[0][0] === node;
   };
 
-  const holdBack = (names, signal, mayGo) => {
+  const holdBack = (names, node, find, mayGo) => {
+    const act = { over: new AbortController(), mayGo: givesOnly(node, find) };
     const look = (event) => {
-      let goes = false;
+      const isStillOn = act.mayGo;
+      act.mayGo = false;
       try {
-        goes = mayGo(event);
+        act.mayGo = isStillOn && mayGo(event) && givesOnly(node, find);
       } finally {
-        if (!goes) {
+        if (!act.mayGo) {
           event.preventDefault();
           event.stopImmediatePropagation();
         }
       }
     };
-    for (const name of names) addEventListener(name, look, { capture: true, signal });
+    for (const name of names) addEventListener(name, look, { capture: true, signal: act.over.signal });
+    return act;
   };
 
   const until = (read) =>
@@ -207,28 +212,21 @@
     },
 
     watchPress: (node, find) => {
-      const over = new AbortController();
+      const press = holdBack(PRESS, node, find, (event) => event.composedPath().includes(node));
       const { giveUp } = globalThis;
       globalThis.giveUp = () => {
-        over.abort();
+        press.over.abort();
         giveUp();
       };
-      holdBack(PRESS, over.signal, () => givesOnly(node, find));
-      return givesOnly(node, find);
+      return press.mayGo;
     },
 
     watchKeys: (node, find) => {
-      const keys = { over: new AbortController(), mayGo: givesOnly(node, find) };
-      globalThis.keys = keys;
-      holdBack(KEYS, keys.over.signal, (event) => {
-        const { mayGo } = keys;
-        keys.mayGo = false;
-        keys.mayGo = mayGo && event.composedPath()[0] === node && givesOnly(node, find);
-        return keys.mayGo;
-      });
+      const hasKeyboard = (event) => event.composedPath()[0] === node && isInUse(node);
+      globalThis.keys = holdBack(KEYS, node, find, hasKeyboard);
     },
 
-    mayType: (node) => globalThis.keys.mayGo && node.getRootNode().activeElement === node,
+    mayType: (node) => globalThis.keys.mayGo && isInUse(node),
 
     endKeys: () => globalThis.keys.over.abort(),
 
