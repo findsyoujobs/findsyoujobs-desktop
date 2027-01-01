@@ -1461,7 +1461,7 @@
     "unlisted": "De mappen zijn niet geladen",
     "foot": "De app stuurt nooit mail vanaf je adres.",
     "uses_model": "Laat AI onduidelijke mail indelen",
-    "uses_model_line": "Als de app niet weet wat een mail zegt, gaan de afzender, het onderwerp en de eerste 2.000 tekens naar je AI-aanbieder. Elke mail van dat soort is 1 aanroep van je AI-model.",
+    "uses_model_line": "Als de app niet weet wat een mail zegt, gaan de afzender, het onderwerp en de eerste 2.000 tekens naar je AI-aanbieder. Elke mail van dat soort is 1 aanroep van je AI-model. De app kan een mislukte aanroep herhalen.",
     "turn_off": "Uitzetten",
     "turn_off_line": "De app stopt meteen met lezen en bewaart de mailbox en wat ze vond.",
     "kept": "Mail die de app bewaarde",

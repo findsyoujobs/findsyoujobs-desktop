@@ -1473,7 +1473,7 @@
     "unlisted": "Foldery się nie wczytały",
     "foot": "Aplikacja nigdy nie wysyła poczty z Twojego adresu.",
     "uses_model": "Pozwól AI rozpoznawać niejasne wiadomości",
-    "uses_model_line": "Gdy aplikacja nie wie, co mówi wiadomość, jej nadawca, temat i pierwsze 2000 znaków trafiają do Twojego dostawcy AI. Każda taka wiadomość to 1 wywołanie Twojego modelu AI.",
+    "uses_model_line": "Gdy aplikacja nie wie, co mówi wiadomość, jej nadawca, temat i pierwsze 2000 znaków trafiają do Twojego dostawcy AI. Każda taka wiadomość to 1 wywołanie Twojego modelu AI. Aplikacja może powtórzyć nieudane wywołanie.",
     "turn_off": "Wyłącz",
     "turn_off_line": "Aplikacja od razu przestaje czytać. Zachowuje skrzynkę i to, co znalazła.",
     "kept": "Wiadomości, które aplikacja zachowała",

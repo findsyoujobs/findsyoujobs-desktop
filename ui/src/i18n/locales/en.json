@@ -1461,7 +1461,7 @@
     "unlisted": "The folders did not load",
     "foot": "The app never sends mail from your address.",
     "uses_model": "Let AI sort unclear mail",
-    "uses_model_line": "When the app can't tell what a mail says, its sender, its subject and its first 2,000 characters go to your AI provider. Each such mail is 1 call to your AI model.",
+    "uses_model_line": "When the app can't tell what a mail says, its sender, its subject and its first 2,000 characters go to your AI provider. Each such mail is 1 call to your AI model. The app can repeat a failed call.",
     "turn_off": "Turn off",
     "turn_off_line": "The app stops reading at once, and keeps the mailbox and what it found.",
     "kept": "Mail the app kept",

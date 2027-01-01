@@ -392,5 +392,5 @@ test.each(payers("$0.02"))("beside the switch that lets AI sort mail, with %s, t
   await pays(core, input);
   await launch(core);
   await screen.findByRole("switch", { name: /^Let AI sort unclear mail/ });
-  await waitFor(() => expect(screen.getByText(/Each such mail is 1 call to your AI model\./).textContent).toContain(`Each such mail is 1 call to your AI model. ${words}`));
+  await waitFor(() => expect(screen.getByText(/Each such mail is 1 call to your AI model\./).textContent).toContain(`Each such mail is 1 call to your AI model. The app can repeat a failed call. ${words}`));
 });

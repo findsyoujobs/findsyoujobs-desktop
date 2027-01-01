@@ -1467,7 +1467,7 @@
     "unlisted": "Las carpetas no se cargaron",
     "foot": "La app nunca envía correos desde tu dirección.",
     "uses_model": "Dejar que la IA clasifique el correo dudoso",
-    "uses_model_line": "Cuando la app no sabe qué dice un correo, el remitente, el asunto y los primeros 2000 caracteres van a tu proveedor de IA. Cada correo así es 1 llamada a tu modelo de IA.",
+    "uses_model_line": "Cuando la app no sabe qué dice un correo, el remitente, el asunto y los primeros 2000 caracteres van a tu proveedor de IA. Cada correo así es 1 llamada a tu modelo de IA. La app puede repetir una llamada fallida.",
     "turn_off": "Desactivar",
     "turn_off_line": "La app deja de leer al momento y conserva el buzón y lo que encontró.",
     "kept": "Correos que guardó la app",

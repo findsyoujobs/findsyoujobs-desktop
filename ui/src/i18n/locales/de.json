@@ -1461,7 +1461,7 @@
     "unlisted": "Die Ordner ließen sich nicht laden",
     "foot": "Die App sendet nie Mails von deiner Adresse.",
     "uses_model": "KI darf unklare Mails einordnen",
-    "uses_model_line": "Wenn die App nicht erkennt, was eine Mail sagt, gehen Absender, Betreff und die ersten 2.000 Zeichen an deinen KI-Anbieter. Jede solche Mail ist 1 Aufruf deines KI-Modells.",
+    "uses_model_line": "Wenn die App nicht erkennt, was eine Mail sagt, gehen Absender, Betreff und die ersten 2.000 Zeichen an deinen KI-Anbieter. Jede solche Mail ist 1 Aufruf deines KI-Modells. Die App kann einen gescheiterten Aufruf wiederholen.",
     "turn_off": "Ausschalten",
     "turn_off_line": "Die App hört sofort auf zu lesen. Das Postfach und was sie gefunden hat, bleiben.",
     "kept": "Mails, die die App behalten hat",

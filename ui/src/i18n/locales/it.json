@@ -1467,7 +1467,7 @@
     "unlisted": "Le cartelle non si sono caricate",
     "foot": "L'app non invia mai email dal tuo indirizzo.",
     "uses_model": "Lascia che l'IA ordini le email poco chiare",
-    "uses_model_line": "Quando l'app non capisce cosa dice un'email, il mittente, l'oggetto e i primi 2.000 caratteri vanno al tuo fornitore di IA. Ogni email di questo tipo è 1 chiamata al tuo modello di IA.",
+    "uses_model_line": "Quando l'app non capisce cosa dice un'email, il mittente, l'oggetto e i primi 2.000 caratteri vanno al tuo fornitore di IA. Ogni email di questo tipo è 1 chiamata al tuo modello di IA. L'app può ripetere una chiamata fallita.",
     "turn_off": "Disattiva",
     "turn_off_line": "L'app smette subito di leggere e conserva la casella di posta e ciò che ha trovato.",
     "kept": "Email che l'app ha conservato",
