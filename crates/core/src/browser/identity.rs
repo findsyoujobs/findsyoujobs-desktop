@@ -33,7 +33,6 @@ impl Screen {
         let fits = |most: u32, pixels: u32| most.min((f64::from(pixels) / scale) as u32);
         vec![
             format!("--user-agent={user_agent}"),
-            "--disable-blink-features=AutomationControlled".into(),
             format!("--screen-info={{0,0 {width}x{height} devicePixelRatio={scale}}}"),
             format!(
                 "--window-size={},{}",

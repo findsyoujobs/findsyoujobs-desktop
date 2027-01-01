@@ -157,10 +157,7 @@ function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCar
   const words = search.trim().toLocaleLowerCase(settings.language);
   const found = cards.filter(({ title, company, is_archived }) => (showArchived || !is_archived) && [title, company].some((text) => text.toLocaleLowerCase(settings.language).includes(words)));
   const rejected = found.filter(({ stage }) => stage === "rejected").length;
-  const shown = stages.filter((stage) => {
-    if (stage === "seeking_referral") return found.some((card) => card.stage === stage);
-    return stage !== "rejected" || !hideRejected;
-  });
+  const shown = stages.filter((stage) => stage !== "rejected" || !hideRejected);
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 pt-3 pe-[18px]">

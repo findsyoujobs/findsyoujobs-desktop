@@ -73,6 +73,90 @@ async fn r13_2_a_changed_setting_names_its_old_value_and_the_user_puts_it_back()
 }
 
 #[tokio::test]
+async fn r13_2_casey_changes_how_long_an_application_waits_and_the_user_puts_it_back() -> Outcome {
+    let app = App::new().await?;
+    let to = json!({ "wait_days": 3, "people_per_job": 2 });
+    let (chat, call) = changed(&app, "people.set", to).await?;
+    let fields = json!([{ "name": "wait_days", "from": ["2"], "to": ["3"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    let settings = async || {
+        let account = app.call("people.get", json!({})).await?;
+        Ok::<_, Box<dyn std::error::Error>>(account["settings"].clone())
+    };
+    assert_eq!(settings().await?["wait_days"], 3);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(settings().await?["wait_days"], 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_5_casey_changes_a_limit_set_by_hand_and_the_user_puts_the_old_number_back() -> Outcome
+{
+    let app = App::new().await?;
+    let own = async || {
+        let account = app.call("people.get", json!({})).await?;
+        let of = |all: &Value, part: &str, name: &str| {
+            let mut all = all.as_array().into_iter().flatten();
+            all.find(|one| one[part] == name).cloned()
+        };
+        let invites = of(&account["meters"], "meter", "invites").ok_or("no invites")?;
+        let day = of(&invites["windows"], "span", "day").ok_or("no day")?;
+        Ok::<_, Box<dyn std::error::Error>>(day["own"].clone())
+    };
+    let by_hand =
+        |most: u32| json!({ "limit": { "meter": "invites", "span": "day", "most": most } });
+    let (chat, call) = changed(&app, "people.set", by_hand(5)).await?;
+    let fields = json!([{ "name": "invites_day", "from": [], "to": ["5"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    assert_eq!(own().await?, 5);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(own().await?, json!(null));
+
+    app.call("people.set", by_hand(5)).await?;
+    let plan = json!({ "membership": "premium" });
+    let (chat, call) = changed(&app, "people.set", plan).await?;
+    let fields = json!([
+        { "name": "membership", "from": ["free"], "to": ["premium"] },
+        { "name": "invites_day", "from": ["5"], "to": [] },
+    ]);
+    assert_eq!(call["change"]["fields"], fields);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(own().await?, 5);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_26_casey_keeps_who_refers_the_user_and_the_user_puts_it_back() -> Outcome {
+    let app = App::new().await?;
+    let job = app.job("Data-engineer").await?;
+    let referrer = async || {
+        let job = app.call("jobs.get", json!({ "id": job })).await?;
+        Ok::<_, Box<dyn std::error::Error>>(job["referrer"].clone())
+    };
+    let mira = |may_name: bool| json!({ "name": "Mira K.", "contact": "", "may_name": may_name });
+    let to = json!({ "id": job, "referrer": mira(false) });
+    let (chat, call) = changed(&app, "jobs.set_referrer", to).await?;
+    let fields = json!([
+        { "name": "referrer_name", "from": [], "to": ["Mira K."] },
+        { "name": "referrer_contact", "from": [], "to": [""] },
+        { "name": "may_name_referrer", "from": [], "to": ["false"] },
+    ]);
+    assert_eq!(call["change"]["fields"], fields);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(referrer().await?, json!(null));
+
+    let to = json!({ "id": job, "referrer": mira(false) });
+    app.call("jobs.set_referrer", to).await?;
+    let to = json!({ "id": job, "referrer": mira(true) });
+    let (chat, call) = changed(&app, "jobs.set_referrer", to).await?;
+    let fields = json!([{ "name": "may_name_referrer", "from": ["false"], "to": ["true"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(referrer().await?, mira(false));
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_undone_change_is_undone_once_and_casey_knows() -> Outcome {
     let app = App::new().await?;
     let job = app.job("Data-engineer").await?;

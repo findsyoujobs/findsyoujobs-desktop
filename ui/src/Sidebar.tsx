@@ -8,15 +8,15 @@ import { Icon, type IconName } from "./icons";
 import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
-export type Screen = "discover" | "applications" | "resume" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; cards: readonly ApplicationCard[]; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
+export type Screen = "discover" | "applications" | "referrals" | "resume" | "usage" | "settings";
+type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; cards: readonly ApplicationCard[]; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
 
 const looks = {
   top: { row: "min-h-10 text-14", weight: "font-medium", icon: 18 },
   foot: { row: "min-h-[38px] text-13.5", weight: "font-semibold", icon: 17 },
 } as const;
 
-export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Props) {
+export function Sidebar({ shell, wide, open, jobs, cards, waiting, spent, go, track }: Props) {
   const { t, settings } = shell;
   const work = cards.flatMap((card) => {
     const now = standing(shell, card);
@@ -65,6 +65,7 @@ export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Pr
       <div className="mt-3 flex flex-col gap-0.5">
         {item("discover", "search", "top", jobs)}
         {item("applications", "briefcase", "top", inProgress(cards), needsLine)}
+        {item("referrals", "people", "top", waiting)}
         {item("resume", "doc", "top")}
       </div>
       {wide && work.length > 0 && (

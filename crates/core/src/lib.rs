@@ -16,6 +16,7 @@ pub mod link;
 pub mod llm;
 pub mod mail;
 pub mod onboarding;
+pub mod people;
 pub mod places;
 pub mod postings;
 pub mod prefs;

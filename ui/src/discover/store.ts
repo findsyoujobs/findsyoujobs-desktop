@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { CallPrice, FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobRow, JobSort, JobTab, LastScan, Operation, Scoring, Sources, Workplace } from "../api/types";
+import type { CallPrice, FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobRow, JobSort, JobTab, LastScan, Operation, Referrer, Scoring, Sources, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -50,6 +50,8 @@ export type DiscoverStore = {
   /** Gets the text that a scan left on the job's board. */
   readText: (id: string) => void;
   different: (id: string, other: string) => void;
+  /** Keeps who refers the user for a job, or nobody. It fails when the core refuses them. */
+  setReferrer: (id: string, referrer: Referrer | null) => Promise<void>;
   openPosting: (url: string) => void;
   scan: () => void;
   /** Follows a company by its name or a link, and scans when the user did not follow it yet. */
@@ -305,6 +307,10 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       void readText(id);
     },
     different: (id, other) => void act("different", () => call("jobs.dismiss_duplicate", { id, other_id: other })),
+    async setReferrer(id, referrer) {
+      await call("jobs.set_referrer", { id, referrer });
+      await reload();
+    },
     openPosting: (url) => void act("open", () => call("app.open_external", { url })),
     scan: () => void scan(),
     async follow(company) {

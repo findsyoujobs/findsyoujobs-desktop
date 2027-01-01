@@ -113,10 +113,10 @@ test.each([
 });
 
 const india = { country: "IN", boards: ["linkedin"] };
-const germany = { country: "DE", boards: ["indeed", "linkedin", "stepstone"] };
+const germany = { country: "DE", boards: ["linkedin", "stepstone"] };
 test.each([
   [1, [india], ["India: LinkedIn"]],
-  [2, [india, germany], ["India: LinkedIn", "Germany: Indeed, LinkedIn, and StepStone"]],
+  [2, [india, germany], ["India: LinkedIn", "Germany: LinkedIn and StepStone"]],
 ])("R5.39: at its foot the window names the boards that the app can't read yet, with %i of the countries 1 row each", async (_, missing, rows) => {
   const { user } = await launch(sources([naukri, indeed, xing], { missing }));
   const { dialog } = await openBoards(user, "Change the 13");

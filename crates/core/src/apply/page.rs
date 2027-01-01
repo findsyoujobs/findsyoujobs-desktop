@@ -13,10 +13,11 @@ use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard};
 
 use super::folder_of;
 use super::form::{Button, Control, Picked, Sheet, Spot};
+use super::unsent::{self, may_send};
 use super::words::Said;
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::Facts;
-use crate::browser::{BrowserError, Jar, Node, PageError};
+use crate::browser::{BrowserError, Node, PageError};
 use crate::clock::Deadline;
 use crate::dispatch::{Caller, Ctx, Turn};
 use crate::documents as writing;
@@ -297,7 +298,7 @@ pub async fn navigate(ctx: Ctx, input: Navigate) -> Result<PageNow, CoreError> {
     let open = match page.take() {
         Some(open) => open,
         None => {
-            let tab = ctx.browser.open(Jar::Profile).await?;
+            let tab = unsent::tab_for_a_form(&ctx).await?;
             let own = Ctx {
                 caller: Caller::User,
                 ..ctx.clone()
@@ -353,6 +354,7 @@ pub async fn observe(ctx: Ctx, _: NoInput) -> Result<PageElements, CoreError> {
 /// Clicks a button or a link, and follows it to the tab that it opens. It never clicks what sends an
 /// application, an invite or a message.
 pub async fn click(ctx: Ctx, input: ElementInput) -> Result<PageNow, CoreError> {
+    may_send(&ctx).await?;
     let mut open = held(&ctx).await?;
     let Part::Button(node, button) = open.part(&input.id)? else {
         return Err(wrong(&input.id, "a button or a link"));
@@ -407,6 +409,11 @@ pub async fn type_text(ctx: Ctx, input: TypeText) -> Result<NoOutput, CoreError>
 pub async fn choose(ctx: Ctx, input: Choose) -> Result<NoOutput, CoreError> {
     let open = held(&ctx).await?;
     let (sheet, spot, label) = (&open.sheet, open.field(&input.id)?, input.option);
+    let typed = match spot.field.control {
+        Control::Menu => "",
+        _ => &label,
+    };
+    let enters = sheet.enters(spot, typed).await?;
     let offers = OnceLock::new();
     let is_it = |offered: &[String]| {
         offers.get_or_init(|| offered.to_vec());
@@ -438,11 +445,7 @@ pub async fn choose(ctx: Ctx, input: Choose) -> Result<NoOutput, CoreError> {
             Control::Radio | Control::Checkboxes => sheet.set_checked(choice()?, true).await,
             Control::Buttons => sheet.click(choice()?).await.map(drop),
             Control::Combobox | Control::Prompt | Control::Menu | Control::Typeahead => {
-                let typed = match spot.field.control {
-                    Control::Menu => "",
-                    _ => &label,
-                };
-                match sheet.pick(spot, typed, is_it).await? {
+                match sheet.pick(spot, typed, enters, is_it).await? {
                     Picked::Option(_) if spot.field.multiple => sheet.finish(spot).await,
                     Picked::Option(_) => Ok(()),
                     Picked::NotOffered | Picked::Lost => {

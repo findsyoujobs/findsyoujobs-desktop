@@ -273,7 +273,7 @@ test("a pick sends only the setting it changes, so a retention set elsewhere mea
   await core.answer("dispatch", { name: "settings.update", input: { log_retention_days: 7 } });
   await user.click(screen.getByRole("radio", { name: "Dark" }));
   await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
-  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, autopilot_apply: true });
+  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, autopilot_apply: true, stops_before_submit: false });
 });
 
 test("a language whose words do not load is not saved, and the window says so in the old language", async () => {
@@ -381,7 +381,7 @@ test.each<[string, (core: FakeCore) => unknown, string]>([
 
 test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
   await launch();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "My resume", "Usage$0.00 in 7 days", "Settings", "General", "AI models", "Job search", "Applying", "Applicant details", "Mailbox", "About", ""]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "Referrals", "My resume", "Usage$0.00 in 7 days", "Settings", "General", "AI models", "Job search", "Applying", "Applicant details", "Referrals", "Mailbox", "About", ""]);
 });
 
 test("R13.6: Submit on autopilot is on until the user turns it off in Applying, and a save that fails names it", async () => {

@@ -6,6 +6,7 @@ use findsyoujobs_docs::about;
 use findsyoujobs_store::applicant::Question;
 use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status};
 use findsyoujobs_store::jobs::{self, Job};
+use findsyoujobs_store::people::{self, Referrer};
 use findsyoujobs_store::{applicant, applications, documents, resume};
 use tokio::select;
 use tokio::sync::Mutex;
@@ -17,11 +18,12 @@ use super::fill::{Filler, Stop};
 use super::form::{Button, Sheet};
 use super::rules::Me;
 use super::submit::{Clicked, Shown, Submit, keep_end, settle};
+use super::unsent::{self, refused};
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
-use crate::browser::{BrowserError, Jar, Node, PageError, Watched};
+use crate::browser::{BrowserError, Node, PageError, Watched};
 use crate::clock::Deadline;
 use crate::countries::{COUNTRIES, Country};
 use crate::documents as writing;
@@ -72,6 +74,7 @@ struct Found {
     facts: Facts,
     learned: Vec<Question>,
     applied_to: Vec<String>,
+    referrer: Option<Referrer>,
 }
 
 /// Locked while a form of the run settles.
@@ -105,8 +108,14 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
     let sends = input.sends;
     let start =
         move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
+    let stops = ctx.store.read(refused).await?.is_some();
     let run_id = ctx.store.write(start).await?;
-    let sent = async { through(opened(run, &run_id, id, found).await?, sends, settling).await };
+    let sent = async {
+        let mut filler = opened(run, &run_id, id, found).await?;
+        let end = through(&mut filler, sends, stops, settling).await;
+        filler.keep_held_back().await?;
+        end
+    };
     let end = match sent.await {
         Ok(end) => end,
         Err(stop) => {
@@ -180,11 +189,15 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         };
         Ok(Ok((
             (job, document, own, link),
-            (applicant::questions(db)?, apply::applied_to(db, &id)?),
+            (
+                applicant::questions(db)?,
+                apply::applied_to(db, &id)?,
+                people::referred_by(db, &id)?,
+            ),
             applicant::facts(db)?,
         )))
     };
-    let ((job, document, own, link), (learned, applied_to), facts) = ctx
+    let ((job, document, own, link), (learned, applied_to, referrer), facts) = ctx
         .store
         .read(read)
         .await?
@@ -198,6 +211,7 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         facts: saved(facts)?,
         learned,
         applied_to,
+        referrer,
     })
 }
 
@@ -233,7 +247,7 @@ fn place_of(
 
 async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Filler, Stop> {
     let ctx = run.core.clone();
-    ctx.browser.start().await?;
+    unsent::start_chrome(&ctx).await?;
     run.progress(0.0, "resume");
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
@@ -257,13 +271,13 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         company: found.job.company.clone(),
         job_text: found.job.location_text.clone(),
         applied_to: found.applied_to,
+        referrer: found.referrer,
         today: [1970, 1, 1],
         resume,
         has_code_apart: false,
         asked_on_earlier_pages: Vec::new(),
     };
-    let tab = ctx.browser.open(Jar::Profile).await?;
-    let sheet = Sheet::new(ctx.clone(), tab);
+    let sheet = Sheet::new(ctx.clone(), unsent::tab_for_a_form(&ctx).await?);
     match sheet.load(&found.link).await {
         Err(BrowserError::Page(PageError::HttpStatus {
             status: 404 | 410,
@@ -273,7 +287,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
         }
         loaded => loaded?,
     }
-    let live = ctx.live.watch(id.clone(), sheet.tab.page());
+    let live = ctx.live.watch(Some(id.clone()), sheet.tab.page());
     run.progress(0.1, "opening");
     let sheet = Arc::new(to_the_form(sheet, &live).await?);
     me.today = sheet.today().await?;
@@ -401,6 +415,7 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
         if !button.sends() {
             filler.picture().await?;
             sheet.remember_errors().await?;
+            sheet.tab.begins(&button.text);
             sheet.click(&node).await?;
             let is_new = sheet.changed(&marks, Deadline::FORM_SHOWS).await?.is_some();
             let errors = Shown::read(&sheet).await?.errors;
@@ -408,6 +423,17 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
                 (tries.idle, tries.has_solved) = (0, false);
                 filler.turn();
                 continue;
+            }
+            if errors.is_empty() && filler.is_held_back(&button.text) {
+                let detail = format!(
+                    "\"{}\" needs a request that a test run holds back",
+                    button.text
+                );
+                return Err(Stop::new(
+                    Status::Failed,
+                    ErrorCode::RequestHeldBack,
+                    detail,
+                ));
             }
             tries.idle += 1;
             if tries.idle > MOST_IDLE || tries.idle == MOST_IDLE && errors.is_empty() {
@@ -431,6 +457,9 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
             continue;
         }
         filler.picture().await?;
+        if let Some(stop) = filler.stop_for_held_back_fields() {
+            return Err(stop);
+        }
         if !sends {
             let detail = "the form is filled up to the button that sends it";
             return Err(Stop::new(Status::Cancelled, ErrorCode::NoSending, detail));
@@ -442,16 +471,22 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
 }
 
 /// Fills each page, sends the form once, and settles it. The candidate can take the page meanwhile.
-async fn through(mut filler: Filler, sends: bool, settling: &Settling) -> Result<End, Stop> {
+async fn through(
+    filler: &mut Filler,
+    sends: bool,
+    stops: bool,
+    settling: &Settling,
+) -> Result<End, Stop> {
     let (mut tries, mut blocked) = (Tries::default(), 0);
     let page = filler.sheet.tab.page().clone();
     loop {
         let found = select! {
             biased;
             taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
-            node = to_the_button(&mut filler, sends, &mut tries) => node.map(Some),
+            node = to_the_button(filler, sends, &mut tries) => node.map(Some),
         };
-        let is_puzzle = matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
+        let is_puzzle =
+            !stops && matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
         if is_puzzle {
             filler.run.progress(0.3, "captcha");
         }
@@ -488,7 +523,7 @@ async fn through(mut filler: Filler, sends: bool, settling: &Settling) -> Result
                         taken.map_err(BrowserError::from)?;
                         filler.run.progress(0.3, "filling");
                     }
-                    entered = code::enter(&filler, refused, tries.pressed_at) => entered?,
+                    entered = code::enter(filler, refused, tries.pressed_at) => entered?,
                 }
             }
             Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}
