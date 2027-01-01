@@ -1036,6 +1036,7 @@
     "form_stuck": "O formulário não passou para a próxima página.",
     "banner_stays": "Um aviso de cookies continuou na página depois que o app pressionou o botão dele.",
     "field_not_filled": "Um campo do formulário não manteve a resposta.",
+    "upload_unfinished": "A página não terminou de enviar o seu arquivo, por isso o app não enviou a candidatura. Você pode enviá-la de novo.",
     "submit_refused": "A página não aceitou a candidatura.",
     "submit_unconfirmed": "O app apertou enviar e não sabe se a candidatura foi enviada.",
     "stopped_before_submit": "Este é um teste, então o app não enviou a candidatura.",

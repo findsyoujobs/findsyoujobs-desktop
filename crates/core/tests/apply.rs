@@ -2223,7 +2223,7 @@ async fn r11_16_a_form_that_loads_again_is_out_unless_the_server_refused_it() ->
     );
     let refused = BY_CHROME.replace("/application", "/application/refused");
     for (sends, status) in [(BY_CHROME, "unconfirmed"), (&refused, "failed")] {
-        let form = rillet_by_hand(NAME, sends, &marks_on_load);
+        let form = rillet_that(&marks_on_load, sends);
         let (employer, id) = application_on(&app, form, "").await?;
         let form = app.applied(&id).await?;
         let run = &form["runs"][0];
@@ -2271,41 +2271,29 @@ async fn r11_16_words_that_the_candidate_cannot_see_are_not_the_pages_words() ->
     app.closed().await
 }
 
-/// Rillet's form. A press of its submit does what `sends` says. A click of the candidate beside the form gives the
-/// focus to `field`, because the test does not know where the field is, and the page does what `hears` says.
-fn rillet_by_hand(field: &str, sends: &str, hears: &str) -> &'static str {
+/// Rillet's form. Each load of the page does what `loads` says, and a press of its submit does what `sends` says.
+fn rillet_that(loads: &str, sends: &str) -> &'static str {
     let form = rillet(r#"await post("/storage", file());"#, "await sends();");
     let script = format!(
         r#"<script>
 const sends = async () => {{ {sends} }};
-addEventListener("mouseup", () => document.querySelector("{field}").focus());
-{hears}
+{loads}
 </script>"#
     );
     format!("{form}{script}").leak()
 }
 
-const NAME: &str = "#_systemfield_name";
-const SUBMIT: &str = ".ashby-application-form-submit-button";
-const ENTER: (&str, &str, u8) = ("Enter", "Enter", 13);
 /// The page sends the form by a request with data, and the server takes it.
 const BY_FETCH: &str = r#"await post("/application", "the form");"#;
 const MARKS_THE_PHONE: &str = r#"const phone = document.querySelector("input[type=tel]");
   phone.ariaInvalid = "true";
   phone.insertAdjacentHTML("afterend", '<p role="alert">Please enter a valid phone number</p>');"#;
 
-const ON_RETURN: &str =
-    r#"addEventListener("keydown", (event) => event.key === "Enter" && sends());"#;
-/// The page sends the form once it has the answer to a request that holds no data, so the app hears nothing at first.
-const AFTER_A_TOKEN: &str = r#"await fetch("/slow"); await post("/application", "the form");"#;
-
 /// Chrome sends the form and loads the answer as a new page.
 const BY_CHROME: &str = r#"const own = Object.assign(document.createElement("form"), { method: "post", action: "/application" });
   own.innerHTML = '<input name="name" value="the form">';
   document.body.append(own);
   own.submit();"#;
-
-const PUZZLE: &str = "iframe[title='recaptcha challenge']";
 
 /// The page asks for the code that its site mailed, in 8 boxes as Greenhouse's page does. The next press sends the
 /// form with the code.
@@ -2322,7 +2310,7 @@ fn with_a_code(sends: &str) -> String {
 
 async fn on_a_code_page(app: &App, sends: &str, types: bool) -> Outcome<(FakeLlm, Value, Value)> {
     let sends = with_a_code(sends);
-    let (employer, id) = application_on(app, rillet_by_hand(NAME, &sends, ""), "").await?;
+    let (employer, id) = application_on(app, rillet_that("", &sends), "").await?;
     let run = at_the_code(app, &id, types).await?;
     Ok((employer, id, run))
 }

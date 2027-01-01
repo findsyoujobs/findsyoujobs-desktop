@@ -1030,6 +1030,7 @@
     "form_stuck": "Het formulier ging niet naar de volgende pagina.",
     "banner_stays": "Een cookiebanner bleef op de pagina staan nadat de app op de knop had gedrukt.",
     "field_not_filled": "Een veld van het formulier hield het antwoord niet vast.",
+    "upload_unfinished": "De pagina maakte het uploaden van je bestand niet af, dus de app heeft de sollicitatie niet verstuurd. Je kunt haar opnieuw versturen.",
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
     "stopped_before_submit": "Dit is een test, dus de app heeft de sollicitatie niet verstuurd.",

@@ -1030,6 +1030,7 @@
     "form_stuck": "The form did not go on to its next page.",
     "banner_stays": "A cookie banner stayed on the page after the app had pressed its button.",
     "field_not_filled": "A field of the form did not keep the answer.",
+    "upload_unfinished": "The page did not finish the upload of your file, so the app did not send the application. You can send it again.",
     "submit_refused": "The page did not take the application.",
     "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
     "stopped_before_submit": "This is a test run, so the app did not send the application.",
