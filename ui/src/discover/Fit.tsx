@@ -17,14 +17,14 @@ export type Setting = "resume" | "models" | "wanted" | "usage";
 const axes = ["location_preference", "hard_requirements", "core_stack", "years", "level", "logistics", "nice_to_haves"] as const satisfies readonly Axis[];
 const kinds = ["fit", "gap"] as const satisfies readonly ReasonKind[];
 const button = "min-h-[34px] shrink-0 rounded-[9px] px-3.5 text-13 font-bold";
-const primary = `${button} bg-acc text-white`;
+const quiet = `${button} bg-panel shadow-flat`;
 
 /** What the user must set before the app can score, with the way there. */
 export function Needs({ shell: { t }, missing, open }: { shell: Ready; missing: Missing; open: (setting: Setting) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <p className="min-w-0 flex-[1_1_180px] text-13 leading-1.5">{t(`discover.score.no_${missing}`)}</p>
-      <button type="button" onClick={() => open(missing === "resume" ? "resume" : "models")} className={`${button} bg-panel shadow-flat`}>
+      <button type="button" onClick={() => open(missing === "resume" ? "resume" : "models")} className={quiet}>
         {t(`discover.score.add_${missing}`)}
       </button>
     </div>
@@ -136,7 +136,7 @@ function Next({ shell, store, models, job, missing, failed }: Props): ReactNode 
       <p className="min-w-0 flex-[1_1_180px] text-13 leading-1.5">{t(line == null ? "discover.fit.unscored" : `discover.fit.${line}_changed`)}</p>
       <Hint words={cost}>
         {(hint) => (
-          <button type="button" aria-describedby={hint} onClick={again} className={primary}>
+          <button type="button" aria-describedby={hint} onClick={again} className={quiet}>
             {t(line == null ? "discover.fit.one" : "discover.fit.again")}
           </button>
         )}

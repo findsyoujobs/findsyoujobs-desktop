@@ -32,11 +32,11 @@ export function ResumeRow({ shell: { t }, card, open }: { shell: Ready; card: Ap
         <h3 className="text-13.5 font-semibold">{t("tailored.title")}</h3>
         <p role="status" className={`text-12 ${isOld ? "font-semibold text-warnInk" : "text-ink3"}`}>{t(`tailored.state.${card.resume ?? "none"}`)}</p>
       </div>
-      <button type="button" onClick={() => open()} className={isOld ? white : strong}>
+      <button type="button" onClick={() => open()} className={white}>
         {t(card.resume === "ready" || isOld ? "tailored.read" : "tailored.open")}
       </button>
       {isOld && (
-        <button type="button" onClick={() => open(true)} className={strong}>
+        <button type="button" onClick={() => open(true)} className={white}>
           {t("tailored.again")}
         </button>
       )}

@@ -128,9 +128,9 @@ test("a way that is not ready says in its row what is missing, and never that it
   await settings(core);
   const claude = "Not on this computer. Install it to use your Claude plan.";
   await vi.waitFor(() => expect(row("Claude Code").textContent).toBe(`Claude Code${claude}Not installedHow to install`));
-  expect(row("Z.ai Coding Plan").textContent).toBe("Z.ai Coding PlanNo key yet. Your plan covers each call.Not set upAdd a key");
-  expect(row("OpenRouter").textContent).toBe("OOpenRouterNo key yet. You pay for each call.Not set upAdd a key");
-  expect(row("A model on this computer").textContent).toBe("A model on this computerNo address yet. It uses no key.Not set upSet up");
+  expect(row("Z.ai Coding Plan").textContent).toBe("Z.ai Coding PlanYour plan covers each call.Not set upAdd a key");
+  expect(row("OpenRouter").textContent).toBe("OOpenRouterYou pay for each call.Not set upAdd a key");
+  expect(row("A model on this computer").textContent).toBe("A model on this computerIt uses no key.Not set upSet up");
   core.models.plans.set("claude", { state: "signed_out" });
   fireEvent.focus(window);
   await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Sign in needed"));
@@ -175,7 +175,11 @@ test.each([
   await (place === "Settings" ? settings(core) : launch(core));
   await vi.waitFor(() => expect(asked(core, "llm.subscriptions.check")).not.toEqual([]));
   const reason = "Its tool can't switch off its own commands, so a job posting could misuse them.";
-  await vi.waitFor(() => expect(row(name).textContent).toBe(`${name}${reason}Not supported yet`));
+  const pill = await vi.waitFor(() => within(row(name)).getByText("Not supported yet"));
+  expect(hintOf(pill)).toBe(reason);
+  expect(within(row(name)).queryByText(reason)?.closest("[hidden]")).toBeTruthy();
+  pill.focus();
+  expect(document.activeElement, "the keyboard reaches the reason").toBe(pill);
   expect(within(row(name)).queryAllByRole("button")).toEqual([]);
   expect(within(row(name)).queryAllByRole<HTMLInputElement>("radio").filter(({ disabled }) => !disabled)).toEqual([]);
   const checks = asked(core, "llm.subscriptions.check").map((input) => (input as { provider: Provider }).provider);

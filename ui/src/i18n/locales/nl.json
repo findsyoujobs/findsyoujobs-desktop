@@ -84,11 +84,10 @@
     },
     "mailbox": {
       "before": "Inlogcodes, ontvangstmails en antwoorden",
-      "line": "De app typt inlogcodes voor je, bevestigt elke sollicitatie met de ontvangstmail en verplaatst een sollicitatie als de werkgever antwoordt. Sla je deze stap over, dan blijft elke sollicitatie ‘Niet bevestigd’ tot je die zelf markeert.",
+      "line": "De app typt inlogcodes voor je, bevestigt elke sollicitatie met de ontvangstmail en verplaatst een sollicitatie als de werkgever antwoordt.",
       "best": "Het beste: een nieuw adres alleen voor je zoektocht naar werk.",
-      "best_line": "De app leest alle mail in de mailbox, dus houd je privémail erbuiten.",
+      "best_resume": "Zet het ook op je cv, of log in bij {{address}}, het adres dat er nu op staat.",
       "make": "Gmail-adres maken",
-      "resume": "Op je cv staat {{address}}. Log in bij die mailbox, zodat je overal 1 adres gebruikt.",
       "skip_line": "Dan typ je inlogcodes zelf en verplaats je elke sollicitatie met de hand.",
       "skipped": "Overgeslagen · je typt inlogcodes zelf"
     },
@@ -101,7 +100,7 @@
   "discover": {
     "jobs": "Gevonden vacatures",
     "scanning": "Aan het zoeken",
-    "scanning_of": "Aan het zoeken, {{done}} van {{total}} bronnen. Nieuwe vacatures: {{found}}",
+    "scanning_of": "Aan het zoeken, {{done}} van {{total}} bronnen. Gevonden vacatures: {{found}}",
     "never": "Nog niet gezocht.",
     "last_scan": "Gezocht: {{when}}.",
     "scan_failed": "Zoeken mislukt.",
@@ -153,7 +152,6 @@
     "folded": "Meer dan 14 dagen geleden geplaatst: {{number}}",
     "empty": "Nog geen vacatures",
     "first_look": "Ik zoek je eerste vacatures.",
-    "so_far": "Vacatures tot nu toe: {{number}}. Ik zoek nog verder.",
     "none": "Geen vacatures hier",
     "filtered": "Geen vacature past bij je zoekopdracht en filters",
     "hidden": "Vacatures die je filters verbergen: {{number}}",
@@ -240,7 +238,6 @@
     },
     "follow": {
       "link": "Naam van een bedrijf, of link naar de vacaturesite",
-      "kinds": "De app leest vacaturesites op {{boards}}.",
       "now": "Je volgt nu {{company}}.",
       "already": "Je volgt {{company}} al.",
       "stopped": "Je volgt {{company}} niet meer. De vacatures blijven in je lijst.",
@@ -252,7 +249,8 @@
       "read": "Vacatures: {{number}}, gelezen: {{when}}",
       "none": "De app leest de open vacatures van elk bedrijf dat je volgt.",
       "close": "Sluiten",
-      "left_out": "Weggelaten, omdat ze niet passen bij wat je zoekt: {{number}}"
+      "left_out": "Weggelaten, omdat ze niet passen bij wat je zoekt: {{number}}",
+      "again": "De volgende zoekopdracht leest hem opnieuw."
     },
     "sort": "Sorteren op",
     "best_match": "Beste match",
@@ -267,6 +265,7 @@
       "cost": "Elke vacature is 1 aanroep van je AI-model.",
       "going": "Bezig met scoren, {{done}} van {{total}} vacatures",
       "stop": "Stoppen",
+      "stopped": "Gestopt.",
       "tally": "Gescoord: {{scored}}. Over: {{left}}.",
       "resumed": "De app sloot tijdens dit scoren. Hij gaat alleen verder met de vacatures waar je om vroeg.",
       "gave_up": "Vacatures zonder score na 3 pogingen: {{number}}. Open een vacature om het opnieuw te proberen, ook met een ander AI-model.",
@@ -343,7 +342,6 @@
   },
   "applications": {
     "in_progress": "{{number}} lopen",
-    "none": "nog geen",
     "add": "Sollicitatie toevoegen",
     "search_name": "Zoek sollicitaties op functie of bedrijf",
     "search": "Zoeken",
@@ -418,8 +416,7 @@
       "date": "Datum van verzending",
       "notes": "Notities, als je die hebt",
       "notes_hint": "Wat je hiervan wilt onthouden.",
-      "local": "Dit blijft op deze computer.",
-      "log": "Noteren"
+      "local": "Dit blijft op deze computer."
     },
     "score": "Hoe goed de baan bij je past, van 100",
     "next": {
@@ -614,7 +611,7 @@
     },
     "how_often": "Hoe vaak",
     "look": "Nieuwe vacatures zoeken",
-    "last_scan": "De laatste zoekopdracht las {{number}} bronnen in {{time}}. Nieuwe vacatures: {{found}}.",
+    "last_scan": "De laatste zoekopdracht las {{number}} bronnen in {{time}}. Gevonden vacatures: {{found}}.",
     "every": {
       "hour": "Elk uur",
       "four_hours": "Elke 4 uur",
@@ -736,7 +733,8 @@
     },
     "all_cost": {
       "per_call": "De app kan een mislukte aanroep herhalen. Vanaf {{total}} in totaal start hij er geen meer. Een lopende aanroep kan daarboven eindigen.",
-      "over": "Dit kan over je uitgavenlimiet van {{limit}} gaan. Aanroepen die de limiet bij deze prijs doorlaat: {{number}} van {{total}}."
+      "over": "Van je limiet van {{limit}} is {{spent}} uitgegeven. Het scoren pauzeert na ongeveer {{number}} van deze vacatures en kan over de limiet gaan.",
+      "over_none": "Van je limiet van {{limit}} is {{spent}} uitgegeven. Het scoren pauzeert vóór deze vacatures."
     },
     "open_keys": "Sleutels van {{name}} openen",
     "refused": "{{name}} weigerde deze sleutel.",
@@ -748,8 +746,6 @@
     "key_hint": "{{hint}}, in je sleutelhanger.",
     "key_kept": "De sleutel zit in je sleutelhanger.",
     "key_none": "Het gebruikt geen sleutel.",
-    "no_key": "Nog geen sleutel.",
-    "no_address": "Nog geen adres.",
     "answered": "{{model}} antwoordde in {{time}}.",
     "cost": {
       "provider": "De test kostte {{cost}}, volgens de aanbieder.",
@@ -1001,7 +997,7 @@
     "board_unknown": "De app kent geen vacaturesite met deze naam of link. Open 1 vacature van het bedrijf en plak het adres hier.",
     "board_closed": "Deze vacaturesite is gesloten, of bestaat niet.",
     "board_unreachable": "De app kon deze vacaturesite niet bereiken.",
-    "board_busy": "Deze vacaturesite vroeg de app om te wachten. Probeer het later nog eens.",
+    "board_busy": "Deze vacaturesite vroeg de app om te wachten.",
     "board_unreadable": "De app kon niet lezen wat deze vacaturesite stuurde.",
     "board_timed_out": "Deze vacaturesite deed er te lang over om te antwoorden.",
     "board_refused": "Deze vacaturesite weigerde de app.",
@@ -1429,13 +1425,11 @@
     "consent": {
       "title": "Laat de app je mail over werk lezen",
       "reads": "Wat de app leest",
-      "reads_text": "De app maakt verbinding met je mailbox en leest alleen. Ze opent een mail alleen als de afzender of het onderwerp op een antwoord op een sollicitatie lijkt.",
+      "reads_text": "De app leest alleen. Ze opent een mail alleen als de afzender of het onderwerp op een antwoord op een sollicitatie lijkt.",
       "keeps": "Wat de app bewaart",
       "keeps_text": "De afzender, het onderwerp, de datum, het soort antwoord en een code of link. Dat blijft op deze computer. De app bewaart de tekst van een mail niet.",
       "leaves": "Wat deze computer verlaat",
       "leaves_text": "Alleen de verbinding met je mailaanbieder. Als je ook AI onduidelijke mail laat indelen, gaan de afzender, het onderwerp en de eerste 2.000 tekens van zo'n mail naar je AI-aanbieder.",
-      "stops": "Hoe je het stopt",
-      "stops_text": "Zet het uit en de app stopt meteen met lezen. Uitloggen verwijdert het wachtwoord of de aanmelding, en elke mail die de app bewaarde.",
       "which": "Welke mailbox",
       "which_text": "Een nieuw adres alleen voor je zoektocht naar werk is het beste. Verbind je een andere mailbox, kies dan 1 map of label dat de app mag lezen."
     },
@@ -1776,7 +1770,8 @@
       "tip_one": "Vraagt {{number}} persoon om een aanbeveling en verstuurt de sollicitatie binnen {{days}}",
       "tip_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie binnen {{days}}",
       "tip_at_once_one": "Vraagt {{number}} persoon om een aanbeveling en verstuurt de sollicitatie meteen",
-      "tip_at_once_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie meteen"
+      "tip_at_once_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie meteen",
+      "at_once": "“{{button}}” verstuurt de sollicitatie meteen."
     },
     "banner": {
       "signed_out": "{{site}} heeft je uitgelogd, gezien: {{when}}.",

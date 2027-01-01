@@ -75,7 +75,7 @@ pub(super) struct Profile {
     chromes: Vec<PathBuf>,
     folder: PathBuf,
     log: PathBuf,
-    clock: Arc<Clock>,
+    pub clock: Arc<Clock>,
     pub display: OnceLock<Screen>,
     running: Mutex<Option<Arc<Running>>>,
     /// Held by what may start a Chrome, so no tab opens while the profile changes its identity.
@@ -91,6 +91,21 @@ pub(super) struct Running {
     user_agent: String,
     child: Mutex<Process>,
     tabs: watch::Sender<usize>,
+    /// How many tabs are open in it. The app gives a Chrome up that opens no tab, and then this is `None` for good.
+    open: watch::Sender<Option<usize>>,
+}
+
+/// A tab that opened, until it drops.
+pub(super) struct Open(Arc<Running>);
+
+impl Drop for Open {
+    fn drop(&mut self) {
+        self.0.open.send_modify(|open| {
+            if let Some(open) = open {
+                *open -= 1;
+            }
+        });
+    }
 }
 
 /// A Chrome that stays open for as long as a tab needs it.
@@ -118,6 +133,21 @@ impl Running {
     pub fn busy(&self) -> Busy {
         self.tabs.send_modify(|tabs| *tabs += 1);
         Busy(self.tabs.clone())
+    }
+
+    /// Counts a tab that opened. A Chrome that the app gave up meanwhile gets none.
+    pub fn opened(self: &Arc<Self>) -> Option<Open> {
+        let is_counted = self.open.send_if_modified(|open| {
+            if let Some(open) = open {
+                *open += 1;
+            }
+            open.is_some()
+        });
+        is_counted.then(|| Open(Arc::clone(self)))
+    }
+
+    pub fn is_given_up(&self) -> bool {
+        self.open.borrow().is_none()
     }
 
     fn can_load_a_page(&self, is_test_run: bool) -> bool {
@@ -192,6 +222,21 @@ impl Profile {
         let mut running = self.closed_after_its_tabs().await?;
         let started = self.start(self.identity()?, is_test_run).await?;
         Ok(self.keep(started, &mut running))
+    }
+
+    /// Ends the profile's Chrome if it is `stuck`, which opened no tab in time. One that has an open tab stays.
+    pub async fn give_up(&self, stuck: &Arc<Running>) {
+        let mut running = self.running.lock().await;
+        let is_stuck = |now: &mut Arc<Running>| Arc::ptr_eq(now, stuck);
+        let has_no_tab = |open: &mut Option<usize>| open.take_if(|open| *open == 0).is_some();
+        let gives_up =
+            |now: &mut Arc<Running>| is_stuck(now) && now.open.send_if_modified(has_no_tab);
+        if let Some(stuck) = running.take_if(gives_up) {
+            eprintln!("Chrome opened no tab in time, so the app ends it and starts 1 more");
+            stuck
+                .close_within(&self.clock, Deadline::BROWSER_QUIT)
+                .await;
+        }
     }
 
     /// Lets the open tabs finish and opens no other one, then starts Chrome again in this identity. The profile has it
@@ -361,6 +406,7 @@ impl Profile {
                 user_agent: version.user_agent,
                 child: Mutex::new(chrome.child),
                 tabs: watch::Sender::new(0),
+                open: watch::Sender::new(Some(0)),
             })
         };
         let began = self.clock.running();
