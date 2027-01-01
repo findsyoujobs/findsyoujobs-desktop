@@ -39,7 +39,7 @@ function Head({ words, isGoing = false, name, press }: { words: string; isGoing?
 
 type Props = { shell: Ready; store: DiscoverStore; models: ModelsStore; usage: UsageStore; state: DiscoverState; shown: Shown; open: (setting: Setting) => void };
 
-/** The jobs in sight that need a score and their price, the run that goes on, and why the last one ended early. It keeps its place and height through a run, so the rows below it stay. */
+/** The jobs in sight that need a score and their price, the run that goes on, and why the last one ended early. It keeps its place and height through a run, so the rows below it stay. While no run can start, it is as tall as its words. */
 export function ScoringBar({ shell, store, models, usage, state: { failed, isHeld }, shown: { list, scoring }, open }: Props) {
   const { t, settings } = shell;
   const known = useSyncExternalStore(models.subscribe, models.read);
@@ -47,6 +47,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
   const { missing, run, ended } = scoring;
   const { to_score, gave_up_by, price } = list;
   const number = (value: number): string => count(settings.language, value);
+  const needs = run === null ? missing : null;
   const act = (["score", "stop"] as const).find((name) => name === failed?.act);
   const gaveUp = run === null ? gave_up_by : null;
   const hold = run?.waits_for ?? null;
@@ -70,9 +71,9 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
     <>
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {isShown && (
-        <section className="flex min-h-[156px] max-[1180px]:min-h-[176px] flex-col gap-1 rounded-xl bg-fill px-3 py-2">
-          {run === null && missing !== null ? (
-            <Needs shell={shell} missing={missing} open={open} />
+        <section className={`flex ${needs === null ? "min-h-[156px] max-[1180px]:min-h-[176px]" : ""} flex-col gap-1 rounded-xl bg-fill px-3 py-2`}>
+          {needs !== null ? (
+            <Needs shell={shell} missing={needs} open={open} />
           ) : (
             <>
               {run !== null && (
