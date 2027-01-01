@@ -218,12 +218,12 @@ pub(crate) async fn message(
     if !draft.is_start {
         return Ok(not_sent(link, Why::DraftInTheWay));
     }
-    match link.type_in("writeIn", &them, text).await {
-        Err(Fault::WrongChat { .. }) if !held(link, &them).await?.is_start => {
-            return Ok(not_sent(link, Why::DraftInTheWay));
-        }
-        typed => typed?,
-    };
+    if let Err(fault) = link.type_in("writeIn", &them, text).await {
+        return match held(link, &them).await {
+            Ok(written) if !written.is_start => Ok(not_sent(link, Why::DraftInTheWay)),
+            _ => Err(fault),
+        };
+    }
     link.look().await?;
     if !is_whole(link, &them).await? {
         return Ok(not_sent(link, Why::TextChanged));

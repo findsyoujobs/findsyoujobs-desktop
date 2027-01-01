@@ -157,11 +157,11 @@ impl App {
                 if name == "writeIn" {
                     self.shows.insert("ownChat", json!(text));
                 }
-                self.ended(name)?;
                 let then = self.after.remove(name).unwrap_or_default();
                 let held = then.iter().find(|(shows, _)| *shows == "ownChat");
                 let held = held.map_or(json!(text), |(_, held)| held.clone());
                 self.shows.extend(then);
+                self.ended(name)?;
                 Ok(held)
             }
             Act::Unsent => {
@@ -769,6 +769,33 @@ async fn a_message_leaves_a_draft_and_a_stranger_alone() -> Test {
         };
         assert_eq!(outcome(app.run(ask).await?)?, Outcome::NotSent { why });
         assert!(!app.has("type") && !app.has("send"), "{:#?}", app.log);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_draft_that_stops_the_typing_is_left_alone() -> Test {
+    let detail = "writeIn".to_owned();
+    let stops = [
+        Broke::NoTarget {
+            detail: detail.clone(),
+        },
+        Broke::HeldBack { detail },
+    ];
+    for stop in stops {
+        let own = ("message", json!(["ACo1"]));
+        let mut app = App::new(&[profile(1, false), own, ("ownChat", json!(""))]);
+        let draft = vec![("ownChat", json!("my own words"))];
+        app.after.insert("writeIn", draft);
+        app.broken.insert("writeIn", stop.clone());
+        let ask = Ask::Message {
+            person: rhea(),
+            text: "Hi".to_owned(),
+        };
+        let why = Why::DraftInTheWay;
+        let ended = outcome(app.run(ask).await?);
+        assert_eq!(ended, Ok(Outcome::NotSent { why }), "{stop:?}");
+        assert!(!app.has("send"), "{:#?}", app.log);
     }
     Ok(())
 }
