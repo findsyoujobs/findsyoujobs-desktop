@@ -15,6 +15,8 @@ use super::held_back::{
 use super::{BrowserError, Identity, Screen};
 use crate::clock::{Clock, Deadline, TimedOut};
 
+/// An older Chrome can draw a form without 1 of its rows, and then nobody sees the fields in that row (R9.9).
+const OLDEST: [u32; 4] = [159, 0, 8154, 107];
 const PROFILE_IN_USE: i32 = 21;
 const NOT_FOUND_OR_NOT_A_PROGRAM: [i32; 2] = [126, 127];
 /// The file in a profile's folder that says a site refused its headless Chrome. It goes when the profile does.
@@ -28,6 +30,16 @@ const SAME_LAYOUT_AFTER_A_PICTURE: &str = "--hide-scrollbars";
 /// The candidate's keychain, and Google's updater, which Chrome starts 19 s after its own start and
 /// which outlives it, stay out of a build for tests.
 const LEAVES_THE_COMPUTER_ALONE: [&str; 2] = ["--use-mock-keychain", "--disable-updater-scheduler"];
+
+/// The oldest version of Chrome that the app works with.
+pub(super) fn oldest() -> String {
+    OLDEST.map(|part| part.to_string()).join(".")
+}
+
+fn parts(version: &str) -> Option<[u32; 4]> {
+    let parts = version.split('.').map(|part| part.parse().ok());
+    parts.collect::<Option<Vec<u32>>>()?.try_into().ok()
+}
 
 /// Where Google's installer puts Chrome on this operating system, in the order the app looks.
 pub fn installed_at() -> Vec<PathBuf> {
@@ -352,12 +364,23 @@ impl Profile {
             })
         };
         let began = self.clock.running();
-        match self.clock.within(Deadline::BROWSER_LAUNCH, launch).await {
-            Ok(launched) => launched.map_err(|error| self.why_no_start(&error)),
-            Err(TimedOut) => Err(BrowserError::NoAnswer {
-                waited_ms: self.clock.running() - began,
-            }),
-        }
+        let launched = self.clock.within(Deadline::BROWSER_LAUNCH, launch).await;
+        let no_answer = |TimedOut| BrowserError::NoAnswer {
+            waited_ms: self.clock.running() - began,
+        };
+        let running = launched
+            .map_err(no_answer)?
+            .map_err(|error| self.why_no_start(&error))?;
+        let version = running.version.clone();
+        let refusal = match parts(&version) {
+            Some(parts) if parts >= OLDEST => return Ok(running),
+            Some(_) => BrowserError::TooOld { version },
+            None => failed(&format!("Chrome says that its version is {version:?}")),
+        };
+        running
+            .close_within(&self.clock, Deadline::BROWSER_QUIT)
+            .await;
+        Err(refusal)
     }
 
     fn flags(&self) -> Vec<String> {
@@ -463,5 +486,41 @@ async fn close_when_idle(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn r9_9_a_version_has_4_numbers_and_an_older_one_is_lower() {
+        for (version, is_new_enough) in [
+            ("99.0.9999.999", false),
+            ("159.0.8154.59", false),
+            ("159.0.8154.106", false),
+            ("159.0.8154.107", true),
+            ("159.0.8154.113", true),
+            ("159.0.8155.1", true),
+            ("160.0.8101.0", true),
+        ] {
+            let parts = parts(version);
+            assert_eq!(
+                parts.map(|parts| parts >= OLDEST),
+                Some(is_new_enough),
+                "{version}"
+            );
+        }
+        for unread in [
+            "",
+            "159",
+            "159.0.8154",
+            "159.0.8154.107.1",
+            "159.0.8154.x",
+            "-1.0.0.0",
+        ] {
+            assert_eq!(parts(unread), None, "{unread}");
+        }
+        assert_eq!(oldest(), "159.0.8154.107");
     }
 }
