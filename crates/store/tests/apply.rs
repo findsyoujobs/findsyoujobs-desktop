@@ -2,7 +2,9 @@ use std::error::Error;
 
 use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::applications::{self, Stage};
-use findsyoujobs_store::apply::{self, End, EvidenceFrom, Refused, Status};
+use findsyoujobs_store::apply::{
+    self, Answer, AnswerState, End, EvidenceFrom, Refused, Source, Status, Step, StepKind,
+};
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::mail::{self, Kind, New, Rule};
 use findsyoujobs_store::ops::RequestedBy;
@@ -95,6 +97,111 @@ fn an_application_that_went_out_or_may_have_takes_no_second_submit() -> Outcome 
         }
         assert_eq!(stage(&db, &application)? == Stage::Applied, moved);
     }
+    Ok(())
+}
+
+fn steps(db: &Connection, run: &str) -> Result<Vec<(StepKind, Option<u32>, i64)>, StoreError> {
+    let steps = apply::steps(db, run)?.into_iter();
+    Ok(steps
+        .map(|Step { kind, page, at }| (kind, page, at))
+        .collect())
+}
+
+#[test]
+fn r11_25_a_run_keeps_what_it_did_and_when_in_the_order_it_did_it() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    apply::did(&db, &run, StepKind::Opened, 3)?;
+    apply::turned(&db, &run, 1, 3)?;
+    apply::did(&db, &run, StepKind::Taken, 9)?;
+    apply::did(&db, &run, StepKind::HandedBack, 7)?;
+    apply::turned(&db, &run, 2, 10)?;
+    let did = [
+        (StepKind::Opened, None, 3),
+        (StepKind::Page, Some(1), 3),
+        (StepKind::Taken, None, 9),
+        (StepKind::HandedBack, None, 7),
+        (StepKind::Page, Some(2), 10),
+    ];
+    assert_eq!(
+        steps(&db, &run)?,
+        did,
+        "a clock that went back moves no step"
+    );
+
+    apply::end(&db, &run, &ended(Status::Interrupted), 11)?;
+    let next = start(&db, &application, 12)?;
+    assert_eq!(steps(&db, &next)?, [], "the next run has its own steps");
+    db.execute("DELETE FROM apply_runs WHERE id = ?1", [&run])?;
+    assert_eq!(steps(&db, &run)?, [], "they go with their run");
+    Ok(())
+}
+
+#[test]
+fn r11_25_the_press_on_submit_is_a_step_from_the_write_that_lets_it_through() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(apply::submitting(&db, &run, 3, true)?);
+    assert_eq!(steps(&db, &run)?, [(StepKind::Pressed, None, 3)]);
+    assert!(!apply::submitting(&db, &run, 4, true)?);
+    assert_eq!(
+        steps(&db, &run)?.len(),
+        1,
+        "a press that is refused is none"
+    );
+
+    apply::not_sent(&db, &run)?;
+    assert_eq!(
+        steps(&db, &run)?.len(),
+        1,
+        "the form named what to put right"
+    );
+    assert!(apply::submitting(&db, &run, 5, true)?);
+    apply::never_pressed(&db, &run)?;
+    assert_eq!(
+        steps(&db, &run)?,
+        [(StepKind::Pressed, None, 3)],
+        "only the last press goes"
+    );
+
+    assert!(apply::submitting(&db, &run, 6, false)?);
+    assert_eq!(
+        steps(&db, &run)?.len(),
+        1,
+        "the candidate has the page, and nobody pressed"
+    );
+    Ok(())
+}
+
+#[test]
+fn r11_25_an_answer_keeps_when_the_page_held_it() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    let answer = |state, filled_at| Answer {
+        page: 1,
+        position: 0,
+        section: String::new(),
+        label: "Email".to_owned(),
+        required: true,
+        source: Source::Applicant,
+        answer: "asha@example.com".to_owned(),
+        state,
+        filled_at,
+    };
+    let held = |db: &Connection| -> Result<Vec<_>, StoreError> {
+        let answers = apply::answers(db, &run)?.into_iter();
+        Ok(answers.map(|one| (one.state, one.filled_at)).collect())
+    };
+    apply::write_answers(&db, &run, &[answer(AnswerState::Planned, None)])?;
+    assert_eq!(held(&db)?, [(AnswerState::Planned, None)]);
+    apply::write_answers(&db, &run, &[answer(AnswerState::Filled, Some(7))])?;
+    assert_eq!(held(&db)?, [(AnswerState::Filled, Some(7))]);
+    apply::write_answers(&db, &run, &[answer(AnswerState::Failed, None)])?;
+    assert_eq!(
+        held(&db)?,
+        [(AnswerState::Failed, None)],
+        "the page lost it"
+    );
     Ok(())
 }
 
