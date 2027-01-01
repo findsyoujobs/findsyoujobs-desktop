@@ -1129,8 +1129,10 @@ async fn r2_16_nothing_is_heard_of_a_run_after_its_end() -> Outcome {
     let mut lab = Lab::open(&[("test.late", "one")]).await?;
     let id = lab.submit("test.late", RequestedBy::User).await?;
     let _loop = lab.run_loop();
-    lab.until(&["succeeded"], 1).await?;
-    lab.heard()?;
+    let mut state = Value::Null;
+    while state != "succeeded" {
+        state = serde_json::to_value(bounded(lab.events.recv()).await??)?["state"].take();
+    }
     let ended = lab.get(&id).await?;
     lab.probe.gate.add_permits(1);
     lab.started(1).await?;

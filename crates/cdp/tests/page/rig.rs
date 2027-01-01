@@ -4,10 +4,10 @@ use std::{fs, thread};
 
 use findsyoujobs_cdp::commands::browser::SetDownloadBehavior;
 use findsyoujobs_cdp::page::{MousePath, Page, PageError, TypingPlan};
-use findsyoujobs_cdp::{Chrome, Client, launch};
+use findsyoujobs_cdp::{Chrome, Client};
 use serde_json::Value;
 
-use crate::chrome::{CHROME, Profile};
+use crate::chrome::{CHROME, Profile, launch};
 use crate::site::Site;
 use crate::waits::{Failure, MINUTE, answer, within};
 
