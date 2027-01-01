@@ -116,6 +116,12 @@ test("ui.md section 4.5: a card narrower than the board draws has its title belo
   expect([...score.classList]).toContain("ms-auto");
 });
 
+test("ui.md section 4.5: the badge of a job with no score stands where a score stands", async () => {
+  await launch(fakeCore({ applications: [application("Forward Deployed Engineer")] }));
+  const badge = within(await screen.findByRole("button", { name: /Forward Deployed Engineer/ })).getByTitle("Not scored. You logged this one yourself");
+  expect([...badge.classList]).toContain("ms-auto");
+});
+
 test.each([
   ["a stage", "offer", null, /^Offer · /],
   ["a coding test", "interviewing", { kind: "assessment", received_at: 0, due_on: "2026-12-23" }, /^Coding test, due /],
