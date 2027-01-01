@@ -873,7 +873,9 @@
       "board_on": "Job board turned on",
       "board_off": "Job board turned off",
       "board_followed": "Job board followed",
-      "board_unfollowed": "Job board no longer followed"
+      "board_unfollowed": "Job board no longer followed",
+      "feed_followed": "Feed followed",
+      "feed_unfollowed": "Feed no longer followed"
     },
     "plan": {
       "title": "Here is my plan",
@@ -1024,6 +1026,8 @@
     "field_not_filled": "A field of the form did not keep the answer.",
     "submit_refused": "The page did not take the application.",
     "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
+    "stopped_before_submit": "This is a test run, so nothing was sent.",
+    "request_held_back": "A field needs a request that a test run does not send.",
     "already_sent": "This application went out already, or may have.",
     "form_on_its_way": "The app is on this form now. Stop it first, then finish the form yourself.",
     "application_rejected": "This application stands in Rejected, so the app does not send it. Move it to Queued first.",
@@ -1631,6 +1635,7 @@
       "already_invited": "You had invited them yourself.",
       "asks_for_email": "{{site}} asks for their email address, so nothing went out.",
       "no_invite": "{{site}} offers no invite to them, so nothing went out.",
+      "person_gone": "Their page is gone from {{site}}, so nothing went out.",
       "already_connected": "You are connected already, so no invite went out.",
       "not_connected": "{{site}} takes no message to them, so nothing went out.",
       "draft_in_the_way": "A message of yours to them waits unsent. The app left it alone and sent nothing.",

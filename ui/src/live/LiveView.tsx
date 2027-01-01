@@ -133,8 +133,10 @@ export function LiveView({ shell, store, applications, go }: Props) {
             </div>
           )}
         </section>
-        {unstopped && unstopped.act !== "code" && <Failure t={t} title={t(`sending.failed.${unstopped.act}`)} error={unstopped.error} again={t("failed.retry")} retry={unstopped.retry} />}
-        {waits ? <CodeCard shell={shell} store={applications.sending} company={card.company} go={go} /> : <Strip {...told()} />}
+        <div className="-me-3.5 flex shrink-0 flex-col gap-2.5 pe-casey">
+          {unstopped && unstopped.act !== "code" && <Failure t={t} title={t(`sending.failed.${unstopped.act}`)} error={unstopped.error} again={t("failed.retry")} retry={unstopped.retry} />}
+          {waits ? <CodeCard shell={shell} store={applications.sending} company={card.company} go={go} /> : <Strip {...told()} />}
+        </div>
       </div>
     </main>
   );

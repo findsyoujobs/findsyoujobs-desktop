@@ -36,8 +36,8 @@ pub(crate) use pitch::{label, pitch};
 pub use plan::WaitEnd;
 use plan::{Desk, Due, Step};
 pub use referrals::{
-    AskInput, CompanyInput, ContactInput, JobReferral, NotAsked, ReferralPerson, Referrals,
-    SentAsk, Standing, TheirReply, discover, list, never_ask, resolve_company, start, stop_ask,
+    AskInput, CompanyInput, ContactInput, JobReferral, ReferralPerson, Referrals, SentAsk,
+    Standing, TheirReply, discover, list, never_ask, resolve_company, start, stop_ask,
 };
 pub(crate) use runs::{check, find, read, send, sign_in};
 pub use site::{Module, built_in};

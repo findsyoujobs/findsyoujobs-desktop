@@ -9,8 +9,8 @@ use super::Driver;
 use crate::client::{Client, Event, SessionId};
 use crate::commands::browser::DownloadWillBegin;
 use crate::commands::page::{
-    DialogKind, Disposition, Enable, Frame, FrameDetached, FrameNavigated,
-    FrameRequestedNavigation, FrameTree, GetFrameTree, HandleJavaScriptDialog,
+    AddScriptToEvaluateOnNewDocument, DialogKind, Disposition, Enable, Frame, FrameDetached,
+    FrameNavigated, FrameRequestedNavigation, FrameTree, GetFrameTree, HandleJavaScriptDialog,
     JavaScriptDialogOpening, LifecycleEvent, LoaderId, NavigatedWithinDocument,
     SetInterceptFileChooserDialog, SetLifecycleEventsEnabled,
 };
@@ -240,6 +240,14 @@ impl Listener {
         let session = Some(session);
         self.client.call(session, &SetAutoAttach::new(true)).await?;
         self.client.call(session, &Enable {}).await?;
+        if let Some(source) = self.client.first_script() {
+            let run_immediately = true;
+            let script = AddScriptToEvaluateOnNewDocument {
+                source,
+                run_immediately,
+            };
+            self.client.call(session, &script).await?;
+        }
         let lifecycle = SetLifecycleEventsEnabled { enabled: true };
         self.client.call(session, &lifecycle).await?;
         let choosers = SetInterceptFileChooserDialog { enabled: true };
