@@ -31,6 +31,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
   const { title, company, origin, applied_at, resume, score, has_new_mail, is_archived } = card;
   const now = standing(shell, card);
   const isStopped = now?.of === "form" && now.is !== "going";
+  const isResumeHeld = now?.of === "resume" && now.is === "needs_user";
   return (
     <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh @container">
       <span className="flex w-full flex-wrap items-start gap-[9px]">
@@ -70,9 +71,9 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
         </span>
       )}
       {resume !== null && !(resume === "ready" && now?.of === "form") && (
-        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-11.5 font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
+        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-11.5 font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[isResumeHeld ? "not_written" : resume]}`}>
           <Icon name="doc" size={12} />
-          {t(`tailored.badge.${resume}`)}
+          {now?.of === "resume" ? now.says : t(`tailored.badge.${resume}`)}
         </span>
       )}
       {has_new_mail && (

@@ -28,6 +28,7 @@ function full() {
   core.usage.show({ total: { ...nothingUsed, calls: 30 }, models: many.map((number) => ({ provider: "openrouter", model: `open/${number}`, cost_sources: ["unknown"], used: nothingUsed })) });
   core.answers.set("apply.get", formOf("Engineer 1", { going: { operation_id: "op-1", state: "running", waits_for: null } }));
   core.answers.set("operations.get", runOf("op-1"));
+  core.answers.set("documents.get", { application_id: "Engineer 1", document: null, writing: null, failed: null, refused: null });
   return core;
 }
 
@@ -37,7 +38,7 @@ function rowOf(page: Document): { steps: number; covered: (string | null)[] } {
     const { left, top, width, height } = one.getBoundingClientRect();
     return !one.contains(page.elementFromPoint(left + width / 2, top + height / 2));
   });
-  return { steps: (page.querySelector("main [aria-label='Steps']") as Element).getBoundingClientRect().width, covered: covered.map((one) => one.getAttribute("aria-label") ?? one.textContent) };
+  return { steps: (page.querySelector("main [aria-label='History']") as Element).getBoundingClientRect().width, covered: covered.map((one) => one.getAttribute("aria-label") ?? one.textContent) };
 }
 
 /** The px between Casey's button and the last row of a page that is scrolled to its end. */

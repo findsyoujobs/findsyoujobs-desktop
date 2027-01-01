@@ -68,7 +68,7 @@ pub struct ApplicationCard {
     pub resume: Option<ResumeState>,
     /// Where its form stands and what that needs, or null when the form needs nothing.
     pub form: Option<FormState>,
-    /// What stops the model calls for its form now, or null when nothing does.
+    /// What stops the model calls for its form or its resume now, or null when nothing does.
     pub waits_for: Option<Hold>,
     /// How many questions its form waits for.
     pub open_questions: u32,
@@ -76,6 +76,8 @@ pub struct ApplicationCard {
     pub news: Option<ApplicationNews>,
     /// Whether a mail came that the candidate did not see yet.
     pub has_new_mail: bool,
+    /// What the newest such mail wants that the candidate must answer: an interview, a test or an offer.
+    pub mail_to_answer: Option<Kind>,
 }
 
 /// What a mail said of an application.
@@ -152,7 +154,7 @@ impl FormState {
         if !matches!(row.stage, Stage::Queued | Stage::SeekingReferral) {
             return Ok(None);
         }
-        if row.applying.is_some() {
+        if row.is_applying {
             return Ok(Some(Self::Filling));
         }
         if row.is_closed && !row.is_sent {
@@ -323,10 +325,10 @@ pub struct ApplicationNotes {
     pub notes: String,
 }
 
-/// What the form of an application waits for, when its filling waits.
+/// What the filling of its form or the writing of its resume waits for.
 fn hold_of(db: &Connection, row: &Row) -> Result<Option<holds::Hold>, StoreError> {
-    let applying = row.applying.as_ref();
-    applying.map_or(Ok(None), |operation| holds::of(db, operation))
+    let waiting = row.waiting.as_ref();
+    waiting.map_or(Ok(None), |operation| holds::of(db, operation))
 }
 
 /// Whether an application waits for the candidate. The sidebar's group Needs you is this rule.
@@ -336,12 +338,12 @@ fn needs_user(
     form: Option<FormState>,
     hold: Option<&Hold>,
 ) -> bool {
-    if row.is_archived {
+    if row.is_archived || row.stage == Stage::Rejected {
         return false;
     }
     let is_unsent = !row.is_sent && matches!(row.stage, Stage::Queued | Stage::SeekingReferral);
-    let waits_for_resume =
-        is_unsent && matches!(
+    let waits_for_resume = is_unsent
+        && matches!(
             form,
             None | Some(FormState::NotSent | FormState::Stopped | FormState::Tested)
         );
@@ -349,15 +351,12 @@ fn needs_user(
         (Some(ResumeState::Writing), _) if waits_for_resume => false,
         (Some(ResumeState::NotWritten), _) if waits_for_resume => true,
         (_, None) => false,
-        (_, Some(form)) => hold.map_or(
-            !matches!(
-                form,
-                FormState::Filling | FormState::Stopped | FormState::Tested
-            ),
-            |hold| hold.needs_user,
+        (_, Some(form)) => !matches!(
+            form,
+            FormState::Filling | FormState::Stopped | FormState::Tested
         ),
     };
-    needs_work || row.has_mail_to_answer
+    needs_work || hold.is_some_and(|hold| hold.needs_user) || row.mail_to_answer.is_some()
 }
 
 impl ApplicationCard {
@@ -389,6 +388,7 @@ impl ApplicationCard {
                 due_on: news.due_on,
             }),
             has_new_mail: row.has_new_mail,
+            mail_to_answer: row.mail_to_answer,
         })
     }
 }
@@ -634,8 +634,13 @@ pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
 
 pub async fn set_settled(ctx: Ctx, input: SettleApplication) -> Result<Application, CoreError> {
     let (id, now) = (input.id.clone(), ctx.clock.now());
+    let found = ctx.store.read(move |db| find(db, &id, now)).await?;
+    let changed_at = found.as_ref().map_or(now, |found| found.row.changed_at);
+    let needs_user = known(found, input.id.clone())?.card.needs_user;
+    let id = input.id.clone();
     let marked = ctx.store.write(move |db| {
-        applications::set_settled(db, &id, input.is_settled, now)?;
+        let at = now.max(changed_at);
+        applications::set_settled(db, &id, input.is_settled, needs_user, at)?;
         find(db, &id, now)
     });
     known(marked.await?, input.id)

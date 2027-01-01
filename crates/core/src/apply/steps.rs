@@ -203,14 +203,17 @@ impl From<&Answer> for StepField {
     }
 }
 
+fn came_up_to_submit(run: &Run) -> bool {
+    let ends = [ErrorCode::NoSending, ErrorCode::StoppedBeforeSubmit];
+    ends.iter().any(|end| run.code == Some(end.to_string()))
+}
+
 /// How a run leaves the step that it was at, or `Now` while it goes on.
 fn left(run: &Run) -> RunStepState {
     match run.status {
         Status::Filling | Status::Submitting => RunStepState::Now,
         Status::Submitted | Status::AlreadyApplied => RunStepState::Done,
-        Status::Cancelled if run.code == Some(ErrorCode::NoSending.to_string()) => {
-            RunStepState::Done
-        }
+        _ if came_up_to_submit(run) => RunStepState::Done,
         Status::Cancelled | Status::Interrupted => RunStepState::Stopped,
         Status::WaitingForUser | Status::Unconfirmed => RunStepState::Waiting,
         Status::Failed | Status::Blocked | Status::NotSubmitted => RunStepState::Failed,
@@ -294,6 +297,13 @@ fn list(
         },
     });
     let mut steps: Vec<_> = steps.collect();
+    if page.is_none() && !waits && left != RunStepState::Done {
+        steps.push(RunStep {
+            at: did.last().map(|step| step.at),
+            page: Some(1),
+            ..RunStep::of(StepKind::Page, left)
+        });
+    }
     let has_let_go = live.is_none() && page.is_some();
     if is_live && !may_be_out && !has_let_go {
         steps.extend(rest(live.map_or(Then::Unknown, |ahead| ahead.then), sends));

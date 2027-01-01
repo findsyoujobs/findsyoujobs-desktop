@@ -506,14 +506,14 @@ test("a sent application keeps its steps and the last picture of its form", asyn
   const { core, window } = await launch(page);
   const made = application(id, "Tideline");
   const receipt = { id: "m-1", kind: "confirmation", sender: "no-reply@tideline.example", sender_name: "", subject: "We got it", received_at: at(9, 44), code: null, link: null, due_on: null, moved_to: null, beside: [], sorted_by: "rule" };
-  core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", received_at: at(9, 46) }], history: [
+  core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", subject: "Can we talk?", received_at: at(9, 46) }, { ...receipt, id: "m-4", kind: "assessment", subject: "Your test", due_on: "2027-01-09", received_at: at(9, 47) }], history: [
     { kind: "stage_change", from_stage: "queued", to_stage: "applied", made_by: "app", at: at(9, 42), mail: null, form: null, reply: null, answer: null },
     { kind: "stage_change", from_stage: "applied", to_stage: "interviewing", made_by: "user", at: at(9, 50), mail: { sender: receipt.sender, sender_name: "", subject: "Can we talk?", received_at: at(9, 46) }, form: null, reply: null, answer: null },
     { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: at(9, 30), mail: null, form: null, reply: null, answer: null },
   ] });
   core.answers.set("apply.picture", { picture: { png: btoa("the form as the app left it"), at: at(9, 42) } });
   await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "done", { page: 2, fields: [field("Notice period", "filled", "60 days"), field("Fax", "empty")] }), step("pressed", "done", { at: at(9, 41) })], run);
-  await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Interview | 9:46 AM", "Settled"]));
+  await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Interview | 9:46 AM | Can we talk?", "Coding test or task | 9:47 AM | Your test · Due Jan 9, 2027", "Settled"]));
   const picture = await screen.findByRole("img", { name: "Picture of the page, 9:42 AM" });
   await pagesChange(core);
   await waitFor(() => expect(sent(core, "apply.steps").length).toBeGreaterThan(2));
@@ -554,6 +554,20 @@ test.each([
   expect(within(screen.getByRole("list")).getByRole("img", { name: mark })).toBeTruthy();
   expect(screen.queryByText("Now")).toBeNull();
   expect(await violations()).toEqual([]);
+});
+
+test("a test run that filled the form marks no step as failed", async () => {
+  const view = await launch(page);
+  await leaves(view, "tested", "stopped_before_submit", [step("opened"), step("page", "done", { page: 1, fields: [email] })]);
+  await waitFor(() => expect(shown().slice(0, 2)).toEqual(["Opened the form | 9:38 AM", "Answers in the form: 1 | 9:38 AM"]));
+  expect(within(screen.getByRole("list")).queryByRole("img")).toBeNull();
+});
+
+test("the app is at page 1 as soon as the form is open", async () => {
+  const { core } = await launch(page);
+  says(core, [step("opened"), step("page", "now", { page: 1 }), step("next_page_or_submit", "planned")]);
+  await pagesChange(core);
+  await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Page 1 | Now | The app fills the form.", "Press Submit"]));
 });
 
 test("a CAPTCHA that ended the run is 1 step", async () => {
@@ -677,6 +691,17 @@ test("an application with no resume asks for it before the form, and says nothin
   await runGoes(null);
   await waitFor(() => expect(shown()).toEqual(["No resume", "Open the form", "Press Submit"]));
   expect(screen.getByRole("button", { name: "Write it" })).toBeTruthy();
+});
+
+test("a resume that waits for the AI provider says why under its step", async () => {
+  const { core } = await launchAt(null);
+  const made = application(id, "Tideline", "queued");
+  const waits_for = { reason: "credits_out", provider: "openrouter", model: null, detail: "", until: null, needs_user: true, waiting: 1 } as const;
+  core.answers.set("applications.get", { ...made, history: [], card: { ...made.card, origin: "discovered", is_sent: false, resume: "writing", waits_for, needs_user: true } });
+  core.answers.set("apply.get", formOf(id));
+  says(core, []);
+  await runGoes(null);
+  await waitFor(() => expect(shown()).toEqual([expect.stringMatching(/^Writing the resume \| Your credits at the AI provider ran out/), "Open the form", "Press Submit"]));
 });
 
 test("an application off the board has no form to open", async () => {
