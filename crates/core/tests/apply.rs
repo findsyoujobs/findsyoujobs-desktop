@@ -1618,7 +1618,7 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
-    let employer = FakeLlm::start().await?;
+    let employer = FakeLlm::site().await?;
     employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
     let posting = format!("{}{POSTING}", employer.url());
     let id = app.application(posting, place).await?;

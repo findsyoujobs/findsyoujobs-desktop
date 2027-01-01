@@ -43,7 +43,7 @@ onconnect = ({ ports: [port] }) => { port.onmessage = hear; };
 
 /// A server that plays the recording of a form.
 async fn playing(form: &'static str) -> Result<FakeLlm, Failure> {
-    let employer = FakeLlm::start().await?;
+    let employer = FakeLlm::site().await?;
     employer.otherwise(move |asked| match asked.path.as_str() {
         "/worker.js" => Reply::new(200, &SCRIPT).chunk(WORKER),
         "/in-a-frame" => Reply::new(200, &PAGE).chunk(NICE_IN_A_FRAME),
