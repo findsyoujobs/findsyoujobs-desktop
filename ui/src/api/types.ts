@@ -70,8 +70,8 @@ export type AnswerKind =
  */
 export type ApplicationStage = "queued" | "seeking_referral" | "applied" | "interviewing" | "offer" | "rejected";
 /**
- * Where the form of an application stands that is not sent yet. Each name but `filling` and
- * `stopped` waits for the candidate.
+ * Where the form of an application stands that is not sent yet. Each name but `filling`, `stopped` and
+ * `tested` waits for the candidate.
  */
 export type FormState =
   | "captcha"
@@ -111,7 +111,11 @@ export type FormState =
   /**
    * The candidate stopped it.
    */
-  | "stopped";
+  | "stopped"
+  /**
+   * A test run ended before Submit.
+   */
+  | "tested";
 /**
  * What a mail says about an application.
  */
@@ -5480,7 +5484,7 @@ export function readFormRun(value: unknown, at: string, fail: Fail): FormRun {
 }
 
 export function readFormState(value: unknown, at: string, fail: Fail): FormState {
-  return readOneOf(value, at, fail, ["captcha", "not_sent", "filling", "questions", "answered", "email_code", "account", "file", "closed", "unconfirmed", "stopped"]);
+  return readOneOf(value, at, fail, ["captcha", "not_sent", "filling", "questions", "answered", "email_code", "account", "file", "closed", "unconfirmed", "stopped", "tested"]);
 }
 
 export function readFromResume(value: unknown, at: string, fail: Fail): FromResume {

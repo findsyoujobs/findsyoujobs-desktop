@@ -666,6 +666,7 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
 | "No resume" | "Write it" | The writing of the resume failed |
 | "Stopped", in grey, not counted | "Try again" | The candidate stopped it |
+| "Test run ended", in grey, not counted | "Review and send" | A test run ended before Submit ([R11.46][R11.46]) |
 
 These parts differ from the boards (Decisions taken by the agent):
 
@@ -717,6 +718,7 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | Closed | "Nothing was sent." "Tessera AI took the posting down at 11:03:20." | "Open the job" |
 | Loading | "Opening the form." | none |
 | Behind another form | "Queued for autopilot." "Autopilot fills 1 form at a time." | none |
+| A test run whose page the candidate asked for ([R11.46][R11.46]) | "This is a test run." "You can't take control, because a click of yours could send the application." | none, and "Take control" goes away |
 
 While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the place of the strip, so the candidate can type the code there. It goes away while they have control.
 
@@ -1641,6 +1643,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
 [R11.36]: 11-applier.md#r11-36
+[R11.46]: 11-applier.md#r11-46
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1
 [s12-differs]: 12-linkedin-plugin.md#56-the-ui

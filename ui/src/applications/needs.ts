@@ -1,5 +1,6 @@
-import type { ApplicationCard, FormState } from "../api/types";
+import type { ApplicationCard, FormRun, FormState } from "../api/types";
 import { count } from "../discover/words";
+import type { Translate } from "../i18n/i18n";
 import type { Ready } from "../shell";
 import { because, needsTheUser } from "../usage/holds";
 
@@ -16,6 +17,7 @@ const acts = {
   unconfirmed: "applications.needs.tell",
   not_sent: "failed.retry",
   stopped: "failed.retry",
+  tested: "sending.start",
 } as const satisfies Record<Exclude<FormState, "filling" | "questions">, string>;
 
 /** Whether a person can finish the form and the app can't. */
@@ -27,7 +29,7 @@ export function isForAPerson(form: FormState | null): boolean {
 export function standing(shell: Ready, { form, waits_for, resume, stage, open_questions, is_archived, is_sent }: ApplicationCard): Standing | undefined {
   const { t, settings } = shell;
   if (is_archived) return undefined;
-  const isWaiting = form === null || form === "not_sent" || form === "stopped";
+  const isWaiting = form === null || form === "not_sent" || form === "stopped" || form === "tested";
   if (isWaiting && !is_sent && (stage === "queued" || stage === "seeking_referral")) {
     if (resume === "writing") return { is: "going", of: "resume", says: t("tailored.badge.writing") };
     if (resume === "not_written") return { is: "needs_user", of: "resume", says: t("tailored.badge.not_written"), act: t("tailored.write") };
@@ -37,7 +39,12 @@ export function standing(shell: Ready, { form, waits_for, resume, stage, open_qu
   const says = t(`applications.needs.is.${form}`);
   if (form === "filling") return { is: "going", of: "form", says };
   const act = form === "questions" ? t("applications.needs.answer", { number: count(settings.language, open_questions) }) : t(acts[form]);
-  return { is: form === "stopped" ? "stopped" : "needs_user", of: "form", says, act };
+  return { is: form === "stopped" || form === "tested" ? "stopped" : "needs_user", of: "form", says, act };
+}
+
+/** What became of a form. A test run that stops before Submit ends as `failed` too. */
+export function outcome(t: Translate, { status, code }: Pick<FormRun, "status" | "code">): string {
+  return t(code === "stopped_before_submit" ? "sending.tested" : `sending.status.${status}`);
 }
 
 /** What `standing` says of an application, as 1 line. */

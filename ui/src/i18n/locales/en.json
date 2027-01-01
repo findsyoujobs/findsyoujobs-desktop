@@ -472,6 +472,7 @@
         "unconfirmed": "Was it sent?",
         "not_sent": "Not sent",
         "stopped": "Stopped",
+        "tested": "Test run ended",
         "filling": "Applying…"
       },
       "answer": "Questions to answer: {{number}}",
@@ -1027,7 +1028,7 @@
     "field_not_filled": "A field of the form did not keep the answer.",
     "submit_refused": "The page did not take the application.",
     "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
-    "stopped_before_submit": "This is a test run, so nothing was sent.",
+    "stopped_before_submit": "This is a test run, so the app did not send the application.",
     "request_held_back": "A field needs a request that a test run does not send.",
     "already_sent": "This application went out already, or may have.",
     "form_on_its_way": "The app is on this form now. Stop it first, then finish the form yourself.",
@@ -1301,6 +1302,7 @@
       "cancelled": "Not sent. You stopped it.",
       "interrupted": "Not sent. The app closed before it pressed submit."
     },
+    "tested": "The test run ended before Submit.",
     "was_it_sent": "The app never sends this form again by itself. Look in your mail for a receipt. Did the employer get it?",
     "it_was": "Yes, they have it",
     "it_was_not": "No, it did not arrive",
@@ -1377,6 +1379,7 @@
     "hands": "Your keys and clicks go to this page",
     "asked": "Casey asked",
     "captcha_strip": "The app could not pass this one.\nSolve it here and hand back. Nothing has been sent.",
+    "test_strip": "This is a test run.\nYou can't take control, because a click of yours could send the application.",
     "title": "Live application",
     "idle": "Nothing is being filled right now.",
     "none": "No form is open.",
