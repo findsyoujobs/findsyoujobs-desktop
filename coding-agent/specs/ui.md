@@ -222,7 +222,7 @@ The sidebar holds search, the screens, the autopilot card, the rows and a bottom
 
 | Group | Colour | Open at first | What is in it | Its hint |
 |---|---|---|---|---|
-| "Needs you" | `warnInk` | Yes | The rows that wait for the candidate, except settled ones | "These rows wait for you" |
+| "Needs you" | `warnInk` | Yes | The rows that wait for the candidate ([the rule](08-tracker.md#r8-23)), except settled ones | "These rows wait for you" |
 | "Working" | `blueInk` | Yes | The rest, except settled ones. Those that the app works on now come first | "A blue ring is a browser at work" |
 | "Settled" | `ink3` | No | The settled rows | "A row settles 7 days after its last change, or when you mark it" |
 
@@ -235,7 +235,7 @@ The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued
 
 **Search results.** While the field holds a query, results replace the nav, the autopilot card and the rows. A line reads `9 matches for "north", newest first`, then the groups follow, each an uppercase label with its count: "Jobs", "Companies", "Applications", "People", "Casey chats", "Documents" and "Activity". A result row is an icon, a title and a line, and "Clear the search" or the Esc key brings the nav back (Decision, maintainer, 2026-12-14, the screen review).
 
-**At 1024 px.** The nav shows icons only, each with its label as a tooltip. The autopilot card becomes a 40 px button with a 9 px dot. The rows of Needs you and Working show as avatars with their ring or dot, and their hint has the company and the line. Settled rows and "More" do not show.
+**At 1024 px.** The nav shows icons only, each with its label as a tooltip. The autopilot card becomes a 40 px button with a 9 px dot. The rows of Needs you and Working show as avatars with their ring or dot, and their hint has the company and the line. Settled rows and "More" do not show. While a row needs the candidate, the icon of Applications has an 8 px dot in `active`, and its name holds the count, as in "Applications: Needs you: 1" (the manager, 2027-01-01).
 
 **The banner.** A failure that stops one kind of work raises a banner across the top of the main pane, with `role="alert"`. The `Shell` board draws "**LinkedIn signed you out at 8:12.** Referral asks wait, applications keep going." with "Sign in to LinkedIn" (primary), "Show details" (opens Activity, Risk) and a Dismiss x.
 

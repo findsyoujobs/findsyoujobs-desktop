@@ -289,7 +289,7 @@ function pausedCore(hold: Partial<Hold>): FakeCore {
   const core = fakeCore();
   core.models.run("llm.providers.connect", { provider: "openrouter", key, base_url: "" });
   if (hold.reason === "auth_failed") core.models.work("openrouter", "auth_failed");
-  core.usage.hold({ reason: "paused", provider: "openrouter", model: null, detail: "503 overloaded", until, waiting: 4, ...hold });
+  core.usage.hold({ reason: "paused", provider: "openrouter", model: null, detail: "503 overloaded", until, needs_user: false, waiting: 4, ...hold });
   return core;
 }
 
@@ -306,7 +306,7 @@ test("a provider the app paused says until when, why and what waits, and Try aga
 });
 
 test("a key refused 5 times in a row asks for a new one, and that ends the pause", async () => {
-  const { core, user } = await launch(pausedCore({ reason: "auth_failed", detail: "401" }));
+  const { core, user } = await launch(pausedCore({ reason: "auth_failed", detail: "401", needs_user: true }));
   const field = await screen.findByLabelText("API key");
   core.usage.hold();
   await user.type(field, "sk-test-the-second-key-0001");
@@ -316,7 +316,7 @@ test("a key refused 5 times in a row asks for a new one, and that ends the pause
 });
 
 test("a hold on 1 model leaves its provider's state alone, and names the model", async () => {
-  await launch(pausedCore({ reason: "model_unavailable", model: "open/large", detail: "404", until: null }));
+  await launch(pausedCore({ reason: "model_unavailable", model: "open/large", detail: "404", until: null, needs_user: true }));
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("This AI model is not available. Work that waits: 4."));
   expect(row("OpenRouter").textContent).toContain("model_unavailable · open/large · 404");
   expect(row("OpenRouter").textContent).toContain("Not tested");

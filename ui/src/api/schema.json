@@ -280,11 +280,15 @@
           "type": "boolean"
         },
         "is_settled": {
-          "description": "Whether nothing is expected of it: nothing changed about it for 7 days, or since the candidate\nmarked it as settled. A later change makes it false again.",
+          "description": "Whether nothing is expected of it: nothing changed about it since the candidate marked it as\nsettled, or for 7 days in which it did not need them. A later change makes it false again.",
           "type": "boolean"
         },
         "job_id": {
           "type": "string"
+        },
+        "needs_user": {
+          "description": "Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a\nresume, or a look at a mail to answer.",
+          "type": "boolean"
         },
         "news": {
           "anyOf": [
@@ -364,6 +368,7 @@
         "score",
         "is_sent",
         "is_archived",
+        "needs_user",
         "is_settled",
         "resume",
         "form",
@@ -3376,6 +3381,10 @@
             "null"
           ]
         },
+        "needs_user": {
+          "description": "Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.",
+          "type": "boolean"
+        },
         "provider": {
           "anyOf": [
             {
@@ -3413,6 +3422,7 @@
         "model",
         "detail",
         "until",
+        "needs_user",
         "waiting"
       ],
       "title": "Hold",
