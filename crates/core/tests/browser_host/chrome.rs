@@ -5,7 +5,9 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::browser::{BrowserError, Host, Jar, Page, Tab, installed_at};
+use findsyoujobs_core::browser::{
+    BrowserError, Host, Identity, Jar, Page, Screen, Tab, installed_at,
+};
 use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use serde_json::json;
@@ -79,7 +81,20 @@ async fn a_close_waits_for_no_chrome_that_hangs_at_its_start() -> Outcome {
     }
 }
 
-/// A program that says that it started, and is Chrome once its test opens the gate.
+/// It says that it started, and then waits until its test opens the gate.
+const AT_THE_GATE: &str = r#"echo >"$starts"
+read -r _ <"$gate""#;
+/// The first start answers 1 command, and says that it started once it got the next one.
+const ANSWERS_ONCE: &str = r#"if mkdir "$data/first" 2>/dev/null; then
+  IFS= read -r -d '' _ <&3
+  printf '{"id":1,"result":{}}\0' >&4
+  IFS= read -r -d '' _ <&3
+  echo >"$starts"
+  exec sleep 600
+fi"#;
+
+/// A program that is Chrome once it has done what its test says. It notes each start at which an earlier
+/// one still ran.
 struct Gated {
     starts: Receiver,
     held_open: [File; 2],
@@ -89,7 +104,7 @@ struct Gated {
 }
 
 impl Gated {
-    fn start(clock: Clock) -> Result<(Self, Host), Failure> {
+    fn start(clock: Clock, first: &str) -> Result<(Self, Host), Failure> {
         let data = TempDir::new()?;
         let [program, starts, gate] =
             ["gated", "starts", "gate"].map(|name| data.path().join(name));
@@ -98,7 +113,14 @@ impl Gated {
         let chrome = chrome_itself().into_iter().find(|chrome| chrome.is_file());
         let chrome = chrome.ok_or("this computer has no Google Chrome")?;
         let script = format!(
-            "#!/bin/sh\necho >'{}'\nread -r _ <'{}'\nexec '{}' \"$@\"\n",
+            r#"#!/bin/bash
+data='{}' starts='{}' gate='{}'
+if [ -e "$data/last" ] && kill -0 "$(cat "$data/last")" 2>/dev/null; then echo 1 >"$data/together"; fi
+echo $$ >"$data/last"
+{first}
+exec '{}' "$@"
+"#,
+            data.path().display(),
             starts.display(),
             gate.display(),
             chrome.display()
@@ -139,6 +161,8 @@ impl Gated {
     }
 
     fn every_start_is_gone(self) -> Outcome {
+        let together = self.data.path().join("together");
+        assert!(!together.exists(), "2 Chromes ran on 1 profile");
         drop(self.held_open);
         self.log.wait_until_every_process_is_gone()?;
         Ok(self.data.close()?)
@@ -150,7 +174,7 @@ impl Gated {
 async fn a_chrome_that_answers_14_seconds_after_its_start_is_the_only_one_and_opens_the_tab()
 -> Outcome {
     let (clock, hands) = Clock::seam(0, 0);
-    let (mut gated, host) = Gated::start(clock)?;
+    let (mut gated, host) = Gated::start(clock, AT_THE_GATE)?;
     let answers_late = async {
         gated.has_started().await?;
         hands.run(Duration::from_secs(14));
@@ -170,7 +194,7 @@ async fn a_chrome_that_answers_14_seconds_after_its_start_is_the_only_one_and_op
 async fn a_chrome_that_stands_still_is_ended_after_15_seconds_and_a_second_one_opens_the_tab()
 -> Outcome {
     let (clock, hands) = Clock::seam(0, 0);
-    let (mut gated, host) = Gated::start(clock)?;
+    let (mut gated, host) = Gated::start(clock, AT_THE_GATE)?;
     let the_second_answers_late = async {
         gated.has_started().await?;
         hands.run(Duration::from_secs(15));
@@ -187,9 +211,59 @@ async fn a_chrome_that_stands_still_is_ended_after_15_seconds_and_a_second_one_o
 }
 
 #[tokio::test]
+async fn a_chrome_that_answers_once_and_then_stands_still_is_ended_after_15_seconds_too() -> Outcome
+{
+    let (clock, hands) = Clock::seam(0, 0);
+    let (mut gated, host) = Gated::start(clock, ANSWERS_ONCE)?;
+    let stands_still = async {
+        gated.has_started().await?;
+        hands.run(Duration::from_secs(15));
+        Ok::<_, Failure>(())
+    };
+    let opened = async { tokio::join!(host.open(Jar::Profile), stands_still) };
+    let (tab, stood_still) = within(MINUTE, opened).await?;
+    stood_still?;
+    assert_eq!(read(&tab?, "1 + 1").await?, json!(2));
+    within(MINUTE, host.close()).await?;
+    gated.every_start_is_gone()
+}
+
+/// The `chrome` identity takes 2 Chromes, 1 after the other. Each one has its own 75 s.
+#[tokio::test]
+async fn a_slow_computer_gets_a_chrome_in_the_candidates_own_identity() -> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let (mut gated, host) = Gated::start(clock, AT_THE_GATE)?;
+    host.is_on(Screen {
+        width: 2560,
+        height: 1600,
+        scale: 2.0,
+    });
+    let each_answers_late = async {
+        let mut gates = Vec::new();
+        for _identity in [Identity::Headless, Identity::Chrome] {
+            gated.has_started().await?;
+            hands.run(Duration::from_secs(15));
+            gated.has_started().await?;
+            hands.run(Duration::from_secs(44));
+            gates.push(gated.open()?);
+        }
+        Ok::<_, Failure>(gates)
+    };
+    let changed = async { tokio::join!(host.set_identity(Identity::Chrome), each_answers_late) };
+    let (changed, gates) = within(MINUTE, changed).await?;
+    let _gates = (changed?, gates?);
+    let tab = within(MINUTE, host.open(Jar::Profile)).await??;
+    let is_headless = "navigator.userAgent.includes('Headless')";
+    assert_eq!(read(&tab, is_headless).await?, json!(false));
+    drop(tab);
+    within(MINUTE, host.close()).await?;
+    gated.every_start_is_gone()
+}
+
+#[tokio::test]
 async fn a_chrome_that_stands_still_2_times_fails_after_75_seconds() -> Outcome {
     let (clock, hands) = Clock::seam(0, 0);
-    let (mut gated, host) = Gated::start(clock)?;
+    let (mut gated, host) = Gated::start(clock, AT_THE_GATE)?;
     let both_stand_still = async {
         gated.has_started().await?;
         hands.run(Duration::from_secs(15));
