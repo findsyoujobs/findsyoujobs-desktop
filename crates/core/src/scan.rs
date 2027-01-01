@@ -312,6 +312,8 @@ struct Turn {
     pages: Option<Vec<(Why, Posting)>>,
     /// Why the list, or the company's name, stays unread.
     lacks: Option<SourceError>,
+    /// The link of the last job whose page gave no answer.
+    silent: Option<String>,
     pages_read: usize,
     tries: u32,
     waited: Duration,
@@ -338,6 +340,7 @@ impl Turn {
             listing: None,
             pages: None,
             lacks: None,
+            silent: None,
             pages_read: 0,
             tries: 0,
             waited: Duration::ZERO,
@@ -619,8 +622,9 @@ pub(crate) fn is_silent(error: &SourceError) -> bool {
 }
 
 /// Reads the page of each job whose listing has no description, and keeps the job at once, also when the page
-/// fails. If the board stops answering, its next turn goes on with the rest. The last turn keeps the new jobs
-/// that it leaves with no description, and a later scan reads them.
+/// fails. If the board stops answering, its next turn goes on with the rest. A job whose page gives no answer comes
+/// last then, and if it gives none again, the board's next page of results is read without it. The last turn keeps the
+/// new jobs that it leaves with no description, and a later scan reads them.
 async fn describe(
     ctx: &Ctx,
     reader: &mut Reader,
@@ -638,7 +642,14 @@ async fn describe(
             Ok(posting) if has_words(&posting) => (posting, None),
             Ok(posting) => (posting, Some(ErrorCode::PostingEmpty)),
             Err(silent) if is_silent(&silent) => {
+                if turn.silent == listed.url && reader.has_more() {
+                    break;
+                }
                 next = turn.stop(&silent);
+                if silent.pause().is_zero() {
+                    turn.silent.clone_from(&listed.url);
+                    left.rotate_left(1);
+                }
                 stopped_by = Some(silent);
                 break;
             }
