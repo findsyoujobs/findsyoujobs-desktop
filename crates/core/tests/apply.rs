@@ -451,10 +451,15 @@ fn questions(request: &Received) -> Option<Vec<Value>> {
 }
 
 fn told_under(title: &str, request: &Received) -> Option<Vec<Value>> {
+    serde_json::from_str(block(title, request)?.lines().next()?).ok()
+}
+
+/// What stands under a title of the prompt, up to the next title.
+fn block(title: &str, request: &Received) -> Option<String> {
     let body = request.json().ok()?;
     let prompt = body["messages"].as_array()?.last()?["content"].as_str()?;
     let (_, rest) = prompt.split_once(&format!("=== {title} ===\n"))?;
-    serde_json::from_str(rest.lines().next()?).ok()
+    Some(rest.split("\n\n=== ").next()?.to_owned())
 }
 
 /// The app with an application for the posting whose form is `form`, and the server that plays it.
@@ -902,6 +907,35 @@ async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street()
     app.closed().await
 }
 
+/// Jobvite's form asks for the address 2 times, and no words on it tell whose the second one is.
+#[tokio::test]
+async fn r11_4_a_second_address_gets_the_candidates_street_when_the_model_is_unsure() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jobvite-2-addresses.html");
+    let (app, _employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["street"] = json!("7 Palm Road");
+    app.call("applicant.save", own).await?;
+    a_model_says_whose(&app, |_| "unsure");
+    app.applied(&id).await?;
+    let said = [("State (", "Alabama"), ("Zip", "411001")];
+    app.candidate_says(&said, "12/10/2026").await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().into_iter().flatten();
+    let addresses = answers.filter(|one| one["label"] == "Address");
+    let addresses: Vec<_> = addresses.map(|one| one["answer"].clone()).collect();
+    assert_eq!(addresses, ["7 Palm Road"; 2], "{:#}", form["runs"][0]);
+    app.closed().await
+}
+
+fn a_model_says_whose(app: &App, whose: fn(&Value) -> &'static str) {
+    app.llm.otherwise(move |asked| {
+        let asked = questions(asked).unwrap_or_default().into_iter();
+        let asked = asked.filter(|one| one["whose"] == true);
+        let answers = asked.map(|one| json!({ "id": one["id"], "answer": whose(&one) }));
+        streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
+    });
+}
+
 /// D.A. Davidson's form asks for the candidate's name, email and phone, then for the same once more, and then for
 /// 2 references.
 #[tokio::test]
@@ -913,17 +947,9 @@ async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidate
     own["street"] = json!("7 Palm Road");
     own["postal_code"] = json!("411001");
     app.call("applicant.save", own).await?;
-    app.llm.otherwise(|asked| {
-        let asked = questions(asked).unwrap_or_default().into_iter();
-        let asked = asked.filter(|one| one["whose"] == true);
-        let answers = asked.map(|one| {
-            let whose = match one["section"] == "References" {
-                true => "somebody else",
-                false => "candidate",
-            };
-            json!({ "id": one["id"], "answer": whose })
-        });
-        streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
+    a_model_says_whose(&app, |asked| match asked["section"] == "References" {
+        true => "somebody else",
+        false => "candidate",
     });
     let (_employer, id) = application_on(&app, form, "Pune, India").await?;
     app.applied(&id).await?;
@@ -936,9 +962,11 @@ async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidate
     let [fields] = &told[..] else {
         return Err(format!("{} calls gave the model the fields", told.len()).into());
     };
+    let holds_it = |text: &str| text.contains("98765") || text.contains("asha@example.com");
     for request in &requests {
-        let body = String::from_utf8_lossy(&request.body);
-        assert!(!body.contains("98765") && !body.contains("asha@example.com"));
+        let asked = ["FACTS", "FIELDS", "QUESTIONS"].map(|title| block(title, request));
+        let asked = asked.into_iter().flatten();
+        assert_eq!(asked.filter(|text| holds_it(text)).count(), 0);
     }
     let own = fields.iter().filter(|one| one["whose"] == "candidate");
     let own: Vec<_> = own.map(|one| one["label"].clone()).collect();

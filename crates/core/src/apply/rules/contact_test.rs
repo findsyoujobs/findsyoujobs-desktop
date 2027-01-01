@@ -271,6 +271,27 @@ fn r11_4_of_2_people_under_1_heading_only_the_first_is_surely_the_candidate() {
     assert_eq!(says[5..], ["asks whose"; 5]);
 }
 
+/// TLC Nurseries' form asks the candidate for "Full Name" once more, and then for a "Date" and their own address.
+#[test]
+fn r11_4_contacts_that_stand_together_after_the_candidates_may_be_of_a_second_person() {
+    for (again, stand) in [
+        (&["Full Name", "Email Address", "Phone Number"][..], 3),
+        (&["First Name", "Last Name", "Email"], 3),
+        (&["Email Address", "Phone Number"], 2),
+        (&["Full Name", "Date", "Street Address", "City"], 0),
+        (&["First Name", "Last Name"], 0),
+        (&["Full Name"], 0),
+        (&["Confirm Email"], 0),
+    ] {
+        let first = ["Name", "Email", "Phone"];
+        let page = first.iter().chain(again);
+        let page = page.map(|label| under("Positions available:", "", label));
+        let read = read_in_order(page.collect()).into_iter();
+        let stands = read.filter(|(_, field)| field.stands_with_another);
+        assert_eq!(stands.count(), stand, "{again:?}");
+    }
+}
+
 #[test]
 fn r11_4_a_heading_that_names_the_law_or_the_application_names_nobody() {
     let mut me = at_home();

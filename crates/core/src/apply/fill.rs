@@ -469,7 +469,8 @@ impl Filler {
                 mut spot, options, ..
             } = asked;
             let fill = match answers.remove(&at) {
-                Some(Given::Own) => {
+                Some(Given::Unsure) if spot.field.stands_with_another => None,
+                Some(Given::Own | Given::Unsure) => {
                     spot.field.may_be_of_another = false;
                     self.own.insert(spot.key.clone());
                     own.push(spot);

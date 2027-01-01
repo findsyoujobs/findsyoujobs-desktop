@@ -110,6 +110,9 @@ pub(super) struct Field {
     /// It may ask for the contact of somebody else, or for a fact about them.
     #[serde(default)]
     pub may_be_of_another: bool,
+    /// Its place says so too, so it is the candidate's own only where the words of the form say it.
+    #[serde(default)]
+    pub stands_with_another: bool,
 }
 
 pub(super) fn keyed<'a>(
@@ -1043,6 +1046,7 @@ mod banner_tests {
             twins: 0,
             dates_signature: false,
             may_be_of_another: false,
+            stands_with_another: false,
         }
     }
 

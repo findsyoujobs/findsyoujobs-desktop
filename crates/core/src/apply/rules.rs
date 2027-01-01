@@ -2462,6 +2462,7 @@ mod tests {
             twins: 0,
             dates_signature: false,
             may_be_of_another: false,
+            stands_with_another: false,
         }
     }
 

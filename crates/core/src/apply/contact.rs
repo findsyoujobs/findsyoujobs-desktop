@@ -293,8 +293,14 @@ pub(super) fn mark_those_that_may_be_of_another(
             !is_first && !is_own && here.any(|(asked, _)| asked.reaches_a_person())
         })
     };
+    let of_a_second = of_a_second_person(&contacts, &own);
     for (key, field) in &mut page {
-        field.may_be_of_another = match contacts.iter().any(|(_, one)| one == key) {
+        let is_a_contact = contacts.iter().any(|(_, one)| one == key);
+        field.stands_with_another = match is_a_contact {
+            true => of_a_second.contains(key),
+            false => of_a_second.iter().any(|one| are_in_1_section(one, key)),
+        };
+        field.may_be_of_another = match is_a_contact {
             true => !own.contains(key),
             false => {
                 let is_own = says_your(key) || names_the_candidate(key) || names_the_law(key);
@@ -306,6 +312,23 @@ pub(super) fn mark_those_that_may_be_of_another(
             }
         };
     }
+}
+
+/// The contacts that no rule is sure of and that stand together under 1 heading, where they are a name and something
+/// more, or 2 of an email and a phone. A name alone is none, because a form asks the candidate to sign with it.
+fn of_a_second_person<'a>(
+    contacts: &[(Contact, &'a FieldKey)],
+    own: &[&FieldKey],
+) -> Vec<&'a FieldKey> {
+    let sections = contacts.chunk_by(|(_, one), (_, next)| are_in_1_section(one, next));
+    let runs = sections.flat_map(|section| section.split(|(_, key)| own.contains(key)));
+    let of_a_second = runs.filter(|run| {
+        let asked = run.iter().map(|(asked, _)| *asked);
+        let (names, others): (Vec<Contact>, Vec<Contact>) = asked.partition(|one| one.is_name());
+        let reach = others.iter().filter(|one| one.reaches_a_person());
+        !names.is_empty() && !others.is_empty() || reach.count() > 1
+    });
+    of_a_second.flatten().map(|(_, key)| *key).collect()
 }
 
 /// The heading and the group over a field. A group that names a contact alone, such as Jotform's "Full Name" over

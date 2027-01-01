@@ -59,6 +59,8 @@ pub(super) enum Given {
     Fill(Fill),
     /// The field asks for the candidate's own contact, which the app writes.
     Own,
+    /// No words of the form tell whose contact it asks for.
+    Unsure,
 }
 
 #[derive(Deserialize)]
@@ -256,7 +258,8 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
 fn whose(answer: &Value) -> Result<Option<Given>, String> {
     match answer.as_str() {
         Some(OWN) => Ok(Some(Given::Own)),
-        Some(OF_ANOTHER | UNSURE) => Ok(None),
+        Some(UNSURE) => Ok(Some(Given::Unsure)),
+        Some(OF_ANOTHER) => Ok(None),
         _ => Err(format!(
             "it takes \"{OWN}\", \"{OF_ANOTHER}\" or \"{UNSURE}\" alone"
         )),
@@ -418,12 +421,8 @@ mod tests {
     #[test]
     fn r11_4_a_model_has_to_say_whose_contact_it_is() {
         assert!(matches!(whose(&json!("candidate")), Ok(Some(Given::Own))));
-        for not_theirs in ["somebody else", "unsure"] {
-            assert!(
-                matches!(whose(&json!(not_theirs)), Ok(None)),
-                "{not_theirs}"
-            );
-        }
+        assert!(matches!(whose(&json!("unsure")), Ok(Some(Given::Unsure))));
+        assert!(matches!(whose(&json!("somebody else")), Ok(None)));
         for other in [Value::Null, json!(""), json!("Asha Verma"), json!(true)] {
             assert!(whose(&other).is_err(), "{other}");
         }
