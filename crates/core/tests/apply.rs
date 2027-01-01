@@ -370,6 +370,20 @@ impl App {
         Ok(own.ok_or("the page is gone")?["pause"].clone())
     }
 
+    /// Waits until the app came to the pause before the press on Submit.
+    async fn reaches_the_pause(&self, page: &Value) -> Outcome {
+        let is_there = async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                if self.pause_of(page).await? == "reached" {
+                    return Ok(());
+                }
+                while !matches!(events.recv().await?, Event::PagesChanged) {}
+            }
+        };
+        self.soon(false, is_there).await
+    }
+
     /// Goes to "First Name" of NICE's form as the candidate does, and presses 1 key there.
     async fn press_in_the_first_name(
         &self,
@@ -1083,16 +1097,7 @@ async fn r9_17_a_pause_before_submit_gives_the_full_form_to_the_candidate_once()
         app.call("browser.pause", asked(is_on)).await?;
         assert_eq!(app.pause_of(&page).await?, said);
     }
-    let is_there = async {
-        loop {
-            let mut events = app.ctx.events.subscribe();
-            if app.pause_of(&page).await? == "reached" {
-                return Ok(());
-            }
-            while !matches!(events.recv().await?, Event::PagesChanged) {}
-        }
-    };
-    app.soon(false, is_there).await?;
+    app.reaches_the_pause(&page).await?;
     let live = app.call("browser.pages", json!({})).await?;
     let now = &live["pages"][0];
     assert_eq!(
@@ -1111,6 +1116,24 @@ async fn r9_17_a_pause_before_submit_gives_the_full_form_to_the_candidate_once()
         .await?;
     app.ended(&id).await?;
     assert_eq!(presses(&employer), 1);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r9_17_a_quit_at_the_pause_leaves_a_form_that_the_candidate_may_have_sent() -> Outcome {
+    let (app, _employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    let page = app.page_with(|answers| answers["left"] == 1).await?;
+    let asked = json!({ "page": page, "is_on": true });
+    app.call("browser.pause", asked).await?;
+    app.reaches_the_pause(&page).await?;
+    apply::recover(&app.ctx).await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    let run = &form["runs"][0];
+    assert_eq!(
+        [&run["status"], &run["code"]],
+        ["unconfirmed", "submit_unconfirmed"],
+        "the candidate had the page, and Submit is on it"
+    );
     app.closed().await
 }
 
