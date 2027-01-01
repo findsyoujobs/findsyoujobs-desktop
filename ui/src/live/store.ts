@@ -12,8 +12,8 @@ export type LiveStore = {
   subscribe: (changed: () => void) => () => void;
   /** Keeps the steps of an application as they are now, until the function it returns runs. */
   follow: (application: string) => () => void;
-  /** Draws a page on `canvas` until the function it returns runs. */
-  watch: (page: number, canvas: HTMLCanvasElement) => () => void;
+  /** Draws a page on `canvas`, no larger than `room`, until the function it returns runs. */
+  watch: (page: number, canvas: HTMLCanvasElement, room: HTMLElement) => () => void;
   /** Shows the resume of the application in place of its page, or takes it away. */
   reading: (isReading: boolean) => void;
   /** Makes the app stop before it presses Submit on a page, or takes that back. */
@@ -225,17 +225,17 @@ export function startLive(): LiveStore {
       else if (hands.length === 0) inTurn(push);
       hands.push(hand);
     },
-    watch(page, onto) {
+    watch(page, onto, room) {
       canvas = onto;
-      const room = new ResizeObserver(([entry]) => {
+      const sizes = new ResizeObserver(([entry]) => {
         if (entry === undefined) return;
         const { width, height } = entry.contentRect;
         wanted = { page, width: Math.round(width * devicePixelRatio), height: Math.round(height * devicePixelRatio) };
         inTurn(bring);
       });
-      room.observe(onto);
+      sizes.observe(room);
       return () => {
-        room.disconnect();
+        sizes.disconnect();
         if (state.pages.some(({ id, application_id, is_taken, pause }) => is_taken && pause !== "reached" && application_id !== null && id === page)) drive(page, false);
         if (canvas !== onto) return;
         canvas = undefined;

@@ -267,7 +267,6 @@ test("what the candidate pastes on the page they have goes to that page, as text
 test("the candidate takes the page, their mouse and keys go to it, and they hand it back", async () => {
   const app = await launch(page);
   const { core, user } = app;
-  app.window.resize({ width: 956, height: 469 });
   const canvas = await takesControl(app);
   expect(sent(core, "browser.take_control")).toEqual([{ page: 7 }]);
   expect(screen.getByRole("button", { name: "Tideline: You have control" })).toBeTruthy();
@@ -276,13 +275,13 @@ test("the candidate takes the page, their mouse and keys go to it, and they hand
   expect(screen.getByRole("button", { name: "Stop this application" })).toBeTruthy();
   expect(await violations()).toEqual([]);
 
-  fireEvent.pointerDown(canvas, { button: 0, buttons: 1, clientX: 100, clientY: 0 });
+  fireEvent.pointerDown(canvas, { button: 0, buttons: 1, clientX: 0, clientY: 0 });
   fireEvent.pointerMove(canvas, { buttons: 1, clientX: 200, clientY: 100 });
-  fireEvent.pointerMove(canvas, { buttons: 1, clientX: 478, clientY: 234.5 });
-  fireEvent.pointerUp(canvas, { button: 0, buttons: 0, clientX: 2000, clientY: 469 });
+  fireEvent.pointerMove(canvas, { buttons: 1, clientX: 338, clientY: 270 });
+  fireEvent.pointerUp(canvas, { button: 0, buttons: 0, clientX: 2000, clientY: 540 });
   fireEvent.pointerDown(canvas, { button: 2, buttons: 2 });
   fireEvent.pointerUp(canvas, { button: 2, buttons: 0 });
-  fireEvent.wheel(canvas, { deltaY: 120, clientX: 478, clientY: 469 });
+  fireEvent.wheel(canvas, { deltaY: 120, clientX: 338, clientY: 540 });
   await waitFor(() => expect(hands(core)).toHaveLength(4));
   expect(hands(core)).toEqual([
     { type: "mouse", action: "mousePressed", x: 0, y: 0, held: true, wheel: 0 },
@@ -323,7 +322,8 @@ test("the steps grow as the run does: what it did, what it does now, and the pre
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "now", { page: 2, fields: [field("Notice period", "typing", "60 days")] }), step("submit", "planned")]);
   await pagesChange(core, page);
   await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Page 1 | 9:38 AM", "Page 2 | Now | Typing the answer to: Notice period", "Press Submit"]));
-  expect(rows[2]?.querySelector(".border-dotted")).toBeNull();
+  expect(rows[2]?.querySelector(".border-dotted")).toBeTruthy();
+  expect(rows[1]?.querySelector(".border-dotted")).toBeNull();
 });
 
 test("while the run goes on, the app asks for no last picture", async () => {
@@ -620,6 +620,33 @@ test("the header settles the application, brings it back, and holds the way to i
   await user.click(menu.getByRole("button", { name: "Remove" }));
   expect(await screen.findByRole("heading", { name: "Applications" })).toBeTruthy();
   expect(sent(core, "applications.remove")).toEqual([{ id }]);
+});
+
+test("the frame of the live page ends where the page ends, and it fills its room until the first picture", async () => {
+  const { core } = await launch(page);
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  const before = pageNow();
+  core.live.send(7, "the form");
+  await screen.findByRole("button", { name: "Take control" });
+  const after = pageNow();
+  const frames = await laidOut(new Map([["empty", { width: 1280, height: 800, html: before }], ["1280", { width: 1280, height: 800, html: after }], ["1024", { width: 1024, height: 680, html: after }], ["flat", { width: 1500, height: 480, html: after }]]), (page) => {
+    const box = (one: Element | null | undefined) => {
+      const { x, y, width, height } = (one as Element).getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const canvas = page.querySelector("main canvas");
+    return { canvas: box(canvas), frame: box(canvas?.parentElement), room: box(canvas?.parentElement?.parentElement) };
+  });
+  const { frame: whole, room: all } = frames.get("empty") ?? {};
+  expect(whole).toEqual(all);
+  for (const name of ["1280", "1024", "flat"]) {
+    const { canvas, frame, room } = frames.get(name) as { canvas: DOMRect; frame: DOMRect; room: DOMRect };
+    for (const side of ["x", "y", "width", "height"] as const) expect(frame[side]).toBeCloseTo(canvas[side], 1);
+    expect(frame.width / frame.height).toBeCloseTo(756 / 469, 1);
+    expect(frame.y).toBe(room.y);
+    expect(name === "flat" ? frame.height : frame.width).toBeCloseTo(name === "flat" ? room.height : room.width, 0);
+    expect(frame.x - room.x).toBeCloseTo((room.width - frame.width) / 2, 0);
+  }
 });
 
 test("in Arabic a Latin title and the company start beside the avatar", async () => {

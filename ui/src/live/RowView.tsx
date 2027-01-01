@@ -109,6 +109,7 @@ function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn
   const isAtWork = page !== undefined && !page.is_taken;
   const isLoading = (page !== undefined && drawn !== page.id) || isOpening;
   const resting = resume === undefined ? (page || isOpening ? undefined : last) : { is: "paper" as const, html: resume };
+  const cover = failed ? <div className="absolute inset-0 bg-panel p-[18px]"><Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} /></div> : isLoading && <Skeleton />;
   const rests = resting === undefined ? t("live.nothing") : resting.is === "paper" ? t("tailored.title") : t("row.picture", { when: timeOf(shell, resting.at) });
   return (
     <section aria-label={page || isOpening ? t("live.page") : rests} aria-busy={isLoading && failed === undefined} className="flex min-h-0 min-w-0 flex-col gap-3 px-4 pt-3.5 pb-4">
@@ -119,16 +120,14 @@ function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn
         {hand && <Hint words={hand.tip}>{(hint) => <button type="button" aria-describedby={hint} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}</Hint>}
       </div>
       {page && withheld === page.id && <p role="status" className="shrink-0 text-13 leading-1.45 whitespace-pre-line text-ink2">{t("live.test_strip")}</p>}
-      <div className={`relative min-h-0 flex-1 ${isAtWork ? "at-page" : ""}`}>
-        <div className="absolute inset-0 overflow-hidden rounded-xl bg-panel shadow-flat">
-          {page && <Picture key={page.id} t={t} store={live} page={page} />}
-          {isLoading && <Skeleton />}
+      {page ? <Picture key={page.id} t={t} store={live} page={page} isAtWork={isAtWork} cover={cover} /> : (
+        <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel shadow-flat">
           {resting?.is === "picture" && <div tabIndex={0} role="group" aria-label={rests} className="scroll-pane h-full bg-white outline-offset-[-2px]"><Still name={rests} picture={resting.picture} /></div>}
           {resting?.is === "paper" && <div tabIndex={0} role="group" aria-label={rests} className="scroll-pane h-full p-4 outline-offset-[-2px]"><Page name={t("tailored.preview")} store={applications.tailored} html={resting.html} /></div>}
-          {!page && !isOpening && !resting && !failed && <div className="grid h-full place-items-center content-center gap-3"><Casey width={96} pose="calm" /><p className="text-13 text-ink3">{t("live.nothing")}</p></div>}
-          {failed && <div className="absolute inset-0 bg-panel p-[18px]"><Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} /></div>}
+          {!resting && !cover && <div className="grid h-full place-items-center content-center gap-3"><Casey width={96} pose="calm" /><p className="text-13 text-ink3">{t("live.nothing")}</p></div>}
+          {cover}
         </div>
-      </div>
+      )}
     </section>
   );
 }

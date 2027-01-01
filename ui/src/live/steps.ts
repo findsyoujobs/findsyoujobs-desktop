@@ -5,7 +5,7 @@ import { count } from "../discover/words";
 import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
 
-/** 1 step of an application. A run ended at the step that `waits`, or that is `stopped` or `failed`. `isFar` says that the app does not know what comes before it. */
+/** 1 step of an application. A run ended at the step that `waits`, or that is `stopped` or `failed`. `isFar` says that nobody knows yet what comes before it. */
 export type Step = {
   says: string;
   is: "done" | "now" | "ask" | "next" | "waits" | "stopped" | "failed";
@@ -104,7 +104,7 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step, pause }
   if (planned.length > 0) {
     const sends = !planned.includes("stop_before_submit") && !planned.includes("next_page_or_stop");
     if (pause === "reached") return [{ says: t("row.submit"), is: "ask", line: t("row.full"), act: { name: t("row.submit"), of: "page" } }];
-    return [{ says: t(sends ? "row.submit" : "row.stop"), is: "next", isFar: planned.some((kind) => kind.startsWith("next_page")), pause: sends ? pause : undefined, line: pause === "asked" ? t("row.pauses") : undefined }];
+    return [{ says: t(sends ? "row.submit" : "row.stop"), is: "next", isFar: true, pause: sends ? pause : undefined, line: pause === "asked" ? t("row.pauses") : undefined }];
   }
   const going = form?.going ?? null;
   if (run?.ended_at === null && run.steps.length > 0) return [];
