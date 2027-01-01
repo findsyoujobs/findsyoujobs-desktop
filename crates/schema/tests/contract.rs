@@ -134,6 +134,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_document",
             "document_superseded",
             "browser_missing",
+            "browser_too_old",
             "browser_failed",
             "browser_timed_out",
             "page_closed",
@@ -229,7 +230,13 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
     let pages = &events["oneOf"][2];
     let chat = &events["oneOf"][3];
     let people = &events["oneOf"][4];
-    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(5));
+    let settings = &events["oneOf"][5];
+    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(6));
+    assert_eq!(
+        settings["properties"]["type"]["const"],
+        json!("settings.changed")
+    );
+    assert_eq!(keys(&settings["properties"]), BTreeSet::from(["type"]));
     assert_eq!(chat["properties"]["type"]["const"], json!("chat.changed"));
     assert_eq!(keys(&chat["properties"]), BTreeSet::from(["type", "id"]));
     assert_eq!(

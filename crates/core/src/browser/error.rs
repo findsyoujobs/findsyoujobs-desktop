@@ -8,6 +8,8 @@ use findsyoujobs_cdp::page::PageError;
 pub enum BrowserError {
     /// Google Chrome is at none of the places its installer uses.
     Missing { looked_at: Vec<PathBuf> },
+    /// Chrome answered, and the app needs a newer one.
+    TooOld { version: String },
     /// Another Chrome runs on the profile's folder.
     ProfileInUse,
     /// Chrome ended before its first answer, or did not start.
@@ -29,6 +31,7 @@ impl BrowserError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Missing { .. } => "browser_missing",
+            Self::TooOld { .. } => "browser_too_old",
             Self::ProfileInUse => "profile_in_use",
             Self::LaunchFailed { .. } => "launch_failed",
             Self::IdentityNotApplied { .. } => "identity_not_applied",
@@ -43,6 +46,7 @@ impl fmt::Display for BrowserError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing { looked_at } => write!(formatter, "{}: {looked_at:?}", self.code()),
+            Self::TooOld { version } => write!(formatter, "{}: {version}", self.code()),
             Self::LaunchFailed { reason } | Self::IdentityNotApplied { reason } => {
                 write!(formatter, "{}: {reason}", self.code())
             }

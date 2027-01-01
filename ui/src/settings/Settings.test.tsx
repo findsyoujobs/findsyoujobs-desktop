@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { AppInfo, Language, Theme } from "../api/types";
+import { type AppInfo, eventChannel, type Language, type SettingsPatch, type Theme } from "../api/types";
 import type de from "../i18n/locales/de.json";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
@@ -27,7 +28,7 @@ const languages: readonly [Language, string, "ltr" | "rtl", string, string, stri
 ];
 
 async function launch(core: FakeCore = fakeCore(), display = fakeDisplay()) {
-  mockIPC(core.answer);
+  mockIPC(core.answer, { shouldMockEvents: true });
   await openPage();
   const user = userEvent.setup();
   await openSettings(user);
@@ -120,6 +121,26 @@ test("with System chosen, the window follows the system's theme while the app ru
   expect(shownTheme()).toBe("light");
   display.change({ dark: true });
   expect(shownTheme()).toBe("dark");
+});
+
+test("SRI-176: a theme and a language that Casey changes show in the whole window at once, and Undo shows the old ones", async () => {
+  const { core } = await launch();
+  const change = async (input: SettingsPatch): Promise<void> => {
+    await core.answer("dispatch", { name: "settings.update", input });
+    await emit(eventChannel, { type: "settings.changed" });
+  };
+  await change({ theme: "dark" });
+  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  expect(chosenTheme()).toBe("dark");
+  await change({ language: "ar" });
+  expect(await screen.findByRole("heading", { name: "الإعدادات", level: 1 })).toBeTruthy();
+  expect(document.documentElement).toMatchObject({ lang: "ar", dir: "rtl" });
+  await change({ language: "en" });
+  expect(await screen.findByRole("heading", { name: "Settings", level: 1 })).toBeTruthy();
+  expect(document.documentElement).toMatchObject({ lang: "en", dir: "ltr" });
+  await change({ theme: "system" });
+  await vi.waitFor(() => expect(shownTheme()).toBe("light"));
+  expect(chosenTheme()).toBe("system");
 });
 
 test("a launch with Dark kept is dark on a light system", async () => {

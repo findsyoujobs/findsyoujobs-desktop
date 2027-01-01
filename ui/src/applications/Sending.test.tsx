@@ -444,6 +444,12 @@ test("a form that may have gone out offers no second try, and only the user's wo
   expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
+test("a test run that filled the form does not say that the app could not fill it", async () => {
+  const { form } = await launch({ runs: [run({ status: "failed", code: "stopped_before_submit", evidence: "" })] });
+  expect(form.getByRole("status").textContent).toBe("The test run ended before Submit.");
+  expect(form.getByText("This is a test run, so the app did not send the application.")).toBeTruthy();
+});
+
 test("a wall says what the page wants, and an application that can't start says why", async () => {
   const { form } = await launch({ refused: "posting_closed", runs: [run({ status: "blocked", code: "captcha_shown", evidence: "", detail: "the page shows a CAPTCHA" })] });
   expect(form.getByText("The page shows a puzzle that checks for a person. The app does not solve it yet.")).toBeTruthy();

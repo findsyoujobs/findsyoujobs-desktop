@@ -64,13 +64,14 @@ fn frames(dispatcher: State<'_, Dispatcher>, channel: Channel<InvokeResponseBody
 
 /// Adds the dispatcher, its 2 commands, the event bridge and the app's windows to `builder`.
 pub fn with_core<R: Runtime>(builder: Builder<R>, dispatcher: Dispatcher) -> Builder<R> {
-    let events = dispatcher.subscribe();
+    let (events, changes) = (dispatcher.subscribe(), dispatcher.subscribe());
     builder
         .manage(dispatcher)
         .invoke_handler(tauri::generate_handler![dispatch, frames])
         .setup(move |app| {
             tauri::async_runtime::spawn(forward_events(app.handle().clone(), events));
             navigation::open_windows(app)?;
+            tauri::async_runtime::spawn(look::follow(app.handle().clone(), changes));
             Ok(())
         })
 }
