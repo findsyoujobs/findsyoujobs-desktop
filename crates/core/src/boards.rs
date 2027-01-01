@@ -12,7 +12,6 @@ use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_sources::job_boards::{Card, JobBoard, Opens, serves};
 use findsyoujobs_sources::posting::Posting;
 use findsyoujobs_sources::text::plain;
-use findsyoujobs_store::DueAt;
 use findsyoujobs_store::sources::pause_over;
 use serde_json::json;
 
@@ -182,8 +181,6 @@ pub(crate) struct InChrome {
     shown: Option<String>,
     /// The tab that shows it. A failed read ends its tab, because a job can still lie over the results there.
     tab: Option<Tab>,
-    /// When the board gives its next job.
-    next_job: Option<DueAt>,
 }
 
 impl InChrome {
@@ -195,7 +192,6 @@ impl InChrome {
             left: VecDeque::new(),
             shown: None,
             tab: None,
-            next_job: None,
         })
     }
 
@@ -261,11 +257,13 @@ impl InChrome {
     /// The job with the text that a click on its result opens. The app finds a job that no scan just listed by its
     /// title.
     pub async fn detail(&mut self, posting: Posting, ctx: &Ctx) -> Result<Posting, SourceError> {
-        if let Some(due) = self.next_job.take() {
-            ctx.clock.until(due).await;
+        if let Some(seconds) = self.board.seconds_a_job {
+            let mut next = ctx.next_paced_job.lock().await;
+            if let Some(due) = *next {
+                ctx.clock.until(due).await;
+            }
+            *next = Some(pause_over(ctx.clock.now(), Duration::from_secs(seconds)));
         }
-        let pause = self.board.seconds_a_job.map(Duration::from_secs);
-        self.next_job = pause.map(|pause| pause_over(ctx.clock.now(), pause));
         let link = posting.url.clone().unwrap_or_default();
         let by_title = || self.board.results(&posting.title, "", 1);
         let url = self.shown.get_or_insert_with(by_title).clone();
