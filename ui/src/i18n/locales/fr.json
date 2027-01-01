@@ -433,6 +433,7 @@
       "open_link": "Ouvrir le lien",
       "link_unopened": "Le lien ne s'est pas ouvert",
       "many": "Ce mail correspond à plus d'une candidature, il n'en a donc déplacé aucune.",
+      "gave_up": "Après 3 essais, l'app s'est arrêtée. Si vous savez ce que dit ce mail, déplacez vous-même la candidature.",
       "by_model": "Trié par votre modèle d'IA",
       "caused": "Mail de {{sender}}, {{date}} : {{subject}}"
     },
@@ -1048,6 +1049,7 @@
     "mail_unreadable": "L'app n'a pas pu lire ce que le serveur de messagerie a envoyé.",
     "mail_timeout": "Aucun mail avec un code ou un lien n'est arrivé à temps.",
     "mail_unparseable": "La réponse du modèle d'IA sur ce mail n'avait pas la forme que l'app peut lire.",
+    "mail_gone": "Ce mail n'est plus à l'endroit de votre boîte mail où l'app l'a trouvé.",
     "mail_moved": "Ce mail a déjà déplacé une candidature, il reste donc avec elle.",
     "unknown_mail": "L'app n'a plus ce mail.",
     "unknown_chat": "L'app n'a plus cette conversation.",

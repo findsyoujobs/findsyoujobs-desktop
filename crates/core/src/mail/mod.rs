@@ -233,6 +233,8 @@ pub struct MailSignal {
     pub received_at: i64,
     pub kind: Kind,
     pub sorted_by: SortedBy,
+    /// Why the app stopped after 3 tries of a model to sort it, or null.
+    pub gave_up_by: Option<ErrorCode>,
     /// A code that finishes an application, until it is used or 7 days old.
     pub code: Option<String>,
     /// A link that does the same.
@@ -253,14 +255,18 @@ pub struct MailApplication {
     pub company: String,
 }
 
-impl From<rows::Mail> for MailSignal {
-    fn from(row: rows::Mail) -> Self {
+impl TryFrom<rows::Mail> for MailSignal {
+    type Error = CoreError;
+
+    fn try_from(row: rows::Mail) -> Result<Self, CoreError> {
+        let gave_up_by = row.gave_up_by.as_deref();
+        let gave_up_by = gave_up_by.map(|code| known("sort_error", code));
         let beside = row.beside.into_iter().map(|one| MailApplication {
             id: one.id,
             title: one.title,
             company: one.company,
         });
-        Self {
+        Ok(Self {
             id: row.id,
             sender: row.sender,
             sender_name: row.sender_name,
@@ -268,12 +274,13 @@ impl From<rows::Mail> for MailSignal {
             received_at: row.received_at,
             kind: row.kind,
             sorted_by: row.sorted_by,
+            gave_up_by: gave_up_by.transpose()?,
             code: row.code,
             link: row.link,
             due_on: row.due_on,
             moved_to: row.moved_to,
             beside: beside.collect(),
-        }
+        })
     }
 }
 
@@ -443,7 +450,7 @@ fn secret_of(provider: Provider) -> String {
 
 pub async fn set(ctx: Ctx, input: MailSettings) -> Result<MailStatus, CoreError> {
     let has_scope = input.reads.is_some();
-    let ends_the_model = input.uses_model == Some(false);
+    let uses_model = input.uses_model;
     let write = move |db: &Connection| {
         if let Some(uses_model) = input.uses_model {
             rows::use_model(db, uses_model)?;
@@ -457,8 +464,11 @@ pub async fn set(ctx: Ctx, input: MailSettings) -> Result<MailStatus, CoreError>
     if has_scope {
         with_no_work(&ctx, change).await?;
     } else {
-        let _until_the_end = ends_the_model.then(|| ctx.runner.stop_all(SORT));
+        let _until_the_end = (uses_model == Some(false)).then(|| ctx.runner.stop_all(SORT));
         change.await?;
+    }
+    if uses_model == Some(true) {
+        sort::read_unsorted(&ctx).await?;
     }
     status(ctx, NoInput {}).await
 }
@@ -519,9 +529,10 @@ pub async fn folders(ctx: Ctx, _input: NoInput) -> Result<MailFolders, CoreError
 pub async fn signals(ctx: Ctx, _input: NoInput) -> Result<MailSignals, CoreError> {
     let list = |db: &Connection| rows::list(db, MOST_SIGNALS);
     let (total, mails) = ctx.store.read(list).await?;
+    let signals = mails.into_iter().map(MailSignal::try_from);
     Ok(MailSignals {
         total,
-        signals: mails.into_iter().map(MailSignal::from).collect(),
+        signals: signals.collect::<Result<_, _>>()?,
     })
 }
 
@@ -534,7 +545,7 @@ pub async fn attach(ctx: Ctx, input: AttachMail) -> Result<MailSignal, CoreError
         Ok((attached, rows::get(db, &input.mail_id)?))
     };
     match ctx.store.write(write).await? {
-        (Attached::Done, Some(mail)) => Ok(mail.into()),
+        (Attached::Done, Some(mail)) => mail.try_into(),
         (Attached::Moved, _) => Err(CoreError::new(ErrorCode::MailMoved, id)),
         (Attached::NoApplication, _) => Err(CoreError::new(ErrorCode::UnknownApplication, id)),
         (Attached::NoMail | Attached::Done, _) => Err(CoreError::new(ErrorCode::UnknownMail, id)),
@@ -549,14 +560,22 @@ pub async fn seen(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, CoreErr
     Ok(NoOutput {})
 }
 
-/// The mails beside an application, the newest first.
-pub(crate) fn of(db: &Connection, application: &str) -> Result<Vec<MailSignal>, StoreError> {
-    let mails = rows::of(db, application)?;
-    Ok(mails.into_iter().map(MailSignal::from).collect())
-}
-
 fn off() -> CoreError {
     CoreError::new(ErrorCode::MailOff, "mail is off")
+}
+
+/// Writes, unless the candidate turned mail off or changed the mailbox since the app read `account`.
+async fn write(
+    ctx: &Ctx,
+    account: &rows::Account,
+    job: impl FnOnce(&Connection) -> Result<(), StoreError> + Send + 'static,
+) -> Result<(), CoreError> {
+    let account = account.clone();
+    let write = move |db: &Connection| match rows::is_current(db, &account)? {
+        true => job(db),
+        false => Ok(()),
+    };
+    Ok(ctx.store.write(write).await?)
 }
 
 async fn open(ctx: &Ctx, account: &rows::Account) -> Result<Mailbox, CoreError> {

@@ -431,6 +431,7 @@
       "open_link": "Link openen",
       "link_unopened": "De link ging niet open",
       "many": "Deze mail past bij meer dan 1 sollicitatie en heeft er daarom geen verplaatst.",
+      "gave_up": "Na 3 pogingen is de app gestopt. Weet je wat er in deze mail staat, verplaats de sollicitatie dan zelf.",
       "by_model": "Ingedeeld door je AI-model",
       "caused": "Mail van {{sender}}, {{date}}: {{subject}}"
     },
@@ -1042,6 +1043,7 @@
     "mail_unreadable": "De app kon niet lezen wat de mailserver stuurde.",
     "mail_timeout": "Er kwam niet op tijd een mail met een code of link.",
     "mail_unparseable": "Het antwoord van het AI-model over deze mail had niet de vorm die de app kan lezen.",
+    "mail_gone": "Deze mail staat niet meer op de plek in je mailbox waar de app hem vond.",
     "mail_moved": "Deze mail heeft al een sollicitatie verplaatst en blijft daarom daarbij.",
     "unknown_mail": "De app heeft deze mail niet meer.",
     "unknown_chat": "De app heeft deze chat niet meer.",

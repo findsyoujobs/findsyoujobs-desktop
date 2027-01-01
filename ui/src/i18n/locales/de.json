@@ -431,6 +431,7 @@
       "open_link": "Link öffnen",
       "link_unopened": "Der Link ließ sich nicht öffnen",
       "many": "Diese Mail passt zu mehr als 1 Bewerbung und hat deshalb keine verschoben.",
+      "gave_up": "Nach 3 Versuchen hat die App aufgehört. Wenn du weißt, was in dieser Mail steht, verschiebe die Bewerbung selbst.",
       "by_model": "Von deinem KI-Modell eingeordnet",
       "caused": "Mail von {{sender}}, {{date}}: {{subject}}"
     },
@@ -1042,6 +1043,7 @@
     "mail_unreadable": "Die App konnte nicht lesen, was der Mailserver geschickt hat.",
     "mail_timeout": "Es kam nicht rechtzeitig eine Mail mit einem Code oder Link.",
     "mail_unparseable": "Die Antwort des KI-Modells zu dieser Mail hatte nicht die Form, die die App lesen kann.",
+    "mail_gone": "Diese Mail ist nicht mehr dort in deinem Postfach, wo die App sie gefunden hat.",
     "mail_moved": "Diese Mail hat schon eine Bewerbung verschoben und bleibt deshalb bei ihr.",
     "unknown_mail": "Die App hat diese Mail nicht mehr.",
     "unknown_chat": "Die App hat diesen Chat nicht mehr.",

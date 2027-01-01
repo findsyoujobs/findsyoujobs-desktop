@@ -35,8 +35,10 @@ async fn r10_13_a_model_reads_only_a_mail_that_no_rule_can_sort_and_only_when_it
     assert_eq!(fake.requests().len(), 0);
     assert_eq!(app.stage(&id).await?, "applied");
 
+    fake.script(streamed(r#"{"kind": "unknown"}"#));
     app.call("mail.settings.set", json!({ "uses_model": true }))
         .await?;
+    app.settled().await?;
     let text = format!("We went another way. {}", "y".repeat(4_000));
     app.receives(
         5,
@@ -46,8 +48,8 @@ async fn r10_13_a_model_reads_only_a_mail_that_no_rule_can_sort_and_only_when_it
     app.check().await?;
     assert_eq!(app.stage(&id).await?, "rejected");
     let requests = fake.requests();
-    assert_eq!(requests.len(), 1);
-    let question = asked(&requests[0])?;
+    assert_eq!(requests.len(), 2);
+    let question = asked(&requests[1])?;
     let head = format!("=== MAIL ===\nFrom: {FROM}\nSubject: News from Tideline Systems\n\n");
     let sent = question.strip_prefix(&head).ok_or(question.clone())?;
     assert_eq!(sent.chars().count(), 2_000);
@@ -66,7 +68,7 @@ async fn r10_13_a_model_reads_only_a_mail_that_no_rule_can_sort_and_only_when_it
         .ok_or("no mail")?;
     assert_eq!(
         (&mail["runs"], &mail["used"]["calls"]),
-        (&json!(1), &json!(1))
+        (&json!(2), &json!(2))
     );
     let checks = kinds
         .iter()

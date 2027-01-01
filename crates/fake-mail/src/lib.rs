@@ -138,6 +138,21 @@ impl FakeMail {
         Ok(())
     }
 
+    /// Puts every mail of a folder in another one, under new uids.
+    pub fn move_mails(&self, from: &str, to: &str) -> io::Result<()> {
+        let mut state = locked(&self.state);
+        let moved = std::mem::take(&mut find(&mut state.folders, from)?.mails);
+        let to = find(&mut state.folders, to)?;
+        for mail in moved {
+            to.mails.push(Kept {
+                uid: to.next_uid,
+                ..mail
+            });
+            to.next_uid += 1;
+        }
+        Ok(())
+    }
+
     /// Answers each sign-in with `NO` and this text, until `None` ends it.
     pub fn refuse(&self, answer: Option<&str>) {
         locked(&self.state).refusal = answer.map(str::to_owned);

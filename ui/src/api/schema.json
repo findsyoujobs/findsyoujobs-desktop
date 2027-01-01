@@ -2299,6 +2299,7 @@
         "mail_unreadable",
         "mail_timeout",
         "mail_unparseable",
+        "mail_gone",
         "mail_moved",
         "unknown_mail",
         "email_invalid",
@@ -5011,6 +5012,17 @@
             "null"
           ]
         },
+        "gave_up_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app stopped after 3 tries of a model to sort it, or null."
+        },
         "id": {
           "type": "string"
         },
@@ -5062,6 +5074,7 @@
         "received_at",
         "kind",
         "sorted_by",
+        "gave_up_by",
         "code",
         "link",
         "due_on",

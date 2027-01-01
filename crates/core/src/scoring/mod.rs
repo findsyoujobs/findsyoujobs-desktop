@@ -443,8 +443,7 @@ pub(crate) async fn run_one(run: OpCtx, input: Asked) -> Result<NoOutput, CoreEr
     };
     let code = error.code();
     if code != ErrorCode::Cancelled && (fails_every_call(code) || !stops_the_run(code)) {
-        let is_of_the_provider = matches!(code, ErrorCode::AuthFailed | ErrorCode::RateLimited);
-        let counts = !is_of_the_provider && !fails_every_call(code);
+        let counts = is_a_try(code);
         let keep = move |db: &_| {
             let code = code.to_string();
             jobs::score_failed(db, &id, &code, counts)
@@ -503,6 +502,15 @@ async fn score_kept(run: &OpCtx, Asked { id, price }: Asked) -> Result<NoOutput,
     let keep = move |db: &_| jobs::set_score(db, &id, &score);
     run.core.store.write(keep).await?;
     Ok(NoOutput {})
+}
+
+/// Whether a call that failed this way is 1 of the 3 tries that the app makes at a piece of AI work.
+pub(crate) fn is_a_try(code: ErrorCode) -> bool {
+    let is_no_answer = matches!(
+        code,
+        ErrorCode::Cancelled | ErrorCode::AuthFailed | ErrorCode::RateLimited
+    );
+    !is_no_answer && !stops_the_run(code)
 }
 
 fn stops_the_run(code: ErrorCode) -> bool {

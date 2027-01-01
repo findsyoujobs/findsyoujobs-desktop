@@ -44,7 +44,7 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 | <a id="r10-11"></a>R10.11 | A receipt matched to an apply run whose submit is unconfirmed settles it as `sent` with mail as its evidence channel | Requirement, G6, [design section 19.7, settle by reading][browser-5] |
 | <a id="r10-12"></a>R10.12 | A rejection, an interview invite, an assessment or an offer matched to 1 application moves that application to Rejected or Interviewing or Offer, and a matched receipt moves it to Applied. The card shows the mail beside the move, and the candidate can undo it by moving the card back. An interview invite, an assessment or an offer sends 1 notification. A receipt or a rejection sends none. If 2 applications match, the mail shows beside both and neither moves | Decision, maintainer, [Q-ALERT-MAIL][q-alert-mail], [design section 4.9][s4.9] |
 | <a id="r10-12a"></a>R10.12a | Each job link in an alert mail goes through step 5's deduplication, and a link to a job board's job page is read like any job from that job board | Decision, maintainer, [Q-ALERT-MAIL][q-alert-mail] |
-| <a id="r10-13"></a>R10.13 | Classification is deterministic by default: sender and subject patterns per kind, in the 13 languages where a pattern exists. An optional LLM classification (its own switch, off by default) sends only the sender, subject and the first 2,000 characters of matched mail to the user's configured engine, metered in the ledger | Requirement, [`mail-access.md` section 6][mailaccess-6], phase 3 |
+| <a id="r10-13"></a>R10.13 | Classification is deterministic by default: sender and subject patterns per kind, in the 13 languages where a pattern exists. An optional LLM classification (its own switch, off by default) sends only the sender, subject and the first 2,000 characters of matched mail to the user's configured engine, metered in the ledger. A mail of an application that is still unsorted gets a read at each check, and when the switch goes on. After 3 failed tries the app stops and says why beside the mail | Requirement, [`mail-access.md` section 6][mailaccess-6], phase 3. The reads at each check: Decision, the manager, 2027-01-01. 3 tries are the limit of [R6.7][R6.7] |
 | <a id="r10-14"></a>R10.14 | Logs redact email addresses and anything shaped like an app password (4 groups of 4 letters) | Requirement, [`mail-access.md` section 5][mailaccess-5] |
 | <a id="r10-15"></a>R10.15 | A dead credential (an authentication failure) stops polling and shows "Reconnect" in Settings; the app never retries a failed login more than once a check, so Gmail never locks the account | Requirement, [`mail-access.md` section 7][mailaccess-7] |
 | <a id="r10-16"></a>R10.16 | The scheduled check runs every 10 minutes while mail is on; a wait runs its own polls | Decision taken by the agent: verification links tolerate minutes ([`mail-access.md` section 9][mailaccess-9]), and the wait covers the case that can't |
@@ -68,7 +68,7 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 
 - `mail_account` has 1 row at most: the mailbox, what the app may read, and how the last check ended. The password is in the keychain, under `mail/imap`.
 - `mail_folders` holds the cursor of each folder: how far the app read it, in the provider's own words. For IMAP it is the UIDVALIDITY and the last UID, such as `7:12`. [`0032_mail_cursors.sql`](../../crates/store/migrations/0032_mail_cursors.sql) made it 1 text, because Gmail and Microsoft Graph name a place in a mailbox by a text.
-- `mails` holds 1 row per mail that the app kept, with the provider's id for it. It has no column for a text.
+- `mails` holds 1 row per mail that the app kept, with the provider's id for it. It has no column for a text. `sort_attempts` counts the tries of a model that failed, and `sort_error` is the error of the last one ([`0046_mail_reads.sql`](../../crates/store/migrations/0046_mail_reads.sql)).
 - `mail_applications` ties a mail to each application it may be about, with the rule that found it. A mail tied to 2 applications moves neither. `seen_at` takes the mark off the card.
 - `application_events.mail_id` names the mail behind a move. A unique index on it lets 1 mail move an application 1 time only.
 - `settings` gains `mail_agreed_at`, `mail_is_on` and `mail_uses_model`.
@@ -79,6 +79,10 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 - The ATS sender list: `crates/mail/data/ats_senders.toml`, the domains of every ATS family the sources and the Applier know (`myworkday.com`, `myworkdayjobs.com`, `greenhouse.io`, `lever.co`, `ashbyhq.com`, `smartrecruiters.com`, `icims.com`, `workable.com`, `bamboohr.com`, `breezy.hr`, `oraclecloud.com`, `successfactors.com`, `taleo.net` and the others), plus each tracked application's company domain at check time.
 - Links: the Python Workday pattern, widened to the ATS list's hosts. Codes: the Python 6-digit pattern.
 - Kinds by subject and body patterns per language, in `crates/mail/data/kinds.toml`: verification (`verify your email`, `verification code`), confirmation (`we received your application`, `thank you for applying`), interview (`interview`, `schedule a call`), rejection (`not moving forward`, `other candidates`), offer (`offer letter`). Each pattern set lists the languages it covers; the rest stay `unknown` unless the LLM switch is on.
+- A model reads a mail that no rule can sort, when the mail belongs to an application. Each check of the mailbox queues a read of every such mail that has no open read, and so does the switch for the model when it goes on. A check that signed in and then broke off queues them too. So a read that the candidate, a crash or the network ended is not lost, and a receipt still settles an unclear submit.
+- A model that answers `unknown` has sorted the mail, so no model reads it again.
+- A call that fails, a reply that names no kind and a mail that is gone from the mailbox each count as 1 of 3 tries. These ends do not count: a cancel, a mailbox that does not answer, a wait for credits or for the spend limit, a refused key, and a provider that asks the app to wait. After the third try the app stops, and the mail's entry names the error and asks the candidate to move the application.
+- A mail that the candidate moved to another folder, or that the server numbered anew, keeps its row. The next check writes its new place there, so the read finds it.
 
 ### 5.4 Consent
 
@@ -136,6 +140,8 @@ The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDS
 
 **Built on 2026-12-30:** the Gmail API reader, the sign-in with Google, "Sign out", the way from an address to its provider, and step 6 of onboarding. The code is in `crates/mail/src/gmail.rs`, `crates/mail/src/oauth.rs`, `crates/core/src/mail/sign_in.rs`, `ui/src/settings/ConnectMailbox.tsx` and `ui/src/onboarding/MailboxBody.tsx`. `crates/mail/tests/gmail.rs` and `crates/core/tests/mail/google.rs` prove it against a stand-in for Google that runs inside the tests. A sign-in at the real Google reached the consent page and came back, and [ended at the missing client secret][google-run]. No token of the real Google has read a mail yet, so that part is unproven.
 
+**Built on 2027-01-01:** the reads at each check of the mails that are still unsorted, and the 3 tries ([section 5.3][s5.3]). `crates/core/tests/mail/reads_again.rs` proves them against the same stand-ins. No run has read a real mailbox this way.
+
 The build differs from this spec in these points:
 
 - In Settings, the app reads nothing until the candidate picks what it may read, all mail or 1 folder. This spec makes all mail the default. Step 6 of onboarding does: it says that the app reads all mail in the mailbox, and the press that connects it agrees to that.
@@ -171,6 +177,8 @@ These parts are not built:
 | `wait_for_verification` returns a mail that arrives 30 s in; times out at 180 s with `mail_timeout` | Rust integration with GreenMail | [R10.10][R10.10] |
 | A receipt settles an unconfirmed submit (a step-11 fixture row); a rejection, an interview, an assessment and an offer each move the card; 2 matching applications move neither; a drag back undoes the move; only the interview, the assessment and the offer notify | Rust integration | [R10.11][R10.11], [R10.12][R10.12] |
 | LLM classification sends only the sender, subject and 2,000 characters (the fake engine records its input), and only when its switch is on | Rust integration | [R10.13][R10.13] |
+| A model reads 4 mails and 1 waits. The candidate turns the switch for the model off and on, turns mail off and on, or picks another folder and goes back: after the next check all 5 are sorted. A receipt whose read was cancelled, or whose "mail off" the store refused, confirms its application and settles its unclear submit after the next check | Rust integration | [R10.3][R10.3], [R10.5][R10.5], [R10.11][R10.11], [R10.13][R10.13] |
+| After 3 answers that name no kind, no call follows, and the mail's entry says why. A cancel and a broken connection are no tries. A mail that the model calls `unknown`, a mail with an open read and a mail of a removed application get no second read. A mail in another folder or under a new number is read there, and a deleted one is looked for 3 times. A check that breaks off still has the unsorted mail read | Rust integration, and UI for the words | [R10.5][R10.5], [R10.13][R10.13], [R10.17][R10.17] |
 | While a model reads a mail and the store is busy, the candidate turns mail off, signs out, signs in again, picks another folder or turns off the switch for the model: the call ends before the store has written the change, and no other call starts | Rust integration | [R10.3][R10.3], [R10.13][R10.13] |
 | Logs from a check hold no address and no app password (search the log file) | Rust integration | [R10.14][R10.14] |
 | A wrong password: 1 login attempt, status `auth_failed`, polling stops | Rust integration | [R10.15][R10.15] |
@@ -231,6 +239,7 @@ These parts are not built:
 [q-mail-access]: ../docs/design/README.md#18-decisions-made
 [R10.4b]: 10-mail.md#r10-4b
 [R4.23]: 04-onboarding.md#r4-23
+[R6.7]: 06-scoring.md#r6-7
 [google-native]: https://developers.google.com/identity/protocols/oauth2/native-app
 [google-expiry]: https://developers.google.com/identity/protocols/oauth2#expiration
 [google-run]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-30-google-sign-in

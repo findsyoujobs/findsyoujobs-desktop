@@ -102,6 +102,14 @@ test("a mail that fits 2 applications says that it moved none, and one a model s
   expect(screen.getByText("Sorted by your AI model")).toBeTruthy();
 });
 
+test("a mail that no try could sort says why, and what the user can do", async () => {
+  const beside = [{ id: title, title, company: "Tideline" }];
+  const { user, card } = await launch(answered({}, mail({ beside, kind: "unknown", gave_up_by: "mail_unparseable" })));
+  await user.click(card);
+  const why = "The AI model's answer about this mail was not in the form the app can read.";
+  expect(await screen.findByText(`${why} After 3 tries the app stopped. If you know what this mail says, move the application yourself.`)).toBeTruthy();
+});
+
 test("an application with no mail shows no mail part, and marks nothing as seen", async () => {
   const { core, user, card } = await launch(application(title));
   await user.click(card);
