@@ -165,7 +165,7 @@ async fn r9_9_a_chrome_that_is_too_old_opens_no_page_and_the_status_names_the_ve
     let refusal = within(MINUTE, app.host.open(Jar::Profile)).await?.err();
     let version = "159.0.8154.106".to_owned();
     assert_eq!(refusal, Some(BrowserError::TooOld { version }));
-    let started = within(MINUTE, app.host.start())
+    let started = within(MINUTE, app.host.start(false))
         .await?
         .map_err(CoreError::from);
     let code = started.err().map(|error| error.code());
