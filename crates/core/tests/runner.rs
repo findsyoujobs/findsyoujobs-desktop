@@ -23,7 +23,7 @@ use findsyoujobs_core::runner::kinds::{KINDS, KindSpec, OpCtx, Retry};
 use findsyoujobs_core::runner::lanes::{LANES, Lane};
 use findsyoujobs_core::runner::{Runner, dispatch_loop};
 use findsyoujobs_store::ops::{self, RequestedBy, Subject};
-use findsyoujobs_store::{FILE_NAME, Store, StoreError};
+use findsyoujobs_store::{Connection, FILE_NAME, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -791,7 +791,8 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
             ("mail", 1),
             ("scoring", usize::MAX),
             ("apply", 1),
-            ("ai_writing", 4)
+            ("ai_writing", 4),
+            ("people", 1)
         ]
     );
     let rows = lab
@@ -822,6 +823,13 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
         "titles",
         "apply",
         "chat",
+        "people_sign_in",
+        "people_check",
+        "people_send",
+        "people_read",
+        "people_find",
+        "referral_pitch",
+        "referral_reply",
     ];
     assert_eq!(
         requesters,

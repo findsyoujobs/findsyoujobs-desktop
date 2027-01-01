@@ -10,6 +10,7 @@ pub mod page;
 mod rules;
 mod run;
 mod submit;
+mod unsent;
 mod words;
 
 use findsyoujobs_store::applications::{self, Stage};
@@ -35,6 +36,7 @@ use crate::settings::known;
 pub use code::{CodeStep, CodeWanted, Codes, TypedCode, answer, wait_for_code};
 pub(crate) use form::mouse;
 pub(crate) use run::run;
+pub(crate) use unsent::may_send;
 
 /// The kind of operation that fills and sends 1 form.
 pub const KIND: &str = "apply";
@@ -279,8 +281,21 @@ pub(crate) fn sends(
     Ok(others.map(|form| form.company).collect())
 }
 
+pub(crate) fn due(db: &Connection, id: &str) -> Result<Option<(Subject, Value)>, StoreError> {
+    if !is_free(db, id)? || apply::is_taken_over(db, id)? {
+        return Ok(None);
+    }
+    filling(db, id, true)
+}
+
+fn filling(db: &Connection, id: &str, sends: bool) -> Result<Option<(Subject, Value)>, StoreError> {
+    let application = applications::get(db, id)?;
+    Ok(application.map(|(application, _)| one(id, &application.job_id, sends)))
+}
+
 /// Queues the filling and the sending of 1 form. While one is on the way, it queues nothing. For a
-/// chat of Casey's that sends nothing, the form is only filled.
+/// chat of Casey's that sends nothing, the form is only filled. A form that is sent waits for no
+/// referral any more.
 pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, CoreError> {
     let id = input.id.clone();
     if let Some((code, detail)) = ctx.store.read(move |db| refusal(db, &id)).await? {
@@ -291,16 +306,17 @@ pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm,
         Caller::User => true,
         Caller::Agent(turn) => turn.level == Level::Autopilot,
     };
+    let (by, now) = (ctx.caller.requested_by(), ctx.clock.now());
     let find = move |db: &_| {
+        let stage = applications::get(db, &id)?.map(|(application, _)| application.stage);
+        if sends && stage == Some(Stage::SeekingReferral) {
+            applications::change_stage(db, &id, Stage::Queued, by, now)?;
+        }
         if !is_free(db, &id)? {
             return Ok(Vec::new());
         }
         apply::take_over(db, &id, None)?;
-        let application = applications::get(db, &id)?;
-        Ok(application
-            .map(|(application, _)| one(&id, &application.job_id, sends))
-            .into_iter()
-            .collect())
+        Ok(filling(db, &id, sends)?.into_iter().collect())
     };
     ctx.runner.submit_batch(KIND, &ctx.caller, find).await?;
     get(ctx, input).await

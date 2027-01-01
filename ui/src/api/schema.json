@@ -58,6 +58,11 @@
           "type": "string"
         },
         {
+          "const": "referral",
+          "description": "Who refers the candidate for this job.",
+          "type": "string"
+        },
+        {
           "const": "rule",
           "description": "A rule of the app, such as the decline option of a question about gender.",
           "type": "string"
@@ -368,6 +373,17 @@
     "ApplicationEvent": {
       "description": "1 change in an application's history. A change of the notes names no stage.",
       "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferralAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the form asked and got, of a `referral_answered`."
+        },
         "at": {
           "format": "int64",
           "maximum": 9007199254740991,
@@ -412,6 +428,17 @@
           ],
           "description": "The mail that made the app write it, or null."
         },
+        "reply": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeardReply"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who wrote back and what, of a `person_replied`."
+        },
         "to_stage": {
           "anyOf": [
             {
@@ -430,7 +457,9 @@
         "made_by",
         "at",
         "mail",
-        "form"
+        "form",
+        "reply",
+        "answer"
       ],
       "title": "ApplicationEvent",
       "type": "object"
@@ -460,6 +489,16 @@
         {
           "const": "form_tried",
           "description": "A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.",
+          "type": "string"
+        },
+        {
+          "const": "person_replied",
+          "description": "A person whom the app asked for a referral wrote back. `replies` holds it, so no event is ever\nstored for it.",
+          "type": "string"
+        },
+        {
+          "const": "referral_answered",
+          "description": "The form that went out said who referred the candidate. `form_answers` holds it, so no event is\never stored for it.",
           "type": "string"
         }
       ],
@@ -766,6 +805,69 @@
       ],
       "title": "ApplyStatus"
     },
+    "AskInput": {
+      "additionalProperties": false,
+      "description": "The input of `asks.stop`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "AskInput",
+      "type": "object"
+    },
+    "AskKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "message"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "invite",
+          "description": "A connection invite. Its text is the note, and an empty one goes with no note.",
+          "type": "string"
+        }
+      ],
+      "title": "AskKind"
+    },
+    "AskState": {
+      "description": "Where an ask stands. From `sending` on it went out or may have.",
+      "oneOf": [
+        {
+          "enum": [
+            "queued",
+            "sent"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "sending",
+          "description": "The app is past the click, and reads what became of it.",
+          "type": "string"
+        },
+        {
+          "const": "not_sent",
+          "description": "Nothing went out, and the site proves it.",
+          "type": "string"
+        },
+        {
+          "const": "unconfirmed",
+          "description": "The app cannot tell. It never sends it again.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "The candidate stopped it before it went out.",
+          "type": "string"
+        }
+      ],
+      "title": "AskState"
+    },
     "AskedQuestion": {
       "description": "1 question that a form waits for.",
       "properties": {
@@ -831,7 +933,7 @@
     },
     "At": {
       "additionalProperties": false,
-      "description": "The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input\nof `onboarding.complete`.",
+      "description": "The input of `onboarding.complete`.",
       "properties": {
         "step": {
           "$ref": "#/$defs/Step"
@@ -872,6 +974,16 @@
         "nice_to_haves"
       ],
       "title": "Axis",
+      "type": "string"
+    },
+    "BackOff": {
+      "description": "How far a cap drops after the site gave a signal, and whether the pause doubles.",
+      "enum": [
+        "safest",
+        "moderate",
+        "most_aggressive"
+      ],
+      "title": "BackOff",
       "type": "string"
     },
     "Billing": {
@@ -1167,9 +1279,21 @@
             "$ref": "#/$defs/FieldChange"
           },
           "type": "array"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the source is, or null for a change of something else."
         }
       },
       "required": [
+        "source",
         "about",
         "fields",
         "can_undo"
@@ -1621,6 +1745,28 @@
       ],
       "title": "Company"
     },
+    "CompanyInput": {
+      "additionalProperties": false,
+      "description": "The input of `referrals.resolve_company`.",
+      "properties": {
+        "handle": {
+          "description": "The handle of 1 of the job's `companies`, or none when the employer is none of them.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The application whose employer it is.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "CompanyInput",
+      "type": "object"
+    },
     "Connect": {
       "additionalProperties": false,
       "description": "The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.",
@@ -1743,6 +1889,20 @@
         "last_test"
       ],
       "title": "ConnectedProvider",
+      "type": "object"
+    },
+    "ContactInput": {
+      "additionalProperties": false,
+      "description": "The input of `contacts.never_ask`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ContactInput",
       "type": "object"
     },
     "CostSource": {
@@ -2133,6 +2293,8 @@
         "field_not_filled",
         "submit_refused",
         "submit_unconfirmed",
+        "stopped_before_submit",
+        "request_held_back",
         "already_sent",
         "form_on_its_way",
         "application_rejected",
@@ -2166,7 +2328,14 @@
         "no_choose",
         "no_type",
         "no_upload",
-        "element_expired"
+        "element_expired",
+        "people_off",
+        "people_signed_out",
+        "people_checkpoint",
+        "people_paused",
+        "person_gone",
+        "site_changed",
+        "ask_is_out"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -2283,6 +2452,19 @@
           "required": [
             "type",
             "id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Something changed about the people who can refer the candidate, or about the account on their\nsite. `referrals.list` has it all.",
+          "properties": {
+            "type": {
+              "const": "people.changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
           ],
           "type": "object"
         }
@@ -3077,9 +3259,49 @@
             "key_code"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Writes a text at once, as a paste does.",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "type": {
+              "const": "text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "type": "object"
         }
       ],
       "title": "Hand"
+    },
+    "HeardReply": {
+      "description": "What a person whom the app asked for a referral wrote back.",
+      "properties": {
+        "answer": {
+          "$ref": "#/$defs/ReplyAnswer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "quote": {
+          "description": "The first line of the reply.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "quote",
+        "answer"
+      ],
+      "title": "HeardReply",
+      "type": "object"
     },
     "Hold": {
       "description": "Why calls wait, and for how long.",
@@ -3381,6 +3603,17 @@
           ],
           "description": "The price of a score of it, or null until the app has a resume and a model."
         },
+        "referrer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Referrer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The person outside the people site whom the user entered for it."
+        },
         "score_error": {
           "anyOf": [
             {
@@ -3454,7 +3687,8 @@
         "fit",
         "scoring",
         "score_error",
-        "price"
+        "price",
+        "referrer"
       ],
       "title": "Job",
       "type": "object"
@@ -3706,6 +3940,133 @@
         }
       },
       "title": "JobQuery",
+      "type": "object"
+    },
+    "JobReferral": {
+      "description": "The people for 1 application.",
+      "properties": {
+        "application_id": {
+          "type": "string"
+        },
+        "applies_at": {
+          "description": "When the application goes out, or null when it waits no more.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "applies_because": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WaitEnd"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it goes out then."
+        },
+        "companies": {
+          "description": "The companies on the site that the employer can be, while the candidate has to say which. The app\nlooks for nobody until then.",
+          "items": {
+            "$ref": "#/$defs/ListedCompany"
+          },
+          "type": "array"
+        },
+        "company": {
+          "type": "string"
+        },
+        "ended_at": {
+          "description": "When the wait ended, or null while it goes on.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "is_searched": {
+          "description": "Whether it has looked at all.",
+          "type": "boolean"
+        },
+        "is_searching": {
+          "description": "Whether the app looks for people now.",
+          "type": "boolean"
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "people": {
+          "description": "The people the app asks come first, in the order it picked them.",
+          "items": {
+            "$ref": "#/$defs/ReferralPerson"
+          },
+          "type": "array"
+        },
+        "score": {
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stage": {
+          "$ref": "#/$defs/ApplicationStage"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "application_id",
+        "job_id",
+        "title",
+        "company",
+        "location",
+        "score",
+        "stage",
+        "applies_at",
+        "applies_because",
+        "ended_at",
+        "is_searching",
+        "is_searched",
+        "companies",
+        "people"
+      ],
+      "title": "JobReferral",
+      "type": "object"
+    },
+    "JobReferrer": {
+      "additionalProperties": false,
+      "description": "The input of `jobs.set_referrer`: who refers the user for 1 job, or null for nobody.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "referrer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Referrer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "JobReferrer",
       "type": "object"
     },
     "JobRow": {
@@ -4343,6 +4704,29 @@
       "title": "ListInput",
       "type": "object"
     },
+    "ListedCompany": {
+      "description": "A company as the site lists it.",
+      "properties": {
+        "about": {
+          "description": "What the site says under the name, such as the trade and the city.",
+          "type": "string"
+        },
+        "handle": {
+          "description": "The last part of the address of its page.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "handle",
+        "name",
+        "about"
+      ],
+      "title": "ListedCompany",
+      "type": "object"
+    },
     "ListedCountry": {
       "description": "1 country. The UI names it in the user's language.",
       "properties": {
@@ -4377,8 +4761,11 @@
           "description": "How far the form is, or null while the app has not read it yet."
         },
         "application_id": {
-          "description": "The application whose form it holds.",
-          "type": "string"
+          "description": "The application whose form it holds, or null for a page that the candidate signs in on.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "frames_a_second": {
           "description": "How many pictures of it the window got in the last second. A page that stands still sends none.",
@@ -4834,6 +5221,37 @@
       "title": "MailboxStatus",
       "type": "object"
     },
+    "MeterUse": {
+      "description": "How much of 1 meter is used.",
+      "properties": {
+        "free_at": {
+          "description": "When the account may do the next one, or null when it may now.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "meter": {
+          "$ref": "#/$defs/PeopleMeter"
+        },
+        "windows": {
+          "items": {
+            "$ref": "#/$defs/WindowUse"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "meter",
+        "windows",
+        "free_at"
+      ],
+      "title": "MeterUse",
+      "type": "object"
+    },
     "Method": {
       "description": "How a score was made.",
       "enum": [
@@ -4854,7 +5272,7 @@
       "description": "The job boards of 1 country that the app can't read there yet.",
       "properties": {
         "boards": {
-          "description": "The kinds of job board, such as `linkedin`.",
+          "description": "The kinds of job board, such as `seek`.",
           "items": {
             "type": "string"
           },
@@ -5020,6 +5438,63 @@
       "title": "NoOutput",
       "type": "object"
     },
+    "NotAsked": {
+      "description": "Why nothing goes to a person.",
+      "oneOf": [
+        {
+          "enum": [
+            "already_connected"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "never",
+          "description": "The candidate said never to ask them.",
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "The candidate stopped the ask.",
+          "type": "string"
+        },
+        {
+          "const": "already_invited",
+          "description": "The candidate had invited them before the app found them.",
+          "type": "string"
+        },
+        {
+          "const": "asks_for_email",
+          "description": "The site wants their email address with an invite.",
+          "type": "string"
+        },
+        {
+          "const": "no_invite",
+          "description": "The site offers no invite to them.",
+          "type": "string"
+        },
+        {
+          "const": "person_gone",
+          "description": "The site has no page of them any more.",
+          "type": "string"
+        },
+        {
+          "const": "not_connected",
+          "description": "The site takes no message to them.",
+          "type": "string"
+        },
+        {
+          "const": "draft_in_the_way",
+          "description": "A message of the candidate's own waits in the box.",
+          "type": "string"
+        },
+        {
+          "const": "not_there",
+          "description": "It never showed on the site.",
+          "type": "string"
+        }
+      ],
+      "title": "NotAsked"
+    },
     "Notice": {
       "description": "When the candidate can leave the job they have.",
       "oneOf": [
@@ -5164,6 +5639,28 @@
         }
       ],
       "title": "Nudge"
+    },
+    "Onboarding": {
+      "description": "The output of `onboarding.state` and `onboarding.complete`.",
+      "properties": {
+        "site": {
+          "description": "The name of the site where the app asks for referrals, or null when this build has no module\nfor one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step": {
+          "$ref": "#/$defs/Step",
+          "description": "The step the user is at."
+        }
+      },
+      "required": [
+        "step",
+        "site"
+      ],
+      "title": "Onboarding",
+      "type": "object"
     },
     "OpenExternal": {
       "additionalProperties": false,
@@ -5352,6 +5849,34 @@
       "title": "Operations",
       "type": "object"
     },
+    "OwnLimit": {
+      "additionalProperties": false,
+      "description": "A limit that the candidate sets by hand. A change of `membership` takes every one away.",
+      "properties": {
+        "meter": {
+          "$ref": "#/$defs/PeopleMeter"
+        },
+        "most": {
+          "description": "Null brings the app's estimate back.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "span": {
+          "$ref": "#/$defs/PeopleWindow"
+        }
+      },
+      "required": [
+        "meter",
+        "span"
+      ],
+      "title": "OwnLimit",
+      "type": "object"
+    },
     "PageElements": {
       "description": "What a person can act on in the page.",
       "properties": {
@@ -5506,6 +6031,336 @@
       ],
       "title": "PayFloor",
       "type": "object"
+    },
+    "PeopleAccount": {
+      "description": "The candidate's account on the site, and what they chose for the asks. A time is in milliseconds\nsince 1970, UTC.",
+      "properties": {
+        "checked_at": {
+          "description": "When the app last read the session as working.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "is_reading": {
+          "description": "Whether the app reads the session or the replies now.",
+          "type": "boolean"
+        },
+        "meters": {
+          "items": {
+            "$ref": "#/$defs/MeterUse"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "The candidate's name there.",
+          "type": "string"
+        },
+        "pause": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SitePause"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What stops the work there now."
+        },
+        "read_at": {
+          "description": "When it last read the replies.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sent_url": {
+          "description": "The site's own list of the invites that wait, where the candidate takes one back.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "settings": {
+          "$ref": "#/$defs/PeopleSettings"
+        },
+        "signing_in": {
+          "description": "The operation that shows the sign-in page now.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "site": {
+          "description": "The site's name, or null when this build has no module for one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/PeopleAccountState"
+        },
+        "state_since": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "site",
+        "sent_url",
+        "state",
+        "state_since",
+        "name",
+        "checked_at",
+        "read_at",
+        "pause",
+        "meters",
+        "settings",
+        "signing_in",
+        "is_reading"
+      ],
+      "title": "PeopleAccount",
+      "type": "object"
+    },
+    "PeopleAccountState": {
+      "description": "Where the candidate's account on the site stands.",
+      "oneOf": [
+        {
+          "enum": [
+            "connected",
+            "signed_out"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "off",
+          "description": "The candidate has not connected it, or disconnected it.",
+          "type": "string"
+        },
+        {
+          "const": "checkpoint",
+          "description": "The site asks the candidate to prove who they are.",
+          "type": "string"
+        },
+        {
+          "const": "to_continue",
+          "description": "The session works again after a check, and the candidate has not said that asks go on.",
+          "type": "string"
+        }
+      ],
+      "title": "PeopleAccountState"
+    },
+    "PeopleMembership": {
+      "description": "What the candidate pays the site for.",
+      "enum": [
+        "free",
+        "premium",
+        "sales_navigator",
+        "recruiter_lite"
+      ],
+      "title": "PeopleMembership",
+      "type": "string"
+    },
+    "PeopleMeter": {
+      "description": "What an account spends on the site.",
+      "enum": [
+        "notes",
+        "invites",
+        "messages"
+      ],
+      "title": "PeopleMeter",
+      "type": "string"
+    },
+    "PeoplePatch": {
+      "additionalProperties": false,
+      "description": "The input of `people.set`. A field it leaves out stays as it is.",
+      "properties": {
+        "asks_first": {
+          "description": "Only the user changes it.",
+          "type": "boolean"
+        },
+        "back_off": {
+          "$ref": "#/$defs/BackOff"
+        },
+        "limit": {
+          "$ref": "#/$defs/OwnLimit"
+        },
+        "membership": {
+          "$ref": "#/$defs/PeopleMembership"
+        },
+        "note_asks": {
+          "type": "boolean"
+        },
+        "people_per_job": {
+          "format": "uint8",
+          "maximum": 4,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "risk_pct": {
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 10,
+          "type": "integer"
+        },
+        "wait_days": {
+          "format": "uint8",
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "title": "PeoplePatch",
+      "type": "object"
+    },
+    "PeopleSettings": {
+      "description": "The choices of Settings, Referrals.",
+      "properties": {
+        "asks_first": {
+          "description": "Whether the app asks people for a referral at all.",
+          "type": "boolean"
+        },
+        "back_off": {
+          "$ref": "#/$defs/BackOff"
+        },
+        "membership": {
+          "$ref": "#/$defs/PeopleMembership"
+        },
+        "note_asks": {
+          "description": "Whether the note of an invite carries the ask. If not, the ask follows the accept.",
+          "type": "boolean"
+        },
+        "people_per_job": {
+          "format": "uint8",
+          "maximum": 4,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "risk_pct": {
+          "description": "How much of the site's estimated limit the app may use.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 10,
+          "type": "integer"
+        },
+        "wait_days": {
+          "format": "uint8",
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asks_first",
+        "note_asks",
+        "people_per_job",
+        "wait_days",
+        "membership",
+        "risk_pct",
+        "back_off"
+      ],
+      "title": "PeopleSettings",
+      "type": "object"
+    },
+    "PeopleSignal": {
+      "description": "What the site showed.",
+      "oneOf": [
+        {
+          "const": "throttled",
+          "description": "It asked the app to slow down.",
+          "type": "string"
+        },
+        {
+          "const": "limit",
+          "description": "It takes no more sends of 1 kind.",
+          "type": "string"
+        },
+        {
+          "const": "restricted",
+          "description": "It limits the account.",
+          "type": "string"
+        }
+      ],
+      "title": "PeopleSignal"
+    },
+    "PeopleWindow": {
+      "description": "How far back a budget looks.",
+      "enum": [
+        "hour",
+        "day",
+        "week",
+        "month"
+      ],
+      "title": "PeopleWindow",
+      "type": "string"
+    },
+    "PersonRole": {
+      "description": "What a person does at the company, from their own headline.",
+      "enum": [
+        "hiring_manager",
+        "peer",
+        "recruiter",
+        "leadership",
+        "other"
+      ],
+      "title": "PersonRole",
+      "type": "string"
+    },
+    "PersonStanding": {
+      "description": "Where a person stands, from the ask to the answer.",
+      "oneOf": [
+        {
+          "enum": [
+            "queued",
+            "invite_sent",
+            "message_sent",
+            "accepted",
+            "referred",
+            "declined"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "found",
+          "description": "Nobody asked them.",
+          "type": "string"
+        },
+        {
+          "const": "paused",
+          "description": "The ask waits for the site.",
+          "type": "string"
+        },
+        {
+          "const": "checking",
+          "description": "The app is past the click, and looks for it on the site.",
+          "type": "string"
+        },
+        {
+          "const": "no_reply",
+          "description": "The application went on, and no answer came.",
+          "type": "string"
+        },
+        {
+          "const": "replied",
+          "description": "They wrote, and the candidate has to write back.",
+          "type": "string"
+        },
+        {
+          "const": "not_confirmed",
+          "description": "The app cannot tell whether the ask went out.",
+          "type": "string"
+        }
+      ],
+      "title": "PersonStanding"
     },
     "PickedScope": {
       "additionalProperties": false,
@@ -5910,6 +6765,179 @@
       "title": "ReasonKind",
       "type": "string"
     },
+    "ReferralAnswer": {
+      "description": "What a form that went out said of who referred the candidate.",
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "answer"
+      ],
+      "title": "ReferralAnswer",
+      "type": "object"
+    },
+    "ReferralPerson": {
+      "properties": {
+        "accepted_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "asks": {
+          "description": "What went to them or will, the oldest first.",
+          "items": {
+            "$ref": "#/$defs/SentAsk"
+          },
+          "type": "array"
+        },
+        "contact_id": {
+          "type": "string"
+        },
+        "degree": {
+          "description": "1, 2 or 3 steps from the candidate, or null when the site does not say.",
+          "format": "uint8",
+          "maximum": 3,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "found_at": {
+          "description": "When the app found them for this application.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "headline": {
+          "type": "string"
+        },
+        "is_archived": {
+          "type": "boolean"
+        },
+        "is_never": {
+          "description": "Whether the candidate said never to ask them, also after an ask.",
+          "type": "boolean"
+        },
+        "location": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "not_asked": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotAsked"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why nothing goes to them, or null when something did or when their turn may come."
+        },
+        "replies": {
+          "description": "The oldest first.",
+          "items": {
+            "$ref": "#/$defs/TheirReply"
+          },
+          "type": "array"
+        },
+        "role": {
+          "$ref": "#/$defs/PersonRole"
+        },
+        "since": {
+          "description": "When they came to it.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "standing": {
+          "$ref": "#/$defs/PersonStanding"
+        },
+        "url": {
+          "description": "The address of their page on the site.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contact_id",
+        "name",
+        "url",
+        "headline",
+        "location",
+        "degree",
+        "role",
+        "found_at",
+        "standing",
+        "since",
+        "not_asked",
+        "accepted_at",
+        "is_archived",
+        "is_never",
+        "asks",
+        "replies"
+      ],
+      "title": "ReferralPerson",
+      "type": "object"
+    },
+    "Referrals": {
+      "description": "Everybody the app found and every ask. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "account": {
+          "$ref": "#/$defs/PeopleAccount"
+        },
+        "jobs": {
+          "description": "The applications that wait or waited for a referral: those that wait first, then the best-scored\njob first.",
+          "items": {
+            "$ref": "#/$defs/JobReferral"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "account",
+        "jobs"
+      ],
+      "title": "Referrals",
+      "type": "object"
+    },
+    "Referrer": {
+      "additionalProperties": false,
+      "description": "A person outside the people site who refers the candidate for 1 job.",
+      "properties": {
+        "contact": {
+          "description": "An email address, a phone number or nothing.",
+          "type": "string"
+        },
+        "may_name": {
+          "description": "They said that the candidate may use their name. Without it, a form that asks gets \"No\".",
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "contact",
+        "may_name"
+      ],
+      "title": "Referrer",
+      "type": "object"
+    },
     "RefusedAnswer": {
       "properties": {
         "answer": {
@@ -5944,6 +6972,24 @@
       ],
       "title": "RenameChat",
       "type": "object"
+    },
+    "ReplyAnswer": {
+      "description": "What a reply says to the ask.",
+      "oneOf": [
+        {
+          "enum": [
+            "yes",
+            "no"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "A question, or a request such as a link to the job.",
+          "type": "string"
+        }
+      ],
+      "title": "ReplyAnswer"
     },
     "RequestedBy": {
       "description": "Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.",
@@ -6528,6 +7574,73 @@
       "title": "Sees",
       "type": "object"
     },
+    "SentAsk": {
+      "properties": {
+        "goes_at": {
+          "description": "About when it goes out, or null when it went or the app can't tell.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AskKind"
+        },
+        "sent_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "settled_at": {
+          "description": "When the app read on the site how it ended.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "spent_notes": {
+          "description": "How many notes the account has for the month, when this invite takes the last one or finds none left.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/AskState"
+        },
+        "text": {
+          "description": "The exact words. An invite with no note has none.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "text",
+        "state",
+        "goes_at",
+        "sent_at",
+        "settled_at",
+        "spent_notes"
+      ],
+      "title": "SentAsk",
+      "type": "object"
+    },
     "SetAllRoutes": {
       "additionalProperties": false,
       "description": "The input of `llm.routes.set_all`. With no model, each kind of work gets the provider's default for it.",
@@ -6640,6 +7753,10 @@
             "null"
           ]
         },
+        "stops_before_submit": {
+          "description": "Whether the app fills each form and sends none, for a test run on an employer's live form.",
+          "type": "boolean"
+        },
         "theme": {
           "$ref": "#/$defs/Theme"
         }
@@ -6654,7 +7771,8 @@
         "spend_limit_month_usd",
         "spend_limit_day_usd",
         "extra_usage_allowed",
-        "autopilot_apply"
+        "autopilot_apply",
+        "stops_before_submit"
       ],
       "title": "Settings",
       "type": "object"
@@ -6712,6 +7830,9 @@
             "number",
             "null"
           ]
+        },
+        "stops_before_submit": {
+          "type": "boolean"
         },
         "theme": {
           "$ref": "#/$defs/Theme"
@@ -6830,6 +7951,49 @@
       "title": "SignInMailbox",
       "type": "object"
     },
+    "SitePause": {
+      "description": "What the site showed, and until when the app stays away from it.",
+      "properties": {
+        "meter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeopleMeter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The meter that a limit stops. Any other signal stops all work."
+        },
+        "signal": {
+          "$ref": "#/$defs/PeopleSignal"
+        },
+        "since": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "until": {
+          "description": "Null when the site says that it lasts for good.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "signal",
+        "meter",
+        "since",
+        "until"
+      ],
+      "title": "SitePause",
+      "type": "object"
+    },
     "SortedBy": {
       "description": "Who found out what a mail says.",
       "enum": [
@@ -6852,6 +8016,16 @@
         "typed"
       ],
       "title": "SourceFormat",
+      "type": "string"
+    },
+    "SourceKind": {
+      "description": "What a change of a source is of.",
+      "enum": [
+        "company",
+        "feed",
+        "job_board"
+      ],
+      "title": "SourceKind",
       "type": "string"
     },
     "Sources": {
@@ -6951,6 +8125,11 @@
         {
           "const": "mailbox",
           "description": "The mailbox of the job search, which the user may skip.",
+          "type": "string"
+        },
+        {
+          "const": "people",
+          "description": "The site where the app asks for referrals, which the user may skip. A build with no module\nfor a site has no such step.",
           "type": "string"
         },
         {
@@ -7231,6 +8410,38 @@
         "cost_source"
       ],
       "title": "TestAnswer",
+      "type": "object"
+    },
+    "TheirReply": {
+      "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReplyAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it says to the ask, or null until a model has read it."
+        },
+        "quote": {
+          "description": "Its first line.",
+          "type": "string"
+        },
+        "read_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quote",
+        "answer",
+        "read_at"
+      ],
+      "title": "TheirReply",
       "type": "object"
     },
     "Theme": {
@@ -7643,6 +8854,32 @@
       "title": "Used",
       "type": "object"
     },
+    "WaitEnd": {
+      "description": "Why an application goes out when it does.",
+      "oneOf": [
+        {
+          "const": "days_over",
+          "description": "The days that the candidate chose are over.",
+          "type": "string"
+        },
+        {
+          "const": "reply",
+          "description": "Somebody answered.",
+          "type": "string"
+        },
+        {
+          "const": "nobody_left",
+          "description": "Nobody is left to ask or to wait for.",
+          "type": "string"
+        },
+        {
+          "const": "no_wait",
+          "description": "The candidate chose not to wait.",
+          "type": "string"
+        }
+      ],
+      "title": "WaitEnd"
+    },
     "WantedPlace": {
       "additionalProperties": false,
       "description": "1 place the user wants to work in.",
@@ -7681,6 +8918,40 @@
       "title": "WantedWorkplace",
       "type": "string"
     },
+    "WindowUse": {
+      "properties": {
+        "most": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "own": {
+          "description": "The number that the candidate set by hand, which takes the place of the app's estimate.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "span": {
+          "$ref": "#/$defs/PeopleWindow"
+        },
+        "used": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "span",
+        "used",
+        "most",
+        "own"
+      ],
+      "title": "WindowUse",
+      "type": "object"
+    },
     "Work": {
       "description": "What the app did: a kind of model work, or a kind of operation that calls no model.",
       "oneOf": [
@@ -7710,6 +8981,11 @@
         {
           "const": "mail_check",
           "description": "Reading the mailbox, with no model.",
+          "type": "string"
+        },
+        {
+          "const": "referral",
+          "description": "Finding people who can refer the candidate, and asking them.",
           "type": "string"
         },
         {
@@ -8098,6 +9374,22 @@
           ],
           "type": "object"
         },
+        "asks.stop": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/AskInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "browser.choose": {
           "additionalProperties": false,
           "properties": {
@@ -8466,6 +9758,38 @@
           ],
           "type": "object"
         },
+        "contacts.never_ask": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ContactInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "contacts.sync": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PeopleAccount"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "countries.list": {
           "additionalProperties": false,
           "properties": {
@@ -8631,6 +9955,22 @@
           "properties": {
             "input": {
               "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.set_referrer": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobReferrer"
             },
             "output": {
               "$ref": "#/$defs/Job"
@@ -9065,7 +10405,7 @@
               "$ref": "#/$defs/At"
             },
             "output": {
-              "$ref": "#/$defs/At"
+              "$ref": "#/$defs/Onboarding"
             }
           },
           "required": [
@@ -9081,7 +10421,7 @@
               "$ref": "#/$defs/NoInput"
             },
             "output": {
-              "$ref": "#/$defs/At"
+              "$ref": "#/$defs/Onboarding"
             }
           },
           "required": [
@@ -9154,6 +10494,102 @@
           ],
           "type": "object"
         },
+        "people.check": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PeopleAccount"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "people.connect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PeopleAccount"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "people.disconnect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PeopleAccount"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "people.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PeopleAccount"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "people.resume": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/PeopleAccount"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "people.set": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/PeoplePatch"
+            },
+            "output": {
+              "$ref": "#/$defs/PeopleAccount"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "places.suggest": {
           "additionalProperties": false,
           "properties": {
@@ -9194,6 +10630,70 @@
             },
             "output": {
               "$ref": "#/$defs/Prefs"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "referrals.discover": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "referrals.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Referrals"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "referrals.resolve_company": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/CompanyInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "referrals.start": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
             }
           },
           "required": [
@@ -9511,6 +11011,7 @@
         "apply.settle",
         "apply.start",
         "apply.take_over",
+        "asks.stop",
         "browser.choose",
         "browser.click",
         "browser.hand_back",
@@ -9534,6 +11035,8 @@
         "chats.send",
         "chats.set_level",
         "chats.undo",
+        "contacts.never_ask",
+        "contacts.sync",
         "countries.list",
         "documents.export_pdf",
         "documents.generate",
@@ -9545,6 +11048,7 @@
         "jobs.list",
         "jobs.read",
         "jobs.restore",
+        "jobs.set_referrer",
         "jobs.trash",
         "llm.holds.list",
         "llm.holds.retry",
@@ -9577,9 +11081,19 @@
         "operations.get",
         "operations.list",
         "operations.retry",
+        "people.check",
+        "people.connect",
+        "people.disconnect",
+        "people.get",
+        "people.resume",
+        "people.set",
         "places.suggest",
         "prefs.get",
         "prefs.save",
+        "referrals.discover",
+        "referrals.list",
+        "referrals.resolve_company",
+        "referrals.start",
         "resume.get",
         "resume.import",
         "resume.save",

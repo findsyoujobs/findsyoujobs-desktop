@@ -84,7 +84,7 @@ Preconditions:
 
 Nobody has driven these steps on a live form yet. The names come from the app's own window. Correct each step that does not match on the first run, then delete this paragraph.
 
-"Send to" fills the employer's form and presses submit by itself, under the name in the run's own resume. So only the run that makes the 1 real submit for a job takes these steps, with the resume and the details of the person who applies. Never take them with the resume of [the short way through](./onboarding.md#the-short-way-through).
+"Send to" fills the employer's form and presses submit by itself, under the name in the run's own resume. So only the run that makes the 1 real submit for a job takes these steps, with the resume and the details of the person who applies. Start that run with `qa.py launch --submits`. After a launch without it, the app fills the form and stops before Submit. Never take them with the resume of [the short way through](./onboarding.md#the-short-way-through).
 
 1. Follow the company in Discover, start the application, and click "Review and send". The dialog names the employer's host. Click "Send to" with the company's name.
 2. If the form asks something only the user knows, the card says "It asks you something" and "Questions to answer:" with the count. The sidebar's button is "Applications: Needs you: 1", and the group "Working" has a button that starts with the company's name. Click that button.
@@ -102,5 +102,5 @@ Nobody has driven these steps on a live form yet. The names come from the app's 
 - `fill` can't type in "Date you sent it". The field keeps today, so report another date as not driven.
 - A history item is 1 line in the snapshot. Wait for `listitem` or for "Saved", and read the words in the snapshot.
 - "Finish it yourself" and "Open posting" open the computer's own browser. Close the tab that your click opened, and no other.
-- "Seeking referral" shows only while it holds a card.
+- "Seeking referral" says "Nothing waiting on a referral." while it is empty.
 - The text for `qa.py wait --line` starts with the role. With the spaces and the "-" of the snapshot in front, it matches no line.

@@ -422,7 +422,7 @@ The app sorts each reply by the first row that matches it, in the order of these
 | `llm.models.list` | Free, Read | A provider's models with their prices and the date each was checked |
 | `llm.routes.get`, `llm.routes.set` | Free, Read / ReversibleWrite | The kind-to-model table, and `resume_waits`: the app keeps a resume that no model was asked to read, so the next model that gets `extract` reads it in 1 call |
 | `llm.routes.set_all` | Free, ReversibleWrite | Gives every kind of work to 1 connected provider |
-| `usage.summary` | Free, Read | For a range: spend, calls, runs, tokens and unknown-cost calls, by operation and by provider and model, and each limit's use |
+| `usage.summary` | Free, Read | For a range: spend, calls, runs, tokens and unknown-cost calls, by operation and by provider and model, and each limit's use. The totals of the range `day` cover this month, of `week` the last 4 weeks, and of `month` all the time since the first call. Its description says so, because Casey reads it to answer "What did AI cost me this month?" |
 | `usage.calls` | Free, Read | Paged `llm_calls` rows, filterable by kind, model and date |
 | `usage.plans` | Free, Read | Per plan: calls, an estimate at list prices, the command's share of the tokens from its last Test, and the newest `plan_report` of `claude` |
 

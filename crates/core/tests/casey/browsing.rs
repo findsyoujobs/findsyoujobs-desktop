@@ -92,6 +92,12 @@ impl Turned {
         Ok(page::upload(self.ctx.clone(), input).await)
     }
 
+    /// Clicks as `browser.click` does behind the refusal of R13.19.
+    async fn clicks(&self, id: &str) -> Outcome<Result<page::PageNow, CoreError>> {
+        let input = serde_json::from_value(json!({ "id": id }))?;
+        Ok(page::click(self.ctx.clone(), input).await)
+    }
+
     /// Each element that the page shows now: its id, its kind, its label and its value.
     async fn look(&self) -> Outcome<Vec<[String; 4]>> {
         let seen = self.call("browser.observe", json!({})).await?;
@@ -182,6 +188,27 @@ async fn r13_19_a_click_on_an_open_page_is_refused_and_leaves_the_page_as_it_is(
     }
     let read = page.call("browser.read_text", json!({})).await?;
     assert_eq!(read["title"], "opens");
+    page.end().await
+}
+
+/// No list of the buttons that send something is ever complete.
+#[tokio::test]
+async fn r11_46_the_click_behind_the_refusal_does_nothing_while_the_stop_is_on() -> Outcome {
+    let page = Turned::at("opens.html").await?;
+    let stop = |on: bool| {
+        let set = json!({ "stops_before_submit": on });
+        let user = Ctx {
+            caller: Caller::User,
+            ..page.ctx.clone()
+        };
+        call(ACTIONS, user, "settings.update", set)
+    };
+    stop(true).await?;
+    let id = page.id("button", "Apply").await?;
+    let refused = page.clicks(&id).await?.err().ok_or("the click went on")?;
+    assert_eq!(refused.code().to_string(), "stopped_before_submit");
+    stop(false).await?;
+    assert_eq!(page.clicks(&id).await??.title, "next");
     page.end().await
 }
 

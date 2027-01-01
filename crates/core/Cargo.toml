@@ -6,6 +6,8 @@ license.workspace = true
 publish = false
 
 [features]
+default = ["linkedin"]
+linkedin = ["dep:findsyoujobs-linkedin"]
 schema = ["dep:schemars", "findsyoujobs-cdp/schema", "findsyoujobs-docs/schema", "findsyoujobs-store/schema"]
 test-seams = ["findsyoujobs-mail/test-seams", "findsyoujobs-store/test-seams"]
 
@@ -15,13 +17,16 @@ open = "5.4.5"
 fastrand = "2"
 findsyoujobs-cdp = { path = "../cdp" }
 findsyoujobs-docs = { path = "../docs" }
+findsyoujobs-linkedin = { path = "../linkedin", optional = true }
 findsyoujobs-mail = { path = "../mail" }
+findsyoujobs-people = { path = "../people" }
 findsyoujobs-sources = { path = "../sources" }
 findsyoujobs-store = { path = "../store" }
 flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 httpdate = "1"
 keyring-core = "1"
+percent-encoding = "2"
 process-wrap = { version = "11", default-features = false, features = ["job-object", "kill-on-drop", "process-session", "tokio1"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

@@ -14,6 +14,7 @@ use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::identity;
 use findsyoujobs_core::mail;
+use findsyoujobs_core::people;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::scan;
 use findsyoujobs_core::schedule;
@@ -231,6 +232,7 @@ pub fn start<R: Runtime>(
     let clock = Arc::clone(&ctx.clock);
     tauri::async_runtime::spawn(mail::watch(ctx.clone()));
     tauri::async_runtime::spawn(schedule::watch(ctx.clone()));
+    tauri::async_runtime::spawn(people::watch(ctx.clone()));
     tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));
