@@ -551,9 +551,13 @@ async fn allowed(ctx: &Ctx, work: Work) -> Result<(), CoreError> {
     desk.allows(work, &budgets, ctx.clock.now())
 }
 
-/// Keeps a search that ended from running again by itself.
+/// Keeps a search that ended from running again by itself. Work of any other kind waits for no write.
 pub(crate) async fn give_up(ctx: &Ctx, id: &str) -> Result<(), CoreError> {
-    let id = id.to_owned();
+    let (asked, id) = (id.to_owned(), id.to_owned());
+    let asked = ctx.store.read(move |db| ops::get(db, &asked)).await?;
+    if asked.is_none_or(|asked| asked.kind != FIND) {
+        return Ok(());
+    }
     let search = move |db: &Connection| {
         let search = plan::search_to_repeat(db, &id)?;
         Ok(search.into_iter().collect())
