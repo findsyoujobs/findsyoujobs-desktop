@@ -1,0 +1,424 @@
+//! Whose phone, email and address a field asks for, on real forms as the app read them
+//! (`fixtures/apply/PROVENANCE.md`).
+
+use std::error::Error;
+
+use serde::Deserialize;
+
+use super::facts_test::known_well;
+use super::tests::{answered, field, read_in_order, says_at, told};
+use super::*;
+use crate::apply::contact::mark_those_of_another;
+
+const OWN: [(&str, &str); 5] = [
+    ("Phone Number", "writes +91 9876543210"),
+    ("Email", "writes asha@example.com"),
+    ("Street Address", "writes 7 Palm Road"),
+    ("City", "writes Pune"),
+    ("Postal / Zip Code", "writes 411001"),
+];
+const FULL_ADDRESS: &str = "writes 7 Palm Road, Pune, Maharashtra 411001, India";
+
+fn at_home() -> Me {
+    let mut me = known_well();
+    me.facts.street = "7 Palm Road".to_owned();
+    me.facts.city = "Pune".to_owned();
+    me.facts.region = "Maharashtra".to_owned();
+    me
+}
+
+fn under(section: &str, within: &str, label: &str) -> Field {
+    Field {
+        section: section.to_owned(),
+        within: within.to_owned(),
+        ..field(label, Control::Text, true)
+    }
+}
+
+fn block(section: &str, within: &str) -> Vec<Field> {
+    let labels = OWN.iter().map(|(label, _)| *label);
+    labels.map(|label| under(section, within, label)).collect()
+}
+
+fn each(me: &Me, page: Vec<Field>) -> Vec<String> {
+    let read = read_in_order(page).into_iter();
+    read.map(|(key, field)| says_at(me, &key, &field, &[]))
+        .collect()
+}
+
+#[derive(Deserialize)]
+struct Reading {
+    source: String,
+    fields: Vec<Field>,
+}
+
+#[test]
+fn r11_4_on_9_recorded_forms_the_candidates_own_contact_goes_in_no_field_of_somebody_else()
+-> Result<(), Box<dyn Error>> {
+    let me = at_home();
+    let mut given = Vec::new();
+    for readings in [
+        include_str!("../../../../../fixtures/apply/contact-readings.json"),
+        include_str!("../../../../../fixtures/apply/jotform-readings.json"),
+    ] {
+        let readings: Vec<Reading> = serde_json::from_str(readings)?;
+        for Reading { source, fields } in readings {
+            let form = source.trim_end_matches("/apply.html");
+            let form = form.trim_end_matches("/employment");
+            let form = form.rsplit('/').next().unwrap_or_default();
+            for (key, field) in read_in_order(fields) {
+                let says = says_at(&me, &key, &field, &[]);
+                let is_own = |(_, own): &(&str, &str)| *own != "writes Pune" && says == *own;
+                if OWN.iter().any(is_own) {
+                    let place = [form, &key.section, &key.within, &key.label, &says];
+                    given.push(place.join(" | "));
+                }
+            }
+        }
+    }
+    let expected = [
+        "cooksbuffetdeland.com | Personal Information |  | Street Address | writes 7 Palm Road",
+        "cooksbuffetdeland.com | Personal Information |  | ZIP / Postal Code | writes 411001",
+        "cooksbuffetdeland.com | Personal Information |  | Phone | writes +91 9876543210",
+        "cooksbuffetdeland.com | Personal Information |  | Cell Phone | writes +91 9876543210",
+        "cooksbuffetdeland.com | Personal Information |  | Email Address | writes asha@example.com",
+        "www.tlcnurseries.com | Positions available: |  | Email | writes asha@example.com",
+        "www.tlcnurseries.com | Positions available: |  | Address | writes 7 Palm Road",
+        "www.tlcnurseries.com | Positions available: |  | Phone | writes +91 9876543210",
+        "240984503967165 |  | Address | Address Street Address | writes 7 Palm Road",
+        "240984503967165 |  | Address | Postal / Zip Code | writes 411001",
+        "240984503967165 |  |  | E-mail example@example.com | writes asha@example.com",
+        "240984503967165 |  |  | Phone Number | writes +91 9876543210",
+        "252054690935158 |  |  | E-mail example@example.com | writes asha@example.com",
+        "252054690935158 |  |  | Phone Number | writes +91 9876543210",
+        "262155971495063 | Applicant Information |  | Phone Number Please enter a valid phone number. | writes +91 9876543210",
+        "262155971495063 | Applicant Information |  | Email Address example@example.com | writes asha@example.com",
+        "262155971495063 | Applicant Information |  | Current Address Street Address | writes 7 Palm Road",
+        "262155971495063 | Applicant Information |  | Postal / Zip Code | writes 411001",
+        "230987663193064 | Available Positions & Job Descriptions | Current Address | Current Address Street Address | writes 7 Palm Road",
+        "230987663193064 | Available Positions & Job Descriptions | Current Address | Postal / Zip Code | writes 411001",
+        "230987663193064 | Available Positions & Job Descriptions |  | Email Address example@example.com | writes asha@example.com",
+        "230987663193064 | Available Positions & Job Descriptions |  | Phone Number | writes +91 9876543210",
+        "91694358314161 | D.I.J. Construction, Inc. | Address | Address Street Address | writes 7 Palm Road",
+        "91694358314161 | D.I.J. Construction, Inc. | Address | Postal / Zip Code | writes 411001",
+        "91694358314161 | D.I.J. Construction, Inc. |  | Email example@example.com | writes asha@example.com",
+        "91694358314161 | D.I.J. Construction, Inc. |  | Phone Number | writes +91 9876543210",
+        "242356519912056 | Employment Application | Address | Address Street Address | writes 7 Palm Road",
+        "242356519912056 | Employment Application | Address | Postal / Zip Code | writes 411001",
+        "242356519912056 | Employment Application |  | Main phone number Please enter a valid phone number. | writes +91 9876543210",
+        "242356519912056 | Employment Application |  | Email example@example.com | writes asha@example.com",
+    ];
+    assert_eq!(given, expected, "{given:#?}");
+    Ok(())
+}
+
+#[test]
+fn r11_4_a_heading_that_names_somebody_else_keeps_the_candidates_own_contact_out() {
+    for named in [
+        "Supervisor",
+        "Manager",
+        "Company",
+        "Spouse",
+        "Parent",
+        "Guardian",
+        "Referrer",
+        "Current Employer",
+        "Next of kin",
+        "Landlord",
+        "Recruiter",
+        "Emergency Contact",
+        "Reference 1",
+        "Employment History",
+    ] {
+        for theirs in [block(named, ""), block("", named)] {
+            let says = each(&at_home(), theirs);
+            assert_eq!(says, ["asks a model"; 5], "{named}");
+        }
+    }
+}
+
+#[test]
+fn r11_4_a_label_that_names_somebody_else_gets_no_contact_of_the_candidate() {
+    for label in [
+        "Manager's phone",
+        "Company address",
+        "Referee 1 email",
+        "Spouse email",
+        "Next of kin phone",
+        "Landlord phone",
+        "Recruiter email",
+        "School address",
+        "Employer #1 Phone Number",
+        "Alternate Email",
+        "Work phone",
+    ] {
+        let says = each(&at_home(), vec![under("", "", label)]);
+        assert_eq!(says, ["asks a model"], "{label}");
+    }
+}
+
+#[test]
+fn r11_4_after_the_candidates_own_contact_a_heading_that_does_not_name_them_is_about_somebody_else()
+{
+    let own = OWN.map(|(_, says)| says);
+    for (section, within) in [
+        ("Neighbour", ""),
+        ("Personal Information", "Neighbour"),
+        ("Landlord", "Address"),
+    ] {
+        let mut page = block("Personal Information", "");
+        page.extend(block(section, within));
+        let says = each(&at_home(), page);
+        assert_eq!(says[..5], own, "{section} {within}");
+        assert_eq!(says[5..], ["asks a model"; 5], "{section} {within}");
+    }
+    let address_first = vec![
+        under("", "", "Phone Number"),
+        under("Neighbour", "", "Street Address"),
+        under("Neighbour", "", "Phone Number"),
+    ];
+    let says = each(&at_home(), address_first);
+    assert_eq!(says[1..], ["asks a model"; 2]);
+    for section in [
+        "Personal Information",
+        "My information",
+        "Applicant Information",
+        "Permanent Address",
+        "Contact Info",
+        "Employment Application",
+        "Employment Eligibility",
+        "Submit your application",
+        "",
+    ] {
+        let mut page = block("Senior Civil Engineer (Onsite)", "");
+        page.extend(block(section, ""));
+        let says = each(&at_home(), page);
+        assert_eq!(says[5..], own, "{section}");
+    }
+}
+
+#[test]
+fn r11_4_a_later_page_knows_what_the_pages_before_it_asked_the_candidate() {
+    let on_page_2 = |section: &str| {
+        let mut read = read_in_order(block(section, ""));
+        let page = read.iter_mut().map(|(key, field)| (&*key, field));
+        let asked_before = read_in_order(block("Personal Information", ""));
+        let asked_before = asked_before.iter();
+        let asked_before = asked_before.filter_map(|(key, _)| Contact::of_the_candidate(key));
+        mark_those_of_another(page.collect(), &asked_before.collect::<Vec<_>>());
+        let says = read
+            .iter()
+            .map(|(key, field)| says_at(&at_home(), key, field, &[]));
+        says.collect::<Vec<_>>()
+    };
+    assert_eq!(on_page_2("Neighbour"), ["asks a model"; 5]);
+    assert_eq!(on_page_2("My information"), OWN.map(|(_, says)| says));
+}
+
+#[test]
+fn r11_4_a_second_field_with_the_same_words_under_1_heading_gets_no_contact_of_the_candidate() {
+    let mut page = block("Positions available:", "");
+    page.extend(block("Positions available:", ""));
+    page.push(under("Positions available:", "", "Cell Phone"));
+    let says = each(&at_home(), page);
+    let own = OWN.map(|(_, says)| says);
+    assert_eq!(says[..5], own);
+    assert_eq!(says[5..10], ["asks a model"; 5]);
+    assert_eq!(says[10], own[0]);
+}
+
+#[test]
+fn r11_4_a_heading_that_names_the_law_or_the_application_names_nobody() {
+    let mut me = at_home();
+    me.about.jobs = vec!["Engineer, Brightwater, Mar 2021 - Present".to_owned()];
+    for heading in [
+        "Employment Application",
+        "Employment Eligibility",
+        "Employment Authorization",
+        "U.S. Employment",
+        "US Employment",
+        "Equal Employment Opportunity",
+        "Equal Opportunity Employment",
+        "Previous Spotify Employment",
+        "Sr Paralegal, employment and litigation",
+    ] {
+        let says = each(&me, block(heading, ""));
+        assert_eq!(says, OWN.map(|(_, says)| says), "{heading}");
+    }
+}
+
+#[test]
+fn r11_4_what_the_candidate_types_for_somebody_else_never_becomes_their_own() {
+    let typed = |label: &str| format!("Theirs, {label}");
+    for (section, within) in [
+        ("Supervisor", ""),
+        ("Next of kin", ""),
+        ("Neighbour", ""),
+        ("Contact Info", "Neighbour"),
+    ] {
+        let own = [
+            "Cell Phone",
+            "Email Address",
+            "Current Street Address",
+            "Current City",
+            "Zip Code",
+        ];
+        let mut page: Vec<Field> = own.map(|label| under("Contact Info", "", label)).to_vec();
+        page.extend(block(section, within));
+        let mut me = at_home();
+        let theirs = read_in_order(page).split_off(own.len());
+        let answers = theirs.iter().map(|(key, field)| {
+            let asking = me.asking(key, field, &[]);
+            answered(asking, &typed(&field.label))
+        });
+        me.learned = answers.collect();
+        for (key, field) in &theirs {
+            let says = says_at(&me, key, field, &[]);
+            assert_eq!(says, format!("writes {}", typed(&field.label)), "{section}");
+        }
+        for heading in ["Contact Info", "", "Employment Application"] {
+            let says = each(&me, block(heading, ""));
+            assert_eq!(says, OWN.map(|(_, says)| says), "{section} on {heading}");
+        }
+    }
+}
+
+#[test]
+fn r11_4_the_order_of_1_form_tells_nothing_of_the_next_form() {
+    let second_phone = || {
+        let page = [under("", "", "Phone"), under("", "", "Phone")].to_vec();
+        read_in_order(page).remove(1)
+    };
+    let (key, field) = second_phone();
+    let mut me = at_home();
+    let asking = me.asking(&key, &field, &[]);
+    assert_eq!(asking.label, "Phone (Kelpie Pay) (2)");
+    me.learned = vec![answered(asking, "+91 22 4000 1234")];
+    assert_eq!(says_at(&me, &key, &field, &[]), "writes +91 22 4000 1234");
+    me.company = "Tideline Systems".to_owned();
+    assert_eq!(says_at(&me, &key, &field, &[]), "asks a model");
+}
+
+#[test]
+fn r11_4_a_date_or_a_name_of_somebody_else_keeps_its_heading() {
+    let mut me = at_home();
+    for (section, within, label, shown, own) in [
+        (
+            "References",
+            "Date of Birth",
+            "Year",
+            "References Date of Birth: Year",
+            under("About you", "Date of Birth", "Year"),
+        ),
+        (
+            "Spouse",
+            "",
+            "Date of birth",
+            "Spouse: Date of birth",
+            under("About you", "", "Date of birth"),
+        ),
+        (
+            "Supervisor",
+            "",
+            "Last Name",
+            "Supervisor: Last Name",
+            under("", "", "Last Name"),
+        ),
+    ] {
+        let theirs = told(&me, &under(section, within, label), &[], "Theirs");
+        assert_eq!(theirs.asking.label, shown);
+        me.learned = vec![theirs];
+        assert_ne!(each(&me, vec![own]), ["writes Theirs"], "{shown}");
+    }
+}
+
+#[test]
+fn r11_4_the_rule_fills_the_candidates_own_contact_however_a_real_form_asks_for_it() {
+    let own = |label: &str| {
+        let own = OWN.iter().find(|(name, _)| *name == label);
+        own.map_or(FULL_ADDRESS, |(_, says)| says)
+    };
+    for (section, label, says) in [
+        ("Personal information", "Phone +91", own("Phone Number")),
+        ("", "Tel\u{e9}fono", own("Phone Number")),
+        (
+            "Notice To Applicants",
+            "Primary Phone Number This question is required.",
+            own("Phone Number"),
+        ),
+        ("", "Best phone number", own("Phone Number")),
+        ("Job Application", "Email example@gmail.com", own("Email")),
+        ("", "Correo electr\u{f3}nico", own("Email")),
+        ("", "Email / Messagerie \u{e9}lectronique", own("Email")),
+        ("", "Zip Code of Residence", own("Postal / Zip Code")),
+        (
+            "Apply for this job",
+            "What is your Zip code of residency?",
+            own("Postal / Zip Code"),
+        ),
+        (
+            "Application Questions",
+            "Current Address (Postal Code)",
+            own("Postal / Zip Code"),
+        ),
+        ("", "What is your street address?", own("Street Address")),
+        ("", "Current Street Address", own("Street Address")),
+        ("", "Permanent Address", FULL_ADDRESS),
+        ("", "Please list your home address", FULL_ADDRESS),
+        ("", "Please provide your physical address.", FULL_ADDRESS),
+        ("", "What is your primary mailing address?", FULL_ADDRESS),
+        (
+            "1) Basic Info",
+            "What is your current address (please include city, state and zip code)?",
+            FULL_ADDRESS,
+        ),
+        (
+            "U.S. Location",
+            "What is your full permanent address (Street, City, State, Zip)?",
+            FULL_ADDRESS,
+        ),
+        (
+            "",
+            "City, State, Zip Code",
+            "writes Pune, Maharashtra 411001",
+        ),
+        (
+            "",
+            "What is your City, State and Zip Code?",
+            "writes Pune, Maharashtra 411001",
+        ),
+    ] {
+        let given = each(&at_home(), vec![under(section, "", label)]);
+        assert_eq!(given, [says], "{label}");
+    }
+    let mut me = at_home();
+    let searched = Field {
+        control: Control::Combobox,
+        ..under("Personal information", "", "Address Required")
+    };
+    assert_eq!(each(&me, vec![searched]), ["asks a model"]);
+    me.facts.street = String::new();
+    let whole = under("", "", "Permanent Address");
+    assert_eq!(each(&me, vec![whole]), ["asks the candidate"]);
+}
+
+/// Breezy's label of a field also holds the words of the fields before it.
+#[test]
+fn r11_4_a_label_that_ends_with_its_heading_asks_for_what_the_heading_names() {
+    let before = "Personal Details Full Name A full name is required Email Address";
+    let phone = format!("{before} An email is required An email is required Phone Number");
+    let address = format!("{phone} A phone number is required Address");
+    for (section, label, says) in [
+        (
+            "Full Name *",
+            "Personal Details Full Name",
+            "writes Asha Verma",
+        ),
+        ("Email Address *", before, "writes asha@example.com"),
+        ("Phone Number *", &phone, "writes +91 9876543210"),
+        ("Address *", &address, "writes 7 Palm Road"),
+    ] {
+        let given = each(&at_home(), vec![under(section, "", label)]);
+        assert_eq!(given, [says], "{section}");
+    }
+}
