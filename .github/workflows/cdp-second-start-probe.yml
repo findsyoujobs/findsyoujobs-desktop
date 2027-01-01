@@ -1,0 +1,40 @@
+name: Chrome that stands still once
+on:
+  push:
+    branches: [ci/cdp-second-start-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - helper: the old one
+            head: f06ae3e8522c94dd45f4dad82399c8b8d68f23d2
+          - helper: the new one
+            head: badd38bd6f7254708317281c7be712ec82fa4ca9
+    name: The first Chrome stands still, with ${{ matrix.helper }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.head }}
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: false
+          shared-key: rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}
+          save-if: false
+      - run: |
+          cat > "$RUNNER_TEMP/once" <<'SH'
+          #!/bin/sh
+          if [ ! -e "$0.ran" ]; then : > "$0.ran"; exec sleep 600; fi
+          exec "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$@"
+          SH
+          chmod 755 "$RUNNER_TEMP/once"
+          sed -i '' "s#\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\"#\"$RUNNER_TEMP/once\"#" crates/cdp/tests/chrome/mod.rs
+          git diff --stat
+          cargo test -p findsyoujobs-cdp --test page -- a_field_of_an_iframe_that_left 2>&1 | tail -60 | tee out.txt
+          echo "RESULT ${{ matrix.helper }}: $(grep '^test result' out.txt)"; ls "$RUNNER_TEMP" | grep once
