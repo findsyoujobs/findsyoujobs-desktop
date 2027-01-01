@@ -449,6 +449,132 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 - **Closing the window.** With `keep_running_when_closed` on, closing the window hides it and the core runs on. Reopening the app shows the window again. With it off, closing the window quits ([R2.39][R2.39]).
 - **Quitting** ([R2.42][R2.42]). tao 0.38.0 turns macOS's `applicationWillTerminate` and Windows' `WM_ENDSESSION` into `Event::LoopDestroyed`, and tauri-runtime-wry 2.14.0 turns that into `RunEvent::Exit`, which also follows Quit and the last window's close ([tao's exit paths][ev-tao]). The app calls `Store::close` inside that callback and returns only when both store threads have ended. On Windows the callback must block, because tao calls `std::process::exit(0)` as soon as it returns. tao's source names no SIGTERM, SIGINT or SIGHUP, so on macOS and Linux a task waits on `tokio::signal::unix` for them and asks Tauri to exit the same way. An update's restart and `data.move` call `Store::close` before they go on.
 
+### 5.13 Activity: the plan for Runs and Sends
+
+Status on 2027-01-01: a plan, and no code of it exists. It builds the tabs Runs and Sends of [`ui.md` section 4.10][ui-activity]. The tab Risk stays with T2.9, and the run inbox stays with T2.7. Each choice below with no source is a Decision taken by the agent.
+
+**The goal.** The candidate opens 1 screen and reads what went out under their name, what proved it, what ran and what it cost. The screen asks nothing and sends no notification, and its nav item has no count. What needs the candidate stays where it is today: on the card and under "Applications" in the sidebar.
+
+**What exists, and what is missing.**
+
+| What the screen shows | What holds it today | What is missing |
+|---|---|---|
+| Each submit: when, how it settled, what proved it | `apply_runs`: `submitted_at`, `status`, `evidence_from`, `evidence`, `code`, `clicks` | A read over all applications. `apply.get` reads 1 |
+| Each invite and message | `referral_asks`: `kind`, `text`, `state`, `why`, `reads`, `sent_at`, `settled_at` | The same read |
+| Each run: kind, who asked, times, end | `operations` | A title. `operations.list` gives ids, and no job, company or person |
+| The cost of a run | `llm_calls`, by `operation_id` | The sum for each run. `usage.summary` sums by kind and by model |
+| "Kept for 90 days" | The setting `operations_retention_days`, 90 by default | The kind `maintenance`. Nothing deletes a run today, so the note would be false |
+| The step log | Nothing. The progress of a run is an event that nobody stores | The log of [section 5.7][s5.7] and `operations.timeline` |
+| "Read the page again" | Nothing. After its run, the app reads the mailbox and never the page | A read of the page after the run ended. This plan does not build it |
+
+**1 line can stand for many runs.** A QA run counted 1,820 operations after 1 first scan, and 1,815 of them scored 1 job each ([the count][ev-activity]). With 10 lines a page, they would put an application 180 pages down. The mailbox check adds 144 a day. So Runs shows these lines:
+
+- The scores of 1 request are 1 line for each way they ended, such as "Score jobs", "245 jobs", "Done" and "Score jobs", "1,570 jobs", "Stopped". They share a `batch_id`.
+- The mailbox checks that the schedule starts are 1 line for each way they ended, with their number and the time of the newest.
+- Every other run is a line of its own. Forms share a `batch_id` too, and each form is its own line.
+
+2 indexes make it fast: 1 on `operations` over that grouping, and 1 on `apply_runs.operation_id`. On 48,840 made-up operations of 90 days, a page took 11 ms of processor time and the count took 9 ms. Without the index, a grouping by day took over 1 s on the clock of a busy Mac ([both measurements][ev-activity]).
+
+**The 2 actions.** Both are Free and Read, and Casey has them at every level, so it can answer "What did you send today?".
+
+| Action | Input | What it answers with |
+|---|---|---|
+| `sends.list` | `action`, `settled`, `offset`, `limit` | `total`, and for each act: what it was, the job, the company, the person, who started it, when, how it settled, and its proof |
+| `runs.list` | `kinds`, `ended`, `offset`, `limit` | `total`, and for each line: the kind, the number of runs, its job, company, person or chat, who asked, its times, how it ended, the error code, and what its model calls used |
+
+`operations.list` stays as it is, because Discover reads single scans from it.
+
+**Sends, line by line.** An act is in Sends once it passed its point of no return. That is a form with `submitted_at`, or an ask with `sent_at`. A test run and a stopped ask are not in it. An application that the candidate removed stays in it.
+
+| The store says | "Settled" | "What proved it" |
+|---|---|---|
+| A form `submitted`, evidence from the page | "Sent" | The words of the page |
+| A form `submitted`, evidence from a mail | "Sent" | The subject of the receipt mail |
+| A form `submitted`, evidence from the candidate | "Sent" | "You said it went in." |
+| A form `submitting` or `unconfirmed` | "Not confirmed" | "No receipt yet" and the time of the last look, in the words of the card |
+| A form `already_applied` | "Not sent" | "The employer already had an application from you." |
+| A form `not_submitted` or `blocked` | "Not sent" | The words of the page, or the words of its code |
+| An ask `sent` | "Sent" | The site showed it, and the time of that read |
+| An ask `sending` or `unconfirmed` | "Not confirmed" | The words that Referrals has for it |
+| An ask `not_sent` | "Not sent" | The words that Referrals has for its reason |
+
+"Who started it" comes from the form's operation. If `clicks` is 0, the candidate had the page, and it reads "You". Each ask reads "Autopilot", because no action sends 1 ask by hand.
+
+**Runs, how it ended.** An application's line reads its form, never its operation. A form that stops at a question ends its operation as `failed`, and a mail can confirm a form after its operation failed.
+
+| The store says | "How it ended" | Tone |
+|---|---|---|
+| Queued, running, or waiting for a limit that ends by itself | "Working" | `acc` |
+| Waiting for something only the candidate can end, such as a refused key | "Needs you" | warn |
+| A form that waits for an answer, or whose page wants a person | "Needs you" | warn |
+| A form past Submit with no proof | "Not confirmed" | `mute` |
+| A test run of a form | "Test run ended" | `mute` |
+| `succeeded`, or a form that the employer has | "Done" | `good` |
+| `cancelled`, `interrupted` | "Stopped", "Interrupted" | `mute` |
+| `failed`, or a form that did not go in | "Failed" | `bad` |
+
+- "Took" stays empty until the run ends, because no timer may move it (ban B2).
+- "Cost" reuses the words of Usage: dollars, "On your plan" or "Not known". A run with no model call has an empty cell.
+- The filter "Kind" has the groups Discover, Applications, Referrals, Mailbox, Casey and AI models. "How it ended" has Working, Done and "Did not finish", the board's word for all the rest.
+
+**The pane.** A press on a line opens it at the right, as the boards draw it. It has the facts, the note and at most 2 buttons. The first opens the application, the referral, the chat or Discover. The second is "Stop" while the run works, and "Try again" for an ended run that `operations.retry` takes, which today is a scan and the sorting of mail. The word that a form went in stays on the card, so the candidate answers it in 1 place.
+
+**Hints.** The words of a button's effect go in its hint, such as "Runs the same scan again." The pill "Not confirmed" has the hint "The app never sends it twice." An error and a proof stay on the screen.
+
+**Where this plan differs from a board or from this spec.**
+
+| The board or the spec | This plan | Why |
+|---|---|---|
+| The number of runs in the tab, in the note and in the paging | In the tab and in the paging | The note only repeats it ([`ux-review`][ux-review] section 1, question 2). "Kept for 90 days" comes with branch 4, when it is true |
+| "Casey asked" | "Needs you" | Casey posts no such question today, and the sidebar and the cards say "Needs you" |
+| "Not confirmed" in warn | `mute` | The app looks for the receipt by itself. The branch `apply-checks-receipt` makes it grey on the card |
+| "Read the page again" and "I know it went in" in the pane | "Open the application" | The app has no such read, and the card has the other button |
+| [Section 5.8][s5.8]: only the `operations` row holds the outcome of an act | `apply_runs` and `referral_asks` hold it | The code of steps 11 and 12 was built that way, and real submits run on it. Branch 1 corrects section 5.8, if the manager agrees |
+| "Autopilot" for the app's own work ([R2.8][R2.8]) | The same | The history of a card says "The app" for it today. 1 of the 2 words has to go, and that is a finding for the manager |
+
+**The branches.** They go in this order, and each one leaves `main` whole. The sizes are estimates. They count Rust, TypeScript, SQL and the 13 language files, and no tests, docs or generated types.
+
+| # | Branch | What the candidate gets | Product lines |
+|---|---|---|---|
+| 1 | `activity-sends` | "Activity" in the nav, with the list of everything that went out: filters, paging, and the states empty, loading and error. A press on a line opens the application or Referrals | 690 |
+| 2 | `activity-runs` | The tabs, and Runs with its filters, its paging and the cost. 1 migration with 2 indexes | 720 |
+| 3 | `activity-pane` | The pane on both tabs, with "Stop" and "Try again". From here a press on a line opens the pane | 550 |
+| 4 | `activity-kept` | `maintenance` deletes runs past 90 days of running time ([R2.12][R2.12], [R2.44][R2.44]), and the note says so. It keeps the operation of each form in Sends, which holds who started it | 350 |
+| 5 | `activity-steps` | The step log of a run ([R2.20][R2.20]) | Not sized |
+
+Sends comes first because it answers the question that matters most, what went out under the candidate's name. It also needs no migration. Branch 1 starts after `apply-checks-receipt` is in `main`, because both change `dispatch.rs`, the language files and `ui.md`.
+
+Branch 5 waits for its own "go". [Section 5.7][s5.7] reads the steps back from log files through `tracing`, a new dependency. Its lines are for a developer, and the pane needs words in 13 languages. My recommendation is a table with 1 row a step: the operation, the time, a code and its values.
+
+**The tests.** Each one fails before its code exists. Each branch adds its J rows to [`docs/test.md`][test-j2].
+
+| Branch | Test | Kind |
+|---|---|---|
+| 1 | Each row of the Sends table above, from a store that holds it. A form that never reached Submit, a test run and a stopped ask are absent. A removed application is present | Rust integration |
+| 1 | 2 acts in the same millisecond, and 21 acts on 3 pages: no act is missing and none shows twice | Rust integration |
+| 1 | A form whose operation is gone still lists | Rust integration |
+| 1 | `unconfirmed` turns to "Sent" on the open screen when the receipt comes, with no press | UI, and the app with the fake mailbox |
+| 1, 2 | A list that can't be read says so, and the lines already on the screen stay. Page 2 of a list that shrank shows its last page | UI |
+| 2 | 1,815 scores of 1 batch and 1 form: 2 lines for the scores by how they ended, and the form on page 1. 2 forms of 1 batch are 2 lines | Rust integration |
+| 2 | A form that waits for an answer reads "Needs you". A form that a mail confirmed after its operation failed reads "Done", and the filter "Done" finds it | Rust integration |
+| 2 | The cost of a line equals the sum of its rows in `llm_calls`. A call with no known cost never reads $0.00 | Rust integration |
+| 2 | You, Casey, a schedule and the app each name who asked (J2.14, J13.7) | Rust integration, UI |
+| 3 | "Stop" ends a run of each kind. "Try again" shows only where `operations.retry` takes the run, and 2 presses queue 1 run | UI, Rust integration |
+| 3 | The keyboard opens a line, moves into the pane, closes it with Esc and lands on the same line | UI |
+| 4 | The row "Maintenance" of [section 6][s6], and a form of 91 days still says who started it in Sends | Rust integration |
+| All | English, German and Arabic at 1280 by 800 and at 1024 by 680, light and dark: no cut word, axe clean, each state beside its board | UI, and pictures of the app |
+
+Each branch also measures its query in the built app, on the 48,840 operations of the measurement above. The bar is 100 ms from the press to the lines.
+
+**What can break it.**
+
+- **The list changes while it is open.** A new run moves every line down. The list reads itself again on `operation.changed` and `people.changed`, and the open page keeps its offset.
+- **1,815 scores end within minutes, and each sends an event.** The store of the screen reads again only after the read before it ended, as Usage does.
+- **The index costs a write on each change of a state.** Branch 2 measures the scoring of 1,800 jobs before and after.
+- **Assumed, and not measured:** a slower computer, and the database on a disk. The measurements ran in memory.
+
+**The rollback.** Branches 1 to 3 add reads and change no row, so a revert is enough. An index that stays behind harms nothing. Branch 4 deletes rows, and no revert brings them back, so it ships last of the 4 and only after its keep rule is proven.
+
 ## 6. Tests
 
 | Test | Kind | Proves |
@@ -519,6 +645,7 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 | T2.13 | Casey's questions: `waiting`, the 2 chat tables, the `chats` actions, Casey's unread count, with step 3 | Step 3's first question | The question tests pass, and J2.28 passes |
 | T2.14 | Moving the data folder and the missing-folder card | T2.7 | The move tests pass, and J2.25 and J2.29 pass |
 | T2.15 | The network wait after a wake: the `network` flag on a kind, the probe, `network_wait` and migration 0007, and `network.back` | T2.11 | The network wait test passes |
+| T2.16 | Activity's tabs Runs and Sends, in the branches of [section 5.13][s5.13] | T2.2, and the branch `apply-checks-receipt` in `main` | The tests of [section 5.13][s5.13] pass, and each state has a picture of the app beside its board |
 
 ## 8. Exit check
 
@@ -549,6 +676,8 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 [R2.18]: 02-store-and-runner.md#r2-18
 [R2.19]: 02-store-and-runner.md#r2-19
 [R2.2]: 02-store-and-runner.md#r2-2
+[R2.20]: 02-store-and-runner.md#r2-20
+[R2.8]: 02-store-and-runner.md#r2-8
 [R2.21]: 02-store-and-runner.md#r2-21
 [R2.22]: 02-store-and-runner.md#r2-22
 [R2.24]: 02-store-and-runner.md#r2-24
@@ -629,6 +758,11 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 [s5.1]: #51-the-store
 [s5.10]: #510-caseys-questions-built-with-step-3
 [s5.12]: #512-sleep-and-the-apps-life
+[s5.13]: #513-activity-the-plan-for-runs-and-sends
+[s5.8]: #58-actions-and-events
+[ev-activity]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2027-01-01-activity-plan/README.md
+[ux-review]: ../../.claude/skills/ux-review/SKILL.md
+[test-j2]: ../docs/test.md#112-step-2-store-and-runner
 [s6]: #6-tests
 [s7.8]: ../docs/design/browser-and-safety.md#78-risk-signals-and-pauses
 [s7.9]: ../docs/design/browser-and-safety.md#79-limits-learned-respected-and-shared
