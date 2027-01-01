@@ -516,9 +516,9 @@ impl News {
     fn ended(&self, ended: &Moved, error_code: Option<ErrorCode>) {
         self.now.send_modify(|now| {
             now.running.remove(&ended.id);
-            now.stopped
-                .retain(|stopped| !matches!(stopped, Stopped::One(id) if *id == ended.id));
             if ended.state != State::Waiting {
+                now.stopped
+                    .retain(|stopped| !matches!(stopped, Stopped::One(id) if *id == ended.id));
                 let of_turn = |run: &&mut Running| run.turn.as_ref() == Some(&ended.id);
                 for run in now.running.values_mut().filter(of_turn) {
                     run.turn = None;

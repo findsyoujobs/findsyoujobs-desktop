@@ -1,6 +1,7 @@
+use std::cell::Cell;
 use std::error::Error;
 use std::pin::pin;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Duration;
 
@@ -962,6 +963,99 @@ async fn a_stop_ends_all_the_work_of_its_turn_and_no_other() -> Outcome {
     ];
     assert_eq!(app.ctx.store.read(read).await?, left);
     Ok(())
+}
+
+const STOPPED: &str = "SELECT count(*) FROM operations WHERE state = 'cancelled'";
+
+/// Calls `first` in each write, and refuses the first `times` writes that stop something. The
+/// receiver says how many such writes came.
+fn refuses(
+    app: &App,
+    times: u8,
+    first: impl Fn(&Connection) + Send + 'static,
+) -> Outcome<watch::Receiver<u8>> {
+    let (stops, tried) = watch::channel(0);
+    app.ctx.store.before_commit(move |db| {
+        first(db);
+        if db.query_row(STOPPED, [], |row| row.get(0)) != Ok(0) {
+            stops.send_modify(|stops| *stops += 1);
+            assert!(*stops.borrow() > times, "the test refuses this write");
+        }
+    })?;
+    Ok(tried)
+}
+
+/// The store refused both writes of a Stop. The limit goes up, and the score ends with no call.
+async fn ends_the_score_as_it_starts(app: &App, mut tried: watch::Receiver<u8>) -> Outcome {
+    within(async { Ok(tried.wait_for(|tried| *tried == 2).await.map(|_| ())?) }).await?;
+    limit(app, 3.0).await?;
+    within(async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            if score(app).await? == "cancelled" {
+                return Ok(());
+            }
+            events.recv().await?;
+        }
+    })
+    .await?;
+    assert_eq!(app.fake.requests().len(), 2, "only Casey asked its model");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_stop_that_the_store_refused_once_ends_the_turn_and_its_score() -> Outcome {
+    let app = App::new().await?;
+    let (asked, _answer) = score_that_waits(&app, Reply::stream()).await?;
+    refuses(&app, 1, |_| ())?;
+    asked.stop(&app).await?;
+    asked.ends_with_its_stop(&app).await?;
+    limit(&app, 3.0).await?;
+    asked.ends_with_its_stop(&app).await?;
+    assert_eq!(app.fake.requests().len(), 2, "only Casey asked its model");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_stop_that_the_store_refused_twice_lets_no_score_of_the_turn_begin() -> Outcome {
+    let app = App::new().await?;
+    let (asked, _answer) = score_that_waits(&app, Reply::stream()).await?;
+    let tried = refuses(&app, 2, |_| ())?;
+    asked.stop(&app).await?;
+    ends_the_score_as_it_starts(&app, tried).await
+}
+
+/// The user stops the turn in the write that says it waits for credits. The store then refuses the
+/// first `times` writes of the Stop.
+async fn stopped_as_it_starts_to_wait(
+    app: &App,
+    times: u8,
+) -> Outcome<(Asked, watch::Receiver<u8>)> {
+    let (asked, no_credits) = score_that_waits(app, refused(402)).await?;
+    let (runner, turn) = (Arc::clone(&app.ctx.runner), asked.turn.clone());
+    let is_told = Cell::new(false);
+    let tried = refuses(app, times, move |db| {
+        if db.query_row(WAITS, [], |row| row.get(0)) == Ok(1) && !is_told.replace(true) {
+            assert_eq!(runner.cancel(&turn).now_or_never(), Some(Ok(())));
+        }
+    })?;
+    no_credits.send(()).map_err(|()| "the server left")?;
+    Ok((asked, tried))
+}
+
+#[tokio::test]
+async fn a_stop_that_the_store_refused_once_as_the_turn_starts_to_wait_ends_both() -> Outcome {
+    let app = App::new().await?;
+    let (asked, _) = stopped_as_it_starts_to_wait(&app, 1).await?;
+    asked.ends_with_its_stop(&app).await
+}
+
+#[tokio::test]
+async fn a_stop_that_the_store_refused_twice_as_the_turn_starts_to_wait_lets_no_score_begin()
+-> Outcome {
+    let app = App::new().await?;
+    let (_, tried) = stopped_as_it_starts_to_wait(&app, 2).await?;
+    ends_the_score_as_it_starts(&app, tried).await
 }
 
 #[tokio::test]
