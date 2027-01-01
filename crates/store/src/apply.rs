@@ -24,26 +24,18 @@ macro_rules! run {
 const START: &str = "INSERT INTO apply_runs
     (id, application_id, operation_id, document_id, status, source_url, sends, started_at)
     VALUES (?1, ?2, ?3, ?4, 'filling', ?5, ?6, ?7)";
-const LEAVE: &str = "UPDATE apply_runs SET status = 'interrupted', ended_at = ?2
-    WHERE application_id = ?1 AND status = 'filling'";
 const SUBMITTING: &str = "UPDATE apply_runs
     SET status = 'submitting', submitted_at = ?2, clicks = clicks + ?3
     WHERE id = ?1 AND status = 'filling' AND (sends OR NOT ?3)
         AND application_id IN (SELECT id FROM applications
         WHERE removed_at IS NULL AND stage IN ('queued', 'seeking_referral'))";
-const NOT_SENT: &str = "UPDATE apply_runs SET status = 'filling', submitted_at = NULL
+const GO_BACK: &str = "UPDATE apply_runs SET status = 'filling', submitted_at = ?2
     WHERE id = ?1 AND status = 'submitting'";
-const CANCELLED: &str =
-    "UPDATE apply_runs SET status = 'cancelled', code = 'cancelled', ended_at = ?2
-    WHERE operation_id = ?1 AND status = 'filling'";
 const PICTURED: &str = "UPDATE apply_runs SET screenshots = ?2 WHERE id = ?1";
-const END: &str = "UPDATE apply_runs SET code = :code, detail = :detail,
-        status = CASE WHEN status = 'submitting' AND :status NOT IN
-                ('submitted', 'already_applied', 'not_submitted', 'unconfirmed', 'blocked')
-            THEN 'unconfirmed' ELSE :status END,
+const END: &str = "UPDATE apply_runs SET status = :status, code = :code, detail = :detail,
         final_url = :final_url, evidence_from = :evidence_from, evidence = :evidence,
         ended_at = :now
-    WHERE id = :id AND ended_at IS NULL RETURNING application_id";
+    WHERE id = :id";
 const TELL: &str = "UPDATE apply_runs SET status = ?2, code = NULL, detail = '',
         evidence_from = 'user', ended_at = ?3
     WHERE id = ?1 AND status = 'unconfirmed' RETURNING application_id";
@@ -53,7 +45,10 @@ const TELL_BY_MAIL: &str = "UPDATE apply_runs SET status = 'submitted', code = N
         JOIN mails AS m ON m.id = e.mail_id
         WHERE e.application_id = ?1 ORDER BY m.received_at DESC LIMIT 1) AS mail
     WHERE application_id = ?1 AND status = 'unconfirmed' AND mail.received_at >= submitted_at - ?3";
-const LEFT: &str = "SELECT id, status FROM apply_runs WHERE ended_at IS NULL";
+const OPEN: &str = "SELECT id FROM apply_runs WHERE ended_at IS NULL";
+const FILLING: &str = "SELECT id FROM apply_runs
+    WHERE application_id = ?1 AND status = 'filling'";
+const FILLED_BY: &str = "SELECT id FROM apply_runs WHERE operation_id = ?1 AND status = 'filling'";
 const OF: &str = concat!(run!(), " WHERE application_id = ?1 ORDER BY rowid DESC");
 const GET: &str = concat!(run!(), " WHERE id = ?1");
 const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = ?1
@@ -102,15 +97,15 @@ const COMPANIES: &str = "SELECT DISTINCT job.company FROM applications AS a
 
 pub(crate) const STATEMENTS: &[&str] = &[
     START,
-    LEAVE,
     SUBMITTING,
-    NOT_SENT,
-    CANCELLED,
+    GO_BACK,
     PICTURED,
     END,
     TELL,
     TELL_BY_MAIL,
-    LEFT,
+    OPEN,
+    FILLING,
+    FILLED_BY,
     OF,
     GET,
     SENT,
@@ -303,7 +298,7 @@ pub struct Run {
     pub sends: bool,
     /// Milliseconds since the Unix epoch, as every time in this table.
     pub started_at: i64,
-    /// When it clicked submit last.
+    /// When it clicked submit last, unless the page proved that nothing went out.
     pub submitted_at: Option<i64>,
     pub ended_at: Option<i64>,
 }
@@ -317,6 +312,20 @@ pub struct End {
     pub final_url: String,
     pub evidence_from: Option<EvidenceFrom>,
     pub evidence: String,
+}
+
+impl End {
+    /// The app's end, or a wait for a model provider, cut the run off.
+    fn cut_off() -> Self {
+        Self {
+            status: Status::Interrupted,
+            code: None,
+            detail: String::new(),
+            final_url: String::new(),
+            evidence_from: None,
+            evidence: String::new(),
+        }
+    }
 }
 
 /// 1 answer of a form.
@@ -378,8 +387,9 @@ pub struct Ask {
 }
 
 /// Starts a run and returns its id. A run that waited for a model provider starts again from the top,
-/// so the one it left open before the click ends here. The database refuses a second run beside one
-/// that is past the click. One that does not `sends` only fills the form.
+/// so the one it left open ends here. If that one clicked submit, its form may be out, so no run starts
+/// and there is no id. The database refuses a second run beside one that is past the click. One that
+/// does not `sends` only fills the form.
 pub fn start(
     db: &Connection,
     application_id: &str,
@@ -388,12 +398,15 @@ pub fn start(
     source_url: &str,
     sends: bool,
     now: i64,
-) -> Result<String, StoreError> {
+) -> Result<Option<String>, StoreError> {
     let id = new_id();
-    db.execute(LEAVE, (application_id, now))?;
+    let left = end_each(db, FILLING, [application_id], &End::cut_off(), now)?;
+    if left.iter().any(|end| end.status == Status::Unconfirmed) {
+        return Ok(None);
+    }
     let of = (&id, application_id, operation_id, document_id);
     db.execute(START, (of.0, of.1, of.2, of.3, source_url, sends, now))?;
-    Ok(id)
+    Ok(Some(id))
 }
 
 /// Passes the point of no return, for the app's click or the candidate's hands. `false` says that
@@ -407,15 +420,17 @@ pub fn submitting(db: &Connection, id: &str, now: i64, clicks: bool) -> Result<b
     Ok(passes)
 }
 
-/// Goes back before the point of no return, when it is certain that nothing went out.
-pub fn not_sent(db: &Connection, id: &str) -> Result<(), StoreError> {
-    db.execute(NOT_SENT, [id])?;
+/// Goes back to the form, which stays open after a click. `pressed_at` is the last click that may have
+/// sent it, or `None` when it is certain that nothing went out.
+pub fn go_back(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(), StoreError> {
+    db.execute(GO_BACK, (id, pressed_at))?;
     Ok(())
 }
 
-/// Goes back before the point of no return, when it is certain that nobody pressed the button.
-pub fn never_pressed(db: &Connection, id: &str) -> Result<(), StoreError> {
-    not_sent(db, id)?;
+/// Goes back before the app's click, when it is certain that nobody pressed the button. `pressed_at` is an
+/// earlier click that may have sent the form.
+pub fn never_pressed(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(), StoreError> {
+    go_back(db, id, pressed_at)?;
     db.execute(NEVER_PRESSED, [id])?;
     Ok(())
 }
@@ -445,10 +460,15 @@ pub fn steps(db: &Connection, run_id: &str) -> Result<Vec<Step>, StoreError> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Ends the run of an operation that the candidate stopped before the click. One past the click stays
-/// open, because the app still reads what became of it.
+/// Ends the run of an operation that the candidate stopped while it filled the form. One past the click
+/// stays open, because the app still reads what became of it.
 pub fn cancelled(db: &Connection, operation_id: &str, now: i64) -> Result<(), StoreError> {
-    db.execute(CANCELLED, (operation_id, now))?;
+    let end = End {
+        status: Status::Cancelled,
+        code: Some("cancelled".to_owned()),
+        ..End::cut_off()
+    };
+    end_each(db, FILLED_BY, [operation_id], &end, now)?;
     Ok(())
 }
 
@@ -457,10 +477,35 @@ pub fn pictured(db: &Connection, id: &str, screenshots: u32) -> Result<(), Store
     Ok(())
 }
 
-/// Keeps how a run ended. A form that went out moves its application to Applied. A run that has
-/// ended stays as it is, and one that breaks off past the click is unconfirmed whatever `end` says.
-pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<(), StoreError> {
-    let of = db.query_row(
+/// Keeps how a run ended, and gives the end that it kept. A form that went out moves its application to
+/// Applied. A run that has ended stays as it is.
+///
+/// A run that clicked submit is unconfirmed whatever `end` says, unless `end` holds what the page said of
+/// the form.
+pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreError> {
+    let Some(run) = get(db, id)?.filter(|run| run.ended_at.is_none()) else {
+        return Ok(end.clone());
+    };
+    let is_told = match end.status {
+        Status::Submitted | Status::AlreadyApplied | Status::NotSubmitted | Status::Unconfirmed => {
+            true
+        }
+        Status::WaitingForUser => run.status == Status::Filling,
+        _ => false,
+    };
+    let end = match run.submitted_at {
+        Some(_) if !is_told => End {
+            status: Status::Unconfirmed,
+            code: Some("submit_unconfirmed".to_owned()),
+            detail: end.code.as_ref().map_or(String::new(), |code| {
+                let detail = &end.detail;
+                format!("the run stopped after the click with {code}: {detail}")
+            }),
+            ..end.clone()
+        },
+        _ => end.clone(),
+    };
+    db.execute(
         END,
         named_params! {
             ":id": id,
@@ -472,15 +517,24 @@ pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<(), StoreEr
             ":evidence": end.evidence,
             ":now": now,
         },
-        |row| row.get::<_, String>(0),
-    );
-    match of.optional()? {
-        Some(application) => {
-            arrived(db, &application, end.status, RequestedBy::App, now)?;
-            tell_by_mail(db, &application, now)
-        }
-        None => Ok(()),
-    }
+    )?;
+    arrived(db, &run.application_id, end.status, RequestedBy::App, now)?;
+    tell_by_mail(db, &run.application_id, now)?;
+    Ok(end)
+}
+
+/// Ends each run that `sql` finds, and gives the ends that it kept.
+fn end_each(
+    db: &Connection,
+    sql: &str,
+    of: impl Params,
+    how: &End,
+    now: i64,
+) -> Result<Vec<End>, StoreError> {
+    let mut query = db.prepare(sql)?;
+    let runs = query.query_map(of, |row| row.get(0))?;
+    let runs = runs.collect::<Result<Vec<String>, _>>()?.into_iter();
+    runs.map(|id| end(db, &id, how, now)).collect()
 }
 
 /// Confirms a run that the app could not confirm, once a mail moved its application after the click.
@@ -521,29 +575,9 @@ fn arrived(
     Ok(())
 }
 
-/// Ends the runs that an earlier app left open. One that was past the click is unconfirmed, with
-/// `code`, and any other is interrupted.
-pub fn recover(db: &Connection, code: &str, now: i64) -> Result<(), StoreError> {
-    let left = {
-        let mut query = db.prepare(LEFT)?;
-        let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        rows.collect::<Result<Vec<(String, Status)>, _>>()?
-    };
-    for (id, status) in left {
-        let (status, code) = match status {
-            Status::Submitting => (Status::Unconfirmed, Some(code.to_owned())),
-            _ => (Status::Interrupted, None),
-        };
-        let ended = End {
-            status,
-            code,
-            detail: String::new(),
-            final_url: String::new(),
-            evidence_from: None,
-            evidence: String::new(),
-        };
-        end(db, &id, &ended, now)?;
-    }
+/// Ends the runs that an earlier app left open.
+pub fn recover(db: &Connection, now: i64) -> Result<(), StoreError> {
+    end_each(db, OPEN, [], &End::cut_off(), now)?;
     Ok(())
 }
 

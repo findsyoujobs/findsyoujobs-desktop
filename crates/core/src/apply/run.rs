@@ -109,8 +109,9 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
     let sends = input.sends;
     let start =
         move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
+    let pressed = || CoreError::new(ErrorCode::AlreadySent, "an earlier run has pressed Submit");
     let stops = ctx.store.read(refused).await?.is_some();
-    let run_id = ctx.store.write(start).await?;
+    let run_id = ctx.store.write(start).await?.ok_or_else(pressed)?;
     let sent = async {
         let mut filler = opened(run, &run_id, id, found).await?;
         let end = through(&mut filler, sends, stops, settling).await;
@@ -128,15 +129,14 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
                 detail: stop.detail,
                 final_url: String::new(),
             };
-            keep_end(&ctx, &run_id, &end).await?;
-            return Err(CoreError::new(stop.code, end.detail));
+            keep_end(&ctx, &run_id, &end).await?
         }
     };
     match end.code {
         None => Ok(NoOutput {}),
         Some(code) => Err(CoreError::new(
             crate::settings::known("code", &code)?,
-            end.detail,
+            run_id,
         )),
     }
 }
@@ -512,6 +512,8 @@ async fn through(
             sheet: Arc::clone(&filler.sheet),
             before: tries.before.clone(),
             settling: Arc::clone(settling),
+            folder: filler.folder.clone(),
+            pictures: filler.pictures,
         };
         let clicked = settle(form, button).await?;
         if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {

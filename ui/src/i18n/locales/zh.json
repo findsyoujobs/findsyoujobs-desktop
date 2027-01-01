@@ -1026,6 +1026,7 @@
     "form_stuck": "申请表没有进入下一页。",
     "banner_stays": "应用按下按钮后，Cookie 横幅仍留在页面上。",
     "field_not_filled": "申请表的一个字段没有保留答案。",
+    "upload_unfinished": "页面没有完成文件上传，所以应用没有发出申请。你可以重新发送。",
     "submit_refused": "页面没有接受申请。",
     "submit_unconfirmed": "应用已点击提交，但无法确认申请是否发出。",
     "stopped_before_submit": "这是一次测试，所以应用没有发送这份申请。",
@@ -1320,6 +1321,7 @@
       "referral": "来自此职位的内推记录"
     },
     "pictures": "已填申请表的截图在",
+    "pictures_after": "已填申请表和点击提交后页面的截图在",
     "failed": {
       "start": "应用没有开始填写申请表",
       "stop": "应用没有停止",
@@ -1351,7 +1353,7 @@
     "refused": "页面没有接受上一个验证码：",
     "type": "输入 {{company}} 的验证码",
     "send": "发送验证码",
-    "meanwhile": "尚未向 {{company}} 发送任何内容。应用会让页面保持打开到 {{time}}。"
+    "meanwhile": "应用会让页面保持打开到 {{time}}。"
   },
   "live": {
     "open": "打开实时画面",

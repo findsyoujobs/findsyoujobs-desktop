@@ -16,6 +16,7 @@ use super::steps::{Ahead, FieldState, StepField, Then};
 use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, HeldBack, PageError, Watched};
 use crate::clock::Deadline;
+use crate::dispatch::Ctx;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -153,7 +154,7 @@ pub(super) struct Filler {
     places: HashMap<FieldKey, u32>,
     /// What each field held when it came up. The form or the candidate may write in it later.
     first: HashMap<FieldKey, String>,
-    pictures: u32,
+    pub pictures: u32,
 }
 
 /// Keeps what a run did, and tells the live view.
@@ -901,15 +902,26 @@ impl Filler {
 
     /// Compares every field with the plan, and puts right once what a later answer changed. The app
     /// never sends a form that holds something else, or that lacks a required answer or a file that the
-    /// app put in.
+    /// app put in. A file still waits if the candidate took the page before it was in.
     async fn verify(&mut self) -> Result<(), Stop> {
+        for key in self.lost_files(false).await? {
+            let state = self.plan.get(&key).map(|one| one.state);
+            if state == Some(AnswerState::Planned) {
+                self.put(&key).await?;
+            }
+        }
         for tries in 1..=MOST_TRIES {
             let mut strays = Vec::new();
-            let spots = self.fields().await?;
-            let lost = self.lost_files().await?;
+            let is_sent = self.sheet.has_sent_files().await?;
+            let lost = self.lost_files(is_sent).await?;
             if !lost.is_empty() {
-                return Err(self.not_filled(&lost).await?);
+                let code = match is_sent {
+                    true => ErrorCode::FieldNotFilled,
+                    false => ErrorCode::UploadUnfinished,
+                };
+                return Err(self.not_filled(&lost, code).await?);
             }
+            let spots = self.fields().await?;
             for spot in spots {
                 if is_missing(&spot.field) {
                     strays.push(spot);
@@ -937,7 +949,7 @@ impl Filler {
             }
             if tries == MOST_TRIES {
                 let strays: Vec<FieldKey> = strays.into_iter().map(|spot| spot.key).collect();
-                let stop = self.not_filled(&strays).await?;
+                let stop = self.not_filled(&strays, ErrorCode::FieldNotFilled).await?;
                 let said = strays.into_iter().filter_map(|key| {
                     let planned = self.plan.get(&key)?;
                     let is_said = planned.source == Source::Candidate;
@@ -957,13 +969,13 @@ impl Filler {
         Ok(())
     }
 
-    /// The fields whose file the page does not show. A form may take the field away once it has the
-    /// file, so this reads the whole page.
-    async fn lost_files(&self) -> Result<Vec<FieldKey>, Stop> {
+    /// The fields whose file the page still sends, or does not show. A form may take the field away once
+    /// it has the file, so this reads the whole page.
+    async fn lost_files(&self, is_sent: bool) -> Result<Vec<FieldKey>, Stop> {
         let mut lost = Vec::new();
         for (key, planned) in &self.plan {
             if let Some(Fill::File(path)) = &planned.fill
-                && !self.sheet.shows_file(&name_of(path)).await?
+                && !(is_sent && self.sheet.shows_file(&name_of(path)).await?)
             {
                 lost.push(key.clone());
             }
@@ -972,7 +984,7 @@ impl Filler {
     }
 
     /// Records that `keys` do not hold their answers. The stop names the first.
-    async fn not_filled(&mut self, keys: &[FieldKey]) -> Result<Stop, Stop> {
+    async fn not_filled(&mut self, keys: &[FieldKey], code: ErrorCode) -> Result<Stop, Stop> {
         for key in keys {
             self.set(key, AnswerState::Failed, None);
         }
@@ -988,7 +1000,7 @@ impl Filler {
             (other, _) => {
                 let first = other.or(keys.first()).map(|key| key.label.as_str());
                 let detail = first.unwrap_or_default();
-                Ok(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
+                Ok(Stop::new(Status::Failed, code, detail))
             }
         }
     }
@@ -1055,15 +1067,28 @@ impl Filler {
 
     /// Keeps a picture of the page as it is.
     pub async fn picture(&mut self) -> Result<(), Stop> {
-        let picture = self.sheet.picture().await?;
         self.pictures += 1;
-        let stem = self.pictures.to_string();
-        documents::keep(self.folder.clone(), &stem, "png", picture).await?;
-        let (id, count) = (self.run_id.clone(), self.pictures);
-        let keep = move |db: &_| apply::pictured(db, &id, count);
-        Ok(self.run.core.store.write(keep).await?)
+        let (core, folder) = (&self.run.core, self.folder.clone());
+        Ok(keep_picture(core, &self.sheet, folder, &self.run_id, self.pictures).await?)
     }
 }
 
+pub(super) async fn keep_picture(
+    core: &Ctx,
+    sheet: &Sheet,
+    folder: PathBuf,
+    run_id: &str,
+    number: u32,
+) -> Result<(), CoreError> {
+    let picture = sheet.picture().await?;
+    documents::keep(folder, &number.to_string(), "png", picture).await?;
+    let id = run_id.to_owned();
+    let keep = move |db: &_| apply::pictured(db, &id, number);
+    Ok(core.store.write(keep).await?)
+}
+
+#[cfg(test)]
+#[cfg(unix)]
+mod file_test;
 #[cfg(test)]
 mod hand_test;
