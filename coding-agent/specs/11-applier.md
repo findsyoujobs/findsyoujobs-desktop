@@ -522,6 +522,7 @@ A recording leaves out the scripts of the site, so it does not show what the liv
 [ui]: ui.md
 [ui-2]: ui.md#2-where-the-design-disagrees-with-the-values
 [ui-4.5]: ui.md#45-applications-and-application-detail
+[ui-4.6]: ui.md#46-the-live-view-and-the-queue
 [ui-8.5]: ui.md#85-a-question-for-the-candidate
 [ui-8.3]: ui.md#83-apply-now
 [values]: ../VALUES.md
