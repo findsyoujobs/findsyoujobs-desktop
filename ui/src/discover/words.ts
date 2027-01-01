@@ -5,7 +5,7 @@ import type { Translate } from "../i18n/i18n";
 const day = 86_400_000;
 
 /** Every kind of job board the core reads, by the name its site gives itself. */
-const boards: Readonly<Record<string, string>> = {
+export const boards: Readonly<Record<string, string>> = {
   arbeitnow: "Arbeitnow",
   arbeitsagentur: "Arbeitsagentur",
   ashby: "Ashby",
