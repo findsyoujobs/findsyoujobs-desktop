@@ -5,6 +5,7 @@ import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { type Application, type ApplicationResume, eventChannel, type Event, type FailedWriting, type OperationState, type ResumeState, type TailoredResume } from "../api/types";
+import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { payers, pays } from "../tests/payers";
@@ -309,16 +310,17 @@ test.each(payers("$0.17"))("before a new version, with %s, the app says how many
   const { user, dialog } = await launch(resume(), "ready", core);
   await user.click(dialog.getByRole("button", { name: "Write it again" }));
   const ask = within(screen.getByRole("dialog", { name: "Write it again" }));
-  expect(await ask.findByText(`This is 1 to 3 calls to your AI model. ${words}`)).toBeTruthy();
+  expect(await ask.findByText(`1 to 3 AI calls. ${words}`)).toBeTruthy();
 });
 
 test("a writing that failed or did not start names the calls and their cost beside Try again", async () => {
   const core = fakeCore({ applications: [tracked("not_written")] });
   await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
   const { user, dialog } = await launch(resume({ document: null, failed: failure() }), "not_written", core);
-  const cost = "This is 1 to 3 calls to your AI model. Each call likely costs less than $0.17.";
-  expect(dialog.getByRole("alert").textContent).toContain(`Try again${cost}`);
+  const hints = (): string[] => dialog.getAllByRole("button", { name: "Try again" }).map(hintOf);
+  const cost = "1 to 3 AI calls. Each call likely costs less than $0.17.";
+  expect(hints()).toEqual([cost]);
   core.refusals.set("documents.generate", { code: "store_failed", detail: "the disk is full" });
   await user.click(dialog.getByRole("button", { name: "Try again" }));
-  await waitFor(() => expect(dialog.getAllByRole("alert").map(({ textContent }) => textContent)).toEqual([expect.stringContaining(cost), expect.stringContaining(cost)]));
+  await waitFor(() => expect(hints()).toEqual([cost, cost]));
 });

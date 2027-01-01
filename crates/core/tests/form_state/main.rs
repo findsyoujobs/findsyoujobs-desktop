@@ -140,6 +140,11 @@ async fn each_end_of_a_run_says_what_the_application_needs() -> Outcome {
         (Status::Failed, Some("posting_closed"), json!("closed")),
         (Status::Failed, Some("form_stuck"), json!("not_sent")),
         (
+            Status::Failed,
+            Some("stopped_before_submit"),
+            json!("tested"),
+        ),
+        (
             Status::NotSubmitted,
             Some("submit_refused"),
             json!("not_sent"),

@@ -2,9 +2,10 @@ import { type ReactNode, useState } from "react";
 import { CoreError } from "../api/client";
 import type { Axis, Factor, Fit as FitOf, Job, Missing, Reason, ReasonKind } from "../api/types";
 import { Failure } from "../Failure";
+import { Hint } from "../Hint";
 import { Icon } from "../icons";
 import { Markdown } from "../resume/Markdown";
-import { mostCost } from "../settings/cost";
+import { oneCost } from "../settings/cost";
 import type { ModelsState } from "../settings/models";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
@@ -124,7 +125,7 @@ function Next({ shell, store, models, job, missing, failed }: Props): ReactNode 
   const { price } = job;
   if (price === null) return null;
   const again = (): void => store.rescore(job.id, price);
-  const cost = joined(t("wanted.one_call"), mostCost(shell, models, price, price.each_usd));
+  const cost = joined(t("wanted.one_call"), oneCost(shell, models, price));
   if (failed?.act === "rescore") return <Failure t={t} title={t("discover.failed.rescore")} error={failed.error} again={t("failed.retry")} retry={again} cost={cost} />;
   if (job.score_error !== null) {
     return <Failure t={t} title={t("discover.failed.rescore")} error={new CoreError("scoring.rescore", job.score_error, job.id)} again={t("failed.retry")} retry={again} cost={cost} />;
@@ -132,13 +133,14 @@ function Next({ shell, store, models, job, missing, failed }: Props): ReactNode 
   const line = job.fit?.out_of_date;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="min-w-0 flex-[1_1_180px]">
-        <p className="text-13 leading-1.5">{t(line == null ? "discover.fit.unscored" : `discover.fit.${line}_changed`)}</p>
-        <p className="text-12.5 leading-1.45 text-ink3">{cost}</p>
-      </div>
-      <button type="button" onClick={again} className={primary}>
-        {t(line == null ? "discover.fit.one" : "discover.fit.again")}
-      </button>
+      <p className="min-w-0 flex-[1_1_180px] text-13 leading-1.5">{t(line == null ? "discover.fit.unscored" : `discover.fit.${line}_changed`)}</p>
+      <Hint words={cost}>
+        {(hint) => (
+          <button type="button" aria-describedby={hint} onClick={again} className={primary}>
+            {t(line == null ? "discover.fit.one" : "discover.fit.again")}
+          </button>
+        )}
+      </Hint>
     </div>
   );
 }

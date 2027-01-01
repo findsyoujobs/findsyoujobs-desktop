@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { EventOf } from "../api/client";
 import { type Application, type ApplicationCard, type ApplicationForm, type AskedQuestion, eventChannel, type FormRun } from "../api/types";
+import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
 import { codeOf, formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -433,6 +434,12 @@ test.each<[Partial<FormRun>, string]>([
   expect(form.getByText("/data/apply_runs/run-1").parentElement?.textContent).toBe(`${words} /data/apply_runs/run-1`);
 });
 
+test("a test run that filled the form does not say that the app could not fill it", async () => {
+  const { form } = await launch({ runs: [run({ status: "failed", code: "stopped_before_submit", evidence: "" })] });
+  expect(form.getByRole("status").textContent).toBe("The test run ended before Submit.");
+  expect(form.getByText("This is a test run, so the app did not send the application.")).toBeTruthy();
+});
+
 test("a wall says what the page wants, and an application that can't start says why", async () => {
   const { form } = await launch({ refused: "posting_closed", runs: [run({ status: "blocked", code: "captcha_shown", evidence: "", detail: "the page shows a CAPTCHA" })] });
   expect(form.getByText("The page shows a puzzle that checks for a person. The app does not solve it yet.")).toBeTruthy();
@@ -470,5 +477,5 @@ test.each(payers("$0.18"))("before Send, with %s, the review says that the form 
   await waitFor(() => expect(dialog.getByText(/After that, nobody can take it back/).textContent).toContain(cost));
   core.refusals.set("apply.start", { code: "store_failed", detail: "the disk is full" });
   await user.click(dialog.getByRole("button", { name: "Send to Tideline" }));
-  expect((await screen.findByRole("alert")).textContent).toContain(`Try again${cost}`);
+  expect(hintOf(within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" }))).toBe(cost);
 });
