@@ -223,10 +223,29 @@ impl Lab {
         Ok([turn, work])
     }
 
-    async fn nothing_goes_on(&self) -> Outcome {
+    async fn goes_on(&self, count: usize) -> Outcome {
         let mut runs = self.probe.runs.subscribe();
-        bounded(runs.wait_for(|runs| runs.now == 0)).await??;
+        bounded(runs.wait_for(|runs| runs.now == count)).await??;
         Ok(())
+    }
+
+    /// Runs the loop up to the claim of `row`, and holds that claim before its commit until the returned
+    /// sender drops.
+    async fn hold_the_claim_of(&self, row: &str) -> Result<mpsc::Sender<()>, Box<dyn Error>> {
+        let (claims, mut claiming) = watch::channel(false);
+        let (release, released) = mpsc::channel::<()>();
+        let row = row.to_owned();
+        self.ctx.store.before_commit(move |db| {
+            let state = ops::get(db, &row).map(|row| row.map(|row| row.state));
+            assert!(state.is_ok(), "{state:?}");
+            if matches!(state, Ok(Some(ops::State::Running))) {
+                claims.send_replace(true);
+                while released.recv().is_ok() {}
+            }
+        })?;
+        self.run_loop();
+        bounded(claiming.wait_for(|claiming| *claiming)).await??;
+        Ok(release)
     }
 }
 
@@ -238,7 +257,7 @@ async fn r2_9_a_stop_of_a_turn_reaches_its_running_work_before_the_store_writes(
     lab.started(2).await?;
     let release = lab.hold_the_writer().await?;
     lab.ctx.runner.cancel(&turn).await?;
-    lab.nothing_goes_on().await?;
+    lab.goes_on(0).await?;
     release.send(())?;
     lab.until(&["cancelled"], 2).await
 }
@@ -262,7 +281,7 @@ async fn r2_9_a_stop_of_a_turn_that_waits_reaches_its_running_work_before_the_st
     lab.started(1).await?;
     let release = lab.hold_the_writer().await?;
     let (told, stopped) = tokio::join!(lab.ctx.runner.cancel(&turn), async {
-        let stopped = lab.nothing_goes_on().await;
+        let stopped = lab.goes_on(0).await;
         release.send(())?;
         stopped
     });
@@ -274,19 +293,7 @@ async fn r2_9_a_stop_of_a_turn_that_waits_reaches_its_running_work_before_the_st
 async fn stopped_in_a_claim(stopped: usize, claimed: usize, runs: usize) -> Outcome {
     let lab = Lab::open(&[("test.stops", "two")]).await?;
     let both = lab.turn_with_work().await?;
-    let (claims, mut claiming) = watch::channel(false);
-    let (release, released) = mpsc::channel::<()>();
-    let row = both[claimed].clone();
-    lab.ctx.store.before_commit(move |db| {
-        let state = ops::get(db, &row).map(|row| row.map(|row| row.state));
-        assert!(state.is_ok(), "{state:?}");
-        if matches!(state, Ok(Some(ops::State::Running))) {
-            claims.send_replace(true);
-            while released.recv().is_ok() {}
-        }
-    })?;
-    let _loop = lab.run_loop();
-    bounded(claiming.wait_for(|claiming| *claiming)).await??;
+    let release = lab.hold_the_claim_of(&both[claimed]).await?;
     let (told, ()) = tokio::join!(lab.ctx.runner.cancel(&both[stopped]), async {
         tokio::task::yield_now().await;
         drop(release);
@@ -314,6 +321,82 @@ async fn r2_9_work_that_is_claimed_as_the_user_stops_its_turn_does_not_begin() -
 async fn r2_9_a_turn_that_is_claimed_as_the_user_stops_it_ends_with_the_work_that_is_queued()
 -> Outcome {
     stopped_in_a_claim(TURN, TURN, 0).await
+}
+
+#[tokio::test]
+async fn r2_9_a_stop_of_a_kind_reaches_its_running_work_before_the_store_writes() -> Outcome {
+    let lab = Lab::open(&[("test.stops", "two"), ("test.gate", "one")]).await?;
+    lab.queue("test.stops", RequestedBy::User, 3).await?;
+    lab.submit("test.gate", RequestedBy::User).await?;
+    let _loop = lab.run_loop();
+    lab.started(3).await?;
+    let release = lab.hold_the_writer().await?;
+    let (told, stopped) = tokio::join!(lab.ctx.runner.cancel_all("test.stops"), async {
+        let stopped = lab.goes_on(1).await;
+        release.send(())?;
+        stopped
+    });
+    told?;
+    stopped?;
+    lab.until(&["cancelled"], 3).await?;
+    lab.probe.gate.add_permits(1);
+    lab.until(&["succeeded"], 1).await?;
+    assert_eq!(lab.probe.started().len(), 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_work_that_is_claimed_as_the_user_stops_its_kind_does_not_begin() -> Outcome {
+    let lab = Lab::open(&[("test.stops", "two")]).await?;
+    let queued = lab.queue("test.stops", RequestedBy::User, 3).await?;
+    let release = lab.hold_the_claim_of(&queued[1]).await?;
+    let (told, ()) = tokio::join!(lab.ctx.runner.cancel_all("test.stops"), async {
+        tokio::task::yield_now().await;
+        drop(release);
+    });
+    told?;
+    lab.until(&["cancelled"], 3).await?;
+    assert_eq!(lab.probe.started(), queued[..1]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_the_end_of_1_stop_of_a_kind_does_not_end_the_next_one() -> Outcome {
+    let lab = Lab::open(&[("test.stops", "one")]).await?;
+    let release = lab.hold_the_writer().await?;
+    let stop = || {
+        let runner = Arc::clone(&lab.ctx.runner);
+        tokio::spawn(async move { runner.cancel_all("test.stops").await })
+    };
+    let first = stop();
+    let runner = Arc::clone(&lab.ctx.runner);
+    let queued = tokio::spawn(async move {
+        let nothing = Subject::default();
+        let user = RequestedBy::User;
+        runner.submit("test.stops", user, nothing, json!({})).await
+    });
+    let _loop = lab.run_loop();
+    tokio::task::yield_now().await;
+    let second = stop();
+    tokio::task::yield_now().await;
+    release.send(())?;
+    first.await??;
+    queued.await??;
+    second.await??;
+    lab.until(&["cancelled"], 1).await?;
+    assert_eq!(lab.probe.started(), [] as [String; 0]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_a_kind_that_the_user_stopped_runs_when_it_is_asked_again() -> Outcome {
+    let lab = Lab::open(&[("test.gate", "one")]).await?;
+    lab.submit("test.gate", RequestedBy::User).await?;
+    lab.ctx.runner.cancel_all("test.gate").await?;
+    lab.submit("test.gate", RequestedBy::User).await?;
+    lab.probe.gate.add_permits(1);
+    let _loop = lab.run_loop();
+    lab.until(&["succeeded"], 1).await
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -381,6 +464,21 @@ async fn r2_40_a_refused_cancel_whose_caller_left_does_not_stop_a_later_run() ->
         () = ready(()) => {}
     }
     release.send(())?;
+    lab.probe.gate.add_permits(1);
+    let _loop = lab.run_loop();
+    lab.until(&["succeeded"], 1).await
+}
+
+#[tokio::test]
+async fn r2_40_a_stop_of_a_kind_that_the_store_refused_does_not_stop_a_later_run() -> Outcome {
+    let lab = Lab::open(&[("test.gate", "one")]).await?;
+    lab.submit("test.gate", RequestedBy::User).await?;
+    lab.ctx.store.before_commit(|db| {
+        let sql = "SELECT count(*) FROM operations WHERE state = 'cancelled'";
+        assert_eq!(db.query_row(sql, [], |row| row.get(0)), Ok(0));
+    })?;
+    let refused = lab.ctx.runner.cancel_all("test.gate").await;
+    assert_eq!(code(refused), Some(ErrorCode::StorePanicked));
     lab.probe.gate.add_permits(1);
     let _loop = lab.run_loop();
     lab.until(&["succeeded"], 1).await
