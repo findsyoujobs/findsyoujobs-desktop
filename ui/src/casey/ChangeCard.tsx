@@ -179,9 +179,14 @@ export function ChangeCard({ shell, tool, change, at, undo }: ChangeProps) {
   const { t, settings: { language } } = shell;
   const { source, fields, can_undo } = change;
   const subject = named(t, change);
+  const stop = t("casey.was", { from: "", to: "" }).slice(-1);
   const lines = fields.map(({ name, from, to }: FieldChange) => {
     const field = name as Field | OwnLimit;
-    return { name, label: labelOf(t, field), line: t("casey.was", { from: valueOf(shell, field, from), to: valueOf(shell, field, to) }) };
+    const [before, now] = [from, to].map((words) => {
+      const value = valueOf(shell, field, words);
+      return value.endsWith(stop) ? value.slice(0, -stop.length) : value;
+    });
+    return { name, label: labelOf(t, field), line: t("casey.was", { from: before, to: now }) };
   });
   const did = source === null ? kinds[tool as keyof typeof kinds] : didTo(source, tool, fields);
   const heading = subject ?? lines.map(({ label }) => label).join(" · ");
