@@ -1031,6 +1031,7 @@
     "form_stuck": "O formulário não passou para a próxima página.",
     "banner_stays": "Um aviso de cookies continuou na página depois que o app pressionou o botão dele.",
     "field_not_filled": "Um campo do formulário não manteve a resposta.",
+    "upload_unfinished": "A página não terminou de enviar o seu arquivo, por isso o app não enviou a candidatura. Você pode enviá-la de novo.",
     "submit_refused": "A página não aceitou a candidatura.",
     "submit_unconfirmed": "O app apertou enviar e não sabe se a candidatura foi enviada.",
     "stopped_before_submit": "Este é um teste, então nada foi enviado.",
@@ -1326,6 +1327,7 @@
       "referral": "Das indicações desta vaga"
     },
     "pictures": "As imagens do formulário preenchido estão em",
+    "pictures_after": "As imagens do formulário preenchido e da página depois de apertar enviar estão em",
     "failed": {
       "start": "O app não começou o formulário",
       "stop": "O app não parou",

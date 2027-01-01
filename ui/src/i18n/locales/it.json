@@ -1031,6 +1031,7 @@
     "form_stuck": "Il modulo non è passato alla pagina successiva.",
     "banner_stays": "Un banner dei cookie è rimasto sulla pagina dopo che l'app ha premuto il suo pulsante.",
     "field_not_filled": "Un campo del modulo non ha tenuto la risposta.",
+    "upload_unfinished": "La pagina non ha finito di caricare il tuo file, quindi l'app non ha inviato la candidatura. Puoi inviarla di nuovo.",
     "submit_refused": "La pagina non ha accettato la candidatura.",
     "submit_unconfirmed": "L'app ha premuto invia e non sa se la candidatura è partita.",
     "stopped_before_submit": "Questa è una prova, quindi non è stato inviato nulla.",
@@ -1326,6 +1327,7 @@
       "referral": "Dalle segnalazioni per questa offerta"
     },
     "pictures": "Le immagini del modulo compilato sono in",
+    "pictures_after": "Le immagini del modulo compilato e della pagina dopo aver premuto invia sono in",
     "failed": {
       "start": "L'app non ha iniziato il modulo",
       "stop": "L'app non si è fermata",
