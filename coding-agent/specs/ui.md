@@ -850,6 +850,8 @@ Casey floats at the bottom right of every screen, the live view included. Dockin
 
 **The bubble.** A 64 px circle, 22 px from the right and the bottom, `accSoft`, with the shadow `0 8px 24px rgba(22,122,144,.28), 0 0 0 3px` in `bg`. Casey (wink, 46 px) sits inside. A badge of at least 20 px counts the unread chats, named "2 unread Casey chats" or "1 unread Casey chat" ([R13.16][R13.16]).
 
+A page that scrolls under the bubble ends with 98 px of space: the bubble's 22 px and 64 px, and 12 px more. So the last row of each page scrolls clear of the bubble. The board `Shell` ends the job's page with 48 px, and there the bubble covers the end of a long last line (Decision taken by the agent).
+
 **The nudge** ([13-chat-agent.md section 5.4][s13-ui]). A note beside the bubble tells 1 piece of news, and a press opens what it is about. While the window is open, the note does not show. Boards: [`CaseyNudge`][casey-nudge], [`CaseyNudgeFit`][casey-nudge-fit] and [`CaseyNudgeNew`][casey-nudge-new].
 
 - **The note** is 272 px wide and stands 14 px from the bubble, on `win` with `winSh`. Its lower edge is level with the bubble's. Its radius is 18 px, and 6 px at the lower corner beside Casey.
