@@ -49,10 +49,13 @@ mod site;
 mod unclear;
 #[path = "scan/unread.rs"]
 mod unread;
+#[path = "scan/writes.rs"]
+mod writes;
 
 use std::collections::{BTreeSet, HashMap};
 use std::error::Error;
 use std::fs;
+use std::mem;
 use std::path::Path;
 use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -79,6 +82,8 @@ type Outcome = Result<(), Box<dyn Error>>;
 
 const HANGS: Deadline = Deadline::lasting(Duration::from_secs(30));
 const A_MINUTE: Duration = Duration::from_mins(1);
+/// How long the app waits for the first answer of a Chrome before it starts 1 more.
+const STANDS_STILL: Duration = Duration::from_secs(15);
 const DAY: i64 = 86_400_000;
 /// 2026-12-24 at 09:00 UTC.
 const NOW: i64 = 1_798_102_800_000;
@@ -198,7 +203,7 @@ struct App {
     boards: Boards,
     server: Server,
     ctx: Ctx,
-    seam: Seam,
+    seam: Arc<Seam>,
     dispatcher: Dispatcher,
     folder: TempDir,
 }
@@ -277,7 +282,7 @@ impl App {
             boards,
             server,
             ctx,
-            seam,
+            seam: Arc::new(seam),
             folder,
         })
     }
@@ -326,9 +331,8 @@ impl App {
         }
     }
 
-    /// The app's clock stands still in a test, so no deadline of the app ends what hangs. This passes a minute there,
-    /// the longest that the app waits for Chrome, and the app goes on as it does for a candidate. It fails when the
-    /// app waits for nothing on its clock.
+    /// The app's clock stands still in a test, so no deadline of the app ends what hangs. This passes 15 s there, and
+    /// the app goes on as it does for a candidate. It fails when no wait of the app ends within a minute.
     fn give_up_what_hangs(&self) -> Outcome {
         let waits = self.seam.waits().borrow().clone();
         eprintln!("no board got a request for 30 s, and the app waits for {waits:?}");
@@ -339,7 +343,7 @@ impl App {
         if !waits.iter().any(|wait| *wait <= A_MINUTE) {
             return Err(TimedOut.into());
         }
-        self.seam.run(A_MINUTE);
+        self.seam.run(STANDS_STILL);
         Ok(())
     }
 

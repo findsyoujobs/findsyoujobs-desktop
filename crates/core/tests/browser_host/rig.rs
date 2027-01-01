@@ -13,6 +13,7 @@ use findsyoujobs_core::browser::{
 use findsyoujobs_core::clock::{Clock, Deadline};
 use tempfile::TempDir;
 
+use crate::chrome_clock::chrome_clock;
 use crate::chrome_log::Log;
 use crate::site::Site;
 use crate::waits::{Failure, MINUTE, within};
@@ -30,7 +31,7 @@ pub struct Rig {
 
 /// On Linux, the program that `/usr/bin/google-chrome` starts. That script sends Chrome's log through `cat`,
 /// which a kill of the group ends too, so its log can end while a Chrome process still runs.
-fn chrome_itself() -> Vec<PathBuf> {
+pub fn chrome_itself() -> Vec<PathBuf> {
     if cfg!(target_os = "linux") {
         vec!["/opt/google/chrome/chrome".into()]
     } else {
@@ -39,10 +40,8 @@ fn chrome_itself() -> Vec<PathBuf> {
 }
 
 impl Rig {
-    /// The app's clock stands still, so none of its deadlines ends work that a busy computer does
-    /// slowly.
     pub async fn start() -> Result<Self, Failure> {
-        Self::with_clock(Clock::seam(0, 0).0).await
+        Self::with_clock(chrome_clock(0).0).await
     }
 
     pub async fn with_clock(clock: Clock) -> Result<Self, Failure> {
@@ -63,7 +62,7 @@ impl Rig {
         );
         std::fs::write(&trusting, script)?;
         std::fs::set_permissions(&trusting, Permissions::from_mode(0o755))?;
-        Self::of(vec![trusting], data, Clock::seam(0, 0).0).await
+        Self::of(vec![trusting], data, chrome_clock(0).0).await
     }
 
     async fn of(chrome: Vec<PathBuf>, data: TempDir, clock: Clock) -> Result<Self, Failure> {

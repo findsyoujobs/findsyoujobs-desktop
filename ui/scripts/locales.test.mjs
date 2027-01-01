@@ -13,7 +13,7 @@ const sameInEnglish = {
   "applicant.website": ["de", "nl"],
   "applications.by.agent": codes,
   "applications.mail.code": ["de", "fr", "nl"],
-  "about.version": codes,
+  "about.version": ["de", "fr"],
   "about.licence": ["fr"],
   "about.licence_name": codes,
   "casey.actions_one": ["fr"],

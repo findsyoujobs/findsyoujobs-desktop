@@ -484,9 +484,9 @@ async fn a_board_that_refuses_the_users_own_chrome_too_is_not_read() -> Outcome 
     app.close().await
 }
 
-/// 1 of 8,728 starts of Chrome on a Mac hung on 2026-12-31.
+/// The browser host starts Chrome again after 15 s, so the board needs no second try.
 #[tokio::test]
-async fn a_board_gets_its_second_try_when_chrome_hangs_at_its_start() -> Outcome {
+async fn a_board_is_read_in_its_first_try_when_chrome_hangs_at_its_start() -> Outcome {
     let folder = TempDir::new()?;
     let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
     let chrome = chrome.ok_or("this computer has no Google Chrome")?;
@@ -504,16 +504,31 @@ async fn a_board_gets_its_second_try_when_chrome_hangs_at_its_start() -> Outcome
     let xings = |port| rows(&["xing"], port);
     let app = App::in_the_first_of(vec![hangs_once], folder, xings, xing).await?;
     app.look_for("Software Engineer", berlin()).await?;
-    let a_minute_passes = async {
+    let the_first_hangs = async {
         spawn_blocking(|| fs::read(started)).await??;
         assert_eq!(app.pages_asked(), Vec::<String>::new());
-        app.seam.run(A_MINUTE);
+        app.seam.run(STANDS_STILL);
         Ok::<_, Box<dyn Error>>(())
     };
-    let (report, passed) = tokio::join!(app.report(), a_minute_passes);
+    let (report, passed) = tokio::join!(app.report(), the_first_hangs);
     passed?;
     assert_eq!(report?["failure"], Value::Null);
     assert_eq!(app.whole("all").await?.len(), 2);
+    app.close().await
+}
+
+#[tokio::test]
+async fn a_board_whose_chrome_does_not_start_gets_1_try() -> Outcome {
+    let folder = TempDir::new()?;
+    let [breaks, starts] = ["breaks", "starts"].map(|name| folder.path().join(name));
+    let script = format!("#!/bin/sh\necho 1 >>'{}'\nexit 3\n", starts.display());
+    write_program(&breaks, &script)?;
+    let xings = |port| rows(&["xing"], port);
+    let app = App::in_the_first_of(vec![breaks], folder, xings, xing).await?;
+    app.look_for("Software Engineer", berlin()).await?;
+    let report = app.report().await?;
+    assert_eq!(report["failure"]["code"], "browser_failed");
+    assert_eq!(fs::read_to_string(starts)?, "1\n");
     app.close().await
 }
 
