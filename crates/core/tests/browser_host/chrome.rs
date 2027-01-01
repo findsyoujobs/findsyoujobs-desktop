@@ -84,13 +84,13 @@ async fn a_close_waits_for_no_chrome_that_hangs_at_its_start() -> Outcome {
 /// It says that it started, and then waits until its test opens the gate.
 const AT_THE_GATE: &str = r#"echo >"$starts"
 read -r _ <"$gate""#;
-/// The first start answers 1 command, and says that it started once it got the next one.
+/// The first start answers 1 command, and says that it started once it got the next one. It holds 1 GB by then, so
+/// its end takes about 30 ms, and a second start that does not wait for that end finds it still there.
 const ANSWERS_ONCE: &str = r#"if mkdir "$data/first" 2>/dev/null; then
   IFS= read -r -d '' _ <&3
   printf '{"id":1,"result":{}}\0' >&4
   IFS= read -r -d '' _ <&3
-  echo >"$starts"
-  exec sleep 600
+  exec perl -e '$held = "a" x 2**30; open(STARTS, ">", $ARGV[0]); print STARTS "1"; close(STARTS); sleep 600' "$starts"
 fi"#;
 
 /// A program that is Chrome once it has done what its test says. It notes each start at which an earlier
