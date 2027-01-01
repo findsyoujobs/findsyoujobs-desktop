@@ -1,3 +1,6 @@
+#[path = "applications/sends.rs"]
+mod sends;
+
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::Arc;

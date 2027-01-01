@@ -1119,6 +1119,39 @@ export type Missing = "resume" | "model";
  */
 export type Method = "llm";
 /**
+ * What went out.
+ */
+export type SendAction =
+  | "message"
+  /**
+   * The form of an application.
+   */
+  | "submit"
+  /**
+   * A connection invite with the ask in its note.
+   */
+  | "invite_with_note"
+  /**
+   * A connection invite with no note.
+   */
+  | "invite";
+/**
+ * What became of it.
+ */
+export type Settled =
+  /**
+   * It is proven that the other side has it.
+   */
+  | "sent"
+  /**
+   * It may have gone out, and nothing proves it yet. The app never sends it again.
+   */
+  | "not_confirmed"
+  /**
+   * It is proven that the other side does not have it.
+   */
+  | "not_sent";
+/**
  * A language of the UI, by its ISO 639-1 code.
  */
 export type Language = "en" | "de" | "es" | "fr" | "hi" | "it" | "ja" | "nl" | "pl" | "pt" | "ru" | "zh" | "ar";
@@ -1671,6 +1704,10 @@ export interface Contract {
     "scoring.stop": {
       input: NoInput;
       output: Scoring;
+    };
+    "sends.list": {
+      input: SendsInput;
+      output: Sends;
     };
     "settings.get": {
       input: NoInput;
@@ -4275,6 +4312,86 @@ export interface JobScore {
   score: number;
 }
 /**
+ * The input of `sends.list`. A filter that is left out lets everything through.
+ */
+export interface SendsInput {
+  action?: SendAction | null;
+  /**
+   * The most to return, 50 if left out.
+   */
+  limit?: number | null;
+  /**
+   * How many to skip.
+   */
+  offset?: number | null;
+  settled?: Settled | null;
+}
+/**
+ * 1 page of what went out, the newest first.
+ */
+export interface Sends {
+  sends: SentAct[];
+  /**
+   * The name of the site that the invites and the messages went to, if the app has one.
+   */
+  site: string | null;
+  /**
+   * How many the filters let through, on all pages.
+   */
+  total: number;
+}
+/**
+ * 1 form, invite or message that went out or may have. Nobody can take it back.
+ */
+export interface SentAct {
+  action: SendAction;
+  /**
+   * The application it belongs to, or null once the user removed it.
+   */
+  application_id: string | null;
+  /**
+   * Why a form is not proven or did not go in.
+   */
+  code: ErrorCode | null;
+  company: string;
+  /**
+   * Who says what became of a form.
+   */
+  evidence_from: ApplyEvidence | null;
+  id: string;
+  /**
+   * Who an invite or a message went to.
+   */
+  person: string | null;
+  sent_at: number;
+  settled: Settled;
+  /**
+   * When that was settled, or null while the app still looks.
+   */
+  settled_at: number | null;
+  /**
+   * Who started it. A form that the user sent by hand in the app's browser is theirs. It is null
+   * when the app does not know any more.
+   */
+  started_by: RequestedBy | null;
+  /**
+   * How a form ended, or null for an invite and for a message.
+   */
+  status: ApplyStatus | null;
+  /**
+   * The title of the job.
+   */
+  title: string;
+  /**
+   * Why an invite or a message did not go out.
+   */
+  why: NotAsked | null;
+  /**
+   * What the page said of the form, or the subject of the mail that proves it.
+   */
+  words: string;
+}
+/**
  * The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.
  */
 export interface Settings {
@@ -6691,6 +6808,50 @@ export function readSees(value: unknown, at: string, fail: Fail): Sees {
   };
 }
 
+export function readSendAction(value: unknown, at: string, fail: Fail): SendAction {
+  return readOneOf(value, at, fail, ["message", "submit", "invite_with_note", "invite"]);
+}
+
+export function readSends(value: unknown, at: string, fail: Fail): Sends {
+  const fields = readFields(value, at, fail, ["sends", "site", "total"]);
+  return {
+    "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readSentAct(item, at, fail)),
+    "site": (fields["site"] === null ? null : readString(fields["site"], child(at, "site"), fail)),
+    "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+  };
+}
+
+export function readSendsInput(value: unknown, at: string, fail: Fail): SendsInput {
+  const fields = readFields(value, at, fail, ["action", "limit", "offset", "settled"]);
+  return {
+    ...(fields["action"] === undefined ? {} : { "action": (fields["action"] === null ? null : readSendAction(fields["action"], child(at, "action"), fail)) }),
+    ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 255)) }),
+    ...(fields["offset"] === undefined ? {} : { "offset": (fields["offset"] === null ? null : readInteger(fields["offset"], child(at, "offset"), fail, 0, 4294967295)) }),
+    ...(fields["settled"] === undefined ? {} : { "settled": (fields["settled"] === null ? null : readSettled(fields["settled"], child(at, "settled"), fail)) }),
+  };
+}
+
+export function readSentAct(value: unknown, at: string, fail: Fail): SentAct {
+  const fields = readFields(value, at, fail, ["action", "application_id", "code", "company", "evidence_from", "id", "person", "sent_at", "settled", "settled_at", "started_by", "status", "title", "why", "words"]);
+  return {
+    "action": readSendAction(fields["action"], child(at, "action"), fail),
+    "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
+    "code": (fields["code"] === null ? null : readErrorCode(fields["code"], child(at, "code"), fail)),
+    "company": readString(fields["company"], child(at, "company"), fail),
+    "evidence_from": (fields["evidence_from"] === null ? null : readApplyEvidence(fields["evidence_from"], child(at, "evidence_from"), fail)),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "person": (fields["person"] === null ? null : readString(fields["person"], child(at, "person"), fail)),
+    "sent_at": readInteger(fields["sent_at"], child(at, "sent_at"), fail, 0, 9007199254740991),
+    "settled": readSettled(fields["settled"], child(at, "settled"), fail),
+    "settled_at": (fields["settled_at"] === null ? null : readInteger(fields["settled_at"], child(at, "settled_at"), fail, 0, 9007199254740991)),
+    "started_by": (fields["started_by"] === null ? null : readRequestedBy(fields["started_by"], child(at, "started_by"), fail)),
+    "status": (fields["status"] === null ? null : readApplyStatus(fields["status"], child(at, "status"), fail)),
+    "title": readString(fields["title"], child(at, "title"), fail),
+    "why": (fields["why"] === null ? null : readNotAsked(fields["why"], child(at, "why"), fail)),
+    "words": readString(fields["words"], child(at, "words"), fail),
+  };
+}
+
 export function readSentAsk(value: unknown, at: string, fail: Fail): SentAsk {
   const fields = readFields(value, at, fail, ["goes_at", "id", "kind", "sent_at", "settled_at", "spent_notes", "state", "text"]);
   return {
@@ -6762,6 +6923,10 @@ export function readSettle(value: unknown, at: string, fail: Fail): Settle {
     "run_id": readString(fields["run_id"], child(at, "run_id"), fail),
     "sent": readBoolean(fields["sent"], child(at, "sent"), fail),
   };
+}
+
+export function readSettled(value: unknown, at: string, fail: Fail): Settled {
+  return readOneOf(value, at, fail, ["sent", "not_confirmed", "not_sent"]);
 }
 
 export function readShortened(value: unknown, at: string, fail: Fail): Shortened {
@@ -7206,6 +7371,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "scoring.score": (value, fail) => readJobScore(value, "", fail),
   "scoring.status": (value, fail) => readScoring(value, "", fail),
   "scoring.stop": (value, fail) => readScoring(value, "", fail),
+  "sends.list": (value, fail) => readSends(value, "", fail),
   "settings.get": (value, fail) => readSettings(value, "", fail),
   "settings.update": (value, fail) => readSettings(value, "", fail),
   "sources.follow": (value, fail) => readFollowedBoard(value, "", fail),

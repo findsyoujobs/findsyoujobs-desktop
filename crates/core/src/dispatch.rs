@@ -53,6 +53,7 @@ use crate::scan;
 use crate::schedule;
 use crate::scoring;
 use crate::secrets::Secrets;
+use crate::sends;
 use crate::settings;
 use crate::sources;
 use crate::titles;
@@ -1617,6 +1618,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<scoring::Scoring>,
         call: |ctx, input| json_call(ctx, input, scoring::stop),
+    },
+    ActionSpec {
+        name: "sends.list",
+        description: "Everything that went out under the user's name and that nobody can take back: each application's form, each invite and each message, the newest first. Each one says who started it, when it went out, whether it is proven, and what proves it. `total` counts all pages",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::AtEveryLevel,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<sends::SendsInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<sends::Sends>,
+        call: |ctx, input| json_call(ctx, input, sends::list),
     },
     ActionSpec {
         name: "settings.get",

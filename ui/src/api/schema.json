@@ -7601,6 +7601,240 @@
       "title": "Sees",
       "type": "object"
     },
+    "SendAction": {
+      "description": "What went out.",
+      "oneOf": [
+        {
+          "enum": [
+            "message"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "submit",
+          "description": "The form of an application.",
+          "type": "string"
+        },
+        {
+          "const": "invite_with_note",
+          "description": "A connection invite with the ask in its note.",
+          "type": "string"
+        },
+        {
+          "const": "invite",
+          "description": "A connection invite with no note.",
+          "type": "string"
+        }
+      ],
+      "title": "SendAction"
+    },
+    "Sends": {
+      "description": "1 page of what went out, the newest first.",
+      "properties": {
+        "sends": {
+          "items": {
+            "$ref": "#/$defs/SentAct"
+          },
+          "type": "array"
+        },
+        "site": {
+          "description": "The name of the site that the invites and the messages went to, if the app has one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total": {
+          "description": "How many the filters let through, on all pages.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "site",
+        "sends"
+      ],
+      "title": "Sends",
+      "type": "object"
+    },
+    "SendsInput": {
+      "additionalProperties": false,
+      "description": "The input of `sends.list`. A filter that is left out lets everything through.",
+      "properties": {
+        "action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SendAction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit": {
+          "description": "The most to return, 50 if left out.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "How many to skip.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "settled": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Settled"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "SendsInput",
+      "type": "object"
+    },
+    "SentAct": {
+      "description": "1 form, invite or message that went out or may have. Nobody can take it back.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/SendAction"
+        },
+        "application_id": {
+          "description": "The application it belongs to, or null once the user removed it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why a form is not proven or did not go in."
+        },
+        "company": {
+          "type": "string"
+        },
+        "evidence_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplyEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who says what became of a form."
+        },
+        "id": {
+          "type": "string"
+        },
+        "person": {
+          "description": "Who an invite or a message went to.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sent_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "settled": {
+          "$ref": "#/$defs/Settled"
+        },
+        "settled_at": {
+          "description": "When that was settled, or null while the app still looks.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "started_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequestedBy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who started it. A form that the user sent by hand in the app's browser is theirs. It is null\nwhen the app does not know any more."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplyStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a form ended, or null for an invite and for a message."
+        },
+        "title": {
+          "description": "The title of the job.",
+          "type": "string"
+        },
+        "why": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotAsked"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why an invite or a message did not go out."
+        },
+        "words": {
+          "description": "What the page said of the form, or the subject of the mail that proves it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "application_id",
+        "title",
+        "company",
+        "person",
+        "started_by",
+        "sent_at",
+        "settled",
+        "settled_at",
+        "status",
+        "evidence_from",
+        "words",
+        "code",
+        "why"
+      ],
+      "title": "SentAct",
+      "type": "object"
+    },
     "SentAsk": {
       "properties": {
         "goes_at": {
@@ -7887,6 +8121,27 @@
       ],
       "title": "Settle",
       "type": "object"
+    },
+    "Settled": {
+      "description": "What became of it.",
+      "oneOf": [
+        {
+          "const": "sent",
+          "description": "It is proven that the other side has it.",
+          "type": "string"
+        },
+        {
+          "const": "not_confirmed",
+          "description": "It may have gone out, and nothing proves it yet. The app never sends it again.",
+          "type": "string"
+        },
+        {
+          "const": "not_sent",
+          "description": "It is proven that the other side does not have it.",
+          "type": "string"
+        }
+      ],
+      "title": "Settled"
     },
     "Shortened": {
       "properties": {
@@ -10873,6 +11128,22 @@
           ],
           "type": "object"
         },
+        "sends.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SendsInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Sends"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "settings.get": {
           "additionalProperties": false,
           "properties": {
@@ -11130,6 +11401,7 @@
         "scoring.score",
         "scoring.status",
         "scoring.stop",
+        "sends.list",
         "settings.get",
         "settings.update",
         "sources.follow",

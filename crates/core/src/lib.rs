@@ -27,6 +27,7 @@ pub mod schedule;
 pub mod scoring;
 pub mod search;
 pub mod secrets;
+pub mod sends;
 pub mod settings;
 pub mod sources;
 pub mod titles;

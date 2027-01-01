@@ -530,6 +530,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            ("sends.list", Cost::Free, Reversibility::Read, true),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
                 "settings.update",
