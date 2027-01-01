@@ -873,7 +873,9 @@
       "board_on": "招聘网站已开启",
       "board_off": "招聘网站已关闭",
       "board_followed": "已关注招聘网站",
-      "board_unfollowed": "已取消关注招聘网站"
+      "board_unfollowed": "已取消关注招聘网站",
+      "feed_followed": "已关注 RSS 订阅",
+      "feed_unfollowed": "已取消关注 RSS 订阅"
     },
     "plan": {
       "title": "这是我的计划",

@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type ChatMessage } from "../api/types";
+import { eventChannel, type ChatMessage, type Language } from "../api/types";
 import { violations } from "../tests/axe";
 import { change, chat, message, plan, step } from "../tests/fake-chats";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -232,6 +232,16 @@ test.each<[string, string, string[], string[], string]>([
   expect([...card.querySelectorAll(":scope > p")].map(({ textContent }) => textContent)).toEqual([line]);
 });
 
+test.each<[Language, string, string]>([
+  ["en", "Acme Inc.", "Before: Initech Ltd. Now: Acme Inc."],
+  ["zh", "Acme Inc.", "之前：Initech Ltd.。现在：Acme Inc.。"],
+  ["zh", "不急。", "之前：Initech Ltd.。现在：不急。"],
+])("a value that ends with a full stop gets no second one, in %s with %s", async (language, now, line) => {
+  const changed = change({ name: "exclude_companies", from: ["Initech Ltd."], to: [now] });
+  const { log } = await openChat([message("Skip it."), step("prefs.save", "Change it", "done", changed)], undefined, fakeCore({ settings: { language } }));
+  expect(log.getByText(line)).toBeTruthy();
+});
+
 test.each<[string, string[], string, string]>([
   ["jobs.apply", ["AI Engineer", "Halcyon Labs"], "Application started", "AI Engineer at Halcyon Labs"],
   ["applications.archive", ["AI Engineer", "Halcyon Labs"], "Archived", "AI Engineer at Halcyon Labs"],
@@ -242,13 +252,13 @@ test.each<[string, string[], string, string]>([
   ["sources.follow", ["https://jobs.lever.co/kestrel"], "Company followed", "jobs.lever.co/kestrel"],
   ["sources.unfollow", ["https://jobs.lever.co/kestrel"], "Company no longer followed", "jobs.lever.co/kestrel"],
 ])("the card of %s names what it is about", async (tool, about, kind, heading) => {
-  const { log } = await openChat([message("Do it."), step(tool, "Do it", "done", { change: { about, can_undo: true, fields: [] } })]);
+  const { log } = await openChat([message("Do it."), step(tool, "Do it", "done", { change: { source: tool.startsWith("sources.") ? "company" : null, about, can_undo: true, fields: [] } })]);
   expect(log.getByRole("region", { name: heading }).textContent).toMatch(new RegExp(`^${kind}, `));
 });
 
 test("a moved application says from where to where", async () => {
   const fields = [{ name: "stage", from: ["applied"], to: ["interviewing"] }];
-  const { log } = await openChat([message("They replied."), step("applications.move", "Move it", "done", { change: { about: ["AI Engineer", "Halcyon Labs"], can_undo: true, fields } })]);
+  const { log } = await openChat([message("They replied."), step("applications.move", "Move it", "done", { change: { source: null, about: ["AI Engineer", "Halcyon Labs"], can_undo: true, fields } })]);
   expect(within(log.getByRole("region", { name: "AI Engineer at Halcyon Labs" })).getByText("Where it stands. Before: Applied. Now: Interviewing.")).toBeTruthy();
 });
 

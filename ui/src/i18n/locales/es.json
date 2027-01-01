@@ -879,7 +879,9 @@
       "board_on": "Bolsa de empleo activada",
       "board_off": "Bolsa de empleo desactivada",
       "board_followed": "Bolsa de empleo seguida",
-      "board_unfollowed": "Bolsa de empleo ya no seguida"
+      "board_unfollowed": "Bolsa de empleo ya no seguida",
+      "feed_followed": "Canal RSS seguido",
+      "feed_unfollowed": "Canal RSS ya no seguido"
     },
     "plan": {
       "title": "Este es mi plan",

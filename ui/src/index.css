@@ -9,6 +9,7 @@
 @import "../../crates/docs/resume.css";
 
 @theme inline {
+  --spacing-casey: 98px;
   --color-*: initial;
   --color-white: #ffffff;
   --color-bg: var(--bg);

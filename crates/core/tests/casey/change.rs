@@ -166,6 +166,7 @@ async fn an_undone_change_is_undone_once_and_casey_knows() -> Outcome {
         json!(["Data-engineer", "Kelpie Pay"])
     );
     assert_eq!(call["change"]["fields"], json!([]));
+    assert_eq!(call["change"]["source"], Value::Null);
     let chat_after = undo(&app, &chat, &call).await?;
     assert_eq!(chat_after["messages"][1]["change"]["can_undo"], false);
     let kept = app.call("jobs.get", json!({ "id": job })).await?;
@@ -601,21 +602,33 @@ async fn r13_2_each_step_of_a_turn_keeps_its_own_change_of_a_job_board() -> Outc
     let app = App::new().await?;
     start_at(&app, [false, false]).await?;
     let kelpie = "https://boards.greenhouse.io/kelpie";
+    let feed = "https://jobicy.com/?feed=job_feed";
     let off = turned("hackernews", false);
     let replies = [
         calls("Off.", "sources.set_enabled", off),
         calls("Follow.", "sources.follow", json!({ "company": REMOTIVE })),
         calls("Follow.", "sources.follow", json!({ "company": kelpie })),
+        calls("Follow.", "sources.follow", json!({ "company": feed })),
+        calls("Unfollow.", "sources.unfollow", json!({ "url": feed })),
         says("Done."),
     ];
-    let chat = app.asked("Change 3 boards", &replies).await?;
+    let chat = app.asked("Change 4 boards", &replies).await?;
     let id = chat["card"]["id"].as_str().ok_or("no id")?;
     let messages = chat["messages"].as_array().into_iter().flatten();
     let steps: Vec<_> = messages.filter(|one| one["role"] == "tool").collect();
-    let about: Vec<_> = steps.iter().map(|step| &step["change"]["about"]).collect();
+    let changes = steps.iter().map(|step| &step["change"]);
+    let about: Vec<_> = changes
+        .map(|change| (&change["source"], &change["about"][0]))
+        .collect();
     assert_eq!(
         json!(about),
-        json!([["hackernews"], ["remotive"], [kelpie]])
+        json!([
+            ["job_board", "hackernews"],
+            ["job_board", "remotive"],
+            ["company", kelpie],
+            ["feed", feed],
+            ["feed", feed],
+        ])
     );
     undo(&app, id, steps[1]).await?;
     assert_eq!(remotive(&app).await?, [false, false]);

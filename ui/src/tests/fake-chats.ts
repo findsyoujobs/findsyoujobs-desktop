@@ -21,7 +21,7 @@ export function plan(...steps: Partial<PlanStep>[]): ChatMessage {
 
 /** What a tool changed, which the user can still put back. */
 export function change(...fields: ChatChange["fields"]): Pick<ChatMessage, "change"> {
-  return { change: { about: [], can_undo: true, fields } };
+  return { change: { source: null, about: [], can_undo: true, fields } };
 }
 
 /** A read chat in which nothing runs. */

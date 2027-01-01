@@ -603,6 +603,10 @@ export type Mood =
    * The chat is empty.
    */
   | "calm";
+/**
+ * What a change of a source is of.
+ */
+export type SourceKind = "company" | "feed" | "job_board";
 export type StepState =
   | "running"
   | "done"
@@ -2578,6 +2582,10 @@ export interface ChatChange {
    * The old value and the new one of each setting that changed.
    */
   fields: FieldChange[];
+  /**
+   * What the source is, or null for a change of something else.
+   */
+  source: SourceKind | null;
 }
 /**
  * 1 value that Casey changed, old and new, each as the words of its entries. An empty one was off or
@@ -4998,11 +5006,12 @@ export function readChatCard(value: unknown, at: string, fail: Fail): ChatCard {
 }
 
 export function readChatChange(value: unknown, at: string, fail: Fail): ChatChange {
-  const fields = readFields(value, at, fail, ["about", "can_undo", "fields"]);
+  const fields = readFields(value, at, fail, ["about", "can_undo", "fields", "source"]);
   return {
     "about": readList(fields["about"], child(at, "about"), fail, (item, at) => readString(item, at, fail)),
     "can_undo": readBoolean(fields["can_undo"], child(at, "can_undo"), fail),
     "fields": readList(fields["fields"], child(at, "fields"), fail, (item, at) => readFieldChange(item, at, fail)),
+    "source": (fields["source"] === null ? null : readSourceKind(fields["source"], child(at, "source"), fail)),
   };
 }
 
@@ -6788,6 +6797,10 @@ export function readSortedBy(value: unknown, at: string, fail: Fail): SortedBy {
 
 export function readSourceFormat(value: unknown, at: string, fail: Fail): SourceFormat {
   return readOneOf(value, at, fail, ["pdf", "docx", "odt", "rtf", "pages", "md", "txt", "typed"]);
+}
+
+export function readSourceKind(value: unknown, at: string, fail: Fail): SourceKind {
+  return readOneOf(value, at, fail, ["company", "feed", "job_board"]);
 }
 
 export function readSources(value: unknown, at: string, fail: Fail): Sources {

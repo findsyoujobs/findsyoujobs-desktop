@@ -885,7 +885,9 @@
       "board_on": "Włączono tablicę ofert pracy",
       "board_off": "Wyłączono tablicę ofert pracy",
       "board_followed": "Obserwujesz tablicę ofert pracy",
-      "board_unfollowed": "Nie obserwujesz już tablicy ofert pracy"
+      "board_unfollowed": "Nie obserwujesz już tablicy ofert pracy",
+      "feed_followed": "Obserwujesz kanał RSS",
+      "feed_unfollowed": "Nie obserwujesz już kanału RSS"
     },
     "plan": {
       "title": "Oto mój plan",
