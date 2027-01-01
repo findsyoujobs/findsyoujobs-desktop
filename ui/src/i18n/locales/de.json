@@ -91,13 +91,13 @@
     "jobs": "Gefundene Jobs",
     "scanning": "Suche läuft",
     "scanning_of": "Suche läuft, {{done}} von {{total}} Quellen. Neue Jobs: {{found}}",
-    "never": "Noch keine Suche",
-    "updated": "Aktualisiert: {{when}}",
-    "scan_failed": "Suche fehlgeschlagen: {{when}}",
+    "never": "Noch keine Suche.",
+    "last_scan": "Letzte Suche: {{when}}.",
+    "scan_failed": "Suche fehlgeschlagen.",
     "next_scan": "Nächste Suche: {{when}}.",
     "next_open": "Die nächste Suche startet, wenn du die App öffnest.",
     "next_press": "Die nächste Suche startet, wenn du auf „{{scan}}“ drückst.",
-    "by_schedule": "Der Zeitplan hat diese Suche gestartet.",
+    "next": "Nächste: {{when}}.",
     "scan_broke": "Die Suche vom {{when}} ist fehlgeschlagen",
     "interrupted": "Die App wurde während der Suche geschlossen.",
     "no_network": "Die App konnte keine Jobbörse erreichen. Prüfe deine Netzwerkverbindung.",
@@ -250,6 +250,8 @@
     "lowest": "Niedrigste zuerst",
     "score": {
       "to_score": "Jobs ohne Bewertung: {{number}}",
+      "at_most": "{{words}}, höchstens etwa {{total}}",
+      "unpriced": "{{words}}, Kosten nicht bekannt",
       "now": "Jetzt bewerten",
       "cost": "Jeder Job ist 1 Aufruf deines KI-Modells.",
       "going": "Bewertung läuft, {{done}} von {{total}} Jobs",
@@ -305,7 +307,7 @@
     "not_wanted": "Kein neuer Job passt zu deiner Jobsuche",
     "change_wanted": "Jobsuche ändern",
     "apply": "Bewerbung beginnen",
-    "apply_line": "„Bewerbung beginnen“ schreibt mit 1 bis 3 Aufrufen deines KI-Modells einen Lebenslauf für diese Stelle und legt sie unter Bewerbungen ab. Es wird nichts gesendet.",
+    "apply_line": "Schreibt einen Lebenslauf für diese Stelle. Sendet nichts.",
     "applied": {
       "title": "Bewerbung begonnen.",
       "writing": "Die App schreibt einen Lebenslauf dafür. Es wird nichts gesendet.",
@@ -534,7 +536,7 @@
     "from_resume": "{{number}} aus deinem Lebenslauf vorgeschlagen",
     "suggest": "Titel aus meinem Lebenslauf vorschlagen",
     "again": "Neu vorschlagen",
-    "one_call": "Das ist 1 Aufruf deines KI-Modells.",
+    "one_call": "1 KI-Aufruf.",
     "reading": "Dein KI-Modell liest gerade deinen Lebenslauf.",
     "read": "{{model}} hat deinen Lebenslauf gelesen.",
     "paid": {
@@ -671,7 +673,7 @@
       "covers": "keine Zusatzkosten",
       "used_up": "im Moment aufgebraucht",
       "extra": "aufgebraucht, jeder Aufruf kostet extra",
-      "no_call": "Bis dein Tarif sich erneuert, startet „Testen“ keinen Aufruf.",
+      "no_call": "Startet keinen Aufruf, bis dein Tarif sich erneuert.",
       "install": "So installierst du es",
       "connect": "Verbinden",
       "none": "Auf diesem Computer ist keine KI-App angemeldet. Wenn du für einen Claude-Tarif zahlst, richte unten Claude Code ein. Tarife von ChatGPT, Gemini oder Grok kann die App noch nicht nutzen."
@@ -699,26 +701,25 @@
     "key_optional": "API-Schlüssel, falls dein Server einen verlangt",
     "address": "Adresse",
     "key_note": "Der Schlüssel bleibt im Schlüsselbund dieses Computers. Die App sendet ihn nur an diesen Anbieter.",
-    "check_note": "Die Prüfung ist 1 kleiner Aufruf.",
-    "test_note": "„Testen“ macht 1 kleinen Aufruf.",
-    "connecting_reads": "Wenn du einen Anbieter verbindest, liest sein Modell deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen.",
-    "work_reads": "Wenn du einem Modell die Arbeit gibst, liest es deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen.",
+    "check_note": "1 kleiner KI-Aufruf.",
+    "few_calls": "1 bis 3 KI-Aufrufe.",
+    "reads": "Das Modell liest deinen Lebenslauf 1 Mal und schlägt Jobtitel vor.",
     "call_cost": {
-      "per_call": "Dieser Aufruf kostet wahrscheinlich weniger als 2 Cent.",
-      "small": "Dieser Aufruf kostet den Bruchteil eines Cents.",
-      "plan": "Dieser Aufruf läuft über deinen Tarif. Er kostet nur dann extra, wenn der Tarif aufgebraucht ist.",
-      "plan_only": "Dieser Aufruf läuft über deinen Tarif. Wenn der Tarif aufgebraucht ist, bricht die App den Aufruf ab, und ein Teil davon kann trotzdem extra kosten.",
+      "per_call": "Kostet wahrscheinlich weniger als 2 Cent.",
+      "small": "Kostet den Bruchteil eines Cents.",
+      "plan": "Über deinen Tarif. Kostet extra, sobald er aufgebraucht ist.",
+      "plan_only": "Über deinen Tarif. Kann extra kosten, sobald er aufgebraucht ist.",
       "covered": "Dein Tarif deckt den Aufruf ab.",
-      "free": "Dieser Aufruf kostet nichts.",
-      "unknown": "Mit einem Tarif kostet dieser Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als 2 Cent."
+      "free": "Kostet nichts.",
+      "unknown": "Kostet wahrscheinlich weniger als 2 Cent oder läuft über deinen Tarif."
     },
     "each_cost": {
       "per_call": "Jeder Aufruf kostet wahrscheinlich weniger als {{cost}}.",
-      "plan": "Jeder Aufruf läuft über deinen Tarif. Er kostet nur dann extra, wenn der Tarif aufgebraucht ist.",
-      "plan_only": "Jeder Aufruf läuft über deinen Tarif. Wenn der Tarif aufgebraucht ist, bricht die App den Aufruf ab, und ein Teil davon kann trotzdem extra kosten.",
+      "plan": "Über deinen Tarif. Kostet extra, sobald er aufgebraucht ist.",
+      "plan_only": "Über deinen Tarif. Kann extra kosten, sobald er aufgebraucht ist.",
       "covered": "Dein Tarif deckt jeden Aufruf ab.",
       "free": "Jeder Aufruf ist kostenlos.",
-      "unknown": "Mit einem Tarif kostet ein Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als {{cost}}."
+      "unknown": "Jeder Aufruf kostet wahrscheinlich weniger als {{cost}} oder läuft über deinen Tarif."
     },
     "all_cost": {
       "per_call": "Die App kann einen gescheiterten Aufruf wiederholen. Ab insgesamt {{total}} startet sie keinen mehr. Ein laufender Aufruf kann darüber enden.",
@@ -773,8 +774,8 @@
     "paused_until": "Pausiert bis {{when}}",
     "waits": "Wie KI-Arbeit wartet",
     "at_once": "Gleichzeitige Aufrufe",
-    "at_once_line": "Wie viele Jobs die App gleichzeitig bewertet. Bei mehr als 8 kann dein Anbieter Aufrufe ablehnen, und die App wartet.",
-    "at_once_plan": "Wie viele Jobs die App gleichzeitig bewertet. Mit deinem Tarif laufen höchstens {{most}} Aufrufe gleichzeitig, für alle Aufgaben der App.",
+    "at_once_line": "Jobs, die die App gleichzeitig bewertet. Bei mehr als 8 kann dein Anbieter Aufrufe ablehnen.",
+    "at_once_plan": "Jobs, die die App gleichzeitig bewertet. Mit deinem Tarif laufen höchstens {{most}} KI-Aufrufe gleichzeitig.",
     "extra": "Bezahlte Zusatznutzung",
     "extra_line": "Wenn dein Tarif aufgebraucht ist, macht die App weiter und jeder Aufruf kostet Geld, falls dein Konto das erlaubt. Solange das aus ist, wartet die Arbeit, bis dein Tarif sich erneuert. Die Aufrufe, die das bemerken, können trotzdem einen Teil kosten."
   },
@@ -784,7 +785,7 @@
     "retry": "Erneut speichern"
   },
   "about": {
-    "version": "Finds you jobs {{version}}",
+    "version": "Version {{version}}",
     "build": {
       "release": "Release-Build.",
       "debug": "Entwicklungs-Build."
@@ -796,7 +797,7 @@
     },
     "licence": "Lizenz",
     "licence_name": "AGPL-3.0.",
-    "credits": "Danksagungen",
+    "sources": "Schriften und Daten",
     "fonts": "Die 2 Schriften stehen unter der SIL OFL 1.1.",
     "no_server": "Keine Anmeldung, kein Konto und kein Server von uns.",
     "data": "Orte stammen von GeoNames und Jobtitel von O*NET, beide unter CC BY 4.0. Die App hat die Daten verändert."
@@ -1097,7 +1098,6 @@
     "only_yours": "Sie kann nur nutzen, was in Mein Lebenslauf steht. Sie fügt nichts hinzu.",
     "edits_go": "Deine Änderungen gehen nicht in die neue Version über.",
     "write": "Schreiben",
-    "cost": "Das sind 1 bis 3 Aufrufe deines KI-Modells.",
     "export": "Als PDF exportieren",
     "exporting": "Export läuft",
     "exported": "Im Ordner Downloads gespeichert als {{file}}",
@@ -1739,8 +1739,7 @@
       "tip_one": "Bittet {{number}} Person um eine Empfehlung und sendet die Bewerbung innerhalb von {{days}}",
       "tip_other": "Bittet {{number}} Personen um eine Empfehlung und sendet die Bewerbung innerhalb von {{days}}",
       "tip_at_once_one": "Bittet {{number}} Person um eine Empfehlung und sendet die Bewerbung sofort",
-      "tip_at_once_other": "Bittet {{number}} Personen um eine Empfehlung und sendet die Bewerbung sofort",
-      "line": "Die Anfragen schreibt sie mit 1 bis 3 Aufrufen des KI-Modells."
+      "tip_at_once_other": "Bittet {{number}} Personen um eine Empfehlung und sendet die Bewerbung sofort"
     },
     "banner": {
       "signed_out": "{{site}} hat dich abgemeldet, bemerkt: {{when}}.",

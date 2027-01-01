@@ -91,13 +91,13 @@
     "jobs": "Jobs found",
     "scanning": "Scanning",
     "scanning_of": "Scanning, {{done}} of {{total}} sources. New jobs: {{found}}",
-    "never": "No scan yet",
-    "updated": "Updated {{when}}",
-    "scan_failed": "Scan failed {{when}}",
+    "never": "No scan yet.",
+    "last_scan": "Last scan: {{when}}.",
+    "scan_failed": "Scan failed.",
     "next_scan": "Next scan: {{when}}.",
     "next_open": "The next scan starts when you open the app.",
     "next_press": "The next scan starts when you press {{scan}}.",
-    "by_schedule": "The schedule started this scan.",
+    "next": "Next: {{when}}.",
     "scan_broke": "The scan of {{when}} failed",
     "interrupted": "The app closed during the scan.",
     "no_network": "The app could not reach any job board. Check your network.",
@@ -250,6 +250,8 @@
     "lowest": "Lowest first",
     "score": {
       "to_score": "Jobs to score: {{number}}",
+      "at_most": "{{words}}, at most about {{total}}",
+      "unpriced": "{{words}}, cost not known",
       "now": "Score now",
       "cost": "Each job is 1 call to your AI model.",
       "going": "Scoring, {{done}} of {{total}} jobs",
@@ -305,7 +307,7 @@
     "not_wanted": "No new job matches your job search",
     "change_wanted": "Change your job search",
     "apply": "Start application",
-    "apply_line": "“Start application” writes a resume for this job with 1 to 3 calls to your AI model, and puts the job in Applications. It sends nothing.",
+    "apply_line": "Writes a resume for this job. Sends nothing.",
     "applied": {
       "title": "Application started.",
       "writing": "The app is writing a resume for it. Nothing is sent.",
@@ -534,7 +536,7 @@
     "from_resume": "{{number}} suggested from your resume",
     "suggest": "Suggest titles from my resume",
     "again": "Suggest again",
-    "one_call": "This is 1 call to your AI model.",
+    "one_call": "1 AI call.",
     "reading": "Your AI model reads your resume now.",
     "read": "{{model}} read your resume.",
     "paid": {
@@ -671,7 +673,7 @@
       "covers": "nothing extra to pay",
       "used_up": "used up for now",
       "extra": "used up, so each call costs extra",
-      "no_call": "Until your plan resets, Test does not start a call.",
+      "no_call": "Starts no call until your plan resets.",
       "install": "How to install",
       "connect": "Connect",
       "none": "No AI app is signed in on this computer. If you pay for a Claude plan, set up Claude Code below. The app can't use ChatGPT, Gemini or Grok plans yet."
@@ -699,26 +701,25 @@
     "key_optional": "API key, if your server asks for one",
     "address": "Address",
     "key_note": "The key stays in this computer's keychain. The app sends it only to this provider.",
-    "check_note": "The check is 1 small call.",
-    "test_note": "Test makes 1 small call.",
-    "connecting_reads": "When you connect a provider, its model reads your resume 1 time to suggest job titles.",
-    "work_reads": "When you give a model your work, it reads your resume 1 time to suggest job titles.",
+    "check_note": "1 small AI call.",
+    "few_calls": "1 to 3 AI calls.",
+    "reads": "The model reads your resume 1 time and suggests job titles.",
     "call_cost": {
-      "per_call": "This call likely costs less than 2 cents.",
-      "small": "This call costs a fraction of a cent.",
-      "plan": "This call uses your plan. It costs extra only if the plan is used up.",
-      "plan_only": "This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra.",
+      "per_call": "Likely costs less than 2 cents.",
+      "small": "Costs a fraction of a cent.",
+      "plan": "On your plan. Costs extra once the plan is used up.",
+      "plan_only": "On your plan. Can cost extra once the plan is used up.",
       "covered": "Your plan covers the call.",
-      "free": "This call costs nothing.",
-      "unknown": "On a plan, this call costs extra only if the plan is used up. If you pay for each call, it likely costs less than 2 cents."
+      "free": "Costs nothing.",
+      "unknown": "Likely costs less than 2 cents, or runs on your plan."
     },
     "each_cost": {
       "per_call": "Each call likely costs less than {{cost}}.",
-      "plan": "Each call uses your plan. It costs extra only if the plan is used up.",
-      "plan_only": "Each call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra.",
+      "plan": "On your plan. Costs extra once the plan is used up.",
+      "plan_only": "On your plan. Can cost extra once the plan is used up.",
       "covered": "Your plan covers each call.",
       "free": "Each call costs nothing.",
-      "unknown": "On a plan, a call costs extra only if the plan is used up. If you pay for each call, it likely costs less than {{cost}}."
+      "unknown": "Each call likely costs less than {{cost}}, or runs on your plan."
     },
     "all_cost": {
       "per_call": "The app can repeat a failed call. After {{total}} in all, it starts no more. A running call can end above that.",
@@ -773,8 +774,8 @@
     "paused_until": "Paused until {{when}}",
     "waits": "How AI work waits",
     "at_once": "Calls at once",
-    "at_once_line": "How many jobs the app scores at the same time. Above 8, your provider may refuse calls, and the app waits.",
-    "at_once_plan": "How many jobs the app scores at the same time. Your plan runs {{most}} calls at once at most, for all the work in the app.",
+    "at_once_line": "Jobs the app scores at the same time. Above 8, your provider may refuse some calls.",
+    "at_once_plan": "Jobs the app scores at the same time. Your plan runs {{most}} AI calls at once at most.",
     "extra": "Paid extra usage",
     "extra_line": "Once your plan is used up, the app goes on and each call costs money, if your account allows it. While this is off, the work waits until your plan resets. The calls that find out can still cost a part."
   },
@@ -784,7 +785,7 @@
     "retry": "Save again"
   },
   "about": {
-    "version": "Finds you jobs {{version}}",
+    "version": "Version {{version}}",
     "build": {
       "release": "Release build.",
       "debug": "Development build."
@@ -796,7 +797,7 @@
     },
     "licence": "Licence",
     "licence_name": "AGPL-3.0.",
-    "credits": "Credits",
+    "sources": "Fonts and data",
     "fonts": "The 2 fonts are SIL OFL 1.1.",
     "no_server": "No sign-in, no account and no server of ours.",
     "data": "Places come from GeoNames and job titles from O*NET, both under CC BY 4.0. The app changed the data."
@@ -1097,7 +1098,6 @@
     "only_yours": "It can only use what My resume says. It adds nothing.",
     "edits_go": "Your edits don't carry over to the new version.",
     "write": "Write it",
-    "cost": "This is 1 to 3 calls to your AI model.",
     "export": "Export PDF",
     "exporting": "Exporting",
     "exported": "Saved in your Downloads folder as {{file}}",
@@ -1739,8 +1739,7 @@
       "tip_one": "Asks {{number}} person for a referral, then sends the application within {{days}}",
       "tip_other": "Asks {{number}} people for a referral, then sends the application within {{days}}",
       "tip_at_once_one": "Asks {{number}} person for a referral and sends the application at once",
-      "tip_at_once_other": "Asks {{number}} people for a referral and sends the application at once",
-      "line": "It writes the asks with 1 to 3 calls to the AI model."
+      "tip_at_once_other": "Asks {{number}} people for a referral and sends the application at once"
     },
     "banner": {
       "signed_out": "{{site}} signed you out, seen {{when}}.",
