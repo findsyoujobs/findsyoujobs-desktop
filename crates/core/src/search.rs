@@ -101,7 +101,7 @@ impl Search {
     fn located(&self) -> Vec<Located> {
         let wanted = self.places.iter();
         wanted
-            .filter_map(|place| self.index.locate(&place.label))
+            .filter_map(|place| self.index.locate_wanted(place))
             .collect()
     }
 

@@ -700,6 +700,15 @@ impl Index {
         }
     }
 
+    /// Where a wanted place is. The app reads its label only if it is not in the index, because a label can mean another
+    /// place too: "Georgia" is a country and a state.
+    pub(crate) fn locate_wanted(&self, place: &WantedPlace) -> Option<Located> {
+        match self.spot(place) {
+            Some(spot) => self.located(spot),
+            None => self.locate(&place.label),
+        }
+    }
+
     /// The place as the index names it, or `None` for one that is not in the index.
     pub(crate) fn known(&self, place: &WantedPlace) -> Option<WantedPlace> {
         match place.kind {
