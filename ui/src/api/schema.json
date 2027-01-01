@@ -1279,9 +1279,21 @@
             "$ref": "#/$defs/FieldChange"
           },
           "type": "array"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the source is, or null for a change of something else."
         }
       },
       "required": [
+        "source",
         "about",
         "fields",
         "can_undo"
@@ -5462,6 +5474,11 @@
           "type": "string"
         },
         {
+          "const": "person_gone",
+          "description": "The site has no page of them any more.",
+          "type": "string"
+        },
+        {
           "const": "not_connected",
           "description": "The site takes no message to them.",
           "type": "string"
@@ -8000,6 +8017,16 @@
         "typed"
       ],
       "title": "SourceFormat",
+      "type": "string"
+    },
+    "SourceKind": {
+      "description": "What a change of a source is of.",
+      "enum": [
+        "company",
+        "feed",
+        "job_board"
+      ],
+      "title": "SourceKind",
       "type": "string"
     },
     "Sources": {

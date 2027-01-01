@@ -1732,7 +1732,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "usage.summary",
-        description: "What the app's model work used and cost, by day, week or month: the spend, the calls, the runs, each kind of work, each model, and how much of the 2 spend limits is used",
+        description: "What the app's model work used and cost: the spend, the calls, the runs, each kind of work, each model, and how much of the 2 spend limits is used. Its totals cover this month by day, the last 4 weeks by week, and all the time since the first call by month",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
