@@ -50,10 +50,12 @@ const POSTING: &str = "/inmobi/jobs/8410783";
 /// Where the server of a recording gives no answer.
 const NEVER: &str = "/never";
 /// How long the app looks if a page sends more after an answer, and after a request that failed.
-const RESTS: Duration = Duration::from_secs(2);
+const RESTS: Duration = Duration::from_secs(3);
 const RETRIES: Duration = Duration::from_secs(5);
 /// How long the server of a recording takes for a slow answer. An idle app has 1 pause to press too early.
 const A_WHILE: Deadline = Deadline::lasting(Duration::from_secs(7));
+/// The longest time between the starts of 2 requests in the 10 uploads that the old app recorded on Ashby.
+const LONGEST_GAP: Deadline = Deadline::lasting(Duration::from_millis(2_040));
 /// A limit that no wait of the app has.
 const ENDLESS: Duration = Duration::MAX;
 const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
@@ -1484,8 +1486,8 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
 /// It answers at `/slow` and `/failed` once the app gave the page a while, at `/pause` once the app looks if
-/// the page sends more, and at `/long-pause` once it does so after a failed request. At `/overlap` it
-/// answers each request when the next one comes.
+/// the page sends more, and at `/long-pause` once it does so after a failed request. At `/longest-gap` it
+/// answers the longest gap later than at `/pause`, and at `/overlap` each request when the next one comes.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
     let employer = FakeLlm::start().await?;
     let (clock, waits, last) = (app.ctx.clock.clone(), app.seam.waits(), Mutex::new(None));
@@ -1496,6 +1498,7 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
             "/failed",
             "/pause",
             "/long-pause",
+            "/longest-gap",
             "/overlap",
             NEVER,
         ]
@@ -1517,6 +1520,10 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
                 "/slow" | "/failed" => drop(clock.within(A_WHILE, waits_for(ENDLESS)).await),
                 "/pause" => waits_for(RESTS).await,
                 "/long-pause" => waits_for(RETRIES).await,
+                "/longest-gap" => {
+                    waits_for(RESTS).await;
+                    drop(clock.within(LONGEST_GAP, waits_for(ENDLESS)).await);
+                }
                 "/overlap" => drop(came.await),
                 _ => waits_for(ENDLESS).await,
             }
@@ -1846,6 +1853,11 @@ async fn r11_32_a_pause_in_an_upload_is_not_its_end() -> Outcome {
         sends(&app, between).await?,
         ["/slow", "/storage", "/pressed"]
     );
+    let as_long_as_ashby = r#"await post("/answered", "name");
+  await fetch("/longest-gap");
+  await post("/storage", file());"#;
+    let steps = ["/answered", "/storage", "/pressed"];
+    assert_eq!(sends(&app, as_long_as_ashby).await?, steps);
     let after_a_failure = r#"await post("/failed", file());
   await fetch("/long-pause");
   await post("/storage", file());"#;

@@ -94,9 +94,9 @@ impl Deadline {
     pub const UPLOAD: Self = Self(Duration::from_mins(1));
 
     /// From the last answer that a page got to the moment it has nothing more to send. In 10 recorded
-    /// uploads on Ashby, 2 requests began at most 2.04 s apart, the answer to the first one included. In the
-    /// 10 recorded on Greenhouse, the press came 2.7 s after the answer or later, so this costs them nothing.
-    pub const PAGE_RESTS: Self = Self(Duration::from_secs(2));
+    /// uploads on Ashby, 2 requests began at most 2.04 s apart, and the answer to the first one came in
+    /// that time. So each pause was shorter than 2.04 s, and this leaves half of that as room.
+    pub const PAGE_RESTS: Self = Self(Duration::from_secs(3));
 
     /// The same after a failed request, which a page may send again after a pause of its own.
     pub const PAGE_RETRIES: Self = Self(Duration::from_secs(5));
