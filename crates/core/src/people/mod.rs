@@ -847,6 +847,18 @@ mod tests {
         Ok(())
     }
 
+    fn pause(signal: Signal, meter: Option<Meter>) -> Pause {
+        Pause {
+            signal,
+            meter: meter.map(|meter| meter.name().to_owned()),
+            counted: json!([]),
+            wait_ms: 600_000,
+            started_at: NOW,
+            until_at: Some(NOW + 600_000),
+            cleared_at: None,
+        }
+    }
+
     #[tokio::test]
     async fn r12_7_the_screens_hear_when_a_pause_ends() -> Result<(), Box<dyn Error>> {
         for (signal, meter) in [
@@ -856,18 +868,82 @@ mod tests {
             let folder = TempDir::new()?;
             let (ctx, seam) = core(&folder)?;
             let wait = Duration::from_mins(10);
-            let pause = Pause {
-                signal,
-                meter: meter.map(|meter| meter.name().to_owned()),
-                counted: json!([]),
-                wait_ms: 600_000,
-                started_at: NOW,
-                until_at: Some(NOW + 600_000),
-                cleared_at: None,
-            };
+            let pause = pause(signal, meter);
             let keep = move |db: &Connection| store::pause(db, &pause);
             ctx.store.write(keep).await?;
             is_told_after(&ctx, &seam, wait).await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn r12_7_a_pause_of_all_work_is_the_only_one_that_the_account_names()
+    -> Result<(), Box<dyn Error>> {
+        let folder = TempDir::new()?;
+        let (ctx, _) = core(&folder)?;
+        let both = |db: &Connection| {
+            store::pause(db, &pause(Signal::Limit, Some(Meter::Invites)))?;
+            let named = |db| {
+                let named = pauses_now(&Desk::read(db, NOW)?, NOW).into_iter();
+                Ok::<_, StoreError>(named.map(|one| one.signal).collect::<Vec<_>>())
+            };
+            let before = named(db)?;
+            store::pause(db, &pause(Signal::Throttled, None))?;
+            Ok([before, named(db)?])
+        };
+        let named = ctx.store.write(both).await?;
+        assert_eq!(named, [[Signal::Limit], [Signal::Throttled]]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn r12_7_a_repeat_is_queued_only_while_it_is_due_and_for_whoever_asked_first()
+    -> Result<(), Box<dyn Error>> {
+        let folder = TempDir::new()?;
+        let (ctx, _) = core(&folder)?;
+        for (id, by) in [
+            ("by-hand", RequestedBy::User),
+            ("by-casey", RequestedBy::Agent),
+        ] {
+            let stopped = move |db: &Connection| {
+                let subject = Subject {
+                    application_id: Some(id.to_owned()),
+                    ..Subject::default()
+                };
+                let new = ops::New {
+                    id: id.to_owned(),
+                    kind: FIND.to_owned(),
+                    requested_by: by,
+                    subject,
+                    input: json!({ "page": 2 }),
+                    retry_of: None,
+                    batch_id: None,
+                    parent_id: None,
+                    created_at: NOW,
+                };
+                ops::enqueue(db, &new)?;
+                ops::claim(db, id, NOW)?;
+                let end = ops::End::Failed {
+                    code: ErrorCode::PeoplePaused.to_string(),
+                    detail: String::new(),
+                };
+                ops::end(db, id, State::Running, &end, NOW, 0).map(drop)
+            };
+            ctx.store.write(stopped).await?;
+            let last = move |db: &Connection| {
+                let mut finds = store::tries(db, FIND)?.into_iter();
+                let last = finds.find(|last| last.application_id == id);
+                let Some(last) = last else { return Ok(None) };
+                let input = ops::input(db, &last.id)?;
+                Ok(Some((last.state, last.requested_by, last.repeats, input)))
+            };
+            let input = json!({ "page": 2 });
+            ctx.runner.repeat_if(id, |_| Ok(false)).await?;
+            let stopped = Some((State::Failed, by, None, input.clone()));
+            assert_eq!(ctx.store.read(last).await?, stopped);
+            ctx.runner.repeat_if(id, |_| Ok(true)).await?;
+            let repeat = Some((State::Queued, by, Some(State::Failed), input));
+            assert_eq!(ctx.store.read(last).await?, repeat);
         }
         Ok(())
     }
