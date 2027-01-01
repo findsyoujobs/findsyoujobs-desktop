@@ -595,7 +595,7 @@ Applications is a board of every application by stage. Boards: `Apps`, `AppsDark
 
 An empty column is a dashed `ring` box.
 
-**A card** is a button (`panel`, radius 14, padding 12) with a 30 px avatar (radius 9), the title (13.5 px, 600), the company (12 px), and a 34 by 24 px score badge (13 px, 800) in its tone ([section 3.5][s-tones]). An optional 22 px badge pill names a state, such as "Casey asked · a CAPTCHA" (`warnInk` on `warnSoft`) or "You logged this one" (`ink2` on `fill`). Then come the 4 segments and a footer with the next step (12 px, 700) and the meta (`mute`), such as "P0 · today", "P2 · sent Dec 7" or "Sent Nov 28".
+**A card** is a button (`panel`, radius 14, padding 12) with a 30 px avatar (radius 9), the title (13.5 px, 600), the company (12 px), and a 34 by 24 px score badge (13 px, 800) in its tone ([section 3.5][s-tones]). In a column under 206 px, the title and the company stand below the avatar and the score and take the card's whole width. Beside them the title would have less than 100 px, and "Deployed" needs 65 px. The board draws no such column. An optional 22 px badge pill names a state, such as "Casey asked · a CAPTCHA" (`warnInk` on `warnSoft`) or "You logged this one" (`ink2` on `fill`). Then come the 4 segments and a footer with the next step (12 px, 700) and the meta (`mute`), such as "P0 · today", "P2 · sent Dec 7" or "Sent Nov 28". A next step longer than the card wraps, because a date of another year, such as "Seeking referral · Dec 30, 2026", needs more than the 144 px of the narrowest card.
 
 **The 4 segments** are 4 px bars for "Tailored resume", "Cover letter", "Referral asks" and "Apply". Each one's tooltip reads its name and state, such as "Apply: stopped".
 

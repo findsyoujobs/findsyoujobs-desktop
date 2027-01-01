@@ -105,6 +105,28 @@ test("the board groups each application under its stage, counts those in progres
   expect(screen.getByRole("button", { name: "Applications", current: "page" }).textContent).toBe("Applications2");
 });
 
+test("ui.md section 4.5: a card narrower than the board draws has its title below the avatar and the score, where a long word fits", async () => {
+  const { card, ...rest } = application("Forward Deployed Engineer");
+  await launch(fakeCore({ applications: [{ ...rest, card: { ...card, score: 88 } }] }));
+  const score = await screen.findByTitle("How well the job fits you, of 100");
+  const title = screen.getByText("Forward Deployed Engineer").parentElement;
+  expect([...(score.closest("button")?.classList ?? [])]).toContain("@container");
+  expect([...(score.parentElement?.classList ?? [])]).toContain("flex-wrap");
+  expect([...(title?.classList ?? [])]).toEqual(expect.arrayContaining(["order-last", "basis-full", "@min-[182px]:order-none", "@min-[182px]:flex-1"]));
+  expect([...score.classList]).toContain("ms-auto");
+});
+
+test.each([
+  ["a stage", "offer", null, /^Offer · /],
+  ["a coding test", "interviewing", { kind: "assessment", received_at: 0, due_on: "2026-12-23" }, /^Coding test, due /],
+  ["a reply", "interviewing", { kind: "interview", received_at: 0, due_on: null }, /^Replied /],
+] as const)("ui.md section 4.5: %s with a date of another year wraps on a narrow card, and its date stays whole", async (_what, stage, news, words) => {
+  const { card, ...rest } = application("Forward Deployed Engineer");
+  await launch(fakeCore({ applications: [{ ...rest, card: { ...card, stage, news } }] }));
+  const next = await screen.findByText(words);
+  expect([...next.classList]).not.toContain("truncate");
+});
+
 test("SRI-82: a rejected application stays in sight, and Hide rejected says how many it hides, also in a search", async () => {
   const { user } = await launch(three());
   const hide = await screen.findByRole("switch", { name: "Hide rejected" });
