@@ -378,6 +378,21 @@ fn glassdoor_gets_the_number_of_each_place_and_of_a_whole_country() -> Checked {
     Ok(())
 }
 
+/// Glassdoor ends its mark with the job's id, or writes `:` and a second number behind it.
+#[test]
+fn a_text_of_glassdoor_belongs_to_the_job_with_the_whole_id_in_its_mark() -> Checked {
+    let text = &row("glassdoor")?.text;
+    for (page, id, start) in [
+        ("glassdoor", "1010362731432", "101036273143"),
+        ("glassdoor-structure", "1010366068122", "101036606812"),
+    ] {
+        let page = Document::from(fixture(&format!("boards/{page}.html"))?);
+        let texts = |id: &str| page.select(&text.replace("{id}", id)).length();
+        assert_eq!((texts(id), texts(start)), (1, 0), "{id}");
+    }
+    Ok(())
+}
+
 #[test]
 fn a_board_finds_an_indian_city_without_the_long_sign_on_its_vowels() -> Checked {
     for name in ["naukri", "foundit", "instahyre", "indeed"] {

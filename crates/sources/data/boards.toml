@@ -145,7 +145,7 @@ company = "[class*='EmployerProfile_compactEmployerName']"
 place = "[data-test='emp-location']"
 facts = "[data-test='detailSalary'], [data-test='emp-location']"
 posted = "[data-test='job-age']"
-text = "[data-brandviews*='joblisting-serp-page'][data-brandviews*='jlid={id}']"
+text = "[data-brandviews*='joblisting-serp-page'][data-brandviews$='jlid={id}'], [data-brandviews*='joblisting-serp-page'][data-brandviews*='jlid={id}:']"
 opens = "beside"
 seconds_a_job = 7
 dismiss = "[data-test='auth-modal-close-button']"
