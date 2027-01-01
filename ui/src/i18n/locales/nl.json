@@ -1383,7 +1383,6 @@
   },
   "row": {
     "title": "Stappen",
-    "resume": "Je cv voor deze baan schrijven",
     "resume_done": "Je cv voor deze baan geschreven",
     "open": "Het formulier openen",
     "opened": "Het formulier geopend",
@@ -1392,7 +1391,6 @@
     "see": "Bekijken",
     "pressed": "Op Verzenden gedrukt",
     "refused": "Het formulier bleef open na het verzenden",
-    "code_typed": "De code ingevuld",
     "submit": "Op Verzenden drukken",
     "stop": "Stoppen voor het verzenden",
     "receipt": "De ontvangstbevestiging gevonden",
@@ -1403,8 +1401,7 @@
     "live": "Rechtstreeks",
     "picture": "Afbeelding van de pagina, {{when}}",
     "last": "De laatste pagina",
-    "reopen": "Terug naar Bezig",
-    "unread": "De stappen gingen niet open"
+    "reopen": "Terug naar Bezig"
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",

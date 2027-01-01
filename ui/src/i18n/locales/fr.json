@@ -1389,7 +1389,6 @@
   },
   "row": {
     "title": "Étapes",
-    "resume": "Écrire votre CV pour ce poste",
     "resume_done": "CV écrit pour ce poste",
     "open": "Ouvrir le formulaire",
     "opened": "Formulaire ouvert",
@@ -1398,7 +1397,6 @@
     "see": "Les voir",
     "pressed": "Envoi pressé",
     "refused": "Le formulaire est resté ouvert après l'envoi",
-    "code_typed": "Code saisi",
     "submit": "Presser Envoyer",
     "stop": "S'arrêter avant l'envoi",
     "receipt": "Accusé de réception trouvé",
@@ -1409,8 +1407,7 @@
     "live": "En direct",
     "picture": "Image de la page, {{when}}",
     "last": "La dernière page",
-    "reopen": "Remettre dans En cours",
-    "unread": "Les étapes ne se sont pas ouvertes"
+    "reopen": "Remettre dans En cours"
   },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",

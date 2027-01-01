@@ -1383,7 +1383,6 @@
   },
   "row": {
     "title": "Schritte",
-    "resume": "Deinen Lebenslauf für diese Stelle schreiben",
     "resume_done": "Deinen Lebenslauf für diese Stelle geschrieben",
     "open": "Das Formular öffnen",
     "opened": "Das Formular geöffnet",
@@ -1392,7 +1391,6 @@
     "see": "Ansehen",
     "pressed": "Auf Absenden gedrückt",
     "refused": "Das Formular blieb nach dem Absenden offen",
-    "code_typed": "Den Code eingegeben",
     "submit": "Auf Absenden drücken",
     "stop": "Vor dem Absenden anhalten",
     "receipt": "Die Empfangsbestätigung gefunden",
@@ -1403,8 +1401,7 @@
     "live": "Live",
     "picture": "Bild der Seite, {{when}}",
     "last": "Die letzte Seite",
-    "reopen": "Zurück zu In Arbeit",
-    "unread": "Die Schritte ließen sich nicht öffnen"
+    "reopen": "Zurück zu In Arbeit"
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",

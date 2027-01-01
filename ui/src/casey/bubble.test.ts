@@ -72,6 +72,9 @@ test("in the smallest window the last row of each page scrolls clear of Casey's 
     await vi.waitFor(() => expect(document.querySelector("main[aria-busy='true'], main [aria-busy='true']:not([aria-label])")).toBeNull());
     pages.set(title, { ...smallest, html: pageNow() });
   }
+  const row = pages.get("A row");
+  const steps = await laidOut(new Map(row && [["A row", row]]), (page) => (page.querySelector("main [aria-label='Steps']") as Element).getBoundingClientRect().width);
+  expect(steps.get("A row")).toBe(320);
   const measured = await laidOut(pages, rooms);
   expect([...measured.keys()]).toEqual([...pages.keys()]);
   expect([...measured].filter(([, px]) => px.length === 0 || px.some((room) => room < 11))).toEqual([]);

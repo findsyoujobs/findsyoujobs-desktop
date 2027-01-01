@@ -1395,7 +1395,6 @@
   },
   "row": {
     "title": "Kroki",
-    "resume": "Napisać CV pod tę ofertę",
     "resume_done": "Napisano CV pod tę ofertę",
     "open": "Otworzyć formularz",
     "opened": "Otwarto formularz",
@@ -1404,7 +1403,6 @@
     "see": "Zobacz je",
     "pressed": "Naciśnięto Wyślij",
     "refused": "Formularz pozostał otwarty po wysłaniu",
-    "code_typed": "Wpisano kod",
     "submit": "Nacisnąć Wyślij",
     "stop": "Zatrzymać się przed wysłaniem",
     "receipt": "Znaleziono potwierdzenie",
@@ -1415,8 +1413,7 @@
     "live": "Na żywo",
     "picture": "Obraz strony, {{when}}",
     "last": "Ostatnia strona",
-    "reopen": "Przenieś z powrotem do W toku",
-    "unread": "Nie udało się otworzyć kroków"
+    "reopen": "Przenieś z powrotem do W toku"
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",

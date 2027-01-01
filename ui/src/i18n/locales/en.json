@@ -1383,7 +1383,6 @@
   },
   "row": {
     "title": "Steps",
-    "resume": "Write your resume for this job",
     "resume_done": "Wrote your resume for this job",
     "open": "Open the form",
     "opened": "Opened the form",
@@ -1392,7 +1391,6 @@
     "see": "See them",
     "pressed": "Pressed Submit",
     "refused": "The form stayed open after Submit",
-    "code_typed": "Typed the code",
     "submit": "Press Submit",
     "stop": "Stop before Submit",
     "receipt": "Found the receipt",
@@ -1403,8 +1401,7 @@
     "live": "Live",
     "picture": "Picture of the page, {{when}}",
     "last": "The last page",
-    "reopen": "Move back to Working",
-    "unread": "The steps did not open"
+    "reopen": "Move back to Working"
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",

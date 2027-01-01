@@ -1389,7 +1389,6 @@
   },
   "row": {
     "title": "Etapas",
-    "resume": "Escrever seu currículo para esta vaga",
     "resume_done": "Currículo escrito para esta vaga",
     "open": "Abrir o formulário",
     "opened": "Formulário aberto",
@@ -1398,7 +1397,6 @@
     "see": "Ver",
     "pressed": "Enviar pressionado",
     "refused": "O formulário continuou aberto depois de Enviar",
-    "code_typed": "Código digitado",
     "submit": "Pressionar Enviar",
     "stop": "Parar antes de Enviar",
     "receipt": "Recibo encontrado",
@@ -1409,8 +1407,7 @@
     "live": "Ao vivo",
     "picture": "Imagem da página, {{when}}",
     "last": "A última página",
-    "reopen": "Voltar a Em andamento",
-    "unread": "As etapas não abriram"
+    "reopen": "Voltar a Em andamento"
   },
   "mailbox": {
     "line": "O único endereço que toda a sua busca de emprego usa.",

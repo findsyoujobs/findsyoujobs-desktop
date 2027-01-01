@@ -1389,7 +1389,6 @@
   },
   "row": {
     "title": "Passaggi",
-    "resume": "Scrivere il tuo CV per questo lavoro",
     "resume_done": "Ha scritto il tuo CV per questo lavoro",
     "open": "Aprire il modulo",
     "opened": "Ha aperto il modulo",
@@ -1398,7 +1397,6 @@
     "see": "Vedile",
     "pressed": "Ha premuto Invia",
     "refused": "Il modulo è rimasto aperto dopo l'invio",
-    "code_typed": "Ha inserito il codice",
     "submit": "Premere Invia",
     "stop": "Fermarsi prima dell'invio",
     "receipt": "Ha trovato la ricevuta",
@@ -1409,8 +1407,7 @@
     "live": "In diretta",
     "picture": "Immagine della pagina, {{when}}",
     "last": "L'ultima pagina",
-    "reopen": "Riporta in In corso",
-    "unread": "I passaggi non si sono aperti"
+    "reopen": "Riporta in In corso"
   },
   "mailbox": {
     "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",

@@ -21,7 +21,7 @@ export type Known = { application: Application; form: ApplicationForm | undefine
 
 const titles = {
   opening: "row.open", opened: "row.opened", puzzle: "applications.needs.is.captcha", pressed: "row.pressed", refused: "row.refused",
-  code_asked: "applications.needs.is.email_code", code_typed: "row.code_typed",
+  code_asked: "applications.needs.is.email_code",
 } as const satisfies { [kind in RunStep["kind"]]?: string };
 const starts = ["chrome", "resume", "opening"] as const;
 const told: readonly MailKind[] = ["confirmation", "interview", "assessment", "rejection", "offer"];
@@ -102,8 +102,8 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step }: Known
   const why = last?.code && last.code !== "needs_answer" && last.code !== "cancelled" ? t(`error.${last.code}`) : undefined;
   const open: Step = { says: t("row.open"), is: "next", act: now === undefined ? { name: t("sending.start"), of: "card" } : undefined };
   if (now === undefined) return canSend ? [open, submit(true)] : [];
-  if (now.of === "resume") return [now.is === "going" ? { says: t("row.resume"), is: "now", line: now.says } : { says: t("row.resume"), is: "ask", line: now.says, act: now.act === undefined ? undefined : { name: now.act, of: "card" } }, open, submit(true)];
-  const ask: Step = { says: now.says, is: now.is === "going" ? "now" : "ask", line: why, act: now.act === undefined ? undefined : { name: now.act, of: "card" } };
+  const ask: Step = { says: now.says, is: now.is === "going" ? "now" : "ask", line: now.of === "form" ? why : undefined, act: now.act === undefined ? undefined : { name: now.act, of: "card" } };
+  if (now.of === "resume") return [ask, open, submit(true)];
   return canSend && card.form !== "closed" ? [ask, submit(false)] : [ask];
 }
 

@@ -48,7 +48,7 @@ function says(core: FakeCore, steps: readonly RunStep[], ended_at: number | null
 /** Opens the row of an application whose run stands at `step` already. */
 async function launchAt(step: string | null, ...pages: LivePage[]) {
   const made = application(id, "Tideline", "queued");
-  const core = fakeCore({ applications: [{ ...made, history: [], card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, resume: "ready" } }] });
+  const core = fakeCore({ applications: [{ ...made, history: [], card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, resume: "ready" } }, application("Data Engineer", "Nexwave")] });
   core.answers.set("apply.get", formOf(id, { going }));
   core.answers.set("operations.get", runOf("op-1", step));
   says(core, filling);
@@ -89,6 +89,13 @@ async function runEnds(core: FakeCore, steps: readonly RunStep[], ...runs: FormR
   core.answers.set("apply.get", formOf(id, { runs }));
   await pagesChange(core);
   await runGoes(null);
+}
+
+/** Holds each call of an action until the function it returns runs. */
+function holdsBack(core: FakeCore, action: string): () => void {
+  let free = () => {};
+  core.holds.set(action, new Promise((resolve) => (free = resolve)));
+  return () => free();
 }
 
 function sent(core: FakeCore, action: string): unknown[] {
@@ -300,6 +307,98 @@ test("the steps grow as the run does: what it did, what it does now, and the pre
   expect(rows[2]?.querySelector(".border-dotted")).toBeNull();
 });
 
+test("while the run goes on, the app asks for no last picture", async () => {
+  const { core } = await launch(page);
+  await waitFor(() => expect(shown()).toHaveLength(3));
+  const reads = sent(core, "apply.steps").length;
+  await pagesChange(core, page);
+  await waitFor(() => expect(sent(core, "apply.steps")).toHaveLength(reads + 1));
+  expect(sent(core, "apply.picture")).toEqual([]);
+});
+
+test("changes that come while the app reads the steps bring 1 more read", async () => {
+  const { core } = await launch(page);
+  await waitFor(() => expect(shown()).toHaveLength(3));
+  const reads = sent(core, "apply.steps").length;
+  const free = holdsBack(core, "apply.steps");
+  for (const note of ["filling", "filling", "filling"]) await runGoes(note);
+  await waitFor(() => expect(sent(core, "apply.steps")).toHaveLength(reads + 1));
+  free();
+  await waitFor(() => expect(sent(core, "apply.steps")).toHaveLength(reads + 2));
+});
+
+test("another row never shows the steps, the stop or the failure of the row before it", async () => {
+  const { core, user } = await launch(page);
+  await waitFor(() => expect(shown()).toHaveLength(3));
+  await screen.findByRole("button", { name: "Stop this application" });
+  const first = holdsBack(core, "apply.steps");
+  await runGoes("filling");
+  const second = holdsBack(core, "apply.steps");
+  await user.click(screen.getByRole("button", { name: /^Nexwave:/ }));
+  await screen.findByRole("heading", { name: "Data Engineer" });
+  await waitFor(() => expect(shown()).toEqual(["You logged this application | Nov 30"]));
+  expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
+  first();
+  await waitFor(() => expect(sent(core, "apply.steps").at(-1)).toEqual({ id: "Data Engineer" }));
+  expect(shown()).toEqual(["You logged this application | Nov 30"]);
+  says(core, []);
+  second();
+  core.refusals.set("applications.set_settled", { code: "store_busy", detail: "" });
+  await user.click(screen.getByRole("button", { name: "More: Tideline" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Mark as settled" }));
+  await screen.findByRole("alert");
+  expect(within(screen.getByRole("main")).queryByRole("alert")).toBeNull();
+});
+
+test("no step is read for a row that the candidate left", async () => {
+  const { core, user } = await launch(page);
+  await waitFor(() => expect(shown()).toHaveLength(3));
+  await user.click(screen.getByRole("button", { name: "Discover" }));
+  await waitFor(() => expect(core.live.shown()).toBeUndefined());
+  const reads = sent(core, "apply.steps").length;
+  await pagesChange(core, page);
+  await waitFor(() => expect(sent(core, "browser.pages").length).toBeGreaterThan(1));
+  expect(sent(core, "apply.steps")).toHaveLength(reads);
+});
+
+test("the step that runs comes into view, except while the pointer rests on the list", async () => {
+  const { core } = await launch(page);
+  await waitFor(() => expect(shown()).toHaveLength(3));
+  const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+  const done = [step("opened"), step("page", "done", { page: 1, fields: [email] })];
+  says(core, [...done, step("page", "now", { page: 2 })]);
+  await pagesChange(core, page);
+  await waitFor(() => expect(shown()).toHaveLength(3));
+  await waitFor(() => expect(scrolled).toHaveBeenCalledWith({ block: "nearest" }));
+  const list = screen.getByRole("list");
+  const matches = list.matches.bind(list);
+  list.matches = (what: string) => what === ":hover" || matches(what);
+  scrolled.mockClear();
+  says(core, [...done, step("page", "done", { page: 2 }), step("page", "now", { page: 3 })]);
+  await pagesChange(core, page);
+  await waitFor(() => expect(shown()).toHaveLength(4));
+  expect(scrolled).not.toHaveBeenCalled();
+});
+
+test("nobody takes a page before its form is there", async () => {
+  const { core } = await launch({ ...page, answers: null });
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  core.live.send(7, "the posting");
+  await waitFor(() => expect(theFrame().getAttribute("aria-busy")).toBe("false"));
+  expect(screen.queryByRole("button", { name: "Take control" })).toBeNull();
+});
+
+test("a resume that the app just wrote takes the place of nothing", async () => {
+  const { core } = await launch();
+  core.answers.set("apply.get", formOf(id));
+  says(core, []);
+  await runGoes(null);
+  expect(await screen.findByText("Nothing to show.")).toBeTruthy();
+  core.answers.set("documents.get", { application_id: id, writing: null, failed: null, refused: null, document: written });
+  await emit(eventChannel, { type: "operation.changed", id: "op-2", kind: "tailor", state: "succeeded", progress: null, progress_note: null, error_code: null });
+  expect(await screen.findByRole("heading", { name: "Asha Verma" })).toBeTruthy();
+});
+
 test("See them opens what went in the form, and closes it again", async () => {
   const { core, user } = await launch(page);
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "now", { page: 2 }), step("submit", "planned")]);
@@ -397,6 +496,9 @@ test("a sent application keeps its steps and the last picture of its form", asyn
   await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "done", { page: 2, fields: [field("Notice period", "filled", "60 days"), field("Fax", "empty")] }), step("pressed", "done", { at: at(9, 41) })], run);
   await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Interview | 9:46 AM", "Settled"]));
   const picture = await screen.findByRole("img", { name: "Picture of the page, 9:42 AM" });
+  await pagesChange(core);
+  await waitFor(() => expect(sent(core, "apply.steps").length).toBeGreaterThan(2));
+  expect(sent(core, "apply.picture")).toHaveLength(1);
   expect(picture.getAttribute("src")).toBe("data:image/png;base64,iVBORw0KGgo=");
   expect(screen.queryByText("Live")).toBeNull();
   expect(await violations()).toEqual([]);
@@ -428,7 +530,7 @@ test("the steps that the core does not give say why, and Try again brings them",
   core.refusals.set("apply.steps", { code: "store_busy", detail: "" });
   await pagesChange(core, page);
   const failure = within(await screen.findByRole("alert"));
-  expect(failure.getByText("The steps did not open")).toBeTruthy();
+  expect(failure.getByText("The state of the form did not open")).toBeTruthy();
   core.refusals.clear();
   await user.click(failure.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());

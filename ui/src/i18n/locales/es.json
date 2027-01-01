@@ -1389,7 +1389,6 @@
   },
   "row": {
     "title": "Pasos",
-    "resume": "Escribir tu currículum para este empleo",
     "resume_done": "Escribió tu currículum para este empleo",
     "open": "Abrir el formulario",
     "opened": "Abrió el formulario",
@@ -1398,7 +1397,6 @@
     "see": "Verlas",
     "pressed": "Pulsó Enviar",
     "refused": "El formulario siguió abierto después de Enviar",
-    "code_typed": "Escribió el código",
     "submit": "Pulsar Enviar",
     "stop": "Parar antes de Enviar",
     "receipt": "Encontró el acuse de recibo",
@@ -1409,8 +1407,7 @@
     "live": "En directo",
     "picture": "Imagen de la página, {{when}}",
     "last": "La última página",
-    "reopen": "Devolver a En marcha",
-    "unread": "Los pasos no se abrieron"
+    "reopen": "Devolver a En marcha"
   },
   "mailbox": {
     "line": "La única dirección que usa toda tu búsqueda de empleo.",

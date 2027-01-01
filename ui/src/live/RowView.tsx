@@ -129,7 +129,7 @@ function Failures({ shell: { t }, state, sending, tracked: { opened, unsettled }
       {unsaved && <Failure t={t} title={unsaved.what === "stage" ? t("unsaved.title", { value: t("applications.detail.stage") }) : t("applications.detail.posting_unopened")} error={unsaved.error} again={t("failed.retry")} retry={unsaved.retry} />}
       {unsettled && unsettled.id === opened?.id && <Failure t={t} title={t("applications.failed.settle")} error={unsettled.error} />}
       {failed && failed.act !== "code" && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} />}
-      {state.unread && <Failure t={t} title={t("row.unread")} error={state.unread.error} again={t("failed.retry")} retry={state.unread.retry} />}
+      {state.unread && <Failure t={t} title={t("sending.unopened")} error={state.unread.error} again={t("failed.retry")} retry={state.unread.retry} />}
     </>
   );
 }
