@@ -89,8 +89,8 @@ const OF_THE_APP: [Duration; 3] = [
 ];
 /// A wait of a test that lasts this long fails. CI ends a test after 5 minutes and says less.
 const TOO_LONG: Deadline = Deadline::lasting(Duration::from_mins(4));
-/// A program in the data folder that writes down each start of Chrome, for the tests that ask which Chrome started.
-const NOTES_EACH_START: &str = "notes-each-start";
+/// A program in the data folder that does something before each start of Chrome, for the tests of such a start.
+const BEFORE_CHROME: &str = "before-chrome";
 const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
@@ -152,9 +152,9 @@ impl App {
         let store = Arc::new(Store::open(folder.path())?);
         let clock = Arc::new(clock);
         let (of_chrome, chrome) = Clock::seam(NOW, 0);
-        let notes = folder.path().join(NOTES_EACH_START);
-        let chromes = match notes.exists() {
-            true => vec![notes],
+        let before_chrome = folder.path().join(BEFORE_CHROME);
+        let chromes = match before_chrome.exists() {
+            true => vec![before_chrome],
             false => installed_at(),
         };
         let ctx = Ctx {
@@ -203,23 +203,25 @@ impl App {
         Ok(app)
     }
 
-    /// The same, and it writes down each Chrome that it starts.
-    async fn that_notes_each_start() -> Outcome<Self> {
+    /// The same, and a shell runs `command` before each start of Chrome.
+    async fn that_runs_before_chrome(command: &str) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
         let chrome = chrome.ok_or("this computer has no Google Chrome")?;
-        let notes = format!(
-            "#!/bin/sh\necho \"$*\" >>\"$0.txt\"\nexec '{}' \"$@\"\n",
-            chrome.display()
-        );
-        write_program(&folder.path().join(NOTES_EACH_START), &notes)?;
+        let program = format!("#!/bin/sh\n{command}\nexec '{}' \"$@\"\n", chrome.display());
+        write_program(&folder.path().join(BEFORE_CHROME), &program)?;
         Self::ready_in(folder).await
+    }
+
+    /// The same, and it writes down each Chrome that it starts.
+    async fn that_notes_each_start() -> Outcome<Self> {
+        Self::that_runs_before_chrome(r#"echo "$*" >>"$0.txt""#).await
     }
 
     /// Each Chrome that the app started to visit sites, the oldest first.
     fn started(&self) -> Outcome<Vec<&'static str>> {
         let visits_sites = format!("--user-data-dir={}/chrome ", self.folder.path().display());
-        let notes = self.folder.path().join(format!("{NOTES_EACH_START}.txt"));
+        let notes = self.folder.path().join(format!("{BEFORE_CHROME}.txt"));
         let notes = fs::read_to_string(notes)?;
         let starts = notes.lines().filter(|flags| flags.contains(&visits_sites));
         let kind = |flags: &str| match flags.contains("BackgroundFetch") {
@@ -1034,6 +1036,18 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     Ok(form)
 }
 
+/// A busy computer starts Chrome in more time than a test gives the app to begin its next wait.
+#[tokio::test]
+async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
+    let app = App::that_runs_before_chrome("sleep 5").await?;
+    let (_employer, id) = application_on(&app, NICE, "").await?;
+    app.call("apply.start", json!({ "id": id })).await?;
+    let run = &app.ended(&id).await?["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+    app.closed().await
+}
+
 /// What a test run held back, as the folder of its pictures says it.
 fn held_back(run: &Value) -> Outcome<Vec<Value>> {
     let folder = run["folder"].as_str().ok_or("the run has no folder")?;
@@ -1543,7 +1557,7 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 /// the page sends more, and at `/long-pause` once it does so after a failed request. At `/longest-gap` it
 /// answers the longest gap later than at `/pause`, and at `/overlap` each request when the next one comes.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
-    let employer = FakeLlm::start().await?;
+    let employer = FakeLlm::site().await?;
     let (clock, waits, last) = (app.ctx.clock.clone(), app.seam.waits(), Mutex::new(None));
     employer.otherwise(move |request| {
         let (path, clock, mut waits) = (request.path.clone(), clock.clone(), waits.clone());
