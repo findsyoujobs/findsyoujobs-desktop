@@ -1132,6 +1132,22 @@ async fn r9_5_no_answer_is_being_written_while_the_candidate_has_the_page() -> O
     app.closed().await
 }
 
+#[tokio::test]
+async fn r11_25_the_record_holds_what_the_app_decided_before_a_model_answers() -> Outcome {
+    let (app, _employer, id) = posted(NICE).await?;
+    let (never, asked, _open) = Reply::nothing().hold();
+    app.llm.script(never);
+    app.start(&id).await?;
+    app.soon(true, async { Ok(asked.await?) }).await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    let mut kept = form["answers"].as_array().into_iter().flatten();
+    let email = kept.find(|one| one["label"] == "Email");
+    let email = email.map(|one| [&one["source"], &one["answer"], &one["state"]]);
+    let decided = ["applicant", "asha@example.com", "planned"].map(Value::from);
+    assert_eq!(email, Some(decided.each_ref()), "{form:#}");
+    app.closed().await
+}
+
 fn is_taken(steps: &Value) -> bool {
     said_of(steps).iter().any(|(kind, _)| *kind == "taken")
 }
@@ -1215,6 +1231,43 @@ const answers = [refuse, askTheCode, showAPuzzle];
 form.addEventListener("submit", (event) => { event.preventDefault(); answers.shift()(); });
 </script>"##
 );
+
+/// NICE's form, and a script of ours that asks for the code once the candidate typed a "k" in First Name, as the
+/// site does after they pressed Submit by hand.
+const NICE_ASKS_THE_CODE_OF_A_HAND: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+    r##"<script>
+const form = document.getElementById("application-form");
+const askTheCode = (event) => {
+  if (!event.target.value.endsWith("k")) return;
+  event.target.removeEventListener("input", askTheCode);
+  const boxes = document.createElement("fieldset");
+  boxes.innerHTML = "<legend>A verification code was sent to asha@example.com.</legend>" + "<input maxlength='1' aria-label='Security code' aria-required='true'>".repeat(8);
+  form.querySelector("[type=submit]").before(boxes);
+};
+document.getElementById("first_name").addEventListener("input", askTheCode);
+</script>"##
+);
+
+#[tokio::test]
+async fn r11_25_what_the_candidate_typed_shows_while_the_form_waits_for_a_code() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let long = TAKES_LONG_TO_TYPE.repeat(30);
+    let (app, _employer, id) = answering(NICE_ASKS_THE_CODE_OF_A_HAND, &said, &long).await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    app.press_in_the_first_name(&page, "k", 75).await?;
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    let waits = |form: &Value| !form["code"].is_null() || form["going"].is_null();
+    let form = app.recorded(&id, waits).await?;
+    assert!(!form["code"].is_null(), "{}", form["runs"][0]);
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let first_name = last_page(&steps).find(|field| field["label"] == "First Name");
+    let first_name = first_name.map(|one| [&one["source"], &one["answer"], &one["state"]]);
+    let typed = ["candidate", "k", "filled"].map(Value::from);
+    assert_eq!(first_name, Some(typed.each_ref()), "{steps:#}");
+    app.closed().await
+}
 
 #[tokio::test]
 async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> Outcome {
@@ -1510,6 +1563,12 @@ async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
     let run = &app.ended(&id).await?["runs"][0];
     let ended = [&run["status"], &run["code"]];
     assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let took = steps["steps"][0]["at"]
+        .as_i64()
+        .zip(run["started_at"].as_i64());
+    let took = took.map(|(opened, started)| opened - started);
+    assert!(took > Some(5_000), "the form was open after {took:?} ms");
     app.closed().await
 }
 
@@ -1533,6 +1592,8 @@ async fn r11_46_each_run_stops_until_the_setting_is_off_and_then_the_form_goes_o
     let last = said_of(&steps).pop();
     assert_eq!(last, Some(("stop_before_submit", "planned")));
     stopped_before_submit(&app, &employer, &id).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    assert_eq!(said_of(&steps), [("opened", "done"), ("page", "done")]);
 
     app.stops_before_submit(false).await?;
     let form = app.applied(&id).await?;
