@@ -4,18 +4,18 @@ import type { FollowedSource } from "../api/types";
 import { TitledDialog } from "../Dialog";
 import { Failure } from "../Failure";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 import type { DiscoverStore } from "./store";
 import { Avatar } from "../Avatar";
-import { boardName, boards, companyName, count, lastRead } from "./words";
+import { boardName, companyName, count, lastRead } from "./words";
 
 type Props = { shell: Ready; store: DiscoverStore; sources: readonly FollowedSource[]; close: () => void };
 /** How the last thing the user asked here went. */
 type Said = { line: string } | { error: unknown; isStop: boolean } | undefined;
 
-function Follow({ shell: { t, settings }, store, say }: Pick<Props, "shell" | "store"> & { say: (said: Said) => void }) {
+function Follow({ shell: { t }, store, say }: Pick<Props, "shell" | "store"> & { say: (said: Said) => void }) {
   const [typed, setTyped] = useState("");
   const [waiting, setWaiting] = useState(false);
-  const kinds = new Intl.ListFormat(settings.language).format(Object.values(boards));
 
   async function follow(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -56,7 +56,6 @@ function Follow({ shell: { t, settings }, store, say }: Pick<Props, "shell" | "s
             {t("discover.follow.add")}
           </button>
         </div>
-        <p className="text-12.5 text-ink3">{t("discover.follow.kinds", { boards: kinds })}</p>
       </div>
     </form>
   );
@@ -77,7 +76,7 @@ function Company({ shell: { t, settings }, source, stop }: Pick<Props, "shell"> 
         {last_read !== null && last_read.not_wanted > 0 && (
           <p className="text-12.5 text-ink3">{t("discover.follow.left_out", { number: count(settings.language, last_read.not_wanted) })}</p>
         )}
-        {failure !== null && <p className="text-12.5 text-bad">{t(`error.${failure}`)}</p>}
+        {failure !== null && <p className="text-12.5 text-bad">{joined(t(`error.${failure}`), t("discover.follow.again"))}</p>}
       </div>
       <button
         type="button"

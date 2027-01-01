@@ -8,6 +8,7 @@ import type { EventOf } from "../api/client";
 import { type Application, type ApplicationCard, type ApplicationForm, type AskedQuestion, eventChannel, type FormRun } from "../api/types";
 import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
+import { filled } from "../tests/filled";
 import { codeOf, formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { payers, pays } from "../tests/payers";
@@ -74,6 +75,7 @@ afterEach(() => {
 });
 
 async function review(user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>) {
+  expect(filled(screen.getByRole("dialog"))).toEqual(["Review and send"]);
   await user.click(form.getByRole("button", { name: "Review and send" }));
   return within(await screen.findByRole("dialog", { name: "Send this application?" }));
 }

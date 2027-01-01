@@ -78,11 +78,10 @@
     },
     "mailbox": {
       "before": "Códigos de acceso, acuses de recibo y respuestas",
-      "line": "La app escribe por ti los códigos de acceso, confirma cada candidatura con su acuse de recibo y la mueve cuando la empresa responde. Si omites este paso, cada candidatura se queda como «Sin confirmar» hasta que tú la marques.",
+      "line": "La app escribe por ti los códigos de acceso, confirma cada candidatura con su acuse de recibo y la mueve cuando la empresa responde.",
       "best": "Lo mejor: una dirección nueva solo para buscar empleo.",
-      "best_line": "La app lee todo el correo del buzón, así que deja fuera tu correo personal.",
+      "best_resume": "Ponla también en tu currículum, o inicia sesión en {{address}}, la que muestra ahora.",
       "make": "Crear una dirección de Gmail",
-      "resume": "Tu currículum muestra {{address}}. Inicia sesión en ese buzón, para usar 1 sola dirección en todas partes.",
       "skip_line": "Si lo omites, escribes tú los códigos de acceso y mueves cada candidatura a mano.",
       "skipped": "Omitido · escribes tú los códigos de acceso"
     },
@@ -95,7 +94,7 @@
   "discover": {
     "jobs": "Empleos encontrados",
     "scanning": "Buscando",
-    "scanning_of": "Buscando, {{done}} de {{total}} fuentes. Empleos nuevos: {{found}}",
+    "scanning_of": "Buscando, {{done}} de {{total}} fuentes. Empleos encontrados: {{found}}",
     "never": "Aún no hay ninguna búsqueda.",
     "last_scan": "Búsqueda: {{when}}.",
     "scan_failed": "La búsqueda falló.",
@@ -147,7 +146,6 @@
     "folded": "Publicados hace más de 14 días: {{number}}",
     "empty": "Aún no hay empleos",
     "first_look": "Estoy buscando tus primeros empleos.",
-    "so_far": "Empleos hasta ahora: {{number}}. Sigo buscando.",
     "none": "Aquí no hay empleos",
     "filtered": "Ningún empleo pasa tu búsqueda y tus filtros",
     "hidden": "Empleos que ocultan tus filtros: {{number}}",
@@ -234,7 +232,6 @@
     },
     "follow": {
       "link": "Nombre de una empresa o enlace a su página de empleos",
-      "kinds": "La app lee páginas de empleo en {{boards}}.",
       "now": "Ahora sigues a {{company}}.",
       "already": "Ya sigues a {{company}}.",
       "stopped": "Ya no sigues a {{company}}. Sus empleos se quedan en tu lista.",
@@ -246,7 +243,8 @@
       "read": "Empleos: {{number}}, leído: {{when}}",
       "none": "La app lee los empleos abiertos de cada empresa que sigues.",
       "close": "Cerrar",
-      "left_out": "Descartados porque no encajan con lo que buscas: {{number}}"
+      "left_out": "Descartados porque no encajan con lo que buscas: {{number}}",
+      "again": "La próxima búsqueda la lee de nuevo."
     },
     "sort": "Ordenar por",
     "best_match": "Mejor encaje",
@@ -261,6 +259,7 @@
       "cost": "Cada empleo es 1 llamada a tu modelo de IA.",
       "going": "Puntuando, {{done}} de {{total}} empleos",
       "stop": "Detener",
+      "stopped": "Detenido.",
       "tally": "Puntuados: {{scored}}. Quedan: {{left}}.",
       "resumed": "La app se cerró durante esta puntuación. Sigue solo con los empleos que pediste.",
       "gave_up": "Empleos sin puntuación tras 3 intentos: {{number}}. Abre un empleo para intentarlo de nuevo, con otro modelo de IA si quieres.",
@@ -337,7 +336,6 @@
   },
   "applications": {
     "in_progress": "{{number}} en curso",
-    "none": "ninguna todavía",
     "add": "Añadir candidatura",
     "search_name": "Buscar candidaturas por puesto o empresa",
     "search": "Buscar",
@@ -412,8 +410,7 @@
       "date": "Fecha en que la enviaste",
       "notes": "Notas, si tienes",
       "notes_hint": "Lo que quieras recordar de esta.",
-      "local": "Esto se queda en este ordenador.",
-      "log": "Anotarla"
+      "local": "Esto se queda en este ordenador."
     },
     "score": "Cuánto encaja el empleo contigo, sobre 100",
     "next": {
@@ -608,7 +605,7 @@
     },
     "how_often": "Con qué frecuencia",
     "look": "Buscar empleos nuevos",
-    "last_scan": "Fuentes leídas en la última búsqueda: {{number}}, en {{time}}. Empleos nuevos: {{found}}.",
+    "last_scan": "Fuentes leídas en la última búsqueda: {{number}}, en {{time}}. Empleos encontrados: {{found}}.",
     "every": {
       "hour": "Cada hora",
       "four_hours": "Cada 4 horas",
@@ -730,7 +727,8 @@
     },
     "all_cost": {
       "per_call": "La app puede repetir una llamada fallida. A partir de {{total}} en total no inicia más. Una llamada en curso puede acabar por encima.",
-      "over": "Esto puede superar tu límite de gasto de {{limit}}. Llamadas que el límite deja pasar a este precio: {{number}} de {{total}}."
+      "over": "Has gastado {{spent}} de tu límite de {{limit}}. La puntuación se pausa tras unos {{number}} de estos empleos y puede superar el límite.",
+      "over_none": "Has gastado {{spent}} de tu límite de {{limit}}. La puntuación se pausa antes de estos empleos."
     },
     "open_keys": "Abrir las claves de {{name}}",
     "refused": "{{name}} rechazó esta clave.",
@@ -742,8 +740,6 @@
     "key_hint": "{{hint}}, en tu llavero.",
     "key_kept": "La clave está en tu llavero.",
     "key_none": "No usa clave.",
-    "no_key": "Aún no hay clave.",
-    "no_address": "Aún no hay dirección.",
     "answered": "{{model}} respondió en {{time}}.",
     "cost": {
       "provider": "La prueba costó {{cost}}, según el proveedor.",
@@ -997,7 +993,7 @@
     "board_unknown": "La app no conoce ninguna página de empleos con este nombre o enlace. Abre 1 anuncio de la empresa y pega aquí su dirección.",
     "board_closed": "Esta bolsa de empleo está cerrada o no existe.",
     "board_unreachable": "La app no pudo conectarse a esta bolsa de empleo.",
-    "board_busy": "Esta bolsa de empleo pidió a la app que espere. Vuelve a intentarlo más tarde.",
+    "board_busy": "Esta bolsa de empleo pidió a la app que espere.",
     "board_unreadable": "La app no pudo leer lo que envió esta bolsa de empleo.",
     "board_timed_out": "Esta bolsa de empleo tardó demasiado en responder.",
     "board_refused": "Esta bolsa de empleo rechazó la app.",
@@ -1405,13 +1401,11 @@
     "consent": {
       "title": "Deja que la app lea tu correo de empleo",
       "reads": "Qué lee",
-      "reads_text": "La app se conecta a tu buzón y solo lee. Abre un correo solo cuando el remitente o el asunto parecen una respuesta a una candidatura.",
+      "reads_text": "La app solo lee. Abre un correo solo cuando el remitente o el asunto parecen una respuesta a una candidatura.",
       "keeps": "Qué guarda",
       "keeps_text": "El remitente, el asunto, la fecha, el tipo de respuesta y un código o enlace. Se quedan en este ordenador. La app no guarda el texto de los correos.",
       "leaves": "Qué sale de este ordenador",
       "leaves_text": "Solo la conexión con tu proveedor de correo. Si además dejas que la IA clasifique el correo dudoso, el remitente, el asunto y los primeros 2000 caracteres de ese correo van a tu proveedor de IA.",
-      "stops": "Cómo pararlo",
-      "stops_text": "Desactívalo y la app deja de leer al momento. Cerrar sesión borra la contraseña o el inicio de sesión y todos los correos que guardó la app.",
       "which": "Qué buzón",
       "which_text": "Lo mejor es una dirección nueva solo para buscar empleo. Si conectas otro buzón, elige 1 carpeta o etiqueta para que la app la lea."
     },
@@ -1762,7 +1756,8 @@
       "tip_other": "Pide una recomendación a {{number}} personas y envía la candidatura en un plazo de {{days}}",
       "tip_at_once_one": "Pide una recomendación a {{number}} persona y envía la candidatura en el acto",
       "tip_at_once_many": "Pide una recomendación a {{number}} de personas y envía la candidatura en el acto",
-      "tip_at_once_other": "Pide una recomendación a {{number}} personas y envía la candidatura en el acto"
+      "tip_at_once_other": "Pide una recomendación a {{number}} personas y envía la candidatura en el acto",
+      "at_once": "«{{button}}» envía la candidatura en el acto."
     },
     "banner": {
       "signed_out": "{{site}} cerró tu sesión, visto: {{when}}.",

@@ -162,6 +162,12 @@ test("ui.md section 3.3: a scroll bar is clear at rest, and its colour follows t
   expect(css).toContain("  * {\n    --bar: 0;\n  }");
 });
 
+test("ui.md section 7: a hint stays hidden for half a second after the pointer comes", () => {
+  const css = read("ui/src/index.css");
+  expect(css).toMatch(/^ {2}\.after-a-rest \{\n {4}animation: rest \.5s;\n {2}\}$/m);
+  expect(css).toContain("@keyframes rest {\n  from,\n  to {\n    visibility: hidden;\n  }\n}");
+});
+
 test("ui.md section 3.3: every area that scrolls up and down keeps the strip of its bar free", () => {
   const files = components();
   expect(read("ui/src/index.css")).toContain("@utility scroll-pane {\n  overflow-y: scroll;\n}");

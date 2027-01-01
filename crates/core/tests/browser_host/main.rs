@@ -26,6 +26,7 @@ mod server;
 #[path = "../../../cdp/tests/site/mod.rs"]
 mod site;
 mod status;
+mod stuck_tab;
 #[allow(dead_code, reason = "each test program uses its own part of it")]
 #[path = "../../../cdp/tests/waits/mod.rs"]
 mod waits;
