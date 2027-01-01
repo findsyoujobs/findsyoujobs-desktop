@@ -1,7 +1,7 @@
-import { type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, useCallback, type WheelEvent } from "react";
+import { type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, useCallback, type WheelEvent } from "react";
 import type { LivePage, MouseAction } from "../api/types";
 import type { Translate } from "../i18n/i18n";
-import { Icon } from "../icons";
+import { Icon, type IconName } from "../icons";
 import type { LiveStore } from "./store";
 
 const bars = ["h-[15px] w-2/5 rounded-[7px]", "h-[11px] w-[72%] rounded-[6px]", "h-[34px] rounded-lg", "h-[34px] rounded-lg", "h-[34px] w-3/5 rounded-lg"];
@@ -61,13 +61,13 @@ export function Picture({ t, store, page: { id, is_taken } }: { t: Translate; st
   );
 }
 
-/** The address of a live page. */
-export function Address({ url, says }: { url: string; says?: string }) {
+/** The address of a live page, or what stands in its place. */
+export function Address({ url, icon = url.startsWith("https:") ? "lock" : undefined, says }: { url: string; icon?: IconName | undefined; says?: ReactNode }) {
   return (
-    <div className="flex h-[34px] shrink-0 items-center gap-2 rounded-[9px] bg-fill px-2.5">
-      {url.startsWith("https:") && (
+    <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-fill px-3">
+      {icon && (
         <span className="shrink-0 text-ink3">
-          <Icon name="lock" size={13} />
+          <Icon name={icon} size={13} />
         </span>
       )}
       <bdi dir="ltr" className="min-w-0 flex-1 truncate text-12.5 text-ink2">{url}</bdi>

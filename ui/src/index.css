@@ -183,6 +183,16 @@
   }
 }
 
+@keyframes thinking {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
 @keyframes at-work {
   50% {
     opacity: .55;
@@ -190,13 +200,31 @@
 }
 
 @layer components {
-  .at-work::after {
+  .at-work::after,
+  .at-page::after {
     position: absolute;
     inset: -3px;
     border-radius: 11px;
     box-shadow: 0 0 0 2px var(--blue), 0 0 10px var(--blueGlow);
     animation: at-work 2.4s ease-in-out infinite;
     content: "";
+    pointer-events: none;
+  }
+
+  .at-page::after {
+    border-radius: 15px;
+    box-shadow: 0 0 0 3px var(--blue), 0 0 26px 4px var(--blueGlow);
+  }
+
+  .pulse {
+    animation: at-work 2.4s ease-in-out infinite;
+  }
+
+  .thinking {
+    background: linear-gradient(90deg, var(--ink3) 35%, var(--ringStrong) 50%, var(--ink3) 65%) 0 0 / 200% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: thinking 2.8s linear infinite;
   }
 
   .avatar {
@@ -246,6 +274,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     .at-work::after,
+    .at-page::after,
+    .pulse,
+    .thinking,
     .face-working::before {
       animation: none;
     }

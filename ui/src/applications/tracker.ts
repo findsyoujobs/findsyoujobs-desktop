@@ -41,8 +41,8 @@ export type ApplicationsStore = {
   showArchived: (show: boolean) => void;
   /** Takes a card off the board, or brings it back. */
   put: (act: Away, card: ApplicationCard) => void;
-  /** Marks the row of an application as settled. */
-  settle: (id: string) => void;
+  /** Marks the row of an application as settled, or takes the mark back. */
+  settle: (id: string, is_settled: boolean) => void;
   /** Takes away the line that says what `put` did. */
   forget: () => void;
   open: (id: string) => void;
@@ -162,10 +162,11 @@ export function startApplications(putAway: () => void): ApplicationsStore {
     }
   }
 
-  async function settle(id: string): Promise<void> {
+  async function settle(id: string, is_settled: boolean): Promise<void> {
     try {
-      await call("applications.set_settled", { id, is_settled: true });
+      const application = await call("applications.set_settled", { id, is_settled });
       show({ unsettled: undefined });
+      showOpened(id, { detail: { phase: "found", application } });
       await load();
     } catch (error: unknown) {
       reportError(error);
@@ -254,7 +255,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
       show({ moved: undefined, ...(act !== "restore" && { opened: undefined }) });
       inTurn(() => put(act, card));
     },
-    settle: (id) => inTurn(() => settle(id)),
+    settle: (id, is_settled) => inTurn(() => settle(id, is_settled)),
     forget: () => show({ moved: undefined }),
     open(id) {
       show({ opened: { id, detail: { phase: "loading" } } });

@@ -1,12 +1,17 @@
 import { call, type Frame, frames, type Input, on } from "../api/client";
-import type { Hand, LivePage } from "../api/types";
+import type { Hand, LivePage, RunSteps } from "../api/types";
 
 type Shown = Input<"browser.show">;
-/** The pages that runs work on. `drawn` is the page whose picture is on the canvas. */
-export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; failed?: { error: unknown; retry: () => void } | undefined };
+type Failed = { error: unknown; retry: () => void };
+/** What the app last had on the screen for an application whose browser rests: the picture of its form, or its resume. */
+type Last = { is: "picture"; png: string; at: number } | { is: "paper"; html: string };
+/** The pages that runs work on, and what the app knows of the application on the screen. `drawn` is the page whose picture is on the canvas. */
+export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; failed?: Failed | undefined; steps?: RunSteps | undefined; last?: Last | undefined; unread?: Failed | undefined };
 export type LiveStore = {
   read: () => LiveState;
   subscribe: (changed: () => void) => () => void;
+  /** Keeps the steps of an application as they are now, until the function it returns runs. */
+  follow: (application: string) => () => void;
   /** Draws a page on `canvas` until the function it returns runs. */
   watch: (page: number, canvas: HTMLCanvasElement) => () => void;
   /** Gives a page to the candidate, or back to the app. */
@@ -33,6 +38,10 @@ export function startLive(): LiveStore {
   let newest: Frame | undefined;
   let isDrawing = false;
   let hands: Hand[] = [];
+  let followed: string | undefined;
+  let isReading = false;
+  let isStale = false;
+  let held: string | undefined;
 
   function show(next: Partial<LiveState>): void {
     state = { ...state, ...next };
@@ -52,6 +61,39 @@ export function startLive(): LiveStore {
     } catch (error: unknown) {
       fail(error);
     }
+  }
+
+  async function rest(id: string, run: RunSteps): Promise<Last | undefined> {
+    if (run.steps.length > 0 && run.ended_at === null) return undefined;
+    const { picture } = await call("apply.picture", { id });
+    if (picture !== null) return { is: "picture", ...picture };
+    const { document } = await call("documents.get", { id });
+    return document === null ? undefined : { is: "paper", html: document.html };
+  }
+
+  /** Reads the steps once more after any change that comes while it reads, however many come. */
+  async function read(): Promise<void> {
+    isStale = true;
+    if (isReading) return;
+    isReading = true;
+    while (isStale && followed !== undefined) {
+      isStale = false;
+      const id = followed;
+      try {
+        const steps = await call("apply.steps", { id });
+        if (id === followed) show({ steps, unread: undefined });
+        const newest = `${id} ${steps.ended_at} ${steps.steps.length}`;
+        if (held === newest) continue;
+        const last = await rest(id, steps);
+        if (id !== followed) continue;
+        held = newest;
+        show({ last });
+      } catch (error: unknown) {
+        reportError(error);
+        if (id === followed) show({ unread: { error, retry: () => void read() } });
+      }
+    }
+    isReading = false;
   }
 
   async function bring(): Promise<void> {
@@ -119,7 +161,15 @@ export function startLive(): LiveStore {
   }
 
   inTurn(load);
-  on("browser.pages_changed", () => inTurn(load)).catch(reportError);
+  on("browser.pages_changed", () => {
+    inTurn(load);
+    void read();
+  }).catch(reportError);
+  on("operation.changed", ({ kind, progress }) => {
+    if (kind !== "apply" && kind !== "tailor") return;
+    if (progress === null) held = undefined;
+    void read();
+  }).catch(reportError);
   document.addEventListener("visibilitychange", () => inTurn(bring));
 
   return {
@@ -128,6 +178,15 @@ export function startLive(): LiveStore {
       watchers.add(changed);
       return () => {
         watchers.delete(changed);
+      };
+    },
+    follow(application) {
+      followed = application;
+      held = undefined;
+      show({ steps: undefined, last: undefined, unread: undefined });
+      void read();
+      return () => {
+        if (followed === application) followed = undefined;
       };
     },
     drive,

@@ -98,10 +98,16 @@ test("while the candidate has the page, its row says so and has no ring", async 
   expect(ringed(sidebar, "Brightloop")).toBe(false);
 });
 
-test("a press on a row opens its application", async () => {
+test("a press on a row opens its split view on the right, and the group that holds it unfolds", async () => {
   const { user, sidebar } = await launch();
   await user.click(sidebar.getByRole("button", { name: /^Nexwave:/ }));
-  expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Steps" })).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const here = () => sidebar.getAllByRole("button", { current: "page" }).map((one) => one.getAttribute("aria-label"));
+  expect(here()).toEqual(["Nexwave: Sent Nov 28"]);
+  await user.click(await screen.findByRole("button", { name: "Mark as settled" }));
+  await waitFor(() => expect(group(sidebar, "Settled").open).toBe(true));
+  expect(here()).toEqual(["Nexwave: Sent Nov 28"]);
 });
 
 test("More marks a row as settled with 1 press, and the menu closes", async () => {

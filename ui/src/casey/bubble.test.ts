@@ -17,7 +17,7 @@ const many = Array.from({ length: 30 }, (_, at) => `${at + 1}`);
 
 function full() {
   const queued = many.map((number) => {
-    const made = application(`Engineer ${number}`, "Tideline", "queued");
+    const made = application(`Engineer ${number}`, `Tideline ${number}`, "queued");
     return { ...made, card: { ...made.card, origin: "discovered" as const, applied_at: null, is_sent: false } };
   });
   const markdown = `# Asha Raman\n\n## Experience\n\n${many.map((number) => `- Moved service ${number}`).join("\n")}\n`;
@@ -31,11 +31,11 @@ function full() {
   return core;
 }
 
-/** The px between Casey's button and the last row of a page that is scrolled to its end, or the strip under the live view. */
+/** The px between Casey's button and the last row of a page that is scrolled to its end, or the browser of a row. */
 function rooms(page: Document, title: string): number[] {
   const button = (page.querySelector("[aria-label='Open Casey']") as Element).getBoundingClientRect();
-  const strip = page.querySelector("p[role='status']")?.parentElement;
-  if (title === "Live view" && strip) return [button.left - strip.getBoundingClientRect().right];
+  const browser = page.querySelector("[aria-label='The page the app is working on'] > div:last-child");
+  if (title === "A row" && browser) return [button.top - browser.getBoundingClientRect().bottom];
   const panes = [...page.querySelectorAll("main .scroll-pane")].filter((pane) => pane.scrollHeight > pane.clientHeight);
   return panes.map((pane) => {
     pane.scrollTop = pane.scrollHeight;
@@ -48,7 +48,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("in the smallest window the last row of each page scrolls clear of Casey's button, and the live view's strip ends before it", async () => {
+test("in the smallest window the last row of each page scrolls clear of Casey's button, and the browser of a row ends above it", async () => {
   mockIPC(full().answer, { shouldMockEvents: true });
   fakeDisplay({ width: smallest.width });
   fakeScreen(smallest);
@@ -63,7 +63,7 @@ test("in the smallest window the last row of each page scrolls clear of Casey's 
     ["AI models", "Settings", "AI models"],
     ["Applicant details", "Applicant details"],
     ["Applications", "Applications"],
-    ["Live view", /Engineer 1Tideline/, "Open live view"],
+    ["A row", /^Tideline 1:/],
   ] as [string, ...(string | RegExp)[]][]) {
     for (const name of way) await user.click(await screen.findByRole("button", { name }));
     await vi.waitFor(() => expect(document.querySelector("main[aria-busy='true'], main [aria-busy='true']:not([aria-label])")).toBeNull());

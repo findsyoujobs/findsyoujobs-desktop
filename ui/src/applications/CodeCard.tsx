@@ -7,7 +7,7 @@ import { joined } from "../usage/holds";
 import type { SendingStore } from "./forms";
 
 /** Opens another screen of the app. */
-export type Go = (place: "applications" | "live" | "mailbox") => void;
+export type Go = (place: "row" | "mailbox") => void;
 
 type Props = { shell: Ready; store: SendingStore; company: string; go: Go };
 

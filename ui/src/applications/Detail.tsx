@@ -26,7 +26,7 @@ const makers: Readonly<Record<RequestedBy, Maker>> = {
   app: { name: "app", look: "bg-goodSoft text-goodInk" },
 };
 
-function StagePicker({ t, stage, move }: { t: Translate; stage: ApplicationStage; move: (stage: ApplicationStage) => void }) {
+export function StagePicker({ t, stage, move }: { t: Translate; stage: ApplicationStage; move: (stage: ApplicationStage) => void }) {
   return (
     <span className="relative shrink-0">
       <select
