@@ -197,6 +197,8 @@ async fn r10_3_mail_that_is_turned_off_ends_a_call_that_waits_for_credits() -> O
     let (app, _fake, _) = asks_a_model(no_credits).await?;
     let waits = "SELECT count(*) FROM operations WHERE kind = 'mail' AND state = 'waiting'";
     app.until(waits, 1).await?;
+    app.check().await?;
+    assert_eq!(app.count(waits).await?, 1, "a read that waits is open");
     app.call("mail.disable", json!({})).await?;
     assert_eq!(app.count(STOPPED).await?, 1);
     Ok(())
