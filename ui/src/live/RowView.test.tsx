@@ -10,6 +10,7 @@ import { violations } from "../tests/axe";
 import { codeOf, formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { laidOut, pageNow } from "../tests/laid-out";
 import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
@@ -548,6 +549,18 @@ test("the header settles the application, brings it back, and holds the way to i
   await user.click(menu.getByRole("button", { name: "Remove" }));
   expect(await screen.findByRole("heading", { name: "Applications" })).toBeTruthy();
   expect(sent(core, "applications.remove")).toEqual([{ id }]);
+});
+
+test("in Arabic a Latin title and the company start beside the avatar", async () => {
+  await launch(page);
+  document.documentElement.dir = "rtl";
+  const starts = await laidOut(new Map([["ar", { width: 1280, height: 800, html: pageNow() }]]), (page) => {
+    const avatar = page.querySelector("main header .avatar") as Element;
+    return [...page.querySelectorAll("main header bdi")].map((one) => avatar.getBoundingClientRect().x - one.getBoundingClientRect().x - one.getBoundingClientRect().width);
+  });
+  document.documentElement.dir = "ltr";
+  expect(starts.get("ar")).toHaveLength(2);
+  for (const gap of starts.get("ar") ?? []) expect(gap).toBe(12);
 });
 
 test("Close leads to the board with no window over it", async () => {

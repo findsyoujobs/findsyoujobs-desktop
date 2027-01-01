@@ -74,8 +74,8 @@ function Header({ shell: { t }, applications, opened, application: { card, locat
     <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line px-4">
       <Avatar company={card.company} size="live" />
       <div className="ms-1 min-w-0 flex-1">
-        <h1 dir="auto" title={card.title} className="truncate text-18 font-extrabold tracking-panel">{card.title}</h1>
-        <p dir="auto" className="truncate text-12.5 text-ink3">{[card.company, location].filter(Boolean).join(" · ")}</p>
+        <h1 title={card.title} className="truncate text-18 font-extrabold tracking-panel"><bdi>{card.title}</bdi></h1>
+        <p className="truncate text-12.5 text-ink3"><bdi>{[card.company, location].filter(Boolean).join(" · ")}</bdi></p>
       </div>
       {stop && <button type="button" title={t("live.stop_tip")} onClick={stop} className={quiet}>{t("live.stop")}</button>}
       <StagePicker t={t} stage={opened.moving ?? card.stage} move={(stage) => applications.move(card.id, stage)} />
