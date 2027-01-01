@@ -1,0 +1,51 @@
+name: Windows reopen probe
+on:
+  push:
+    branches: [ci/windows-reopen-probe]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: false
+          shared-key: rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}
+          save-if: false
+      - run: cargo build -p findsyoujobs --bin findsyoujobs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: program
+          path: target/debug/findsyoujobs.exe
+          if-no-files-found: error
+  reopen:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        load: [quiet, busy]
+        waits: ["0,100,250", "500,1000,2000"]
+    name: The app opens again after ${{ matrix.waits }} ms on a ${{ matrix.load }} computer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: program
+          path: program
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.load }}' -eq 'busy') {
+            1..([Environment]::ProcessorCount * 2) | ForEach-Object { Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'while ($true) { }' }
+          }
+          ./probe/reopen.ps1 -App (Resolve-Path program/findsyoujobs.exe).Path -Waits ${{ matrix.waits }} -Rounds 12
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: runs ${{ matrix.load }} ${{ strategy.job-index }}
+          path: runs
