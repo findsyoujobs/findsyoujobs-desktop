@@ -189,6 +189,12 @@ async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() ->
             [0, 1],
         ),
         (
+            "a company with their handle",
+            vec![own.clone()],
+            to(&format!("/company/{HANDLE}/")),
+            [0, 1],
+        ),
+        (
             "such a link beside theirs",
             vec![own.clone()],
             in_the_head(&format!("<a href='/sales/lead/s900'>{NAME}</a>")),
@@ -586,10 +592,30 @@ async fn r12_10_a_page_that_moves_to_a_namesake_gets_no_letter_and_no_message() 
         "turns(); never();",
         "after(3, turns);",
         "after_the_text(turns);",
+        "history.pushState({}, '', '/in/s900/'); never();",
+        "after(3, () => history.pushState({}, '', '/in/s900/'));",
         "turns_in_place(); never();",
         "after(3, turns_in_place);",
     ];
     let astray = astray(PAGE, &new_chat(&[NAME]), &runs, ["queued", ""]).await?;
+    assert_eq!(astray, NONE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_an_address_that_comes_back_with_the_chat_of_a_namesake_gets_no_letter() -> Outcome {
+    let page = format!(
+        "{PAGE}<script>if (window === top) {{
+            const before = ({CHAT})({});
+            before.querySelector('header button').addEventListener('click', () => {{
+                history.pushState({{}}, '', '/in/s900/');
+                for (const link of document.querySelectorAll('a[href*=\"recipient={MEMBER_ID}\"]')) link.href = link.href.replace('{MEMBER_ID}', 's900');
+            }});
+        }}</script>",
+        thread(STRANGER, STRANGER)
+    );
+    let back = format!("history.pushState({{}}, '', '/in/{HANDLE}/'); bubble.show(namesake);");
+    let astray = astray(&page, &new_chat(&[NAME]), &[&back], ["queued", ""]).await?;
     assert_eq!(astray, NONE);
     Ok(())
 }
