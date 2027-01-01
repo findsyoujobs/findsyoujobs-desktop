@@ -151,7 +151,7 @@ fn page_of(id: u32) -> String {
     format!("acme.bamboohr.com/careers/{id}/detail")
 }
 
-fn bamboo(boards: &Boards, ids: impl Iterator<Item = u32>) {
+pub fn bamboo(boards: &Boards, ids: impl Iterator<Item = u32>) {
     let whole = json!({ "result": { "jobOpening": { "description": DUTIES } } }).to_string();
     let listed: Vec<Value> = ids
         .map(|id| {
