@@ -1407,7 +1407,7 @@
     "opened": "Otwarto formularz",
     "page": "Strona {{number}}",
     "filled": "Odpowiedzi w formularzu: {{number}}",
-    "ready": "Gotowe odpowiedzi: {{number}}",
+    "decided": "Gotowe odpowiedzi: {{number}}",
     "see": "Zobacz je",
     "pressed": "Naciśnięto Wyślij",
     "refused": "Formularz pozostał otwarty po wysłaniu",

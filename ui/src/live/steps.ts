@@ -64,7 +64,7 @@ function leftOn({ t }: Ready, { at, page, fields }: RunStep, is: Step["is"], fil
   const ready = is === "waits" ? fields.filter(({ state, source }) => state === "planned" && source !== null) : [];
   const steps: Step[] = [];
   if (filled.length > 0) steps.push({ says: t("row.filled", { number: filled.length }), is: is === "waits" ? "done" : is, at, fields: filled });
-  if (ready.length > 0) steps.push({ says: t("row.ready", { number: ready.length }), is, at, fields: ready });
+  if (ready.length > 0) steps.push({ says: t("row.decided", { number: ready.length }), is, at, fields: ready });
   return steps.length > 0 || is === "done" ? steps : [{ says: t("row.page", { number: page }), is, at }];
 }
 

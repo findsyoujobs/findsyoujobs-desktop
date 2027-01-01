@@ -1401,7 +1401,7 @@
     "opened": "Formulaire ouvert",
     "page": "Page {{number}}",
     "filled": "Réponses dans le formulaire : {{number}}",
-    "ready": "Réponses prêtes : {{number}}",
+    "decided": "Réponses prêtes : {{number}}",
     "see": "Les voir",
     "pressed": "Envoi pressé",
     "refused": "Le formulaire est resté ouvert après l'envoi",

@@ -1395,7 +1395,7 @@
     "opened": "已打开表单",
     "page": "第 {{number}} 页",
     "filled": "表单中的回答：{{number}}",
-    "ready": "已备好的答案：{{number}}",
+    "decided": "已备好的答案：{{number}}",
     "see": "查看",
     "pressed": "已按下提交",
     "refused": "提交后表单仍然打开",
