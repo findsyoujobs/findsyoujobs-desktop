@@ -49,10 +49,13 @@ mod site;
 mod unclear;
 #[path = "scan/unread.rs"]
 mod unread;
+#[path = "scan/writes.rs"]
+mod writes;
 
 use std::collections::{BTreeSet, HashMap};
 use std::error::Error;
 use std::fs;
+use std::mem;
 use std::path::Path;
 use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -200,7 +203,7 @@ struct App {
     boards: Boards,
     server: Server,
     ctx: Ctx,
-    seam: Seam,
+    seam: Arc<Seam>,
     dispatcher: Dispatcher,
     folder: TempDir,
 }
@@ -279,7 +282,7 @@ impl App {
             boards,
             server,
             ctx,
-            seam,
+            seam: Arc::new(seam),
             folder,
         })
     }
