@@ -106,7 +106,7 @@
     "kept": "As vagas abaixo são da busca de {{when}}.",
     "not_read": {
       "title": "Não lido por completo",
-      "line": "Não lido por completo: {{what}}",
+      "line": "Não lido por completo: {{number}}",
       "again": "A próxima busca lê estas fontes de novo",
       "sources_one": "{{number}} fonte",
       "sources_many": "{{number}} fontes",
@@ -148,7 +148,6 @@
     "older": "Mostrar vagas mais antigas",
     "older_hide": "Ocultar vagas mais antigas",
     "older_tip": "Vagas mais antigas: publicadas há mais de 14 dias",
-    "folded": "Publicadas há mais de 14 dias: {{number}}",
     "empty": "Nenhuma vaga ainda",
     "first_look": "Estou procurando suas primeiras vagas.",
     "none": "Nenhuma vaga aqui",

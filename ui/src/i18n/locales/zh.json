@@ -104,7 +104,7 @@
     "kept": "下面的职位来自 {{when}} 的扫描。",
     "not_read": {
       "title": "未能完整读取",
-      "line": "未能完整读取:{{what}}",
+      "line": "未能完整读取:{{number}}",
       "again": "下次扫描会重新读取这些来源",
       "sources_one": "{{number}} 个来源",
       "sources_other": "{{number}} 个来源",
@@ -144,7 +144,6 @@
     "older": "显示较早的职位",
     "older_hide": "隐藏较早的职位",
     "older_tip": "较早的职位:发布超过 14 天",
-    "folded": "发布超过 14 天:{{number}}",
     "empty": "还没有职位",
     "first_look": "我正在为你查找第一批职位。",
     "none": "这里没有职位",

@@ -104,7 +104,7 @@
     "kept": "The jobs below are from the scan of {{when}}.",
     "not_read": {
       "title": "Not fully read",
-      "line": "Not fully read: {{what}}",
+      "line": "Not fully read: {{number}}",
       "again": "The next scan reads these sources again",
       "sources_one": "{{number}} source",
       "sources_other": "{{number}} sources",
@@ -144,7 +144,6 @@
     "older": "Show older jobs",
     "older_hide": "Hide older jobs",
     "older_tip": "Older jobs: posted more than 14 days ago",
-    "folded": "Posted more than 14 days ago: {{number}}",
     "empty": "No jobs yet",
     "first_look": "I'm looking for your first jobs.",
     "none": "No jobs here",

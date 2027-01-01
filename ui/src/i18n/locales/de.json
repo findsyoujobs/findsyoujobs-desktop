@@ -104,7 +104,7 @@
     "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
     "not_read": {
       "title": "Nicht ganz gelesen",
-      "line": "Nicht ganz gelesen: {{what}}",
+      "line": "Nicht ganz gelesen: {{number}}",
       "again": "Die nächste Suche liest diese Quellen noch einmal",
       "sources_one": "{{number}} Quelle",
       "sources_other": "{{number}} Quellen",
@@ -144,7 +144,6 @@
     "older": "Ältere Jobs zeigen",
     "older_hide": "Ältere Jobs ausblenden",
     "older_tip": "Ältere Jobs: vor mehr als 14 Tagen veröffentlicht",
-    "folded": "Vor mehr als 14 Tagen veröffentlicht: {{number}}",
     "empty": "Noch keine Jobs",
     "first_look": "Ich suche deine ersten Jobs.",
     "none": "Hier sind keine Jobs",

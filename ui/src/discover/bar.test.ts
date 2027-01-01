@@ -102,3 +102,16 @@ test("R5.20: in each language, the line of the last and the next scan is 1 line 
   });
   expect([...lines].filter(([, count]) => count !== 1)).toEqual([]);
 }, 120_000);
+
+test("R5.39: in each language, what the app did not read is 1 line in the narrow window", async () => {
+  const windows = new Map<string, Window>();
+  const unread = Array.from({ length: 1200 }, (_, at) => ({ url: `https://jobs.lever.co/acme${at}`, source: "lever", company: null, failure: "board_unreachable" }));
+  const missing = [{ country: "DE", boards: ["linkedin", "stepstone"] }];
+  const last_scan = { read: 2, new_jobs: 3, unread, read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
+  for (const language of languages) {
+    const sources = { sources: [], job_boards: [], company_systems: 0, missing, last_scan, scan_every: "day", next_scan_at: at(31, 22) };
+    windows.set(language, await discover(language, "narrow", { "operations.list": { operations: [scan(at(31, 10))], total: 1 }, "sources.list": sources }));
+  }
+  const heights = await laidOut(windows, (page) => page.querySelector("main button.bg-warnSoft")?.getBoundingClientRect().height);
+  expect([...heights].filter(([, height]) => height !== 31)).toEqual([]);
+}, 120_000);

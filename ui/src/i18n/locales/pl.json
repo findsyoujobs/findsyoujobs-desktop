@@ -108,7 +108,7 @@
     "kept": "Oferty poniżej pochodzą z wyszukiwania z {{when}}.",
     "not_read": {
       "title": "Nieodczytane w całości",
-      "line": "Nieodczytane w całości: {{what}}",
+      "line": "Nieodczytane w całości: {{number}}",
       "again": "Następne wyszukiwanie odczyta te źródła ponownie",
       "sources_one": "{{number}} źródło",
       "sources_few": "{{number}} źródła",
@@ -152,7 +152,6 @@
     "older": "Pokaż starsze oferty",
     "older_hide": "Ukryj starsze oferty",
     "older_tip": "Starsze oferty: dodane ponad 14 dni temu",
-    "folded": "Dodane ponad 14 dni temu: {{number}}",
     "empty": "Jeszcze nie ma ofert",
     "first_look": "Szukam Twoich pierwszych ofert.",
     "none": "Nie ma tu ofert",

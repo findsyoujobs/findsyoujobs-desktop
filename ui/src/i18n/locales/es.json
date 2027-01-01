@@ -106,7 +106,7 @@
     "kept": "Los empleos de abajo son de la búsqueda del {{when}}.",
     "not_read": {
       "title": "No leído del todo",
-      "line": "No leído del todo: {{what}}",
+      "line": "No leído del todo: {{number}}",
       "again": "La próxima búsqueda lee de nuevo estas fuentes",
       "sources_one": "{{number}} fuente",
       "sources_many": "{{number}} fuentes",
@@ -148,7 +148,6 @@
     "older": "Mostrar empleos más antiguos",
     "older_hide": "Ocultar empleos más antiguos",
     "older_tip": "Empleos más antiguos: publicados hace más de 14 días",
-    "folded": "Publicados hace más de 14 días: {{number}}",
     "empty": "Aún no hay empleos",
     "first_look": "Estoy buscando tus primeros empleos.",
     "none": "Aquí no hay empleos",

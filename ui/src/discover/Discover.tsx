@@ -3,6 +3,7 @@ import { CoreError } from "../api/client";
 import type { JobRow, JobSort, JobTab, LastScan, MissingBoards } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
+import { Hint } from "../Hint";
 import { Icon, type IconName } from "../icons";
 import type { ReferralsStore } from "../referrals/store";
 import type { ModelsStore } from "../settings/models";
@@ -103,7 +104,7 @@ function FirstLook({ shell: { t }, store, state, shown: { list, scans } }: Props
   );
 }
 
-/** What the last scan could not read whole, in 1 line that opens the lists. It warns only of what the next scan can change. */
+/** How much the last scan could not read whole, in 1 line that opens the lists. Its hint tells the sources from the job boards. It warns only of what the next scan can change. */
 function NotRead({ shell: { t, settings }, unread, missing, open }: Pick<Props, "shell"> & { unread: number; missing: readonly MissingBoards[]; open: () => void }) {
   const boards = new Set(missing.flatMap((country) => country.boards)).size;
   const what = [
@@ -112,13 +113,17 @@ function NotRead({ shell: { t, settings }, unread, missing, open }: Pick<Props, 
   ].filter((words) => words !== "");
   if (what.length === 0) return null;
   return (
-    <button type="button" aria-haspopup="dialog" onClick={open} className={`flex min-h-[31px] items-center gap-2 rounded-[9px] px-3 py-1.5 text-start text-12.5 font-semibold ${unread > 0 ? "bg-warnSoft text-warnInk" : "bg-fill text-ink2"}`}>
-      {unread > 0 && <Icon name="alert" size={14} />}
-      <span className="min-w-0 flex-1">{t("discover.not_read.line", { what: new Intl.ListFormat(settings.language).format(what) })}</span>
-      <span className="-rotate-90 rtl:rotate-90">
-        <Icon name="down" size={14} />
-      </span>
-    </button>
+    <Hint words={new Intl.ListFormat(settings.language).format(what)}>
+      {(id) => (
+        <button type="button" aria-haspopup="dialog" aria-describedby={id} onClick={open} className={`flex min-h-[31px] items-center gap-2 rounded-[9px] px-3 py-1.5 text-start text-12.5 font-semibold ${unread > 0 ? "bg-warnSoft text-warnInk" : "bg-fill text-ink2"}`}>
+          {unread > 0 && <Icon name="alert" size={14} />}
+          <span className="min-w-0 flex-1">{t("discover.not_read.line", { number: count(settings.language, unread + boards) })}</span>
+          <span className="-rotate-90 rtl:rotate-90">
+            <Icon name="down" size={14} />
+          </span>
+        </button>
+      )}
+    </Hint>
   );
 }
 
@@ -244,7 +249,7 @@ function step(event: KeyboardEvent<HTMLElement>, store: DiscoverStore, jobs: rea
   store.select(job.id);
 }
 
-/** How many jobs of the tab have no row or have an unclear place, and the press that shows or hides them. */
+/** How many jobs of the tab the filters hide or have an unclear place, and the press that shows or hides them. */
 function Tally({ words, action, press }: { words: string; action: string; press: () => void }) {
   return (
     <p className="flex items-center gap-2 text-12.5 text-ink3">
@@ -419,9 +424,6 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
         </div>
         {list.hidden > 0 && list.jobs.length > 0 && (
           <Tally words={t("discover.hidden", { number: count(settings.language, list.hidden) })} action={t("discover.show_hidden")} press={() => store.look(noFilters)} />
-        )}
-        {list.older > 0 && !view.older && (
-          <Tally words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={() => store.look({ older: true })} />
         )}
         {list.unclear > 0 && !shown.view.hideUnclear && (
           <Tally words={unclearWords(t, settings.language, list, list.counts[shown.view.tab] - list.unclear)} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />

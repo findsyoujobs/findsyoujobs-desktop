@@ -229,20 +229,17 @@ test("the tab counts the jobs that the list shows, with the older ones once the 
   const { core, user } = await launch();
   expect(screen.getByRole("button", { name: /^All/ }).textContent).toBe("All 2");
   core.answers.set("jobs.list", list(rows, { counts: { all: 3, new: 1, closed: 0, trashed: 0, left_out: 0 } }));
-  await user.click(press("Posted more than 14 days ago: 1 Show them"));
+  await user.click(screen.getByRole("button", { name: /Show older jobs/ }));
   await vi.waitFor(() => expect(screen.getByRole("button", { name: /^All/ }).textContent).toBe("All 3"));
   expect(titles()).toHaveLength(3);
 });
 
-test("the top of the list counts the jobs in the closed fold, and 1 press shows them", async () => {
-  const { user } = await launch();
-  expect(screen.getByText("Posted more than 14 days ago: 1")).toBeTruthy();
+test("R5.29: only the fold at the end of the list names the older jobs", async () => {
+  await launch();
+  const fold = screen.getByRole("button", { name: /Show older jobs/ });
+  expect(fold.textContent).toBe("Show older jobs1");
+  expect(screen.getAllByText(/older|14 days/)).toEqual([fold]);
   expect(await violations()).toEqual([]);
-  await user.click(press("Posted more than 14 days ago: 1 Show them"));
-  expect(titles()).toEqual(["AI Engineer", "Backend Engineer", "Data Engineer"]);
-  expect(screen.queryByText(/^Posted more than 14 days ago/)).toBeNull();
-  await user.click(screen.getByRole("button", { name: /Hide older jobs/ }));
-  expect(screen.getByText("Posted more than 14 days ago: 1")).toBeTruthy();
 });
 
 test("R5.34: with the older jobs open the core orders them too, and the fold closes again when a page has only older ones", async () => {
@@ -844,7 +841,7 @@ test("the end of a scan counts the sources it could not read, and its list says 
   const core = full();
   core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { ...lastScan, unread: unreadBoards(1200) }, ...daily });
   const { user } = await launch(core);
-  const words = "Not fully read: 1,200 sources";
+  const words = "Not fully read: 1,200";
   await user.click(press(words));
   const dialog = within(screen.getByRole("dialog", { name: "Not fully read" }));
   const names = within(dialog.getByRole("list", { name: "The next scan reads these sources again" })).getAllByRole("listitem");
@@ -869,7 +866,7 @@ test("the count of the sources not read opens the list of them, each with its re
   core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, unread: boards }, ...daily });
   const { user } = await launch(core);
   expect(screen.queryByRole("dialog")).toBeNull();
-  await user.click(press("Not fully read: 5 sources"));
+  await user.click(press("Not fully read: 5"));
   const dialog = within(screen.getByRole("dialog", { name: "Not fully read" }));
   const rows = within(dialog.getByRole("list")).getAllByRole("listitem");
   expect(rows.map((item) => [...item.querySelectorAll("p")].map((line) => line.textContent))).toEqual([
@@ -891,7 +888,8 @@ test("R5.39: after a scan 1 line counts the sources and the job boards not read,
   const missing = [{ country: "IN", boards: ["linkedin"] }, { country: "DE", boards: ["linkedin", "stepstone"] }];
   core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, unread: unreadBoards(3) }, ...daily, missing });
   const { user } = await launch(core);
-  const line = press("Not fully read: 3 sources and 2 job boards");
+  const line = press("Not fully read: 5");
+  expect(document.getElementById(line.getAttribute("aria-describedby") ?? "")?.textContent).toBe("3 sources and 2 job boards");
   expect(line.className).toContain("text-warnInk");
   expect(screen.queryByText(/LinkedIn/)).toBeNull();
   await user.click(line);
@@ -906,7 +904,7 @@ test("R5.39: with only a job board that the app can't read yet, the line does no
   const core = full();
   core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing: [{ country: "IN", boards: ["linkedin"] }] });
   const { user } = await launch(core);
-  const line = press("Not fully read: 1 job board");
+  const line = press("Not fully read: 1");
   expect(line.className).not.toContain("warn");
   await user.click(line);
   const dialog = within(screen.getByRole("dialog", { name: "Not fully read" }));
@@ -927,7 +925,7 @@ test("R5.39: while a scan runs Discover says nothing of what the last one did no
   const core = full();
   core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing: [{ country: "IN", boards: ["linkedin"] }] });
   await launch(core);
-  expect(press("Not fully read: 1 job board")).toBeTruthy();
+  expect(press("Not fully read: 1")).toBeTruthy();
   scans(core, scan("running", { progress_note: "0/2/0" }), scan("succeeded", { id: "scan-0" }));
   await moved("running");
   await vi.waitFor(() => expect(screen.queryByText(/^Not fully read/)).toBeNull());

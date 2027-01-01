@@ -106,7 +106,7 @@
     "kept": "Le offerte qui sotto vengono dalla ricerca del {{when}}.",
     "not_read": {
       "title": "Non letto per intero",
-      "line": "Non letto per intero: {{what}}",
+      "line": "Non letto per intero: {{number}}",
       "again": "La prossima ricerca legge di nuovo queste fonti",
       "sources_one": "{{number}} fonte",
       "sources_many": "{{number}} fonti",
@@ -148,7 +148,6 @@
     "older": "Mostra le offerte meno recenti",
     "older_hide": "Nascondi le offerte meno recenti",
     "older_tip": "Offerte meno recenti: pubblicate più di 14 giorni fa",
-    "folded": "Pubblicate più di 14 giorni fa: {{number}}",
     "empty": "Ancora nessuna offerta",
     "first_look": "Sto cercando le tue prime offerte.",
     "none": "Nessuna offerta qui",
