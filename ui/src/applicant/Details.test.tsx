@@ -265,6 +265,26 @@ test("a question says which waiting form its answer sends, before the user saves
   expect(details.getAllByText(/^Saving an answer/)).toHaveLength(1);
 });
 
+test("an answer that did not save says so at its own question and saves again", async () => {
+  const core = fakeCore();
+  const notice = { key: "notice", label: "How many days of notice?", kind: "text" as const, options: [], answer: null, sends: [] };
+  core.applying.ask({ ...notice, key: "team", label: "Which team?" }, notice);
+  const { user, details } = await launch(core);
+  core.refusals.set("applicant.answer", { code: "internal", detail: "locked", actions: [] });
+  const field = await details.findByRole("textbox", { name: notice.label });
+  await user.type(field, "soon");
+  await user.click(details.getByRole("button", { name: `Save, ${notice.label}` }));
+  const alert = await details.findByRole("alert");
+  expect(field.closest("li")?.contains(alert)).toBe(true);
+  expect(within(alert).getByText("Your answer did not save")).toBeTruthy();
+  expect(field.getAttribute("aria-describedby")).toBe(alert.parentElement?.id);
+  expect(details.getByRole("textbox", { name: "Which team?" }).getAttribute("aria-invalid")).toBe("false");
+  core.refusals.clear();
+  await user.click(within(alert).getByRole("button", { name: "Save again" }));
+  await waitFor(() => expect(details.queryByRole("alert")).toBeNull());
+  expect(core.sent.filter(({ name }) => name === "applicant.answer")).toHaveLength(2);
+});
+
 test("SRI-82: a save names exactly the forms that the core says it sends, 1 that joined since too", async () => {
   const core = fakeCore();
   const badge = { key: "badge", label: "What colour is your badge?", kind: "text" as const, options: [], answer: null };

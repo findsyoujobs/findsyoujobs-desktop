@@ -1,6 +1,6 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import type { ApplicationCard, ApplicationForm, FormAnswer, FormRun } from "../api/types";
-import { Questions } from "../applicant/Questions";
+import { Questions, type Unanswered } from "../applicant/Questions";
 import { Dialog } from "../Dialog";
 import { count } from "../discover/words";
 import { Failure } from "../Failure";
@@ -26,7 +26,7 @@ const formSection = "form";
 
 type Props = { shell: Ready; store: SendingStore };
 type What = { card: ApplicationCard; url: string | null; again: () => void };
-type Shows = Props & Pick<What, "card"> & { form: ApplicationForm };
+type Shows = Props & Pick<What, "card"> & { form: ApplicationForm; unanswered: Unanswered | undefined };
 type Running = { form: ApplicationForm; step: string | undefined; go: Go };
 
 /** What the page said, or what the app saw there. */
@@ -77,7 +77,7 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
 }
 
 /** What the form asked the user, how many answers it lacks, and what the app does after the last one. */
-function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows) {
+function Asked({ shell, store, form: { questions, is_taken_over }, card, unanswered }: Shows) {
   const { t, settings } = shell;
   const open = questions.filter(({ is_open }) => is_open).length;
   let next = open > 0 ? t("sending.goes_on") : "";
@@ -87,7 +87,7 @@ function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows
   return (
     <>
       {line !== "" && <p className="text-13 leading-1.45">{line}</p>}
-      <Questions shell={shell} keep={store.answer} questions={questions} />
+      <Questions shell={shell} keep={store.answer} questions={questions} unanswered={unanswered} />
     </>
   );
 }
@@ -219,6 +219,7 @@ export function Sending({ shell, store, models, board, go, ...what }: Props & Wh
   const shown = form.phase === "shown" ? form.form : undefined;
   const [run] = shown?.runs ?? [];
   const isAsking = run?.status === "waiting_for_user" && shown?.questions.some(({ is_open }) => is_open);
+  const unanswered = failed?.key !== undefined && isAsking ? failed : undefined;
   const canStart = shown !== undefined && shown.going === null && shown.refused === null && !isAsking && !what.card.is_sent;
   const isByHand = what.card.is_sent && run !== undefined && !mayBeSent.includes(run.status);
   const isStuck = what.card.form !== null && !["filling", "not_sent", "stopped"].includes(what.card.form);
@@ -244,8 +245,8 @@ export function Sending({ shell, store, models, board, go, ...what }: Props & Wh
         )}
       </div>
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
-      {failed !== undefined && failed.act !== "code" && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
-      {shown !== undefined && !isByHand && <Shown shell={shell} store={store} card={what.card} form={shown} step={step} go={go} />}
+      {failed !== undefined && failed !== unanswered && failed.act !== "code" && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
+      {shown !== undefined && !isByHand && <Shown shell={shell} store={store} card={what.card} form={shown} unanswered={unanswered} step={step} go={go} />}
       {isReviewing && canStart && (
         <Review
           shell={shell}

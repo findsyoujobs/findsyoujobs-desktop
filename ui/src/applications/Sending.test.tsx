@@ -341,14 +341,21 @@ test("a question that no form refused offers no way around the app", async () =>
   expect(form.queryByText(/did not take it/)).toBeNull();
 });
 
-test("an answer that did not save says so and saves again", async () => {
-  const { core, user, form } = await launch(waiting(question()));
+test("an answer that did not save says so at its own question and saves again", async () => {
+  const { core, user, form } = await launch(waiting(question({ key: "visa", label: "Which visa do you hold?" }), question()));
   core.refusals.set("applicant.answer", { code: "internal", detail: "locked", actions: [] });
-  await user.type(form.getByRole("textbox"), "MH12 0001");
+  const [visa, licence] = within(form.getByRole("list", { name: "What forms asked you" })).getAllByRole("listitem");
+  const field = within(licence!).getByRole("textbox");
+  await user.type(field, "MH12 0001");
   await user.click(form.getByRole("button", { name: "Save, What is your driving licence number?" }));
-  expect(await form.findByText("Your answer did not save")).toBeTruthy();
+  const alert = await within(licence!).findByRole("alert");
+  expect(within(alert).getByText("Your answer did not save")).toBeTruthy();
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  expect(field.getAttribute("aria-describedby")).toBe(alert.parentElement?.id);
+  expect(within(visa!).getByRole("textbox").getAttribute("aria-invalid")).toBe("false");
+  expect(form.getAllByRole("alert")).toEqual([alert]);
   core.refusals.clear();
-  await user.click(form.getByRole("button", { name: "Try again" }));
+  await user.click(form.getByRole("button", { name: "Save again" }));
   await waitFor(() => expect(form.queryByText("Your answer did not save")).toBeNull());
   expect(sent(core, "applicant.answer")).toHaveLength(2);
 });

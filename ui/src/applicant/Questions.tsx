@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { AskedQuestion, FormQuestion } from "../api/types";
+import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { Select } from "../Select";
 import { strong } from "../settings/controls";
@@ -10,8 +11,10 @@ import type { Sends } from "./store";
 /** The name of a fact that forms ask for. */
 export const factName = "text-13.5 leading-1.4 font-semibold";
 
+/** An answer that did not save. `key` is its question. */
+export type Unanswered = { key?: string | undefined; error: unknown; retry: () => void };
 type Asked = FormQuestion & Partial<Pick<AskedQuestion, "refused" | "is_open">>;
-type Props = { shell: Ready; keep: (key: string, answer: string) => void; sent?: Sends | undefined };
+type Props = { shell: Ready; keep: (key: string, answer: string) => void; sent?: Sends | undefined; unanswered?: Unanswered | undefined };
 
 function Several({ t, keep, describedBy, labelledBy, question: { key, label, options, answer, refused } }: { t: Ready["t"]; keep: Props["keep"]; describedBy: string | undefined; labelledBy: string; question: Asked }) {
   const kept = (answer ?? refused?.answer)?.split("\n");
@@ -51,20 +54,22 @@ function Several({ t, keep, describedBy, labelledBy, question: { key, label, opt
   );
 }
 
-function Question({ shell: { t, settings }, keep, sent, question }: Props & { question: Asked }) {
+function Question({ shell: { t, settings }, keep, sent, unanswered, question }: Props & { question: Asked }) {
   const { key, label, kind, options, answer, refused, is_open = false, sends } = question;
   const id = useId();
   const why = refused && is_open ? `${id}-why` : undefined;
   const going = sent?.key === key ? sent.companies : [];
   const goes = sends.length > 0 && String(sends) !== String(going) ? `${id}-goes` : undefined;
-  const about = [why, goes].filter(Boolean).join(" ") || undefined;
+  const lost = unanswered?.key === key ? unanswered : undefined;
+  const fails = lost && `${id}-fails`;
+  const about = [why, fails, goes].filter(Boolean).join(" ") || undefined;
   const names = (companies: readonly string[]) => t("applicant.sends", { companies: new Intl.ListFormat(settings.language).format(companies) });
   const field = {
     name: "answer",
     required: true,
     "aria-labelledby": id,
     "aria-describedby": about,
-    "aria-invalid": why !== undefined,
+    "aria-invalid": why !== undefined || lost !== undefined,
     defaultValue: answer ?? refused?.answer ?? "",
     className: "min-w-0 flex-1 resize-y rounded-[9px] bg-fill px-3 py-2 text-13 leading-1.5",
   };
@@ -108,6 +113,11 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
           </button>
         </form>
       )}
+      {lost && (
+        <div id={fails}>
+          <Failure t={t} title={t("applicant.unanswered")} error={lost.error} again={t("unsaved.retry")} retry={lost.retry} />
+        </div>
+      )}
       {goes !== undefined && (
         <p id={goes} className="text-12.5 leading-1.45 text-ink2 wrap-anywhere">
           {names(sends)}
@@ -119,12 +129,12 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
 }
 
 /** Questions of forms that only the candidate can answer, in the order they come in. */
-export function Questions({ shell, keep, sent, questions }: Props & { questions: readonly Asked[] }) {
+export function Questions({ shell, keep, sent, unanswered, questions }: Props & { questions: readonly Asked[] }) {
   const { t } = shell;
   return (
     <ul aria-label={t("applicant.questions")} className="flex flex-col gap-4">
       {questions.map((question) => (
-        <Question key={question.key} shell={shell} keep={keep} sent={sent} question={question} />
+        <Question key={question.key} shell={shell} keep={keep} sent={sent} unanswered={unanswered} question={question} />
       ))}
     </ul>
   );

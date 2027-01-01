@@ -1,10 +1,12 @@
 import { call } from "../api/client";
 import type { ApplicationForm } from "../api/types";
+import type { Unanswered } from "../applicant/Questions";
 
 type Act = "start" | "stop" | "settle" | "code";
 type Form = { phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; form: ApplicationForm };
+type Failed = Unanswered & { act: Act };
 /** How the app fills and sends the form of 1 application. `step` is what it does now, in the core's word. */
-export type SendingState = { id?: string; form: Form; step?: string; isReviewing?: boolean; failed?: { act: Act; error: unknown; retry: () => void } };
+export type SendingState = { id?: string; form: Form; step?: string; isReviewing?: boolean; failed?: Failed };
 export type SendingStore = {
   read: () => SendingState;
   subscribe: (changed: () => void) => () => void;
@@ -54,7 +56,7 @@ export function startSending(changed: () => void): SendingStore {
     }
   }
 
-  function act(name: Act, work: (id: string) => Promise<ApplicationForm>): void {
+  function act(name: Act, work: (id: string) => Promise<ApplicationForm>, key?: string): void {
     const { id } = state;
     if (id === undefined) return;
     showForm(id, { failed: undefined });
@@ -64,7 +66,7 @@ export function startSending(changed: () => void): SendingStore {
         changed();
       } catch (error: unknown) {
         reportError(error);
-        showForm(id, { failed: { act: name, error, retry: () => act(name, work) } });
+        showForm(id, { failed: { act: name, key, error, retry: () => act(name, work, key) } });
       }
     });
   }
@@ -103,10 +105,11 @@ export function startSending(changed: () => void): SendingStore {
     settle: (run_id, sent) => act("settle", () => call("apply.settle", { run_id, sent })),
     code: (code) => act("code", (id) => call("apply.code", { id, code })),
     answer(key, words) {
-      act("settle", async (id) => {
+      const save = async (id: string) => {
         await call("applicant.answer", { key, answer: words });
         return call("apply.get", { id });
-      });
+      };
+      act("settle", save, key);
     },
   };
 }
