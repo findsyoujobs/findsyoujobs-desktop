@@ -1388,14 +1388,12 @@
     "taken": "Tienes el control",
     "by_hand": "Estás escribiendo",
     "hands": "Tus teclas y clics van a esta página",
-    "captcha": "La app no pudo pasar esta prueba. Resuélvela aquí y devuelve el control. No se ha enviado nada.",
-    "captcha_pressed": "La app pulsó enviar y aún no sabe si el formulario salió. Resuélvela aquí y devuelve el control.",
-    "withheld": "Esta es una prueba. No puedes tomar el control, porque un clic tuyo podría enviar la candidatura.",
+    "captcha_strip": "La app no pudo pasar esta prueba.\nResuélvela aquí y devuelve el control. No se ha enviado nada.",
+    "test_strip": "Esta es una prueba.\nNo puedes tomar el control, porque un clic tuyo podría enviar la candidatura.",
     "nothing": "Nada que mostrar.",
     "application": "Abrir la candidatura"
   },
   "row": {
-    "title": "Pasos",
     "resume_done": "Escribió tu currículum para este empleo",
     "open": "Abrir el formulario",
     "opened": "Abrió el formulario",
@@ -1404,7 +1402,6 @@
     "decided": "Respuestas listas: {{number}}",
     "see": "Verlas",
     "pressed": "Pulsó Enviar",
-    "refused": "El formulario siguió abierto después de Enviar",
     "submit": "Pulsar Enviar",
     "stop": "Parar antes de Enviar",
     "receipt": "Encontró el acuse de recibo",
@@ -1414,7 +1411,6 @@
     "now": "Ahora",
     "live": "En directo",
     "picture": "Imagen de la página, {{when}}",
-    "last": "La última página",
     "reopen": "Devolver a En marcha"
   },
   "mailbox": {

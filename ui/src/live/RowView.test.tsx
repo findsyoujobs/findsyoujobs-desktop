@@ -464,7 +464,7 @@ test("an application that waits behind another form says so, and nothing says th
   core.answers.set("apply.get", formOf(id, { going: { ...going, state: "queued" } }));
   await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", progress: null, progress_note: null, error_code: null, state: "queued" });
   await waitFor(() => expect(shown()).toEqual(["Open the form | Queued for autopilot. Autopilot fills 1 form at a time.", "Press Submit"]));
-  expect(screen.getByRole("region", { name: "The last page" }).getAttribute("aria-busy")).toBe("false");
+  expect(screen.getByRole("region", { name: "Nothing to show." }).getAttribute("aria-busy")).toBe("false");
   expect(await violations()).toEqual([]);
   await user.click(screen.getByRole("button", { name: "Stop this application" }));
   await waitFor(() => expect(sent(core, "operations.cancel")).toEqual([{ id: "op-1" }]));
@@ -580,7 +580,7 @@ test.each(["filling", "captcha", "sending"])("a form that just closed at the ste
   await waitFor(() => expect(core.live.shown()?.page).toBe(7));
   await pagesChange(core);
   await waitFor(() => expect(screen.queryByRole("region", { name: "The page the app is working on" })).toBeNull());
-  expect(screen.getByRole("region", { name: "The last page" }).getAttribute("aria-busy")).toBe("false");
+  expect(screen.getByRole("region", { name: "Nothing to show." }).getAttribute("aria-busy")).toBe("false");
 });
 
 test("the steps that the core does not give say why, and Try again brings them", async () => {
@@ -642,7 +642,7 @@ test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on af
   await screen.findByRole("button", { name: "Take control" });
   says(core, [step("opened"), step("page", "waiting", { page: 1, fields: [email] }), step("puzzle", "waiting"), step("submit", "planned")]);
   await runGoes("captcha");
-  await waitFor(() => expect(shown()).toContain("Stopped at a CAPTCHA | 9:38 AM | The app could not pass this one. Solve it here and hand back. Nothing has been sent."));
+  await waitFor(() => expect(shown()).toContain("Stopped at a CAPTCHA | 9:38 AM | The app could not pass this one.\nSolve it here and hand back. Nothing has been sent."));
   expect(await violations()).toEqual([]);
   const steps = within(screen.getByRole("list"));
   await user.click(steps.getByRole("button", { name: "Take control" }));
@@ -656,7 +656,7 @@ test("a CAPTCHA after the press on Submit never says that nothing was sent", asy
   const { core } = await launch(page);
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("pressed"), step("puzzle", "waiting")]);
   await runGoes("captcha");
-  await waitFor(() => expect(shown().at(-1)).toBe("Stopped at a CAPTCHA | 9:38 AM | The app pressed Submit and can't tell yet if the form went out. Solve it here and hand back."));
+  await waitFor(() => expect(shown().at(-1)).toBe("Stopped at a CAPTCHA | 9:38 AM | The app pressed submit and can't tell if the application went out."));
   expect(screen.queryByText(/Nothing has been sent/)).toBeNull();
 });
 

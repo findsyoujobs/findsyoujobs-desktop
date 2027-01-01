@@ -109,7 +109,7 @@ test("while the candidate has the page, its row says so and has no ring", async 
 test("a press on a row opens its split view on the right, and the group that holds it unfolds", async () => {
   const { user, sidebar } = await launch();
   await user.click(sidebar.getByRole("button", { name: /^Nexwave:/ }));
-  expect(await screen.findByRole("region", { name: "Steps" })).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "History" })).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
   const here = () => sidebar.getAllByRole("button", { current: "page" }).map((one) => one.getAttribute("aria-label"));
   expect(here()).toEqual(["Nexwave: Sent Nov 28"]);
