@@ -1,7 +1,5 @@
 //! What `sends.list` says of every form, invite and message that went out.
 
-use std::collections::BTreeSet;
-
 use super::*;
 
 /// 1 application with a run for each way a form can end, and an ask for each way an ask can.
@@ -298,7 +296,7 @@ async fn sends_list_shows_each_of_21_acts_of_1_millisecond_on_1_of_3_pages() -> 
         SELECT 'run-' || i, 'a1', 'by-app', 'not_submitted', 'u', 1, 0, 10, 11 FROM n;",
     )
     .await?;
-    let mut seen = BTreeSet::new();
+    let mut listed = Vec::new();
     for (offset, size) in [(0, 10), (10, 10), (20, 1), (30, 0)] {
         let page = app
             .run("sends.list", json!({ "offset": offset, "limit": 10 }))
@@ -309,8 +307,13 @@ async fn sends_list_shows_each_of_21_acts_of_1_millisecond_on_1_of_3_pages() -> 
             (size, &json!(21)),
             "{offset}"
         );
-        seen.extend(ids(&page).into_iter().map(str::to_owned));
+        listed.extend(ids(&page).into_iter().map(str::to_owned));
     }
-    assert_eq!(seen.len(), 21, "none is missing and none shows twice");
+    let mut by_id: Vec<_> = (1..=21).map(|at| format!("run-{at}")).collect();
+    by_id.sort_by(|one, other| other.cmp(one));
+    assert_eq!(
+        listed, by_id,
+        "none is missing, none shows twice, and the order is fixed"
+    );
     Ok(())
 }

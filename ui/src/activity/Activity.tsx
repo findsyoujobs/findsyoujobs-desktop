@@ -29,7 +29,7 @@ function End({ shell: { t }, settled }: { shell: Ready; settled: Settled }) {
   return (
     <Hint words={why}>
       {(id) => (
-        <span aria-describedby={id} tabIndex={why === "" ? undefined : 0} className={`inline-flex min-h-[22px] items-center gap-1.5 rounded-full px-[9px] text-11.5 font-bold whitespace-nowrap ${pill}`}>
+        <span aria-describedby={id} tabIndex={why === "" ? undefined : 0} className={`-mt-[3px] inline-flex min-h-[22px] items-center gap-1.5 rounded-full align-top px-[9px] text-11.5 font-bold whitespace-nowrap ${pill}`}>
           <span className={`size-[7px] rounded-full ${dot}`} />
           {t(`activity.settled.${settled}`)}
         </span>
@@ -43,7 +43,9 @@ function What({ shell: { t }, act, site, opens }: { shell: Ready; act: SentAct; 
   const words = (
     <>
       <span className="block text-13.5 font-semibold">{t(`activity.action.${action}`)}</span>
-      <span dir="auto" className="mt-[3px] block text-start text-11.5 font-medium text-mute">{wentTo(act, site)}</span>
+      <span className="mt-[3px] block text-start text-11.5 font-medium text-mute">
+        <bdi>{wentTo(act, site)}</bdi>
+      </span>
     </>
   );
   if (application_id === null) return words;
@@ -143,7 +145,7 @@ export function Activity({ shell, store, opens }: Props) {
     <main aria-busy={page === undefined && unread === undefined} className="flex min-h-0 min-w-0 flex-col ps-[18px] pt-[18px]">
       <h1 className="text-26 font-extrabold tracking-title">{t("nav.activity")}</h1>
       {page && !isEmpty && <Filters shell={shell} filter={filter} look={store.look} />}
-      <div className="mt-3 flex min-h-0 flex-1 flex-col scroll-pane gap-3 pe-2 pb-casey">
+      <div className="mt-2 flex min-h-0 flex-1 flex-col scroll-pane gap-3 pe-2 pt-1 pb-casey">
         {unread && <Failure t={t} title={t("activity.unread")} error={unread.error} again={t("failed.retry")} retry={store.refresh} />}
         {page === undefined && unread === undefined && <Skeleton />}
         {isEmpty && (

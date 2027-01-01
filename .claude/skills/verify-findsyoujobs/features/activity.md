@@ -47,6 +47,7 @@ Preconditions:
       key, when = f"form-{at}", now - (at + 1) * 30 * minute
       add("jobs", id=key, canonical_url=f"https://jobs.example/{key}", title="Data engineer", company=company, source="greenhouse", origin="scan", ingested_at=now, feed_since=now)
       add("applications", id=key, job_id=key, stage="applied", origin="discovered", applied_at=when, removed_at=now if company == "Fake Gone" else None)
+      add("application_events", id=key, application_id=key, kind="stage_change", from_stage="queued", to_stage="applied", made_by="app", created_at=when)
       add("operations", id=key, kind="apply", state="succeeded", requested_by=by, application_id=key, created_at=when - minute, started_at=when - minute, finished_at=when + minute)
       add("apply_runs", id=key, application_id=key, operation_id=key, status=status, code=code, detail=detail, source_url=f"https://jobs.example/{key}", evidence_from=source, evidence=evidence, clicks=clicks, started_at=when - minute, submitted_at=when, ended_at=when + minute)
   add("referrals", application_id="form-0", wanted_at=now, searched_at=now)
@@ -72,7 +73,7 @@ Preconditions:
 - **Read the hint.** The snapshot has the hint of "Not confirmed": "The app never sends it twice."
 - **Turn the page.** Click "Older". Run `qa.py wait --run <run> --line 'text "11 to 11 of 11"'`. Click "Newer".
 - **Filter.** Run `qa.py select --run <run> --role combobox --name "Settled" --option "Not sent"`. The list has "Fake Cloud", "Fake Gone" and "Arun Fake". Then run `qa.py select --run <run> --role combobox --name "Action" --option "Message"`. The screen says "Nothing matches these filters." Run `qa.py shot --run <run> 3-no-match`. Click "Clear all".
-- **Open an application.** Click the line of "Fake Pay". The application opens, and its history has the same proof. Click "Close", then "Activity".
+- **Open an application.** Click the button "Submit Fake Pay · Data engineer". The application opens, and its history has the same proof. Click "Close", then "Activity".
 - **Read a removed one.** The line of "Fake Gone" has no button.
 - **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run> --expect-alert`. Open Activity. The lines are the same.
 
