@@ -1,6 +1,7 @@
 //! Which application a mail is about. A wrong answer moves the wrong application, so a doubt is no
 //! answer: the mail then stands beside each application it may be about, and moves none.
 
+use std::iter;
 use std::sync::LazyLock;
 
 use findsyoujobs_sources::board::Board;
@@ -63,6 +64,9 @@ struct Known<'a> {
     title: Vec<String>,
     rule: Rule,
 }
+
+/// The sentences after the subject that say what a mail is about. Further down, it may name other jobs.
+const OPENING: usize = 3;
 
 const LEVELS: &[&str] = &[
     "junior",
@@ -206,7 +210,7 @@ pub fn place(mail: &Mail, tracked: &[Tracked]) -> Placed {
         .iter()
         .map(|link| (link, Board::find(link.as_str()).ok().map(|board| board.url)))
         .collect();
-    let roles = roles(mail);
+    let roles = roles(&mail.headers.subject, &mail.text);
     let named = |rule: &mut dyn FnMut(&Tracked, &[String]) -> Option<Rule>| {
         let known = tracked.iter().filter_map(|job| {
             let company = company_key(&job.company);
@@ -253,11 +257,26 @@ pub fn place(mail: &Mail, tracked: &[Tracked]) -> Placed {
     if !is_one_employer {
         return beside(&known, false);
     }
+    let is_linked = |one: &Known<'_>| boards.iter().any(|(link, _)| is_posting(link, one.job));
+    let opening = SENTENCE.split(&mail.text).take(OPENING);
+    let opening = opening.map(|text| (tokens(text), self::roles("", text)));
+    let first = (subject, self::roles(&mail.headers.subject, ""));
+    for (words, roles) in iter::once(first).chain(opening) {
+        let is_named = |one: &Known<'_>| {
+            roles.iter().any(|role| fit(role, one) == Fit::Same) || is_titled(&words, one.job)
+        };
+        if known.iter().any(is_named) {
+            known.retain(is_named);
+            if known.iter().any(is_linked) {
+                known.retain(is_linked);
+            }
+            return beside(&known, known.len() == 1);
+        }
+    }
     known.retain(|one| !roles.iter().any(|role| fit(role, one) == Fit::Other));
     let is_exact = |one: &&Known<'_>| {
-        boards.iter().any(|(link, _)| is_posting(link, one.job))
+        is_linked(one)
             || roles.iter().any(|role| fit(role, one) == Fit::Same)
-            || is_titled(&subject, one.job)
             || is_titled(&text, one.job)
     };
     let exact: Vec<usize> = (0..known.len())
@@ -381,10 +400,9 @@ fn is_titled(text: &[Token<'_>], job: &Tracked) -> bool {
     is_title_in(text, &title)
 }
 
-/// Every role that the mail names, by the words of its title.
-fn roles(mail: &Mail) -> Vec<Vec<String>> {
-    let subject = &mail.headers.subject;
-    let text = mail.text.replace("\n\n", ". ").replace('\n', " ");
+/// Every role that a mail names, by the words of its title.
+fn roles(subject: &str, text: &str) -> Vec<Vec<String>> {
+    let text = text.replace("\n\n", ". ").replace('\n', " ");
     let mut found: Vec<String> = Vec::new();
     for role in ROLE.iter() {
         let parts = role.captures_iter(subject).chain(role.captures_iter(&text));

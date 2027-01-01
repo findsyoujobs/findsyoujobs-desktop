@@ -467,3 +467,53 @@ fn a_link_inside_another_link_is_read_too() {
         ]
     );
 }
+
+#[test]
+fn r10_19_the_job_in_the_subject_or_first_lines_comes_before_one_further_down() {
+    let board = [
+        job(
+            "backend",
+            "Tideline Systems",
+            "Backend Engineer",
+            "https://boards.greenhouse.io/tideline/jobs/4410021",
+        ),
+        job(
+            "frontend",
+            "Tideline Systems",
+            "Frontend Engineer",
+            "https://boards.greenhouse.io/tideline/jobs/4410099",
+        ),
+    ];
+    let from = "Tideline Systems <no-reply@greenhouse.io>";
+    let more = "We review it now.\n\nOther open jobs at our company:\nFrontend Engineer\nhttps://boards.greenhouse.io/tideline/jobs/4410099";
+    let role = "We review it now. We also look for people for the Frontend Engineer role.";
+    for (subject, text) in [
+        ("Thank you for applying for Backend Engineer", more),
+        ("Your application: Backend Engineer", role),
+        ("Backend Engineer at Tideline Systems", more),
+        (
+            "Your application",
+            "Hi Asha,\nThank you for applying for the Backend Engineer role.\n\nYou may also like the Frontend Engineer role.",
+        ),
+    ] {
+        let placed = place(&written(from, subject, text), &board);
+        assert_eq!(placed.is_sure, true, "{subject} {text} {placed:?}");
+        assert_eq!(placed.beside[0].0, "backend", "{subject} {text}");
+    }
+    let twin = job(
+        "twin",
+        "Tideline Systems",
+        "Backend Engineer",
+        "https://boards.greenhouse.io/tideline/jobs/4410100",
+    );
+    let twins = [board[0].clone(), twin];
+    let link = "See https://boards.greenhouse.io/tideline/jobs/4410100";
+    let subject = "Your application for Backend Engineer";
+    let placed = place(&written(from, subject, link), &twins);
+    assert_eq!(placed.beside.len(), 1, "{placed:?}");
+    assert_eq!(placed.beside[0].0, "twin");
+    assert_eq!(place(&written(from, subject, "Hi"), &twins).beside.len(), 2);
+    let both = "Thank you for applying for the Backend Engineer and the Frontend Engineer roles.";
+    let placed = place(&written(from, "Your applications", both), &board);
+    assert_eq!(placed.beside.len(), 2, "{placed:?}");
+}
