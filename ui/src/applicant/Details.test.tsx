@@ -137,6 +137,15 @@ test("the pay now is in the currency of the country the user lives in", async ()
   await waitFor(() => expect(core.applying.facts().current_pay).toEqual({ amount: 1_800_000, currency: "INR" }));
 });
 
+test("R11.47: a candidate with no job now has a pay of 0", async () => {
+  const { core, user, details } = await launch(fakeCore({ settings: { country: "IN" } }));
+  const pay = await details.findByRole<HTMLInputElement>("textbox", { name: "Your pay now, a year" });
+  await user.type(pay, "0{Enter}");
+  await waitFor(() => expect(core.applying.facts().current_pay).toEqual({ amount: 0, currency: "INR" }));
+  expect(details.queryByRole("alert")).toBeNull();
+  expect(details.getByRole<HTMLInputElement>("textbox", { name: "Your pay now, a year" }).value).toBe("0");
+});
+
 test("a change that does not save says so, and saves again on request", async () => {
   const { core, user, details } = await launch();
   core.refusals.set("applicant.save", { code: "store_failed", detail: "the disk is full" });

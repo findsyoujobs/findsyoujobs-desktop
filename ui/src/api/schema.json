@@ -2296,6 +2296,8 @@
         "field_not_filled",
         "submit_refused",
         "submit_unconfirmed",
+        "stopped_before_submit",
+        "request_held_back",
         "already_sent",
         "form_on_its_way",
         "application_rejected",
@@ -6015,13 +6017,13 @@
     },
     "PayFloor": {
       "additionalProperties": false,
-      "description": "The least pay a year the user accepts. The amount keeps the currency they typed it in.",
+      "description": "A pay a year: the least that the user accepts, or what their job pays now. The amount keeps the\ncurrency they typed it in.",
       "properties": {
         "amount": {
-          "description": "In whole units of the currency.",
+          "description": "In whole units of the currency. 0 is the pay of a candidate with no job, and never the least\nthat they accept.",
           "format": "uint32",
           "maximum": 2000000000,
-          "minimum": 1,
+          "minimum": 0,
           "type": "integer"
         },
         "currency": {
@@ -7757,6 +7759,10 @@
             "null"
           ]
         },
+        "stops_before_submit": {
+          "description": "Whether the app fills each form and sends none, for a test run on an employer's live form.",
+          "type": "boolean"
+        },
         "theme": {
           "$ref": "#/$defs/Theme"
         }
@@ -7771,7 +7777,8 @@
         "spend_limit_month_usd",
         "spend_limit_day_usd",
         "extra_usage_allowed",
-        "autopilot_apply"
+        "autopilot_apply",
+        "stops_before_submit"
       ],
       "title": "Settings",
       "type": "object"
@@ -7829,6 +7836,9 @@
             "number",
             "null"
           ]
+        },
+        "stops_before_submit": {
+          "type": "boolean"
         },
         "theme": {
           "$ref": "#/$defs/Theme"

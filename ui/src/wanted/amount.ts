@@ -15,11 +15,11 @@ export function amountWords({ language, country }: Settings, amount: number): st
   return new Intl.NumberFormat(country === null ? language : `${language}-${country}`, { numberingSystem: "latn" }).format(amount);
 }
 
-/** The whole number the user typed, null when they typed nothing, or undefined when it is no whole number the core takes. */
-export function amountOf(text: string): number | null | undefined {
+/** The whole number the user typed, null when they typed nothing, or undefined when it is no whole number from `least` on. */
+export function amountOf(text: string, least: number): number | null | undefined {
   const typed = text.replace(/\p{Nd}/gu, latin).replace(/[\s'’]/g, "");
   if (typed === "") return null;
   if (!/^(\d+|\d{1,3}([.,٬])(\d{2,3}\2)*\d{3})$/.test(typed)) return undefined;
   const amount = Number(typed.replace(/\D/g, ""));
-  return amount > 0 && amount <= mostPay ? amount : undefined;
+  return amount >= least && amount <= mostPay ? amount : undefined;
 }

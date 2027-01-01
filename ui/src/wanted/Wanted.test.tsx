@@ -419,14 +419,14 @@ test.each<[string, number | null | undefined]>([
   ["2000000001", undefined],
   ["<b>1</b>", undefined],
 ])("the pay %j reads as %s", (text, amount) => {
-  expect(amountOf(text)).toBe(amount);
+  expect(amountOf(text, 1)).toBe(amount);
 });
 
 test.each(["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"] as const)("an amount written in %s reads back as itself", (language) => {
   for (const country of [null, "IN", "DE", "CH", "US"]) {
     const { settings } = fakeCore({ settings: { language, country } });
     for (const amount of [950, 60_000, 3_000_000, 2_000_000_000]) {
-      expect(amountOf(amountWords(settings(), amount))).toBe(amount);
+      expect(amountOf(amountWords(settings(), amount), 1)).toBe(amount);
     }
   }
 });

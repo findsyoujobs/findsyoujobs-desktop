@@ -1330,7 +1330,7 @@ A card under the tables reads "7 more facts no form has asked for yet. Your citi
 
 **States.** Empty reads "No form has asked you anything yet" with "Open Applications". A failed save (`FactsError`) reads "That answer did not save: Macintosh HD has 0 bytes free" and "What you typed is still in the box below. Free some space and press Save again.", with "Save again", "Reveal the disk in Finder" and the code `disk_full · Macintosh HD · 0 bytes free · 11:18`.
 
-**Built today, what forms asked.** The section "What forms asked you" lists each question in the words that the candidate got, and an application shows those of its own form. An answer on the right to work or on the notice is a fact, so it leaves the section once no form waits to be sent with it, and shows in its own field of Applicant details ([R11.46][R11.46]). A question that takes any text has a text box and "Save". A question that takes 1 option has a list, and a pick saves at once but sends nothing. Once a form has every answer, "Save" on a changed answer sends nothing either, and the button "Send to Kelpie Pay" sends it. A question that takes several options has a check box for each, and "Save" keeps every ticked one ([R11.36][R11.36]). It waits for "Save", because 1 tick may be half of the answer. If the app can't read a notice or a pay amount, the words stay in the box, and the reason shows with no "Try again", because the same words would fail again.
+**Built today, what forms asked.** The section "What forms asked you" lists each question in the words that the candidate got, and an application shows those of its own form. An answer on the right to work or on the notice is a fact, so it leaves the section once no form waits to be sent with it, and shows in its own field of Applicant details ([R11.47][R11.47]). A question that takes any text has a text box and "Save". A question that takes 1 option has a list, and a pick saves at once but sends nothing. Once a form has every answer, "Save" on a changed answer sends nothing either, and the button "Send to Kelpie Pay" sends it. A question that takes several options has a check box for each, and "Save" keeps every ticked one ([R11.36][R11.36]). It waits for "Save", because 1 tick may be half of the answer. If the app can't read a notice or a pay amount, the words stay in the box, and the reason shows with no "Try again", because the same words would fail again.
 
 ### 4.14 The 2 add modals
 
@@ -1637,7 +1637,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.15]: 11-applier.md#r11-15
 [R11.21]: 11-applier.md#r11-21
 [R11.36]: 11-applier.md#r11-36
-[R11.46]: 11-applier.md#r11-46
+[R11.47]: 11-applier.md#r11-47
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1
 [s12-differs]: 12-linkedin-plugin.md#56-the-ui

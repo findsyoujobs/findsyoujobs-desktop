@@ -15,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::BrowserError;
 use crate::app::{NoInput, NoOutput};
+use crate::apply::may_send;
 use crate::clock::{Clock, Deadline};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -360,6 +361,7 @@ pub async fn hide_page(ctx: Ctx, _input: NoInput) -> Result<NoOutput, CoreError>
 
 /// Gives a page to the candidate. The input that the app sends now ends first, and then the app waits.
 pub async fn take_control(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreError> {
+    may_send(&ctx).await?;
     let (page, _) = ctx.live.found(input.page)?;
     ctx.live.acted(page.take_control()).await?;
     ctx.live.changed();

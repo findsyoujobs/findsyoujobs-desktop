@@ -199,6 +199,23 @@ The reader gives `signs` since 2026-12-31, after these readings. It is `false` o
 
 A form here has only the questions that a test names. The others were cut. `crates/core/tests/form_state/answers.rs` writes 3 of the questions to the store as the app does, in their own words.
 
+## The questions on a right to work, a notice, a start and a pay
+
+`questions.txt` holds 1 question on a line, with a tab between its 6 cells. The test in `crates/core/src/apply/rules/whole_test.rs` reads it.
+
+| Cell | What it holds |
+|---|---|
+| 1 | The posting that asked the question, or `check` for a wording that a check of the rules made |
+| 2 | The employer's name, if the question names it |
+| 3 | The options with ` \| ` between them, `1 box` for a box alone, or nothing for a text field |
+| 4 | What a rule says to a candidate who gave no fact |
+| 5 | What a rule says to a candidate who gave each fact. If the right to work changes it, the cell holds 3 answers: for no visa, for a visa later, and for a visa now |
+| 6 | The question, word for word |
+
+- **588 questions are from live forms.** The lab read 477 of them in its runs on those postings, and cell 1 names the site, the employer and the posting of each. A name that starts with `wk-` is an employer on Workable, and some of these name no posting. The app's own reader gave the other 111 on 2026-12-31, from the forms at those addresses. Nobody sent an application for this file. If several forms ask a question in the same words, the file holds it once.
+- **176 wordings are from checks of these rules** on 2026-12-31 and 2027-01-01. No live form asked them. Each one has a word that changes its answer, such as "in the EU".
+- **Cells 4 and 5 are ours.** An agent wrote each answer on the right to work from the meaning of the question. The other answers are those of the rules before 2027-01-01, and an agent read each one and corrected the wrong ones.
+
 ## The readings of 7 forms on Jotform
 
 `jotform-readings.json` holds all 354 fields of 7 employers' application forms on Jotform, in the order of the page, with the address of each form. The app's own reader, `crates/core/src/apply/form.js`, gave them in the app's own headless Chrome on 2026-12-31 at 09:48 to 09:51 IST. These are the readings from before the app touched a form, and the app sent nothing to these employers. The test in `crates/core/src/apply/rules/captured_test.rs` reads the file.

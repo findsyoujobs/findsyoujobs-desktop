@@ -14,13 +14,15 @@ type Props = {
   amountName: string;
   line: string;
   pay: PayFloor | null;
+  /** 0 where no pay is an answer too. */
+  least: 0 | 1;
   /** The currency of an amount the user has not typed yet. */
   currency: string | null;
   keep: (pay: PayFloor | null) => void;
 };
 
 /** An amount of pay a year, in the currency the user picks. */
-export function Pay({ shell: { t, settings, countries }, look, name, amountName, line, pay, currency: usual, keep }: Props) {
+export function Pay({ shell: { t, settings, countries }, look, name, amountName, line, pay, least, currency: usual, keep }: Props) {
   const id = useId();
   const [picked, setPicked] = useState<string>();
   const [isWrong, setIsWrong] = useState(false);
@@ -29,7 +31,7 @@ export function Pay({ shell: { t, settings, countries }, look, name, amountName,
   const currencies = [...new Set(countries.map((country) => country.currency))].sort();
 
   function read(text: string): void {
-    const amount = amountOf(text);
+    const amount = amountOf(text, least);
     setIsWrong(amount === undefined);
     if (amount === undefined || amount === (pay?.amount ?? null)) return;
     keep(amount === null ? null : { amount, currency });

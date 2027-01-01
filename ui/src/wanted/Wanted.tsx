@@ -318,6 +318,7 @@ export function Wanted({ shell, store, models, fix, inOnboarding = false, noRead
               amountName={t("wanted.amount")}
               line={t("wanted.pay_line")}
               pay={prefs.pay_floor}
+              least={1}
               currency={prefs.default_currency}
               keep={(pay_floor) => store.save({ pay_floor })}
             />
