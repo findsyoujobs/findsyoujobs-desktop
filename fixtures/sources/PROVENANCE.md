@@ -57,6 +57,7 @@ The pages of 5 more boards are in `boards/` too. The app's own headless Chrome, 
 | `foundit-none.html` | `https://www.foundit.in/srp/results?query=zzqx+blorf&locations=Bengaluru&limit=100` | The words for no result kept |
 | `glassdoor.html` | `https://www.glassdoor.co.in/Job/Software%20Engineer-jobs-SRCH_IC2940587_KO0,17_IP1.htm?fromAge=7` | The heading, 3 of 30 results and the first job beside them kept |
 | `glassdoor-us.html` | `https://www.glassdoor.com/Job/Software%20Engineer-jobs-SRCH_IC1132348_KO0,17_IP1.htm?fromAge=7`, which led to `www.glassdoor.co.in` from India | The heading, 3 of 30 results and the first job beside them kept |
+| `glassdoor-structure.html` | `https://www.glassdoor.com/Job/Software%20Engineer-jobs-SRCH_IN1_KO0,17_IP1.htm?fromAge=7`, which led to `www.glassdoor.co.in` from India, on 2027-01-01 after a click on the 14th result | The heading, that result and its job beside it kept |
 | `glassdoor-none.html` | `https://www.glassdoor.co.in/Job/zzqx%20blorf-jobs-SRCH_IC2940587_KO0,10_IP1.htm?fromAge=7` | The heading kept |
 | `indeed.html` | `https://in.indeed.com/jobs?q=Software+Engineer&l=Bengaluru&fromage=7` | 4 of 16 results and the first job beside them kept. 1 of the 4 is a job that the site hides with `display: none`, and it got the attribute `hidden` for that. The address of the apply link keeps only the job's id |
 | `indeed-second.html` | The same page after a click on the second result | The same 4 results and the second job beside them kept |

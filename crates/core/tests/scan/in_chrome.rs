@@ -1112,6 +1112,30 @@ async fn a_scan_reads_glassdoor_in_the_united_states() -> Outcome {
     app.close().await
 }
 
+/// Glassdoor marks the text of this job with `jlid=1010366068122:structure_id=511`.
+#[tokio::test]
+async fn a_job_of_glassdoor_with_a_second_number_behind_its_id_gets_its_text() -> Outcome {
+    let app = App::in_chrome(&["glassdoor US"], |request| {
+        let list = match request.path.contains("_IP1.htm") {
+            true => "glassdoor-structure.html",
+            false => "glassdoor-none.html",
+        };
+        recorded(request, &[("/Job/", list)])
+    })
+    .await?;
+    let united_states = place(6_252_001, "United States", "country");
+    app.look_for("Software Engineer", united_states).await?;
+    app.scan().await?;
+    assert_eq!(app.unread().await?, []);
+    let jobs = app.whole("all").await?;
+    let [job] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    assert_eq!(job["title"], "Staff Software Engineer");
+    assert!(says(job, "Visa Resolve Online"), "{job}");
+    app.close().await
+}
+
 /// Each recording shows the job of the last click beside the same results. The site hides 1 result, whose id is no job.
 #[tokio::test]
 async fn a_scan_reads_each_job_of_indeed_beside_its_results() -> Outcome {
