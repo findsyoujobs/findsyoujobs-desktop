@@ -9,9 +9,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::limits::{self, Shown};
-use super::plan::{LOOK_AGAIN_MS, meter};
+use super::plan::{LOOK_AGAIN_MS, Work, meter};
 use super::site;
-use super::{changed, employer, words};
+use super::{allowed, changed, employer, words};
 use crate::app::{NoInput, NoOutput};
 use crate::applications::ApplicationInput;
 use crate::error::{CoreError, ErrorCode};
@@ -336,7 +336,23 @@ fn off_script(wanted: &str) -> CoreError {
     CoreError::new(ErrorCode::RunPanicked, detail)
 }
 
+fn work(want: &Want) -> Option<Work> {
+    match want {
+        Want::Budgets { .. } | Want::SignIn => None,
+        Want::Session => Some(Work::Check),
+        Want::IsInvited { .. } | Want::IsMessaged { .. } | Want::Inbox | Want::Thread { .. } => {
+            Some(Work::Look)
+        }
+        Want::Companies { .. } | Want::People { .. } => Some(Work::Spend(Meter::Searches)),
+        Want::Invite { .. } => Some(Work::Spend(Meter::Invites)),
+        Want::Message { .. } => Some(Work::Spend(Meter::Messages)),
+    }
+}
+
 async fn asked(run: &OpCtx, want: Want, ask: Option<&Ask>) -> Result<Found, CoreError> {
+    if let Some(work) = work(&want) {
+        allowed(&run.core, work).await?;
+    }
     let fault = match site::ask(run, want, ask.map(|ask| ask.id.clone())).await? {
         Ok(found) => return Ok(found),
         Err(fault) => fault,

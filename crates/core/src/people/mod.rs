@@ -34,7 +34,7 @@ use crate::settings::named;
 
 pub(crate) use pitch::{label, pitch};
 pub use plan::WaitEnd;
-use plan::{Desk, Due, Step};
+use plan::{Desk, Due, Step, Work};
 pub use referrals::{
     AskInput, CompanyInput, ContactInput, JobReferral, ReferralPerson, Referrals, SentAsk,
     Standing, TheirReply, discover, list, never_ask, resolve_company, start, stop_ask,
@@ -500,14 +500,14 @@ pub async fn disconnect(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreE
 
 /// Reads now whether the session works.
 pub async fn check_now(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError> {
-    connected(&ctx).await?;
+    allowed(&ctx, Work::Check).await?;
     ask_once(&ctx, CHECK, Subject::default(), json!({})).await?;
     get(ctx, input).await
 }
 
 /// Reads now who accepted and who replied.
 pub async fn sync(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError> {
-    open_site(&ctx).await?;
+    allowed(&ctx, Work::Look).await?;
     ask_once(&ctx, READ, Subject::default(), json!({})).await?;
     get(ctx, input).await
 }
@@ -522,16 +522,10 @@ async fn connected(ctx: &Ctx) -> Result<Account, CoreError> {
     Ok(account)
 }
 
-async fn open_site(ctx: &Ctx) -> Result<Desk, CoreError> {
-    connected(ctx).await?;
+async fn allowed(ctx: &Ctx, work: Work) -> Result<(), CoreError> {
+    let budgets = site::budgets(ctx).await?;
     let desk = desk(ctx).await?;
-    let code = match desk.account.state {
-        AccountState::SignedOut => ErrorCode::PeopleSignedOut,
-        AccountState::Checkpoint | AccountState::ToContinue => ErrorCode::PeopleCheckpoint,
-        _ if limits::stops_all(&desk.pauses).is_some() => ErrorCode::PeoplePaused,
-        _ => return Ok(desk),
-    };
-    Err(CoreError::new(code, "the site takes no work now"))
+    desk.allows(work, &budgets, ctx.clock.now())
 }
 
 /// Goes on after a check of the site, when the candidate says so.

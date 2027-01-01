@@ -11,7 +11,7 @@ use findsyoujobs_store::{Connection, StoreError};
 use serde::{Deserialize, Serialize};
 
 use super::{CHECK, FIND, PITCH, READ, REPLY, SEND, SIGN_IN, employer, limits, words};
-use crate::error::ErrorCode;
+use crate::error::{CoreError, ErrorCode};
 
 const MINUTE_MS: i64 = 60 * 1_000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;
@@ -40,6 +40,13 @@ pub(super) struct Desk {
     checked_at: Option<i64>,
     read_at: Option<i64>,
     labelled_at: Option<i64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Work {
+    Check,
+    Look,
+    Spend(Meter),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,6 +119,30 @@ impl Desk {
 
     pub fn is_site_open(&self) -> bool {
         self.account.state == AccountState::Connected && limits::stops_all(&self.pauses).is_none()
+    }
+
+    pub fn allows(&self, work: Work, budgets: &[Budget], now: i64) -> Result<(), CoreError> {
+        let is_over = |pause: &Pause| pause.until_at.is_some_and(|until| until <= now);
+        let is_stopped = match limits::stops_all(&self.pauses) {
+            Some(pause) => !(work == Work::Check && is_over(pause)),
+            None => match work {
+                Work::Spend(meter) => self.free_at(meter, budgets, now) != Some(now),
+                Work::Check | Work::Look => false,
+            },
+        };
+        let (code, detail) = match self.account.state {
+            AccountState::Off => (ErrorCode::PeopleOff, "no account is connected"),
+            AccountState::SignedOut => (ErrorCode::PeopleSignedOut, "the site asks for a sign-in"),
+            AccountState::Checkpoint | AccountState::ToContinue => (
+                ErrorCode::PeopleCheckpoint,
+                "the site asks who the candidate is",
+            ),
+            AccountState::Connected if is_stopped => {
+                (ErrorCode::PeoplePaused, "a limit stops this work now")
+            }
+            AccountState::Connected => return Ok(()),
+        };
+        Err(CoreError::new(code, detail))
     }
 
     pub fn is_searching(&self, application: &str) -> bool {
@@ -358,11 +389,17 @@ impl Desk {
         let mut dues = Vec::new();
         let not_before =
             |last: Option<i64>, at: i64| last.map_or(at, |last| at.max(last + HOUR_MS));
-        let open = self
-            .pauses
-            .iter()
-            .filter(|pause| pause.cleared_at.is_none());
-        if let Some(until) = open.filter_map(|pause| pause.until_at).min() {
+        let over_at = match limits::stops_all(&self.pauses) {
+            Some(pause) => pause.until_at,
+            None => {
+                let open = self
+                    .pauses
+                    .iter()
+                    .filter(|pause| pause.cleared_at.is_none());
+                open.filter_map(|pause| pause.until_at).min()
+            }
+        };
+        if let Some(until) = over_at {
             let tried = self.checked_at.filter(|at| *at >= until);
             let at = not_before(tried, until);
             dues.push(Due {
@@ -403,11 +440,8 @@ impl Desk {
                 at,
             });
         }
-        if self.asks_people()
-            && let Some(free_at) = self.free_at(Meter::Searches, budgets, now)
-        {
-            let open = self.referrals.iter().filter(|one| waits(one));
-            let open = open.filter(|one| one.searched_at.is_none());
+        if let Some(free_at) = self.free_at(Meter::Searches, budgets, now) {
+            let open = self.referrals.iter().filter(|one| self.wants_people(one));
             for referral in open.filter(|one| self.asks_which(one).is_empty()) {
                 let tried = self.finds.get(&referral.application_id);
                 let tried = tried.filter(|one| one.state != State::Succeeded);
@@ -419,6 +453,14 @@ impl Desk {
             }
         }
         dues
+    }
+
+    fn wants_people(&self, referral: &Referral) -> bool {
+        if referral.searched_at.is_none() {
+            return self.asks_people() && waits(referral);
+        }
+        let last = self.finds.get(&referral.application_id);
+        last.is_some_and(was_stopped)
     }
 
     fn waits_for_word(&self, ask: &Ask) -> bool {
@@ -445,6 +487,16 @@ fn is_alive(ask: &Ask) -> bool {
 
 fn is_going(one: &Try) -> bool {
     matches!(one.state, State::Queued | State::Running | State::Waiting)
+}
+
+fn was_stopped(last: &Try) -> bool {
+    let by_site = [
+        ErrorCode::PeoplePaused,
+        ErrorCode::PeopleSignedOut,
+        ErrorCode::PeopleCheckpoint,
+    ];
+    let code = last.error_code.as_deref();
+    last.state == State::Failed && by_site.iter().any(|one| code == Some(&one.to_string()))
 }
 
 pub(super) fn waits(referral: &Referral) -> bool {
@@ -593,4 +645,49 @@ fn spare_notes(db: &Connection, budgets: &[Budget], now: i64) -> Result<usize, S
         }
     }
     Ok(bare.count())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+
+    use findsyoujobs_store::Store;
+    use findsyoujobs_store::people::Signal;
+    use serde_json::json;
+    use tempfile::TempDir;
+
+    use super::*;
+
+    const NOW: i64 = 1_000 * HOUR_MS;
+
+    #[tokio::test]
+    async fn r12_7_after_2_pauses_the_app_reads_the_session_when_the_later_one_ends()
+    -> Result<(), Box<dyn Error>> {
+        let folder = TempDir::new()?;
+        let plan = |db: &Connection| {
+            let mut account = store::account(db)?;
+            account.state = AccountState::Connected;
+            store::set_account(db, &account)?;
+            for wait_ms in [HOUR_MS, 3 * HOUR_MS] {
+                let pause = Pause {
+                    signal: Signal::Throttled,
+                    meter: None,
+                    counted: json!([]),
+                    wait_ms,
+                    started_at: NOW,
+                    until_at: Some(NOW + wait_ms),
+                    cleared_at: None,
+                };
+                store::pause(db, &pause)?;
+            }
+            Ok(Desk::read(db, NOW)?.dues(&[], NOW))
+        };
+        let dues = Store::open(folder.path())?.write(plan).await?;
+        let check = Due {
+            step: Step::Check,
+            at: NOW + 3 * HOUR_MS,
+        };
+        assert_eq!(dues, [check]);
+        Ok(())
+    }
 }

@@ -13,10 +13,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::plan::{self, Desk, WaitEnd};
+use super::plan::{self, Desk, WaitEnd, Work};
 use super::{
-    FIND, PeopleAccount, account_of, ask_once, changed, connected, desk, employer, limits,
-    open_site, site,
+    FIND, PeopleAccount, account_of, allowed, ask_once, changed, connected, desk, employer, site,
 };
 use crate::app::{NoInput, NoOutput};
 use crate::applications::{Application, ApplicationInput};
@@ -399,11 +398,7 @@ pub async fn start(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
 /// Looks for 10 more people for 1 application. An employer that was none of the listed companies is looked up
 /// again.
 pub async fn discover(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, CoreError> {
-    let desk = open_site(&ctx).await?;
-    if limits::stops_meter(&desk.pauses, Meter::Searches).is_some() {
-        let detail = "the site takes no more people searches";
-        return Err(CoreError::new(ErrorCode::PeoplePaused, detail));
-    }
+    allowed(&ctx, Work::Spend(Meter::Searches)).await?;
     let id = input.id.clone();
     let look_again = move |db: &Connection| {
         let employer = employer_of(db, &id)?;

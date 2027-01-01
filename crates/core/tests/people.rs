@@ -72,7 +72,7 @@ const PITCH: &str = r#"{"experience":"billing ledger","employer":"Corvid Labs","
 enum Says {
     Now(Result<Found, Fault>),
     After(Vec<Act>, Result<Found, Fault>),
-    Held(Arc<Notify>, &'static [Meter]),
+    Held(Arc<Notify>, Box<Says>),
     Panics,
     Real,
 }
@@ -151,9 +151,9 @@ impl Site {
             next.and_then(|at| script.remove(at)).map(|(_, says)| says)
         };
         let says = match says {
-            Some(Says::Held(go, meters)) => {
+            Some(Says::Held(go, says)) => {
                 go.notified().await;
-                Some(sent(meters))
+                Some(*says)
             }
             says => says,
         };
@@ -256,6 +256,11 @@ fn card(handle: &str, name: &str, headline: &str, degree: u8) -> Card {
         place: "Pune".to_owned(),
         is_invited: false,
     }
+}
+
+fn signed_in() -> Says {
+    let name = "Asha Verma".to_owned();
+    Says::Now(Ok(Found::Session { name }))
 }
 
 fn companies(listed: &[(&str, &str)]) -> Says {
@@ -387,9 +392,7 @@ impl App {
     }
 
     async fn sign_in(&self) -> Outcome {
-        let name = "Asha Verma".to_owned();
-        self.site
-            .on("sign_in", Says::Now(Ok(Found::Session { name })));
+        self.site.on("sign_in", signed_in());
         self.call("people.connect", json!({})).await?;
         let account = self
             .until("people.get", |account| account["state"] == "connected")
@@ -842,7 +845,8 @@ async fn r12_17_asking_turned_off_during_a_run_stops_it_before_the_click() -> Ou
         let app = App::in_chrome().await?;
         let go = Arc::new(Notify::new());
         app.site.on("people", one_person(degree));
-        app.site.on(kind, Says::Held(Arc::clone(&go), meters));
+        app.site
+            .on(kind, Says::Held(Arc::clone(&go), Box::new(sent(meters))));
         app.start().await?;
         app.stand(&[("Omar S.", "queued")]).await?;
         app.seam.run(FIRST);
@@ -1284,14 +1288,116 @@ async fn r12_7_a_limit_on_people_searches_stops_the_searches_and_an_invite_still
     }
     assert_eq!(app.site.times("people"), 2);
 
-    let name = "Asha Verma".to_owned();
-    app.site
-        .on("session", Says::Now(Ok(Found::Session { name })));
+    app.site.on("session", signed_in());
     app.site.on("people", nobody());
     app.seam.run(HOUR * 10);
     app.until("people.get", |_| app.site.times("people") == 3)
         .await?;
     app.end().await
+}
+
+async fn three_jobs_with_people(app: &App) -> Outcome<Vec<Value>> {
+    for _ in 0..3 {
+        app.site.on("people", one_person(2));
+    }
+    let mut jobs = vec![app.start().await?];
+    for title in ["Data Engineer", "Platform Engineer"] {
+        jobs.push(app.start_for(title).await?);
+    }
+    app.until("referrals.list", |list| {
+        let jobs = list["jobs"].as_array().into_iter().flatten();
+        jobs.filter(|job| job["is_searched"] == true).count() == 3
+    })
+    .await?;
+    app.until_no_run_goes_on().await?;
+    Ok(jobs)
+}
+
+#[tokio::test]
+async fn r12_7_after_a_signal_no_queued_work_opens_a_page_and_every_search_runs_when_it_may()
+-> Outcome {
+    let for_ms = u64::try_from(HOUR.as_millis())?;
+    let restricted = Fault::Restricted {
+        for_ms: Some(for_ms),
+        is_final: false,
+    };
+    let limit = Fault::LimitReached {
+        for_ms: Some(for_ms),
+    };
+    let reads = ["session", "inbox"].as_slice();
+    for (fault, code, still) in [
+        (Fault::Throttled, "people_paused", [].as_slice()),
+        (restricted, "people_paused", &[]),
+        (limit, "people_paused", reads),
+        (Fault::Checkpoint, "people_checkpoint", &[]),
+        (Fault::SignedOut, "people_signed_out", &[]),
+    ] {
+        let app = App::connected().await?;
+        let jobs = three_jobs_with_people(&app).await?;
+        let before = app.site.asked().len();
+        let go = Arc::new(Notify::new());
+        let signal = Box::new(Says::Now(Err(fault)));
+        app.site.on("people", Says::Held(Arc::clone(&go), signal));
+        app.call("referrals.discover", json!({ "id": jobs[0] }))
+            .await?;
+        app.until("people.get", |_| app.site.asked().len() > before)
+            .await?;
+        for id in &jobs[1..] {
+            app.call("referrals.discover", json!({ "id": id })).await?;
+        }
+        app.call("contacts.sync", json!({})).await?;
+        app.call("people.check", json!({})).await?;
+        if !still.is_empty() {
+            app.site.on("session", signed_in());
+            let (talks, accepted) = (Vec::new(), Vec::new());
+            let inbox = Found::Inbox { talks, accepted };
+            app.site.on("inbox", Says::Now(Ok(inbox)));
+        }
+        go.notify_one();
+        let codes = |list: &Value| -> Vec<Value> {
+            let all = list["operations"].as_array().into_iter().flatten();
+            let finds = all.filter(|one| one["kind"] == "people_find" && one["state"] == "failed");
+            finds.map(|one| one["error_code"].clone()).collect()
+        };
+        let list = app
+            .until("operations.list", |list| {
+                let mut all = list["operations"].as_array().into_iter().flatten();
+                let is_open = |one: &Value| one["state"] == "queued" || one["state"] == "running";
+                codes(list).len() == 3 && !all.any(is_open)
+            })
+            .await?;
+        assert_eq!(codes(&list), [code; 3]);
+        let first = "people lumen [\"Backend Engineer\", \"\"] page 2";
+        let mut asked = app.site.asked().split_off(before);
+        asked[1..].sort_unstable_by(|one, other| other.cmp(one));
+        assert_eq!(asked[0], first, "{code}");
+        assert_eq!(asked[1..], *still, "{code}");
+
+        for _ in &jobs {
+            app.site.on("people", nobody());
+        }
+        match code {
+            "people_paused" => app.site.on("session", signed_in()),
+            "people_signed_out" => app.sign_in().await?,
+            _ => {
+                app.site.on("sign_in", signed_in());
+                app.call("people.connect", json!({})).await?;
+                app.until("people.get", |account| account["state"] == "to_continue")
+                    .await?;
+                app.call("people.resume", json!({})).await?;
+            }
+        }
+        let before = app.site.times("people");
+        app.seam.run(HOUR);
+        app.until("people.get", |_| app.site.times("people") == before + 3)
+            .await?;
+        for title in ["Backend Engineer", "Data Engineer", "Platform Engineer"] {
+            let search = format!("people lumen [\"{title}\", \"\"] page 2");
+            let times = app.site.times(&search);
+            assert_eq!(times, 1 + usize::from(search == first), "{search}");
+        }
+    }
+    Ok(())
 }
 
 #[tokio::test]
@@ -1332,9 +1438,7 @@ async fn r12_7_after_a_pause_the_app_reads_the_session_before_it_goes_on() -> Ou
     assert_eq!(app.failed("people_find").await?, "people_paused");
     let account = app.call("people.get", json!({})).await?;
     assert_eq!(account["pause"]["signal"], "throttled");
-    let name = "Asha Verma".to_owned();
-    app.site
-        .on("session", Says::Now(Ok(Found::Session { name })));
+    app.site.on("session", signed_in());
     app.site.on("people", two_people());
     app.seam.run(HOUR);
     app.stand(&[("Omar S.", "queued")]).await?;
@@ -1383,10 +1487,10 @@ async fn r12_7_after_a_checkpoint_asks_go_on_only_when_the_candidate_says_so() -
     app.seam.run(FIRST);
     app.until("people.get", |account| account["state"] == "checkpoint")
         .await?;
-    let name = "Asha Verma".to_owned();
-    app.site
-        .on("session", Says::Now(Ok(Found::Session { name })));
-    app.call("people.check", json!({})).await?;
+    let check = app.refused("people.check", json!({}));
+    assert_eq!(check.await?, ErrorCode::PeopleCheckpoint);
+    app.site.on("sign_in", signed_in());
+    app.call("people.connect", json!({})).await?;
     app.until("people.get", |account| account["state"] == "to_continue")
         .await?;
     app.seam.run(DAY);
