@@ -1014,6 +1014,8 @@ A column's tip reads "14: $0.56, so far". The axis line reads "Dollars a day. Th
 
 Activity keeps every run, every send, and each site's risk signals ([step 2 section 5.9][s2-5.9], [design sections 7.8][s7.8] and [7.9][s7.9]). Boards: `Activity`, `ActivityDark`, `ActivityRun`, `ActivityRunDark`, `ActivityFiltered`, `ActivityEmpty`, `ActivityEmptyDark`, `ActivityLoading`, `ActivityLoadingDark`, `ActivityError`, `ActivityNarrow`, `Sends`, `SendsDark`, `SendsOpen`, `SendsEmpty`, `SendsEmptyDark`, `SendsLoading`, `SendsError`, `Risk`, `RiskDark`, `RiskPaused`, `RiskEmpty`, `RiskEmptyDark`, `RiskLoading`, `RiskError`.
 
+Nothing of this screen is built. The plan for Runs and Sends, and each place where it differs from the boards, is [step 2 section 5.13][s2-5.13].
+
 The title "Activity" heads the tabs named "What to look at", underlined in `accText`: "Runs" (activity icon, "2,306"), "Sends" (upload, "61") and "Risk" (shield).
 
 **Filters.** Buttons with a down chevron: "Kind: All" and "How it ended: All" on Runs, "Action: All" and "Settled: All" on Sends. An active filter is `accSoft`, and "Clear filters" clears them. A note reads "2,306 runs · kept for 90 days" or "61 actions · all kept".
@@ -1663,6 +1665,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R13.24]: 13-chat-agent.md#r13-24
 [s13-loop]: 13-chat-agent.md#51-the-loop
 [s2-5.9]: 02-store-and-runner.md#59-the-ui
+[s2-5.13]: 02-store-and-runner.md#513-activity-the-plan-for-runs-and-sends
 [R3.20]: 03-llm.md#r3-20
 [R3.21]: 03-llm.md#r3-21
 [s03-command]: 03-llm.md#51-the-module
