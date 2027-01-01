@@ -23,6 +23,9 @@ use crate::places::{self, Index, Located, PlaceMatch, WantedPlace};
 use crate::prefs;
 use crate::settings::{known, stored};
 
+/// How many jobs a check holds in memory with their texts.
+const JOBS_A_READ: i64 = 20;
+
 /// The part of the user's search that a job misses. The app keeps a posting that misses any part but the title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -175,7 +178,7 @@ pub(crate) fn set(
     preferences: &rows::Preferences,
 ) -> Result<Result<(), CoreError>, StoreError> {
     rows::set(db, preferences)?;
-    Ok(check(db, index, None))
+    Ok(check(db, index))
 }
 
 /// Checks every stored job when another build of the app checked them last, because this one may read a place or a
@@ -189,7 +192,7 @@ pub(crate) async fn check_after_update(store: &Store) -> Result<(), CoreError> {
         return Ok(());
     }
     let index = places::index().await?;
-    let checked = store.write(move |db| match check(db, index, None) {
+    let checked = store.write(move |db| match check(db, index) {
         Ok(()) => Ok(Ok(rows::set_checked_by(db, &build)?)),
         failed => Ok(failed),
     });
@@ -204,17 +207,24 @@ fn this_build() -> io::Result<String> {
     Ok(format!("{written} {}", file.len()))
 }
 
-/// Marks each job a scan found, or the 1 with this id, with the part of the user's search that it misses now, or
-/// with none, and with whether its place is unclear. A job's age counts to the moment a scan found it, so 1 that
-/// only grew old misses nothing. Many jobs share 1 place text, and the reader reads each text 1 time.
-pub(crate) fn check(
-    db: &Connection,
-    index: &'static Index,
-    id: Option<&str>,
-) -> Result<(), CoreError> {
-    let mut search = Search::read(db, index, 0)?;
-    let mut places = HashMap::new();
-    for job in jobs::found(db, id)? {
+/// What the user looks for at 1 moment. Many jobs share 1 place text, and it reads each text 1 time.
+struct Judge {
+    search: Search,
+    places: HashMap<(String, PostedWorkplace), PlaceMatch>,
+}
+
+impl Judge {
+    fn read(db: &Connection, index: &'static Index) -> Result<Self, CoreError> {
+        Ok(Self {
+            search: Search::read(db, index, 0)?,
+            places: HashMap::new(),
+        })
+    }
+
+    /// Marks a job with the part of the search that it misses, or with none, and with whether its place is unclear.
+    /// A job's age counts to the moment a scan found it, so 1 that only grew old misses nothing.
+    fn mark(&mut self, db: &Connection, job: FoundJob) -> Result<(), CoreError> {
+        let Self { search, places } = self;
         let (id, was) = (job.id.clone(), (job.misses.clone(), job.is_place_unclear));
         search.now = job.ingested_at;
         let posting = posting(job)?;
@@ -227,8 +237,45 @@ pub(crate) fn check(
         if (misses.as_deref(), fits.is_place_unclear) != (was.0.as_deref(), was.1) {
             jobs::set_fit(db, &id, misses.as_deref(), fits.is_place_unclear)?;
         }
+        Ok(())
     }
-    Ok(())
+}
+
+/// Marks 1 job by what the user looks for now.
+pub(crate) fn check_job(db: &Connection, index: &'static Index, id: &str) -> Result<(), CoreError> {
+    match jobs::found(db, id)? {
+        Some(job) => Judge::read(db, index)?.mark(db, job),
+        None => Ok(()),
+    }
+}
+
+/// Marks every job that a scan found by what the user looks for now.
+pub(crate) fn check(db: &Connection, index: &'static Index) -> Result<(), CoreError> {
+    check_after(db, index, "", || true).map(drop)
+}
+
+/// Marks the jobs after the id `last`, in the order of their ids, while it `goes_on`. Returns the id of the last job
+/// that it marked, or none once it marked every job.
+pub(crate) fn check_after(
+    db: &Connection,
+    index: &'static Index,
+    last: &str,
+    goes_on: impl Fn() -> bool,
+) -> Result<Option<String>, CoreError> {
+    let (mut judge, mut last) = (Judge::read(db, index)?, last.to_owned());
+    loop {
+        let some = jobs::found_after(db, &last, JOBS_A_READ)?;
+        if some.is_empty() {
+            return Ok(None);
+        }
+        for job in some {
+            last.clone_from(&job.id);
+            judge.mark(db, job)?;
+            if !goes_on() {
+                return Ok(Some(last));
+            }
+        }
+    }
 }
 
 /// The job as its board listed it. It names no source.
