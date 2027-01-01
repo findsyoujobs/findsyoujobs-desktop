@@ -34,6 +34,14 @@ macro_rules! is_picked {
     };
 }
 
+/// The mail may be about an application that the candidate did not remove.
+macro_rules! is_tracked {
+    () => {
+        "EXISTS (SELECT 1 FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
+            WHERE t.mail_id = m.id AND a.removed_at IS NULL)"
+    };
+}
+
 const SETTINGS: &str = "SELECT mail_agreed_at, mail_is_on, mail_uses_model FROM settings";
 const TURN_ON: &str =
     "UPDATE settings SET mail_is_on = 1, mail_agreed_at = ?1 WHERE mail_is_on = 0";
@@ -79,28 +87,31 @@ const TIES: &str = "SELECT t.mail_id, t.application_id, job.title, job.company
     FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
     JOIN jobs AS job ON job.id = a.job_id
     WHERE t.mail_id = ?1 AND a.removed_at IS NULL ORDER BY t.application_id";
-const RESORT: &str = "UPDATE mails SET kind = ?2, due_on = ?3, sorted_by = 'model'
+const RESORT: &str =
+    "UPDATE mails SET kind = ?2, due_on = ?3, sorted_by = 'model', sort_error = NULL
     WHERE id = ?1 AND kind = 'unknown'";
-const SORT_FAILED: &str =
-    "UPDATE mails SET sort_error = ?2, sort_attempts = sort_attempts + 1 WHERE id = ?1";
-const IS_OUTSIDE: &str =
-    "UPDATE mails SET sort_error = 'mail_gone', sort_attempts = 3 WHERE id = ?1";
+const SORT_FAILED: &str = "UPDATE mails
+    SET sort_error = ?2, sort_attempts = sort_attempts + 1, sort_again = 0 WHERE id = ?1";
+const IS_OUTSIDE: &str = "UPDATE mails
+    SET sort_error = 'mail_gone', sort_attempts = 3, sort_again = 0 WHERE id = ?1";
 const IS_BACK: &str = "UPDATE mails SET sort_error = NULL, sort_attempts = 0
     WHERE folder = ?1 AND server_id = ?2 AND sort_error = 'mail_gone'";
 const TRY_AGAIN: &str = concat!(
-    "UPDATE mails AS m SET sort_attempts = 2 WHERE ",
+    "UPDATE mails AS m SET sort_again = 1 WHERE ",
     is_unsorted!(),
     " AND m.sort_attempts >= 3 AND ",
-    is_picked!()
+    is_picked!(),
+    " AND ",
+    is_tracked!()
 );
 const UNSORTED: &str = concat!(
     "SELECT m.id FROM mails AS m WHERE ",
     is_unsorted!(),
-    " AND m.sort_attempts < 3 AND ",
+    " AND (m.sort_attempts < 3 OR m.sort_again) AND ",
     is_picked!(),
-    " AND EXISTS (SELECT 1 FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
-        WHERE t.mail_id = m.id AND a.removed_at IS NULL)
-      AND m.id NOT IN (SELECT input ->> 'id' FROM operations WHERE kind = 'mail'
+    " AND ",
+    is_tracked!(),
+    " AND m.id NOT IN (SELECT input ->> 'id' FROM operations WHERE kind = 'mail'
         AND state IN ('queued', 'running', 'waiting'))
     ORDER BY m.received_at, m.rowid"
 );
@@ -615,14 +626,14 @@ pub fn is_outside(db: &Connection, id: &str) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Gives each mail of `reads` whose tries ended 1 more.
+/// Gives each mail of `reads` whose tries ended 1 more. The reason stays until this try has a result.
 pub fn try_again(db: &Connection, reads: &Reads) -> Result<(), StoreError> {
     db.execute(TRY_AGAIN, [reads.folder()])?;
     Ok(())
 }
 
 /// The mails that a model can still read: the app may read each one, it belongs to an application, nothing
-/// sorted it, no read of it is open, and fewer than 3 failed.
+/// sorted it, no read of it is open, and fewer than 3 failed or the candidate asked for 1 more.
 pub fn unsorted(db: &Connection, reads: &Reads) -> Result<Vec<String>, StoreError> {
     let mut query = db.prepare(UNSORTED)?;
     let ids = query.query_map([reads.folder()], |row| row.get(0))?;

@@ -395,6 +395,40 @@ async fn gave_up() -> Outcome<(App, FakeLlm, String)> {
 }
 
 #[tokio::test]
+async fn r10_13_the_reason_stays_until_the_1_more_try_has_a_result() -> Outcome {
+    let (app, fake, id) = gave_up().await?;
+    app.mail.break_on(Some("LOGIN"));
+    app.check().await?;
+    assert_eq!(app.gave_up_by(&id).await?, "mail_unparseable");
+    app.mail.break_on(None);
+    app.cancels_a_read(&fake).await?;
+    assert_eq!(app.gave_up_by(&id).await?, "mail_unparseable");
+    assert_eq!(fake.requests().len(), 3 + 1);
+    for _ in 0..2 {
+        app.checks_by_itself().await?;
+        assert_eq!(app.gave_up_by(&id).await?, "mail_unparseable");
+        assert_eq!(fake.requests().len(), 3 + 1 + 1);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_13_check_now_gives_a_mail_of_a_removed_application_no_try() -> Outcome {
+    let (app, fake, id) = gave_up().await?;
+    app.call("applications.remove", json!({ "id": id })).await?;
+    app.check().await?;
+    assert_eq!(app.signals().await?[0]["gave_up_by"], "mail_unparseable");
+    app.call("applications.restore", json!({ "id": id }))
+        .await?;
+    app.checks_by_itself().await?;
+    assert_eq!(app.gave_up_by(&id).await?, "mail_unparseable");
+    assert_eq!(fake.requests().len(), 3);
+    app.check().await?;
+    assert_eq!(fake.requests().len(), 3 + 1);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r10_13_a_press_of_check_now_while_no_model_may_read_mail_keeps_the_reason() -> Outcome {
     let (app, _fake, id) = gave_up().await?;
     app.lets_a_model_read(false).await?;
