@@ -497,7 +497,7 @@ fn r10_19_the_job_in_the_subject_or_first_lines_comes_before_one_further_down() 
         ),
     ] {
         let placed = place(&written(from, subject, text), &board);
-        assert_eq!(placed.is_sure, true, "{subject} {text} {placed:?}");
+        assert!(placed.is_sure, "{subject} {text} {placed:?}");
         assert_eq!(placed.beside[0].0, "backend", "{subject} {text}");
     }
     let twin = job(
