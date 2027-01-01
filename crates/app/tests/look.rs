@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::sync::{Arc, mpsc};
 
-use findsyoujobs::look::background;
+use findsyoujobs::look::{background, drawn};
 use findsyoujobs::with_core;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
@@ -68,6 +68,13 @@ fn r1_16_the_page_opens_on_the_kept_language_and_theme_and_on_neither_when_they_
     }))?;
     assert_eq!(page_opened_on(store, Value::Null)?, "");
     Ok(())
+}
+
+#[test]
+fn sri_176_only_a_picked_theme_overrides_the_systems_own() {
+    assert_eq!(drawn(Theme::Light), Some(Drawn::Light));
+    assert_eq!(drawn(Theme::Dark), Some(Drawn::Dark));
+    assert_eq!(drawn(Theme::System), None);
 }
 
 #[test]

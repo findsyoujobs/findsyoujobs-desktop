@@ -168,6 +168,13 @@
   }
 }
 
+@keyframes rest {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+
 @keyframes halo {
   0%,
   100% {
@@ -230,6 +237,10 @@
     .face-working::before {
       animation: none;
     }
+  }
+
+  .after-a-rest {
+    animation: rest .5s;
   }
 
   .seconds::after {

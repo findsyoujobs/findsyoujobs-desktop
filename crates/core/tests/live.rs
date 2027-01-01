@@ -3,6 +3,8 @@
 //! The app has no pipe to Chrome on Windows yet, so these run on macOS and Linux.
 #![cfg(unix)]
 
+#[path = "common/chrome_clock.rs"]
+mod chrome_clock;
 #[path = "common/model.rs"]
 mod model;
 #[path = "common/processes.rs"]
@@ -19,7 +21,8 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::browser::{Answers, Frame, Jar, Key, PageError};
+use chrome_clock::chrome_clock;
+use findsyoujobs_core::browser::{Answers, Frame, Host, Jar, Key, PageError, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -79,6 +82,7 @@ const TAILORED: &str =
 struct App {
     ctx: Ctx,
     seam: Seam,
+    chrome: Arc<Seam>,
     dispatcher: Dispatcher,
     folder: TempDir,
 }
@@ -91,8 +95,14 @@ impl App {
     async fn on_a_site(people: Option<Module>) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let (clock, seam) = Clock::seam(NOW, 0);
+        let (of_chrome, chrome) = chrome_clock(NOW);
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
+            browser: Arc::new(Host::new(
+                installed_at(),
+                folder.path(),
+                Arc::new(of_chrome),
+            )),
             secrets: Secrets::in_memory()?,
             people,
             ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
@@ -102,6 +112,7 @@ impl App {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
             ctx,
             seam,
+            chrome,
             folder,
         })
     }
@@ -156,7 +167,7 @@ impl App {
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
-        soon(&self.seam, wait).await?
+        soon(self, wait).await?
     }
 
     async fn after_the_sign_in(&self) -> Outcome<Value> {
@@ -170,7 +181,7 @@ impl App {
                 events.recv().await?;
             }
         };
-        soon(&self.seam, wait).await?
+        soon(self, wait).await?
     }
 
     async fn pages(&self, count: usize) -> Outcome<Vec<Value>> {
@@ -188,7 +199,7 @@ impl App {
                 }
             }
         };
-        soon(&self.seam, wait).await?
+        soon(self, wait).await?
     }
 
     /// Lets seconds pass on the app's clock while it counts the pictures of the page on screen, until the
@@ -221,7 +232,7 @@ impl App {
             let frame = frames.wait_for(|frame| frame.as_ref().is_some_and(&is_it));
             frame.await?.clone().ok_or_else(|| "no frame".into())
         };
-        let next = soon(&self.seam, next).await??;
+        let next = soon(self, next).await??;
         frames.mark_unchanged();
         Ok(next)
     }
@@ -233,17 +244,18 @@ impl App {
     }
 }
 
-/// Fails once a minute goes by in which `wait` neither ends nor begins a wait on the app's own clock,
-/// which stands still in these tests.
-async fn soon<T>(seam: &Seam, wait: impl Future<Output = Outcome<T>>) -> Outcome<Outcome<T>> {
+/// Fails once a minute goes by in which `wait` neither ends nor begins a wait on the app's own clock or on
+/// Chrome's, which stand still in these tests.
+async fn soon<T>(app: &App, wait: impl Future<Output = Outcome<T>>) -> Outcome<Outcome<T>> {
     let (clock, limit) = (Clock::start(0), Deadline::lasting(Duration::from_mins(1)));
-    let (mut wait, mut waits) = (pin!(wait), seam.waits());
+    let (mut wait, mut waits, mut of_chrome) = (pin!(wait), app.seam.waits(), app.chrome.waits());
     loop {
         let step = async {
             select! {
                 biased;
                 done = &mut wait => Ok(Some(done)),
                 begun = waits.changed() => begun.map(|()| None),
+                begun = of_chrome.changed() => begun.map(|()| None),
             }
         };
         if let Some(done) = clock.within(limit, step).await?? {
@@ -390,13 +402,13 @@ async fn no_page_is_live_before_its_posting_answers() -> Outcome {
     let posting = format!("{}/posting", slow.url());
     let id = app.application(&llm, posting).await?;
     let form = app.call("apply.start", json!({ "id": id })).await?;
-    soon(&app.seam, async { Ok(asked.await?) }).await??;
+    soon(&app, async { Ok(asked.await?) }).await??;
     let listed = app.call("browser.pages", json!({})).await?;
     assert_eq!(listed["pages"], json!([]), "a blank tab is live");
     let run = json!({ "id": form["going"]["operation_id"] });
     app.call("operations.cancel", run).await?;
     let left = async { Ok(slow.until_a_client_left().await?) };
-    soon(&app.seam, left).await??;
+    soon(&app, left).await??;
     app.close_chrome().await
 }
 
@@ -563,7 +575,7 @@ async fn why_it_ended(app: &App, events: &mut broadcast::Receiver<Event>) -> Out
             }
         }
     };
-    soon(&app.seam, ended).await?
+    soon(app, ended).await?
 }
 
 #[tokio::test]
@@ -605,7 +617,7 @@ async fn the_window_shows_no_page_of_the_site_that_the_app_still_opens() -> Outc
             }
         }
     };
-    let has_shown = soon(&app.seam, ended).await??;
+    let has_shown = soon(&app, ended).await??;
     assert!(!has_shown, "a blank page stood where the sign-in comes");
     app.close_chrome().await
 }
@@ -664,7 +676,7 @@ async fn asked_for(app: &App, server: &Server, path: &str) -> Outcome {
             .await?;
         Ok(())
     };
-    soon(&app.seam, asks).await?
+    soon(app, asks).await?
 }
 
 #[tokio::test]
