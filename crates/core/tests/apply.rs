@@ -11,10 +11,11 @@ mod processes;
 
 use std::error::Error;
 use std::fs;
+use std::future::pending;
 use std::path::Path;
 use std::pin::pin;
 use std::process::Command;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use findsyoujobs_core::apply;
@@ -25,13 +26,14 @@ use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
-use findsyoujobs_store::Store;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
+use findsyoujobs_store::Store;
 use model::{connect_to, streamed};
 use processes::chrome_is_gone;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
+use tokio::sync::oneshot;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -39,6 +41,11 @@ const NOW: i64 = 1_798_102_800_000;
 const POSTING: &str = "/inmobi/jobs/8410783";
 /// Where the server of a recording gives no answer.
 const NEVER: &str = "/never";
+/// How long the app looks if a page sends more after an answer, and after a request that failed.
+const RESTS: Duration = Duration::from_secs(2);
+const RETRIES: Duration = Duration::from_secs(5);
+/// How long the server of a recording takes for a slow answer. An idle app has 1 pause to press too early.
+const A_WHILE: Deadline = Deadline::lasting(Duration::from_secs(7));
 const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
 const RESUME: &str = "\
 # Asha Verma
@@ -955,15 +962,47 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 }
 
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
+/// It answers at `/slow` and `/failed` once the app gave the page a while, at `/pause` once the app looks if
+/// the page sends more, and at `/long-pause` once it does so after a failed request. At `/overlap` it
+/// answers each request when the next one comes.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
     let employer = FakeLlm::start().await?;
+    let (clock, waits, last) = (app.ctx.clock.clone(), app.seam.waits(), Mutex::new(None));
     employer.otherwise(move |request| {
-        if request.path == NEVER {
-            let (reply, reached, _) = Reply::nothing().hold();
-            drop(tokio::spawn(reached));
-            return reply;
+        let (path, clock, mut waits) = (request.path.clone(), clock.clone(), waits.clone());
+        if ![
+            "/slow",
+            "/failed",
+            "/pause",
+            "/long-pause",
+            "/overlap",
+            NEVER,
+        ]
+        .contains(&&*path)
+        {
+            return Reply::new(200, &PAGE).chunk(form);
         }
-        Reply::new(200, &PAGE).chunk(form)
+        let status = if path == "/failed" { 500 } else { 200 };
+        let (next, came) = oneshot::channel::<()>();
+        if path == "/overlap" {
+            let earlier = last.lock().ok().and_then(|mut last| last.replace(next));
+            let _ = earlier.map(|earlier| earlier.send(()));
+        }
+        let (reply, reached, let_go) = Reply::nothing().hold();
+        drop(tokio::spawn(async move {
+            let mut waits_for =
+                async |limit| drop(waits.wait_for(|all| all.contains(&limit)).await);
+            match path.as_str() {
+                "/slow" | "/failed" => drop(clock.within(A_WHILE, pending::<()>()).await),
+                "/pause" => waits_for(RESTS).await,
+                "/long-pause" => waits_for(RETRIES).await,
+                "/overlap" => drop(came.await),
+                _ => pending().await,
+            }
+            drop(reached.await);
+            let_go.send(())
+        }));
+        reply.head(status, &PAGE)
     });
     let posting = format!("{}{POSTING}", employer.url());
     let id = app.application(posting, place).await?;
@@ -1200,43 +1239,155 @@ async fn in_puna_with(script: &str) -> Outcome<(App, FakeLlm, Value)> {
 }
 
 /// Rillet's real form on Ashby, recorded after an upload. Here the page starts without the resume. It draws
-/// the file's name, and then sends the file in 3 requests, each after the answer to the one before, as it did
-/// in each of the 10 uploads that the old app recorded. The first time, the last request gets no answer.
-const ASHBY: &str = concat!(
-    include_str!("../../../fixtures/apply/ashby-resume-uploaded.html"),
-    r#"<script>
+/// the file's name and then does what `upload` says. A press of its submit does what `press` says. The
+/// recording has no styles, so the script hides the layers that Ashby marks as hidden.
+fn rillet(upload: &str, press: &str) -> &'static str {
+    let form = include_str!("../../../fixtures/apply/ashby-resume-uploaded.html");
+    let script = r#"<script>
 const resume = document.getElementById("_systemfield_resume");
 const drawn = resume.parentElement.querySelector("p span");
 drawn.textContent = "";
+for (const layer of document.querySelectorAll("[data-state=hidden]")) layer.hidden = true;
+const post = (path, body) => fetch(path, { method: "POST", body });
+const file = () => {
+  const data = new FormData();
+  data.append("file", resume.files[0]);
+  return data;
+};
 resume.addEventListener("change", async () => {
   drawn.textContent = resume.files[0].name;
-  for (const step of ["/handle", "/storage"]) await fetch(step, { method: "POST" });
-  const last = localStorage.last ?? "/never";
-  localStorage.last = "/value";
-  await fetch(last, { method: "POST" });
+  UPLOAD
 });
-document.querySelector(".ashby-application-form-submit-button").addEventListener("click", () => fetch("/pressed"));
-</script>"#
-);
+document.querySelector(".ashby-application-form-submit-button").addEventListener("click", async () => {
+  PRESS
+});
+</script>"#;
+    let script = script.replace("UPLOAD", upload).replace("PRESS", press);
+    format!("{form}{script}").leak()
+}
 
+/// The paths that the page sent data to, in their order, and the press. A browser names the origin of each
+/// request with data, and not of one that reads its own site.
+fn sent(employer: &FakeLlm) -> Vec<String> {
+    let asked = employer.requests().into_iter();
+    let sent = asked.filter(|one| one.header("origin").is_some() || one.path == "/pressed");
+    sent.map(|one| one.path).collect()
+}
+
+/// The page sends the file in 3 requests, each after the answer to the one before, as it did in each of the
+/// 10 uploads that the old app recorded. The first time, the last request gets no answer.
 #[tokio::test]
 async fn r11_32_an_upload_that_does_not_end_stops_the_press_and_the_form_can_go_again() -> Outcome {
-    let (app, employer, id) = posted(ASHBY).await?;
-    let asked = |from: usize| {
-        let asked = employer.requests().into_iter().map(|one| one.path);
-        let own = ["/handle", "/storage", NEVER, "/value", "/pressed"];
-        let sent = asked.filter(|path| own.contains(&path.as_str()));
-        sent.skip(from).collect::<Vec<_>>()
-    };
+    let upload = r#"await post("/handle", "name");
+  await post("/storage", file());
+  const last = localStorage.last ?? "/never";
+  localStorage.last = "/value";
+  await post(last, "handle");"#;
+    let form = rillet(upload, r#"fetch("/pressed");"#);
+    let (app, employer, id) = posted(form).await?;
     let stops = app.applied(&id).await?;
-    assert_eq!(asked(0), ["/handle", "/storage", NEVER]);
+    assert_eq!(sent(&employer), ["/handle", "/storage", NEVER]);
     let run = &stops["runs"][0];
     let ended = [&run["status"], &run["code"], &run["detail"]];
     assert_eq!(ended, ["failed", "upload_unfinished", "Resume"]);
     let sends = app.applied(&id).await?;
     let steps = ["/handle", "/storage", "/value", "/pressed"];
-    assert_eq!(asked(3), steps, "{:#}", sends["runs"][0]);
+    assert_eq!(sent(&employer)[3..], steps, "{:#}", sends["runs"][0]);
     assert_eq!(sends["runs"][0]["status"], "unconfirmed");
+    app.closed().await
+}
+
+/// What the page says once the form went out.
+const THANKS: &str =
+    r#"document.getElementById("form").innerHTML = "<h2>Thank you for applying.</h2>";"#;
+
+/// What the page sent before and at the press, with the upload that `upload` says.
+async fn sends(app: &App, upload: &str) -> Outcome<Vec<String>> {
+    let form = rillet(upload, &format!("fetch('/pressed'); {THANKS}"));
+    let (employer, id) = application_on(app, form, "").await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(run["status"], "submitted", "{run:#}");
+    Ok(sent(&employer))
+}
+
+#[tokio::test]
+async fn r11_32_a_pause_in_an_upload_is_not_its_end() -> Outcome {
+    let app = App::ready().await?;
+    let between = r#"await post("/slow", "name");
+  await fetch("/pause");
+  await post("/storage", file());"#;
+    assert_eq!(
+        sends(&app, between).await?,
+        ["/slow", "/storage", "/pressed"]
+    );
+    let after_a_failure = r#"await post("/failed", file());
+  await fetch("/long-pause");
+  await post("/storage", file());"#;
+    let steps = ["/failed", "/storage", "/pressed"];
+    assert_eq!(sends(&app, after_a_failure).await?, steps);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_32_the_press_waits_for_a_file_however_the_page_sends_it() -> Outcome {
+    let app = App::ready().await?;
+    let answered = r#"await post("/answered");"#;
+    let steps = ["/slow", "/answered", "/pressed"];
+    let by_fetch = r#"await post("/slow", file());"#;
+    let by_xhr = r#"await new Promise((done) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", "/slow");
+    request.onload = done;
+    request.send(file());
+  });"#;
+    let by_hidden_frame = r#"const frame = document.createElement("iframe");
+  frame.name = "upload";
+  frame.hidden = true;
+  const form = document.createElement("form");
+  Object.assign(form, { method: "post", action: "/slow", target: "upload", enctype: "multipart/form-data" });
+  const input = Object.assign(document.createElement("input"), { type: "file", name: "file" });
+  const files = new DataTransfer();
+  files.items.add(resume.files[0]);
+  input.files = files.files;
+  form.hidden = true;
+  form.append(input);
+  document.body.append(frame, form);
+  await new Promise((done) => {
+    frame.onload = () => frame.contentWindow.location.href !== "about:blank" && done();
+    form.submit();
+  });"#;
+    for upload in [by_fetch, by_xhr, by_hidden_frame] {
+        let sent = sends(&app, &format!("{upload}\n{answered}")).await?;
+        assert_eq!(sent, steps, "{upload}");
+    }
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_32_requests_that_are_no_part_of_an_upload_do_not_stop_the_press() -> Outcome {
+    let app = App::ready().await?;
+    let long_poll = r#"post("/storage", file());
+  for (;;) await post("/slow");"#;
+    let some_always_run = r#"post("/storage", file());
+  post(`http://localhost:${location.port}/never`, "seen");
+  setInterval(() => post("/overlap"), 300);"#;
+    for upload in [long_poll, some_always_run] {
+        let sent = sends(&app, upload).await?;
+        assert!(sent.contains(&"/pressed".to_owned()), "{upload}: {sent:?}");
+    }
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_32_a_file_on_its_way_to_another_site_stops_the_press() -> Outcome {
+    let upload = r#"post(`http://localhost:${location.port}/never`, file());"#;
+    let (app, employer, id) = posted(rillet(upload, r#"fetch("/pressed");"#)).await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["failed", "upload_unfinished", "Resume"]);
+    assert_eq!(sent(&employer), [NEVER]);
     app.closed().await
 }
 

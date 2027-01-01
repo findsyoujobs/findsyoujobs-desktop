@@ -351,7 +351,9 @@ impl Page {
         let send = async {
             let _input = self.input().await?;
             self.send_to(node, &network::Enable {}).await?;
-            self.send_to(node, &set).await
+            let set = self.send_to(node, &set).await;
+            self.0.state.send_modify(|state| state.traffic.stir());
+            set
         };
         let (receipt, sent) = self.receipt_of(node, send).await;
         sent?;
@@ -493,7 +495,11 @@ impl Page {
         self.send_to(node, &focus).await
     }
 
-    async fn send_to<C: Command>(&self, node: &Node, command: &C) -> Result<(), PageError> {
+    pub(super) async fn send_to<C: Command>(
+        &self,
+        node: &Node,
+        command: &C,
+    ) -> Result<(), PageError> {
         let session = Some(&node.document.session);
         let sent = self.0.client.call(session, command).await;
         sent.map_err(|error| self.gone(&node.document, error))?;

@@ -90,6 +90,14 @@ impl Deadline {
     /// A resume's way to the form's server.
     pub const UPLOAD: Self = Self(Duration::from_mins(1));
 
+    /// From the last answer that a page got to the moment it has nothing more to send. In 10 recorded
+    /// uploads on Ashby, 2 requests began at most 2.04 s apart, the answer to the first one included. In the
+    /// 10 recorded on Greenhouse, the press came 2.7 s after the answer or later, so this costs them nothing.
+    pub const PAGE_RESTS: Self = Self(Duration::from_secs(2));
+
+    /// The same after a failed request, which a page may send again after a pause of its own.
+    pub const PAGE_RETRIES: Self = Self(Duration::from_secs(5));
+
     /// From a page's load, or a press of its Next, to the fields that its script draws.
     pub const FORM_SHOWS: Self = Self(Duration::from_secs(20));
 
@@ -133,6 +141,12 @@ impl Deadline {
     #[must_use]
     pub const fn plus(self, pace: Duration) -> Self {
         Self(self.0.saturating_add(pace))
+    }
+
+    /// What is left of this deadline.
+    #[must_use]
+    pub const fn minus(self, passed: Duration) -> Self {
+        Self(self.0.saturating_sub(passed))
     }
 
     /// The wall time at which this deadline passes for a wait that starts at `now`.
@@ -200,6 +214,15 @@ impl Clock {
     /// signal that comes during the look still counts.
     pub fn woken(&self) -> Notified<'_> {
         self.wake.notified()
+    }
+
+    /// How much time of this clock has passed since `moment`.
+    pub fn since(&self, moment: Instant) -> Duration {
+        match &self.source {
+            Source::Computer { .. } => moment.elapsed(),
+            #[cfg(feature = "test-seams")]
+            Source::Seam(time) => time.since(moment),
+        }
     }
 
     /// Ends once [`Clock::now`] reaches `due`. A timer or the wake signal only tells it to look

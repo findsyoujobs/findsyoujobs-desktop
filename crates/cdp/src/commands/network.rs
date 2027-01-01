@@ -66,6 +66,7 @@ impl Command for Enable {
 /// What a request is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum ResourceType {
+    Document,
     Fetch,
     #[serde(rename = "XHR")]
     Xhr,
@@ -73,12 +74,26 @@ pub enum ResourceType {
     Other,
 }
 
-/// The page begins a request.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Request {
+    pub url: String,
+    pub method: String,
+    #[serde(default)]
+    pub has_post_data: bool,
+    /// Its body. Chrome leaves out a body with a file in it.
+    pub post_data: Option<String>,
+}
+
+/// The page begins a request, or a redirect sends it on under the same id.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestWillBeSent {
     pub request_id: RequestId,
     pub loader_id: LoaderId,
+    #[serde(rename = "documentURL")]
+    pub document_url: String,
+    pub request: Request,
     #[serde(rename = "type")]
     pub kind: ResourceType,
 }
@@ -87,15 +102,21 @@ impl EventKind for RequestWillBeSent {
     const METHOD: &'static str = "Network.requestWillBeSent";
 }
 
-/// The page has the whole answer to a request.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LoadingFinished {
-    pub request_id: RequestId,
+pub struct Response {
+    pub status: u16,
 }
 
-impl EventKind for LoadingFinished {
-    const METHOD: &'static str = "Network.loadingFinished";
+/// The server begins its answer to a request.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResponseReceived {
+    pub request_id: RequestId,
+    pub response: Response,
+}
+
+impl EventKind for ResponseReceived {
+    const METHOD: &'static str = "Network.responseReceived";
 }
 
 /// A request ended with no answer, or the page gave it up.

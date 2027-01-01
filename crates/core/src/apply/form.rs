@@ -700,15 +700,42 @@ impl Sheet {
         self.holds_file(&name).await
     }
 
-    /// Whether the page has the answer to each request that its scripts sent since the app put a file in.
-    /// Ashby's page draws the file's name first, and then sends the file in 3 requests.
-    pub async fn has_sent_files(&self) -> Result<bool, BrowserError> {
-        let (clock, limit) = (&self.ctx.clock, Deadline::UPLOAD);
-        let wait = async |page: Page| match clock.within(limit, page.sent()).await {
-            Ok(sent) => sent.map(|()| true),
+    /// Hears what the frame of `node` sends from now on, or the page's own frame.
+    pub async fn listen(&self, node: Option<&Node>) -> Result<(), BrowserError> {
+        self.act(async |page| page.listen(node).await).await
+    }
+
+    /// Whether the page rests before `limit`: it has the answer to all that it sent, and sends nothing
+    /// more for a short while.
+    pub async fn rests(&self, limit: Deadline) -> Result<bool, BrowserError> {
+        let clock = &self.ctx.clock;
+        let rest = async |page: &Page| loop {
+            let sent = page.answered().await?;
+            let pause = match sent.has_failed {
+                true => Deadline::PAGE_RETRIES,
+                false => Deadline::PAGE_RESTS,
+            };
+            let past = sent
+                .last
+                .map_or(Duration::MAX, |last| clock.since(last.into()));
+            let more = clock.within(pause.minus(past), page.sends_after(sent));
+            match more.await {
+                Ok(more) => more?,
+                Err(_) => return Ok(()),
+            }
+        };
+        let wait = async |page: Page| match clock.within(limit, rest(&page)).await {
+            Ok(rested) => rested.map(|()| true),
             Err(_) => Ok(false),
         };
         self.tab.run(limit.plus(LONGEST_TYPING), wait).await
+    }
+
+    /// Whether the page has sent the files that the app put in. Ashby's page draws the file's name first,
+    /// and then sends the file in 3 requests. A page that never rests has sent them once no request with a
+    /// file or to its own site runs.
+    pub async fn has_sent_files(&self) -> Result<bool, BrowserError> {
+        Ok(self.rests(Deadline::UPLOAD).await? || !self.tab.page().uploads())
     }
 
     pub async fn holds_file(&self, name: &str) -> Result<bool, BrowserError> {
