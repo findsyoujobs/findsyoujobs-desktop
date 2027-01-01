@@ -113,7 +113,7 @@ test("a plan whose work 2 providers do says what each one costs", async () => {
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openai", key: "sk-test-key-WXYZ" } });
   await core.answer("dispatch", { name: "llm.routes.set", input: { kind: "apply", provider: "openai", model: "gpt-6" } });
   const { log } = await openChat(costly, running, core);
-  expect(await log.findByText(/^Each call uses your plan\. .* Each call likely costs less than \$0\.18\. Nothing is sent until step 2\.$/)).toBeTruthy();
+  expect(await log.findByText(/^On your plan\. .* Each call likely costs less than \$0\.18\. Nothing is sent until step 2\.$/)).toBeTruthy();
 });
 
 test("a plan of a turn that is over has no Stop, and says what broke", async () => {

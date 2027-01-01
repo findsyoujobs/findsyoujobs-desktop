@@ -1,6 +1,6 @@
 use std::fmt;
 
-use findsyoujobs_sources::http::SourceError;
+use findsyoujobs_sources::http::{NoChrome, SourceError};
 use findsyoujobs_store::StoreError;
 use serde::{Deserialize, Serialize};
 
@@ -70,6 +70,7 @@ pub enum ErrorCode {
     UnknownDocument,
     DocumentSuperseded,
     BrowserMissing,
+    BrowserTooOld,
     BrowserFailed,
     BrowserTimedOut,
     PageClosed,
@@ -250,10 +251,11 @@ impl From<SourceError> for CoreError {
             SourceError::RateLimited { .. } | SourceError::CoolingDown { .. } => {
                 ErrorCode::BoardBusy
             }
-            SourceError::NoChrome {
-                is_missing: true, ..
-            } => ErrorCode::BrowserMissing,
-            SourceError::NoChrome { .. } => ErrorCode::BrowserFailed,
+            SourceError::NoChrome { why, .. } => match why {
+                NoChrome::Missing => ErrorCode::BrowserMissing,
+                NoChrome::TooOld => ErrorCode::BrowserTooOld,
+                NoChrome::NotStarted => ErrorCode::BrowserFailed,
+            },
             SourceError::TooManyRedirects { .. }
             | SourceError::TooLarge { .. }
             | SourceError::NotText { .. }

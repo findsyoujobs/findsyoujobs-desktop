@@ -12,7 +12,7 @@ import { application } from "../tests/tracker";
 
 function queued(company: string, form: FormState | null, more: Partial<ApplicationCard> = {}): Application {
   const made = application(`Engineer at ${company}`, company, "queued");
-  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume: "ready", form, needs_user: form !== null && form !== "filling" && form !== "stopped", ...more } };
+  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume: "ready", form, needs_user: form !== null && form !== "filling" && form !== "stopped" && form !== "tested", ...more } };
 }
 
 function run(more: Partial<FormRun>): FormRun {
@@ -122,6 +122,23 @@ test("what the app does by itself, what the user stopped and what they put away 
   expect(filling.queryByText("Resume ready")).toBeNull();
 });
 
+test("a test run that ended before Submit reads as no failure, and Review and send starts the next one", async () => {
+  const { user, sidebar } = await launch([queued("Kelpie Pay", "tested")], { runs: [run({ status: "failed", code: "stopped_before_submit" })] });
+  const column = await board(user, sidebar);
+  const card = column.getByRole("button", { name: /Kelpie Pay/ });
+  expect(within(card).getByText("Test run ended")).toBeTruthy();
+  expect(within(card).getByText("Review and send")).toBeTruthy();
+  expect(sidebar.queryByText("Needs you")).toBeNull();
+  await user.click(card);
+  const dialog = within(await screen.findByRole("dialog", { name: "Application" }));
+  expect(await dialog.findByText("This is a test run, so the app did not send the application.")).toBeTruthy();
+  const now = within(dialog.getByRole("region", { name: "History" })).getAllByRole("listitem")[0];
+  expect(now?.textContent).toBe("Test run endedReview and send");
+  expect(dialog.queryByText(/Not sent|Try again/)).toBeNull();
+  if (now) await user.click(within(now).getByRole("button", { name: "Review and send" }));
+  expect(await screen.findByRole("dialog", { name: "Send this application?" })).toBeTruthy();
+});
+
 test("those that need the user come first in the sidebar, whatever came last", async () => {
   const { sidebar } = await launch([queued("Filling Co", "filling"), queued("Kelpie Pay", "captcha"), queued("Later Co", "filling"), queued("Harbour Co", "closed")]);
   await sidebar.findByRole("button", { name: /^Filling Co/ });
@@ -181,17 +198,19 @@ test("the history holds each try with the reason and the page's words, and its f
   const history = [
     { ...tried, at: 9, form: { status: "blocked", code: "email_code_needed", evidence: "Enter the code we sent" } },
     { ...tried, at: 8, form: { status: "blocked", code: "captcha_shown", evidence: "" } },
+    { ...tried, at: 7, form: { status: "failed", code: "stopped_before_submit", evidence: "" } },
     ...made.history,
   ] as const;
   const { core, user, sidebar } = await launch([{ ...made, history: [...history] }], { runs: [run({ code: "email_code_needed" })] });
   const { section, dialog } = await opened(user, sidebar, "Kelpie Pay");
   const events = within(dialog.getByRole("region", { name: "History" }));
   const rows = events.getAllByRole("listitem");
-  expect(rows).toHaveLength(4);
+  expect(rows).toHaveLength(5);
   expect(rows[1]?.textContent).toContain("The app stopped here, because the page wants more.");
   expect(rows[1]?.textContent).toContain("The page wants a code from your email, and it did not get one.");
   expect(rows[1]?.textContent).toContain("Enter the code we sent");
   expect(rows[2]?.textContent).toContain("The page shows a puzzle");
+  expect(rows[3]?.textContent).toContain("The test run ended before Submit.");
   expect(await violations()).toEqual([]);
   await user.click(events.getByRole("button", { name: "Finish it yourself" }));
   await waitFor(() => expect(sent(core, "app.open_external")).toEqual([{ url: "https://kelpie.example/form" }]));

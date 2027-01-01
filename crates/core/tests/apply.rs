@@ -4,6 +4,8 @@
 //! The app has no pipe to Chrome on Windows yet, so these run on macOS and Linux.
 #![cfg(unix)]
 
+#[path = "common/chrome_clock.rs"]
+mod chrome_clock;
 #[path = "common/model.rs"]
 mod model;
 #[path = "common/processes.rs"]
@@ -22,6 +24,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
+use chrome_clock::chrome_clock;
 use findsyoujobs_core::apply::{self, page::OpenPage};
 use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
@@ -124,9 +127,7 @@ impl Waits {
 struct App {
     ctx: Ctx,
     seam: Seam,
-    /// The hands of the clock that limits Chrome itself. No test moves them, because a busy computer needs a
-    /// while to start Chrome, to open a tab or to read a page.
-    chrome: Seam,
+    chrome: Arc<Seam>,
     dispatcher: Dispatcher,
     queue: JoinHandle<()>,
     folder: TempDir,
@@ -140,7 +141,7 @@ impl App {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let clock = Arc::new(clock);
-        let (of_chrome, chrome) = Clock::seam(NOW, 0);
+        let (of_chrome, chrome) = chrome_clock(NOW);
         let before_chrome = folder.path().join(BEFORE_CHROME);
         let chromes = match before_chrome.exists() {
             true => vec![before_chrome],
@@ -499,10 +500,11 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
     let skill = skill.ok_or("Casey never asked about embeddings")?;
     assert_eq!(skill["options"], json!(["Yes", "No"]));
     for question in &asked {
-        let answer = if question["label"] == SKILL {
-            "No"
-        } else {
-            "30"
+        let label = question["label"].as_str().unwrap_or_default();
+        let answer = match label {
+            SKILL => "No",
+            _ if label.contains(" pay ") => "90000",
+            _ => "30",
         };
         let input = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", input).await?;
@@ -816,6 +818,9 @@ async fn r11_4_a_model_that_writes_the_candidates_own_phone_is_told_so_for_each_
 {
     let form = include_str!("../../../fixtures/apply/forminator-yes-no-boxes.html");
     let (app, _employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", own).await?;
     let takes_text = |one: &Value| one["options"].is_null();
     app.llm.otherwise(move |asked| {
         let asked = questions(asked).unwrap_or_default().into_iter();
@@ -853,6 +858,7 @@ async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street()
     let (app, _employer, id) = posted(form).await?;
     let mut own = facts();
     own["street"] = json!("7 Palm Road");
+    own["notice"] = json!({ "type": "working", "days": 30 });
     app.call("applicant.save", own).await?;
     app.applied(&id).await?;
     let said = [("State (", "Alabama"), ("Zip", "411001")];
@@ -1003,7 +1009,7 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     let card = &application["card"];
     assert_eq!(
         [&card["is_sent"], &card["form"]],
-        [&json!(false), &json!("not_sent")]
+        [&json!(false), &json!("tested")]
     );
     Ok(form)
 }
@@ -1020,11 +1026,14 @@ async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
     app.closed().await
 }
 
-/// What a test run held back, as the folder of its pictures says it.
+/// What a test run held back from the form, as the folder of its pictures says it. A new Chrome installs the
+/// extension "Google Docs Offline" by itself, and that extension reports to its own host at any moment of a run.
 fn held_back(run: &Value) -> Outcome<Vec<Value>> {
     let folder = run["folder"].as_str().ok_or("the run has no folder")?;
     let list = std::fs::read(Path::new(folder).join("held back.json"))?;
-    Ok(serde_json::from_slice(&list)?)
+    let mut list: Vec<Value> = serde_json::from_slice(&list)?;
+    list.retain(|one| one["host"] != "docs.google.com");
+    Ok(list)
 }
 
 #[tokio::test]
@@ -1258,16 +1267,50 @@ async fn r11_46_a_test_run_names_each_field_that_needs_a_request_it_holds_back()
     app.closed().await
 }
 
-/// The same form as [`LEVER`]. Lever's own script asks for the places, and this one asks with a POST.
+/// The same form, whose script asks with a POST for the countries alone. The form lets "Country" stay empty.
+const ASKS_FOR_COUNTRIES: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html"),
+    r#"<script>
+document.getElementById("resume").addEventListener("change", ({ target }) =>
+  target.closest(".file-upload").append(target.files[0].name));
+document.getElementById("country").closest(".select__control").addEventListener("mousedown", () =>
+  fetch("/countries", { method: "POST", body: "all" }));
+</script>"#
+);
+
+/// Nothing says the country of the candidate's phone, so the app needs the menu to answer.
+#[tokio::test]
+async fn r11_46_a_test_run_names_a_field_that_may_stay_empty_too() -> Outcome {
+    let (app, _employer, id) = posted(ASKS_FOR_COUNTRIES).await?;
+    let mut own = facts();
+    own["phone"] = json!("98765 43210");
+    app.call("applicant.save", own).await?;
+    let resume = RESUME.replace(" | +91 98765 43210 | Pune, India", "");
+    let resume = json!({ "markdown": resume, "source_format": "typed", "source_filename": null });
+    app.call("resume.save", resume).await?;
+    app.stops_before_submit(true).await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let why = "filled 6 of 7. A test run held back a request of each other field: Country";
+    assert_eq!(ended, ["failed", "request_held_back", why], "{form:#}");
+    assert_eq!(open_questions(&app).await?, Vec::<Value>::new());
+    app.closed().await
+}
+
+/// The same form as [`LEVER`]. Lever's own script asks for the places, and this one asks with a POST. It shows
+/// Lever's own "No location found" when nothing answers.
 const LEVER_ASKS_BY_POST: &str = concat!(
     include_str!("../../../fixtures/apply/lever-open-list.html"),
     r#"<script>
 const [box, list] = [document.getElementById("location-input"), document.querySelector(".dropdown-results")];
+const nothing = document.querySelector(".dropdown-no-results");
 const places = [...list.children];
 box.addEventListener("input", async () => {
   list.replaceChildren();
-  await fetch("/places", { method: "POST", body: box.value });
-  list.replaceChildren(...places);
+  const isAnswered = await fetch("/places", { method: "POST", body: box.value }).then(() => true, () => false);
+  nothing.style.display = isAnswered ? "none" : "block";
+  if (isAnswered) list.replaceChildren(...places);
 });
 list.addEventListener("click", ({ target }) => {
   box.value = target.textContent;
@@ -1276,7 +1319,8 @@ list.addEventListener("click", ({ target }) => {
 </script>"#
 );
 
-/// The app asks the candidate for another place when a list does not offer theirs. This list never came.
+/// The app asks the candidate for another place when a list does not offer theirs. The answer to this
+/// list never came, so the form says that it found none.
 #[tokio::test]
 async fn r11_46_a_test_run_asks_nobody_about_a_list_that_it_held_back() -> Outcome {
     let app = App::ready().await?;
@@ -1422,11 +1466,10 @@ async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notic
 }
 
 /// What each menu of DoorDash's form shows, by the first words of its question.
-const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
+const SHOWN_AT_DOORDASH: [(&str, &str); 14] = [
     ("Country", "+91"),
     ("Location (City)", "Brooklyn Park, Minnesota, United States"),
     ("Will you be able to perform", "Yes"),
-    ("Are you legally authorized", "No"),
     ("Have you worked at DoorDash?", "I am a previous employee"),
     ("Applicant Privacy Acknowledgement", "Yes"),
     ("May employers send you text messages", "No"),
@@ -1449,7 +1492,10 @@ const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
 /// The end of the app's run on a recording of DoorDash's form. The candidate gives the answers that its
 /// menus show, and the first box of each group.
 async fn at_doordash(form: &'static str) -> Outcome<Value> {
-    let (app, _employer, id) = answering(form, &SHOWN_AT_DOORDASH, "").await?;
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    own["work_rights"] = json!([{ "country": "US", "right": "sponsorship_now" }]);
+    let (app, _employer, id) = answering_as(own, form, &SHOWN_AT_DOORDASH, "").await?;
     let form = app.ended(&id).await?;
     app.leaves_chrome().await?;
     Ok(form)
@@ -1639,7 +1685,10 @@ async fn on_an_empty_list(place: &str, asks: &str) -> Outcome<(Value, Vec<Value>
     for question in open_questions(&app).await? {
         let answer = match question["label"] == asks {
             true => json!("Autsin"),
-            false => question["options"].get(0).cloned().unwrap_or(json!("No")),
+            false => question["options"]
+                .get(0)
+                .cloned()
+                .unwrap_or(json!("90000")),
         };
         let answer = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", answer).await?;

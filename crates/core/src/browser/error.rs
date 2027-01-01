@@ -8,11 +8,13 @@ use findsyoujobs_cdp::page::PageError;
 pub enum BrowserError {
     /// Google Chrome is at none of the places its installer uses.
     Missing { looked_at: Vec<PathBuf> },
+    /// Chrome answered, and the app needs a newer one.
+    TooOld { version: String },
     /// Another Chrome runs on the profile's folder.
     ProfileInUse,
     /// Chrome ended before its first answer, or did not start.
     LaunchFailed { reason: String },
-    /// Chrome runs and gave no answer since its start, `waited_ms` before.
+    /// Chrome gave no answer since the app first started it, `waited_ms` before.
     NoAnswer { waited_ms: i64 },
     /// Chrome can't show sites the identity that the app asked for.
     IdentityNotApplied { reason: String },
@@ -29,6 +31,7 @@ impl BrowserError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Missing { .. } => "browser_missing",
+            Self::TooOld { .. } => "browser_too_old",
             Self::ProfileInUse => "profile_in_use",
             Self::LaunchFailed { .. } => "launch_failed",
             Self::IdentityNotApplied { .. } => "identity_not_applied",
@@ -43,12 +46,13 @@ impl fmt::Display for BrowserError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing { looked_at } => write!(formatter, "{}: {looked_at:?}", self.code()),
+            Self::TooOld { version } => write!(formatter, "{}: {version}", self.code()),
             Self::LaunchFailed { reason } | Self::IdentityNotApplied { reason } => {
                 write!(formatter, "{}: {reason}", self.code())
             }
             Self::NoAnswer { waited_ms } => write!(
                 formatter,
-                "{}: Chrome gave no answer in the {} s since its start",
+                "{}: Chrome gave no answer in the {} s since its first start",
                 self.code(),
                 waited_ms / 1000
             ),

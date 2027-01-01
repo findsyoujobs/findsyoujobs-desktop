@@ -2,7 +2,7 @@
 
 use dom_query::{Document, Selection};
 use findsyoujobs_sources::board::{Listing, lists_newest};
-use findsyoujobs_sources::job_boards::{ApplyAt, Card, JobBoard, shipped};
+use findsyoujobs_sources::job_boards::{ApplyAt, Card, JobBoard, JobBoards, serves, shipped};
 use findsyoujobs_sources::posting::{JobType, Posting, Workplace};
 use url::Url;
 
@@ -89,7 +89,7 @@ fn every_row_says_where_a_job_board_works_and_where_its_apply_button_leads() -> 
             ("xing", vec!["AT", "CH", "DE"], false, ApplyAt::Employer),
             ("reed", vec!["GB"], false, ApplyAt::BoardSignIn),
             ("foundit", vec!["IN"], false, ApplyAt::BoardSignIn),
-            ("glassdoor", vec!["IN"], false, ApplyAt::Employer),
+            ("glassdoor", vec!["IN", "US"], false, ApplyAt::Employer),
             ("indeed", of_indeed, false, ApplyAt::BoardSignIn),
             ("instahyre", vec!["IN"], false, ApplyAt::BoardSignIn),
             ("naukri", vec!["IN"], false, ApplyAt::BoardSignIn),
@@ -282,6 +282,23 @@ fn every_row_reads_the_results_of_its_recorded_page() -> Checked {
 }
 
 #[test]
+fn r5_39_no_country_that_a_row_serves_is_named_as_one_where_the_app_cant_read_the_board() -> Checked
+{
+    let JobBoards { planned, rows } = shipped()?;
+    for row in &rows {
+        let countries = planned.get(&row.name).into_iter();
+        let is_named = |country: &String| countries.clone().any(|named| serves(named, country));
+        let named: Vec<_> = row
+            .countries
+            .iter()
+            .filter(|country| is_named(country))
+            .collect();
+        assert_eq!(named, [""; 0], "{}", row.name);
+    }
+    Ok(())
+}
+
+#[test]
 fn a_board_without_a_country_serves_every_country() -> Checked {
     let xing = row("xing")?;
     assert!(xing.serves("CH"));
@@ -328,6 +345,50 @@ fn a_board_with_a_site_for_each_country_searches_the_one_of_the_wanted_country()
         assert_eq!(row.results("Pilot", "", 1), search);
         let job = row.by_id.as_ref().ok_or(&*country)?;
         assert_eq!(job.address, format!("{site}/viewjob?jk={{id}}"));
+    }
+    Ok(())
+}
+
+#[test]
+fn glassdoor_gets_the_number_of_each_place_and_of_a_whole_country() -> Checked {
+    let rows = shipped()?.rows;
+    let sites = [("IN", "co.in", "_IN115"), ("US", "com", "_IN1")];
+    for (country, site, whole) in sites {
+        let mut sites = rows.iter().filter(|row| row.name == "glassdoor");
+        let row = sites.find(|row| row.serves(country)).ok_or(country)?;
+        let site = format!("https://www.glassdoor.{site}");
+        assert_eq!(row.url, format!("{site}/Job"));
+        let job = row.by_id.as_ref().ok_or(country)?;
+        assert_eq!(job.address, format!("{site}/job-listing/-JV.htm?jl={{id}}"));
+        let search = |number| format!("{site}/Job/Pilot-jobs-SRCH{number}_KO0,5_IP1.htm?fromAge=7");
+        assert_eq!(row.results("Pilot", "", 1), search(whole));
+        let boston = row.place("Boston, Massachusetts");
+        assert_eq!(row.results("Pilot", &boston, 1), search("_IC1154532"));
+    }
+    let glassdoor = row("glassdoor")?;
+    assert_eq!(glassdoor.seconds_a_job, Some(7), "or it refuses the app");
+    assert_eq!(glassdoor.place("New York, New York"), "_IC1132348");
+    assert_eq!(glassdoor.place("New York"), "_IS428");
+    assert_eq!(glassdoor.place("Cupertino, California"), "_IS2280");
+    assert_eq!(glassdoor.place("Ponce, Puerto Rico"), "");
+    assert_eq!(
+        row("indeed")?.place("Ponce, Puerto Rico"),
+        "Ponce, Puerto Rico"
+    );
+    Ok(())
+}
+
+/// Glassdoor ends its mark with the job's id, or writes `:` and a second number behind it.
+#[test]
+fn a_text_of_glassdoor_belongs_to_the_job_with_the_whole_id_in_its_mark() -> Checked {
+    let text = &row("glassdoor")?.text;
+    for (page, id, start) in [
+        ("glassdoor", "1010362731432", "101036273143"),
+        ("glassdoor-structure", "1010366068122", "101036606812"),
+    ] {
+        let page = Document::from(fixture(&format!("boards/{page}.html"))?);
+        let texts = |id: &str| page.select(&text.replace("{id}", id)).length();
+        assert_eq!((texts(id), texts(start)), (1, 0), "{id}");
     }
     Ok(())
 }

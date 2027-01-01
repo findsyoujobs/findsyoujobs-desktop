@@ -149,6 +149,11 @@ async fn each_end_of_a_run_says_what_the_application_needs() -> Outcome {
         (Status::Failed, Some("posting_closed"), json!("closed")),
         (Status::Failed, Some("form_stuck"), json!("not_sent")),
         (
+            Status::Failed,
+            Some("stopped_before_submit"),
+            json!("tested"),
+        ),
+        (
             Status::NotSubmitted,
             Some("submit_refused"),
             json!("not_sent"),
@@ -173,7 +178,7 @@ async fn each_end_of_a_run_says_what_the_application_needs() -> Outcome {
         app.write(move |db, id| ran(db, id, status, code, 2))
             .await?;
         assert_eq!(app.form().await?, form, "{status} {code:?}");
-        let needs = !form.is_null() && form != "stopped";
+        let needs = !form.is_null() && form != "stopped" && form != "tested";
         app.stands_after_years(needs).await?;
     }
     Ok(())
