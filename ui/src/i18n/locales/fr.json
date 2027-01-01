@@ -1388,14 +1388,12 @@
     "taken": "Vous avez la main",
     "by_hand": "Vous écrivez",
     "hands": "Vos touches et vos clics vont à cette page",
-    "captcha": "L'app n'a pas pu passer ce test. Résolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
-    "captcha_pressed": "L'app a appuyé sur Envoyer et ne sait pas encore si le formulaire est parti. Résolvez le test ici, puis rendez la main.",
-    "withheld": "C'est un essai. Vous ne pouvez pas prendre la main, car un clic de votre part pourrait envoyer la candidature.",
+    "captcha_strip": "L'app n'a pas pu passer ce test.\nRésolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
+    "test_strip": "C'est un essai.\nVous ne pouvez pas prendre la main, car un clic de votre part pourrait envoyer la candidature.",
     "nothing": "Rien à montrer.",
     "application": "Ouvrir la candidature"
   },
   "row": {
-    "title": "Étapes",
     "resume_done": "CV écrit pour ce poste",
     "open": "Ouvrir le formulaire",
     "opened": "Formulaire ouvert",
@@ -1404,7 +1402,6 @@
     "decided": "Réponses prêtes : {{number}}",
     "see": "Les voir",
     "pressed": "Envoi pressé",
-    "refused": "Le formulaire est resté ouvert après l'envoi",
     "submit": "Presser Envoyer",
     "stop": "S'arrêter avant l'envoi",
     "receipt": "Accusé de réception trouvé",
@@ -1414,7 +1411,6 @@
     "now": "Maintenant",
     "live": "En direct",
     "picture": "Image de la page, {{when}}",
-    "last": "La dernière page",
     "reopen": "Remettre dans En cours"
   },
   "mailbox": {
