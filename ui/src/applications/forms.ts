@@ -20,6 +20,8 @@ export type SendingStore = {
   code: (code: string) => void;
   /** Keeps the answer to a question of the form. After the last one the core fills and sends it. */
   answer: (key: string, words: string) => void;
+  /** Keeps the answers to several questions, in their order. */
+  answerAll: (said: readonly (readonly [key: string, words: string])[]) => void;
 };
 
 /** Asks the core about 1 form, 1 question at a time, so that the last answer is the newest. `changed` hears that the user changed something. */
@@ -69,6 +71,13 @@ export function startSending(changed: () => void): SendingStore {
     });
   }
 
+  function answerAll(said: readonly (readonly [key: string, words: string])[]): void {
+    act("settle", async (id) => {
+      for (const [key, answer] of said) await call("applicant.answer", { key, answer });
+      return call("apply.get", { id });
+    });
+  }
+
   return {
     read: () => state,
     subscribe(changed) {
@@ -102,11 +111,7 @@ export function startSending(changed: () => void): SendingStore {
     },
     settle: (run_id, sent) => act("settle", () => call("apply.settle", { run_id, sent })),
     code: (code) => act("code", (id) => call("apply.code", { id, code })),
-    answer(key, words) {
-      act("settle", async (id) => {
-        await call("applicant.answer", { key, answer: words });
-        return call("apply.get", { id });
-      });
-    },
+    answer: (key, words) => answerAll([[key, words]]),
+    answerAll,
   };
 }

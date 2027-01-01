@@ -64,7 +64,7 @@ function Answers({ t, answers }: { t: Translate; answers: readonly FormAnswer[] 
 }
 
 /** Asks what only the candidate can find out, because the app never sends a form that may have gone out. */
-function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: FormRun }) {
+export function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: FormRun }) {
   return (
     <div data-asks className="flex flex-col gap-2.5 rounded-[10px] bg-warnSoft px-3.5 py-3">
       <p className="text-13 leading-1.45 font-semibold text-warnInk">{t("sending.was_it_sent")}</p>

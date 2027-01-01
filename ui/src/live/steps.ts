@@ -1,6 +1,7 @@
-import type { Application, ApplicationForm, MailKind, RunStep, RunSteps, StepField } from "../api/types";
+import type { Application, ApplicationForm, MailKind, Pause, RunStep, RunSteps, StepField } from "../api/types";
 import { shortDay } from "../applications/dates";
 import { standing } from "../applications/needs";
+import { count } from "../discover/words";
 import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
 
@@ -14,10 +15,15 @@ export type Step = {
   line?: string | undefined;
   fields?: readonly StepField[];
   act?: { name: string; of: "card" | "page" } | undefined;
-  asksCode?: boolean;
+  /** What the candidate says in the step itself. */
+  asks?: "code" | "questions" | "sent" | undefined;
+  /** Whether the step shows the resume. */
+  isResume?: boolean;
+  /** Whether the app stops before this step, where it can. */
+  pause?: Pause | undefined;
 };
 
-export type Known = { application: Application; form: ApplicationForm | undefined; run: RunSteps | undefined; step: string | undefined; isTaken: boolean };
+export type Known = { application: Application; form: ApplicationForm | undefined; run: RunSteps | undefined; step: string | undefined; isTaken: boolean; pause: Pause | undefined };
 
 const titles = {
   opening: "row.open", opened: "row.opened", puzzle: "applications.needs.is.captcha", pressed: "row.pressed", refused: "row.refused",
@@ -42,8 +48,8 @@ function isNamed(kind: RunStep["kind"]): kind is keyof typeof titles {
 /** What happened around the form: who wrote the resume, where the application moved, and what the employer mailed. */
 function around({ t }: Ready, { history, mails }: Application): Step[] {
   const steps = history.flatMap(({ kind, at, to_stage, made_by, mail, reply }): Step[] => {
-    if (kind === "resume_written") return [{ says: t("row.resume_done"), is: "done", at }];
-    if (kind === "logged" || kind === "resume_edited") return [{ says: t(`applications.history.${kind}`), is: "done", at }];
+    if (kind === "resume_written") return [{ says: t("row.resume_done"), is: "done", at, isResume: true }];
+    if (kind === "logged" || kind === "resume_edited") return [{ says: t(`applications.history.${kind}`), is: "done", at, isResume: kind === "resume_edited" }];
     if (reply !== null) return [{ says: t(`applications.history.replied.${reply.answer}`, { name: reply.name }), is: "done", at }];
     if (kind === "stage_change" && to_stage !== null && mail === null && made_by !== "app") return [{ says: t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage}`) }), is: "done", at }];
     return [];
@@ -53,7 +59,7 @@ function around({ t }: Ready, { history, mails }: Application): Step[] {
 }
 
 /** What the run did, and does now. The pages of a run that ended are 1 step. */
-function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
+function didOf(shell: Ready, { form, run, step, isTaken, pause }: Known): Step[] {
   const { t } = shell;
   if (run === undefined) return [];
   const isLive = run.ended_at === null;
@@ -63,7 +69,7 @@ function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
   const hold = form?.going?.waits_for;
   return run.steps.flatMap((one): Step[] => {
     const { kind, state, at, page, fields } = one;
-    const is = state === "done" ? "done" : state === "waiting" && kind !== "page" ? "ask" : "now";
+    const is = state === "done" || (pause === "reached" && kind === "page") ? "done" : state === "waiting" && kind !== "page" ? "ask" : "now";
     if (kind === "page") {
       if (!isLive) return one === lastPage && filled.length > 0 ? [{ says: t("row.filled", { number: filled.length }), is, at, fields: filled }] : [];
       const busy = fields.find(({ state }) => state === "writing" || state === "typing");
@@ -74,20 +80,21 @@ function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
     const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t(mayBeOut ? "live.captcha_pressed" : "live.captcha") };
     const isAsking = is === "ask" && !isTaken;
     return [{
-      says: t(titles[kind]), is, at, asksCode: isAsking && kind === "code_asked", act: isAsking && kind === "puzzle" ? { name: t("live.take"), of: "page" } : undefined,
+      says: t(titles[kind]), is, at, asks: isAsking && kind === "code_asked" ? "code" : undefined, act: isAsking && kind === "puzzle" ? { name: t("live.take"), of: "page" } : undefined,
       line: is !== "done" && !isTaken && kind in line ? line[kind as keyof typeof line] : undefined,
     }];
   });
 }
 
 /** What comes after, as far as the app knows: what it does now, what it needs, and the press on Submit. */
-function aheadOf(shell: Ready, { application: { card }, form, run, step }: Known): Step[] {
+function aheadOf(shell: Ready, { application: { card }, form, run, step, pause }: Known): Step[] {
   const { t } = shell;
   const planned = run?.ended_at === null ? run.steps.filter(({ state }) => state === "planned").map(({ kind }) => kind) : [];
   const submit = (isFar: boolean): Step => ({ says: t("row.submit"), is: "next", isFar });
   if (planned.length > 0) {
     const sends = !planned.includes("stop_before_submit") && !planned.includes("next_page_or_stop");
-    return [{ says: t(sends ? "row.submit" : "row.stop"), is: "next", isFar: planned.some((kind) => kind.startsWith("next_page")) }];
+    if (pause === "reached") return [{ says: t("row.submit"), is: "ask", line: t("row.full"), act: { name: t("row.submit"), of: "page" } }];
+    return [{ says: t(sends ? "row.submit" : "row.stop"), is: "next", isFar: planned.some((kind) => kind.startsWith("next_page")), pause: sends ? pause : undefined, line: pause === "asked" ? t("row.pauses") : undefined }];
   }
   const going = form?.going ?? null;
   if (run?.ended_at === null && run.steps.length > 0) return [];
@@ -102,7 +109,8 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step }: Known
   const why = last?.code && last.code !== "needs_answer" && last.code !== "cancelled" ? t(`error.${last.code}`) : undefined;
   const open: Step = { says: t("row.open"), is: "next", act: now === undefined ? { name: t("sending.start"), of: "card" } : undefined };
   if (now === undefined) return canSend ? [open, submit(true)] : [];
-  const ask: Step = { says: now.says, is: now.is === "going" ? "now" : "ask", line: now.of === "form" ? why : undefined, act: now.act === undefined ? undefined : { name: now.act, of: "card" } };
+  const asks = now.of !== "form" || now.act === undefined ? undefined : card.form === "questions" ? "questions" : card.form === "unconfirmed" ? "sent" : undefined;
+  const ask: Step = { asks, says: asks === "questions" ? t("row.only_you", { number: count(shell.settings.language, card.open_questions) }) : now.says, is: now.is === "going" ? "now" : "ask", line: now.of === "form" ? why : undefined, act: now.act === undefined || asks ? undefined : { name: now.act, of: "card" } };
   if (now.of === "resume") return [ask, open, submit(true)];
   return canSend && card.form !== "closed" ? [ask, submit(false)] : [ask];
 }

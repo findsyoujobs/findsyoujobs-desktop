@@ -52,14 +52,14 @@ type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications
 
 type Place = Exclude<Screen, "settings"> | Section | "row";
 
-function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, ask, wide, place, open, track }: Stores & { shell: Ready; ask: (job: string) => void; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
+function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, chats, wide, place, open, track }: Stores & { shell: Ready; chats: ChatsStore; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} models={models} usage={usage} referrals={referrals} wide={wide} set={open} applications={applications} track={track} ask={ask} />;
+      return <Discover shell={shell} store={discover} models={models} usage={usage} referrals={referrals} wide={wide} set={open} applications={applications} track={track} ask={chats.about} />;
     case "applications":
       return <Applications shell={shell} store={applications} models={models} go={open} />;
     case "row":
-      return <RowView shell={shell} live={live} applications={applications} wide={wide} go={open} card={track} />;
+      return <RowView shell={shell} live={live} applications={applications} chats={chats} wide={wide} go={open} card={track} />;
     case "referrals":
       return <Referrals shell={shell} store={referrals} applications={applications} discover={() => open("discover")} settings={() => open("asks")} />;
     case "resume":
@@ -153,10 +153,10 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
           <ReferralsBanner shell={shell} store={referrals} open={place === "referrals" ? undefined : () => open("referrals")} />
           <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
         </div>
-        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} referrals={referrals} ask={chats.about} wide={wide} place={place} open={open} track={track} />
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} referrals={referrals} chats={chats} wide={wide} place={place} open={open} track={track} />
       </div>
       <SignInSheet shell={shell} store={referrals} live={live} />
-      <CaseyWindow shell={shell} store={chats} models={models} view={viewOf(shell.t, screen, found, tracked)} wide={wide} open={open} follow={follow} />
+      <CaseyWindow shell={shell} store={chats} models={models} view={viewOf(shell.t, screen, found, tracked)} wide={wide} hasField={place === "row"} open={open} follow={follow} />
     </div>
   );
 }

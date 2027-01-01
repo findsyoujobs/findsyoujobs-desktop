@@ -725,7 +725,16 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 - **A CAPTCHA.** "Stopped at a CAPTCHA" has "Take control" and the line "The app could not pass this one. Solve it here and hand back. Nothing has been sent." After a press on Submit that nothing settled yet, the line is "The app pressed Submit and can't tell yet if the form went out. Solve it here and hand back."
 - **A code.** While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the step, so the candidate can type the code there. It goes away while they have control.
 - **Behind another form.** "Open the form" has the line "Queued for autopilot. Autopilot fills 1 form at a time."
-- **Anything else the application needs** is a step with the words of its card ([section 4.5][s-apps]). Its button opens the window of the card, until the steps take the answers themselves.
+- **The questions.** "Only you know these: 2" holds a card (radius 12, 12 px) with each open question of the form and 1 button, "Save and continue" (36 px, `acc`). Its hint reads "Every later form gets these answers too". A question with 2 or 3 short options shows them as buttons (34 px), such as "Yes" and "No". One with more shows a menu, one that takes several shows boxes to tick, and any other shows a field (36 px) that grows with its text. An answer that the form did not take stands in its field, under the words of the form. After the last answer the app fills and sends the form. A line says so when the answers also send the application to another company.
+- **Was it sent?** When the app can't tell if a form went out, the step asks it with 2 buttons, "Yes, they have it" and "No, it did not arrive".
+- **The resume.** "Read it" stands on the newest step that wrote or changed the resume. It shows the resume in place of the page, with "Back to the page" beside its title. The app goes on meanwhile.
+- **A pause.** "Pause here" (22 px) shows on the coming "Press Submit" while the pointer or the keyboard focus is on that step. Its hint reads "The app stops before this step and waits for you". Once pressed, the step says so in a line, with "Don't pause". At the press the app gives the page to the candidate ([R9.17][R9.17]), and the row moves to Needs you with the line "Ready for Submit". The step then reads "The form is full. Check it, and the app presses Submit when you say so." with the button "Press Submit". A pause outlasts a visit to another screen.
+- **Anything else the application needs** is a step with the words of its card ([section 4.5][s-apps]). Its button opens the window of the card.
+
+**Under the steps** stand 2 parts that do not scroll:
+
+- "Your notes" (30 px, a chevron) opens the notes of the application. The app saves them as the candidate types.
+- The field for Casey (46 px, radius 14) has Casey (happy, 26 px) at its start and "Send to Casey" (34 px, radius 10) at its end. It reads "Ask Casey about these questions" while the form asks something, "Tell Casey what to change" while the app works, and "Ask Casey about this application" at any other time. The message goes to the chat about this job, and Casey's window opens on it. A message that did not go stays in the field. A press on Casey opens his window with no message.
 
 **The live view** takes the rest of the width, with a padding of 14 and 16 px.
 
@@ -739,8 +748,8 @@ These parts differ from the boards, or are not built yet (Decisions taken by the
 
 - "Stop this application" is not on the boards. It stands in the header, because the candidate can stop a run at any time.
 - The app leaves out the moments when the candidate took control and gave it back, because neither changes what the form holds.
-- The live view ends 98 px above the window's edge, so Casey's bubble covers neither the page nor a button ([section 4.8][s-casey]).
-- These are not built yet: answers in the step that waits, "Read it" on the resume, "Your notes", Casey's field under the steps, "Pause here", and the rows of LinkedIn and the job scan.
+- A row shows no bubble of Casey, because his field stands under the steps ([section 4.8][s-casey]).
+- These are not built yet: the rows of LinkedIn and the job scan.
 
 **The Queue.** The autopilot card opens it. A back link "Applications" (named "Back to Applications"), the title "Queue", and "5 jobs. Autopilot fills 1 form at a time." A pill reads "Autopilot on" (`good`) or "Autopilot stopped" (warn), beside "Pause autopilot".
 
@@ -846,7 +855,7 @@ Casey floats at the bottom right of every screen, the live view included. Dockin
 
 **The bubble.** A 64 px circle, 22 px from the right and the bottom, `accSoft`, with the shadow `0 8px 24px rgba(22,122,144,.28), 0 0 0 3px` in `bg`. Casey (wink, 46 px) sits inside. A badge of at least 20 px counts the unread chats, named "2 unread Casey chats" or "1 unread Casey chat" ([R13.16][R13.16]).
 
-A page that scrolls under the bubble ends with 98 px of space: the bubble's 22 px and 64 px, and 12 px more. So the last row of each page scrolls clear of the bubble. The board `Shell` ends the job's page with 48 px, and there the bubble covers the end of a long last line (Decision taken by the agent). The live view ends 98 px before the window's edge for the same reason ([section 4.6][s-live]).
+A page that scrolls under the bubble ends with 98 px of space: the bubble's 22 px and 64 px, and 12 px more. So the last row of each page scrolls clear of the bubble. The board `Shell` ends the job's page with 48 px, and there the bubble covers the end of a long last line (Decision taken by the agent). A row of the sidebar shows no bubble, because Casey's field stands under its steps ([section 4.6][s-live]).
 
 **The nudge** ([13-chat-agent.md section 5.4][s13-ui]). A note beside the bubble tells 1 piece of news, and a press opens what it is about. While the window is open, the note does not show. Boards: [`CaseyNudge`][casey-nudge], [`CaseyNudgeFit`][casey-nudge-fit] and [`CaseyNudgeNew`][casey-nudge-new].
 
@@ -1506,6 +1515,8 @@ If the form refuses an answer, the question opens again with "The form did not t
 
 The app ticks a required box, such as "I agree to the privacy policy" or "I certify that my answers are true". A box about the right to work, a visa or citizenship gets the answer that the candidate gave, or it is a question for the candidate. The words that the app knows are English only. A required list that asks for consent works the same. It has 1 answer, or a yes and its refusal, such as "I acknowledge" and "I do not acknowledge".
 
+The questions stand in the step of the row that waits too, with 1 button for all of them ([section 4.6][s-live]).
+
 The app also asks when the form refused every answer of its own, so a refused field ends no application. A refused file still ends the run with "Not sent". The steps below are the boards'.
 
 1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row moves to Needs you with the reason, such as "Stopped at a CAPTCHA".
@@ -1626,6 +1637,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [sp6-26]: 06-scoring.md#r6-26
 [R7.1]: 07-tailoring.md#r7-1
 [R9.11]: 09-browser.md#r9-11
+[R9.17]: 09-browser.md#r9-17
 [R10.17]: 10-mail.md#r10-17
 [R10.18]: 10-mail.md#r10-18
 [s10-built]: 10-mail.md#57-what-is-built

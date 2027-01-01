@@ -35,7 +35,7 @@ function rowsOf(shell: Ready, cards: readonly ApplicationCard[], pages: readonly
   const rows = cards.filter(({ is_archived }) => !is_archived).map((card): Row => {
     const now = standing(shell, card);
     const page = pages.find(({ application_id }) => application_id === card.id);
-    return { card, now, page, is: card.is_settled ? "settled" : now?.is === "needs_user" ? "needs" : "working" };
+    return { card, now, page, is: card.is_settled ? "settled" : now?.is === "needs_user" || page?.pause === "reached" ? "needs" : "working" };
   });
   const isAtWork = ({ now }: Row) => Number(now?.is === "going");
   return rows.sort((one, other) => isAtWork(other) - isAtWork(one));
@@ -52,7 +52,7 @@ function RowMenu({ shell: { t }, store, more: { id, ...place }, company, close }
 
 function RowButton({ shell, wide, row: { card, now, page, is }, isHere, open }: { shell: Ready; wide: boolean; row: Row; isHere: boolean; open: () => void }) {
   const { t } = shell;
-  const says = page?.is_taken ? t("live.taken") : rowLine(shell, card, now);
+  const says = page?.pause === "reached" ? t("row.ready") : page?.is_taken ? t("live.taken") : rowLine(shell, card, now);
   const tip = `${card.company}: ${page?.is_taken || now === undefined ? says : lineOf(now)}`;
   return (
     <button type="button" aria-label={tip} title={tip} aria-current={isHere ? "page" : undefined} onClick={open} className={`flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 py-[5px] text-start ${isHere ? "bg-rowSel" : ""} ${wide ? "" : "justify-center"}`}>
