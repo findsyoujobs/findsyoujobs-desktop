@@ -121,6 +121,11 @@ function Going({ shell, store, form: { going, code }, step, go }: Props & Runnin
   );
 }
 
+/** Whether the app pressed submit and could not tell what came of it. Then its last picture is of the page after the press. */
+function wasUnsure({ status, evidence_from }: FormRun) {
+  return status === "unconfirmed" || evidence_from === "user" || evidence_from === "mail";
+}
+
 function Shown({ step, go, ...shows }: Shows & Pick<Running, "step" | "go">) {
   const { shell, store, form, card } = shows;
   const { t } = shell;
@@ -135,7 +140,7 @@ function Shown({ step, go, ...shows }: Shows & Pick<Running, "step" | "go">) {
       <Answers t={t} answers={answers} />
       {run !== undefined && run.screenshots > 0 && (
         <p className="text-12 leading-1.45 text-ink3">
-          {t("sending.pictures")} <bdi dir="ltr" className="font-mono wrap-anywhere">{run.folder}</bdi>
+          {t(run.screenshots > 1 && wasUnsure(run) ? "sending.pictures_after" : "sending.pictures")} <bdi dir="ltr" className="font-mono wrap-anywhere">{run.folder}</bdi>
         </p>
       )}
     </>

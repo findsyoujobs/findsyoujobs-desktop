@@ -1315,6 +1315,7 @@
       "referral": "Uit de aanbevelingen voor deze vacature"
     },
     "pictures": "Afbeeldingen van het ingevulde formulier staan in",
+    "pictures_after": "Afbeeldingen van het ingevulde formulier en van de pagina na het drukken op verzenden staan in",
     "failed": {
       "start": "De app is niet aan het formulier begonnen",
       "stop": "De app is niet gestopt",

@@ -1321,6 +1321,7 @@
       "referral": "Des recommandations de cette offre"
     },
     "pictures": "Les images du formulaire rempli sont dans",
+    "pictures_after": "Les images du formulaire rempli et de la page après l'appui sur Envoyer sont dans",
     "failed": {
       "start": "L'app n'a pas commencé le formulaire",
       "stop": "L'app ne s'est pas arrêtée",

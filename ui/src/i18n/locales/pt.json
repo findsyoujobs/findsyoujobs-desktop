@@ -1321,6 +1321,7 @@
       "referral": "Das indicações desta vaga"
     },
     "pictures": "As imagens do formulário preenchido estão em",
+    "pictures_after": "As imagens do formulário preenchido e da página depois de apertar enviar estão em",
     "failed": {
       "start": "O app não começou o formulário",
       "stop": "O app não parou",

@@ -1315,6 +1315,7 @@
       "referral": "Aus den Empfehlungen zu diesem Job"
     },
     "pictures": "Bilder des ausgefüllten Formulars liegen in",
+    "pictures_after": "Bilder des ausgefüllten Formulars und der Seite nach dem Druck auf Absenden liegen in",
     "failed": {
       "start": "Die App hat mit dem Formular nicht begonnen",
       "stop": "Die App hat nicht angehalten",

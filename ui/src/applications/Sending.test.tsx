@@ -423,6 +423,16 @@ test("a form that may have gone out offers no second try, and only the user's wo
   expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
+test.each<[Partial<FormRun>, string]>([
+  [{ status: "unconfirmed", screenshots: 2 }, "Pictures of the filled form, and of the page after the press of submit, are in"],
+  [{ status: "submitted", evidence_from: "user", screenshots: 2 }, "Pictures of the filled form, and of the page after the press of submit, are in"],
+  [{ status: "unconfirmed", screenshots: 1 }, "Pictures of the filled form are in"],
+  [{ status: "submitted", screenshots: 2 }, "Pictures of the filled form are in"],
+])("a run with %o names what its pictures show", async (more, words) => {
+  const { form } = await launch({ runs: [run(more)] });
+  expect(form.getByText("/data/apply_runs/run-1").parentElement?.textContent).toBe(`${words} /data/apply_runs/run-1`);
+});
+
 test("a wall says what the page wants, and an application that can't start says why", async () => {
   const { form } = await launch({ refused: "posting_closed", runs: [run({ status: "blocked", code: "captcha_shown", evidence: "", detail: "the page shows a CAPTCHA" })] });
   expect(form.getByText("The page shows a puzzle that checks for a person. The app does not solve it yet.")).toBeTruthy();

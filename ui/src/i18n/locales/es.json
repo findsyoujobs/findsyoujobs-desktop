@@ -1321,6 +1321,7 @@
       "referral": "De las recomendaciones de este empleo"
     },
     "pictures": "Las capturas del formulario están en",
+    "pictures_after": "Las capturas del formulario relleno y de la página después de pulsar enviar están en",
     "failed": {
       "start": "La app no empezó con el formulario",
       "stop": "La app no se detuvo",

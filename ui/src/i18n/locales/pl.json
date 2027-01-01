@@ -1327,6 +1327,7 @@
       "referral": "Z poleceń do tej oferty"
     },
     "pictures": "Obrazy wypełnionego formularza są w",
+    "pictures_after": "Obrazy wypełnionego formularza i strony po naciśnięciu Wyślij są w",
     "failed": {
       "start": "Aplikacja nie zaczęła formularza",
       "stop": "Aplikacja się nie zatrzymała",
