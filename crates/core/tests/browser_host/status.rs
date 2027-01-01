@@ -15,6 +15,7 @@ use tempfile::TempDir;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::TryRecvError;
 
+use crate::chrome_clock::chrome_clock;
 use crate::common::context;
 use crate::program::write_program;
 use crate::rig::Outcome;
@@ -29,10 +30,10 @@ struct App {
 }
 
 impl App {
-    fn looking_at(chromes: impl Fn(&Path) -> Vec<PathBuf>) -> Result<Self, Failure> {
+    fn looking_at(clock: Clock, chromes: impl Fn(&Path) -> Vec<PathBuf>) -> Result<Self, Failure> {
         let (mut ctx, folder) = context()?;
-        let clock = Arc::new(Clock::seam(0, 0).0);
-        ctx.browser = Arc::new(Host::new(chromes(folder.path()), folder.path(), clock));
+        let chromes = chromes(folder.path());
+        ctx.browser = Arc::new(Host::new(chromes, folder.path(), Arc::new(clock)));
         Ok(Self {
             host: Arc::clone(&ctx.browser),
             events: ctx.events.subscribe(),
@@ -79,7 +80,7 @@ async fn r9_9_the_status_names_the_chrome_the_app_found_at_its_start() -> Outcom
     } else {
         "google-chrome"
     };
-    let app = App::looking_at(|_| installed_at())?;
+    let app = App::looking_at(chrome_clock(0).0, |_| installed_at())?;
     let status = within(MINUTE, app.status()).await?;
     let status = status.map_err(|code| format!("{code:?}"))?;
     let path = status["chrome"]["path"].as_str().ok_or("no path")?;
@@ -95,7 +96,7 @@ async fn r9_9_the_status_names_the_chrome_the_app_found_at_its_start() -> Outcom
 
 #[tokio::test]
 async fn r9_9_a_chrome_installed_while_the_app_runs_is_found_without_a_press() -> Outcome {
-    let mut app = App::looking_at(|folder| vec![chrome_in(folder)])?;
+    let mut app = App::looking_at(chrome_clock(0).0, |folder| vec![chrome_in(folder)])?;
     let missing = Ok(json!({ "chrome": null }));
     assert_eq!(app.status().await, missing);
     assert_eq!(app.events.try_recv().err(), Some(TryRecvError::Empty));
@@ -118,7 +119,7 @@ async fn r9_9_a_chrome_installed_while_the_app_runs_is_found_without_a_press() -
 #[tokio::test(start_paused = true)]
 async fn r9_9_a_chrome_that_does_not_start_is_reported_once_its_installer_had_a_minute() -> Outcome
 {
-    let mut app = App::looking_at(|folder| vec![chrome_in(folder)])?;
+    let mut app = App::looking_at(Clock::seam(0, 0).0, |folder| vec![chrome_in(folder)])?;
     for _ in 0..2 {
         assert_eq!(app.status().await, Ok(json!({ "chrome": null })));
     }

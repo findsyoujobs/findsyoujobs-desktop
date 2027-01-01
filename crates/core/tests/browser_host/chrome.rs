@@ -15,6 +15,7 @@ use tempfile::TempDir;
 use tokio::io::AsyncReadExt;
 use tokio::net::unix::pipe::{self, Receiver};
 
+use crate::chrome_clock::chrome_clock;
 use crate::chrome_log::Log;
 use crate::program::write_program;
 use crate::rig::{Outcome, Rig, act, chrome_itself, read, refused};
@@ -303,7 +304,7 @@ async fn stopped_with_a_new_sign_in(rig: &Rig) -> Result<(Tab, String), Failure>
 
 #[tokio::test]
 async fn a_chrome_that_takes_2_seconds_to_close_keeps_a_new_sign_in() -> Outcome {
-    let (clock, hands) = Clock::seam(0, 0);
+    let (clock, hands) = chrome_clock(0);
     let rig = Rig::with_clock(clock).await?;
     let (_tab, chrome) = stopped_with_a_new_sign_in(&rig).await?;
     let mut waits = hands.waits();
@@ -322,7 +323,7 @@ async fn a_chrome_that_takes_2_seconds_to_close_keeps_a_new_sign_in() -> Outcome
 
 #[tokio::test]
 async fn a_chrome_that_does_not_close_is_gone_after_3_seconds_and_starts_again() -> Outcome {
-    let (clock, hands) = Clock::seam(0, 0);
+    let (clock, hands) = chrome_clock(0);
     let rig = Rig::with_clock(clock).await?;
     let _tab = stopped_with_a_new_sign_in(&rig).await?;
     let mut waits = hands.waits();
@@ -344,7 +345,8 @@ async fn a_chrome_that_does_not_close_is_gone_after_3_seconds_and_starts_again()
 async fn a_profile_another_chrome_uses_is_named() -> Outcome {
     let rig = Rig::start().await?;
     let _tab = rig.at(Jar::Profile, "blur.html").await?;
-    let second = host(installed_at(), &rig.data);
+    let of_chrome = Arc::new(chrome_clock(0).0);
+    let second = Host::new(installed_at(), rig.data.path(), of_chrome);
     let refusal = refused(second.open(Jar::Profile)).await?;
     assert_eq!(refusal, BrowserError::ProfileInUse);
     Ok(())
@@ -407,7 +409,7 @@ async fn the_profile_keeps_a_sign_in_through_a_restart_and_a_clean_jar_never_see
 
 #[tokio::test]
 async fn chrome_closes_after_5_minutes_with_no_tab_and_not_before() -> Outcome {
-    let (clock, hands) = Clock::seam(0, 0);
+    let (clock, hands) = chrome_clock(0);
     let mut rig = Rig::with_clock(clock).await?;
     let tab = rig.at(Jar::Profile, "blur.html").await?;
     for _ in 0..10 {
