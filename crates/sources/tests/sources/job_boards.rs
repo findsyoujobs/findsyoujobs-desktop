@@ -306,6 +306,9 @@ fn a_search_goes_to_the_address_of_its_page_by_the_boards_own_place_names() -> C
     let asked =
         "?angebotsart=1&was=C%2B%2B+%26+Rust&wo=M%C3%BCnchen&umkreis=25&sort=veroeffdatum&page=3";
     assert_eq!(third, format!("{}/suche{asked}", agency.url));
+    let everywhere = "?angebotsart=1&was=Pilot&wo=Deutschland&umkreis=25&sort=veroeffdatum&page=1";
+    let search = format!("{}/suche{everywhere}", agency.url);
+    assert_eq!(agency.results("Pilot", "", 1), search);
     let glassdoor = row("glassdoor")?;
     let second = glassdoor.results("Bürokraft Pune", &glassdoor.place("Pune"), 2);
     let asked = "B%C3%BCrokraft%20Pune-jobs-SRCH_IC2856202_KO0,14_IP2.htm?fromAge=7";
