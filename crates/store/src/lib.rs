@@ -16,6 +16,7 @@ pub mod nudges;
 pub mod onboarding;
 mod open;
 pub mod ops;
+pub mod people;
 pub mod prefs;
 pub mod resume;
 pub mod settings;
@@ -56,6 +57,7 @@ pub const STATEMENTS: &[&[&str]] = &[
     nudges::STATEMENTS,
     onboarding::STATEMENTS,
     ops::STATEMENTS,
+    people::STATEMENTS,
     prefs::STATEMENTS,
     resume::STATEMENTS,
     settings::STATEMENTS,

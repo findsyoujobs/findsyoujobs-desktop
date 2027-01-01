@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
+import { type Event, eventChannel } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { application } from "../tests/tracker";
 
@@ -119,10 +121,10 @@ test("SRI-82: a rejected application stays in sight, and Hide rejected says how 
   expect(screen.getByText("Rejected, not shown: 1")).toBeTruthy();
 });
 
-test("a column that only a referral fills stays away while it is empty", async () => {
+test("Seeking referral shows while it is empty, and holds each application that waits for a referral", async () => {
   await launch(three());
   await screen.findByRole("region", { name: "Applied" });
-  expect(screen.queryByRole("region", { name: "Seeking referral" })).toBeNull();
+  expect(column("Seeking referral").getByText("Nothing waiting on a referral.")).toBeTruthy();
   cleanUp();
   await launch(fakeCore({ applications: [application("Staff Engineer", "Lumen Health", "seeking_referral")] }));
   await screen.findByRole("region", { name: "Seeking referral" });
@@ -313,6 +315,43 @@ test("a posting the browser does not open says so in the application", async () 
   const detail = await openCard(user, "Backend Engineer");
   await user.click(await detail.findByRole("button", { name: "Open posting" }));
   expect(within(await detail.findByRole("alert")).getByRole("heading", { name: "The posting did not open" })).toBeTruthy();
+});
+
+test("R12.23: each reply to a referral ask is 1 row of the history, with who wrote it and their first line", async () => {
+  const made = application();
+  const event = { kind: "person_replied", from_stage: null, to_stage: null, made_by: "app", mail: null, form: null, answer: null } as const;
+  const core = fakeCore({ applications: [{ ...made, history: [{ ...event, at: 9, reply: { name: "Mira K.", quote: "Happy to refer you.", answer: "yes" } }, ...made.history] }] });
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay();
+  await openPage();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  const detail = await openCard(user, "Backend Engineer");
+  await detail.findByText("Mira K. said yes to a referral");
+  expect(detail.getAllByRole("listitem")[0]?.textContent).toContain('They replied: "Happy to refer you."The app');
+  const history = [
+    { ...event, at: 11, reply: { name: "Dev P.", quote: "Which role?", answer: "other" } },
+    { ...event, at: 10, reply: { name: "Ada W.", quote: "Sorry, we are not hiring.", answer: "no" } },
+    ...made.history,
+  ] as const;
+  core.answers.set("applications.get", { ...made, history });
+  await emit(eventChannel, { type: "operation.changed", id: "reply-1", kind: "referral_reply", state: "succeeded", progress: null, progress_note: null, error_code: null } satisfies Event);
+  await detail.findByText("Dev P. wrote back about a referral");
+  expect(detail.getByText("Ada W. said no to a referral")).toBeTruthy();
+});
+
+test("R11.38: the history says what the form that went out said of a referral, and that another job gets No", async () => {
+  const made = application();
+  const event = { kind: "referral_answered", from_stage: null, to_stage: null, made_by: "app", mail: null, form: null, reply: null, at: 9 } as const;
+  const core = fakeCore({ applications: [{ ...made, history: [{ ...event, answer: { question: "Were you referred by an employee?", answer: "Yes, Mira K." } }, ...made.history] }] });
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay();
+  await openPage();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  const detail = await openCard(user, "Backend Engineer");
+  await detail.findByText('Answered "Were you referred by an employee?": Yes, Mira K.');
+  expect(detail.getByText(`From this job's referral record. Another job at ${made.card.company} gets No until someone says yes to it.`)).toBeTruthy();
 });
 
 test("a new stage moves the card and adds a line to the history", async () => {

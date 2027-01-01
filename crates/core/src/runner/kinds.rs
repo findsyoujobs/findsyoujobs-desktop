@@ -8,7 +8,7 @@ use crate::agent::turn;
 use crate::dispatch::{BoxFuture, Ctx, json_call};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm;
-use crate::{apply, documents, mail, scan, scoring, titles};
+use crate::{apply, documents, mail, people, scan, scoring, titles};
 
 /// The work of a kind, from an operation's input to its result.
 pub type Run = fn(OpCtx, Value) -> BoxFuture<Result<Value, CoreError>>;
@@ -98,6 +98,55 @@ pub static KINDS: &[KindSpec] = &[
         network: true,
         retry: Retry::Generic,
         run: |ctx, input| json_call(ctx, input, mail::run_sort),
+    },
+    KindSpec {
+        name: people::SIGN_IN,
+        priority: 0,
+        network: true,
+        retry: Retry::FromSurface("nav.referrals"),
+        run: |ctx, input| json_call(ctx, input, people::sign_in),
+    },
+    KindSpec {
+        name: people::CHECK,
+        priority: 0,
+        network: true,
+        retry: Retry::FromSurface("nav.referrals"),
+        run: |ctx, input| json_call(ctx, input, people::check),
+    },
+    KindSpec {
+        name: people::SEND,
+        priority: 2,
+        network: true,
+        retry: Retry::FromSurface("nav.referrals"),
+        run: |ctx, input| json_call(ctx, input, people::send),
+    },
+    KindSpec {
+        name: people::READ,
+        priority: 3,
+        network: true,
+        retry: Retry::FromSurface("nav.referrals"),
+        run: |ctx, input| json_call(ctx, input, people::read),
+    },
+    KindSpec {
+        name: people::FIND,
+        priority: 3,
+        network: true,
+        retry: Retry::FromSurface("nav.referrals"),
+        run: |ctx, input| json_call(ctx, input, people::find),
+    },
+    KindSpec {
+        name: people::PITCH,
+        priority: 2,
+        network: true,
+        retry: Retry::FromSurface("nav.referrals"),
+        run: |ctx, input| json_call(ctx, input, people::pitch),
+    },
+    KindSpec {
+        name: people::REPLY,
+        priority: 2,
+        network: true,
+        retry: Retry::FromSurface("nav.referrals"),
+        run: |ctx, input| json_call(ctx, input, people::label),
     },
 ];
 

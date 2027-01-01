@@ -9,6 +9,7 @@ import { fakeChats } from "./fake-chats";
 import { fakeLive } from "./fake-live";
 import { fakeMail } from "./fake-mail";
 import { fakeModels } from "./fake-models";
+import { fakeReferrals } from "./fake-referrals";
 import { fakeUsage } from "./fake-usage";
 import { fakeWanted } from "./fake-wanted";
 import { fakeTracker } from "./tracker";
@@ -24,7 +25,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const refusals = new Map<string, unknown>();
   const answers = new Map<string, unknown>();
   const holds = new Map<string, Promise<void>>();
-  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, autopilot_apply: true, ...kept.settings };
+  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, autopilot_apply: true, stops_before_submit: false, ...kept.settings };
   let resume = kept.resume ?? null;
   const tracker = fakeTracker(kept.applications ?? []);
   const usage = fakeUsage();
@@ -32,6 +33,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const live = fakeLive();
   const chats = fakeChats();
   const mail = fakeMail();
+  const referrals = fakeReferrals();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
   const models = fakeModels(() => resume !== null && wanted.prefs().titles_call === null);
   vi.stubGlobal("reportError", (error: unknown) => {
@@ -102,7 +104,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         askForTitles();
         return models.run(name === "llm.providers.connect" ? "llm.providers.list" : "llm.routes.get", {});
       default:
-        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? live.run(name, input) ?? chats.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
+        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? live.run(name, input) ?? chats.run(name, input) ?? mail.run(name, input) ?? referrals.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
   }
 
@@ -114,6 +116,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     holds,
     live,
     mail,
+    referrals,
     models,
     wanted,
     usage,
@@ -224,10 +227,10 @@ export async function openPage(): Promise<void> {
   await import("../main");
 }
 
-/** Presses My resume, the third button of the sidebar. */
+/** Presses My resume, the fourth button of the sidebar. */
 export async function openResume(user: UserEvent): Promise<void> {
   const [sidebar] = await screen.findAllByRole("navigation");
-  await user.click(within(sidebar as HTMLElement).getAllByRole("button")[2] as HTMLElement);
+  await user.click(within(sidebar as HTMLElement).getAllByRole("button")[3] as HTMLElement);
 }
 
 /** Presses Settings, the last button of the sidebar, and waits for General. */

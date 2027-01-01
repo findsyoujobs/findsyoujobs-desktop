@@ -1,27 +1,34 @@
 //! The job boards that a scan reads in Chrome: recorded pages in a real Chrome, from the search to the list.
 
+use std::path::PathBuf;
+use std::process::Command;
 use std::sync::atomic::{self, AtomicBool, AtomicUsize};
 
-use findsyoujobs_core::browser::Screen;
+use findsyoujobs_core::browser::{Host, Screen, installed_at};
 use findsyoujobs_core::clock::Deadline;
 use findsyoujobs_sources::job_boards::{JobBoard, shipped};
 use findsyoujobs_store::{MIGRATIONS, jobs, sources};
+use tokio::task::spawn_blocking;
 
 use super::*;
 use crate::left_out::{berlin, place, pune};
+use crate::program::write_program;
 
 /// 2026-12-31 at 00:00 UTC, the day of the recordings.
 const RECORDED: i64 = 1_798_675_200_000;
 /// Longer than the app takes from a click to the end of a scan of 2 jobs.
 const A_WHILE: Deadline = Deadline::lasting(Duration::from_secs(5));
 /// Each board's own site, and its name on this machine.
-const SITES: [(&str, &str); 8] = [
+const SITES: [(&str, &str); 11] = [
     ("https://www.arbeitsagentur.de", "http://agency.localhost"),
     ("https://www.xing.com", "http://xing.localhost"),
     ("https://www.reed.co.uk", "http://reed.localhost"),
     ("https://www.foundit.in", "http://foundit.localhost"),
     ("https://www.glassdoor.co.in", "http://glassdoor.localhost"),
     ("https://in.indeed.com", "http://indeed.localhost"),
+    ("https://de.indeed.com", "http://de.indeed.localhost"),
+    ("https://jp.indeed.com", "http://jp.indeed.localhost"),
+    ("https://www.indeed.com", "http://www.indeed.localhost"),
     ("https://www.instahyre.com", "http://instahyre.localhost"),
     ("https://www.naukri.com", "http://naukri.localhost"),
 ];
@@ -101,13 +108,16 @@ fn on_this_machine(text: &str, port: &str) -> String {
     SITES.iter().fold(text.to_owned(), on_port)
 }
 
-/// The rows of these boards, on the test's own site. A name that comes again is a board of its own.
+/// The rows of these boards, on the test's own site. A name that comes again is a board of its own. Indeed is the one of
+/// India, and `indeed DE` the one of Germany.
 fn rows(names: &[&str], port: u16) -> Result<&'static [JobBoard], Box<dyn Error>> {
     let shipped = shipped()?.rows;
     let mut rows: Vec<JobBoard> = Vec::new();
     for name in names {
-        let row = shipped.iter().find(|row| row.name == *name);
-        let mut row = row.ok_or("no such board")?.clone();
+        let (name, country) = name.split_once(' ').unwrap_or((name, "IN"));
+        let sites = shipped.iter().filter(|row| row.name == name);
+        let row = sites.clone().find(|row| row.serves(country));
+        let mut row = row.or(sites.clone().next()).ok_or("no such board")?.clone();
         while rows.iter().any(|other| other.url == row.url) {
             row.url.push('+');
         }
@@ -132,10 +142,20 @@ impl App {
         rows: impl FnOnce(u16) -> Result<&'static [JobBoard], Box<dyn Error>>,
         respond: impl Fn(&server::Request) -> Answer + Send + Sync + 'static,
     ) -> Result<Self, Box<dyn Error>> {
+        Self::in_the_first_of(installed_at(), folder, rows, respond).await
+    }
+
+    async fn in_the_first_of(
+        chromes: Vec<PathBuf>,
+        folder: TempDir,
+        rows: impl FnOnce(u16) -> Result<&'static [JobBoard], Box<dyn Error>>,
+        respond: impl Fn(&server::Request) -> Answer + Send + Sync + 'static,
+    ) -> Result<Self, Box<dyn Error>> {
         let server = Server::plain(respond).await?;
         let (mut ctx, seam) = core(folder.path(), server.network(), RECORDED)?;
         keep_boards(&ctx, &[]).await?;
         ctx.job_boards = rows(server.address.port())?;
+        ctx.browser = Arc::new(Host::new(chromes, folder.path(), Arc::clone(&ctx.clock)));
         ctx.browser.is_on(Screen {
             width: 3456,
             height: 2234,
@@ -460,6 +480,39 @@ async fn a_board_that_refuses_the_users_own_chrome_too_is_not_read() -> Outcome 
     app.close().await
 }
 
+/// 1 of 8,728 starts of Chrome on a Mac hung on 2026-12-31.
+#[tokio::test]
+async fn a_board_gets_its_second_try_when_chrome_hangs_at_its_start() -> Outcome {
+    let folder = TempDir::new()?;
+    let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
+    let chrome = chrome.ok_or("this computer has no Google Chrome")?;
+    let [hangs_once, hung, started] =
+        ["hangs-once", "hung", "started"].map(|name| folder.path().join(name));
+    let made = Command::new("mkfifo").arg(&started).status()?;
+    assert!(made.success(), "mkfifo: {made}");
+    let script = format!(
+        "#!/bin/sh\nmkdir '{}' 2>/dev/null && : >'{}' && exec tail -f /dev/null\nexec '{}' \"$@\"\n",
+        hung.display(),
+        started.display(),
+        chrome.display()
+    );
+    write_program(&hangs_once, &script)?;
+    let xings = |port| rows(&["xing"], port);
+    let app = App::in_the_first_of(vec![hangs_once], folder, xings, xing).await?;
+    app.look_for("Software Engineer", berlin()).await?;
+    let a_minute_passes = async {
+        spawn_blocking(|| fs::read(started)).await??;
+        assert_eq!(app.pages_asked(), Vec::<String>::new());
+        app.seam.run(A_MINUTE);
+        Ok::<_, Box<dyn Error>>(())
+    };
+    let (report, passed) = tokio::join!(app.report(), a_minute_passes);
+    passed?;
+    assert_eq!(report?["failure"], Value::Null);
+    assert_eq!(app.whole("all").await?.len(), 2);
+    app.close().await
+}
+
 /// The scan reads 8 boards at once. The first one fails and waits for its second turn until 1 of the other 8 is done,
 /// and those wait for a Chrome with no open tab.
 #[tokio::test]
@@ -524,6 +577,53 @@ async fn the_wanted_places_decide_which_job_boards_a_scan_reads() -> Outcome {
     app.close().await
 }
 
+/// Texas and Virginia both have an Arlington, and Washington is a city and a state. The other boards answer 404, so the
+/// app asks for their pages 2 times.
+#[tokio::test]
+async fn only_the_american_site_of_indeed_gets_the_state_of_a_wanted_city() -> Outcome {
+    let none = |request: &server::Request| match request.host.starts_with("www") {
+        true => recorded(request, &[("/jobs", "indeed-none.html")]),
+        false => reply(404, &[], b""),
+    };
+    let boards = ["arbeitsagentur", "xing", "reed", "naukri"];
+    let sites = ["indeed DE", "indeed IN", "indeed US"];
+    let app = App::in_chrome(&[&boards[..], &sites].concat(), none).await?;
+    let american = [
+        place(4_671_240, "Arlington, Texas, United States", "city"),
+        place(4_744_709, "Arlington, Virginia, United States", "city"),
+        place(
+            4_140_963,
+            "Washington, District of Columbia, United States",
+            "city",
+        ),
+        place(5_815_135, "Washington, United States", "region"),
+    ];
+    let others = [berlin(), london(), bengaluru()];
+    let places = american.iter().chain(&others);
+    let places: Vec<_> = places.map(|wanted| &wanted["places"][0]).collect();
+    app.look_for("Pilot", json!({ "places": places })).await?;
+    app.scan().await?;
+    let mut asked = app.pages_asked();
+    asked.sort();
+    asked.dedup();
+    assert_eq!(
+        asked,
+        [
+            "/jobs/search?keywords=Pilot&location=Berlin&sort=date&page=1",
+            "/jobs?k=Pilot&l=Bengaluru&pageNo=1",
+            "/jobs?keywords=Pilot&location=London&dateCreatedOffSet=lastweek&pageno=1",
+            "/jobs?q=Pilot&l=Arlington%2C+Texas&fromage=7",
+            "/jobs?q=Pilot&l=Arlington%2C+Virginia&fromage=7",
+            "/jobs?q=Pilot&l=Bengaluru&fromage=7",
+            "/jobs?q=Pilot&l=Berlin&fromage=7",
+            "/jobs?q=Pilot&l=Washington%2C+District+of+Columbia&fromage=7",
+            "/jobs?q=Pilot&l=Washington&fromage=7",
+            "/jobsuche/suche?angebotsart=1&was=Pilot&wo=Berlin&umkreis=25&sort=veroeffdatum&page=1",
+        ]
+    );
+    app.close().await
+}
+
 /// XING serves Berlin, Reed serves London, and Naukri serves neither.
 #[tokio::test]
 async fn r5_40_a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_off() -> Outcome {
@@ -585,6 +685,54 @@ async fn r5_40_a_job_board_stays_off_while_the_user_looks_in_another_country() -
     app.close().await
 }
 
+#[tokio::test]
+async fn r5_40_a_board_with_a_site_for_each_country_is_1_board_with_1_switch() -> Outcome {
+    let scans = Arc::new(AtomicUsize::new(0));
+    let ended = scans.clone();
+    let app = App::in_chrome(&["indeed DE", "indeed US"], move |request| {
+        let refuses = ["de", "www"].get(ended.load(atomic::Ordering::SeqCst));
+        match request.host.split('.').next() {
+            site if site == refuses.copied() => reply(403, &[], b"no"),
+            Some("de") => recorded(request, &[("/jobs", "indeed-de-none.html")]),
+            _ => recorded(request, &[("/", "indeed-us.html")]),
+        }
+    })
+    .await?;
+    let chicago = place(4_887_398, "Chicago", "city");
+    let places = json!({ "places": [berlin()["places"][0], chicago["places"][0]] });
+    app.look_for("Pilot", places.clone()).await?;
+    let indeed = |is_enabled, in_list, last_read| {
+        [
+            json!({ "source": "indeed", "countries": ["DE", "US"], "is_enabled": is_enabled, "in_list": in_list, "last_read": last_read }),
+        ]
+    };
+    assert_eq!(app.job_boards().await?, indeed(true, 0, Value::Null));
+    let read = |jobs, not_wanted, failure| json!({ "at": RECORDED, "jobs": jobs, "not_wanted": not_wanted, "failure": failure });
+    for (jobs, site) in [(1, "de"), (0, "www")] {
+        app.scan().await?;
+        scans.fetch_add(1, atomic::Ordering::SeqCst);
+        let half = indeed(true, 0, read(jobs, jobs, json!("board_refused")));
+        assert_eq!(app.job_boards().await?, half, "{site} refuses");
+    }
+    app.look_for("Software Engineer", places).await?;
+    app.scan().await?;
+    assert_eq!(app.unread().await?, []);
+    let whole = indeed(true, 1, read(1, 0, Value::Null));
+    assert_eq!(app.job_boards().await?, whole);
+    let jobs = app.whole("all").await?;
+    let [job] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    let loop_area = "Chicago, IL 60606 (The Loop area), United States";
+    assert_eq!(job["location"], loop_area, "1 line of 2");
+    app.turn("indeed", false).await?;
+    let asked = app.pages_asked().len();
+    app.scan().await?;
+    assert_eq!(app.pages_asked().len(), asked, "no site of it");
+    assert_eq!(app.job_boards().await?, indeed(false, 1, Value::Null));
+    app.close().await
+}
+
 /// `linkedin` is a board that the app can't read yet.
 #[tokio::test]
 async fn r5_40_only_a_job_board_that_the_app_reads_can_be_turned_off() -> Outcome {
@@ -612,8 +760,12 @@ async fn r5_39_the_app_names_the_job_boards_of_each_wanted_country_that_it_cant_
     app.call("settings.update", json!({ "country": "AU" }))
         .await?;
     app.call("prefs.save", json!({ "places": [] })).await?;
-    let australia = json!({ "country": "AU", "boards": ["indeed", "linkedin", "seek"] });
+    let australia = json!({ "country": "AU", "boards": ["linkedin", "seek"] });
     assert_eq!(missing().await?, json!([australia]), "where the user lives");
+    app.call("settings.update", json!({ "country": "BG" }))
+        .await?;
+    let bulgaria = json!({ "country": "BG", "boards": ["linkedin"] });
+    assert_eq!(missing().await?, json!([bulgaria]), "Indeed has no site");
     app.call("prefs.save", pune()).await?;
     let india = json!({ "country": "IN", "boards": ["linkedin"] });
     assert_eq!(missing().await?, json!([india]), "the places come first");
@@ -621,21 +773,14 @@ async fn r5_39_the_app_names_the_job_boards_of_each_wanted_country_that_it_cant_
     let places = [pune(), london(), berlin(), new_york, bengaluru()];
     let places: Vec<_> = places.iter().map(|wanted| &wanted["places"][0]).collect();
     app.call("prefs.save", json!({ "places": places })).await?;
-    let britain = [
-        "adzuna",
-        "cvlibrary",
-        "cwjobs",
-        "indeed",
-        "linkedin",
-        "totaljobs",
-    ];
+    let britain = ["adzuna", "cvlibrary", "cwjobs", "linkedin", "totaljobs"];
     assert_eq!(
         missing().await?,
         json!([
             india,
             { "country": "GB", "boards": britain },
-            { "country": "DE", "boards": ["indeed", "linkedin", "stepstone"] },
-            { "country": "US", "boards": ["glassdoor", "indeed", "linkedin"] },
+            { "country": "DE", "boards": ["linkedin", "stepstone"] },
+            { "country": "US", "boards": ["glassdoor", "linkedin"] },
         ]),
         "in the order of the places, each country once"
     );
@@ -895,7 +1040,74 @@ async fn a_scan_reads_each_job_of_indeed_beside_its_results() -> Outcome {
     app.close().await
 }
 
+/// The results of Indeed have a name here that the row does not know, and its box for no result is not there.
+#[tokio::test]
+async fn a_page_of_indeed_that_shows_neither_a_result_nor_that_there_is_none_is_not_read() -> Outcome
+{
+    let app = App::in_chrome(&["indeed", "reed"], |request| {
+        if request.host.starts_with("reed") {
+            return recorded(request, &[("/jobs", "reed-none.html")]);
+        }
+        let results = recorded(request, INDEED);
+        with_words(results, "job_seen_beacon", "job-seen-beacon")
+    })
+    .await?;
+    let places = json!({ "places": [bengaluru()["places"][0], london()["places"][0]] });
+    app.look_for("Software Engineer", places).await?;
+    app.report_past("/jobs?q=", 2).await?;
+    let port = app.server.address.port();
+    let indeed = format!("http://indeed.localhost:{port}/jobs");
+    let late = [(indeed, "board_timed_out".to_owned())];
+    assert_eq!(app.unread().await?, late);
+    app.close().await
+}
+
+/// The site sends the whole recording and never ends its answer.
+#[tokio::test]
+async fn a_page_of_results_that_never_ends_its_load_gives_its_jobs() -> Outcome {
+    let endless = |request: &server::Request| {
+        let page = recorded(request, INDEED);
+        match with_words(page, "content-length", "without-length") {
+            Answer::Whole(page) => Answer::Stuck(page, Arc::default()),
+            held => held,
+        }
+    };
+    let app = App::in_chrome(&["indeed"], endless).await?;
+    app.look_for("Software Engineer", bengaluru()).await?;
+    let mut report = pin!(app.report());
+    let early = Clock::start(0).within(A_WHILE, &mut report).await;
+    assert!(early.is_err(), "it did not wait: {early:?}");
+    app.seam.run(Duration::from_secs(10));
+    let report = Clock::start(0).within(Deadline::PAGE_LOAD, report).await;
+    let report = report.map_err(|_| "it still waits for the end of the load")??;
+    assert_eq!(report["failure"], Value::Null, "{report}");
+    let jobs = app.whole("all").await?;
+    let [lowes, cisco] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    assert!(says(lowes, "Lowe's offers an ultramodern"), "{lowes}");
+    assert!(says(cisco, "Webex Developer Platform"), "{cisco}");
+    app.close().await
+}
+
 /// The recording shows the first job beside the results, whatever the app clicks.
+#[tokio::test]
+async fn a_scan_reads_a_job_of_indeed_in_japan_which_shows_it_in_a_box_of_its_own() -> Outcome {
+    let page = |request: &server::Request| recorded(request, &[("/", "indeed-jp.html")]);
+    let app = App::in_chrome(&["indeed JP"], page).await?;
+    let tokyo = place(1_850_147, "Tokyo", "city");
+    app.look_for("Software Engineer", tokyo).await?;
+    app.scan().await?;
+    assert_eq!(app.unread().await?, []);
+    let jobs = app.whole("all").await?;
+    let [job] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    assert_eq!(job["title"], "Software Engineer, Data Platform");
+    assert!(says(job, "SmartNews is a leading global"), "{job}");
+    app.close().await
+}
+
 #[tokio::test]
 async fn a_job_beside_the_results_never_gets_the_text_of_the_one_before_it() -> Outcome {
     let same = |request: &server::Request| recorded(request, &[("/", "indeed.html")]);

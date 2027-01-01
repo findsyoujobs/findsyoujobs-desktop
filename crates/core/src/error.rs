@@ -115,6 +115,8 @@ pub enum ErrorCode {
     FieldNotFilled,
     SubmitRefused,
     SubmitUnconfirmed,
+    StoppedBeforeSubmit,
+    RequestHeldBack,
     AlreadySent,
     FormOnItsWay,
     ApplicationRejected,
@@ -149,6 +151,13 @@ pub enum ErrorCode {
     NoType,
     NoUpload,
     ElementExpired,
+    PeopleOff,
+    PeopleSignedOut,
+    PeopleCheckpoint,
+    PeoplePaused,
+    PersonGone,
+    SiteChanged,
+    AskIsOut,
 }
 
 impl fmt::Display for ErrorCode {

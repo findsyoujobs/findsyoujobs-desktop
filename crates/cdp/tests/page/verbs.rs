@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use findsyoujobs_cdp::page::{MousePath, PageError};
+use findsyoujobs_cdp::page::{MousePath, PageError, WheelTurn};
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, click, done, path, reads, refused, typed};
@@ -35,6 +35,48 @@ async fn j9_36_a_covered_button_is_never_pressed_and_the_cover_is_named() -> Out
         reads(&page, "document.body.dataset.far").await?,
         json!("clicked")
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_wheel_scrolls_the_page_with_events_the_page_trusts() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("veil.html").await?;
+    let hear = "addEventListener('wheel', (turn) => {
+        document.body.dataset.wheel = `${turn.isTrusted} ${turn.deltaY}`;
+    })";
+    reads(&page, hear).await?;
+    let gap = Duration::from_millis(5);
+    let turns = [120, 80].map(|down| WheelTurn { gap, down });
+    done(page.wheel(&turns)).await?;
+    let scrolled = "new Promise((read) => {
+        const look = () => (scrollY >= 200 ? read(document.body.dataset.wheel) : requestAnimationFrame(look));
+        look();
+    })";
+    assert_eq!(reads(&page, scrolled).await?, json!("true 80"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_site_that_the_app_forgets_keeps_no_cookie_and_the_others_keep_theirs() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("veil.html").await?;
+    let set = "(() => {
+        document.cookie = 'who=asha; max-age=3600; path=/';
+        document.cookie = 'deep=1; max-age=3600; path=/veil.html';
+        localStorage.setItem('seen', 'yes');
+        return document.cookie;
+    })()";
+    assert_eq!(reads(&page, set).await?, json!("deep=1; who=asha"));
+    let other = rig.site.url("veil.html").replace("127.0.0.1", "localhost");
+    done(page.navigate(&other)).await?;
+    reads(&page, "document.cookie = 'who=other; max-age=3600'").await?;
+    let origin = rig.site.url("").trim_end_matches('/').to_owned();
+    done(rig.blank().await?.forget(&origin)).await?;
+    assert_eq!(reads(&page, "document.cookie").await?, json!("who=other"));
+    done(page.navigate(&rig.site.url("veil.html"))).await?;
+    let left = "document.cookie + (localStorage.getItem('seen') ?? '')";
+    assert_eq!(reads(&page, left).await?, json!(""));
     Ok(())
 }
 
@@ -127,6 +169,33 @@ async fn a_file_is_dropped_on_a_zone_and_a_deaf_zone_is_named() -> Outcome {
     let deaf = done(page.find("#deaf")).await?;
     let deaf = refused(page.drop_file(&deaf, &files, &path())).await?;
     assert_eq!(deaf, PageError::DropNotReceived);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_click_asks_for_its_yes_with_the_mouse_on_the_node_and_a_no_presses_nothing() -> Outcome {
+    const HEARS: &str = "globalThis.heard = []; for (const name of ['mouseover', 'mousedown'])
+        document.querySelector('#next').addEventListener(name, () => heard.push(name))";
+    let rig = Rig::start().await?;
+    let page = rig.at("next.html").await?;
+    let before = page.mark();
+    reads(&page, HEARS).await?;
+    let next = done(page.find("#next")).await?;
+    let mut heard = Vec::new();
+    let no = async {
+        heard.push(page.read("[...heard]").await);
+        false
+    };
+    let held_back = refused(page.click_if(&next, &path(), no)).await?;
+    assert_eq!(held_back, PageError::HeldBack);
+    let yes = async {
+        heard.push(page.read("[...heard]").await);
+        true
+    };
+    done(page.click_if(&next, &path(), yes)).await?;
+    done(page.loaded_after(before)).await?;
+    let on_the_node = Ok(json!(["mouseover"]));
+    assert_eq!(heard, [on_the_node.clone(), on_the_node]);
     Ok(())
 }
 

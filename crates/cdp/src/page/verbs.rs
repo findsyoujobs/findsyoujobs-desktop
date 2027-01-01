@@ -7,7 +7,7 @@ use tokio::sync::broadcast::error::TryRecvError;
 use tokio::{join, select};
 
 use super::keys::{Key, Leave, TypingPlan, key_for, plain_key};
-use super::{Node, Page, PageError, Point, gone};
+use super::{Node, Page, PageError, Point, gone, parsed};
 use crate::client::Command;
 use crate::commands::dom::{Focus, GetFrameOwner, SetFileInputFiles};
 use crate::commands::input::{
@@ -48,6 +48,15 @@ impl MousePath {
     pub fn duration(&self) -> Duration {
         self.0.iter().map(|step| step.gap).sum()
     }
+}
+
+/// 1 turn of the mouse wheel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WheelTurn {
+    /// The pause before it.
+    pub gap: Duration,
+    /// How many pixels down. A turn up is below 0.
+    pub down: i32,
 }
 
 /// What a node reads after a click reached it. The first 2 are `None` when the click left the page.
@@ -141,11 +150,25 @@ impl Page {
     /// Moves the mouse along `path` to the middle of `node` and clicks it. A checkbox or a radio
     /// button that the page draws through its label is clicked on that label.
     pub async fn click(&self, node: &Node, path: &MousePath) -> Result<Pressed, PageError> {
+        self.click_if(node, path, async { true }).await
+    }
+
+    /// The same, and `may` decides with the mouse on `node`. Nothing runs between its yes and the press.
+    /// After a no the press fails with [`PageError::HeldBack`].
+    pub async fn click_if(
+        &self,
+        node: &Node,
+        path: &MousePath,
+        may: impl Future<Output = bool>,
+    ) -> Result<Pressed, PageError> {
         let at = self.reach(node, path, "click").await?;
         let mut events = self.0.client.events()?;
         let asked = self.asked();
         let press = async {
             let _input = self.input().await?;
+            if !may.await {
+                return Err(PageError::HeldBack);
+            }
             self.mouse_event(MouseAction::Press, at).await?;
             self.mouse_event(MouseAction::Release, at).await
         };
@@ -175,6 +198,21 @@ impl Page {
             }
         }
         Ok(pressed)
+    }
+
+    /// Turns the wheel with the mouse in the middle of what the page shows, so whatever scrolls there
+    /// does.
+    pub async fn wheel(&self, turns: &[WheelTurn]) -> Result<(), PageError> {
+        let middle = self.read("[innerWidth / 2, innerHeight / 2]").await?;
+        let (x, y) = parsed(middle)?;
+        self.mouse_event(MouseAction::Move, Point { x, y }).await?;
+        for turn in turns {
+            pace(turn.gap).await;
+            let mut event = DispatchMouseEvent::new(MouseAction::Wheel, x, y);
+            event.delta_y = f64::from(turn.down);
+            self.call(&event).await?;
+        }
+        Ok(())
     }
 
     /// Presses `key` in `node`. Enter in a field outside a list can submit a form.

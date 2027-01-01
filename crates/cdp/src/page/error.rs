@@ -51,6 +51,10 @@ pub enum PageError {
     ValueChanged { read: String },
     /// The page marks the field as wrong.
     FieldInvalid { message: String },
+    /// A site keeps cookies that the app removed.
+    CookiesStay { left: usize },
+    /// The app took the click back with the mouse on the node. Nothing was pressed.
+    HeldBack,
     /// The candidate has the page, so the app sends nothing.
     TakenOver,
     /// The candidate's input came while the page was not theirs. Nothing was sent.
@@ -86,6 +90,8 @@ impl PageError {
             Self::FileTypeRefused { .. } => "file_type_refused",
             Self::ValueChanged { .. } => "value_changed",
             Self::FieldInvalid { .. } => "field_invalid",
+            Self::CookiesStay { .. } => "cookies_stay",
+            Self::HeldBack => "held_back",
             Self::TakenOver => "taken_over",
             Self::NotInControl => "not_in_control",
         }
@@ -130,11 +136,13 @@ impl fmt::Display for PageError {
                 )
             }
             Self::FieldInvalid { message } => write!(formatter, ": {message}"),
+            Self::CookiesStay { left } => write!(formatter, ": {left} are left"),
             Self::TargetHidden
             | Self::TargetDisabled
             | Self::ClickNotReceived
             | Self::DropNotReceived
             | Self::LineBreakRefused
+            | Self::HeldBack
             | Self::TakenOver
             | Self::NotInControl => Ok(()),
         }

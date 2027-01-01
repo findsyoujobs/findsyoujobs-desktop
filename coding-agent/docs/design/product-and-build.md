@@ -466,7 +466,7 @@ Every measured cost is under 1 part in 100,000 of a LinkedIn step, which takes s
 
 **Rules that make the split a packaging change.** The rules hold from v0.1, so the v0.2 move changes the packaging and leaves the code alone:
 
-- **Opt-in.** The LinkedIn code runs only after the candidate turns LinkedIn on and reads the account-risk notice.
+- **Opt-in.** Code that uses the candidate's account runs only after the candidate turns LinkedIn on and reads the account-risk notice.
 - **The core owns the browser and the data.** The crate sends CDP commands as messages, and the core runs them with every deadline and settle rule. The core is the only writer to the database. A move to a separate program then changes only the channel the messages travel on.
 - **The core speaks in general terms.** The core's tables, actions and screens name a job source, a people source and a message channel, never LinkedIn. The LinkedIn module fills them and supplies its own labels. So the public app's screens show LinkedIn only when the module is installed (Requirement, from the maintainer's v0.2 goal).
 - **A test proves the boundary.** A CI check fails a build when the string "linkedin", in any case, appears outside the crate, its tests or `coding-agent/`. The crate sits behind a build feature, which v0.1's builds turn on. A second check builds the app with the feature off, reads the binary and fails on the same string. From v0.1, both run on every pull request, so the v0.2 split finds nothing to remove (Requirement).
@@ -529,11 +529,11 @@ The browser host is the part of the core that launches and drives Chrome. Its ru
 
 | Action | Point of no return | Verify read |
 |---|---|---|
-| A message on LinkedIn | The compose box opens, because typing can send | The thread's last message is the app's, sent after the attempt began |
-| An invite | The Connect click | LinkedIn's Sent list, or Pending on the profile ([section 6.5][s6.5]) |
+| A message on LinkedIn | The click on Send. The app types no line break, so its typing sends nothing | The thread's last message is the app's, sent after the attempt began |
+| An invite | The click on Connect, until its form opens. Then the click on "Send" or "Send without a note" in that form | LinkedIn's Sent list, or Pending on the profile ([section 6.5][s6.5]) |
 | An application | The Submit click | The confirmation page, else the employer's status page, else the receipt mail |
 
-After the point of no return, a failure is settled by the verify read, up to 3 times, on a relaunched browser if need be. The old design spaced the reads 5, 15 and 30 s apart. [Section 6.5][s6.5] spaces LinkedIn's Sent-list reads 10 minutes apart, because the list may lag. Each send's charge against its limit is kept or refunded to match the site's answer: charged before the browser acts, refunded only on proof that nothing was sent.
+After the point of no return, a failure is settled by the verify read, up to 3 times, on a relaunched browser if need be. The old design spaced the reads 5, 15 and 30 s apart. [Section 6.5][s6.5] spaces LinkedIn's Sent-list reads 10 minutes apart, because the list may lag. Each send's charge against its limit is kept or refunded to match the site's answer: charged right before each click that can send, refunded only on proof that nothing was sent.
 
 <a id="1975-coded-errors"></a>**Coded errors (Requirement).** Every browser failure leaves the host as 1 of these codes: `deadline`, `browser_crashed`, `browser_missing`, `browser_too_old`, `window_closed`, `dns`, `tls`, `http_status(n)`, `selector_missing`, `account_wall`, `throttled`. The UI shows each in all 13 languages. The old app showed `TargetClosedError: Target page, context or browser has been closed` when the candidate closed the Applier's window.
 
@@ -545,7 +545,7 @@ After the point of no return, a failure is settled by the verify read, up to 3 t
 |---|---|---|
 | F1 | A lane action that never returns | Its deadline kills Chrome, the caller gets `deadline`, and the next action relaunches and runs |
 | F2 | Chrome killed mid-action | Queued actions fail at once with `browser_crashed`, and the next operation relaunches |
-| F3 | Chrome killed after a message's compose box opened, on a fixture inbox | The verify read settles it: sent if the fixture thread has it, not sent otherwise |
+| F3 | Chrome killed after the click that sends a message, on a fixture inbox | The verify read settles it: sent if the fixture thread has it, not sent otherwise |
 | F4 | A 600-character message on the fixture inbox | Sends once and reports sent |
 | F5 | The candidate closes the Applier's window mid-fill | The run lands with `window_closed` |
 | F6 | A DNS failure, a TLS failure, and HTTP 999 on a load | Each maps to its code |

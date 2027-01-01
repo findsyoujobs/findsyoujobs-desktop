@@ -9,6 +9,7 @@ import { startLive } from "./live/store";
 import { startChrome } from "./onboarding/chrome";
 import { startOnboarding } from "./onboarding/store";
 import { startResume } from "./resume/resume";
+import { startReferrals } from "./referrals/store";
 import { quietScrollBars } from "./scrollBars";
 import { startMailbox } from "./settings/mail";
 import { startModels } from "./settings/models";
@@ -28,6 +29,7 @@ const resume = startResume();
 const wanted = startWanted(() => discover.refresh());
 const chrome = startChrome();
 const applicant = startApplicant();
+const live = startLive();
 const discover = startDiscover(() => applications.refresh());
 const applications = startApplications(discover.refresh);
 const shell = startShell(() => {
@@ -44,12 +46,16 @@ createRoot(root).render(
       discover={discover}
       applicant={applicant}
       applications={applications}
-      live={startLive()}
+      live={live}
       resume={resume}
       models={models}
       wanted={wanted}
       mailbox={mailbox}
       usage={usage}
+      referrals={startReferrals(() => {
+        applications.refresh();
+        discover.refresh();
+      }, live.open)}
       chats={startChats()}
     />
   </StrictMode>,

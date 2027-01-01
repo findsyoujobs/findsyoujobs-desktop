@@ -1374,7 +1374,9 @@ dependencies = [
  "findsyoujobs-docs",
  "findsyoujobs-fake-llm",
  "findsyoujobs-fake-mail",
+ "findsyoujobs-linkedin",
  "findsyoujobs-mail",
+ "findsyoujobs-people",
  "findsyoujobs-sources",
  "findsyoujobs-store",
  "flate2",
@@ -1383,6 +1385,7 @@ dependencies = [
  "keyring-core",
  "nix",
  "open",
+ "percent-encoding",
  "process-wrap",
  "rcgen",
  "reqwest",
@@ -1441,6 +1444,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "findsyoujobs-linkedin"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "findsyoujobs-people",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "findsyoujobs-mail"
 version = "0.1.0"
 dependencies = [
@@ -1462,6 +1478,15 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "url",
+]
+
+[[package]]
+name = "findsyoujobs-people"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

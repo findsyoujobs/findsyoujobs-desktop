@@ -19,12 +19,16 @@ use crate::text::moment;
 const MINUTE: i64 = 60 * 1_000;
 const DAY: i64 = 24 * 60 * MINUTE;
 
-/// 1 row of `data/boards.toml`. Each selector is a CSS selector, and those of a card look inside the card.
+/// 1 row of `data/boards.toml`. Each selector is a CSS selector, and those of a card look inside the card. A row with
+/// `{site}` in its addresses has a site for each country, and `shipped` makes 1 board of each site.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct JobBoard {
     pub name: String,
     pub url: String,
+    /// What stands for `{site}` in a country where it is not the code of the country in small letters.
+    #[serde(default)]
+    sites: HashMap<String, String>,
     /// The ISO 3166-1 codes of the countries it serves. A row with none serves every country.
     pub countries: Vec<String>,
     /// Whether the app reads it on the candidate's own account.
@@ -34,8 +38,10 @@ pub struct JobBoard {
     /// The address of 1 page of results, those of the newest jobs, with `{title}`, `{place}` and `{page}` in it, and
     /// `{length}` for how many letters the title has. The results of an address with no `{page}` are 1 page.
     search: String,
-    /// The heading that says how many jobs the search found.
-    pub total: String,
+    /// The heading that says how many jobs the search found, on a board with such a heading.
+    pub total: Option<String>,
+    /// What stands in place of the results when the search found no job, on a board with no such heading.
+    pub none: Option<String>,
     /// 1 result of a search.
     pub card: String,
     /// What a click opens the job with.
@@ -64,6 +70,12 @@ pub struct JobBoard {
     /// `*` stands for every place that the row does not name.
     #[serde(default)]
     places: HashMap<String, String>,
+    /// The countries where a search names a city with its state, such as `Arlington, Virginia`, because the board takes
+    /// the city's name alone for another place.
+    #[serde(default)]
+    pub with_state: Vec<String>,
+    /// What the board calls its whole country, if it gives no text of a job in a search with no place.
+    whole: Option<String>,
 }
 
 /// The attribute of a card or of its link that holds the job's id, and the job's own address with `{id}` in it.
@@ -120,7 +132,9 @@ pub struct JobBoards {
 
 /// The job boards that the app ships with.
 pub fn shipped() -> Result<JobBoards, toml::de::Error> {
-    toml::from_str(include_str!("../data/boards.toml"))
+    let JobBoards { planned, rows } = toml::from_str(include_str!("../data/boards.toml"))?;
+    let rows = rows.into_iter().flat_map(JobBoard::on_its_sites).collect();
+    Ok(JobBoards { planned, rows })
 }
 
 /// Whether a board of these countries has jobs in this one. A board with no country serves every country.
@@ -133,6 +147,28 @@ static AFTER_CITY: LazyLock<Regex> =
     LazyLock::new(|| crate::salary::pattern(r"\s*(\(\d+ km\)|\+ \d+ \S+)$"));
 
 impl JobBoard {
+    fn on_its_sites(self) -> Vec<Self> {
+        if !self.url.contains("{site}") {
+            return vec![self];
+        }
+        let at = |country: &String| {
+            let site = self.sites.get(country).cloned();
+            let site = site.unwrap_or_else(|| country.to_lowercase());
+            let on_site = |address: &str| address.replace("{site}", &site);
+            Self {
+                url: on_site(&self.url),
+                search: on_site(&self.search),
+                by_id: self.by_id.as_ref().map(|by_id| ById {
+                    attribute: by_id.attribute.clone(),
+                    address: on_site(&by_id.address),
+                }),
+                countries: vec![country.clone()],
+                ..self.clone()
+            }
+        };
+        self.countries.iter().map(at).collect()
+    }
+
     pub fn serves(&self, country: &str) -> bool {
         serves(&self.countries, country)
     }
@@ -154,6 +190,10 @@ impl JobBoard {
     /// The address of a page of results, from 1 on. An empty place is every place that the board serves. A `+` is a space
     /// only behind the `?`.
     pub fn results(&self, title: &str, place: &str, page: usize) -> String {
+        let place = match (place, &self.whole) {
+            ("", Some(whole)) => whole,
+            _ => place,
+        };
         let filled = |part: &str, space: &str| {
             let encoded = |text: &str| {
                 let encoded: String = byte_serialize(text.as_bytes()).collect();

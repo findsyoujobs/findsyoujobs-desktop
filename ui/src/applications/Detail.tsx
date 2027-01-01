@@ -193,15 +193,17 @@ function NowRow({ now: { is, says, act }, go }: { now: Standing; go: () => void 
   );
 }
 
-function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: ApplicationEvent }) {
-  const { kind, from_stage, to_stage, made_by, at, mail, form } = event;
+function HistoryRow({ shell: { t, settings }, company, event }: { shell: Ready; company: string; event: ApplicationEvent }) {
+  const { kind, from_stage, to_stage, made_by, at, mail, form, reply, answer } = event;
   const { name, look } = mail ? byMail : makers[made_by];
   const reason = form?.code;
   let title: string;
   if (form !== null) title = t(`sending.status.${form.status}`);
   else if (kind === "stage_change") title = t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) });
-  else if (kind !== "form_tried") title = t(`applications.history.${kind}`);
-  else throw new Error("the core sent a form_tried with no form");
+  else if (reply !== null) title = t(`applications.history.replied.${reply.answer}`, { name: reply.name });
+  else if (answer !== null) title = t("applications.history.answered", { ...answer });
+  else if (kind !== "form_tried" && kind !== "person_replied" && kind !== "referral_answered") title = t(`applications.history.${kind}`);
+  else throw new Error(`the core sent a ${kind} that does not say what happened`);
   const isFree = name === "user" && kind !== "started" && kind !== "resume_written";
   return (
     <li className="flex gap-2.5 border-t border-line py-[9px]">
@@ -215,6 +217,12 @@ function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: Ap
             {form.evidence}
           </p>
         )}
+        {reply && (
+          <p dir="auto" className="mt-0.5 text-12 leading-1.45 wrap-anywhere text-ink3">
+            {t("referrals.past.replied", { quote: reply.quote })}
+          </p>
+        )}
+        {answer && <p className="mt-0.5 text-12 leading-1.45 text-ink3">{t("applications.history.answered_line", { company })}</p>}
         {mail && (
           <p className="mt-0.5 text-12 leading-1.45 wrap-anywhere text-ink3">
             {t("applications.mail.caused", { sender: mail.sender_name || mail.sender, date: shortDay(settings.language, mail.received_at), subject: mail.subject })}
@@ -245,7 +253,7 @@ function History({ shell, store, application: { card, url, history } }: { shell:
       <ol tabIndex={0} aria-labelledby="history" className="scroll-pane min-h-0 flex-1 ps-4 pe-1.5 pb-2.5 outline-offset-[-2px]">
         {now && <NowRow now={now} go={() => (now.of === "resume" ? store.tailored.open(card, false) : moveOn(store, card, url))} />}
         {history.map((event, newer) => (
-          <HistoryRow key={history.length - newer} shell={shell} event={event} />
+          <HistoryRow key={history.length - newer} shell={shell} company={card.company} event={event} />
         ))}
       </ol>
       {card.origin === "manual" && <p className="border-t border-line px-4 pt-2.5 pb-3.5 text-12 leading-1.5 text-ink2">{t("applications.detail.no_cost")}</p>}
