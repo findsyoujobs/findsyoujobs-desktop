@@ -1,11 +1,10 @@
 (verbs) => {
   const INVITE = 'a[href*="/preload/custom-invite/"]';
   const CHAT = '[class*="msg-overlay-conversation-bubble"], [class*="msg-convo-wrapper"], [class*="msg-thread"]';
-  const LISTED = "[class*=msg-s-message-list], [class*=msg-s-event], [class*=conversation-listitem]";
-  const TO_PEOPLE = 'a[href*="/in/"], a[href*="/search/results/people/"]';
-  const OF_NOBODY = /^(New message|[123](st|nd|rd)|Mobile|Active now|\d+\w+ ago)$/;
+  const SAID = "[class*=msg-s-message-list__event], [class*=msg-s-event], [class*=conversation-listitem]";
+  const OF_NOBODY = /^(New message|[123](st|nd|rd)|He\/Him|Mobile|Active now|\d+\w+ ago|TODAY)$/;
   const isPage = window === top;
-  const words = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+  const words = (text) => (text ?? "").normalize().replace(/\s+/g, " ").trim();
   const isFilled = (name) => name !== "" && !/[{}]/.test(name);
   const drawn = (selector) => verbs.find(selector).filter(verbs.drawn);
   const shown = (selector) => (isPage ? drawn(selector) : []);
@@ -29,7 +28,7 @@
     const name = words(document.title).match(/^(?:\(\d+\+?\) )?(.+) \| LinkedIn$/)?.[1];
     const heading = [...(main()?.querySelectorAll("h1, h2") ?? [])].find((node) => words(node.innerText) === name);
     const card = heading?.closest("section");
-    return card ? { name, card } : null;
+    return card ? { name, heading, card } : null;
   };
 
   const pressable = (within) => shown("button, a, [role=button], [role=menuitem]").filter((node) => !within || within.contains(node));
@@ -70,37 +69,64 @@
   const boxes = () => shown(".msg-form__contenteditable, [contenteditable=true][role=textbox]");
 
   const isSeen = (node) =>
-    getComputedStyle(node).display === "contents" ? isSeen(node.parentElement) : verbs.drawn(node) && node.checkVisibility({ opacityProperty: true });
+    getComputedStyle(node).display === "contents"
+      ? isSeen(node.parentElement ?? node.getRootNode().host)
+      : verbs.drawn(node) && node.checkVisibility({ opacityProperty: true });
 
-  const partsOf = (text) => text.split(/[•·()]/).map(words).filter(Boolean);
+  const partsOf = (text, name) => (text === name ? [name] : text.split(/[•·()]/).map(words).filter(Boolean));
 
-  const saidOver = (box, chat, name) => {
-    const isOver = (part) => part.nodeType === Node.TEXT_NODE && box.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_PRECEDING;
-    const nodes = [chat, ...chat.querySelectorAll("*")].filter((node) => !node.closest(LISTED) && isSeen(node));
-    const texts = nodes.map((node) => words([...node.childNodes].filter(isOver).map((part) => part.data).join("")));
-    return texts.flatMap((text) => (text === name ? [name] : partsOf(text)));
+  const isKnown = (text, name) => partsOf(text, name).every((part) => part === name || OF_NOBODY.test(part));
+
+  const headOf = (chat, box) => {
+    const inRootOfBox = (node) => (node.getRootNode() === box.getRootNode() ? node : inRootOfBox(node.getRootNode().host));
+    const isOver = (node) => box.compareDocumentPosition(inRootOfBox(node)) & Node.DOCUMENT_POSITION_PRECEDING;
+    const all = [chat, ...verbs.everyRoot(chat).flatMap((root) => [...root.querySelectorAll("*")])];
+    const nodes = all.filter((node) => isOver(node) && !inRootOfBox(node).closest(SAID));
+    const ownText = (node) => [...node.childNodes].filter((part) => part.nodeType === Node.TEXT_NODE && isOver(part)).map((part) => part.data);
+    return {
+      texts: nodes.filter(isSeen).map((node) => words(node.localName === "input" ? node.value : ownText(node).join(""))),
+      links: nodes.filter((node) => /^\/in\//i.test(node.pathname)),
+      pictures: nodes.filter((node) => node.localName === "img").map((picture) => words(picture.alt)),
+    };
   };
 
   const chatWith = (name) => {
     const chats = boxes().flatMap((box) => {
       const chat = verbs.find(CHAT).find((node) => node.contains(box));
-      const said = chat ? saidOver(box, chat, name) : [];
-      return said.includes(name) ? [{ box, chat, said }] : [];
+      const head = chat && headOf(chat, box);
+      return head?.texts.some((text) => partsOf(text, name).includes(name)) ? [{ box, chat, head }] : [];
     });
     return chats.length === 1 ? chats[0] : null;
   };
 
-  const ownWords = () => {
+  const headlineOf = ({ heading, card, name }) => {
+    let block = heading;
+    while (block !== card && !degreeOf(words(block.innerText))) block = block.parentElement;
+    const lines = block.innerText.split("\n").map(words);
+    const next = block.nextElementSibling;
+    return lines.every((line) => isKnown(line, name)) && next?.localName === "p" ? words(next.innerText) : null;
+  };
+
+  const ownMessages = () => {
     const card = profile()?.card;
-    const said = (node) => node.innerText.split("\n").flatMap(partsOf);
-    const ofOthers = new Set([...(card?.querySelectorAll(TO_PEOPLE) ?? [])].flatMap(said));
-    return card ? said(card).filter((text) => !ofOthers.has(text)) : [];
+    const isOwn = (link) => card?.contains(link) && !link.hasAttribute("aria-label") && reads(link, "Message");
+    return shown('a[href*="/messaging/compose/"]').filter(isOwn);
+  };
+
+  const leadsToThem = (link) => {
+    const handle = decodeURIComponent(link.pathname.split("/")[2]);
+    const ids = ownMessages().map(({ href }) => new URL(href).searchParams.get("recipient"));
+    return handle.toLowerCase() === handleOf(location, "in").toLowerCase() || ids.includes(handle);
   };
 
   const ownChat = (name) => {
-    const chat = chatWith(name);
-    const theirs = new Set([name, ...ownWords()]);
-    return chat?.said.every((text) => theirs.has(text) || OF_NOBODY.test(text)) ? chat : null;
+    const [person, chat] = [profile(), chatWith(name)];
+    if (person?.name !== name || !chat) return null;
+    const { texts, links, pictures } = chat.head;
+    const headline = headlineOf(person);
+    const isTheirs = (text) => text === headline || isKnown(text, name);
+    const isOfThem = (alt) => alt === "" || alt === name;
+    return texts.every(isTheirs) && links.every(leadsToThem) && pictures.every(isOfThem) ? chat : null;
   };
 
   const linesWith = (name) => {
@@ -215,11 +241,11 @@
     chats: () => found(pressable().filter((node) => names(node).some((name) => /^Close your .*conversation/.test(name)))).slice(0, 1),
 
     message: () => {
-      const card = profile()?.card;
-      const isOwn = (link) => card?.contains(link) && !link.hasAttribute("aria-label") && reads(link, "Message");
-      const own = shown('a[href*="/messaging/compose/"]').filter(isOwn);
+      const own = ownMessages();
       return new Set(own.map((link) => link.href)).size === 1 ? found(own).slice(0, 1) : [];
     },
+
+    box: () => boxes().map((box) => [box, null]),
 
     chatWith: (name) => (chatWith(name) ? true : null),
 

@@ -4,7 +4,7 @@
   bubble.innerHTML = `
     <header><h2></h2><p class="presence"></p><button aria-label="Close your conversation"></button></header>
     <div class="pills"></div>
-    <div class="card"><a><span class="who"></span></a><span> · 1st</span><p class="headline"></p></div>
+    <div class="card"><a><img width="40" height="40"><span class="who"></span></a><span> · 1st</span><p class="headline"></p></div>
     <ul class="msg-s-message-list"></ul>
     <form><div class="msg-form__contenteditable" contenteditable="true" role="textbox" style="min-height: 40px"></div>
       <button type="button">Send</button></form>`;
@@ -26,6 +26,8 @@
     part(".pills").replaceChildren(...pills.map(pill));
     part(".card").hidden = card === null;
     part(".who").textContent = card?.name;
+    part(".card img").alt = card?.name;
+    part(".card a").href = `/in/${card?.handle}/`;
     part(".headline").textContent = card?.headline;
     part("ul").replaceChildren(...lines.map(line));
   };

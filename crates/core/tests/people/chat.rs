@@ -10,17 +10,19 @@ const CHAT: &str = include_str!("chat.js");
 const HEADLINE: &str = "w332 & w369 w370 w123 | w371 w230, w372 w373 | w374 w375 | w376 | w377";
 const STRANGER: &str = "w900 w901";
 const MUTUAL: [&str; 2] = ["w224", "w409"];
+const MEMBER_ID: &str = "s380";
 const TEXT: &str = "Hi w368";
 
 fn new_chat(with: &[&str]) -> Value {
-    json!({ "head": "New message", "pills": with, "card": { "name": with[0], "headline": HEADLINE } })
+    let card = json!({ "name": with[0], "handle": MEMBER_ID, "headline": HEADLINE });
+    json!({ "head": "New message", "pills": with, "card": card })
 }
 
 fn thread(with: &str, from: &str) -> Value {
     json!({
         "head": with,
         "presence": "Mobile • 43m ago",
-        "card": { "name": with, "headline": HEADLINE },
+        "card": { "name": with, "handle": HANDLE, "headline": HEADLINE },
         "lines": [{ "from": from, "text": "Hello" }],
     })
 }
@@ -42,6 +44,17 @@ async fn opens(app: &App, chats: &[Value], change: &str, call: &str) -> Outcome<
     Ok(answers_after(app, &open, &call).await?.len())
 }
 
+fn in_the_head(html: &str) -> String {
+    format!("bubble.querySelector('.pills').insertAdjacentHTML('beforeend', `{html}`);")
+}
+
+fn on_the_profile(html: &str) -> String {
+    format!(
+        "const card = [...document.querySelectorAll('main h2')].find((node) => node.innerText === '{NAME}').closest('section');
+        card.insertAdjacentHTML('beforeend', `{html}`);"
+    )
+}
+
 #[tokio::test]
 async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() -> Outcome {
     let server = serving(PAGE.to_owned(), Some(TOP_BAR.to_owned())).await?;
@@ -50,10 +63,8 @@ async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() ->
     let nobody = json!({ "head": "New message" });
     let theirs = thread(STRANGER, STRANGER);
     let group = json!({ "head": format!("{NAME}, {STRANGER}") });
-    let plus_1 = "bubble.querySelector('.pills').append('+1');";
     let bare = "bubble.querySelector('header').style.display = 'contents';
         bubble.querySelector('header').prepend('w900 w901');";
-    let on_a_line = "document.querySelectorAll('main strong').forEach((name) => { name.style.display = 'block'; });";
     let linked = format!(
         "const headline = [...document.querySelectorAll('main p')].find((node) => node.innerText === '{HEADLINE}');
         headline.innerHTML = `<a href=\"/company/s1/\">${{headline.innerHTML}}</a>`;"
@@ -63,55 +74,187 @@ async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() ->
         hidden("opacity: 0"),
         hidden("width: 1px; height: 1px; overflow: hidden"),
     );
+    let in_a_root =
+        "const host = bubble.querySelector('.pills').appendChild(document.createElement('div'));
+        host.attachShadow({ mode: 'open' }).innerHTML = '<span>w900 w901</span>';";
+    let as_a_value = "bubble.querySelector('.pills').append(Object.assign(document.createElement('input'), { value: 'w900 w901' }));";
+    let to = |href: &str| format!("bubble.querySelector('.card a').href = '{href}';");
     let cases = [
-        ("a new chat", vec![own.clone()], "", [1, 1]),
-        ("a thread", vec![thread(NAME, NAME)], "", [1, 1]),
+        ("a new chat", vec![own.clone()], String::new(), [1, 1]),
+        ("a thread", vec![thread(NAME, NAME)], String::new(), [1, 1]),
         (
             "a headline that is a link",
             vec![own.clone()],
-            &linked,
+            linked,
             [1, 1],
         ),
-        ("2 pills", vec![new_chat(&[NAME, STRANGER])], "", [0, 1]),
+        (
+            "He/Him",
+            vec![own.clone()],
+            in_the_head("<span>(He/Him)</span>"),
+            [1, 1],
+        ),
+        (
+            "a day",
+            vec![own.clone()],
+            in_the_head("<time>TODAY</time>"),
+            [1, 1],
+        ),
+        (
+            "a picture of them",
+            vec![own.clone()],
+            in_the_head(&format!("<img alt='{NAME}'>")),
+            [1, 1],
+        ),
+        (
+            "a picture of nobody",
+            vec![own.clone()],
+            in_the_head("<img alt=''><img>"),
+            [1, 1],
+        ),
+        (
+            "2 pills",
+            vec![new_chat(&[NAME, STRANGER])],
+            String::new(),
+            [0, 1],
+        ),
         (
             "a mutual connection",
             vec![new_chat(&[NAME, MUTUAL[0]])],
-            "",
+            String::new(),
             [0, 1],
         ),
         (
             "the other one",
             vec![new_chat(&[NAME, MUTUAL[1]])],
-            "",
+            String::new(),
             [0, 1],
         ),
         (
-            "a mutual connection on a line",
-            vec![new_chat(&[NAME, MUTUAL[0]])],
-            on_a_line,
+            "a pill and 1 more",
+            vec![own.clone()],
+            in_the_head("+1"),
             [0, 1],
         ),
-        ("a pill and 1 more", vec![own.clone()], plus_1, [0, 1]),
-        ("a name with no box", vec![own.clone()], bare, [0, 1]),
-        ("a group", vec![group], "", [0, 0]),
-        ("a longer name", vec![new_chat(&[&longer])], "", [0, 0]),
-        ("2 chats", vec![own.clone(), thread(NAME, NAME)], "", [0, 0]),
-        ("somebody else", vec![theirs.clone()], "", [0, 0]),
-        ("their lines", vec![thread(STRANGER, NAME)], "", [0, 0]),
-        ("a hidden name", vec![theirs], &gone, [0, 0]),
-        ("a hidden name alone", vec![nobody.clone()], &gone, [0, 0]),
-        ("a clear name alone", vec![nobody.clone()], &clear, [0, 0]),
-        ("a small name alone", vec![nobody], &small, [0, 0]),
+        (
+            "a name with no box",
+            vec![own.clone()],
+            bare.to_owned(),
+            [0, 1],
+        ),
+        (
+            "a picture of another",
+            vec![own.clone()],
+            in_the_head("<img alt='w900 w901'>"),
+            [0, 1],
+        ),
+        (
+            "a name in a shadow root",
+            vec![own.clone()],
+            in_a_root.to_owned(),
+            [0, 1],
+        ),
+        (
+            "a name as a value",
+            vec![own.clone()],
+            as_a_value.to_owned(),
+            [0, 1],
+        ),
+        ("a namesake", vec![own.clone()], to("/in/s900/"), [0, 1]),
+        (
+            "a namesake by a whole address",
+            vec![own.clone()],
+            to("https://www.linkedin.com/IN/s900?x=1"),
+            [0, 1],
+        ),
+        ("a link to nobody", vec![own.clone()], to("/in/"), [0, 1]),
+        ("a group", vec![group], String::new(), [0, 0]),
+        (
+            "a longer name",
+            vec![new_chat(&[&longer])],
+            String::new(),
+            [0, 0],
+        ),
+        (
+            "2 chats",
+            vec![own.clone(), thread(NAME, NAME)],
+            String::new(),
+            [0, 0],
+        ),
+        ("somebody else", vec![theirs.clone()], String::new(), [0, 0]),
+        (
+            "their lines",
+            vec![thread(STRANGER, NAME)],
+            String::new(),
+            [0, 0],
+        ),
+        ("a hidden name", vec![theirs], gone.clone(), [0, 0]),
+        ("a hidden name alone", vec![nobody.clone()], gone, [0, 0]),
+        ("a clear name alone", vec![nobody.clone()], clear, [0, 0]),
+        ("a small name alone", vec![nobody], small, [0, 0]),
     ];
     for (case, chats, change, [to_write, to_read]) in cases {
         for call in ["ownChat", "writeIn", "send"] {
-            let found = opens(&app, &chats, change, call).await?;
+            let found = opens(&app, &chats, &change, call).await?;
             assert_eq!(found, to_write, "{call} in {case}");
         }
-        let found = opens(&app, &chats, change, "chatWith").await?;
+        let found = opens(&app, &chats, &change, "chatWith").await?;
         assert_eq!(found, to_read, "chatWith in {case}");
     }
     app.end().await
+}
+
+#[tokio::test]
+async fn r12_10_the_profile_gives_the_chat_its_name_and_its_headline_and_no_other_text() -> Outcome
+{
+    let server = serving(PAGE.to_owned(), Some(TOP_BAR.to_owned())).await?;
+    let app = on(&server).await?;
+    let another = new_chat(&[NAME, STRANGER]);
+    for html in [
+        "<div>w900 w901</div>",
+        "<p>w900 w901 · mutual connection</p>",
+        "<button>w900 w901</button>",
+        "<div role='link'>w900 w901</div>",
+        "<a href='/in/s900/'>w900 w901</a>",
+        "<a href='/mynetwork/mutual/'><div>w900 w901</div><div>is a mutual connection</div></a>",
+        "<div><a href='/in/s900/'><img width='20' height='20'></a><div>w900 w901</div></div>",
+        "<figure><figcaption>w900 w901</figcaption></figure>",
+    ] {
+        let found = opens(&app, &[another.clone()], &on_the_profile(html), "ownChat").await?;
+        assert_eq!(found, 0, "{html}");
+    }
+    let on_a_line = "document.querySelectorAll('main strong').forEach((name) => { name.style.display = 'block'; });";
+    let mutual = new_chat(&[NAME, MUTUAL[0]]);
+    assert_eq!(opens(&app, &[mutual], on_a_line, "ownChat").await?, 0);
+    let headline = "[...document.querySelectorAll('main p')].find((node) => node.innerText.startsWith('w332'))";
+    for elsewhere in [
+        format!("{headline}.before(document.createElement('div'));"),
+        format!("{headline}.previousElementSibling.append('w900 w901');"),
+        format!("{headline}.remove();"),
+    ] {
+        let found = opens(&app, &[new_chat(&[NAME])], &elsewhere, "ownChat").await?;
+        assert_eq!(found, 0, "{elsewhere}");
+    }
+    app.end().await
+}
+
+#[tokio::test]
+async fn r12_10_both_unicode_forms_of_a_letter_are_1_name() -> Outcome {
+    let [whole, in_2_parts] = ["Jos\u{e9} w82", "Jose\u{301} w82"];
+    for [on_page, in_chat] in [[whole, in_2_parts], [in_2_parts, whole]] {
+        let page = PAGE.replace(NAME, on_page);
+        let server = serving(page, Some(TOP_BAR.to_owned())).await?;
+        let app = on(&server).await?;
+        let open = format!("if (window === top) ({CHAT})({});", new_chat(&[in_chat]));
+        let call = format!("writeIn({})", json!(whole));
+        assert_eq!(
+            answers_after(&app, &open, &call).await?.len(),
+            1,
+            "{on_page}"
+        );
+        app.end().await?;
+    }
+    Ok(())
 }
 
 async fn after_an_ask(title: &str, chat: &Value) -> Outcome<(Vec<String>, usize, Value)> {
