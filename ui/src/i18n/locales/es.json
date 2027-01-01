@@ -416,7 +416,8 @@
     "next": {
       "test": "Prueba de código, hasta el {{date}}",
       "test_open": "Prueba de código",
-      "replied": "Respondió el {{date}}"
+      "replied": "Respondió el {{date}}",
+      "pressed": "Envío pulsado el {{date}}"
     },
     "mail": {
       "title": "De tu correo",

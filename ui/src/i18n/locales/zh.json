@@ -414,7 +414,8 @@
     "next": {
       "test": "编程测试，截止 {{date}}",
       "test_open": "编程测试",
-      "replied": "{{date}}回复"
+      "replied": "{{date}}回复",
+      "pressed": "{{date}}已点击提交"
     },
     "mail": {
       "title": "来自你的邮件",

@@ -21,7 +21,7 @@ import { type ApplicationsStore, inProgress, type Moved, stages } from "./tracke
 type Props = { shell: Ready; store: ApplicationsStore };
 
 /** What comes next for an application, or where it stands. */
-function NextStep({ shell: { t, settings }, card: { stage, stage_since, news }, now }: { shell: Ready; card: ApplicationCard; now: Standing | undefined }) {
+function NextStep({ shell: { t, settings }, card: { stage, stage_since, pressed_at, news }, now }: { shell: Ready; card: ApplicationCard; now: Standing | undefined }) {
   const { language } = settings;
   const next = now?.act ?? (now?.of === "form" && now.is !== "stopped" ? now.says : undefined);
   if (next !== undefined) return <span className={`font-bold ${now?.is === "stopped" ? "text-ink2" : "text-warnInk"}`}>{next}</span>;
@@ -36,6 +36,7 @@ function NextStep({ shell: { t, settings }, card: { stage, stage_since, news }, 
   if (stage === "interviewing" && news?.kind === "interview") {
     return <span className="truncate font-bold text-goodInk">{t("applications.next.replied", { date: shortDay(language, news.received_at) })}</span>;
   }
+  if (pressed_at !== null) return <span className="truncate font-bold text-ink2">{t("applications.next.pressed", { date: shortDay(language, pressed_at) })}</span>;
   const since = stage === "rejected" && news?.kind === "rejection" ? news.received_at : stage_since;
   return (
     <span className={`truncate font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>

@@ -418,7 +418,8 @@
     "next": {
       "test": "Test programistyczny, termin: {{date}}",
       "test_open": "Test programistyczny",
-      "replied": "Odpowiedź: {{date}}"
+      "replied": "Odpowiedź: {{date}}",
+      "pressed": "Wyślij naciśnięte {{date}}"
     },
     "mail": {
       "title": "Z Twojej poczty",

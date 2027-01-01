@@ -302,6 +302,16 @@
         "origin": {
           "$ref": "#/$defs/ApplicationOrigin"
         },
+        "pressed_at": {
+          "description": "When Submit was pressed, while the app can't tell if the application went in. Else it is null.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "resume": {
           "anyOf": [
             {
@@ -357,6 +367,7 @@
         "origin",
         "applied_at",
         "stage_since",
+        "pressed_at",
         "score",
         "is_sent",
         "is_archived",

@@ -414,7 +414,8 @@
     "next": {
       "test": "Coding test, due {{date}}",
       "test_open": "Coding test",
-      "replied": "Replied {{date}}"
+      "replied": "Replied {{date}}",
+      "pressed": "Submit pressed {{date}}"
     },
     "mail": {
       "title": "From your mail",

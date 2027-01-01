@@ -53,6 +53,12 @@ pub struct ApplicationCard {
         schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
     )]
     pub stage_since: i64,
+    /// When Submit was pressed, while the app can't tell if the application went in. Else it is null.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
+    )]
+    pub pressed_at: Option<i64>,
     /// How well its job fits the candidate, from 0 to 100.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
     pub score: Option<u8>,
@@ -320,9 +326,16 @@ impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
     type Error = CoreError;
 
     fn try_from((row, hold): (Row, Option<holds::Hold>)) -> Result<Self, CoreError> {
+        let form = FormState::of(&row)?;
+        let is_unsure = matches!(form, Some(FormState::Unconfirmed | FormState::WhichMail));
         Ok(Self {
             resume: ResumeState::of(&row),
-            form: FormState::of(&row)?,
+            pressed_at: row
+                .last_run
+                .as_ref()
+                .filter(|_| is_unsure)
+                .and_then(|last| last.pressed_at),
+            form,
             waits_for: hold.map(Hold::of).transpose()?,
             open_questions: row.last_run.as_ref().map_or(0, |last| last.open_questions),
             score: row.score,

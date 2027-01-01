@@ -244,6 +244,21 @@ test("forms that the app pressed and can't confirm ask nothing while the app rea
   expect(await violations()).toEqual([]);
 });
 
+test("a form that the app pressed says so on its card and as its stage, and nowhere that it waits in a queue", async () => {
+  const pressed = queued("Kelpie Pay", "unconfirmed", { pressed_at: looked });
+  const { user, sidebar } = await launch([pressed, queued("Harbour Co", null)], {}, true, (core) => core.mail.connected({ read_at: looked }));
+  const column = await board(user, sidebar);
+  const card = column.getByRole("button", { name: /Kelpie Pay/ });
+  expect(within(card).getByText("Submit pressed Dec 9")).toBeTruthy();
+  expect(within(card).queryByText(/Queued/)).toBeNull();
+  expect(within(column.getByRole("button", { name: /Harbour Co/ })).getByText(/^Queued/)).toBeTruthy();
+  await user.click(card);
+  const stage = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Where it stands" });
+  expect(stage.value).toBe("queued");
+  expect(stage.selectedOptions[0]?.textContent).toBe("Submit pressed Dec 9");
+  expect(within(stage).getByRole("option", { name: "Applied" })).toBeTruthy();
+});
+
 test.each<[string, (core: FakeCore) => void, string]>([
   ["no mailbox", () => undefined, "Connect your mailbox"],
   ["mail turned off", (core) => core.mail.connected({ read_at: looked }, [], false), "Connect your mailbox"],

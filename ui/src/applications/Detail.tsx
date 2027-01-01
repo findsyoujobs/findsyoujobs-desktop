@@ -27,7 +27,8 @@ const makers: Readonly<Record<RequestedBy, Maker>> = {
   app: { name: "app", look: "bg-goodSoft text-goodInk" },
 };
 
-function StagePicker({ t, stage, move }: { t: Translate; stage: ApplicationStage; move: (stage: ApplicationStage) => void }) {
+/** `stands` takes the place of the name of `stage`, where that says too little. */
+function StagePicker({ t, stage, stands, move }: { t: Translate; stage: ApplicationStage; stands: string | undefined; move: (stage: ApplicationStage) => void }) {
   return (
     <span className="relative shrink-0">
       <select
@@ -41,7 +42,7 @@ function StagePicker({ t, stage, move }: { t: Translate; stage: ApplicationStage
       >
         {stages.map((name) => (
           <option key={name} value={name}>
-            {t(`applications.stage.${name}`)}
+            {name === stage && stands !== undefined ? stands : t(`applications.stage.${name}`)}
           </option>
         ))}
       </select>
@@ -70,6 +71,7 @@ function Header({ shell: { t, settings }, store, opened, application }: Omit<Fou
   const { card, url, location, history } = application;
   const logged = history.find(({ kind, made_by }) => kind === "logged" && made_by === "user");
   const date = logged && new Intl.DateTimeFormat(settings.language, { dateStyle: "medium" }).format(logged.at);
+  const pressed = card.pressed_at === null || opened.moving !== undefined ? undefined : t("applications.next.pressed", { date: shortDay(settings.language, card.pressed_at) });
   const facts = [card.company, location, date && t("applications.detail.logged_on", { date })];
   return (
     <>
@@ -80,7 +82,7 @@ function Header({ shell: { t, settings }, store, opened, application }: Omit<Fou
         </h2>
         <p className="mt-0.5 text-12.5 text-ink3">{facts.filter(Boolean).join(" · ")}</p>
       </div>
-      <StagePicker t={t} stage={opened.moving ?? card.stage} move={(stage) => store.move(card.id, stage)} />
+      <StagePicker t={t} stage={opened.moving ?? card.stage} stands={pressed} move={(stage) => store.move(card.id, stage)} />
       {url !== null && (
         <button type="button" onClick={() => store.openLink(card.id, url, "posting")} className="flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[9px] bg-fill px-3 text-13 font-semibold">
           {t("applications.detail.open_posting")}

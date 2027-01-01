@@ -406,6 +406,31 @@ async fn an_application_the_candidate_moved_on_needs_nothing_for_its_form() -> O
 }
 
 #[tokio::test]
+async fn the_card_says_when_the_app_pressed_submit_until_it_knows_what_became_of_it() -> Outcome {
+    let app = Opened::queued().await?;
+    let pressed =
+        async || Ok::<_, Box<dyn Error>>(app.application().await?["card"]["pressed_at"].clone());
+    app.write(|db, id| {
+        let run = started(db, id, 2)?;
+        apply::submitting(db, &run, 7, true)?;
+        ended(db, &run, Status::Unconfirmed, Some("submit_unconfirmed"), 9)
+    })
+    .await?;
+    assert_eq!(pressed().await?, 7);
+    app.write(|db, id| applications::change_stage(db, id, Stage::Applied, RequestedBy::User, 11))
+        .await?;
+    assert_eq!(pressed().await?, Value::Null);
+
+    let stopped = Opened::queued().await?;
+    stopped
+        .write(|db, id| ran(db, id, Status::Blocked, Some("captcha_shown"), 2))
+        .await?;
+    let card = &stopped.application().await?["card"];
+    assert_eq!(card["pressed_at"], Value::Null, "it pressed nothing");
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_posting_the_board_closed_says_so_before_any_try_and_after_a_stop() -> Outcome {
     for is_tried in [false, true] {
         let app = Opened::queued().await?;

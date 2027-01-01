@@ -29,7 +29,7 @@ macro_rules! cards {
             job.closed_at IS NOT NULL AS is_closed,
             (SELECT id FROM operations WHERE application_id = a.id AND kind = 'apply'
                 AND state IN ('queued', 'running', 'waiting')) AS applying,
-            run.status AS run_status, run.code AS run_code,
+            run.status AS run_status, run.code AS run_code, run.submitted_at AS pressed_at,
             EXISTS (SELECT 1 FROM run_questions WHERE run_id = run.id) AS has_asked,
             (SELECT count(*) FROM asks WHERE run_id = run.id AND is_open) AS open_questions,
             run.status = 'unconfirmed' AND EXISTS (SELECT 1 FROM mail_applications AS t
@@ -281,6 +281,8 @@ pub struct LastRun {
     pub open_questions: u32,
     /// Whether only the candidate can tell which mail says what became of it.
     pub has_choice: bool,
+    /// When the app pressed Submit, or the candidate did with their own hands.
+    pub pressed_at: Option<i64>,
 }
 
 /// What a mail said of an application.
@@ -567,6 +569,7 @@ fn last_run(row: &Row<'_>) -> rusqlite::Result<Option<LastRun>> {
         has_asked: row.get("has_asked")?,
         open_questions: row.get("open_questions")?,
         has_choice: row.get("has_choice")?,
+        pressed_at: row.get("pressed_at")?,
     }))
 }
 

@@ -1921,6 +1921,10 @@ export interface ApplicationCard {
   open_questions: number;
   origin: ApplicationOrigin;
   /**
+   * When Submit was pressed, while the app can't tell if the application went in. Else it is null.
+   */
+  pressed_at: number | null;
+  /**
    * Where its tailored resume stands, or null when nobody asked for one.
    */
   resume: ResumeState | null;
@@ -4784,7 +4788,7 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "job_id", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "job_id", "news", "open_questions", "origin", "pressed_at", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
@@ -4797,6 +4801,7 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
     "news": (fields["news"] === null ? null : readApplicationNews(fields["news"], child(at, "news"), fail)),
     "open_questions": readInteger(fields["open_questions"], child(at, "open_questions"), fail, 0, 4294967295),
     "origin": readApplicationOrigin(fields["origin"], child(at, "origin"), fail),
+    "pressed_at": (fields["pressed_at"] === null ? null : readInteger(fields["pressed_at"], child(at, "pressed_at"), fail, -9007199254740991, 9007199254740991)),
     "resume": (fields["resume"] === null ? null : readResumeState(fields["resume"], child(at, "resume"), fail)),
     "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
     "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),

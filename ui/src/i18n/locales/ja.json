@@ -414,7 +414,8 @@
     "next": {
       "test": "コーディングテスト、期限 {{date}}",
       "test_open": "コーディングテスト",
-      "replied": "{{date}}に返信"
+      "replied": "{{date}}に返信",
+      "pressed": "{{date}}に送信を押しました"
     },
     "mail": {
       "title": "メールから",

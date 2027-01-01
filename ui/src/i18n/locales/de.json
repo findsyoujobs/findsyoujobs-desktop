@@ -414,7 +414,8 @@
     "next": {
       "test": "Programmiertest, fällig am {{date}}",
       "test_open": "Programmiertest",
-      "replied": "Antwort am {{date}}"
+      "replied": "Antwort am {{date}}",
+      "pressed": "Absenden gedrückt am {{date}}"
     },
     "mail": {
       "title": "Aus deinen Mails",

@@ -414,7 +414,8 @@
     "next": {
       "test": "Programmeertest, uiterlijk {{date}}",
       "test_open": "Programmeertest",
-      "replied": "Antwoord op {{date}}"
+      "replied": "Antwoord op {{date}}",
+      "pressed": "Verzenden ingedrukt op {{date}}"
     },
     "mail": {
       "title": "Uit je mail",

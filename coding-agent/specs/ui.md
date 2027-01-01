@@ -613,8 +613,9 @@ An empty column is a dashed `ring` box.
 2. Else a running segment gives its work, such as "Tailoring…" or "Applying…", in `warnInk`.
 3. Else a coding test read from mail gives "Coding test, due Dec 23", as [section 6][s-notdrawn] rules.
 4. Else a reply read from mail gives the event and its date, such as "Replied Dec 13" in `goodInk` or "Rejected Dec 9" in `mute`.
-5. Else a done Apply gives "Applied" in `goodInk`.
-6. A stopped segment with no question waiting gives "Stopped", as [section 6][s-notdrawn] rules.
+5. Else a form whose Submit was pressed with no proof yet gives "Submit pressed Dec 9" in `ink2`. The stage in the application's own window says the same words in place of "Queued", because "Queued" tells the candidate that nothing went out (the manager, 2027-01-01).
+6. Else a done Apply gives "Applied" in `goodInk`.
+7. A stopped segment with no question waiting gives "Stopped", as [section 6][s-notdrawn] rules.
 
 **States.** Empty shows Casey (calm, 104 px), "No applications yet" and "Open Discover". Loading shows skeleton cards in each column. A mailbox that signed out raises the banner "**Gmail signed you out at 6:40.** Replies and rejections aren't read until you sign in." with "Sign in to Gmail", "Show details" and Dismiss.
 
