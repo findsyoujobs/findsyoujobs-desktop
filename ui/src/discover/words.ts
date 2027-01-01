@@ -99,12 +99,6 @@ export function nextScan(t: Translate, language: string, { scan_every, next_scan
   return next_scan_at === null ? "" : t("discover.next_scan", { when: moment(language, next_scan_at) });
 }
 
-/** The next scan in a few words, beside the last one. It says nothing if only a press starts it. */
-export function comingScan(t: Translate, language: string, { scan_every, next_scan_at }: Pick<Sources, "scan_every" | "next_scan_at">): string {
-  if (scan_every === "app_open") return t("discover.next_opens");
-  return next_scan_at === null ? "" : t("discover.next", { when: soon(language, next_scan_at) });
-}
-
 /** How long work took, such as "7 minutes 24 seconds", or "7m 24s" when it is narrow. */
 export function lasted(language: string, ms: number, unitDisplay: "long" | "narrow" = "long"): string {
   const seconds = Math.max(1, Math.round(ms / 1000));

@@ -33,7 +33,24 @@ export function eachCost(shell: Ready, models: ModelsState, work: Work): string 
 function priced(shell: Ready, models: ModelsState, { provider }: CallPrice, usd: number | null, inDollars: (cost: string) => string): string {
   const payment = paymentOf(shell, models.phase === "kept" ? models.providers.find((known) => known.provider === provider) : undefined);
   if (payment !== "per_call" && payment !== "unknown") return shell.t(`models.each_cost.${payment}`);
-  return usd === null ? shell.t("wanted.paid.unknown") : inDollars(dollars(shell.settings.language, Math.ceil(usd * 100 - 1e-6) / 100));
+  return usd === null ? shell.t("wanted.paid.unknown") : inDollars(wholeCents(shell, usd));
+}
+
+function wholeCents({ settings }: Ready, usd: number): string {
+  return dollars(settings.language, Math.ceil(usd * 100 - 1e-6) / 100);
+}
+
+/** `words` with the dollars at which a run starts no more calls. */
+export function withMost(shell: Ready, words: string, usd: number | null): string {
+  return usd === null ? words : shell.t("discover.score.at_most", { words, total: wholeCents(shell, usd) });
+}
+
+/** `words` with what the calls of a press cost together, or that nobody knows it. A plan names no dollars. */
+export function withPrice(shell: Ready, models: ModelsState, words: string, price: CallPrice | null, calls: number): string {
+  if (calls === 0) return words;
+  if (price?.each_usd != null) return withMost(shell, words, price.each_usd * calls);
+  const payer = models.phase === "kept" ? models.providers.find(({ provider }) => provider === price?.provider) : undefined;
+  return payer?.billing === "per_call" ? shell.t("discover.score.unpriced", { words }) : words;
 }
 
 /** What the calls of a press cost the user. Once they cost `total` together, the core starts no more. */

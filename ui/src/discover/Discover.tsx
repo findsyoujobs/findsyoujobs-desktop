@@ -18,7 +18,7 @@ import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
 import { ScoringBar } from "./ScoringBar";
 import { Unread } from "./Unread";
-import { ago, boardName, comingScan, count, moment, parts, payEnds, place, soon, unclearWords, unreadBoards } from "./words";
+import { ago, boardName, count, moment, parts, payEnds, place, soon, unclearWords, unreadBoards } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed", "left_out"];
 const nearTheEnd = 800;
@@ -53,13 +53,12 @@ function Status({ shell: { t, settings }, shown }: { shell: Ready; shown: Shown 
     const [done, total, found] = (going.progress_note?.split("/") ?? []).map((number) => count(language, Number(number)));
     return <span className="font-bold text-accText">{total === undefined ? t("discover.scanning") : t("discover.scanning_of", { done, total, found })}</span>;
   }
-  const next = comingScan(t, language, shown);
+  const next = shown.next_scan_at === null ? "" : t("discover.next", { when: soon(language, shown.next_scan_at) });
   if (ended === undefined) return joined(t("discover.never"), next);
-  const when = soon(language, ended.finished_at ?? ended.created_at);
-  if (brokenScan(shown) === undefined) return joined(t("discover.last_scan", { when }), next);
+  if (brokenScan(shown) === undefined) return joined(t("discover.last_scan", { when: soon(language, ended.finished_at ?? ended.created_at) }), next);
   return (
     <>
-      <span className="font-bold text-warnInk">{t("discover.scan_failed", { when })}</span> {next}
+      <span className="font-bold text-warnInk">{t("discover.scan_failed")}</span> {next}
     </>
   );
 }
