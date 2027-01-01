@@ -165,6 +165,7 @@ async fn a_page_names_each_request_with_data_that_it_sent_after_a_file_went_in()
         ..none
     };
     done(page.sends_after(first)).await?;
+    assert!(page.uploads(), "the page tries again");
     done(page.listen(Some(&one))).await?;
     let sent = done(page.answered()).await?;
     assert_eq!(
