@@ -1032,7 +1032,7 @@
     "field_not_filled": "A field of the form did not keep the answer.",
     "upload_unfinished": "The page did not finish the upload of your file, so the app did not send the application. You can send it again.",
     "submit_refused": "The page did not take the application.",
-    "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
+    "submit_unconfirmed": "The app can't tell if the application went out.",
     "stopped_before_submit": "This is a test run, so the app did not send the application.",
     "request_held_back": "A field needs a request that a test run does not send.",
     "already_sent": "This application went out already, or may have.",
@@ -1292,15 +1292,16 @@
       "filling": "The app fills the form.",
       "captcha": "An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.",
       "sending": "The app pressed submit and reads what the page says.",
+      "yours": "You may have sent this form, so the app does not press Submit. Correct it in the live view and press Submit yourself.",
       "code": "The form waits for a code from your email."
     },
     "status": {
       "filling": "The app fills the form.",
-      "submitting": "The app pressed submit and reads what the page says.",
+      "submitting": "The app reads what the page says.",
       "submitted": "Sent. The employer has it.",
       "already_applied": "The employer already had an application from you.",
       "not_submitted": "Not sent. The employer does not have it.",
-      "unconfirmed": "The app pressed submit and can't tell if it went out.",
+      "unconfirmed": "The app can't tell if the form went out.",
       "waiting_for_user": "Not sent. The form asks something only you know.",
       "blocked": "The app stopped here, because the page wants more.",
       "failed": "Not sent. The app could not fill the form.",
@@ -1357,7 +1358,7 @@
     "refused": "The page did not take the last code:",
     "type": "Type the code from {{company}}",
     "send": "Send the code",
-    "meanwhile": "Nothing was sent to {{company}} yet. The app keeps the page open until {{time}}."
+    "meanwhile": "The app keeps the page open until {{time}}."
   },
   "live": {
     "open": "Open live view",
@@ -1385,6 +1386,7 @@
     "hands": "Your keys and clicks go to this page",
     "asked": "Casey asked",
     "captcha_strip": "The app could not pass this one.\nSolve it here and hand back. Nothing has been sent.",
+    "yours_strip": "The press on Submit is yours.\nCorrect what the page marks, then press Submit. The app does not press it, because you may have sent the form.",
     "test_strip": "This is a test run.\nYou can't take control, because a click of yours could send the application.",
     "title": "Live application",
     "idle": "Nothing is being filled right now.",

@@ -2418,7 +2418,7 @@ pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
 #[cfg(test)]
 mod contact_test;
 #[cfg(test)]
-mod facts_test;
+pub(super) mod facts_test;
 #[cfg(test)]
 mod offer_test;
 #[cfg(test)]

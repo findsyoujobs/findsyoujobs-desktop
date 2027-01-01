@@ -69,8 +69,6 @@ pub enum ResourceType {
     Fetch,
     #[serde(rename = "XHR")]
     Xhr,
-    /// A beacon, whose answer no page hears.
-    Ping,
     #[serde(other)]
     Other,
 }
@@ -87,7 +85,7 @@ pub struct Request {
 }
 
 /// The page begins a request, or a redirect sends it on under the same id.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestWillBeSent {
     pub request_id: RequestId,
@@ -95,8 +93,6 @@ pub struct RequestWillBeSent {
     #[serde(rename = "documentURL")]
     pub document_url: String,
     pub request: Request,
-    /// When, in seconds since 1970, UTC.
-    pub wall_time: f64,
     #[serde(rename = "type")]
     pub kind: ResourceType,
 }

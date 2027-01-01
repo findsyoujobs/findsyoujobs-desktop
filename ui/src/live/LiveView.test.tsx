@@ -216,7 +216,7 @@ test("when the run ends, the view says how, and leads back to the application", 
   expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
 });
 
-test.each(["filling", "captcha", "sending"])("a form that just closed at the step %s does not look like one that opens, while the app writes down how the run ended", async (step) => {
+test.each(["filling", "captcha", "sending", "yours"])("a form that just closed at the step %s does not look like one that opens, while the app writes down how the run ended", async (step) => {
   const { core } = await launch(page);
   await runGoes(step);
   await waitFor(() => expect(core.live.shown()?.page).toBe(7));
@@ -428,6 +428,23 @@ test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on af
   expect(await screen.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();
   expect(screen.queryByText("Casey asked")).toBeNull();
   expect(screen.queryByRole("button", { name: "Take control" })).toBeNull();
+});
+
+test("a form that the candidate may have sent leaves the press on Submit to them", async () => {
+  const { core, user } = await launch(page);
+  await runGoes("yours");
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  core.live.send(7, "the form with an error");
+  expect(await screen.findAllByRole("button", { name: "Take control" })).toHaveLength(2);
+  expect(screen.getByText("Casey asked")).toBeTruthy();
+  const strip = screen.getByText("The press on Submit is yours.").closest("div");
+  expect(strip?.textContent).toBe("The press on Submit is yours. Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form.Take control");
+  expect(screen.getByRole("button", { name: "Stop this application" })).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  if (strip === null) throw new Error("no strip");
+  await user.click(within(strip).getByRole("button", { name: "Take control" }));
+  expect(await screen.findByText("You have control")).toBeTruthy();
+  expect(screen.queryByText("The press on Submit is yours.")).toBeNull();
 });
 
 test("a view that opens on a form at its CAPTCHA says so at once", async () => {

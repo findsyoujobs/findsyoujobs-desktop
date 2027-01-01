@@ -931,4 +931,7 @@ pub(super) async fn keep_picture(
 }
 
 #[cfg(test)]
+#[cfg(unix)]
+mod file_test;
+#[cfg(test)]
 mod hand_test;

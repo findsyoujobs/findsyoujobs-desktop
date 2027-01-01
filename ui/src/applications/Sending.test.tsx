@@ -132,6 +132,8 @@ test("Send starts the form, the screen says each step, and the page's own words 
   expect(form.getByText("The app fills the form.")).toBeTruthy();
   await heard({ progress: 0.3, progress_note: "captcha" });
   expect(await form.findByText("An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.")).toBeTruthy();
+  await heard({ progress: 0.9, progress_note: "yours" });
+  expect(await form.findByText("You may have sent this form, so the app does not press Submit. Correct it in the live view and press Submit yourself.")).toBeTruthy();
   core.answers.set(
     "apply.get",
     formOf(id, {
@@ -161,7 +163,7 @@ test("a form that waits for a mailed code asks for it once, and goes on when it 
   const code = within(await form.findByRole("region", { name: "Your turn: the code from Tideline" }));
   expect(form.getByText("The form waits for a code from your email.")).toBeTruthy();
   expect(code.getByText("Tideline sent a code to asha@example.com at 9:08 AM. Type it below and the app finishes the form.")).toBeTruthy();
-  expect(code.getByText("Nothing was sent to Tideline yet. The app keeps the page open until 9:28 AM.")).toBeTruthy();
+  expect(code.getByText("The app keeps the page open until 9:28 AM.")).toBeTruthy();
   expect(await violations()).toEqual([]);
   const send = code.getByRole<HTMLButtonElement>("button", { name: "Send the code" });
   await user.type(code.getByRole("textbox", { name: "Type the code from Tideline" }), " hQ7r Tz2");
@@ -405,7 +407,7 @@ test("a form that may have gone out offers no second try, and only the user's wo
     refused: "already_sent",
     runs: [run({ status: "unconfirmed", code: "submit_unconfirmed", detail: "the page said nothing in time", evidence: "" })],
   });
-  expect(form.getByText("The app pressed submit and can't tell if it went out.")).toBeTruthy();
+  expect(form.getByText("The app can't tell if the form went out.")).toBeTruthy();
   expect(form.queryByRole("button", { name: "Review and send" })).toBeNull();
   core.refusals.set("apply.settle", { code: "store_failed", detail: "the disk is full" });
   await user.click(form.getByRole("button", { name: "No, it did not arrive" }));

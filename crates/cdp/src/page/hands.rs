@@ -1,5 +1,3 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use serde::Deserialize;
 use tokio::sync::MutexGuard;
 
@@ -47,9 +45,6 @@ impl Page {
     pub async fn take_control(&self) -> Result<(), PageError> {
         let _input = self.0.input.lock().await;
         self.documents()?;
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let now = (now.unwrap_or_default().as_secs_f64() * 1000.0).floor();
-        self.0.state.send_modify(|state| state.taken_at = Some(now));
         self.driven_by(Driver::Candidate);
         Ok(())
     }
@@ -65,6 +60,11 @@ impl Page {
 
     pub fn driver(&self) -> Driver {
         self.0.state.borrow().driver
+    }
+
+    /// Whether the candidate ever pressed the mouse or a key on the page. No later hand back takes it away.
+    pub fn has_candidates_press(&self) -> bool {
+        self.0.state.borrow().has_candidates_press
     }
 
     /// Ends once the candidate has taken the page.
@@ -100,6 +100,14 @@ impl Page {
     }
 
     async fn pass_on(&self, hand: Hand, size: Point) -> Result<(), PageError> {
+        let presses = match &hand {
+            Hand::Mouse { action, .. } => *action == MouseAction::Press,
+            Hand::Key { down, .. } => *down,
+            Hand::Text { .. } => false,
+        };
+        self.0
+            .state
+            .send_modify(|state| state.has_candidates_press |= presses);
         match hand {
             Hand::Mouse {
                 action,

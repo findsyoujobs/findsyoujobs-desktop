@@ -292,6 +292,25 @@ fn r9_5_a_form_in_the_hands_of_the_candidate_may_be_out_until_the_app_has_read_i
 }
 
 #[test]
+fn r9_5_a_run_that_the_candidate_may_have_sent_takes_no_click_of_the_app() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(apply::submitting(&db, &run, 3, false)?);
+    apply::pressed_by_hand(&db, &run)?;
+    for again in 4..6 {
+        apply::go_back(&db, &run, Some(3))?;
+        assert!(!apply::submitting(&db, &run, again, true)?);
+        assert!(apply::submitting(&db, &run, again, false)?);
+    }
+    apply::recover(&db, 9)?;
+    let left = apply::get(&db, &run)?.ok_or("no run")?;
+    assert!(left.pressed_by_hand);
+    assert_eq!((left.status, left.clicks), (Status::Unconfirmed, 0));
+    assert!(apply::to_resume(&db)?.is_empty(), "it could go out twice");
+    Ok(())
+}
+
+#[test]
 fn a_run_cut_off_before_the_click_resumes_once() -> Outcome {
     let (db, application) = database()?;
     start(&db, &application, 2)?;

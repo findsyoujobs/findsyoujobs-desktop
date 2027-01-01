@@ -1044,7 +1044,7 @@
     "field_not_filled": "Pole formularza nie zachowało odpowiedzi.",
     "upload_unfinished": "Strona nie dokończyła przesyłania Twojego pliku, więc aplikacja nie wysłała zgłoszenia. Możesz wysłać je ponownie.",
     "submit_refused": "Strona nie przyjęła zgłoszenia.",
-    "submit_unconfirmed": "Aplikacja nacisnęła Wyślij i nie wie, czy zgłoszenie poszło.",
+    "submit_unconfirmed": "Aplikacja nie wie, czy zgłoszenie poszło.",
     "stopped_before_submit": "To próba, więc aplikacja nie wysłała zgłoszenia.",
     "request_held_back": "Pole wymaga żądania, którego próba nie wysyła.",
     "already_sent": "To zgłoszenie już poszło albo mogło pójść.",
@@ -1304,15 +1304,16 @@
       "filling": "Aplikacja wypełnia formularz.",
       "captcha": "Obrazkowa CAPTCHA zatrzymała formularz. Rozwiąż ją w podglądzie na żywo, a aplikacja dokończy.",
       "sending": "Aplikacja nacisnęła Wyślij i czyta, co mówi strona.",
+      "yours": "Być może ten formularz jest już wysłany, więc aplikacja nie naciska Wyślij. Popraw go w podglądzie na żywo i naciśnij Wyślij.",
       "code": "Formularz czeka na kod z Twojej poczty."
     },
     "status": {
       "filling": "Aplikacja wypełnia formularz.",
-      "submitting": "Aplikacja nacisnęła Wyślij i czyta, co mówi strona.",
+      "submitting": "Aplikacja czyta, co mówi strona.",
       "submitted": "Wysłany. Pracodawca go ma.",
       "already_applied": "Pracodawca miał już Twoje zgłoszenie.",
       "not_submitted": "Niewysłany. Pracodawca go nie ma.",
-      "unconfirmed": "Aplikacja nacisnęła Wyślij i nie wie, czy formularz poszedł.",
+      "unconfirmed": "Aplikacja nie wie, czy formularz poszedł.",
       "waiting_for_user": "Niewysłany. Formularz pyta o coś, co wiesz tylko Ty.",
       "blocked": "Aplikacja zatrzymała się tu, bo strona chce czegoś więcej.",
       "failed": "Niewysłany. Aplikacja nie mogła wypełnić formularza.",
@@ -1369,7 +1370,7 @@
     "refused": "Strona nie przyjęła ostatniego kodu:",
     "type": "Wpisz kod od {{company}}",
     "send": "Wyślij kod",
-    "meanwhile": "Do {{company}} nic jeszcze nie wysłano. Aplikacja trzyma stronę otwartą do {{time}}."
+    "meanwhile": "Aplikacja trzyma stronę otwartą do {{time}}."
   },
   "live": {
     "open": "Otwórz podgląd na żywo",
@@ -1397,6 +1398,7 @@
     "hands": "Twoje klawisze i kliknięcia trafiają na tę stronę",
     "asked": "Casey prosi",
     "captcha_strip": "Aplikacja nie przeszła tej próby.\nRozwiąż ją tutaj i oddaj stronę. Nic nie zostało wysłane.",
+    "yours_strip": "Wyślij naciskasz ty.\nPopraw to, co zaznacza strona, i naciśnij Wyślij. Aplikacja tego nie robi, bo formularz może być już wysłany.",
     "test_strip": "To próba.\nNie możesz przejąć strony, bo Twoje kliknięcie mogłoby wysłać zgłoszenie.",
     "title": "Aplikacja na żywo",
     "idle": "Teraz nic nie jest wypełniane.",

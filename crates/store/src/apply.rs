@@ -15,8 +15,8 @@ use crate::{StoreError, new_id};
 macro_rules! run {
     () => {
         "SELECT id, application_id, operation_id, document_id, status, code, detail, source_url,
-            final_url, evidence_from, evidence, clicks, screenshots, started_at, submitted_at,
-            ended_at
+            final_url, evidence_from, evidence, clicks, pressed_by_hand, screenshots, started_at,
+            submitted_at, ended_at
         FROM apply_runs"
     };
 }
@@ -26,11 +26,12 @@ const START: &str = "INSERT INTO apply_runs
     VALUES (?1, ?2, ?3, ?4, 'filling', ?5, ?6, ?7)";
 const SUBMITTING: &str = "UPDATE apply_runs
     SET status = 'submitting', submitted_at = ?2, clicks = clicks + ?3
-    WHERE id = ?1 AND status = 'filling' AND (sends OR NOT ?3)
+    WHERE id = ?1 AND status = 'filling' AND (sends AND NOT pressed_by_hand OR NOT ?3)
         AND application_id IN (SELECT id FROM applications
         WHERE removed_at IS NULL AND stage IN ('queued', 'seeking_referral'))";
 const GO_BACK: &str = "UPDATE apply_runs SET status = 'filling', submitted_at = ?2
     WHERE id = ?1 AND status = 'submitting'";
+const PRESSED_BY_HAND: &str = "UPDATE apply_runs SET pressed_by_hand = 1 WHERE id = ?1";
 const PICTURED: &str = "UPDATE apply_runs SET screenshots = ?2 WHERE id = ?1";
 const END: &str = "UPDATE apply_runs SET status = :status, code = :code, detail = :detail,
         final_url = :final_url, evidence_from = :evidence_from, evidence = :evidence,
@@ -91,6 +92,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     START,
     SUBMITTING,
     GO_BACK,
+    PRESSED_BY_HAND,
     PICTURED,
     END,
     TELL,
@@ -258,6 +260,8 @@ pub struct Run {
     pub evidence: String,
     /// How often it clicked submit. A second click follows only a refusal the form itself showed.
     pub clicks: u32,
+    /// The candidate pressed something that may have sent the form, so the app never clicks submit again.
+    pub pressed_by_hand: bool,
     /// How many pictures of the form it took.
     pub screenshots: u32,
     /// Milliseconds since the Unix epoch, as every time in this table.
@@ -357,7 +361,7 @@ pub fn start(
 
 /// Passes the point of no return, for the app's click or the candidate's hands. `false` says that
 /// the run clicked before, that its application was removed or moved to a stage that sends nothing,
-/// or that the app would click in a run that only fills the form.
+/// or that the app would click in a run that only fills the form or that the candidate may have sent.
 pub fn submitting(db: &Connection, id: &str, now: i64, clicks: bool) -> Result<bool, StoreError> {
     Ok(db.execute(SUBMITTING, (id, now, clicks))? == 1)
 }
@@ -366,6 +370,12 @@ pub fn submitting(db: &Connection, id: &str, now: i64, clicks: bool) -> Result<b
 /// sent it, or `None` when it is certain that nothing went out.
 pub fn go_back(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(), StoreError> {
     db.execute(GO_BACK, (id, pressed_at))?;
+    Ok(())
+}
+
+/// Keeps that the candidate may have sent the form. Nothing takes it back.
+pub fn pressed_by_hand(db: &Connection, id: &str) -> Result<(), StoreError> {
+    db.execute(PRESSED_BY_HAND, [id])?;
     Ok(())
 }
 
@@ -635,6 +645,7 @@ fn run(row: &Row<'_>) -> rusqlite::Result<Run> {
         evidence_from: row.get("evidence_from")?,
         evidence: row.get("evidence")?,
         clicks: row.get("clicks")?,
+        pressed_by_hand: row.get("pressed_by_hand")?,
         screenshots: row.get("screenshots")?,
         started_at: row.get("started_at")?,
         submitted_at: row.get("submitted_at")?,

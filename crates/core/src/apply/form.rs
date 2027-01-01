@@ -335,15 +335,6 @@ impl Button {
     }
 }
 
-/// A press that may send a form: of a button, or of Return where it writes no new line and takes no option.
-#[derive(Clone, Debug, Deserialize)]
-pub(super) struct Press {
-    /// The words of the button. Return has none.
-    pub button: Option<String>,
-    /// Before the page heard of it, in milliseconds since 1970, UTC.
-    pub at: f64,
-}
-
 /// What 1 frame of the page shows.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub(super) struct Sight {
@@ -354,11 +345,28 @@ pub(super) struct Sight {
     pub passwords: usize,
     pub challenge: bool,
     pub fields: usize,
-    /// Since the document came, but for a press of a button that opens the form.
-    pub presses: Vec<Press>,
+    /// The buttons that were pressed since the document came. `None` is Return, where it writes no new line and
+    /// takes no option.
+    pub presses: Vec<Option<Button>>,
     pub top: bool,
     /// Whether the whole page has come.
     pub ready: bool,
+}
+
+impl Sight {
+    /// The document that the frame shows, for as long as it shows it.
+    pub fn document(&self) -> &str {
+        self.mark.split(' ').next().unwrap_or_default()
+    }
+
+    /// How many of its presses may have sent a form.
+    pub fn sends(&self) -> usize {
+        let may_send = |button: &&Option<Button>| {
+            let button = button.as_ref();
+            button.is_none_or(|button| button.may_send(true))
+        };
+        self.presses.iter().filter(may_send).count()
+    }
 }
 
 /// What became of a choice in a list.

@@ -19,7 +19,7 @@ const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-se
 const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white";
 /** A try that ends like this may have sent the form. */
 const mayBeSent: readonly FormRun["status"][] = ["submitting", "submitted", "already_applied", "unconfirmed"];
-const steps = ["chrome", "resume", "opening", "filling", "captcha", "sending", "code"] as const;
+const steps = ["chrome", "resume", "opening", "filling", "captcha", "sending", "yours", "code"] as const;
 
 /** The id of the section, which a row of the history leads to. */
 const formSection = "form";
@@ -121,7 +121,7 @@ function Going({ shell, store, form: { going, code }, step, go }: Props & Runnin
   );
 }
 
-/** Whether the app pressed submit and could not tell what came of it. Then its last picture is of the page after the press. */
+/** Whether the app could not tell if the form went out. Then its last picture is of the page after the press. */
 function wasUnsure({ status, evidence_from }: FormRun) {
   return status === "unconfirmed" || evidence_from === "user" || evidence_from === "mail";
 }

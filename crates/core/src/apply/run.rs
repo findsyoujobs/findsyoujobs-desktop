@@ -393,6 +393,8 @@ struct Tries {
     /// A CAPTCHA that the candidate solved can stay on the page.
     has_solved: bool,
     before: Shown,
+    /// The candidate may have sent the form, so the app fills it and never presses its submit.
+    is_theirs: bool,
     /// Before the press that may have made the site mail a code.
     pressed_at: i64,
 }
@@ -480,17 +482,19 @@ async fn through(
     let (mut tries, mut blocked) = (Tries::default(), 0);
     let page = filler.sheet.tab.page().clone();
     loop {
-        let found = select! {
+        let mut found = select! {
             biased;
             taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
             node = to_the_button(filler, sends, &mut tries) => node.map(Some),
         };
         let is_puzzle =
             !stops && matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
-        if is_puzzle {
-            filler.run.progress(0.3, "captcha");
+        if is_puzzle || tries.is_theirs && !matches!(found, Ok(None)) {
+            let step = if is_puzzle { "captcha" } else { "yours" };
+            filler.run.progress(0.3, step);
+            found = Ok(None);
         }
-        let button = if is_puzzle { None } else { found? };
+        let button = found?;
         let is_by_hand = button.is_none();
         if !(is_by_hand && tries.before.wants_code) {
             tries.pressed_at = filler.run.core.clock.now();
@@ -500,6 +504,7 @@ async fn through(
             run_id: filler.run_id.clone(),
             sheet: Arc::clone(&filler.sheet),
             before: tries.before.clone(),
+            is_theirs: tries.is_theirs,
             settling: Arc::clone(settling),
             folder: filler.folder.clone(),
             pictures: filler.pictures,
@@ -507,6 +512,9 @@ async fn through(
         let clicked = settle(form, button).await?;
         if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {
             tries.before = Shown::before(&filler.sheet).await?;
+            let id = filler.run_id.clone();
+            let run = filler.run.core.store.read(move |db| apply::get(db, &id));
+            tries.is_theirs = run.await?.is_some_and(|run| run.pressed_by_hand);
             if is_by_hand {
                 tries.has_solved |= is_puzzle;
                 filler.adopt().await?;
