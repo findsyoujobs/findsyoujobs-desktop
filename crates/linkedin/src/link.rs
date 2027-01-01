@@ -14,6 +14,7 @@ const TRIES: u32 = 3;
 pub(crate) struct Link {
     end: ModuleEnd,
     pub(crate) rng: Rng,
+    pub(crate) rest_ms: u64,
 }
 
 fn script(name: &str, arguments: &[&str]) -> String {
@@ -29,9 +30,11 @@ fn script(name: &str, arguments: &[&str]) -> String {
 
 impl Link {
     pub(crate) fn new(end: ModuleEnd) -> Self {
+        let mut rng = Rng::new();
         Self {
             end,
-            rng: Rng::new(),
+            rest_ms: human::rest_between_sends(&mut rng),
+            rng,
         }
     }
 
@@ -142,9 +145,14 @@ impl Link {
         self.act(act).await.map(drop)
     }
 
-    pub(crate) async fn type_in(&mut self, name: &str, text: &str) -> Result<(), Fault> {
+    pub(crate) async fn type_in(
+        &mut self,
+        name: &str,
+        arguments: &[&str],
+        text: &str,
+    ) -> Result<(), Fault> {
         let act = Act::Type {
-            find: script(name, &[]),
+            find: script(name, arguments),
             keys: human::typing(&mut self.rng, text),
         };
         self.act(act).await.map(drop)
@@ -182,6 +190,7 @@ impl Link {
             meters,
             find: script(name, arguments),
             path: human::path(&mut self.rng),
+            rest_ms: self.rest_ms,
         };
         self.act(act).await.map(drop)
     }
