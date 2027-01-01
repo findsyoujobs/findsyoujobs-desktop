@@ -247,7 +247,7 @@ async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() ->
         ("a small name alone", vec![nobody], small, [0, 0]),
     ];
     for (case, chats, change, [to_write, to_read]) in cases {
-        for call in ["ownChat", "writeIn", "send"] {
+        for call in ["ownChat", "held", "writeIn", "send"] {
             let found = opens(&app, &chats, &change, call).await?;
             assert_eq!(found, to_write, "{call} in {case}");
         }
@@ -635,6 +635,16 @@ async fn r12_10_a_close_button_that_turns_into_the_send_of_another_chat_sends_no
     );
     let astray = astray(&page, &new_chat(&[NAME]), &[""], ["queued", ""]).await?;
     assert_eq!(astray, NONE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_a_draft_that_comes_late_stays_as_it_is() -> Outcome {
+    let then = "bubble.box.addEventListener('focus', () => (bubble.box.innerText = 'a note of the candidate'), { once: true });";
+    let seen = after_days(1, PAGE, &new_chat(&[NAME]), then).await?;
+    assert_eq!((seen.letters, seen.messages), (vec![], vec![]));
+    assert_eq!((seen.spent, seen.ended), (0, vec![Value::Null]));
+    assert_eq!(seen.person["standing"], "queued");
     Ok(())
 }
 

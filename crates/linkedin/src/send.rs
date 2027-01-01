@@ -163,13 +163,15 @@ pub(crate) async fn is_invited(
     })
 }
 
+async fn held(link: &mut Link, them: &[&str; 4]) -> Result<Written, Fault> {
+    let seen: Vec<Written> = link.read("held", them).await?;
+    seen.into_iter().next().ok_or_else(|| Fault::WrongChat {
+        wanted: "the person's own chat".to_owned(),
+    })
+}
+
 async fn is_whole(link: &mut Link, them: &[&str; 4]) -> Result<bool, Fault> {
-    let seen: Vec<Written> = link.read("writeIn", them).await?;
-    let Some(written) = seen.first() else {
-        return Err(Fault::WrongChat {
-            wanted: "the person's own chat".to_owned(),
-        });
-    };
+    let written = held(link, them).await?;
     if !written.is_whole && written.is_start {
         link.type_in("writeIn", them, "").await?;
     }
@@ -215,7 +217,12 @@ pub(crate) async fn message(
     if !draft.is_start {
         return Ok(not_sent(link, Why::DraftInTheWay));
     }
-    link.type_in("writeIn", &them, text).await?;
+    match link.type_in("writeIn", &them, text).await {
+        Err(Fault::WrongChat { .. }) if !held(link, &them).await?.is_start => {
+            return Ok(not_sent(link, Why::DraftInTheWay));
+        }
+        typed => typed?,
+    };
     link.look().await?;
     if !is_whole(link, &them).await? {
         return Ok(not_sent(link, Why::TextChanged));

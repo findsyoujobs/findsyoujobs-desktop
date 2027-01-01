@@ -20,7 +20,9 @@ const SITE: &str = "https://site.test";
 const FORM: &str = "Personalize your invitation to Rhea N. by adding a note.";
 const CONNECT: &str = "send [Invites] by invite(\"rhea-n\")";
 const NOTE: &str = "Hi Rhea, I would like to get a referral.";
-const IN_A_CHAT: [&str; 6] = ["chatWith", "ownChat", "writeIn", "send", "said", "lines"];
+const IN_A_CHAT: [&str; 7] = [
+    "chatWith", "ownChat", "held", "writeIn", "send", "said", "lines",
+];
 
 #[derive(Default)]
 struct App {
@@ -79,7 +81,7 @@ impl App {
 
     fn shown(&self, script: &str) -> Option<Value> {
         let (name, arguments) = match called(script) {
-            ("writeIn", arguments) => ("ownChat", arguments),
+            ("held", arguments) => ("ownChat", arguments),
             other => other,
         };
         let shown = self.shows.get(name).cloned()?;

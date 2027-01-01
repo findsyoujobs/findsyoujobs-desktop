@@ -270,9 +270,14 @@
       return chat ? written(chat.box, text) : null;
     },
 
-    writeIn: (name, handle, id, text) => {
+    held: (name, handle, id, text) => {
       const chat = ownChat(name, handle, id);
       return chat ? [[chat.box, written(chat.box, text)]] : [];
+    },
+
+    writeIn: (name, handle, id, text) => {
+      const chat = ownChat(name, handle, id);
+      return chat && written(chat.box, text).is_start ? [[chat.box, null]] : [];
     },
 
     send: (name, handle, id, text) => {
