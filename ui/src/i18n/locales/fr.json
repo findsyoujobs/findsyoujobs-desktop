@@ -79,11 +79,10 @@
     },
     "mailbox": {
       "before": "Codes de connexion, accusés de réception et réponses",
-      "line": "L'app saisit les codes de connexion pour vous, confirme chaque candidature grâce à son accusé de réception et la déplace quand l'employeur répond. Si vous passez cette étape, chaque candidature reste « Non confirmée » jusqu'à ce que vous la marquiez.",
+      "line": "L'app saisit les codes de connexion pour vous, confirme chaque candidature grâce à son accusé de réception et la déplace quand l'employeur répond.",
       "best": "Le mieux : une nouvelle adresse réservée à votre recherche d'emploi.",
-      "best_line": "L'app lit tous les mails de la boîte, alors gardez vos mails personnels ailleurs.",
+      "best_resume": "Mettez-la aussi sur votre CV, ou connectez-vous à {{address}}, celle qu'il indique maintenant.",
       "make": "Créer une adresse Gmail",
-      "resume": "Votre CV indique {{address}}. Connectez-vous à cette boîte mail, pour n'avoir qu'1 adresse partout.",
       "skip_line": "Sans elle, vous saisissez vous-même les codes de connexion et déplacez chaque candidature à la main.",
       "skipped": "Ignorée · vous saisissez vous-même les codes de connexion"
     },
@@ -96,7 +95,7 @@
   "discover": {
     "jobs": "Offres trouvées",
     "scanning": "Recherche en cours",
-    "scanning_of": "Recherche en cours, {{done}} sources sur {{total}}. Nouvelles offres : {{found}}",
+    "scanning_of": "Recherche en cours, {{done}} sources sur {{total}}. Offres trouvées : {{found}}",
     "never": "Aucune recherche pour l'instant.",
     "last_scan": "Recherche : {{when}}.",
     "scan_failed": "Échec de la recherche.",
@@ -148,7 +147,6 @@
     "folded": "Publiées il y a plus de 14 jours : {{number}}",
     "empty": "Aucune offre pour l'instant",
     "first_look": "Je cherche vos premières offres.",
-    "so_far": "Offres trouvées jusqu'ici : {{number}}. Je cherche encore.",
     "none": "Aucune offre ici",
     "filtered": "Aucune offre ne passe votre recherche et vos filtres",
     "hidden": "Offres masquées par vos filtres : {{number}}",
@@ -235,7 +233,6 @@
     },
     "follow": {
       "link": "Nom d'une entreprise, ou lien vers sa page d'offres",
-      "kinds": "L'app lit les sites d'emploi sur {{boards}}.",
       "now": "Vous suivez maintenant {{company}}.",
       "already": "Vous suivez déjà {{company}}.",
       "stopped": "Vous ne suivez plus {{company}}. Ses offres restent dans votre liste.",
@@ -247,7 +244,8 @@
       "read": "Offres : {{number}}, lue : {{when}}",
       "none": "L'app lit les offres ouvertes de chaque entreprise que vous suivez.",
       "close": "Fermer",
-      "left_out": "Écartées, car elles ne correspondent pas à ce que vous cherchez : {{number}}"
+      "left_out": "Écartées, car elles ne correspondent pas à ce que vous cherchez : {{number}}",
+      "again": "La prochaine recherche le relira."
     },
     "sort": "Trier par",
     "best_match": "Meilleure correspondance",
@@ -262,6 +260,7 @@
       "cost": "Chaque offre est 1 appel à votre modèle d'IA.",
       "going": "Évaluation en cours, {{done}} offres sur {{total}}",
       "stop": "Arrêter",
+      "stopped": "Arrêté.",
       "tally": "Évaluées : {{scored}}. Restantes : {{left}}.",
       "resumed": "L'app s'est fermée pendant cette évaluation. Elle continue seulement avec les offres que vous avez demandées.",
       "gave_up": "Offres sans score après 3 essais : {{number}}. Ouvrez une offre pour réessayer, avec un autre modèle d'IA si vous voulez.",
@@ -338,7 +337,6 @@
   },
   "applications": {
     "in_progress": "{{number}} en cours",
-    "none": "aucune pour l'instant",
     "add": "Ajouter une candidature",
     "search_name": "Chercher une candidature par poste ou entreprise",
     "search": "Rechercher",
@@ -413,8 +411,7 @@
       "date": "Date d'envoi",
       "notes": "Notes, si vous en avez",
       "notes_hint": "Ce que vous voulez retenir de celle-ci.",
-      "local": "Ceci reste sur cet ordinateur.",
-      "log": "La noter"
+      "local": "Ceci reste sur cet ordinateur."
     },
     "score": "À quel point l'offre vous correspond, sur 100",
     "next": {
@@ -609,7 +606,7 @@
     },
     "how_often": "À quelle fréquence",
     "look": "Chercher de nouvelles offres",
-    "last_scan": "Sources lues par la dernière recherche : {{number}}, en {{time}}. Nouvelles offres : {{found}}.",
+    "last_scan": "Sources lues par la dernière recherche : {{number}}, en {{time}}. Offres trouvées : {{found}}.",
     "every": {
       "hour": "Chaque heure",
       "four_hours": "Toutes les 4 heures",
@@ -731,7 +728,8 @@
     },
     "all_cost": {
       "per_call": "L'app peut refaire un appel échoué. À partir de {{total}} au total, elle n'en lance plus. Un appel en cours peut finir au-dessus.",
-      "over": "Cela peut dépasser votre limite de dépenses de {{limit}}. Appels que la limite laisse passer à ce prix : {{number}} sur {{total}}."
+      "over": "Vous avez dépensé {{spent}} sur votre limite de {{limit}}. L'évaluation se met en pause après environ {{number}} de ces offres et peut dépasser la limite.",
+      "over_none": "Vous avez dépensé {{spent}} sur votre limite de {{limit}}. L'évaluation se met en pause avant ces offres."
     },
     "open_keys": "Ouvrir les clés {{name}}",
     "refused": "{{name}} a refusé cette clé.",
@@ -743,8 +741,6 @@
     "key_hint": "{{hint}}, dans votre trousseau.",
     "key_kept": "La clé est dans votre trousseau.",
     "key_none": "Il n'utilise aucune clé.",
-    "no_key": "Pas encore de clé.",
-    "no_address": "Pas encore d'adresse.",
     "answered": "{{model}} a répondu en {{time}}.",
     "cost": {
       "provider": "Le test a coûté {{cost}}, selon le fournisseur.",
@@ -998,7 +994,7 @@
     "board_unknown": "L'app ne connaît aucune page d'offres avec ce nom ou ce lien. Ouvrez 1 annonce de l'entreprise et collez son adresse ici.",
     "board_closed": "Ce site d'emploi est fermé, ou il n'existe pas.",
     "board_unreachable": "L'app n'a pas pu joindre ce site d'emploi.",
-    "board_busy": "Ce site d'emploi a demandé à l'app d'attendre. Réessaie plus tard.",
+    "board_busy": "Ce site d'emploi a demandé à l'app d'attendre.",
     "board_unreadable": "L'app n'a pas pu lire ce que ce site d'emploi a envoyé.",
     "board_timed_out": "Ce site d'emploi a mis trop de temps à répondre.",
     "board_refused": "Ce site d'emploi a refusé l'app.",
@@ -1404,13 +1400,11 @@
     "consent": {
       "title": "Laisser l'app lire vos mails d'emploi",
       "reads": "Ce qu'elle lit",
-      "reads_text": "L'app se connecte à votre boîte mail et ne fait que lire. Elle n'ouvre un mail que si l'expéditeur ou l'objet ressemble à une réponse à une candidature.",
+      "reads_text": "L'app ne fait que lire. Elle n'ouvre un mail que si l'expéditeur ou l'objet ressemble à une réponse à une candidature.",
       "keeps": "Ce qu'elle garde",
       "keeps_text": "L'expéditeur, l'objet, la date, le type de réponse et un code ou un lien. Tout reste sur cet ordinateur. L'app ne garde pas le texte des mails.",
       "leaves": "Ce qui quitte cet ordinateur",
       "leaves_text": "Seulement la connexion à votre fournisseur de messagerie. Si vous laissez aussi l'IA trier les mails peu clairs, l'expéditeur, l'objet et les 2 000 premiers caractères de ces mails vont à votre fournisseur d'IA.",
-      "stops": "Comment l'arrêter",
-      "stops_text": "Désactivez la lecture, et l'app s'arrête aussitôt. Se déconnecter supprime le mot de passe ou la connexion, et tous les mails que l'app a gardés.",
       "which": "Quelle boîte mail",
       "which_text": "Le mieux est une nouvelle adresse réservée à votre recherche d'emploi. Si vous connectez une autre boîte mail, choisissez 1 dossier ou libellé que l'app peut lire."
     },
@@ -1761,7 +1755,8 @@
       "tip_other": "Demande une recommandation à {{number}} personnes, puis envoie la candidature sous {{days}}",
       "tip_at_once_one": "Demande une recommandation à {{number}} personne et envoie la candidature tout de suite",
       "tip_at_once_many": "Demande une recommandation à {{number}} de personnes et envoie la candidature tout de suite",
-      "tip_at_once_other": "Demande une recommandation à {{number}} personnes et envoie la candidature tout de suite"
+      "tip_at_once_other": "Demande une recommandation à {{number}} personnes et envoie la candidature tout de suite",
+      "at_once": "« {{button}} » envoie la candidature tout de suite."
     },
     "banner": {
       "signed_out": "{{site}} vous a déconnecté, constaté : {{when}}.",

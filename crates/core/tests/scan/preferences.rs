@@ -334,7 +334,7 @@ async fn r5_10_a_closed_job_that_the_new_search_misses_stays_in_its_own_tab() ->
     app.call("prefs.save", json!({ "titles": ["Backend Engineer"] }))
         .await?;
     let list = app.call("jobs.list", json!({ "tab": "closed" })).await?;
-    let counts = json!({ "all": 1, "new": 1, "closed": 1, "trashed": 0, "left_out": 0 });
+    let counts = json!({ "all": 1, "new": 0, "closed": 1, "trashed": 0, "left_out": 0 });
     assert_eq!(list["counts"], counts);
     assert_eq!(list["jobs"][0]["title"], "Data Scientist");
     assert_eq!(list["jobs"][0]["misses"], "title");
@@ -501,7 +501,11 @@ async fn r5_10_an_old_job_that_is_left_out_is_not_folded_away_in_its_tab() -> Ou
         let list = app.call("jobs.list", json!({ "tab": tab })).await?;
         Ok((list["older"].clone(), list["jobs"][0]["is_older"].clone()))
     };
-    assert_eq!(older("all").await?, (json!(1), json!(true)));
+    assert_eq!(
+        older("all").await?,
+        (json!(0), json!(true)),
+        "a tab with only older jobs has no fold"
+    );
     app.call("prefs.save", json!({ "titles": ["Pilot"] }))
         .await?;
     assert_eq!(older("left_out").await?, (json!(0), json!(false)));

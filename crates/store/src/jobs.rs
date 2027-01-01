@@ -9,6 +9,15 @@ use serde_json::{Value, from_value, json};
 use crate::ops::State;
 use crate::{StoreError, new_id};
 
+macro_rules! found {
+    () => {
+        "SELECT id, canonical_url, board_url, title, company, location_text, workplace,
+        job_types, description, posted_at, ingested_at, salary_min, salary_max, salary_currency,
+        salary_text, misses, is_place_unclear
+    FROM jobs WHERE origin = 'scan' AND brought_back_at IS NULL"
+    };
+}
+
 const INSERT: &str = "INSERT INTO jobs (
         id, canonical_url, fingerprint, title, company, location_text, workplace, description,
         posted_at, posted_text, salary_text, salary_min, salary_max, salary_currency,
@@ -51,10 +60,8 @@ const REFRESH: &str = "UPDATE jobs SET
             OR salary_text <> :salary_text OR job_types <> :job_types
             OR posted_at IS NOT ifnull(:posted_at, posted_at))
     RETURNING id";
-const FOUND: &str = "SELECT id, canonical_url, board_url, title, company, location_text, workplace,
-        job_types, description, posted_at, ingested_at, salary_min, salary_max, salary_currency,
-        salary_text, misses, is_place_unclear
-    FROM jobs WHERE origin = 'scan' AND brought_back_at IS NULL AND id = ifnull(?1, id)";
+const FOUND: &str = concat!(found!(), " AND id = ?1");
+const FOUND_AFTER: &str = concat!(found!(), " AND id > ?1 ORDER BY id LIMIT ?2");
 const OPEN_TITLES: &str =
     "SELECT title FROM jobs WHERE origin = 'scan' AND closed_at IS NULL AND misses IS NULL";
 const SET_FIT: &str = "UPDATE jobs SET misses = ?2, is_place_unclear = ?3 WHERE id = ?1";
@@ -161,7 +168,8 @@ macro_rules! searched {
             SELECT *, may_pass AND NOT (:hide_unclear_places AND doubt = 2) AS passes FROM (SELECT jobs.rowid AS at, id, shown_at, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
-                ifnull(posted_at < :older_before, 0) AS is_older, is_place_unread,
+                ifnull(posted_at < :older_before, 0)
+                    AND (trashed_at IS NOT NULL OR closed_at IS NULL AND misses IS NULL) AS is_older, is_place_unread,
                 is_place_unclear * (2 - is_place_unread) AS doubt, is_text_short,
                 NOT has_text AND NOT is_text_short AS is_unread,
                 ",
@@ -185,7 +193,7 @@ macro_rules! searched {
                     WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text))
         ), tab AS (
             SELECT at, id, shown_at, posted_at, listed_score, is_new, is_to_score, is_given_up, is_place_unread, doubt, is_text_short,
-                is_older AND :tab NOT IN ('closed', 'left_out') AS is_older
+                is_older
             FROM searched WHERE passes AND ",
             in_tab!(),
             ") "
@@ -201,6 +209,19 @@ macro_rules! in_sight {
     };
 }
 
+/// How many jobs a tab shows: those that `$holds` picks, without the older ones of a closed fold.
+macro_rules! shown_in {
+    ($holds:literal) => {
+        concat!(
+            "ifnull(nullif(count(*) FILTER (WHERE passes AND ",
+            $holds,
+            " AND (:shows_older OR NOT is_older)), 0), count(*) FILTER (WHERE passes AND ",
+            $holds,
+            "))"
+        )
+    };
+}
+
 macro_rules! in_order {
     () => {
         " ORDER BY tab.shown_at IS NULL, tab.shown_at, is_older AND NOT :shows_older, doubt, is_older, :by_score AND tab.listed_score IS NULL,
@@ -211,19 +232,29 @@ macro_rules! in_order {
 
 const COUNTS: &str = concat!(
     searched!(),
-    "SELECT count(*) FILTER (WHERE passes AND NOT is_trashed AND NOT is_closed AND NOT is_left_out),
-        count(*) FILTER (WHERE passes AND NOT is_trashed AND is_new AND NOT is_left_out),
-        count(*) FILTER (WHERE passes AND NOT is_trashed AND is_closed),
-        count(*) FILTER (WHERE passes AND is_trashed),
-        count(*) FILTER (WHERE passes AND NOT is_trashed AND NOT is_closed AND is_left_out),
+    "SELECT ",
+    shown_in!("NOT is_trashed AND NOT is_closed AND NOT is_left_out"),
+    ", ",
+    shown_in!("NOT is_trashed AND is_new AND NOT is_left_out"),
+    ", ",
+    shown_in!("NOT is_trashed AND is_closed"),
+    ", ",
+    shown_in!("is_trashed"),
+    ", ",
+    shown_in!("NOT is_trashed AND NOT is_closed AND is_left_out"),
+    ",
         count(*) FILTER (WHERE NOT passes AND ",
     in_tab!(),
     "),
-        (SELECT count(*) FROM tab WHERE is_older),
+        (SELECT count(*) FROM tab WHERE is_older AND EXISTS (SELECT 1 FROM tab AS other WHERE NOT other.is_older)),
         count(*) FILTER (WHERE may_pass AND doubt = 2 AND ",
+    in_sight!(),
+    " AND ",
     in_tab!(),
     "),
         count(*) FILTER (WHERE may_pass AND doubt = 2 AND is_unread AND ",
+    in_sight!(),
+    " AND ",
     in_tab!(),
     "),
         (SELECT json_group_array(id) FROM (SELECT id FROM tab WHERE is_to_score AND ",
@@ -323,6 +354,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TEXT_FAILED,
     REFRESH,
     FOUND,
+    FOUND_AFTER,
     OPEN_TITLES,
     SET_FIT,
     DROP_UNLISTED,
@@ -440,7 +472,7 @@ pub struct Query {
     pub limit: u16,
 }
 
-/// How many jobs pass the filters of a [`Query`], by tab.
+/// How many jobs pass the filters of a [`Query`], by tab, without the older ones of a closed fold.
 #[derive(Clone, Debug)]
 pub struct Counts {
     pub all: u32,
@@ -450,9 +482,9 @@ pub struct Counts {
     pub left_out: u32,
     /// The ones in the tab of the query that match its words and miss a filter.
     pub hidden: u32,
-    /// The older ones in the tab of the query.
+    /// The older ones in the tab of the query, or 0 if it holds no others, so it has no fold.
     pub older: u32,
-    /// The ones in the tab of the query whose place is unclear, with those that the filter hides.
+    /// The ones in sight in the tab of the query whose place is unclear, with those that the filter hides.
     pub unclear: u32,
     /// The unclear ones whose posting the app has not read.
     pub unclear_unread: u32,
@@ -769,29 +801,38 @@ pub struct FoundJob {
     pub is_place_unclear: bool,
 }
 
-/// Every job that a scan found, or the 1 with this id, also the closed and the trashed ones. It leaves out a job
-/// that the user brought back, because no search judges it again.
-pub fn found(db: &Connection, id: Option<&str>) -> Result<Vec<FoundJob>, StoreError> {
-    let mut query = db.prepare(FOUND)?;
-    let jobs = query.query_map([id], |row| {
-        Ok(FoundJob {
-            id: row.get("id")?,
-            canonical_url: row.get("canonical_url")?,
-            board_url: row.get("board_url")?,
-            title: row.get("title")?,
-            company: row.get("company")?,
-            location_text: row.get("location_text")?,
-            workplace: row.get("workplace")?,
-            job_types: row.get("job_types")?,
-            description: row.get("description")?,
-            posted_at: row.get("posted_at")?,
-            ingested_at: row.get("ingested_at")?,
-            pay: pay(row)?,
-            misses: row.get("misses")?,
-            is_place_unclear: row.get("is_place_unclear")?,
-        })
-    })?;
+/// The job with this id if a scan found it, also a closed or a trashed one. It is none that the user brought back,
+/// because no search judges such a job again.
+pub fn found(db: &Connection, id: &str) -> Result<Option<FoundJob>, StoreError> {
+    let mut query = db.prepare_cached(FOUND)?;
+    Ok(query.query_row([id], found_job).optional()?)
+}
+
+/// At most `most` of those jobs in the order of their ids, from the first one after the id `last`. A negative
+/// `most` is no limit.
+pub fn found_after(db: &Connection, last: &str, most: i64) -> Result<Vec<FoundJob>, StoreError> {
+    let mut query = db.prepare_cached(FOUND_AFTER)?;
+    let jobs = query.query_map((last, most), found_job)?;
     Ok(jobs.collect::<Result<_, _>>()?)
+}
+
+fn found_job(row: &Row<'_>) -> rusqlite::Result<FoundJob> {
+    Ok(FoundJob {
+        id: row.get("id")?,
+        canonical_url: row.get("canonical_url")?,
+        board_url: row.get("board_url")?,
+        title: row.get("title")?,
+        company: row.get("company")?,
+        location_text: row.get("location_text")?,
+        workplace: row.get("workplace")?,
+        job_types: row.get("job_types")?,
+        description: row.get("description")?,
+        posted_at: row.get("posted_at")?,
+        ingested_at: row.get("ingested_at")?,
+        pay: pay(row)?,
+        misses: row.get("misses")?,
+        is_place_unclear: row.get("is_place_unclear")?,
+    })
 }
 
 /// The title of each open job that a scan found and that fits the user's search.

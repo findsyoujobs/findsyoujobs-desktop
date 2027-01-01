@@ -286,7 +286,9 @@ test("the saved pill goes away while the failure banner shows, and comes back wi
   core.refusals.clear();
   await user.click(screen.getByRole("button", { name: "Save again" }));
   await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-  expect(screen.getByText("Saved as you change it")).toBeTruthy();
+  expect(screen.queryByText("Saved as you change it"), "About has nothing to change").toBeNull();
+  await user.click(screen.getByRole("button", { name: "General" }));
+  expect(await screen.findByText("Saved as you change it")).toBeTruthy();
 });
 
 test("a pick sends only the setting it changes, so a retention set elsewhere meanwhile stays", async () => {

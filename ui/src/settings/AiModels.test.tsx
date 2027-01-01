@@ -96,15 +96,16 @@ test("a pasted key connects the provider, gives it all the work, and the page ke
   expect([localStorage.length, sessionStorage.length]).toEqual([0, 0]);
 });
 
-test("Check key saves the key and makes 1 call, and the row shows the model that answered, its time and its cost", async () => {
+test("Check key saves the key and makes 1 call, the row says that the key works, and the hint of Test says which model answered, how fast and for how much", async () => {
   const { core, user } = await launch(slowCore());
   await connect(user);
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Test, OpenRouter" }).disabled).toBe(true);
   await endTest(core, "openrouter", goodAnswer);
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("Ready"));
-  expect(within(row("OpenRouter")).getByRole("status").textContent).toBe(
-    "The key works.open/small answered in 1.2 sec. The check cost $0.0000123, as the provider reports it.",
+  expect(within(row("OpenRouter")).getByRole("status").textContent).toBe("The key works.");
+  expect(hintOf(screen.getByRole("button", { name: "Test, OpenRouter" }))).toBe(
+    "1 small AI call. Costs a fraction of a cent. open/small answered in 1.2 sec. The check cost $0.0000123, as the provider reports it.",
   );
   expect(asked(core, "llm.providers.test")).toEqual([{ provider: "openrouter" }]);
 });
