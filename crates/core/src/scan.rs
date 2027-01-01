@@ -170,7 +170,8 @@ pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
 }
 
 /// Reads every board that is turned on, until the candidate cancels. What it kept by then stays. At its end
-/// it checks every job once more, because a board can change a job and the user their search meanwhile.
+/// it checks every job once more, because a board can change a job and the user their search meanwhile. After a
+/// cancel that check has 2 s, so it starts with the newest job.
 pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, CoreError> {
     let store = &ctx.core.store;
     let (index, now) = (places::index().await?, ctx.core.clock.now());
@@ -180,13 +181,13 @@ pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, Core
         boards = read_boards(&ctx, &search) => boards,
         () = ctx.cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the scan stopped")),
     };
-    let mut next = Some(String::new());
+    let mut next = Some(search::THE_NEWEST.to_owned());
     while let Some(last) = next {
         let clock = Arc::clone(&ctx.core.clock);
         let some = move |db: &_| {
             let ends_at = clock.running() + LONGEST_WRITE;
             let goes_on = || clock.running() < ends_at;
-            Ok(search::check_after(db, index, &last, goes_on))
+            Ok(search::check_before(db, index, &last, goes_on))
         };
         next = store.write(some).await??;
     }

@@ -26,6 +26,9 @@ use crate::settings::{known, stored};
 /// How many jobs a check holds in memory with their texts.
 const JOBS_A_READ: i64 = 20;
 
+/// Comes after the id of every job.
+pub(crate) const THE_NEWEST: &str = "~";
+
 /// The part of the user's search that a job misses. The app keeps a posting that misses any part but the title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -251,12 +254,12 @@ pub(crate) fn check_job(db: &Connection, index: &'static Index, id: &str) -> Res
 
 /// Marks every job that a scan found by what the user looks for now.
 pub(crate) fn check(db: &Connection, index: &'static Index) -> Result<(), CoreError> {
-    check_after(db, index, "", || true).map(drop)
+    check_before(db, index, THE_NEWEST, || true).map(drop)
 }
 
-/// Marks the jobs after the id `last`, in the order of their ids, while it `goes_on`. Returns the id of the last job
-/// that it marked, or none once it marked every job.
-pub(crate) fn check_after(
+/// Marks the jobs before the id `last`, the newest first, while it `goes_on`. Returns the id of the last job that it
+/// marked, or none once it marked every job.
+pub(crate) fn check_before(
     db: &Connection,
     index: &'static Index,
     last: &str,
@@ -264,7 +267,7 @@ pub(crate) fn check_after(
 ) -> Result<Option<String>, CoreError> {
     let (mut judge, mut last) = (Judge::read(db, index)?, last.to_owned());
     loop {
-        let some = jobs::found_after(db, &last, JOBS_A_READ)?;
+        let some = jobs::found_before(db, &last, JOBS_A_READ)?;
         if some.is_empty() {
             return Ok(None);
         }

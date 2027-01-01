@@ -1,6 +1,9 @@
 //! How long a scan holds the store's 1 writer. Every write of the app waits for those before it, so a scan that
 //! holds the writer makes Casey and each change of a setting wait too.
 
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::mpsc;
+
 use findsyoujobs_store::StoreError;
 use tokio::runtime::Handle;
 use tokio::sync::watch;
@@ -176,6 +179,58 @@ async fn r5_22_the_check_at_the_end_of_a_scan_holds_the_writer_for_50_ms_at_most
     assert_eq!(app.titles(json!({})).await?, [""; 0]);
     let of_title = ["postings", "jobs"].map(|count| &report["titles"][0][count]);
     assert_eq!(of_title, [23, 0]);
+    Ok(())
+}
+
+/// The user changes the search while a scan reads its board, and stops the scan once it stored 5 jobs of the old
+/// search. The check has work for 40 older jobs too. A stopped scan has 2 s left, and each write takes 1 s.
+#[tokio::test]
+async fn r5_22_a_stopped_scan_checks_the_jobs_that_it_stored_first() -> Outcome {
+    let app = App::open(pilots(40)).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.call("prefs.save", json!({ "titles": ["Pilot"] }))
+        .await?;
+    app.scan().await?;
+    let (bell, of_45) = (Arc::new(Notify::new()), pilots(45));
+    let Some(Page::Text(list)) = of_45.next(GREENHOUSE_API) else {
+        return Err("no list of pilots".into());
+    };
+    let held = Page::After(bell.clone(), list);
+    app.boards.set(GREENHOUSE_API, held);
+
+    let (mut events, mut asked) = (app.ctx.events.subscribe(), app.server.seen.subscribe());
+    let scan = app.call("scan.run", json!({})).await?["id"].clone();
+    asked.changed().await?;
+    app.call("prefs.save", json!({ "titles": ["Welder"] }))
+        .await?;
+    let forget = "UPDATE jobs SET misses = NULL";
+    let forgotten = app.ctx.store.write(move |db| Ok(db.execute(forget, [])?));
+    assert_eq!(forgotten.await?, 40);
+    each_takes(&app.ctx, app.seam.clone(), "UPDATE OF misses", A_JOB).await?;
+    let (stored, stop) = (Arc::new(Notify::new()), mpsc::channel::<()>());
+    let (stops, stopped) = stop;
+    let (rings, seam, had) = (stored.clone(), app.seam.clone(), AtomicI64::new(40));
+    app.ctx.store.before_commit(move |db| {
+        if had.swap(count(db, STORED), Ordering::Relaxed) == 45 {
+            seam.run(Duration::from_secs(1));
+        } else if had.load(Ordering::Relaxed) == 45 {
+            rings.notify_one();
+            assert!(stopped.recv().is_ok(), "the test stops the scan");
+        }
+    })?;
+    bell.notify_one();
+    stored.notified().await;
+    app.call("operations.cancel", json!({ "id": scan })).await?;
+    stops.send(())?;
+
+    let events = ended(&mut events, &scan).await?;
+    assert_eq!(last(&events, "state"), "cancelled");
+    let listed = app.titles(json!({})).await?;
+    assert!(!listed.is_empty(), "the check had time for every job");
+    for number in 41..=45 {
+        let new = format!("Pilot {number}");
+        assert!(!listed.contains(&new), "{new} stays in {listed:?}");
+    }
     Ok(())
 }
 

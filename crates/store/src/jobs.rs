@@ -61,7 +61,7 @@ const REFRESH: &str = "UPDATE jobs SET
             OR posted_at IS NOT ifnull(:posted_at, posted_at))
     RETURNING id";
 const FOUND: &str = concat!(found!(), " AND id = ?1");
-const FOUND_AFTER: &str = concat!(found!(), " AND id > ?1 ORDER BY id LIMIT ?2");
+const FOUND_BEFORE: &str = concat!(found!(), " AND id < ?1 ORDER BY id DESC LIMIT ?2");
 const OPEN_TITLES: &str =
     "SELECT title FROM jobs WHERE origin = 'scan' AND closed_at IS NULL AND misses IS NULL";
 const SET_FIT: &str = "UPDATE jobs SET misses = ?2, is_place_unclear = ?3 WHERE id = ?1";
@@ -354,7 +354,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TEXT_FAILED,
     REFRESH,
     FOUND,
-    FOUND_AFTER,
+    FOUND_BEFORE,
     OPEN_TITLES,
     SET_FIT,
     DROP_UNLISTED,
@@ -808,10 +808,10 @@ pub fn found(db: &Connection, id: &str) -> Result<Option<FoundJob>, StoreError> 
     Ok(query.query_row([id], found_job).optional()?)
 }
 
-/// At most `most` of those jobs in the order of their ids, from the first one after the id `last`. A negative
-/// `most` is no limit.
-pub fn found_after(db: &Connection, last: &str, most: i64) -> Result<Vec<FoundJob>, StoreError> {
-    let mut query = db.prepare_cached(FOUND_AFTER)?;
+/// At most `most` of those jobs, the newest first, from the first one before the id `last`. A negative `most` is
+/// no limit.
+pub fn found_before(db: &Connection, last: &str, most: i64) -> Result<Vec<FoundJob>, StoreError> {
+    let mut query = db.prepare_cached(FOUND_BEFORE)?;
     let jobs = query.query_map((last, most), found_job)?;
     Ok(jobs.collect::<Result<_, _>>()?)
 }
