@@ -40,6 +40,7 @@ use program::write_program;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
@@ -64,18 +65,21 @@ asha@example.com | +91 98765 43210 | Pune, India
 ";
 /// The end of the line that Cassia's form asks the candidate to sign.
 const TO_SIGN: &str = "(enter your full name and today's date to confirm this)";
-/// How long the app waits for a menu to open. No menu of a recording opens.
-const LIST_OPENS: Duration = Duration::from_secs(5);
 /// The app does nothing for this long before a test takes it to wait for what the page never does.
 const IDLE: Duration = Duration::from_secs(2);
-/// The longest wait for a page: an upload, and the answer to a submit. A test never passes more at once, so
-/// that Chrome stays open for its 5 minutes without a page.
+/// The longest wait for a page: an upload, and the answer to a submit.
 const LONGEST: Duration = Duration::from_mins(1);
-/// How long the app gives 1 act on the page, such as the typing of an answer. A slow computer needs a
-/// while for one, and the app is not idle meanwhile.
-const ACT: Duration = Duration::from_secs(12);
-/// A program in the data folder that writes down each start of Chrome, for the tests that ask which Chrome started.
-const NOTES_EACH_START: &str = "notes-each-start";
+/// The limits of the app's own work, which the page has no part in: the count of a second's pictures, the end
+/// of a cancelled run, and an act of the candidate.
+const OF_THE_APP: [Duration; 3] = [
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+    Duration::from_secs(10),
+];
+/// A wait of a test that lasts this long fails. CI ends a test after 5 minutes and says less.
+const TOO_LONG: Deadline = Deadline::lasting(Duration::from_mins(4));
+/// A program in the data folder that does something before each start of Chrome, for the tests of such a start.
+const BEFORE_CHROME: &str = "before-chrome";
 const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
@@ -100,10 +104,29 @@ fn facts() -> Value {
     })
 }
 
+/// The waits of the app that go on now, for a page and for Chrome itself.
+struct Waits {
+    for_a_page: watch::Receiver<Vec<Duration>>,
+    for_chrome: watch::Receiver<Vec<Duration>>,
+}
+
+impl Waits {
+    /// Ends once the app begins another one.
+    async fn begin(&mut self) -> Outcome {
+        select! {
+            begun = self.for_a_page.changed() => Ok(begun?),
+            begun = self.for_chrome.changed() => Ok(begun?),
+        }
+    }
+}
+
 /// 1 run of the app on a data folder, with its queue going.
 struct App {
     ctx: Ctx,
     seam: Seam,
+    /// The hands of the clock that limits Chrome itself. No test moves them, because a busy computer needs a
+    /// while to start Chrome, to open a tab or to read a page.
+    chrome: Seam,
     dispatcher: Dispatcher,
     queue: JoinHandle<()>,
     folder: TempDir,
@@ -117,14 +140,15 @@ impl App {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let clock = Arc::new(clock);
-        let notes = folder.path().join(NOTES_EACH_START);
-        let chromes = match notes.exists() {
-            true => vec![notes],
+        let (of_chrome, chrome) = Clock::seam(NOW, 0);
+        let before_chrome = folder.path().join(BEFORE_CHROME);
+        let chromes = match before_chrome.exists() {
+            true => vec![before_chrome],
             false => installed_at(),
         };
         let ctx = Ctx {
             secrets,
-            browser: Arc::new(Host::new(chromes, folder.path(), Arc::clone(&clock))),
+            browser: Arc::new(Host::new(chromes, folder.path(), Arc::new(of_chrome))),
             ..Ctx::new(folder.path().to_owned(), store, clock)?
         };
         ctx.runner.recover().await?;
@@ -134,6 +158,7 @@ impl App {
             queue: tokio::spawn(dispatch_loop(ctx.clone())),
             ctx,
             seam,
+            chrome,
             folder,
             llm,
         })
@@ -167,23 +192,25 @@ impl App {
         Ok(app)
     }
 
-    /// The same, and it writes down each Chrome that it starts.
-    async fn that_notes_each_start() -> Outcome<Self> {
+    /// The same, and a shell runs `command` before each start of Chrome.
+    async fn that_runs_before_chrome(command: &str) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
         let chrome = chrome.ok_or("this computer has no Google Chrome")?;
-        let notes = format!(
-            "#!/bin/sh\necho \"$*\" >>\"$0.txt\"\nexec '{}' \"$@\"\n",
-            chrome.display()
-        );
-        write_program(&folder.path().join(NOTES_EACH_START), &notes)?;
+        let program = format!("#!/bin/sh\n{command}\nexec '{}' \"$@\"\n", chrome.display());
+        write_program(&folder.path().join(BEFORE_CHROME), &program)?;
         Self::ready_in(folder).await
+    }
+
+    /// The same, and it writes down each Chrome that it starts.
+    async fn that_notes_each_start() -> Outcome<Self> {
+        Self::that_runs_before_chrome(r#"echo "$*" >>"$0.txt""#).await
     }
 
     /// Each Chrome that the app started to visit sites, the oldest first.
     fn started(&self) -> Outcome<Vec<&'static str>> {
         let visits_sites = format!("--user-data-dir={}/chrome ", self.folder.path().display());
-        let notes = self.folder.path().join(format!("{NOTES_EACH_START}.txt"));
+        let notes = self.folder.path().join(format!("{BEFORE_CHROME}.txt"));
         let notes = fs::read_to_string(notes)?;
         let starts = notes.lines().filter(|flags| flags.contains(&visits_sites));
         let kind = |flags: &str| match flags.contains("BackgroundFetch") {
@@ -197,13 +224,13 @@ impl App {
         self.leaves_chrome().await
     }
 
-    /// Closes Chrome as a quit does. The app kills a Chrome that does not close in time, so its clock goes on.
+    /// Closes Chrome as a quit does.
     async fn leaves_chrome(&self) -> Outcome {
         let close = async {
             self.ctx.browser.close().await;
             Ok(())
         };
-        self.soon(Some(LIST_OPENS), close).await?;
+        self.soon(false, close).await?;
         chrome_is_gone(self.folder.path()).await
     }
 
@@ -279,7 +306,7 @@ impl App {
             steps.dedup();
             Ok(steps)
         };
-        self.soon(None, is_filling).await
+        self.soon(false, is_filling).await
     }
 
     async fn candidate_says(&self, said: &[(&str, &str)], other: &str) -> Outcome {
@@ -303,7 +330,7 @@ impl App {
 
     /// The form of an application once its record is as `is_it` says.
     async fn recorded(&self, id: &Value, is_it: impl Fn(&Value) -> bool) -> Outcome<Value> {
-        let mut waits = self.seam.waits();
+        let mut waits = self.waits();
         let is_there = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
@@ -313,11 +340,11 @@ impl App {
                 }
                 select! {
                     changed = events.recv() => drop(changed?),
-                    begun = waits.changed() => begun?,
+                    begun = waits.begin() => begun?,
                 }
             }
         };
-        self.soon(Some(LIST_OPENS), is_there).await
+        self.soon(true, is_there).await
     }
 
     /// The page of the form once the count of its answers is as `is_time` says.
@@ -332,7 +359,7 @@ impl App {
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
-        self.soon(Some(IDLE), is_read).await
+        self.soon(true, is_read).await
     }
 
     /// Goes to "First Name" of NICE's form as the candidate does, and presses 1 key there.
@@ -365,41 +392,54 @@ impl App {
             {}
             Ok(page)
         };
-        self.soon(None, is_out).await
+        self.soon(false, is_out).await
     }
 
-    /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
-    /// while, that clock passes the shortest of the app's waits at once, and `pause` at least, so that the
-    /// app gives up what the page never does. With no `pause`, or in the middle of an act on the page, the
-    /// test fails after a minute.
-    async fn soon<T>(
-        &self,
-        pause: Option<Duration>,
-        wait: impl Future<Output = Outcome<T>>,
-    ) -> Outcome<T> {
+    fn waits(&self) -> Waits {
+        Waits {
+            for_a_page: self.seam.waits(),
+            for_chrome: self.chrome.waits(),
+        }
+    }
+
+    /// The end of `wait`. Each time the app neither ends it nor begins another wait for a while, the app's clock
+    /// passes the shortest of its waits for the page if `passes`, so that the app gives up what the page never
+    /// does.
+    async fn soon<T>(&self, passes: bool, wait: impl Future<Output = Outcome<T>>) -> Outcome<T> {
         let clock = Clock::start(0);
-        let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
-        loop {
-            let shortest = waits.borrow().iter().min().copied();
-            let pause = pause
-                .filter(|_| shortest != Some(ACT))
-                .map(|pause| shortest.map_or(pause, |wait| wait.min(LONGEST).max(pause)));
-            let limit = Deadline::lasting(pause.map_or(Duration::from_mins(1), |_| IDLE));
-            let step = async {
-                select! {
-                    biased;
-                    done = &mut wait => Ok(Some(done)),
-                    begun = waits.changed() => begun.map(|()| None),
-                }
-            };
-            match (clock.within(limit, step).await, pause) {
-                (Ok(step), _) => {
+        let (mut wait, mut waits) = (pin!(wait), self.waits());
+        let ends = async {
+            loop {
+                let step = async {
+                    select! {
+                        biased;
+                        done = &mut wait => done.map(Some),
+                        begun = waits.begin() => begun.map(|()| None),
+                    }
+                };
+                if let Ok(step) = clock.within(Deadline::lasting(IDLE), step).await {
                     if let Some(done) = step? {
-                        return done;
+                        return Ok(done);
+                    }
+                } else if passes {
+                    let waits = waits.for_a_page.borrow().clone().into_iter();
+                    let for_the_page =
+                        waits.filter(|wait| *wait <= LONGEST && !OF_THE_APP.contains(wait));
+                    if let Some(shortest) = for_the_page.min() {
+                        self.seam.run(shortest);
                     }
                 }
-                (Err(_), Some(pause)) => self.seam.run(pause),
-                (Err(still), None) => return Err(still.into()),
+            }
+        };
+        match clock.within(TOO_LONG, ends).await {
+            Ok(done) => done,
+            Err(_) => {
+                let waits = self.waits();
+                let (page, chrome) = (waits.for_a_page.borrow(), waits.for_chrome.borrow());
+                Err(
+                    format!("the app still waits for a page {page:?}, for Chrome {chrome:?}")
+                        .into(),
+                )
             }
         }
     }
@@ -975,7 +1015,7 @@ async fn r11_25_the_steps_of_a_run_grow_in_place_up_to_the_press_on_submit() -> 
             ) {}
         }
     };
-    let steps = app.soon(Some(LIST_OPENS), is_over).await?;
+    let steps = app.soon(true, is_over).await?;
 
     assert_eq!(presses(&employer), 1);
     let done = [("opened", "done"), ("page", "done"), ("pressed", "done")];
@@ -1040,7 +1080,7 @@ async fn r9_5_the_steps_wait_while_the_candidate_has_the_page() -> Outcome {
             events.recv().await?;
         }
     };
-    let steps = app.soon(None, is_recorded).await?;
+    let steps = app.soon(false, is_recorded).await?;
     let waits = [
         ("opened", "done"),
         ("page", "waiting"),
@@ -1107,6 +1147,18 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
         [&json!(false), &json!("not_sent")]
     );
     Ok(form)
+}
+
+/// A busy computer starts Chrome in more time than a test gives the app to begin its next wait.
+#[tokio::test]
+async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
+    let app = App::that_runs_before_chrome("sleep 5").await?;
+    let (_employer, id) = application_on(&app, NICE, "").await?;
+    app.call("apply.start", json!({ "id": id })).await?;
+    let run = &app.ended(&id).await?["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+    app.closed().await
 }
 
 /// What a test run held back, as the folder of its pictures says it.
