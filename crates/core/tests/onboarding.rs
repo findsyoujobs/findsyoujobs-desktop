@@ -368,6 +368,7 @@ async fn r4_12_a_text_that_lists_places_is_each_of_them_and_a_name_the_user_has_
         ("Trinidad and Tobago", vec!["Trinidad and Tobago"]),
         ("Pune or Narnia", vec!["Pune or Narnia"]),
         ("Koregaon Park", vec!["Koregaon Park"]),
+        ("New Delhi or Pune", vec!["New Delhi, Delhi, India", pune]),
     ] {
         let app = start(ACTIONS)?;
         let place = json!({ "geonames_id": null, "label": typed, "kind": "typed" });
