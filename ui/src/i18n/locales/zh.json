@@ -1738,7 +1738,8 @@
       "tip_one": "请 {{number}} 人内推，然后在 {{days}}内发送申请",
       "tip_other": "请 {{number}} 人内推，然后在 {{days}}内发送申请",
       "tip_at_once_one": "请 {{number}} 人内推，并立即发送申请",
-      "tip_at_once_other": "请 {{number}} 人内推，并立即发送申请"
+      "tip_at_once_other": "请 {{number}} 人内推，并立即发送申请",
+      "at_once": "“{{button}}”会立即发送申请。"
     },
     "banner": {
       "signed_out": "{{site}} 让你退出了登录，发现于 {{when}}。",

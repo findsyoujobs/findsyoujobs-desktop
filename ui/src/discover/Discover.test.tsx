@@ -1650,12 +1650,15 @@ test("Start application says that it sends nothing, follows the resume until it 
   expect(await dialog.findByRole("region", { name: "Tailored resume" })).toBeTruthy();
 });
 
+const atOnce = "“Apply with referral” sends the application at once.";
+
 test("Apply with referral stands beside Start application once an account is connected, says what it does, and then says when the job applies", async () => {
   const core = full();
   core.referrals.hold({});
   const { user } = await launch(core);
   const button = press("Apply with referral");
   expect(hintOf(button)).toMatch(/^Asks 2 people for a referral, then sends the application within 2 days\. 1 to 3 AI calls\.$/);
+  expect(screen.queryByText(atOnce)).toBeNull();
   expect(await violations()).toEqual([]);
   tracks(core);
   await user.click(button);
@@ -1676,6 +1679,7 @@ test("a job offers no referral while no account is connected or the user asks no
   await emit(eventChannel, { type: "people.changed" } satisfies Event);
   const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Apply with referral" });
   expect(hintOf(button)).toMatch(/^Asks 1 person for a referral and sends the application at once\. /);
+  expect(screen.getByText(atOnce)).toBeTruthy();
   core.refusals.set("referrals.start", { code: "no_resume", detail: "no resume" });
   await user.click(button);
   expect(await screen.findByText("The application did not start")).toBeTruthy();

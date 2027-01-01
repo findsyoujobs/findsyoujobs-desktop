@@ -1756,7 +1756,8 @@
       "tip_other": "Chiede una segnalazione a {{number}} persone, poi invia la candidatura entro {{days}}",
       "tip_at_once_one": "Chiede una segnalazione a {{number}} persona e invia subito la candidatura",
       "tip_at_once_many": "Chiede una segnalazione a {{number}} di persone e invia subito la candidatura",
-      "tip_at_once_other": "Chiede una segnalazione a {{number}} persone e invia subito la candidatura"
+      "tip_at_once_other": "Chiede una segnalazione a {{number}} persone e invia subito la candidatura",
+      "at_once": "“{{button}}” invia subito la candidatura."
     },
     "banner": {
       "signed_out": "{{site}} ti ha disconnesso, visto: {{when}}.",

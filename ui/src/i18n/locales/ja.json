@@ -1738,7 +1738,8 @@
       "tip_one": "{{number}}人に紹介を頼み、{{days}}以内に応募を送信します",
       "tip_other": "{{number}}人に紹介を頼み、{{days}}以内に応募を送信します",
       "tip_at_once_one": "{{number}}人に紹介を頼み、応募をすぐに送信します",
-      "tip_at_once_other": "{{number}}人に紹介を頼み、応募をすぐに送信します"
+      "tip_at_once_other": "{{number}}人に紹介を頼み、応募をすぐに送信します",
+      "at_once": "「{{button}}」は応募をすぐに送信します。"
     },
     "banner": {
       "signed_out": "{{site}}からサインアウトされました（確認：{{when}}）。",

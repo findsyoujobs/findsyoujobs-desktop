@@ -1738,7 +1738,8 @@
       "tip_one": "Asks {{number}} person for a referral, then sends the application within {{days}}",
       "tip_other": "Asks {{number}} people for a referral, then sends the application within {{days}}",
       "tip_at_once_one": "Asks {{number}} person for a referral and sends the application at once",
-      "tip_at_once_other": "Asks {{number}} people for a referral and sends the application at once"
+      "tip_at_once_other": "Asks {{number}} people for a referral and sends the application at once",
+      "at_once": "“{{button}}” sends the application at once."
     },
     "banner": {
       "signed_out": "{{site}} signed you out, seen {{when}}.",
