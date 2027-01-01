@@ -1015,7 +1015,7 @@ async fn r11_25_the_steps_of_a_run_grow_in_place_up_to_the_press_on_submit() -> 
             ) {}
         }
     };
-    let steps = app.soon(Some(LIST_OPENS), is_over).await?;
+    let steps = app.soon(true, is_over).await?;
 
     assert_eq!(presses(&employer), 1);
     let done = [("opened", "done"), ("page", "done"), ("pressed", "done")];
@@ -1080,7 +1080,7 @@ async fn r9_5_the_steps_wait_while_the_candidate_has_the_page() -> Outcome {
             events.recv().await?;
         }
     };
-    let steps = app.soon(None, is_recorded).await?;
+    let steps = app.soon(false, is_recorded).await?;
     let waits = [
         ("opened", "done"),
         ("page", "waiting"),
