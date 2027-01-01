@@ -2387,6 +2387,11 @@ async fn r9_5_a_form_that_the_candidate_may_have_sent_gets_no_press_of_the_app()
         assert_eq!(ended, (&json!(status), 1), "{what}: {run:#}");
         may_be_out(&app, &id, run, &what).await;
     }
+    let clicks = |db: &Connection| {
+        Ok(db.query_row("SELECT sum(clicks) FROM apply_runs", [], |row| row.get(0))?)
+    };
+    let clicks: u32 = app.ctx.store.read(clicks).await?;
+    assert_eq!(clicks, 0, "the app pressed Submit");
     app.closed().await
 }
 
