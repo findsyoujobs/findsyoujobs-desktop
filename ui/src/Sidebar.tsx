@@ -79,6 +79,7 @@ function Rows({ shell, wide, row: shown, applications, live, track }: Pick<Props
   const [more, setMore] = useState<More>();
   const rows = rowsOf(shell, list.phase === "listed" ? list.cards : [], pages);
   const held = rows.find(({ card, is }) => card.id === more?.id && is !== "settled");
+  if (more && !held) setMore(undefined);
   return (
     <div className="scroll-pane mt-2 -me-2.5 flex min-h-0 flex-1 flex-col gap-px border-t border-line pt-1">
       {groups.map(({ is, tone, isOpen }) => {
