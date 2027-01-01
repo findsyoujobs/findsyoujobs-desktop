@@ -27,6 +27,7 @@ The launcher is a stand-in for the shipped binary. A run with this skill proves 
 - **The home folder and the keychain.** Each run has its own `home` folder with its own keychain, so no run opens yours. The launcher also turns off the dialogs of the macOS keychain. The shipped binary uses your home folder and your keychain, and macOS may ask you about a key.
 - **Focus, the Dock and the window's place.** The launcher takes no focus and no Dock icon. It puts all of the window but a 2 point strip past the right edge of the screen, above other windows and on every Space. A window with nothing on screen counts as hidden, and a hidden page stops its animations.
 - **The build.** It is a debug build with the UI embedded, as `tauri build` embeds it. It is not a signed release, a bundle or an installer.
+- **The stop before Submit.** `launch` turns the app's setting `stops_before_submit` on, so no form that the app fills goes out ([R11.46](../../../coding-agent/specs/11-applier.md#r11-46)). A user's app has it off.
 - **Input.** The driver builds its events in the page. A native menu, a system shortcut, the Tab key's move, a drag, a hover style and a window resize are outside it. Name them as not driven in your report.
 
 ## Launch
@@ -41,10 +42,13 @@ Launch is done only when the app's first screen is mounted, no part of the page 
 - The first screen is not mounted, or stays busy, for 30 s.
 - The first screen shows an alert, such as "The app could not start". The launch prints its text.
 - The door gives no answer in 15 s.
+- The app does not say in 15 s that its setting `stops_before_submit` is as this launch set it.
 
 A failed launch prints the cleanup command for its run. A first build took 48 s on an M-series Mac, and a later launch took 11 s.
 
 To drive a failure screen on purpose, add `--expect-alert`. Launch then passes only when the first screen shows an alert.
+
+`launch` turns `stops_before_submit` on, then asks the running app whether it is on. So the answer comes from the app that runs, and not from the build it came from. `launch --submits` turns the setting off instead. Then the app presses Submit on every form that it fills, so use it for the 1 run that sends a real application. The app changes the setting only while no form is on its way. A launch that would change it at another time fails, and stops the app. A launch with `--expect-alert` leaves the setting as it is.
 
 To test what the app keeps across a restart, run `qa.py quit --run <run>` and then `qa.py launch --run <run>`. The app starts again on the same data folder. It is the same binary if the code has not changed. To macOS, a rebuilt debug binary is another app, and it gets no key that the old one saved.
 
@@ -76,6 +80,7 @@ Each drive command acts on 1 control, prints the page afterwards, and exits 1 wi
 | `qa.py select --run <run> --role combobox --name "The app's language" --option "Deutsch"` | Picks an option of a `select` element |
 | `qa.py upload --run <run> --role button --name "Choose a file" --file <path>` | Hands the file to a file picker. The system's own file dialog does not open, so report it as not driven |
 | `qa.py press --run <run> --key Escape` | Sends the key to the focused control |
+| `qa.py apply --run <run> --application <id>` | Asks the running app whether it stops before Submit, and starts the form of the application once it says yes. It opens no page otherwise |
 | `qa.py wait --run <run> --line 'heading "General"'` | Waits up to 10 s until a snapshot line starts with the text. `--gone` waits until none does. `--seconds` sets the deadline |
 
 A snapshot looks like this:
@@ -99,7 +104,7 @@ Rules for a drive:
 - Use `--first` only when a recipe says so, because the controls that share the name do the same thing.
 - After a step whose result arrives later, use `wait`. Never sleep.
 - `press` sends `keydown` and `keyup` only. The browser's own reaction to a key, such as Tab moving the focus, does not happen.
-- The driver has no verb that calls the core or sets the app's state. Reach every state through the window.
+- 3 commands call the core: `launch` for the setting, `doctor` for `app.info`, and `apply` to start a form. Reach every other state through the window.
 
 ## Evidence
 
@@ -114,7 +119,7 @@ Evidence lives under `~/.findsyoujobs-qa/runs/`, outside git. Set `FINDSYOUJOBS_
 
 A proof meets these standards:
 
-- It drives the real path a user takes. It uses no test endpoint and no direct call to the core.
+- It drives the real path a user takes. It uses no test endpoint and no direct call to the core. `qa.py apply` is such a call, so a proof of the button "Send to" clicks that button.
 - It shows the action and the state that follows: a shot before, the step, a shot after.
 - It checks the side effect too. For a saved setting, quit, launch on the same run and read the setting again. `qa.py quit` lists the files the app left in its data folder. It fails, with the end of the log, when the app had already ended by itself.
 - Look at each picture you cite. A snapshot can pass while the screen looks wrong.
@@ -142,7 +147,7 @@ Run `qa.py cleanup --run <run>` for every run you launched, after a failure too.
 2 test files cover the helpers. Run both after you change one:
 
 - `cargo test -p findsyoujobs --test qa` starts the launcher and runs `driver.js` in a real webview, on a page the test builds.
-- `python3 -m unittest discover -s .github/scripts -p test_verify_skill.py` runs `qa.py` against a stand-in launcher. It covers an app that never opens its door, a first screen that never mounts or shows an alert, a door that never answers, an app that crashed before a quit, and a cleanup after a failed launch.
+- `python3 -m unittest discover -s .github/scripts -p test_verify_skill.py` runs `qa.py` against a stand-in launcher. It covers an app that never opens its door, a first screen that never mounts or shows an alert, a door that never answers, an app that crashed before a quit, a cleanup after a failed launch, and an app that does not stop before Submit.
 
 ## Keeping the map current
 

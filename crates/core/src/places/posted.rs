@@ -1048,6 +1048,11 @@ mod tests {
                 "Santa Clara | Villa Clara Province | Cuba",
             ),
             ("Bellevue", "Bellevue | Washington | United States"),
+            (
+                "Visakhapatnam, India",
+                "Visakhapatnam | Andhra Pradesh | India",
+            ),
+            ("Secunderabad", "Secunderabad | Telangana | India"),
             ("Washington", " | Washington | United States"),
             ("Home Based - APAC", ""),
             ("Remote", ""),

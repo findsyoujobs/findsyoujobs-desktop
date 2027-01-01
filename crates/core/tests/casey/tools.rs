@@ -1,6 +1,8 @@
 use findsyoujobs_core::dispatch::{ACTIONS, Agent, Cost};
-use serde_json::json;
+use findsyoujobs_store::Connection;
+use serde_json::{Deserializer, Value, json};
 
+use super::turn::told;
 use super::{App, Outcome, calls, says, shown};
 
 #[tokio::test]
@@ -98,5 +100,71 @@ async fn j13_3_a_tool_that_casey_may_not_call_fails_with_its_code_and_the_turn_g
         .json()?
         .to_string();
     assert!(last.contains("only the user edits their resume"), "{last}");
+    Ok(())
+}
+
+/// 2 calls in the last millisecond of November, then 48 in December, all on the plan.
+const CALLS: &str = "WITH RECURSIVE number(n) AS (
+        SELECT 1 UNION ALL SELECT n + 1 FROM number WHERE n < 50
+    )
+    INSERT INTO llm_calls (id, kind, provider, model, tokens_in, tokens_out, cost_usd, cost_source,
+        state, created_at)
+    SELECT 'call ' || n,
+        CASE WHEN n <= 33 THEN 'apply' WHEN n <= 49 THEN 'tailor' ELSE 'extract' END,
+        'claude', 'claude-sonnet-5-6', 1000 * n, 10 * n, 0.5, 'plan', 'ok',
+        unixepoch('2026-12-01', 'utc') * 1000 + CASE WHEN n <= 2 THEN -1 ELSE (n - 3) * 60000 END
+    FROM number";
+
+/// What `usage.summary` gives Casey's model for this span, with the text that tells it what the span is.
+async fn used(by: &str) -> Outcome<(String, Value)> {
+    let app = App::new().await?;
+    let keep = |db: &Connection| Ok(db.execute_batch(CALLS)?);
+    app.ctx.store.write(keep).await?;
+    let looks = calls("I look it up.", "usage.summary", json!({ "by": by }));
+    app.asked("What did AI cost me this month?", &[looks, says("$0.")])
+        .await?;
+    let request = app.fake.requests().pop().ok_or("no request")?;
+    let system = request.json()?["messages"][0]["content"].to_string();
+    let last = told(&request)?;
+    let answer = last
+        .iter()
+        .find_map(|(_, text)| text.split_once("returned]\n"));
+    let (_, answer) = answer.ok_or_else(|| format!("no answer of the tool: {last:?}"))?;
+    let mut answer = Deserializer::from_str(answer).into_iter::<Value>();
+    Ok((system, answer.next().ok_or("an empty answer")??))
+}
+
+const OWN_CALL: (i64, i64) = (2_400, 310);
+
+#[tokio::test]
+async fn casey_reads_the_calls_and_the_tokens_of_this_month_as_the_app_kept_them() -> Outcome {
+    let (_, used) = used("day").await?;
+    let of_december: i64 = (3..=50).sum();
+    assert_eq!(used["total"]["calls"], 49);
+    assert_eq!(used["total"]["plan"], 48);
+    assert_eq!(used["total"]["tokens_in"], 1_000 * of_december + OWN_CALL.0);
+    assert_eq!(used["total"]["tokens_out"], 10 * of_december + OWN_CALL.1);
+    let kinds = used["kinds"].as_array().ok_or("no kinds")?;
+    let mut kinds: Vec<_> = kinds
+        .iter()
+        .map(|kind| (kind["kind"].as_str(), kind["used"]["calls"].as_i64()))
+        .collect();
+    kinds.sort_unstable();
+    let counted = [("apply", 31), ("chat", 1), ("extract", 1), ("tailor", 16)];
+    assert_eq!(
+        kinds,
+        counted.map(|(kind, calls)| (Some(kind), Some(calls)))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn casey_reads_that_the_totals_by_month_go_back_to_the_first_call() -> Outcome {
+    let (system, used) = used("month").await?;
+    assert_eq!(used["total"]["calls"], 51);
+    assert!(
+        system.contains("this month by day") && system.contains("since the first call by month"),
+        "{system}"
+    );
     Ok(())
 }
