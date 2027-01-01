@@ -116,6 +116,7 @@ fn r11_25_a_run_keeps_what_it_did_and_when_in_the_order_it_did_it() -> Outcome {
     apply::did(&db, &run, StepKind::Taken, 9)?;
     apply::did(&db, &run, StepKind::HandedBack, 7)?;
     apply::turned(&db, &run, 2, 10)?;
+    apply::turned(&db, &run, 2, 11)?;
     let did = [
         (StepKind::Opened, None, 3),
         (StepKind::Page, Some(1), 3),
@@ -202,6 +203,36 @@ fn r11_25_an_answer_keeps_when_the_page_held_it() -> Outcome {
         [(AnswerState::Failed, None)],
         "the page lost it"
     );
+    Ok(())
+}
+
+#[test]
+fn r11_25_a_page_keeps_the_fields_that_it_has_now_and_the_card_gets_the_decided_ones() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    let field = |page, position, label: &str, source| Answer {
+        page,
+        position,
+        section: String::new(),
+        label: label.to_owned(),
+        required: true,
+        source,
+        answer: String::new(),
+        state: AnswerState::Planned,
+        filled_at: None,
+    };
+    let decided = Source::Applicant;
+    apply::write_page(&db, &run, 1, &[field(1, 0, "Resume", decided)])?;
+    let seen = ["Email", "Fax"].map(|label| (label, Source::LeftEmpty));
+    let page = (0..)
+        .zip(seen)
+        .map(|(at, (label, source))| field(2, at, label, source));
+    apply::write_page(&db, &run, 2, &page.collect::<Vec<_>>())?;
+    apply::write_page(&db, &run, 2, &[field(2, 0, "Email", Source::LeftEmpty)])?;
+    let labels =
+        |answers: Vec<Answer>| answers.into_iter().map(|one| one.label).collect::<Vec<_>>();
+    assert_eq!(labels(apply::fields(&db, &run)?), ["Resume", "Email"]);
+    assert_eq!(labels(apply::answers(&db, &run)?), ["Resume"]);
     Ok(())
 }
 

@@ -26,7 +26,7 @@ use findsyoujobs_core::apply::{self, page::OpenPage};
 use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
-use findsyoujobs_core::error::CoreError;
+use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
@@ -940,6 +940,14 @@ async fn r9_5_what_the_candidate_types_in_the_form_stays_after_the_hand_back() -
     };
     assert_eq!(of("First Name"), ["candidate", "k", "filled"]);
     assert_eq!(of("Last Name"), ["applicant", "Verma", "filled"]);
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let fields = steps["steps"][1]["fields"].as_array().into_iter().flatten();
+    let has_time = |label: &str| {
+        let mut own = fields.clone().filter(|field| field["label"] == label);
+        own.next().map(|field| field["filled_at"].is_i64())
+    };
+    assert_eq!(has_time("First Name"), Some(false), "nobody saw them type");
+    assert_eq!(has_time("Last Name"), Some(true));
     app.closed().await
 }
 
@@ -1018,8 +1026,8 @@ async fn r11_25_the_steps_of_a_run_grow_in_place_up_to_the_press_on_submit() -> 
     let steps = app.soon(true, is_over).await?;
 
     assert_eq!(presses(&employer), 1);
-    let done = [("opened", "done"), ("page", "done"), ("pressed", "done")];
-    assert_eq!(said_of(&steps), done);
+    let ended = [("opened", "done"), ("page", "done"), ("pressed", "waiting")];
+    assert_eq!(said_of(&steps), ended, "the page said nothing of the form");
     typed.dedup();
     let in_order: Vec<_> = labels
         .iter()
@@ -1052,7 +1060,7 @@ async fn r11_25_a_stop_in_the_middle_keeps_a_mark_on_what_the_page_held() -> Out
 
     let after = app.call("apply.steps", json!({ "id": id })).await?;
     assert!(!after["ended_at"].is_null());
-    assert_eq!(said_of(&after), [("opened", "done"), ("page", "done")]);
+    assert_eq!(said_of(&after), [("opened", "done"), ("page", "stopped")]);
     let held = |steps: &Value| {
         let fields = fields_of(steps).into_iter();
         let held = fields.filter(|(_, state)| state == "filled");
@@ -1070,17 +1078,8 @@ async fn r11_25_a_stop_in_the_middle_keeps_a_mark_on_what_the_page_held() -> Out
 async fn r9_5_the_steps_wait_while_the_candidate_has_the_page() -> Outcome {
     let (app, _employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
-    let is_recorded = async {
-        loop {
-            let mut events = app.ctx.events.subscribe();
-            let steps = app.call("apply.steps", json!({ "id": id })).await?;
-            if said_of(&steps).iter().any(|(kind, _)| *kind == "taken") {
-                return Ok(steps);
-            }
-            events.recv().await?;
-        }
-    };
-    let steps = app.soon(false, is_recorded).await?;
+    let is_taken = |steps: &Value| said_of(steps).iter().any(|(kind, _)| *kind == "taken");
+    let steps = listed(&app, &id, is_taken).await?;
     let waits = [
         ("opened", "done"),
         ("page", "waiting"),
@@ -1098,8 +1097,311 @@ async fn r9_5_the_steps_wait_while_the_candidate_has_the_page() -> Outcome {
         .await?;
     app.ended(&id).await?;
     let steps = app.call("apply.steps", json!({ "id": id })).await?;
-    let done = ["opened", "page", "taken", "handed_back", "pressed"].map(|kind| (kind, "done"));
-    assert_eq!(said_of(&steps), done);
+    let over = ["opened", "page", "taken", "handed_back"].map(|kind| (kind, "done"));
+    let ended = [&over[..], &[("pressed", "waiting")]].concat();
+    assert_eq!(said_of(&steps), ended);
+    app.closed().await
+}
+
+/// The steps of a run, once the list is as `is_it` says.
+async fn listed(app: &App, id: &Value, is_it: impl Fn(&Value) -> bool) -> Outcome<Value> {
+    let is_there = async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            let steps = app.call("apply.steps", json!({ "id": id })).await?;
+            if is_it(&steps) {
+                return Ok(steps);
+            }
+            while !matches!(
+                events.recv().await?,
+                Event::PagesChanged | Event::OperationChanged { .. }
+            ) {}
+        }
+    };
+    app.soon(true, is_there).await
+}
+
+/// The number of each page of a run and the labels of its fields.
+fn pages_of(steps: &Value) -> Vec<(u64, Vec<String>)> {
+    let steps = steps["steps"].as_array().into_iter().flatten();
+    let pages = steps.filter(|step| step["kind"] == "page");
+    let pages = pages.map(|page| {
+        let fields = page["fields"].as_array().into_iter().flatten();
+        let labels = fields.map(|field| field["label"].as_str().unwrap_or_default().to_owned());
+        (page["page"].as_u64().unwrap_or_default(), labels.collect())
+    });
+    pages.collect()
+}
+
+/// A click of the candidate at `x` and `y`, each a part of the page's width and height.
+async fn clicks(app: &App, page: &Value, x: f64, y: f64) -> Outcome {
+    let at = |action: &str, held: bool| json!({ "type": "mouse", "action": action, "x": x, "y": y, "held": held, "wheel": 0.0 });
+    let events = [at("mousePressed", true), at("mouseReleased", false)];
+    app.call("browser.input", json!({ "page": page, "events": events }))
+        .await?;
+    Ok(())
+}
+
+/// NICE's form, and a script of ours in the place of its server. The first press gets an error on the phone,
+/// the second the code step that `code-step.json` recorded, the third a frame in the place of a CAPTCHA, and
+/// a click of the candidate on that frame sends the form.
+const NICE_WANTS_MORE: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+    r##"<script>
+const form = document.getElementById("application-form");
+const send = form.querySelector("[type=submit]");
+const phone = document.getElementById("phone");
+const refuse = () => {
+  const error = Object.assign(document.createElement("p"), { id: "phone-error", className: "helper-text--error", textContent: "Enter a valid phone number" });
+  phone.after(error);
+  phone.setAttribute("aria-invalid", "true");
+  phone.addEventListener("input", () => { error.remove(); phone.setAttribute("aria-invalid", "false"); }, { once: true });
+};
+const askTheCode = () => {
+  const boxes = document.createElement("fieldset");
+  boxes.innerHTML = "<legend>A verification code was sent to asha@example.com.</legend>" + "<input maxlength='1' aria-label='Security code' aria-required='true'>".repeat(8);
+  send.before(boxes);
+  const isOff = () => { send.disabled = [...boxes.querySelectorAll("input")].some((one) => !one.value); };
+  boxes.addEventListener("input", isOff);
+  isOff();
+};
+const showAPuzzle = () => {
+  const frame = Object.assign(document.createElement("iframe"), { title: "recaptcha", srcdoc: "<html onclick='parent.thanks()'>A puzzle" });
+  frame.style.cssText = "position: fixed; inset: 0; width: 100%; height: 100%; background: white";
+  document.body.append(frame);
+};
+window.thanks = () => { document.body.innerHTML = "<h1>Thank you for applying.</h1>"; };
+const answers = [refuse, askTheCode, showAPuzzle];
+form.addEventListener("submit", (event) => { event.preventDefault(); answers.shift()(); });
+</script>"##
+);
+
+#[tokio::test]
+async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (app, _employer, id) = answering(NICE_WANTS_MORE, &said, "Kafka").await?;
+    let form = app
+        .recorded(&id, |form| {
+            !form["code"].is_null() || form["going"].is_null()
+        })
+        .await?;
+    assert!(!form["code"].is_null(), "{}", form["runs"][0]);
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let mut wanted = vec![
+        ("opened", "done"),
+        ("page", "done"),
+        ("pressed", "done"),
+        ("refused", "done"),
+        ("pressed", "done"),
+    ];
+    let waits = [("code_asked", "waiting"), ("submit", "planned")];
+    assert_eq!(said_of(&steps), [&wanted[..], &waits].concat());
+
+    let code = json!({ "id": id, "code": "hQ7rTz42" });
+    app.call("apply.code", code).await?;
+    let puzzle = ("puzzle", "waiting");
+    let is_shown =
+        |steps: &Value| said_of(steps).last() == Some(&puzzle) || steps["ended_at"].is_i64();
+    let steps = listed(&app, &id, is_shown).await?;
+    wanted.extend(["code_asked", "code_typed", "pressed"].map(|kind| (kind, "done")));
+    assert_eq!(said_of(&steps), [&wanted[..], &[puzzle]].concat());
+
+    let live = app.call("browser.pages", json!({})).await?;
+    let page = live["pages"][0]["id"].clone();
+    let drive = json!({ "page": page });
+    app.call("browser.take_control", drive.clone()).await?;
+    clicks(&app, &page, 0.5, 0.5).await?;
+    app.call("browser.hand_back", drive).await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted");
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    wanted.extend(["puzzle", "taken", "handed_back"].map(|kind| (kind, "done")));
+    assert_eq!(said_of(&steps), wanted);
+    app.closed().await
+}
+
+/// NICE's form, and a cover of ours over its submit, as a banner that the app can't close.
+const NICE_COVERED: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+    r#"<script>
+const place = document.querySelector(".application--submit");
+const cover = document.createElement("div");
+place.style.position = "relative";
+cover.style.cssText = "position: absolute; inset: 0; background: white";
+place.append(cover);
+</script>"#
+);
+
+#[tokio::test]
+async fn r11_25_a_submit_that_nobody_could_press_is_no_step() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (app, employer, id) = answering(NICE_COVERED, &said, "Kafka").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(
+        (&run["status"], &run["code"]),
+        (&json!("failed"), &json!("form_stuck"))
+    );
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    assert_eq!(said_of(&steps), [("opened", "done"), ("page", "failed")]);
+    assert_eq!(presses(&employer), 0);
+    app.closed().await
+}
+
+/// NICE's form in 2 pages. A script of ours hides its questions behind a "Next", because no recording in the
+/// repo has a second page.
+const NICE_IN_2_PAGES: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+    r#"<script>
+const [about, more] = document.querySelectorAll(".application--questions");
+const last = document.querySelector(".application--submit");
+const next = Object.assign(document.createElement("button"), { type: "button", textContent: "Next" });
+next.style.cssText = "position: fixed; right: 0; bottom: 0; width: 8%; height: 8%";
+more.style.display = last.style.display = "none";
+next.addEventListener("click", () => {
+  about.remove();
+  more.style.display = last.style.display = "";
+  next.remove();
+});
+document.body.append(next);
+[...document.querySelectorAll("button")].find((button) => button.textContent === "Apply").remove();
+</script>"#
+);
+
+#[tokio::test]
+async fn r11_25_each_page_of_a_form_is_a_step_with_its_own_fields() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (app, employer, id) = answering(NICE_IN_2_PAGES, &said, "Kafka").await?;
+    app.ended(&id).await?;
+    app.candidate_says(&said, "Kafka").await?;
+    app.ended(&id).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let kinds: Vec<_> = said_of(&steps).into_iter().map(|(kind, _)| kind).collect();
+    assert_eq!(kinds, ["opened", "page", "page", "pressed"], "{steps}");
+    let pages = pages_of(&steps);
+    assert_eq!((pages[0].0, pages[1].0), (1, 2));
+    let has = |at: usize, label: &str| pages[at].1.iter().any(|one| one == label);
+    assert!(has(0, "First Name") && !has(1, "First Name"));
+    assert!(has(1, TYPED_LAST) && !has(0, TYPED_LAST));
+    assert_eq!(presses(&employer), 1);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r9_5_a_page_that_the_candidate_turns_keeps_its_number_and_its_fields() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (app, _employer, id) = answering(NICE_IN_2_PAGES, &said, "Kafka").await?;
+    let page = app.given_away(&id, Value::is_object).await?;
+    let is_taken = |steps: &Value| said_of(steps).iter().any(|(kind, _)| *kind == "taken");
+    let before = pages_of(&listed(&app, &id, is_taken).await?);
+    assert_eq!(before.len(), 1);
+    assert!(before[0].1.len() > 3, "{before:?}");
+    clicks(&app, &page, 0.97, 0.97).await?;
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    let after = pages_of(&app.call("apply.steps", json!({ "id": id })).await?);
+    let numbers: Vec<_> = after.iter().map(|(number, _)| *number).collect();
+    assert_eq!(numbers, [1, 2], "{after:?}");
+    assert_eq!(after[0], before[0]);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r9_5_a_form_that_the_candidate_takes_before_the_app_read_it_begins_at_page_1() -> Outcome {
+    let (app, _employer, id) = posted(NICE).await?;
+    app.call("apply.start", json!({ "id": id })).await?;
+    let is_open = async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            let live = app.call("browser.pages", json!({})).await?;
+            if !live["pages"][0]["id"].is_null() {
+                return Ok(live["pages"][0]["id"].clone());
+            }
+            events.recv().await?;
+        }
+    };
+    let drive = json!({ "page": app.soon(true, is_open).await? });
+    app.call("browser.take_control", drive.clone()).await?;
+    let is_taken = |steps: &Value| {
+        said_of(steps)
+            .last()
+            .is_some_and(|last| last.1 == "planned")
+            && said_of(steps).contains(&("taken", "waiting"))
+    };
+    let steps = listed(&app, &id, is_taken).await?;
+    assert_eq!(pages_of(&steps), [], "the app has not read it");
+    app.call("browser.hand_back", drive).await?;
+    app.ended(&id).await?;
+    let pages = pages_of(&app.call("apply.steps", json!({ "id": id })).await?);
+    assert_eq!(pages.len(), 1);
+    assert_eq!(pages[0].0, 1);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_25_a_run_that_stops_to_ask_keeps_what_it_decided_and_what_it_asks() -> Outcome {
+    let (app, employer, id) = posted(NICE).await?;
+    let form = app.applied(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "waiting_for_user");
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    assert_eq!(said_of(&steps), [("opened", "done"), ("page", "waiting")]);
+    let fields = steps["steps"][1]["fields"].as_array();
+    let fields = fields.cloned().unwrap_or_default();
+    let of = |label: &str| {
+        let mut own = fields.iter().filter(|field| field["label"] == label);
+        own.next()
+            .map(|field| [&field["answer"], &field["source"], &field["state"]])
+    };
+    let decided = [
+        &json!("asha@example.com"),
+        &json!("applicant"),
+        &json!("planned"),
+    ];
+    assert_eq!(of("Email"), Some(decided));
+    let asked = form["questions"].as_array().into_iter().flatten();
+    let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
+    assert!(asked.len() > 3, "{asked:?}");
+    for label in asked {
+        let open = [&json!(""), &Value::Null, &json!("planned")];
+        assert_eq!(of(label), Some(open), "{label}");
+    }
+    let kept = form["answers"].as_array().into_iter().flatten();
+    assert_eq!(
+        kept.count(),
+        fields
+            .iter()
+            .filter(|field| !field["source"].is_null())
+            .count(),
+        "the card lists only what the app decided"
+    );
+    assert_eq!(presses(&employer), 0);
+
+    let nobody = app.call("apply.steps", json!({ "id": "nobody" })).await;
+    assert_eq!(
+        nobody.err().map(|error| error.code()),
+        Some(ErrorCode::UnknownApplication)
+    );
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r9_5_a_store_that_keeps_no_step_ends_no_form_that_may_be_out() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    let refuse = "CREATE TRIGGER no_room BEFORE INSERT ON run_steps
+        WHEN NEW.kind IN ('taken', 'handed_back') BEGIN SELECT RAISE(ABORT, 'no room'); END";
+    app.ctx
+        .store
+        .write(move |db| Ok(db.execute_batch(refuse)?))
+        .await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let kinds: Vec<_> = said_of(&steps).into_iter().map(|(kind, _)| kind).collect();
+    assert_eq!(kinds, ["opened", "page", "pressed"]);
+    assert_eq!(presses(&employer), 1);
     app.closed().await
 }
 

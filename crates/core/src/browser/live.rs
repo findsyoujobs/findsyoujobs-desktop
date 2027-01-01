@@ -217,12 +217,12 @@ impl Live {
         self.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// What the run of an application does on the page of its form, and whether the candidate has the page.
-    pub(crate) fn ahead(&self, application_id: &str) -> Option<(Ahead, bool)> {
+    /// What the run of an application does on the page of its form.
+    pub(crate) fn ahead(&self, application_id: &str) -> Option<Ahead> {
         let open = self.open();
         let mut own = open.iter();
         let own = own.find(|open| open.application_id.as_deref() == Some(application_id))?;
-        Some((own.ahead.clone()?, own.page.driver() != Driver::App))
+        own.ahead.clone()
     }
 
     pub(crate) fn changed(&self) {

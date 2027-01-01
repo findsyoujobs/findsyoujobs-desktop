@@ -77,10 +77,12 @@ const PLAN: &str = "INSERT INTO form_answers
     ON CONFLICT (run_id, page, position) DO UPDATE SET section = excluded.section,
         label = excluded.label, required = excluded.required, source = excluded.source,
         answer = excluded.answer, state = excluded.state, filled_at = excluded.filled_at";
+const CLEAR_PAGE: &str = "DELETE FROM form_answers WHERE run_id = ?1 AND page = ?2";
 const ANSWERS: &str = "SELECT page, position, section, label, required, source, answer, state,
         filled_at
     FROM form_answers WHERE run_id = ?1 ORDER BY page, position";
-const DID: &str = "INSERT INTO run_steps (run_id, kind, page, at) VALUES (?1, ?2, ?3, ?4)";
+const DID: &str = "INSERT INTO run_steps (run_id, kind, page, at) VALUES (?1, ?2, ?3, ?4)
+    ON CONFLICT (run_id, page) DO NOTHING";
 const STEPS: &str = "SELECT kind, page, at FROM run_steps WHERE run_id = ?1 ORDER BY id";
 const NEVER_PRESSED: &str = "DELETE FROM run_steps WHERE id =
     (SELECT MAX(id) FROM run_steps WHERE run_id = ?1 AND kind = 'pressed')";
@@ -114,6 +116,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     SENT,
     TO_RESUME,
     PLAN,
+    CLEAR_PAGE,
     ANSWERS,
     DID,
     STEPS,
@@ -331,6 +334,13 @@ pub struct Answer {
     pub filled_at: Option<i64>,
 }
 
+impl Answer {
+    /// Whether the run saw the field and has not decided what goes in it.
+    pub fn is_undecided(&self) -> bool {
+        self.state == AnswerState::Planned && self.source == Source::LeftEmpty
+    }
+}
+
 /// 1 thing that a run did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
@@ -416,7 +426,7 @@ pub fn did(db: &Connection, run_id: &str, kind: StepKind, at: i64) -> Result<(),
     Ok(())
 }
 
-/// Keeps that a run read a page of its form.
+/// Keeps that a run read a page of its form, the first time that it did.
 pub fn turned(db: &Connection, run_id: &str, page: u32, at: i64) -> Result<(), StoreError> {
     db.execute(DID, (run_id, StepKind::Page.to_string(), page, at))?;
     Ok(())
@@ -592,7 +602,26 @@ pub fn write_answers(db: &Connection, run_id: &str, answers: &[Answer]) -> Resul
     Ok(())
 }
 
+/// Keeps `fields` as all that a page has.
+pub fn write_page(
+    db: &Connection,
+    run_id: &str,
+    page: u32,
+    fields: &[Answer],
+) -> Result<(), StoreError> {
+    db.execute(CLEAR_PAGE, (run_id, page))?;
+    write_answers(db, run_id, fields)
+}
+
+/// What a run decided for each field.
 pub fn answers(db: &Connection, run_id: &str) -> Result<Vec<Answer>, StoreError> {
+    let mut answers = fields(db, run_id)?;
+    answers.retain(|answer| !answer.is_undecided());
+    Ok(answers)
+}
+
+/// Each field that a run saw, with its answer if the run decided on one.
+pub fn fields(db: &Connection, run_id: &str) -> Result<Vec<Answer>, StoreError> {
     let mut query = db.prepare(ANSWERS)?;
     let rows = query.query_map([run_id], |row| {
         Ok(Answer {
