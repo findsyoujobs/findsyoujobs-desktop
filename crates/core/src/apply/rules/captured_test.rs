@@ -203,11 +203,11 @@ fn only_a_question_about_a_notice_period_gets_the_days_of_notice() -> Outcome {
             "What is your official Notice Period",
             "picks ≤30 Days - Non Negotiable",
         ),
-        ("pwc", "How much notice must you provide", "writes 30 days"),
+        ("pwc", "How much notice must you provide", "asks a model"),
         (
             "yipitdata",
             "When is the earliest you can start",
-            "writes 30 days. Earliest start date: 24 January 2027",
+            "asks a model",
         ),
         ("opengov", "Notice period in days", "picks 30 days"),
     ])

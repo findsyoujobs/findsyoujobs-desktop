@@ -4,7 +4,8 @@
 
 use super::form::{Control, Field, FieldKey};
 use super::rules::{
-    COUNTRY, FIRST_NAME, FULL_NAME, LAST_NAME, PHONE, Part, REGION, asks_city, question_of,
+    COUNTRY, FIRST_NAME, FULL_NAME, LAST_NAME, PHONE, Part, REGION, asks_city, asks_fact,
+    question_of, words_asked,
 };
 use super::words::Said;
 
@@ -141,6 +142,46 @@ const NAMES_THE_CANDIDATE: [&str; 37] = [
     "street",
     "you",
     "your",
+];
+/// Words of the headings that live forms put over questions on the candidate's pay, notice and right to work.
+const OVER_THE_FACTS: [&str; 37] = [
+    "annual",
+    "application",
+    "authorisation",
+    "authorization",
+    "autofill",
+    "availability",
+    "available",
+    "compensation",
+    "completed",
+    "contract",
+    "ctc",
+    "custom",
+    "date",
+    "descriptions",
+    "document",
+    "eligibility",
+    "expectations",
+    "expected",
+    "form",
+    "from",
+    "general",
+    "job",
+    "location",
+    "notice",
+    "period",
+    "positions",
+    "preliminary",
+    "question",
+    "questionnaire",
+    "questions",
+    "resume",
+    "right",
+    "salary",
+    "screening",
+    "start",
+    "to",
+    "work",
 ];
 const NAMES_THE_FORM_OR_THE_LAW: [&str; 7] = [
     "application",
@@ -315,6 +356,9 @@ pub(super) fn mark_those_that_may_be_of_another(
         };
         field.may_be_of_another = match is_a_contact {
             true => !own.contains(key),
+            false if asks_fact(&words_asked(key, field)) => {
+                Part::of(key).is_none() && !stands_over_the_facts(key, field)
+            }
             false => {
                 let is_own = says_your(key) || names_the_candidate(key) || names_the_law(key);
                 let is_of_the_resume = Part::of(key).is_some();
@@ -376,6 +420,17 @@ fn says_your(key: &FieldKey) -> bool {
 
 fn names_the_candidate(key: &FieldKey) -> bool {
     place_of(key).into_iter().all(names_nobody_else)
+}
+
+/// Whether no heading over a question on a fact can name another person. A form can repeat the question there.
+fn stands_over_the_facts(key: &FieldKey, field: &Field) -> bool {
+    let asked = words_asked(key, field);
+    place_of(key).into_iter().all(|heading| {
+        let said = Said::new(heading);
+        names_nobody_else(heading)
+            || said == asked
+            || said.without(&NAMES_THE_CANDIDATE).is_only(&OVER_THE_FACTS)
+    })
 }
 
 /// Whether the heading over a field names the application or the law, such as the questions on equal employment.

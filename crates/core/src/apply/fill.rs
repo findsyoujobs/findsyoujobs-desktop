@@ -11,7 +11,7 @@ use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Stat
 use super::ask::{self, Given, Material};
 use super::contact::{Contact, mark_those_that_may_be_of_another};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
-use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
+use super::rules::{Decision, Fill, Me, Part, SOURCE, Topic, is_phone_code};
 use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, HeldBack, PageError, Watched};
 use crate::clock::Deadline;
@@ -57,7 +57,9 @@ pub(super) struct Asked {
     pub head: Option<String>,
     /// What the form said of the last answer.
     pub error: Option<String>,
-    /// Whether the model says only whose contact the field asks for.
+    /// The facts of the candidate that it asks for. No line of the resume answers such a question.
+    pub topics: Vec<Topic>,
+    /// Whether the model says only whose contact or fact the field asks for.
     pub asks_whose: bool,
 }
 
@@ -421,10 +423,7 @@ impl Filler {
                 Decision::Fill(fill, source) => self.keep(&spot, &options, Some(fill), source),
                 Decision::Leave => self.keep(&spot, &options, None, Source::LeftEmpty),
                 Decision::AskCandidate => unknown.push(self.asking(&spot, &options)),
-                Decision::AskOnce(asked, answers) => {
-                    let ask = |asked: &String| (spot.key.clone(), once(asked, answers));
-                    unknown.extend(asked.iter().map(ask));
-                }
+                Decision::AskOnce(asking) => unknown.push((spot.key, asking)),
                 Decision::NeedsFile => {
                     let label = spot.field.label;
                     return Err(Stop::new(Status::Blocked, ErrorCode::FileNeeded, label));
@@ -435,6 +434,7 @@ impl Filler {
                 }
                 Decision::AskModel | Decision::AskWhose => asked.push(Asked {
                     asks_whose: matches!(decision, Decision::AskWhose),
+                    topics: self.me.topics(&spot.key, &spot.field),
                     head: self.me.head(&spot.key).cloned(),
                     error: wrong.map(|wrong| wrong.error.clone()),
                     options,

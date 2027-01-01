@@ -509,10 +509,11 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
     let skill = skill.ok_or("Casey never asked about embeddings")?;
     assert_eq!(skill["options"], json!(["Yes", "No"]));
     for question in &asked {
-        let answer = if question["label"] == SKILL {
-            "No"
-        } else {
-            "30"
+        let label = question["label"].as_str().unwrap_or_default();
+        let answer = match label {
+            SKILL => "No",
+            _ if label.contains(" pay ") => "90000",
+            _ => "30",
         };
         let input = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", input).await?;
@@ -826,6 +827,9 @@ async fn r11_4_a_model_that_writes_the_candidates_own_phone_is_told_so_for_each_
 {
     let form = include_str!("../../../fixtures/apply/forminator-yes-no-boxes.html");
     let (app, _employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", own).await?;
     let takes_text = |one: &Value| one["options"].is_null();
     app.llm.otherwise(move |asked| {
         let asked = questions(asked).unwrap_or_default().into_iter();
@@ -890,6 +894,7 @@ async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street()
     let (app, _employer, id) = posted(form).await?;
     let mut own = facts();
     own["street"] = json!("7 Palm Road");
+    own["notice"] = json!({ "type": "working", "days": 30 });
     app.call("applicant.save", own).await?;
     app.applied(&id).await?;
     let said = [("State (", "Alabama"), ("Zip", "411001")];
@@ -931,7 +936,13 @@ fn a_model_says_whose(app: &App, whose: fn(&Value) -> &'static str) {
     app.llm.otherwise(move |asked| {
         let asked = questions(asked).unwrap_or_default().into_iter();
         let asked = asked.filter(|one| one["whose"] == true);
-        let answers = asked.map(|one| json!({ "id": one["id"], "answer": whose(&one) }));
+        let answers = asked.map(|one| {
+            let (whose, why) = match whose(&one) {
+                "candidate" if one["facts"] == true => ("nobody named", "no person"),
+                whose => (whose, ""),
+            };
+            json!({ "id": one["id"], "answer": whose, "evidence": why })
+        });
         streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
     });
 }
@@ -1033,6 +1044,73 @@ async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidate
         ["Phone Number", "+91 22 4000 5678"],
     ];
     assert_eq!(theirs, expected, "{:#}", form["runs"][0]);
+    app.closed().await
+}
+
+/// Coupa's form asks for the pay and the notice under "1. India/LATAM".
+#[tokio::test]
+async fn r11_47_a_model_says_whose_pay_a_form_asks_for_and_only_the_candidates_own_goes_in()
+-> Outcome {
+    const PAY: &str = "What are your salary expectations (in local currency)?";
+    const NOTICE: &str = "For India-based roles: What is your notice period (in days)?";
+    let form = include_str!("../../../fixtures/apply/lever-pronouns.html");
+    let for_a_partner: &'static str = form.replace("1. India/LATAM", "Partner").leak();
+    let app = App::ready().await?;
+    app.stops_before_submit(true).await?;
+    app.call("applicant.save", ready_to_leave()).await?;
+    let pay = json!({ "pay_floor": { "amount": 6_000_000, "currency": "INR" } });
+    app.call("prefs.save", pay).await?;
+    app.llm.otherwise(|asked| {
+        let asked = questions(asked).unwrap_or_default().into_iter();
+        let answers = asked.map(|one| {
+            let is_of_a_partner = one["section"] == "Partner";
+            let (answer, evidence) = match (one["whose"] == true, is_of_a_partner) {
+                (true, true) if one["question"] == NOTICE => {
+                    (json!("somebody else"), "Partner: another person")
+                }
+                (true, true) => (json!("unsure"), "Partner: a person or a job"),
+                (true, false) => (json!("nobody named"), "1. India/LATAM: no person"),
+                (false, _) if one["question"] == NOTICE => {
+                    (json!("30"), "30 days, and has not given notice yet")
+                }
+                _ => (json!(null), ""),
+            };
+            json!({ "id": one["id"], "answer": answer, "evidence": evidence })
+        });
+        streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
+    });
+    let under = |form: &Value, label: &str| {
+        let answers = form["answers"].as_array().into_iter().flatten();
+        let mut of_it = answers.filter(|one| one["label"] == label);
+        of_it.next().map(|one| one["answer"].clone())
+    };
+    let (_employer, id) = application_on(&app, form, "Pune, India").await?;
+    app.applied(&id).await?;
+    app.candidate_says(&[], "").await?;
+    let filled = app.ended(&id).await?;
+    assert_eq!(
+        under(&filled, PAY),
+        Some(json!("INR 6,000,000")),
+        "{filled:#}"
+    );
+    assert_eq!(under(&filled, NOTICE), Some(json!("30")), "{filled:#}");
+
+    let (_employer, id) = application_on(&app, for_a_partner, "Pune, India").await?;
+    app.applied(&id).await?;
+    let asked = open_questions(&app).await?;
+    let of_a_pay = asked.iter().map(|one| one["label"].clone());
+    let of_a_pay: Vec<_> = of_a_pay
+        .filter(|label| label.to_string().contains("salary"))
+        .collect();
+    assert_eq!(of_a_pay, [format!("Partner: {PAY} (InMobi)")]);
+    app.candidate_says(&[("Partner", "USD 90,000")], "").await?;
+    let filled = app.ended(&id).await?;
+    let of_a_partner = [under(&filled, PAY), under(&filled, NOTICE)];
+    assert_eq!(
+        of_a_partner,
+        [Some(json!("USD 90,000")), Some(json!(""))],
+        "{filled:#}"
+    );
     app.closed().await
 }
 
@@ -1219,11 +1297,14 @@ async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
     app.closed().await
 }
 
-/// What a test run held back, as the folder of its pictures says it.
+/// What a test run held back from the form, as the folder of its pictures says it. A new Chrome installs the
+/// extension "Google Docs Offline" by itself, and that extension reports to its own host at any moment of a run.
 fn held_back(run: &Value) -> Outcome<Vec<Value>> {
     let folder = run["folder"].as_str().ok_or("the run has no folder")?;
     let list = std::fs::read(Path::new(folder).join("held back.json"))?;
-    Ok(serde_json::from_slice(&list)?)
+    let mut list: Vec<Value> = serde_json::from_slice(&list)?;
+    list.retain(|one| one["host"] != "docs.google.com");
+    Ok(list)
 }
 
 #[tokio::test]
@@ -1656,11 +1737,10 @@ async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notic
 }
 
 /// What each menu of DoorDash's form shows, by the first words of its question.
-const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
+const SHOWN_AT_DOORDASH: [(&str, &str); 14] = [
     ("Country", "+91"),
     ("Location (City)", "Brooklyn Park, Minnesota, United States"),
     ("Will you be able to perform", "Yes"),
-    ("Are you legally authorized", "No"),
     ("Have you worked at DoorDash?", "I am a previous employee"),
     ("Applicant Privacy Acknowledgement", "Yes"),
     ("May employers send you text messages", "No"),
@@ -1683,7 +1763,10 @@ const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
 /// The end of the app's run on a recording of DoorDash's form. The candidate gives the answers that its
 /// menus show, and the first box of each group.
 async fn at_doordash(form: &'static str) -> Outcome<Value> {
-    let (app, _employer, id) = answering(form, &SHOWN_AT_DOORDASH, "").await?;
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    own["work_rights"] = json!([{ "country": "US", "right": "sponsorship_now" }]);
+    let (app, _employer, id) = answering_as(own, form, &SHOWN_AT_DOORDASH, "").await?;
     let form = app.ended(&id).await?;
     app.leaves_chrome().await?;
     Ok(form)
@@ -1882,7 +1965,10 @@ async fn on_an_empty_list(place: &str, asks: &str) -> Outcome<(Value, Vec<Value>
     for question in open_questions(&app).await? {
         let answer = match question["label"] == asks {
             true => json!("Autsin"),
-            false => question["options"].get(0).cloned().unwrap_or(json!("No")),
+            false => question["options"]
+                .get(0)
+                .cloned()
+                .unwrap_or(json!("90000")),
         };
         let answer = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", answer).await?;

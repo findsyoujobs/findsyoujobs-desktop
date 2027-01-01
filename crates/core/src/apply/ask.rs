@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::contact::{OwnContacts, names_another_role, stands_under_another_role};
 use super::fill::{Around, Asked};
 use super::form::{Control, Field, FieldKey};
-use super::rules::{Fill, Part, is_threshold};
+use super::rules::{Fill, NOT_KNOWN, Part, is_threshold};
 use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
@@ -26,10 +26,14 @@ const LONGEST_LIST: usize = 60;
 const LONGEST_NAME_QUESTION: usize = 8;
 /// So many characters of a label tell what a field around a question is.
 const LABEL_AROUND: usize = 100;
-/// The 3 answers of a model to whose contact a field asks for.
+/// The answers of a model to whose contact or fact a field asks for. The first is for a contact, and the second
+/// for a fact.
 const OWN: &str = "candidate";
+const NOBODY_NAMED: &str = "nobody named";
 const OF_ANOTHER: &str = "somebody else";
 const UNSURE: &str = "unsure";
+/// The reasons that `ask.md` gives a model for a heading that names nobody but the candidate.
+const NAMES_NOBODY: [&str; 2] = ["no person", "the title of a job"];
 
 const LICENCE: [&str; 10] = [
     "license",
@@ -177,6 +181,9 @@ fn table(material: &Material, asked: &[Asked], around: &Around<'_>) -> String {
         if asks_threshold(asked) {
             say("threshold", json!(true));
         }
+        if !asked.topics.is_empty() {
+            say("facts", json!(true));
+        }
         if let Some(limit) = field.limit {
             say("limit", json!(limit));
         }
@@ -247,7 +254,10 @@ fn asks_threshold(asked: &Asked) -> bool {
 /// refuses it.
 fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Given>, String> {
     if asked.asks_whose {
-        return whose(answer, &asked.spot.key);
+        return match asked.topics.is_empty() {
+            true => whose(answer, &asked.spot.key),
+            false => named_over_a_fact(answer),
+        };
     }
     let filled = filled(answer, asked, material)?;
     Ok(filled.map(Given::Fill))
@@ -270,6 +280,22 @@ fn whose(answer: &Answer, key: &FieldKey) -> Result<Option<Given>, String> {
     }
 }
 
+/// Whom the heading over a fact names. Under one that names nobody the candidate's own facts answer. A model can
+/// give the right reason and then another answer, so the 2 have to agree.
+fn named_over_a_fact(answer: &Answer) -> Result<Option<Given>, String> {
+    let names_nobody = Said::new(&answer.evidence).has_any(&NAMES_NOBODY);
+    match answer.answer.as_str() {
+        Some(NOBODY_NAMED) if names_nobody => Ok(Some(Given::Own)),
+        Some(OF_ANOTHER | UNSURE) if !names_nobody => Ok(None),
+        Some(NOBODY_NAMED | OF_ANOTHER | UNSURE) => {
+            Err("its `answer` does not follow from the reason in its `evidence`".to_owned())
+        }
+        _ => Err(format!(
+            "it takes \"{NOBODY_NAMED}\", \"{OF_ANOTHER}\" or \"{UNSURE}\" alone"
+        )),
+    }
+}
+
 /// The fill that an answer makes, `None` when the model knows no answer, or why the app refuses it.
 fn filled(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Fill>, String> {
     let texts = match &answer.answer {
@@ -288,6 +314,9 @@ fn filled(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<
     if texts.iter().any(|text| material.own.are_in(text)) {
         return Err("it holds the candidate's own contact, which the app alone writes".to_owned());
     }
+    if !asked.topics.is_empty() {
+        settled(&answer.evidence, &material.facts)?;
+    }
     let own = Text::new(&[&material.resume, &material.facts]);
     let is_listed = (1..=LONGEST_LIST).contains(&asked.options.len());
     if is_listed {
@@ -297,11 +326,11 @@ fn filled(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<
         if !field.multiple && texts.len() != 1 {
             return Err("it takes 1 option".to_owned());
         }
-        if field.multiple {
+        if field.multiple && asked.topics.is_empty() {
             if let Some(stray) = texts.iter().find(|text| !own.has(text)) {
                 return Err(format!("the resume does not name \"{stray}\""));
             }
-        } else if !asks_threshold(asked) {
+        } else if asked.topics.is_empty() && !asks_threshold(asked) {
             proven(&answer.evidence, &field.label, &own)?;
             in_year(&texts[0], &answer.evidence)?;
         }
@@ -349,6 +378,28 @@ fn filled(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<
         }
         _ => Fill::Text(text.clone()),
     }))
+}
+
+/// Whether an answer rests on lines of the facts, and on none that says that a fact is not known.
+fn settled(evidence: &str, facts: &str) -> Result<(), String> {
+    let of_facts: Vec<Text> = facts.lines().map(|line| Text::new(&[line])).collect();
+    let mut lines = evidence
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .peekable();
+    let is_empty = lines.peek().is_none();
+    for line in lines {
+        let Some(fact) = of_facts.iter().find(|fact| fact.has(line)) else {
+            return Err(format!("`evidence` is no line of the facts: {line}"));
+        };
+        if fact.has(NOT_KNOWN) {
+            return Err(format!("the facts do not answer it, so give null: {line}"));
+        }
+    }
+    match is_empty {
+        true => Err("`evidence` holds no line of the facts".to_owned()),
+        false => Ok(()),
+    }
 }
 
 /// Whether a question asks for an employer by name, and not when, how long or why.
@@ -469,6 +520,36 @@ mod tests {
     }
 
     #[test]
+    fn r11_47_a_model_has_to_say_whether_the_heading_over_a_fact_names_somebody() {
+        let named = |evidence: &str, answer: Value| {
+            named_over_a_fact(&Answer {
+                id: 1,
+                answer,
+                evidence: evidence.to_owned(),
+            })
+        };
+        for reason in ["India: no person", "Product Manager: the title of a job"] {
+            let given = named(reason, json!("nobody named"));
+            assert!(matches!(given, Ok(Some(Given::Own))), "{reason}");
+            for other in ["somebody else", "unsure"] {
+                assert!(named(reason, json!(other)).is_err(), "{reason}: {other}");
+            }
+        }
+        for reason in ["Spouse: another person", "Manager: a person or a job", ""] {
+            for not_theirs in ["somebody else", "unsure"] {
+                let given = named(reason, json!(not_theirs));
+                assert!(matches!(given, Ok(None)), "{reason}: {not_theirs}");
+            }
+            let given = named(reason, json!("nobody named"));
+            assert!(given.is_err(), "{reason}");
+        }
+        for other in [Value::Null, json!("candidate"), json!("Yes"), json!(true)] {
+            let given = named("India: no person", other.clone());
+            assert!(given.is_err(), "{other}");
+        }
+    }
+
+    #[test]
     fn a_text_states_no_number_and_no_name_that_the_app_does_not_have() {
         let known = Text::new(&["I moved 40 services to Kafka at Brightwater. 4M transfers"]);
         for (text, stray) in [
@@ -528,6 +609,29 @@ mod tests {
         ] {
             assert!(proven("6 years in payments", question, &own).is_err());
             assert_eq!(proven("FAA ATP certificate", question, &own), Ok(()));
+        }
+    }
+
+    #[test]
+    fn r11_47_an_answer_on_a_fact_copies_lines_of_the_facts_and_none_that_is_not_known() {
+        let facts = "Nationality: Indian\nNotice: 60 days, and has not given notice yet. Earliest start date 23 February 2027\nRight to work in any other country or region: not known";
+        for (evidence, is_settled) in [
+            ("Nationality: Indian", true),
+            ("Earliest start date 23 February 2027", true),
+            ("Nationality: Indian\n\nNotice: 60 days", true),
+            ("", false),
+            (" \n", false),
+            ("Backend engineer in Berlin", false),
+            ("Nationality: Indian\nBackend engineer in Berlin", false),
+            ("Nationality: Indian Notice: 60 days", false),
+            ("Right to work in any other country or region", false),
+            (
+                "Nationality: Indian\nRight to work in any other country or region: not known",
+                false,
+            ),
+        ] {
+            let shown = settled(evidence, facts).is_ok();
+            assert_eq!(shown, is_settled, "{evidence:?}");
         }
     }
 
