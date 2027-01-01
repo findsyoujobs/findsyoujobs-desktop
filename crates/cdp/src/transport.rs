@@ -10,7 +10,7 @@ use crate::client::Client;
 use crate::commands::target::SetDiscoverTargets;
 use crate::error::CdpError;
 
-/// A Chrome that answered.
+/// A Chrome that the app started. Dropping it kills Chrome and its helpers.
 pub struct Chrome {
     pub client: Client,
     pub child: Process,
@@ -70,32 +70,37 @@ impl fmt::Display for LaunchError {
 
 impl std::error::Error for LaunchError {}
 
-/// Starts the Chrome at `chrome` with `flags` and a CDP pipe, and turns target discovery on.
-///
-/// On Windows it fails with [`LaunchError::NotStarted`], because the app has no pipe there yet.
-///
-/// It ends when Chrome answers or exits, so the caller bounds it with a deadline of its own. Dropping
-/// it at that deadline kills Chrome and its helpers.
-///
-/// `stderr` receives what the shell and every Chrome process log. Launches take turns, because macOS
-/// makes a pipe first and hides it from child processes after. A Chrome that started in between would
-/// hold another Chrome's pipe open, and the app would not see that Chrome crash.
-pub async fn launch(
-    chrome: &Path,
-    flags: impl IntoIterator<Item = impl AsRef<OsStr>>,
-    stderr: Stdio,
-) -> Result<Chrome, LaunchError> {
-    let (mut child, reads, writes) =
-        pipe::spawn(chrome, flags, stderr).map_err(LaunchError::NotStarted)?;
-    let client = Client::start(reads, writes);
-    let discover = SetDiscoverTargets { discover: true };
-    match client.call(None, &discover).await {
-        Ok(_) => Ok(Chrome { client, child }),
-        Err(CdpError::BrowserCrashed { .. }) => {
-            let status = child.wait().await.map_err(LaunchError::NotStarted)?;
-            Err(LaunchError::Exited(status))
+impl Chrome {
+    /// Starts the Chrome at `program` with `flags` and a CDP pipe.
+    ///
+    /// On Windows it fails with [`LaunchError::NotStarted`], because the app has no pipe there yet.
+    ///
+    /// `stderr` receives what the shell and every Chrome process log. Starts take turns, because macOS
+    /// makes a pipe first and hides it from child processes after. A Chrome that started in between would
+    /// hold another Chrome's pipe open, and the app would not see that Chrome crash.
+    pub fn start(
+        program: &Path,
+        flags: impl IntoIterator<Item = impl AsRef<OsStr>>,
+        stderr: Stdio,
+    ) -> Result<Self, LaunchError> {
+        let (child, reads, writes) =
+            pipe::spawn(program, flags, stderr).map_err(LaunchError::NotStarted)?;
+        let client = Client::start(reads, writes);
+        Ok(Self { client, child })
+    }
+
+    /// Turns target discovery on. It ends when Chrome answers or exits, so the caller bounds it with a
+    /// deadline of its own.
+    pub async fn answers(&mut self) -> Result<(), LaunchError> {
+        let discover = SetDiscoverTargets { discover: true };
+        match self.client.call(None, &discover).await {
+            Ok(_) => Ok(()),
+            Err(CdpError::BrowserCrashed { .. }) => {
+                let status = self.child.wait().await.map_err(LaunchError::NotStarted)?;
+                Err(LaunchError::Exited(status))
+            }
+            Err(error) => Err(LaunchError::NoAnswer(error)),
         }
-        Err(error) => Err(LaunchError::NoAnswer(error)),
     }
 }
 
