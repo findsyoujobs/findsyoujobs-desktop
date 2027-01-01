@@ -124,7 +124,7 @@ function OpenedStep({ shell, onboarding, going, step, go, words, icon, disabled 
           {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(stepsOf(going).length) })}
         </span>
       </div>
-      <div className="more-below scroll-pane flex min-h-0 flex-col gap-3.5 ps-[54px] pe-3 py-1 *:shrink-0">{children}</div>
+      <div className={`flex min-h-0 flex-col gap-3.5 ps-[54px] py-1 *:shrink-0 ${tall.includes(step) ? "pe-[22px]" : "more-below scroll-pane pe-3"}`}>{children}</div>
       <div className="flex flex-col gap-3.5 ps-[54px] pe-[22px] pt-2.5 pb-[22px]">
         {failure}
         {going.error !== undefined && <Failure t={t} title={t("onboarding.failed")} error={going.error} />}

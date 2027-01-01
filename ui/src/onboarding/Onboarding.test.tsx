@@ -872,10 +872,9 @@ test("when the kept resume does not open, the step offers no upload over it, and
   expect(button("Continue").disabled).toBe(false);
 });
 
-test("the button of the last step stays in sight below the titles and the filters", async () => {
+test("the button of the step "What you want" stands below the titles and the filters", async () => {
   await launch(fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } }));
   await screen.findByText("Job types");
-  expect(foot("Continue").previousElementSibling?.className).toContain("scroll-pane");
   expect(foot("Continue").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
 });
 
@@ -891,6 +890,7 @@ test.each([
   const page = screen.getByRole("main").className.split(" ");
   expect([page.includes("scroll-pane"), page.includes("flex-col-reverse")]).toEqual([scrolls, scrolls]);
   expect(screen.getByRole("main").firstElementChild?.classList.contains("min-h-0")).toBe(!scrolls);
+  expect(screen.getByRole("region", { name: title }).querySelectorAll(".scroll-pane")).toHaveLength(scrolls ? 0 : 1);
 });
 
 test("a preference that did not save keeps the user on the step", async () => {
