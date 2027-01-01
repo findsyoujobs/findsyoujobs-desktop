@@ -1391,6 +1391,78 @@ async fn r11_32_a_file_on_its_way_to_another_site_stops_the_press() -> Outcome {
     app.closed().await
 }
 
+/// Rillet's form, which marks the phone as wrong at the first press and then does what `sends` says. It
+/// takes the second press.
+fn marking_the_phone(sends: &str) -> &'static str {
+    let press = r#"await fetch("/pressed");
+  const phone = document.querySelector("input[type=tel]");
+  const thank = () => { THANKS };
+  if (phone.ariaInvalid) return thank();
+  phone.ariaInvalid = "true";
+  phone.insertAdjacentHTML("afterend", '<p role="alert">Please enter a valid phone number</p>');
+  SENDS"#;
+    let press = press.replace("THANKS", THANKS).replace("SENDS", sends);
+    rillet(r#"await post("/storage", file());"#, &press)
+}
+
+/// How the run on that form ended, and how often it pressed Submit.
+async fn marked(app: &App, sends: &str) -> Outcome<(Value, usize)> {
+    let (employer, id) = application_on(app, marking_the_phone(sends), "").await?;
+    let form = app.applied(&id).await?;
+    let presses = sent(&employer)
+        .into_iter()
+        .filter(|path| path == "/pressed");
+    Ok((form["runs"][0].clone(), presses.count()))
+}
+
+#[tokio::test]
+async fn r11_16_a_form_that_may_be_on_its_way_gets_no_second_press() -> Outcome {
+    let app = App::ready().await?;
+    let (run, presses) = marked(&app, r#"await post("/slow", "the form"); thank();"#).await?;
+    assert_eq!(
+        (&run["status"], presses),
+        (&json!("submitted"), 1),
+        "{run:#}"
+    );
+    let (run, presses) = marked(&app, r#"await post("/never", "the form");"#).await?;
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["unconfirmed", "submit_unconfirmed"], "{run:#}");
+    assert_eq!(presses, 1);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_16_a_form_that_sent_nothing_is_put_right_and_gets_a_second_press() -> Outcome {
+    let app = App::ready().await?;
+    let (run, presses) = marked(&app, "").await?;
+    assert_eq!(
+        (&run["status"], presses),
+        (&json!("submitted"), 2),
+        "{run:#}"
+    );
+    app.closed().await
+}
+
+/// The page has the answer to its own request and still marks the phone. Then it loses the resume, so the
+/// app stops before a second press.
+#[tokio::test]
+async fn r11_16_a_run_that_stops_after_a_press_ends_unconfirmed() -> Outcome {
+    let app = App::ready().await?;
+    let loses = r#"await post("/answered", "the form"); drawn.textContent = "";"#;
+    let (run, presses) = marked(&app, loses).await?;
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let detail = "the run stopped after the click with field_not_filled: Resume";
+    assert_eq!(ended, ["unconfirmed", "submit_unconfirmed", detail]);
+    assert_eq!(presses, 1);
+    let (run, _) = marked(&app, r#"drawn.textContent = "";"#).await?;
+    assert_eq!(
+        [&run["status"], &run["code"]],
+        ["failed", "field_not_filled"],
+        "it sent nothing"
+    );
+    app.closed().await
+}
+
 /// After the press, Lever's page shows a line of its own that the recording hides.
 #[tokio::test]
 async fn r11_16_an_unconfirmed_run_keeps_what_the_page_showed_after_the_press() -> Outcome {

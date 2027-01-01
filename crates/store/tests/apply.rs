@@ -34,23 +34,19 @@ fn database() -> Outcome<(Connection, String)> {
     Ok((db, application))
 }
 
-fn start(db: &Connection, application: &str, now: i64) -> Result<String, StoreError> {
+fn start(db: &Connection, application: &str, now: i64) -> Outcome<String> {
     start_at(db, application, true, now)
 }
 
-fn start_at(
-    db: &Connection,
-    application: &str,
-    sends: bool,
-    now: i64,
-) -> Result<String, StoreError> {
+fn start_at(db: &Connection, application: &str, sends: bool, now: i64) -> Outcome<String> {
     db.execute(
         "INSERT OR IGNORE INTO documents (id, application_id, operation_id, markdown, model,
             resume_markdown, resume_version, created_at)
         VALUES ('paper', ?1, 'tailored', '# Asha', 'a-model', '# Asha', 1, 1)",
         [application],
     )?;
-    apply::start(db, application, "an-operation", "paper", FORM, sends, now)
+    let run = apply::start(db, application, "an-operation", "paper", FORM, sends, now)?;
+    run.ok_or_else(|| "an earlier run has clicked".into())
 }
 
 fn ended(status: Status) -> End {
@@ -168,12 +164,78 @@ fn a_refusal_the_form_showed_gives_the_run_1_more_click() -> Outcome {
     let (db, application) = database()?;
     let run = start(&db, &application, 2)?;
     assert!(apply::submitting(&db, &run, 3, true)?);
-    apply::not_sent(&db, &run)?;
+    apply::go_back(&db, &run, None)?;
     let open = apply::get(&db, &run)?.ok_or("no run")?;
     assert_eq!((open.status, open.submitted_at), (Status::Filling, None));
     assert!(apply::submitting(&db, &run, 4, true)?);
     let open = apply::get(&db, &run)?.ok_or("no run")?;
     assert_eq!((open.clicks, open.submitted_at), (2, Some(4)));
+    Ok(())
+}
+
+/// How the only run of `an-operation` ended.
+fn how(db: &Connection, run: &str) -> Outcome<(Status, Option<String>, String)> {
+    let run = apply::get(db, run)?.ok_or("no run")?;
+    Ok((run.status, run.code, run.detail))
+}
+
+/// The form showed what is wrong with it, but nothing proves that it did not go out.
+#[test]
+fn r11_16_a_run_that_clicked_ends_unconfirmed_whatever_stops_it() -> Outcome {
+    type Stop = fn(&Connection, &str) -> Result<(), StoreError>;
+    let unclear = || Some("submit_unconfirmed".to_owned());
+    let stops: [(Stop, &str); 4] = [
+        (
+            |db, run| {
+                let end = End {
+                    code: Some("field_not_filled".to_owned()),
+                    detail: "Phone".to_owned(),
+                    ..ended(Status::Failed)
+                };
+                apply::end(db, run, &end, 9).map(drop)
+            },
+            "the run stopped after the click with field_not_filled: Phone",
+        ),
+        (
+            |db, _| apply::cancelled(db, "an-operation", 9),
+            "the run stopped after the click with cancelled: ",
+        ),
+        (|db, _| apply::recover(db, 9), ""),
+        (
+            |db, _| apply::start(db, &only(db)?, "next", "paper", FORM, true, 9).map(drop),
+            "",
+        ),
+    ];
+    for (stop, detail) in stops {
+        let (db, application) = database()?;
+        let run = start(&db, &application, 2)?;
+        assert!(apply::submitting(&db, &run, 3, true)?);
+        apply::go_back(&db, &run, Some(3))?;
+        stop(&db, &run)?;
+        let ended = (Status::Unconfirmed, unclear(), detail.to_owned());
+        assert_eq!(how(&db, &run)?, ended);
+        assert!(apply::is_sent(&db, &application)?);
+        assert!(apply::to_resume(&db)?.is_empty(), "it could go out twice");
+        assert_eq!(apply::of_application(&db, &application)?.len(), 1);
+    }
+    Ok(())
+}
+
+fn only(db: &Connection) -> Result<String, StoreError> {
+    Ok(db.query_row("SELECT id FROM applications", [], |row| row.get(0))?)
+}
+
+/// What the page said of the form is no guess, so it stays the end of the run.
+#[test]
+fn r11_16_what_the_page_said_of_a_form_stays_after_a_click() -> Outcome {
+    for status in [Status::NotSubmitted, Status::WaitingForUser] {
+        let (db, application) = database()?;
+        let run = start(&db, &application, 2)?;
+        assert!(apply::submitting(&db, &run, 3, true)?);
+        apply::go_back(&db, &run, Some(3))?;
+        assert_eq!(apply::end(&db, &run, &ended(status), 5)?.status, status);
+        assert_eq!(how(&db, &run)?.0, status);
+    }
     Ok(())
 }
 
@@ -186,7 +248,7 @@ fn a_restart_leaves_a_run_past_the_click_unconfirmed_until_the_candidate_tells()
         let (db, application) = database()?;
         let run = start(&db, &application, 2)?;
         assert!(apply::submitting(&db, &run, 3, true)?);
-        apply::recover(&db, "submit_unconfirmed", 9)?;
+        apply::recover(&db, 9)?;
         let left = apply::get(&db, &run)?.ok_or("no run")?;
         assert_eq!(left.status, Status::Unconfirmed);
         assert_eq!(left.code.as_deref(), Some("submit_unconfirmed"));
@@ -217,12 +279,12 @@ fn r9_5_a_form_in_the_hands_of_the_candidate_may_be_out_until_the_app_has_read_i
         !apply::submitting(&db, &run, 4, true)?,
         "the app clicked too"
     );
-    apply::not_sent(&db, &run)?;
+    apply::go_back(&db, &run, None)?;
     assert!(apply::submitting(&db, &run, 5, true)?);
-    apply::not_sent(&db, &run)?;
+    apply::go_back(&db, &run, None)?;
     assert!(apply::submitting(&db, &run, 7, false)?);
     assert_eq!(apply::get(&db, &run)?.ok_or("no run")?.clicks, 1);
-    apply::recover(&db, "submit_unconfirmed", 9)?;
+    apply::recover(&db, 9)?;
     let left = apply::get(&db, &run)?.ok_or("no run")?;
     assert_eq!(left.status, Status::Unconfirmed);
     assert!(apply::to_resume(&db)?.is_empty(), "it could go out twice");
@@ -233,7 +295,7 @@ fn r9_5_a_form_in_the_hands_of_the_candidate_may_be_out_until_the_app_has_read_i
 fn a_run_cut_off_before_the_click_resumes_once() -> Outcome {
     let (db, application) = database()?;
     start(&db, &application, 2)?;
-    apply::recover(&db, "submit_unconfirmed", 3)?;
+    apply::recover(&db, 3)?;
     applications::archive(&db, &application, 3)?;
     assert!(apply::to_resume(&db)?.is_empty(), "it is archived");
     applications::restore(&db, &application)?;
@@ -242,7 +304,7 @@ fn a_run_cut_off_before_the_click_resumes_once() -> Outcome {
     apply::take_over(&db, &application, None)?;
     assert_eq!(resumed(&db)?, [(application.clone(), true)]);
     start(&db, &application, 4)?;
-    apply::recover(&db, "submit_unconfirmed", 5)?;
+    apply::recover(&db, 5)?;
     assert!(apply::to_resume(&db)?.is_empty());
     Ok(())
 }
@@ -278,8 +340,8 @@ fn r13_18_a_run_that_only_fills_never_passes_the_click_and_a_restart_keeps_it_so
         apply::submitting(&db, &run, 3, false)?,
         "the candidate's own press is theirs to settle"
     );
-    apply::not_sent(&db, &run)?;
-    apply::recover(&db, "submit_unconfirmed", 4)?;
+    apply::go_back(&db, &run, None)?;
+    apply::recover(&db, 4)?;
     let left = resumed(&db)?;
     assert_eq!(
         left,

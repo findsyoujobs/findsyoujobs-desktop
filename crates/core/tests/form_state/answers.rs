@@ -12,7 +12,7 @@ use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::ops::RequestedBy;
 use serde_json::{Value, json};
 
-use super::{FORM, Opened, Outcome, PAPER, ended, queued};
+use super::{Opened, Outcome, ended, queued, started};
 
 const BETA: &str = "Fake Beta";
 const GAMMA: &str = "Fake Gamma";
@@ -68,7 +68,7 @@ impl Opened {
     async fn asked(&self, id: &str, asks: Vec<(Asking, Option<Refused>)>) -> Outcome<Vec<String>> {
         let id = id.to_owned();
         let ask = move |db: &_| {
-            let run = apply::start(db, &id, "an-operation", PAPER, FORM, true, 2)?;
+            let run = started(db, &id, 2)?;
             let mut keys = Vec::new();
             for (asking, refused) in asks {
                 keys.push((applicant::ask(db, &asking, 3)?, refused));

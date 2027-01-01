@@ -107,7 +107,8 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
     let sends = input.sends;
     let start =
         move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
-    let run_id = ctx.store.write(start).await?;
+    let pressed = || CoreError::new(ErrorCode::AlreadySent, "an earlier run has pressed Submit");
+    let run_id = ctx.store.write(start).await?.ok_or_else(pressed)?;
     let sent = async { through(opened(run, &run_id, id, found).await?, sends, settling).await };
     let end = match sent.await {
         Ok(end) => end,
@@ -120,8 +121,7 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
                 detail: stop.detail,
                 final_url: String::new(),
             };
-            keep_end(&ctx, &run_id, &end).await?;
-            return Err(CoreError::new(stop.code, end.detail));
+            keep_end(&ctx, &run_id, &end).await?
         }
     };
     match end.code {

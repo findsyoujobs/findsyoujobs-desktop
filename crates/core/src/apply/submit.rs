@@ -126,6 +126,15 @@ impl Verdict {
     fn is_told(&self) -> bool {
         !matches!(self, Self::Wants(..) | Self::Unclear(_))
     }
+
+    /// Whether it says that the form did not go out. A page can show that while it still sends the form.
+    fn is_refusal(&self) -> bool {
+        match self {
+            Self::Refused(_) | Self::Wrong(_) | Self::Code(_) => true,
+            Self::Wants(code, _) => *code != ErrorCode::CaptchaShown,
+            Self::Sent(_) | Self::AlreadyApplied(_) | Self::Unclear(_) => false,
+        }
+    }
 }
 
 /// A form that may go out now, by the app's click or by the candidate's.
@@ -382,8 +391,9 @@ fn proves_no_press(error: &BrowserError) -> bool {
     )
 }
 
-/// Reads the page until it says what became of the form, or the deadline passes. It gives the last
-/// address the page showed too, because a page that waits for its server may answer nothing more.
+/// Reads the page until it says what became of the form, or the deadline passes. A refusal counts only
+/// when the page still shows it after its last answer. It gives the last address the page showed too,
+/// because a page that waits for its server may answer nothing more.
 async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
     let (sheet, before, clock) = (&form.sheet, &form.before, &form.run.core.clock);
     let mut url = before.url().to_owned();
@@ -394,6 +404,7 @@ async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
             form.run.progress(0.9, "sending");
             known = before.marks();
         }
+        let mut refusal = None;
         loop {
             match sheet.changed(&known, Deadline::SUBMIT_ANSWER).await {
                 Ok(Some(_)) => {}
@@ -403,12 +414,23 @@ async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
             match Shown::read(sheet).await {
                 Ok(now) => {
                     now.url().clone_into(&mut url);
-                    let judge = if is_clicked { judge } else { judge_back };
-                    if let Some(verdict) = judge(before, &now) {
-                        return Some(verdict);
-                    }
-                    known.extend(now.marks());
                     shown = evidence(new_lines(before, &now));
+                    let judge = if is_clicked { judge } else { judge_back };
+                    match judge(before, &now) {
+                        Some(verdict) if verdict.is_refusal() => {
+                            let sent = sheet.tab.page().requests();
+                            if refusal.replace(sent) == Some(sent) {
+                                return Some(verdict);
+                            }
+                            match sheet.rests(Deadline::SUBMIT_ANSWER).await {
+                                Ok(true) => {}
+                                Ok(false) => return None,
+                                Err(error) => return Some(Verdict::Unclear(error.to_string())),
+                            }
+                        }
+                        Some(verdict) => return Some(verdict),
+                        None => known.extend(now.marks()),
+                    }
                 }
                 Err(BrowserError::Page(PageError::NodeGone { .. })) => {}
                 Err(error) => return Some(Verdict::Unclear(error.to_string())),
@@ -488,7 +510,8 @@ pub(super) async fn settle(form: Submit, button: Option<Node>) -> Result<Clicked
     receiver.await.map_err(lost)?
 }
 
-pub(super) async fn keep_end(ctx: &Ctx, run_id: &str, end: &End) -> Result<(), CoreError> {
+/// Keeps how a run ended, and gives the end that the database took for it.
+pub(super) async fn keep_end(ctx: &Ctx, run_id: &str, end: &End) -> Result<End, CoreError> {
     let (id, end, now) = (run_id.to_owned(), end.clone(), ctx.clock.now());
     Ok(ctx
         .store
@@ -504,24 +527,32 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
             () = form.run.cancel.cancelled() => return Ok(Clicked::Open(Vec::new())),
         }
     }
+    let buttons = match button {
+        Some(_) => Vec::new(),
+        None => form.sheet.buttons().await?,
+    };
+    let sender = buttons.iter().find(|(_, one)| one.sends());
+    let sender = button.or(sender.map(|(node, _)| node));
+    form.sheet.listen(sender).await?;
     let (id, now, is_clicked) = (run_id.clone(), ctx.clock.now(), button.is_some());
     let pass = move |db: &_| {
-        if apply::submitting(db, &id, now, is_clicked)? {
-            return Ok(None);
-        }
         let run = apply::get(db, &id)?;
+        let pressed_at = run.as_ref().and_then(|run| run.submitted_at);
+        if apply::submitting(db, &id, now, is_clicked)? {
+            return Ok(Ok(pressed_at));
+        }
         let refused = run.map_or(Ok(None), |run| refusal(db, &run.application_id))?;
-        Ok(Some(refused.unwrap_or((ErrorCode::AlreadySent, id))))
+        Ok(Err(refused.unwrap_or((ErrorCode::AlreadySent, id))))
     };
-    if let Some((code, detail)) = ctx.store.write(pass).await? {
-        return Err(CoreError::new(code, detail));
-    }
-    let back = async || {
+    let passed = ctx.store.write(pass).await?;
+    let pressed_at = passed.map_err(|(code, detail)| CoreError::new(code, detail))?;
+    let back = async |pressed_at| {
         let id = run_id.to_owned();
-        ctx.store.write(move |db| apply::not_sent(db, &id)).await
+        let back = move |db: &_| apply::go_back(db, &id, pressed_at);
+        ctx.store.write(back).await
     };
     if is_clicked && form.run.cancel.is_cancelled() {
-        back().await?;
+        back(pressed_at).await?;
         return Err(CoreError::new(
             ErrorCode::Cancelled,
             "the run was cancelled",
@@ -533,7 +564,7 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     };
     let failed = match clicked {
         Err(error) if proves_no_press(&error) => {
-            back().await?;
+            back(pressed_at).await?;
             return Ok(Clicked::Not(error));
         }
         clicked => clicked.err(),
@@ -551,7 +582,9 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
                 }
             }
         }
-        _ => back().await?,
+        Clicked::Code(_) => back(None).await?,
+        _ if form.sheet.tab.page().requests() == 0 => back(pressed_at).await?,
+        _ => back(Some(now)).await?,
     }
     Ok(clicked)
 }

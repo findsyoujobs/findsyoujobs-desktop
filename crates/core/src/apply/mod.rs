@@ -443,10 +443,7 @@ pub async fn settle(ctx: Ctx, input: Settle) -> Result<ApplicationForm, CoreErro
 /// The app calls it once, after the runner's own recovery and before its queue starts.
 pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
     let now = ctx.clock.now();
-    let code = ErrorCode::SubmitUnconfirmed.to_string();
-    ctx.store
-        .write(move |db| apply::recover(db, &code, now))
-        .await?;
+    ctx.store.write(move |db| apply::recover(db, now)).await?;
     let find = |db: &_| {
         let left = ready(db, apply::to_resume(db)?)?.into_iter();
         Ok(left.map(again).collect())
