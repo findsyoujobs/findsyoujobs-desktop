@@ -12,6 +12,7 @@ use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_store::{MIGRATIONS, Store, StoreError};
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tokio::sync::broadcast::error::TryRecvError;
 use tokio::sync::oneshot;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -223,6 +224,27 @@ async fn r2_12_2_updates_at_once_of_2_fields_both_hold() -> Outcome {
             row(operations, logs)
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r1_16_a_kept_change_tells_the_window_and_a_refused_one_does_not() -> Outcome {
+    let dispatcher = start(ACTIONS)?;
+    let mut events = dispatcher.subscribe();
+    let sepia = dispatcher
+        .dispatch("settings.update", json!({ "theme": "sepia" }))
+        .await;
+    assert!(sepia.is_err());
+    dispatcher.dispatch("settings.get", json!({})).await?;
+    assert!(matches!(events.try_recv(), Err(TryRecvError::Empty)));
+    dispatcher
+        .dispatch("settings.update", json!({ "theme": "dark" }))
+        .await?;
+    assert_eq!(
+        json!(events.try_recv()?),
+        json!({ "type": "settings.changed" })
+    );
+    assert!(matches!(events.try_recv(), Err(TryRecvError::Empty)));
     Ok(())
 }
 

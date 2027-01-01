@@ -9,7 +9,7 @@ use crate::error::{CoreError, ErrorCode};
 /// Why the app does nothing that can send a form, or `None` when it may.
 pub(super) fn refused(db: &Connection) -> Result<Option<(ErrorCode, String)>, StoreError> {
     let stops = settings::get(db)?.stops_before_submit;
-    let why = || "the setting `stops_before_submit` is on".to_owned();
+    let why = || "The app was started for a test, so it never presses Submit.".to_owned();
     Ok(stops.then(|| (ErrorCode::StoppedBeforeSubmit, why())))
 }
 

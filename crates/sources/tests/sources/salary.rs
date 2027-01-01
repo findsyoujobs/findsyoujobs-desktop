@@ -55,10 +55,27 @@ fn indian_amounts_read_in_lakhs_and_crores() {
         ("Rs. 15 lacs", pay(1_500_000, 1_500_000, "INR")),
         ("Rs 15,00,000", pay(1_500_000, 1_500_000, "INR")),
         ("₹1.2 Cr", pay(12_000_000, 12_000_000, "INR")),
+        ("12L - 18L", pay(1_200_000, 1_800_000, "")),
         ("1.5 crore", pay(15_000_000, 15_000_000, "")),
         ("₹50,000 per month", pay(600_000, 600_000, "INR")),
         ("₹50,000", None),
         ("INR 90,000", None),
+    ] {
+        assert_eq!(Salary::from_text(text), expected, "{text}");
+    }
+}
+
+/// Glassdoor shows a reader in India "$1L" for a job whose text says $117,000 to $142,000.
+#[test]
+fn r5_11_a_foreign_pay_in_whole_lakhs_is_the_widest_pay_its_words_can_mean() {
+    for (text, expected) in [
+        ("$1L (Employer provided)", pay(100_000, 150_000, "USD")),
+        ("$2L (Employer provided)", pay(150_000, 250_000, "USD")),
+        ("$1L - $2L (Glassdoor Est.)", pay(100_000, 250_000, "USD")),
+        ("$87K - $1L", pay(87_000, 150_000, "USD")),
+        ("£2L – £3L", pay(150_000, 350_000, "GBP")),
+        ("$87K - $95K", pay(87_000, 95_000, "USD")),
+        ("$142,000", pay(142_000, 142_000, "USD")),
     ] {
         assert_eq!(Salary::from_text(text), expected, "{text}");
     }

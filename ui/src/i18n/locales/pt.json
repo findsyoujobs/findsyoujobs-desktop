@@ -69,6 +69,9 @@
       "download": "Baixar o Chrome",
       "check": "Verificar de novo",
       "waits": "As candidaturas começam assim que o Chrome for encontrado.",
+      "old": "O Google Chrome {{version}} é antigo demais para o app.",
+      "update": "O app precisa da versão {{needs}} ou mais recente. Atualize o Chrome ou baixe-o de novo e depois verifique de novo.",
+      "waits_update": "As candidaturas começam quando o Chrome estiver atualizado.",
       "without": "Continuar sem o Chrome por enquanto",
       "failed": "O Google Chrome não iniciou",
       "reinstall": "Abra o Chrome uma vez você mesmo. Se ele também não abrir, instale de novo."
@@ -93,13 +96,13 @@
     "jobs": "Vagas encontradas",
     "scanning": "Buscando",
     "scanning_of": "Buscando, {{done}} de {{total}} fontes. Vagas novas: {{found}}",
-    "never": "Nenhuma busca ainda",
-    "updated": "Atualizado: {{when}}",
-    "scan_failed": "A busca falhou: {{when}}",
+    "never": "Nenhuma busca ainda.",
+    "last_scan": "Busca: {{when}}.",
+    "scan_failed": "A busca falhou.",
     "next_scan": "Próxima busca: {{when}}.",
     "next_open": "A próxima busca começa quando você abre o app.",
     "next_press": "A próxima busca começa quando você aperta “{{scan}}”.",
-    "by_schedule": "A programação iniciou esta busca.",
+    "next": "Próxima: {{when}}.",
     "scan_broke": "A busca de {{when}} falhou",
     "interrupted": "O app fechou durante a busca.",
     "no_network": "O app não conseguiu acessar nenhum site de vagas. Verifique sua rede.",
@@ -252,6 +255,8 @@
     "lowest": "Menor nota primeiro",
     "score": {
       "to_score": "Vagas para avaliar: {{number}}",
+      "at_most": "{{words}}, no máximo cerca de {{total}}",
+      "unpriced": "{{words}}, custo desconhecido",
       "now": "Avaliar agora",
       "cost": "Cada vaga é 1 chamada ao seu modelo de IA.",
       "going": "Avaliando, {{done}} de {{total}} vagas",
@@ -307,7 +312,7 @@
     "not_wanted": "Nenhuma vaga nova combina com o que você procura",
     "change_wanted": "Mudar o que você procura",
     "apply": "Começar candidatura",
-    "apply_line": "“Começar candidatura” escreve um currículo para esta vaga com 1 a 3 chamadas ao seu modelo de IA e a coloca em Candidaturas. Não envia nada.",
+    "apply_line": "Escreve um currículo para esta vaga. Não envia nada.",
     "applied": {
       "title": "Candidatura iniciada.",
       "writing": "O app está escrevendo um currículo para ela. Nada é enviado.",
@@ -472,6 +477,7 @@
         "unconfirmed": "Foi enviada?",
         "not_sent": "Não enviada",
         "stopped": "Parada",
+        "tested": "Teste encerrado",
         "filling": "Candidatando…"
       },
       "answer": "Perguntas a responder: {{number}}",
@@ -535,7 +541,7 @@
     "from_resume": "Sugeridos a partir do seu currículo: {{number}}",
     "suggest": "Sugerir cargos a partir do meu currículo",
     "again": "Sugerir de novo",
-    "one_call": "É 1 chamada ao seu modelo de IA.",
+    "one_call": "1 chamada de IA.",
     "reading": "Seu modelo de IA está lendo seu currículo.",
     "read": "{{model}} leu seu currículo.",
     "paid": {
@@ -674,7 +680,7 @@
       "covers": "nada a mais para pagar",
       "used_up": "esgotado por enquanto",
       "extra": "esgotado, cada chamada tem custo extra",
-      "no_call": "Até seu plano ser renovado, \"Testar\" não inicia nenhuma chamada.",
+      "no_call": "Não inicia nenhuma chamada até seu plano ser renovado.",
       "install": "Como instalar",
       "connect": "Conectar",
       "none": "Nenhum app de IA está com login neste computador. Se você paga um plano do Claude, configure o Claude Code abaixo. O app ainda não pode usar planos do ChatGPT, Gemini ou Grok."
@@ -702,26 +708,25 @@
     "key_optional": "Chave de API, se o seu servidor pedir",
     "address": "Endereço",
     "key_note": "A chave fica no gerenciador de chaves deste computador. O app só a envia para este provedor.",
-    "check_note": "A verificação é 1 chamada pequena.",
-    "test_note": "\"Testar\" faz 1 chamada pequena.",
-    "connecting_reads": "Quando você conecta um provedor, o modelo dele lê seu currículo 1 vez para sugerir cargos.",
-    "work_reads": "Quando você dá o trabalho a um modelo, ele lê seu currículo 1 vez para sugerir cargos.",
+    "check_note": "1 chamada pequena de IA.",
+    "few_calls": "De 1 a 3 chamadas de IA.",
+    "reads": "O modelo lê seu currículo 1 vez e sugere cargos.",
     "call_cost": {
-      "per_call": "Esta chamada provavelmente custa menos de 2 centavos de dólar.",
-      "small": "Esta chamada custa uma fração de centavo de dólar.",
-      "plan": "Esta chamada usa seu plano. Só custa a mais se o plano estiver esgotado.",
-      "plan_only": "Esta chamada usa seu plano. Se o plano estiver esgotado, o app interrompe a chamada, e uma parte dela ainda pode custar a mais.",
+      "per_call": "Provavelmente custa menos de 2 centavos de dólar.",
+      "small": "Custa uma fração de centavo de dólar.",
+      "plan": "No seu plano. Custa a mais quando o plano se esgota.",
+      "plan_only": "No seu plano. Pode custar a mais quando o plano se esgota.",
       "covered": "Seu plano cobre a chamada.",
-      "free": "Esta chamada não custa nada.",
-      "unknown": "Com um plano, esta chamada só custa a mais se o plano estiver esgotado. Se você paga por chamada, ela provavelmente custa menos de 2 centavos de dólar."
+      "free": "Não custa nada.",
+      "unknown": "Provavelmente custa menos de 2 centavos de dólar, ou usa seu plano."
     },
     "each_cost": {
       "per_call": "Cada chamada provavelmente custa menos de {{cost}}.",
-      "plan": "Cada chamada usa seu plano. Só custa a mais se o plano estiver esgotado.",
-      "plan_only": "Cada chamada usa seu plano. Se o plano estiver esgotado, o app interrompe a chamada, e uma parte dela ainda pode custar a mais.",
+      "plan": "No seu plano. Custa a mais quando o plano se esgota.",
+      "plan_only": "No seu plano. Pode custar a mais quando o plano se esgota.",
       "covered": "Seu plano cobre cada chamada.",
       "free": "Cada chamada é grátis.",
-      "unknown": "Com um plano, uma chamada só custa a mais se o plano estiver esgotado. Se você paga por chamada, ela provavelmente custa menos de {{cost}}."
+      "unknown": "Cada chamada provavelmente custa menos de {{cost}}, ou usa seu plano."
     },
     "all_cost": {
       "per_call": "O app pode repetir uma chamada que falhou. A partir de {{total}} no total, não inicia mais nenhuma. Uma chamada em andamento pode terminar acima disso.",
@@ -776,8 +781,8 @@
     "paused_until": "Pausado até {{when}}",
     "waits": "Como o trabalho de IA espera",
     "at_once": "Chamadas ao mesmo tempo",
-    "at_once_line": "Quantas vagas o app avalia ao mesmo tempo. Acima de 8, seu provedor pode recusar chamadas, e o app espera.",
-    "at_once_plan": "Quantas vagas o app avalia ao mesmo tempo. Com seu plano, no máximo {{most}} chamadas são feitas ao mesmo tempo, para todo o trabalho do app.",
+    "at_once_line": "Vagas que o app avalia ao mesmo tempo. Acima de 8, seu provedor pode recusar chamadas.",
+    "at_once_plan": "Vagas que o app avalia ao mesmo tempo. Com seu plano, no máximo {{most}} chamadas de IA são feitas ao mesmo tempo.",
     "extra": "Uso extra pago",
     "extra_line": "Quando seu plano se esgota, o app continua e cada chamada custa dinheiro, se sua conta permitir. Enquanto isto está desativado, o trabalho espera até o plano ser renovado. As chamadas que descobrem isso ainda podem custar uma parte."
   },
@@ -787,7 +792,7 @@
     "retry": "Salvar de novo"
   },
   "about": {
-    "version": "Finds you jobs {{version}}",
+    "version": "Versão {{version}}",
     "build": {
       "release": "Versão de lançamento.",
       "debug": "Versão de desenvolvimento."
@@ -799,7 +804,7 @@
     },
     "licence": "Licença",
     "licence_name": "AGPL-3.0.",
-    "credits": "Créditos",
+    "sources": "Fontes e dados",
     "fonts": "As 2 fontes usam a licença SIL OFL 1.1.",
     "no_server": "Sem login, sem conta e sem servidor nosso.",
     "data": "Os lugares vêm do GeoNames e os cargos do O*NET, ambos sob CC BY 4.0. O app alterou os dados."
@@ -1013,6 +1018,7 @@
     "unknown_document": "O app não tem mais este currículo.",
     "document_superseded": "Uma versão mais nova tomou o lugar desta.",
     "browser_missing": "O Google Chrome não está neste computador. O app precisa dele.",
+    "browser_too_old": "Este Google Chrome é antigo demais para o app. Atualize o Chrome e tente de novo.",
     "browser_failed": "O Google Chrome parou, ou não conseguiu abrir ou imprimir a página.",
     "browser_timed_out": "O Google Chrome demorou demais para abrir ou imprimir a página.",
     "page_closed": "O app terminou com esta página e a fechou.",
@@ -1032,7 +1038,7 @@
     "field_not_filled": "Um campo do formulário não manteve a resposta.",
     "submit_refused": "A página não aceitou a candidatura.",
     "submit_unconfirmed": "O app apertou enviar e não sabe se a candidatura foi enviada.",
-    "stopped_before_submit": "Este é um teste, então nada foi enviado.",
+    "stopped_before_submit": "Este é um teste, então o app não enviou a candidatura.",
     "request_held_back": "Um campo precisa de uma solicitação que um teste não envia.",
     "already_sent": "Esta candidatura já foi enviada, ou pode ter sido.",
     "form_on_its_way": "O app está neste formulário agora. Pare-o primeiro e depois termine você mesmo.",
@@ -1101,7 +1107,6 @@
     "only_yours": "Ela só pode usar o que diz Meu currículo. Não acrescenta nada.",
     "edits_go": "Suas edições não passam para a nova versão.",
     "write": "Escrever",
-    "cost": "São de 1 a 3 chamadas ao seu modelo de IA.",
     "export": "Exportar PDF",
     "exporting": "Exportando",
     "exported": "Salvo na sua pasta Downloads como {{file}}",
@@ -1307,6 +1312,7 @@
       "cancelled": "Não enviado. Você parou.",
       "interrupted": "Não enviado. O app fechou antes de apertar enviar."
     },
+    "tested": "O teste terminou antes de apertar enviar.",
     "was_it_sent": "O app nunca envia este formulário de novo sozinho. Procure uma confirmação no seu e-mail. A empresa recebeu?",
     "it_was": "Sim, recebeu",
     "it_was_not": "Não, não chegou",
@@ -1383,6 +1389,7 @@
     "hands": "Suas teclas e seus cliques vão para esta página",
     "asked": "Casey pediu",
     "captcha_strip": "O app não passou neste teste.\nResolva aqui e devolva o controle. Nada foi enviado.",
+    "test_strip": "Este é um teste.\nVocê não pode assumir o controle, porque um clique seu poderia enviar a candidatura.",
     "title": "Candidatura ao vivo",
     "idle": "Nada está sendo preenchido agora.",
     "none": "Nenhum formulário está aberto.",
@@ -1758,8 +1765,7 @@
       "tip_other": "Pede uma indicação a {{number}} pessoas e envia a candidatura em até {{days}}",
       "tip_at_once_one": "Pede uma indicação a {{number}} pessoa e envia a candidatura na hora",
       "tip_at_once_many": "Pede uma indicação a {{number}} de pessoas e envia a candidatura na hora",
-      "tip_at_once_other": "Pede uma indicação a {{number}} pessoas e envia a candidatura na hora",
-      "line": "Ele escreve os pedidos com 1 a 3 chamadas ao modelo de IA."
+      "tip_at_once_other": "Pede uma indicação a {{number}} pessoas e envia a candidatura na hora"
     },
     "banner": {
       "signed_out": "O {{site}} desconectou você, visto: {{when}}.",
