@@ -118,6 +118,17 @@ test("More marks a row as settled with 1 press, and the menu closes", async () =
   expect(sidebar.queryByRole("button", { name: "More: Nexwave" })).toBeNull();
 });
 
+test("the menu of a row that a reply brings back stays closed", async () => {
+  const { core, user, sidebar } = await launch();
+  await user.click(sidebar.getByRole("button", { name: "More: Nexwave" }));
+  await user.click(screen.getByRole("button", { name: "Mark as settled" }));
+  await waitFor(() => expect(companies(group(sidebar, "Settled"))).toContain("Nexwave"));
+  core.answers.set("applications.list", { applications: [waits, row("Nexwave", { stage: "interviewing" }), fills, gone].map(({ card }) => card) });
+  await emit(eventChannel, { type: "chat.changed", id: "chat-1" });
+  await waitFor(() => expect(companies(group(sidebar, "Working"))).toContain("Nexwave"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 test("a mark that the core refuses keeps the menu open with the reason, and the next press works", async () => {
   const { core, user, sidebar } = await launch();
   core.refusals.set("applications.set_settled", { code: "internal", detail: "disk full" });
