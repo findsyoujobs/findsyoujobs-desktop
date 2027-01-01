@@ -289,6 +289,32 @@ pub enum AskState {
     Cancelled,
 }
 
+/// Why nothing goes to a person.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum NotAsked {
+    /// The candidate said never to ask them.
+    Never,
+    /// The candidate stopped the ask.
+    Stopped,
+    /// The candidate had invited them before the app found them.
+    AlreadyInvited,
+    /// The site wants their email address with an invite.
+    AsksForEmail,
+    /// The site offers no invite to them.
+    NoInvite,
+    /// The site has no page of them any more.
+    PersonGone,
+    AlreadyConnected,
+    /// The site takes no message to them.
+    NotConnected,
+    /// A message of the candidate's own waits in the box.
+    DraftInTheWay,
+    /// It never showed on the site.
+    NotThere,
+}
+
 /// What a reply says to the ask.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(
@@ -327,6 +353,7 @@ stored_by_name!(
     Role,
     AskKind,
     AskState,
+    NotAsked,
     Answer
 );
 
@@ -497,8 +524,8 @@ pub struct Ask {
     pub kind: AskKind,
     pub text: String,
     pub state: AskState,
-    /// Why nothing went out, as the core's word for it.
-    pub why: Option<String>,
+    /// Why nothing went out.
+    pub why: Option<NotAsked>,
     /// How often the app looked for it on the site and found nothing.
     pub reads: u32,
     pub created_at: i64,
@@ -919,8 +946,9 @@ pub fn sent(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
 }
 
 /// Keeps that nothing went out, and gives back what it counted.
-pub fn not_sent(db: &Connection, id: &str, why: &str, now: i64) -> Result<(), StoreError> {
-    db.execute(SETTLE, (id, AskState::NotSent.to_string(), Some(why), now))?;
+pub fn not_sent(db: &Connection, id: &str, why: NotAsked, now: i64) -> Result<(), StoreError> {
+    let state = AskState::NotSent.to_string();
+    db.execute(SETTLE, (id, state, Some(why.to_string()), now))?;
     db.execute(REFUND, [id])?;
     Ok(())
 }
