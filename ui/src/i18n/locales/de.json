@@ -1382,6 +1382,50 @@
     "nothing": "Nichts zu sehen.",
     "application": "Die Bewerbung öffnen"
   },
+  "steps": {
+    "title": "Was die App tut",
+    "unread": "Die Schritte ließen sich nicht öffnen",
+    "next": "Als Nächstes",
+    "done": "Erledigt",
+    "held": "Um {{time}} zurückgelesen",
+    "typing": "Tippt gerade",
+    "writing": "Schreibt gerade",
+    "page": "Seite {{number}}",
+    "kind": {
+      "opening": "Öffnet das Formular",
+      "opened": "Formular geöffnet",
+      "taken": "Du hast übernommen",
+      "handed_back": "Du hast zurückgegeben",
+      "puzzle": "Ein Bild-CAPTCHA ist erschienen",
+      "pressed": "Auf Absenden gedrückt",
+      "refused": "Das Formular blieb offen",
+      "code_asked": "Das Formular wollte einen Code",
+      "code_typed": "Code eingetippt",
+      "next_page": "Nächste Seite",
+      "next_page_or_submit": "Nächste Seite oder Absenden",
+      "next_page_or_stop": "Nächste Seite oder Halt vor dem Absenden",
+      "submit": "Auf Absenden drücken",
+      "stop_before_submit": "Halt vor dem Absenden"
+    },
+    "line": {
+      "pressed": "Ab hier gab es kein Zurück mehr.",
+      "submit": "Ab hier gibt es kein Zurück mehr.",
+      "unread": "Ihre Schritte erscheinen, wenn sie sich öffnet.",
+      "either": "Der Button auf dieser Seite entscheidet. Nach dem Absenden gibt es kein Zurück mehr.",
+      "unsent": "Dieser Lauf sendet nichts."
+    },
+    "source": {
+      "applicant": "Deine Angaben",
+      "resume": "Dein Lebenslauf",
+      "posting": "Die Anzeige",
+      "search": "Jobsuche",
+      "rule": "Regel der App",
+      "candidate": "Deine Antwort",
+      "model": "KI-Modell",
+      "left_empty": "Leer gelassen",
+      "referral": "Empfehlung"
+    }
+  },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",
     "unopened": "Die Einstellungen für dein Postfach ließen sich nicht öffnen",

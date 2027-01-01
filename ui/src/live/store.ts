@@ -1,14 +1,17 @@
 import { call, type Frame, frames, type Input, on } from "../api/client";
-import type { Hand, LivePage } from "../api/types";
+import type { Hand, LivePage, RunSteps } from "../api/types";
 
 type Shown = Input<"browser.show">;
-/** The pages that runs work on. `drawn` is the page whose picture is on the canvas. */
-export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; failed?: { error: unknown; retry: () => void } | undefined };
+type Failed = { error: unknown; retry: () => void };
+/** The pages that runs work on, and the steps of the run that the log follows. `drawn` is the page whose picture is on the canvas. */
+export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; failed?: Failed | undefined; steps?: RunSteps | undefined; unread?: Failed | undefined };
 export type LiveStore = {
   read: () => LiveState;
   subscribe: (changed: () => void) => () => void;
   /** Asks which pages are live, and hears each change from then on. */
   open: () => void;
+  /** Keeps the steps of an application's run as they are now, until the function it returns runs. */
+  follow: (application: string) => () => void;
   /** Draws a page on `canvas` until the function it returns runs. */
   watch: (page: number, canvas: HTMLCanvasElement) => () => void;
   /** Gives a page to the candidate, or back to the app. */
@@ -36,6 +39,9 @@ export function startLive(): LiveStore {
   let newest: Frame | undefined;
   let isDrawing = false;
   let hands: Hand[] = [];
+  let followed: string | undefined;
+  let isReading = false;
+  let isStale = false;
 
   function show(next: Partial<LiveState>): void {
     state = { ...state, ...next };
@@ -55,6 +61,25 @@ export function startLive(): LiveStore {
     } catch (error: unknown) {
       fail(error);
     }
+  }
+
+  /** Reads the steps once more after any change that comes while it reads, however many come. */
+  async function read(): Promise<void> {
+    isStale = true;
+    if (isReading) return;
+    isReading = true;
+    while (isStale && followed !== undefined) {
+      isStale = false;
+      const id = followed;
+      try {
+        const steps = await call("apply.steps", { id });
+        if (id === followed) show({ steps, unread: undefined });
+      } catch (error: unknown) {
+        reportError(error);
+        if (id === followed) show({ unread: { error, retry: () => void read() } });
+      }
+    }
+    isReading = false;
   }
 
   async function bring(): Promise<void> {
@@ -123,6 +148,10 @@ export function startLive(): LiveStore {
 
   on("browser.pages_changed", () => {
     if (isOpen) inTurn(load);
+    void read();
+  }).catch(reportError);
+  on("operation.changed", ({ kind }) => {
+    if (kind === "apply") void read();
   }).catch(reportError);
   document.addEventListener("visibilitychange", () => inTurn(bring));
 
@@ -137,6 +166,14 @@ export function startLive(): LiveStore {
     open() {
       isOpen = true;
       inTurn(load);
+    },
+    follow(application) {
+      followed = application;
+      show({ steps: undefined, unread: undefined });
+      void read();
+      return () => {
+        if (followed === application) followed = undefined;
+      };
     },
     drive,
     send(hand) {

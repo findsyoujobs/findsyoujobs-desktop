@@ -1382,6 +1382,50 @@
     "nothing": "Niets te tonen.",
     "application": "De sollicitatie openen"
   },
+  "steps": {
+    "title": "Wat de app doet",
+    "unread": "De stappen gingen niet open",
+    "next": "Hierna",
+    "done": "Klaar",
+    "held": "Teruggelezen om {{time}}",
+    "typing": "Typt nu",
+    "writing": "Schrijft nu",
+    "page": "Pagina {{number}}",
+    "kind": {
+      "opening": "Opent het formulier",
+      "opened": "Formulier geopend",
+      "taken": "Jij nam het over",
+      "handed_back": "Jij gaf de pagina terug",
+      "puzzle": "Er kwam een CAPTCHA met plaatjes",
+      "pressed": "Op verzenden gedrukt",
+      "refused": "Het formulier bleef open",
+      "code_asked": "Het formulier vroeg om een code",
+      "code_typed": "Code getypt",
+      "next_page": "Volgende pagina",
+      "next_page_or_submit": "Volgende pagina of verzenden",
+      "next_page_or_stop": "Volgende pagina, of stoppen voor het verzenden",
+      "submit": "Op verzenden drukken",
+      "stop_before_submit": "Stoppen voor het verzenden"
+    },
+    "line": {
+      "pressed": "Hierna was er geen weg terug.",
+      "submit": "Hierna is er geen weg terug.",
+      "unread": "De stappen verschijnen als de pagina opent.",
+      "either": "De knop op deze pagina beslist. Na het verzenden is er geen weg terug.",
+      "unsent": "Deze poging verstuurt niets."
+    },
+    "source": {
+      "applicant": "Je gegevens",
+      "resume": "Je cv",
+      "posting": "De vacature",
+      "search": "Je zoekopdracht",
+      "rule": "Regel van de app",
+      "candidate": "Je antwoord",
+      "model": "AI-model",
+      "left_empty": "Leeg gelaten",
+      "referral": "Aanbeveling"
+    }
+  },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",
     "unopened": "De instellingen van je mailbox gingen niet open",

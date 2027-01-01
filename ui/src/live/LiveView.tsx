@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type { ApplyStatus } from "../api/types";
 import { CodeCard, type Go } from "../applications/CodeCard";
 import type { ApplicationsStore } from "../applications/tracker";
@@ -8,6 +8,7 @@ import { count } from "../discover/words";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
+import { StepLog } from "./StepLog";
 import { Address, Picture, Skeleton } from "./Picture";
 import type { LiveStore } from "./store";
 
@@ -45,14 +46,16 @@ function Strip({ tone, icon, title, line, act }: Told) {
   );
 }
 
-type Props = { shell: Ready; store: LiveStore; applications: ApplicationsStore; go: Go };
+type Props = { shell: Ready; store: LiveStore; applications: ApplicationsStore; go: Go; wide: boolean };
 
 /** The form that the app fills now for the application the user opened, as it stands in the app's own Chrome. */
-export function LiveView({ shell, store, applications, go }: Props) {
+export function LiveView({ shell, store, applications, go, wide }: Props) {
   const { t, settings } = shell;
-  const { pages, drawn, failed } = useSyncExternalStore(store.subscribe, store.read);
+  const { pages, drawn, failed, steps, unread } = useSyncExternalStore(store.subscribe, store.read);
   const { opened, list } = useSyncExternalStore(applications.subscribe, applications.read);
   const { form, step, failed: unstopped } = useSyncExternalStore(applications.sending.subscribe, applications.sending.read);
+  const application = opened?.id;
+  const follow = useCallback(() => (application === undefined ? undefined : store.follow(application)), [store, application]);
   const card = list.phase === "listed" ? list.cards.find(({ id }) => id === opened?.id) : undefined;
   const page = pages.find(({ application_id }) => application_id === opened?.id);
   const url = page?.url ?? (opened?.detail.phase === "found" ? opened.detail.application.url : null);
@@ -69,6 +72,8 @@ export function LiveView({ shell, store, applications, go }: Props) {
   const waits = !isOver && !isTaken && card !== undefined && form.phase === "shown" && form.form.code !== null;
   const frames = page?.frames_a_second ?? 0;
   const hand = page && (isTaken || (isWatching && step !== "sending")) ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => store.drive(page.id, !isTaken) } : undefined;
+  const isLogged = !isResting || unread !== undefined || (steps?.steps.length ?? 0) > 0;
+  const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
   let pill: { tone: keyof typeof tones; words: string } = { tone: "acc", words: t(isWatching ? "live.watching" : "live.opening") };
   if (isPuzzle) pill = { tone: "warn", words: t("live.asked") };
   if (waits) pill = { tone: "acc", words: t("code.waiting") };
@@ -81,7 +86,6 @@ export function LiveView({ shell, store, applications, go }: Props) {
   }
 
   function told(): Told {
-    const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
     if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: t(`sending.status.${run.status}`), act: { name: t("live.application"), go: () => go("applications") } };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
@@ -95,7 +99,7 @@ export function LiveView({ shell, store, applications, go }: Props) {
   }
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-col">
+    <main ref={follow} className="flex min-h-0 min-w-0 flex-col">
       <header className="flex min-h-16 shrink-0 items-center gap-2.5 border-b border-line px-4 py-3">
         {card && <Avatar company={card.company} size="live" />}
         <div className="min-w-0 flex-1">
@@ -115,28 +119,31 @@ export function LiveView({ shell, store, applications, go }: Props) {
           </button>
         )}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
-        {!isResting && url !== null && <Address url={url} says={isTaken ? t("live.by_hand") : t(frames === 1 ? "live.frame" : "live.frames", { number: count(settings.language, frames) })} />}
-        <section aria-label={t("live.page")} aria-busy={!isShown && !isResting && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isResting || isTaken || isPuzzle ? "shadow-flat" : "shadow-glow"}`}>
-          {page && <Picture key={page.id} t={t} store={store} page={page} />}
-          {!isShown && !isResting && <Skeleton />}
-          {isResting && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
-              <Casey width={96} pose="calm" />
-              {isIdle && <p className="text-15 font-bold">{t("live.none")}</p>}
-              <button type="button" onClick={queue} className="h-9 rounded-[9px] bg-acc px-[15px] text-13 font-bold text-white">{t("live.queue")}</button>
-            </div>
-          )}
-          {failed && (
-            <div className="absolute inset-0 bg-panel p-[18px]">
-              <Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} />
-            </div>
-          )}
-        </section>
-        <div className="-me-3.5 flex shrink-0 flex-col gap-2.5 pe-casey">
-          {unstopped && unstopped.act !== "code" && <Failure t={t} title={t(`sending.failed.${unstopped.act}`)} error={unstopped.error} again={t("failed.retry")} retry={unstopped.retry} />}
-          {waits ? <CodeCard shell={shell} store={applications.sending} company={card.company} go={go} /> : <Strip {...told()} />}
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-3.5">
+          {!isResting && url !== null && <Address url={url} says={isTaken ? t("live.by_hand") : t(frames === 1 ? "live.frame" : "live.frames", { number: count(settings.language, frames) })} />}
+          <section aria-label={t("live.page")} aria-busy={!isShown && !isResting && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isResting || isTaken || isPuzzle ? "shadow-flat" : "shadow-glow"}`}>
+            {page && <Picture key={page.id} t={t} store={store} page={page} />}
+            {!isShown && !isResting && <Skeleton />}
+            {isResting && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
+                <Casey width={96} pose="calm" />
+                {isIdle && <p className="text-15 font-bold">{t("live.none")}</p>}
+                <button type="button" onClick={queue} className="h-9 rounded-[9px] bg-acc px-[15px] text-13 font-bold text-white">{t("live.queue")}</button>
+              </div>
+            )}
+            {failed && (
+              <div className="absolute inset-0 bg-panel p-[18px]">
+                <Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} />
+              </div>
+            )}
+          </section>
+          <div className={`flex shrink-0 flex-col gap-2.5 ${isLogged ? "" : "-me-3.5 pe-casey"}`}>
+            {unstopped && unstopped.act !== "code" && <Failure t={t} title={t(`sending.failed.${unstopped.act}`)} error={unstopped.error} again={t("failed.retry")} retry={unstopped.retry} />}
+            {waits ? <CodeCard shell={shell} store={applications.sending} company={card.company} go={go} /> : <Strip {...told()} />}
+          </div>
         </div>
+        {isLogged && <StepLog shell={shell} steps={steps} unread={unread} run={run} sending={applications.sending} hand={hand} wide={wide} />}
       </div>
     </main>
   );

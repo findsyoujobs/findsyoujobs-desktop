@@ -59,7 +59,7 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
     case "applications":
       return <Applications shell={shell} store={applications} models={models} go={open} />;
     case "live":
-      return <LiveView shell={shell} store={live} applications={applications} go={open} />;
+      return <LiveView shell={shell} store={live} applications={applications} go={open} wide={wide} />;
     case "referrals":
       return <Referrals shell={shell} store={referrals} applications={applications} discover={() => open("discover")} settings={() => open("asks")} />;
     case "resume":

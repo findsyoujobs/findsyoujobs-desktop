@@ -1394,6 +1394,50 @@
     "nothing": "Nie ma nic do pokazania.",
     "application": "Otwórz aplikację"
   },
+  "steps": {
+    "title": "Co robi aplikacja",
+    "unread": "Nie udało się otworzyć kroków",
+    "next": "Dalej",
+    "done": "Gotowe",
+    "held": "Sprawdzono o {{time}}",
+    "typing": "Wpisuje teraz",
+    "writing": "Pisze teraz",
+    "page": "Strona {{number}}",
+    "kind": {
+      "opening": "Otwiera formularz",
+      "opened": "Formularz otwarty",
+      "taken": "Strona przejęta przez ciebie",
+      "handed_back": "Strona oddana aplikacji",
+      "puzzle": "Pojawiła się CAPTCHA z obrazkami",
+      "pressed": "Naciśnięto Wyślij",
+      "refused": "Formularz pozostał otwarty",
+      "code_asked": "Formularz poprosił o kod",
+      "code_typed": "Kod wpisany",
+      "next_page": "Następna strona",
+      "next_page_or_submit": "Następna strona lub Wyślij",
+      "next_page_or_stop": "Następna strona albo stop przed Wyślij",
+      "submit": "Naciśnięcie Wyślij",
+      "stop_before_submit": "Stop przed Wyślij"
+    },
+    "line": {
+      "pressed": "Od tego momentu nie było odwrotu.",
+      "submit": "Od tego momentu nie ma odwrotu.",
+      "unread": "Jej kroki pojawią się po otwarciu.",
+      "either": "Decyduje przycisk na tej stronie. Po Wyślij nie ma odwrotu.",
+      "unsent": "Ta próba niczego nie wysyła."
+    },
+    "source": {
+      "applicant": "Twoje dane",
+      "resume": "Twoje CV",
+      "posting": "Ogłoszenie",
+      "search": "Wyszukiwanie",
+      "rule": "Reguła aplikacji",
+      "candidate": "Twoja odpowiedź",
+      "model": "Model AI",
+      "left_empty": "Puste",
+      "referral": "Polecenie"
+    }
+  },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",
     "unopened": "Ustawienia skrzynki się nie otworzyły",

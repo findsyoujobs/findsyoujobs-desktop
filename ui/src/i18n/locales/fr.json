@@ -1388,6 +1388,50 @@
     "nothing": "Rien à montrer.",
     "application": "Ouvrir la candidature"
   },
+  "steps": {
+    "title": "Ce que fait l'app",
+    "unread": "Les étapes ne se sont pas ouvertes",
+    "next": "Ensuite",
+    "done": "Fait",
+    "held": "Relu à {{time}}",
+    "typing": "Saisie en cours",
+    "writing": "Rédaction en cours",
+    "page": "Page numéro {{number}}",
+    "kind": {
+      "opening": "Ouverture du formulaire",
+      "opened": "Formulaire ouvert",
+      "taken": "Vous avez pris la main",
+      "handed_back": "Vous avez rendu la main",
+      "puzzle": "Un CAPTCHA en images est apparu",
+      "pressed": "A appuyé sur Envoyer",
+      "refused": "Le formulaire est resté ouvert",
+      "code_asked": "Le formulaire a demandé un code",
+      "code_typed": "Code saisi",
+      "next_page": "Page suivante",
+      "next_page_or_submit": "Page suivante ou Envoyer",
+      "next_page_or_stop": "Page suivante, ou arrêt avant Envoyer",
+      "submit": "Appuyer sur Envoyer",
+      "stop_before_submit": "Arrêt avant Envoyer"
+    },
+    "line": {
+      "pressed": "Il n'y avait plus de retour possible.",
+      "submit": "Après, il n'y a plus de retour possible.",
+      "unread": "Ses étapes s'affichent à son ouverture.",
+      "either": "Le bouton de cette page décide. Après Envoyer, il n'y a plus de retour possible.",
+      "unsent": "Cet essai n'envoie rien."
+    },
+    "source": {
+      "applicant": "Vos infos",
+      "resume": "Votre CV",
+      "posting": "L'annonce",
+      "search": "Recherche",
+      "rule": "Règle de l'app",
+      "candidate": "Votre réponse",
+      "model": "Modèle d'IA",
+      "left_empty": "Laissé vide",
+      "referral": "Recommandation"
+    }
+  },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",
     "unopened": "Les réglages de votre boîte mail ne se sont pas ouverts",

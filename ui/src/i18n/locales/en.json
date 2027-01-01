@@ -1382,6 +1382,50 @@
     "nothing": "Nothing to show.",
     "application": "Open the application"
   },
+  "steps": {
+    "title": "What the app does",
+    "unread": "The steps did not open",
+    "next": "Next",
+    "done": "Done",
+    "held": "Read back at {{time}}",
+    "typing": "Typing now",
+    "writing": "Writing now",
+    "page": "Page {{number}}",
+    "kind": {
+      "opening": "Opening the form",
+      "opened": "Opened the form",
+      "taken": "You took control",
+      "handed_back": "You handed back",
+      "puzzle": "An image CAPTCHA came up",
+      "pressed": "Pressed Submit",
+      "refused": "The form stayed open",
+      "code_asked": "The form asked for a code",
+      "code_typed": "Typed the code",
+      "next_page": "Next page",
+      "next_page_or_submit": "Next page or Submit",
+      "next_page_or_stop": "Next page, or stop before Submit",
+      "submit": "Press Submit",
+      "stop_before_submit": "Stop before Submit"
+    },
+    "line": {
+      "pressed": "This was the point of no return.",
+      "submit": "This is the point of no return.",
+      "unread": "Its steps show when it opens.",
+      "either": "The button on this page decides. Submit is the point of no return.",
+      "unsent": "This run sends nothing."
+    },
+    "source": {
+      "applicant": "Your details",
+      "resume": "Your resume",
+      "posting": "The posting",
+      "search": "Job search",
+      "rule": "App rule",
+      "candidate": "Your answer",
+      "model": "AI model",
+      "left_empty": "Left empty",
+      "referral": "Referral"
+    }
+  },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",
     "unopened": "Your mailbox settings did not open",

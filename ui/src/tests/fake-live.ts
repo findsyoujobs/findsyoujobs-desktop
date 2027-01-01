@@ -49,6 +49,8 @@ export function fakeLive() {
           return driven(input, false);
         case "browser.input":
           return {};
+        case "apply.steps":
+          return { ended_at: null, steps: [] };
         default:
           return undefined;
       }

@@ -1388,6 +1388,50 @@
     "nothing": "Niente da mostrare.",
     "application": "Apri la candidatura"
   },
+  "steps": {
+    "title": "Cosa fa l'app",
+    "unread": "I passaggi non si sono aperti",
+    "next": "Poi",
+    "done": "Fatto",
+    "held": "Riletto alle {{time}}",
+    "typing": "Sta digitando",
+    "writing": "Sta scrivendo",
+    "page": "Pagina {{number}}",
+    "kind": {
+      "opening": "Apertura del modulo",
+      "opened": "Modulo aperto",
+      "taken": "Hai preso il controllo",
+      "handed_back": "Hai restituito il controllo",
+      "puzzle": "È apparso un CAPTCHA con immagini",
+      "pressed": "Ha premuto Invia",
+      "refused": "Il modulo è rimasto aperto",
+      "code_asked": "Il modulo ha chiesto un codice",
+      "code_typed": "Codice digitato",
+      "next_page": "Pagina successiva",
+      "next_page_or_submit": "Pagina successiva o Invia",
+      "next_page_or_stop": "Pagina successiva, o stop prima di Invia",
+      "submit": "Premere Invia",
+      "stop_before_submit": "Stop prima di Invia"
+    },
+    "line": {
+      "pressed": "Da qui non si poteva più tornare indietro.",
+      "submit": "Da qui non si torna più indietro.",
+      "unread": "I suoi passaggi appaiono quando si apre.",
+      "either": "Decide il pulsante di questa pagina. Dopo Invia non si torna più indietro.",
+      "unsent": "Questo tentativo non invia nulla."
+    },
+    "source": {
+      "applicant": "I tuoi dati",
+      "resume": "Il tuo CV",
+      "posting": "L'annuncio",
+      "search": "Ricerca",
+      "rule": "Regola dell'app",
+      "candidate": "La tua risposta",
+      "model": "Modello IA",
+      "left_empty": "Lasciato vuoto",
+      "referral": "Segnalazione"
+    }
+  },
   "mailbox": {
     "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",
     "unopened": "Le impostazioni della tua casella di posta non si sono aperte",

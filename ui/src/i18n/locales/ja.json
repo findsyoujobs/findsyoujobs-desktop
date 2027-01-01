@@ -1382,6 +1382,50 @@
     "nothing": "表示するものはありません。",
     "application": "応募を開く"
   },
+  "steps": {
+    "title": "アプリの動き",
+    "unread": "手順を開けませんでした",
+    "next": "次",
+    "done": "完了",
+    "held": "{{time}} に確認済み",
+    "typing": "入力中",
+    "writing": "作成中",
+    "page": "{{number}} ページ目",
+    "kind": {
+      "opening": "フォームを開いています",
+      "opened": "フォームを開きました",
+      "taken": "あなたが操作を始めました",
+      "handed_back": "あなたが操作を戻しました",
+      "puzzle": "画像の CAPTCHA が出ました",
+      "pressed": "送信ボタンを押しました",
+      "refused": "フォームは開いたままでした",
+      "code_asked": "フォームがコードを求めました",
+      "code_typed": "コードを入力しました",
+      "next_page": "次のページ",
+      "next_page_or_submit": "次のページ、または送信",
+      "next_page_or_stop": "次のページ、または送信の手前で停止",
+      "submit": "送信ボタンを押す",
+      "stop_before_submit": "送信の手前で停止"
+    },
+    "line": {
+      "pressed": "ここから先は取り消せなくなりました。",
+      "submit": "ここから先は取り消せません。",
+      "unread": "手順はページが開くと表示されます。",
+      "either": "このページのボタンで決まります。送信すると取り消せません。",
+      "unsent": "今回は何も送信しません。"
+    },
+    "source": {
+      "applicant": "応募者情報",
+      "resume": "履歴書",
+      "posting": "求人",
+      "search": "仕事の検索条件",
+      "rule": "アプリの規則",
+      "candidate": "あなたの回答",
+      "model": "AI モデル",
+      "left_empty": "空欄",
+      "referral": "紹介"
+    }
+  },
   "mailbox": {
     "line": "仕事探し全体で使う 1 つのアドレスです。",
     "unopened": "メールボックスの設定を開けませんでした",

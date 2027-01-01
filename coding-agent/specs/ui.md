@@ -724,27 +724,25 @@ An application that waits behind another form opens nothing, so its view shows n
 
 A page that went dead shows "No frame since 9:42:08" and "Greenhouse answered nothing after the Submit click and the tab went blank." With no form open (`LiveEmpty`), the title reads "Live application", "Nothing is being filled right now.", and the page area shows Casey (calm, 96 px), "No form is open. Tessera AI starts at 11:00." and "Open the queue".
 
-**The step log** (360 px, 300 px narrow). "What the app did" (14 px, 800), "21 steps", and a copy button named "Copy the step log". Each row has a 10 px timeline dot, the time (11 px), a title (13 px, 700) and a line (12 px).
+**The step log** (360 px, 300 px narrow) stands at the end side of the page, on `panel`. It lists the steps of the newest run: what the app did, what it does now and what it does next, up to Submit ([the Applier's steps][applier-steps]). Its title is "What the app does" (14 px, 800), because the list holds the plan too. Each row has a mark on a 2 px line, the time (11 px), a title (13 px, 700) and at most 1 line (12 px).
 
-| Dot | Colour |
+| Row | Mark |
 |---|---|
-| Done | `good` |
-| Now | `active` |
-| Stopped | `bad` |
-| Waiting | `accText` |
-| Planned | `segTodo` |
+| Done | A check in a 14 px circle, `goodInk` on `goodSoft` |
+| Now | A 10 px dot, `active` |
+| Waiting for the candidate or a mail | A 10 px dot, `accText` |
+| Planned | A 10 px dot, `segTodo`. The first one has "Next" in place of a time |
+| The end of a run that sent nothing, or may not have | A 10 px dot, `bad` |
 
-A field box lists each field: its label (11 px), the value (12.5 px, 600), a note (11 px), and a source chip (10 px, 700). The chip is "Your facts" (`acc`), "Your resume" (`good`), "Learned answer" (`fill`), "Model" (warn), "The posting" or "A fixed rule". A field ends with "Read back", "Uploaded" or "Typing now".
+- The titles are "Opening the form", "Opened the form", "Page 1", "You took control", "You handed back", "An image CAPTCHA came up", "Pressed Submit", "The form stayed open", "The form asked for a code", "Typed the code", "Next page", "Next page or Submit", "Press Submit" and "Stop before Submit".
+- "Press Submit" is the last planned row. Its line names it as the point of no return. "Next page" says that its steps show when it opens.
+- A page row holds a field box: each label (11 px), the value (12.5 px, 600, at most 2 lines, whole in its hover) and a source chip (10.5 px, 700). The chip is "Your details" (`acc`), "Your resume" (`good`), "AI model" (warn), "The posting", "Job search", "App rule", "Your answer", "Referral" or "Left empty". Its hover has the whole sentence.
+- A field that the page holds has a check, whose hover says when the app read it back. A file has the same check, because the app reads it back too. The field of now says "Typing now" or "Writing now".
+- A row that waits for the candidate has the button of the strip under the page: "Hand back" or "Take control".
+- An ended run ends in 1 row with the strip's own words, such as "Sent. The employer has it." or "Not sent. You stopped it." If the app can't tell whether the form went out, the row asks "Did the employer get it?" with "Yes, they have it" and "No, it did not arrive".
+- The list grows at its end and inside the page of now, and no row moves. It keeps the field of now in sight until the candidate points at the list.
 
-- The submit row reads "Pressed Submit. This was the point of no return." Then "Proof 1: the confirmation page" and "Proof 2: the receipt mail".
-- A run the candidate took over adds "You took control", "Autopilot stopped after the field it was typing.", and a box "Autopilot is waiting", "Nothing has been sent.", with "Hand back".
-- A sent run ends in a box "Sent and confirmed", "The application moved to Applied, with the exact files that went out.", with "Open the application" and "See the files that went out".
-- An unconfirmed run ends in "Not confirmed", "Your application may have gone in. The app reads your mailbox every 10 minutes for a receipt and settles this itself.", with "Read the page again" and "I know it went in".
-- A CAPTCHA ends in "This one needs you", "No solver key is set. Take control, solve the puzzle, and hand back. Nothing has been sent.", with "Take control" and "Add a solver key".
-- A blocked run ends in "What happens next", "Autopilot waits 20 minutes, then opens the form again with the signature Chrome itself sends. A second refusal puts this job at the end of the queue for tomorrow. Northwind Robotics started at 9:21.", with "Try again now" and "Open the posting in your browser".
-- A closed job ends in "Nothing was sent", "The job moved to Closed, with this page as the proof. Quokka Systems started at 11:04.", with "Open the job" and "Find jobs like this one".
-- A code box reads "Checked 4 times so far" and "If no code arrives by 9:11:02, the app asks for another." The planned last row reads "Page 5 of 5, then Submit" and names the click as the point of no return.
-- The footer reads "2 minutes 32 seconds · $0.05 · 3 model calls · 19 answers in" and links "Accounts and codes".
+The boards draw 5 things that the log does not have: the count of steps, "Copy the step log", the line with the time, the cost and the model calls, the link "Accounts and codes", and the boxes "Add a solver key" and "Read the page again". No action of the app backs the last 2.
 
 **The Queue.** The autopilot card opens it. A back link "Applications" (named "Back to Applications"), the title "Queue", and "5 jobs. Autopilot fills 1 form at a time." A pill reads "Autopilot on" (`good`) or "Autopilot stopped" (warn), beside "Pause autopilot".
 
@@ -1703,3 +1701,4 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [s2-r2-41]: 02-store-and-runner.md#r2-41
 [s2-r2-43]: 02-store-and-runner.md#r2-43
 [s2-r2-44]: 02-store-and-runner.md#r2-44
+[applier-steps]: 11-applier.md#s5-5-steps

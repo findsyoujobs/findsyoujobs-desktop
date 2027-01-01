@@ -1388,6 +1388,50 @@
     "nothing": "Nada que mostrar.",
     "application": "Abrir la candidatura"
   },
+  "steps": {
+    "title": "Lo que hace la app",
+    "unread": "No se abrieron los pasos",
+    "next": "Después",
+    "done": "Hecho",
+    "held": "Comprobado a las {{time}}",
+    "typing": "Escribiendo",
+    "writing": "Redactando",
+    "page": "Página {{number}}",
+    "kind": {
+      "opening": "Abriendo el formulario",
+      "opened": "Formulario abierto",
+      "taken": "Tomaste el control",
+      "handed_back": "Devolviste el control",
+      "puzzle": "Apareció un CAPTCHA de imágenes",
+      "pressed": "Pulsó Enviar",
+      "refused": "El formulario siguió abierto",
+      "code_asked": "El formulario pidió un código",
+      "code_typed": "Código escrito",
+      "next_page": "Página siguiente",
+      "next_page_or_submit": "Página siguiente o Enviar",
+      "next_page_or_stop": "Página siguiente, o parar antes de Enviar",
+      "submit": "Pulsar Enviar",
+      "stop_before_submit": "Parar antes de Enviar"
+    },
+    "line": {
+      "pressed": "Desde aquí ya no había vuelta atrás.",
+      "submit": "Desde aquí ya no hay vuelta atrás.",
+      "unread": "Sus pasos aparecen cuando se abre.",
+      "either": "Lo decide el botón de esta página. Tras Enviar ya no hay vuelta atrás.",
+      "unsent": "Este intento no envía nada."
+    },
+    "source": {
+      "applicant": "Tus datos",
+      "resume": "Tu currículum",
+      "posting": "La oferta",
+      "search": "Búsqueda",
+      "rule": "Regla de la app",
+      "candidate": "Tu respuesta",
+      "model": "Modelo de IA",
+      "left_empty": "En blanco",
+      "referral": "Recomendación"
+    }
+  },
   "mailbox": {
     "line": "La única dirección que usa toda tu búsqueda de empleo.",
     "unopened": "Los ajustes de tu buzón no se abrieron",

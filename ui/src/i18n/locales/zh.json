@@ -1382,6 +1382,50 @@
     "nothing": "没有可显示的内容。",
     "application": "打开这份申请"
   },
+  "steps": {
+    "title": "应用在做什么",
+    "unread": "步骤未能打开",
+    "next": "接下来",
+    "done": "已完成",
+    "held": "已于 {{time}} 核对",
+    "typing": "正在输入",
+    "writing": "正在撰写",
+    "page": "第 {{number}} 页",
+    "kind": {
+      "opening": "正在打开表单",
+      "opened": "已打开表单",
+      "taken": "你接管了页面",
+      "handed_back": "你交还了页面",
+      "puzzle": "出现了图片 CAPTCHA",
+      "pressed": "已点击提交",
+      "refused": "表单仍然开着",
+      "code_asked": "表单要求输入验证码",
+      "code_typed": "已输入验证码",
+      "next_page": "下一页",
+      "next_page_or_submit": "下一页或提交",
+      "next_page_or_stop": "下一页，或在提交前停止",
+      "submit": "点击提交",
+      "stop_before_submit": "在提交前停止"
+    },
+    "line": {
+      "pressed": "从这一步起已无法撤回。",
+      "submit": "从这一步起无法撤回。",
+      "unread": "页面打开后会显示其步骤。",
+      "either": "由本页的按钮决定。提交后无法撤回。",
+      "unsent": "这次不会发送任何内容。"
+    },
+    "source": {
+      "applicant": "你的资料",
+      "resume": "你的简历",
+      "posting": "职位描述",
+      "search": "求职搜索",
+      "rule": "应用规则",
+      "candidate": "你的回答",
+      "model": "AI 模型",
+      "left_empty": "留空",
+      "referral": "内推"
+    }
+  },
   "mailbox": {
     "line": "你整个求职过程使用的唯一地址。",
     "unopened": "邮箱设置没有打开",
