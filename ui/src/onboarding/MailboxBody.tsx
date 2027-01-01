@@ -12,6 +12,11 @@ const all = { folder: null };
 
 type Props = { shell: Ready; store: MailboxStore; /** The address on the user's resume, where it has one. */ resumeAddress: string | undefined };
 
+/** The provider of a mailbox, or its server where it has no provider that the app knows by name. */
+export function providerOf({ provider, host }: MailboxStatus): string | null {
+  return provider === "google" ? "Gmail" : host;
+}
+
 function Advice({ shell: { t }, store, resumeAddress }: Props) {
   return (
     <>
@@ -37,7 +42,7 @@ function Advice({ shell: { t }, store, resumeAddress }: Props) {
 }
 
 function Connected({ shell: { t }, store, resumeAddress, kept, mailbox }: Props & { kept: Kept; mailbox: MailboxStatus }) {
-  const { provider, address, host, error_code } = mailbox;
+  const { address, error_code } = mailbox;
   const health = healthOf(mailbox, kept.status.is_checking);
   return (
     <>
@@ -50,7 +55,7 @@ function Connected({ shell: { t }, store, resumeAddress, kept, mailbox }: Props 
             <bdi dir="ltr">{address}</bdi>
           </p>
           <p className="text-12.5 wrap-anywhere text-ink3">
-            <bdi dir="ltr">{provider === "google" ? "Gmail" : host}</bdi>
+            <bdi dir="ltr">{providerOf(mailbox)}</bdi>
           </p>
         </div>
         <p role="status" className={`shrink-0 rounded-full px-[9px] py-[3px] text-12 font-bold ${looks[health]}`}>

@@ -592,6 +592,53 @@ async fn the_wanted_places_decide_which_job_boards_a_scan_reads() -> Outcome {
     app.close().await
 }
 
+/// Texas and Virginia both have an Arlington, and Washington is a city and a state. The other boards answer 404, so the
+/// app asks for their pages 2 times.
+#[tokio::test]
+async fn only_the_american_site_of_indeed_gets_the_state_of_a_wanted_city() -> Outcome {
+    let none = |request: &server::Request| match request.host.starts_with("www") {
+        true => recorded(request, &[("/jobs", "indeed-none.html")]),
+        false => reply(404, &[], b""),
+    };
+    let boards = ["arbeitsagentur", "xing", "reed", "naukri"];
+    let sites = ["indeed DE", "indeed IN", "indeed US"];
+    let app = App::in_chrome(&[&boards[..], &sites].concat(), none).await?;
+    let american = [
+        place(4_671_240, "Arlington, Texas, United States", "city"),
+        place(4_744_709, "Arlington, Virginia, United States", "city"),
+        place(
+            4_140_963,
+            "Washington, District of Columbia, United States",
+            "city",
+        ),
+        place(5_815_135, "Washington, United States", "region"),
+    ];
+    let others = [berlin(), london(), bengaluru()];
+    let places = american.iter().chain(&others);
+    let places: Vec<_> = places.map(|wanted| &wanted["places"][0]).collect();
+    app.look_for("Pilot", json!({ "places": places })).await?;
+    app.scan().await?;
+    let mut asked = app.pages_asked();
+    asked.sort();
+    asked.dedup();
+    assert_eq!(
+        asked,
+        [
+            "/jobs/search?keywords=Pilot&location=Berlin&sort=date&page=1",
+            "/jobs?k=Pilot&l=Bengaluru&pageNo=1",
+            "/jobs?keywords=Pilot&location=London&dateCreatedOffSet=lastweek&pageno=1",
+            "/jobs?q=Pilot&l=Arlington%2C+Texas&fromage=7",
+            "/jobs?q=Pilot&l=Arlington%2C+Virginia&fromage=7",
+            "/jobs?q=Pilot&l=Bengaluru&fromage=7",
+            "/jobs?q=Pilot&l=Berlin&fromage=7",
+            "/jobs?q=Pilot&l=Washington%2C+District+of+Columbia&fromage=7",
+            "/jobs?q=Pilot&l=Washington&fromage=7",
+            "/jobsuche/suche?angebotsart=1&was=Pilot&wo=Berlin&umkreis=25&sort=veroeffdatum&page=1",
+        ]
+    );
+    app.close().await
+}
+
 /// XING serves Berlin, Reed serves London, and Naukri serves neither.
 #[tokio::test]
 async fn r5_40_a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_off() -> Outcome {
@@ -1027,6 +1074,34 @@ async fn a_page_of_indeed_that_shows_neither_a_result_nor_that_there_is_none_is_
     let indeed = format!("http://indeed.localhost:{port}/jobs");
     let late = [(indeed, "board_timed_out".to_owned())];
     assert_eq!(app.unread().await?, late);
+    app.close().await
+}
+
+/// The site sends the whole recording and never ends its answer.
+#[tokio::test]
+async fn a_page_of_results_that_never_ends_its_load_gives_its_jobs() -> Outcome {
+    let endless = |request: &server::Request| {
+        let page = recorded(request, INDEED);
+        match with_words(page, "content-length", "without-length") {
+            Answer::Whole(page) => Answer::Stuck(page, Arc::default()),
+            held => held,
+        }
+    };
+    let app = App::in_chrome(&["indeed"], endless).await?;
+    app.look_for("Software Engineer", bengaluru()).await?;
+    let mut report = pin!(app.report());
+    let early = Clock::start(0).within(A_WHILE, &mut report).await;
+    assert!(early.is_err(), "it did not wait: {early:?}");
+    app.seam.run(Duration::from_secs(10));
+    let report = Clock::start(0).within(Deadline::PAGE_LOAD, report).await;
+    let report = report.map_err(|_| "it still waits for the end of the load")??;
+    assert_eq!(report["failure"], Value::Null, "{report}");
+    let jobs = app.whole("all").await?;
+    let [lowes, cisco] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    assert!(says(lowes, "Lowe's offers an ultramodern"), "{lowes}");
+    assert!(says(cisco, "Webex Developer Platform"), "{cisco}");
     app.close().await
 }
 

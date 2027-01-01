@@ -1,1 +1,4 @@
-skips = []
+[[skips]]
+path = "crates/core/tests/people.rs"
+line = "#[cfg(unix)]"
+reason = "A test that sends clicks in a real Chrome, and the app has no pipe to Chrome on Windows yet: crates/cdp/src/transport.rs, SRI-165"

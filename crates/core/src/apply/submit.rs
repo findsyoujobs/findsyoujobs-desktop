@@ -10,6 +10,7 @@ use tokio::sync::oneshot;
 use super::form::{FieldKey, SENDS, Sheet, Sight, Spot, parted};
 use super::refusal;
 use super::run::Settling;
+use super::unsent::refused;
 use super::words::Said;
 use crate::browser::{BrowserError, Driver, Node, PageError};
 use crate::clock::Deadline;
@@ -479,6 +480,9 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     }
     let (id, now, is_clicked) = (run_id.clone(), ctx.clock.now(), button.is_some());
     let pass = move |db: &_| {
+        if is_clicked && let Some(unsent) = refused(db)? {
+            return Ok(Some(unsent));
+        }
         if apply::submitting(db, &id, now, is_clicked)? {
             return Ok(None);
         }

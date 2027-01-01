@@ -1,16 +1,18 @@
 mod common;
 #[path = "common/model.rs"]
 mod model;
+#[path = "common/site.rs"]
+mod site;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::{Started, start};
+use common::{Started, context, start};
 use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
-use findsyoujobs_core::error::ErrorCode;
+use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
@@ -18,6 +20,7 @@ use findsyoujobs_sources::title::title_words;
 use findsyoujobs_store::Store;
 use model::{connect_to, streamed, streamed_after};
 use serde_json::{Value, json};
+use site::a_site;
 use tempfile::TempDir;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -89,21 +92,39 @@ async fn connected(fake: &FakeLlm) -> Result<(Dispatcher, Ctx, TempDir), Box<dyn
     Ok((app, ctx, folder))
 }
 
+async fn scans(app: &Dispatcher) -> Result<Value, CoreError> {
+    let asked = app.dispatch("operations.list", json!({ "kind": "scan" }));
+    Ok(asked.await?["total"].take())
+}
+
 #[tokio::test]
-async fn r4_18_a_new_user_goes_through_every_step_and_never_comes_back() -> Outcome {
-    let app = start(ACTIONS)?;
-    let state = app.dispatch("onboarding.state", json!({})).await?;
-    assert_eq!(state, json!({ "step": "language" }));
-    assert_eq!(complete(&app, "language").await?, "model");
-    assert_eq!(complete(&app, "model").await?, "resume");
-    save_resume(&app, "# Asha Raman").await?;
-    assert_eq!(complete(&app, "resume").await?, "wanted");
-    app.dispatch("prefs.save", json!({ "titles": ["Pilot"] }))
-        .await?;
-    assert_eq!(complete(&app, "wanted").await?, "chrome");
-    assert_eq!(complete(&app, "chrome").await?, "mailbox");
-    assert_eq!(complete(&app, "mailbox").await?, "done");
-    assert_eq!(complete(&app, "language").await?, "done");
+async fn r4_18_r4_29_a_new_user_goes_through_every_step_and_never_comes_back() -> Outcome {
+    for site in [Some("Peoplesite"), None] {
+        let (ctx, _folder) = context()?;
+        let people = site.map(|_| a_site());
+        let app = Dispatcher::start(ACTIONS, || Ctx { people, ..ctx })?;
+        let state = app.dispatch("onboarding.state", json!({})).await?;
+        assert_eq!(state, json!({ "step": "language", "site": site }));
+        assert_eq!(complete(&app, "language").await?, "model");
+        assert_eq!(complete(&app, "model").await?, "resume");
+        save_resume(&app, "# Asha Raman").await?;
+        assert_eq!(complete(&app, "resume").await?, "wanted");
+        app.dispatch("prefs.save", json!({ "titles": ["Pilot"] }))
+            .await?;
+        assert_eq!(complete(&app, "wanted").await?, "chrome");
+        assert_eq!(complete(&app, "chrome").await?, "mailbox");
+        if site.is_some() {
+            assert_eq!(complete(&app, "mailbox").await?, "people");
+            assert_eq!(scans(&app).await?, 0, "a scan before the last step");
+            assert_eq!(complete(&app, "people").await?, "done");
+        } else {
+            assert_eq!(complete(&app, "mailbox").await?, "done");
+        }
+        assert_eq!(scans(&app).await?, 1, "{site:?}");
+        let again = app.dispatch("onboarding.complete", json!({ "step": "language" }));
+        assert_eq!(again.await?, json!({ "step": "done", "site": site }));
+        assert_eq!(scans(&app).await?, 1, "{site:?}");
+    }
     Ok(())
 }
 
@@ -111,7 +132,7 @@ async fn r4_18_a_new_user_goes_through_every_step_and_never_comes_back() -> Outc
 async fn r4_18_a_step_out_of_order_is_refused_and_a_completed_one_changes_nothing() -> Outcome {
     let app = start(ACTIONS)?;
     for step in [
-        "model", "resume", "wanted", "chrome", "mailbox", "done", "payment",
+        "model", "resume", "wanted", "chrome", "mailbox", "people", "done", "payment",
     ] {
         let refused = code(&app, "onboarding.complete", json!({ "step": step })).await;
         assert_eq!(refused, Ok(ErrorCode::InvalidInput), "{step}");
@@ -119,7 +140,7 @@ async fn r4_18_a_step_out_of_order_is_refused_and_a_completed_one_changes_nothin
     complete(&app, "language").await?;
     assert_eq!(complete(&app, "language").await?, "model");
     let state = app.dispatch("onboarding.state", json!({})).await?;
-    assert_eq!(state, json!({ "step": "model" }));
+    assert_eq!(state["step"], "model");
     Ok(())
 }
 
@@ -171,7 +192,7 @@ async fn r4_18_a_quit_between_2_steps_comes_back_to_the_step_with_what_was_picke
 
     let (_store, app) = open()?;
     let state = app.dispatch("onboarding.state", json!({})).await?;
-    assert_eq!(state, json!({ "step": "model" }));
+    assert_eq!(state["step"], "model");
     let prefs = app.dispatch("prefs.get", json!({})).await?;
     assert_eq!(prefs["titles"], json!(["Pilot"]));
     assert_eq!(prefs["default_currency"], "INR");

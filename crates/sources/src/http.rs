@@ -112,7 +112,7 @@ impl fmt::Display for SourceError {
                 write!(out, "{url} redirected more than {MOST_REDIRECTS} times")
             }
             SourceError::Timeout { url } => {
-                write!(out, "{url} took longer than {} seconds", TIMEOUT.as_secs())
+                write!(out, "{url} took too long")
             }
             SourceError::Unreachable { url, reason } => {
                 write!(out, "{url} could not be read: {reason}")

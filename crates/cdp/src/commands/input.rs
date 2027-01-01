@@ -19,7 +19,7 @@ pub enum MouseAction {
     Wheel,
 }
 
-/// Moves, presses or releases the mouse, as a hand would.
+/// Moves, presses or releases the mouse or turns its wheel, as a hand would.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DispatchMouseEvent {

@@ -181,7 +181,7 @@ test("the user's word on a form that may have gone out reaches the board and the
 
 test("the history holds each try with the reason and the page's words, and its first row holds what moves it on", async () => {
   const made = queued("Kelpie Pay", "email_code");
-  const tried = { kind: "form_tried", from_stage: null, to_stage: null, made_by: "app", mail: null } as const;
+  const tried = { kind: "form_tried", from_stage: null, to_stage: null, made_by: "app", mail: null, reply: null, answer: null } as const;
   const history = [
     { ...tried, at: 9, form: { status: "blocked", code: "email_code_needed", evidence: "Enter the code we sent" } },
     { ...tried, at: 8, form: { status: "blocked", code: "captcha_shown", evidence: "" } },

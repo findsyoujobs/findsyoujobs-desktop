@@ -67,6 +67,9 @@ impl Deadline {
     /// A page and everything it asks for.
     pub const PAGE_LOAD: Self = Self(Duration::from_secs(45));
 
+    /// The end of the load of a job board's page, once the page arrived. 6 pages of Indeed took 1.3 to 4.0 s.
+    pub const LOAD_END: Self = Self(Duration::from_secs(10));
+
     /// A PDF of a page the app wrote itself.
     pub const PDF_PRINT: Self = Self(Duration::from_secs(30));
 
@@ -114,6 +117,10 @@ impl Deadline {
     /// How long Chrome stays open with no page of the app in it.
     pub const BROWSER_IDLE: Self = Self(Duration::from_mins(5));
 
+    /// How long a new Chrome waits for the other pages of the app to close. One can be the page of a whole
+    /// run, whose budget this is (`coding-agent/specs/11-applier.md`, section 5.3).
+    pub const TABS_CLOSED: Self = Self(Duration::from_mins(20));
+
     /// 1 answer of a mail server. A search through a full mailbox takes the longest.
     pub const MAIL_ANSWER: Self = Self(Duration::from_mins(1));
 
@@ -127,6 +134,13 @@ impl Deadline {
     /// How long the page of a form stays open for the candidate to type the code that its site mailed.
     /// It is the budget of a whole run (`coding-agent/specs/11-applier.md`, section 5.3).
     pub const CODE_TYPED: Self = Self(Duration::from_mins(20));
+
+    /// From a click or a load to what a script of a people site draws.
+    pub const SITE_SHOWS: Self = Self(Duration::from_secs(20));
+
+    /// How long the sign-in page of a people site waits for the candidate, who may have to find a password
+    /// or a phone first.
+    pub const SITE_SIGN_IN: Self = Self(Duration::from_mins(15));
 
     /// This deadline, and the time a paced act takes by its own plan.
     #[must_use]

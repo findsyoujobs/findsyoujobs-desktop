@@ -10,9 +10,10 @@ use std::sync::Arc;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_store::applications::{self, Stage};
-use findsyoujobs_store::apply::{self, End, Status};
+use findsyoujobs_store::apply::{self, AnswerState, End, Source, Status};
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::ops::RequestedBy;
+use findsyoujobs_store::people::{self, Answer, AskKind, Found, Role};
 use findsyoujobs_store::{Connection, Store, StoreError};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -202,6 +203,130 @@ async fn the_newest_of_2_stops_is_what_the_application_needs_and_the_history_kee
             (&json!("notes"), &none, &json!(5)),
             (&json!("form_tried"), &json!("captcha_shown"), &json!(3)),
             (&json!("started"), &none, &json!(1)),
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_23_a_reply_to_an_ask_is_1_row_of_the_history_at_the_time_the_app_read_it() -> Outcome {
+    let app = Opened::queued().await?;
+    app.write(|db, id| {
+        ran(db, id, Status::Blocked, Some("captcha_shown"), 2)?;
+        let rhea = Found {
+            handle: "rhea".to_owned(),
+            name: "Rhea N.".to_owned(),
+            headline: String::new(),
+            place: String::new(),
+            degree: Some(1),
+            role: Role::Peer,
+            is_invited: true,
+        };
+        people::want(db, id, 1)?;
+        people::found(db, id, &[rhea], 1)?;
+        for person in people::people(db)? {
+            people::queue(db, id, &person.contact_id, AskKind::Message, "Hi Rhea", 1)?;
+            people::reply(db, &person.contact_id, "Happy to refer you.", 4)?;
+        }
+        for ask in people::asks(db)? {
+            people::sending(db, &ask.id, &["messages"], 2)?;
+            people::sent(db, &ask.id, 2)?;
+        }
+        for reply in people::replies(db)? {
+            people::answer(db, &reply.id, Answer::Yes)?;
+        }
+        applications::write_notes(db, id, "Write back to Rhea", RequestedBy::User, 5)
+    })
+    .await?;
+    let application = app.application().await?;
+    let history = application["history"].as_array().ok_or("no history")?;
+    let rows: Vec<_> = history
+        .iter()
+        .map(|event| (event["kind"].as_str(), event["at"].as_i64()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (Some("notes"), Some(5)),
+            (Some("person_replied"), Some(4)),
+            (Some("form_tried"), Some(3)),
+            (Some("started"), Some(1)),
+        ]
+    );
+    assert_eq!(
+        history[1]["reply"],
+        json!({ "name": "Rhea N.", "quote": "Happy to refer you.", "answer": "yes" })
+    );
+    assert_eq!(history[0]["reply"], Value::Null);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_38_the_history_says_what_the_form_that_went_out_said_of_a_referral() -> Outcome {
+    let app = Opened::queued().await?;
+    app.write(|db, id| {
+        for (at, status) in [(2, Status::Failed), (12, Status::Submitted)] {
+            let run = apply::start(db, id, "an-operation", PAPER, FORM, true, at)?;
+            let labels = [
+                ("Email", Source::Applicant, "asha@example.com"),
+                ("Were you referred?", Source::Referral, "Yes"),
+                ("By whom?", Source::Referral, "Mira K."),
+            ];
+            let answers = (0..)
+                .zip(labels)
+                .map(|(position, (label, source, answer))| apply::Answer {
+                    page: 1,
+                    position,
+                    section: String::new(),
+                    label: label.to_owned(),
+                    required: true,
+                    source,
+                    answer: answer.to_owned(),
+                    state: AnswerState::Filled,
+                });
+            apply::write_answers(db, &run, &answers.collect::<Vec<_>>())?;
+            if status == Status::Submitted {
+                apply::submitting(db, &run, at + 1, true)?;
+            }
+            ended(db, &run, status, None, at + 2)?;
+        }
+        Ok(())
+    })
+    .await?;
+    let application = app.application().await?;
+    let history = application["history"].as_array().ok_or("no history")?;
+    let rows: Vec<_> = history
+        .iter()
+        .map(|event| {
+            let answer = &event["answer"];
+            (
+                &event["kind"],
+                &event["at"],
+                &answer["question"],
+                &answer["answer"],
+            )
+        })
+        .collect();
+    let none = Value::Null;
+    assert_eq!(
+        rows,
+        [
+            (&json!("stage_change"), &json!(14), &none, &none),
+            (&json!("form_tried"), &json!(14), &none, &none),
+            (
+                &json!("referral_answered"),
+                &json!(13),
+                &json!("By whom?"),
+                &json!("Mira K.")
+            ),
+            (
+                &json!("referral_answered"),
+                &json!(13),
+                &json!("Were you referred?"),
+                &json!("Yes")
+            ),
+            (&json!("form_tried"), &json!(4), &none, &none),
+            (&json!("started"), &json!(1), &none, &none),
         ]
     );
     Ok(())
