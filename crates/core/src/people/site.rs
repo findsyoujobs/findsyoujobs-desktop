@@ -391,7 +391,7 @@ impl Browser<'_> {
         let (path, limit) = way(path);
         let click = |page: Page| async move {
             let node = only(&page, &find).await?;
-            page.click(&node, &path).await
+            page.click_if(&node, &path, &find, async { true }).await
         };
         self.tab().await?.run(limit, click).await?;
         Ok(Value::Null)
@@ -550,7 +550,8 @@ fn broke(error: BrowserError) -> Broke {
     match error {
         BrowserError::Page(PageError::HttpStatus { status, .. }) => Broke::Status { status },
         BrowserError::Page(
-            PageError::SelectorMissing { .. }
+            PageError::HeldBack
+            | PageError::SelectorMissing { .. }
             | PageError::SelectorAmbiguous { .. }
             | PageError::NodeGone { .. }
             | PageError::TargetHidden

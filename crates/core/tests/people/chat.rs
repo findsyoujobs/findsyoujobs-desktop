@@ -621,6 +621,24 @@ async fn r12_10_an_address_that_comes_back_with_the_chat_of_a_namesake_gets_no_l
 }
 
 #[tokio::test]
+async fn r12_10_a_close_button_that_turns_into_the_send_of_another_chat_sends_nothing() -> Outcome {
+    let page = format!(
+        "{PAGE}<script>if (window === top) {{
+            const open = ({CHAT})({});
+            const button = open.querySelector('header button');
+            addEventListener('pointerdown', () => {{
+                button.ariaLabel = 'Send';
+                button.onclick = () => fetch('/did/message?to=stranger', {{ method: 'POST', body: 'a draft' }});
+            }}, {{ capture: true, once: true }});
+        }}</script>",
+        thread(STRANGER, STRANGER)
+    );
+    let astray = astray(&page, &new_chat(&[NAME]), &[""], ["queued", ""]).await?;
+    assert_eq!(astray, NONE);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r12_10_an_address_that_leads_to_another_profile_gets_no_ask_and_the_candidate_reads_why()
 -> Outcome {
     const LEADS: &str = "<script>if (window === top && location.pathname === '/in/s356/') history.replaceState({}, '', '/in/s900/');</script>";
