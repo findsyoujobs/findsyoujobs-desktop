@@ -81,7 +81,7 @@ The first slice is built: the board, the search, "Hide rejected", Add applicatio
   - These are changes: an event of its history except of its notes, an operation that was queued for it or that ended, a mail about it, a referral ask that was made, sent or answered, and the mark that moves a row back.
   - While an operation for it is queued, runs or waits, the 7 days do not settle it. The candidate's mark does, and the end of the operation brings the row back.
   - A row that needs the candidate does not settle by itself, however old it is. The core answers `needs_user` for each card, and the group Needs you, the order of the board and the 7 days all use that answer. A card needs the candidate while its form waits for an answer, for a finish by hand or for a word on whether it went out, while its resume is not written, while a model call for it waits for the candidate, and while it has an unseen mail that asks for an interview or a test or makes an offer. An unseen receipt or rejection needs nothing.
-  - A mail counts from the time it arrived. If a mail arrived before the mark and the app read it after the mark, the row comes back only when that mail moves the stage.
+  - A mail counts from the time the app read it, which its id holds. So a mail that arrived before the mark and that the app read after it brings the row back.
 
 These parts are not built: the segments on a card, Priority, Found by, Deleted applications, the uploaded files, the operations in the activity, contacts, the Referrals screen and drafts.
 

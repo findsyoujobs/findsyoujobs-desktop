@@ -26,8 +26,8 @@ macro_rules! cards {
                     WHERE application_id = a.id AND kind <> 'notes'),
                 ifnull((SELECT max(ifnull(finished_at, created_at)) FROM operations
                     WHERE application_id = a.id), 0),
-                ifnull((SELECT max(m.received_at) FROM mail_applications AS t
-                    JOIN mails AS m ON m.id = t.mail_id WHERE t.application_id = a.id), 0),
+                ifnull((SELECT max(made_at(mail_id)) FROM mail_applications
+                    WHERE application_id = a.id), 0),
                 ifnull((SELECT max(ifnull(sent_at, created_at)) FROM referral_asks
                     WHERE application_id = a.id), 0),
                 ifnull((SELECT max(r.read_at) FROM referral_asks AS ask

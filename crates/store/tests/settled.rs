@@ -7,6 +7,7 @@ use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{MIGRATIONS, add_functions};
 use rusqlite::Connection;
+use uuid::{NoContext, Timestamp, Uuid};
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -44,6 +45,22 @@ fn database() -> Outcome<(Connection, String)> {
 fn is_settled(db: &Connection, id: &str, now: i64) -> Outcome<bool> {
     let (application, _) = applications::get(db, id)?.ok_or("no application")?;
     Ok(application.is_settled(now, false))
+}
+
+/// A mail about `id` that arrived at `received` and that the app read at `read`.
+fn mail(db: &Connection, id: &str, received: i64, read: i64) -> Outcome {
+    let seconds = u64::try_from(read / 1_000)?;
+    let mail = Uuid::new_v7(Timestamp::from_unix(NoContext, seconds, 0)).to_string();
+    db.execute(
+        "INSERT INTO mails (id, folder, server_id, sender, sender_name, subject, received_at, kind, sorted_by)
+        VALUES (?1, 'inbox', '1', 'hr@kelpie.example', 'HR', 'Hello', ?2, 'unknown', 'rule')",
+        (&mail, received),
+    )?;
+    db.execute(
+        "INSERT INTO mail_applications (mail_id, application_id, rule) VALUES (?1, ?2, 'domain')",
+        (mail, id),
+    )?;
+    Ok(())
 }
 
 /// An operation for `id` in `state`, made at `at`, and ended at `ended`.
@@ -91,17 +108,8 @@ fn change(db: &Connection, id: &str, what: &str) -> Outcome {
         "a queued operation that ended" => {
             operation(db, id, "failed", STARTED, Some(LATER))?;
         }
-        "a mail" => {
-            db.execute(
-                "INSERT INTO mails (id, folder, server_id, sender, sender_name, subject, received_at, kind, sorted_by)
-                VALUES ('a-mail', 'inbox', '1', 'hr@kelpie.example', 'HR', 'Hello', ?1, 'interview', 'rule')",
-                [LATER],
-            )?;
-            db.execute(
-                "INSERT INTO mail_applications (mail_id, application_id, rule) VALUES ('a-mail', ?1, 'domain')",
-                [id],
-            )?;
-        }
+        "a mail" => mail(db, id, LATER, LATER)?,
+        "a mail that arrived before the mark" => mail(db, id, STARTED, LATER)?,
         "an ask" => ask(db, id, LATER, None)?,
         "an ask that went out" => ask(db, id, STARTED, Some(LATER))?,
         "a reply" => {
@@ -144,6 +152,7 @@ fn r8_23_each_later_change_brings_a_settled_row_back_for_7_days() -> Outcome {
         "a resume",
         "a queued operation that ended",
         "a mail",
+        "a mail that arrived before the mark",
         "an ask",
         "an ask that went out",
         "a reply",
@@ -194,6 +203,15 @@ fn r8_23_work_on_its_way_holds_a_row_that_nobody_marked() -> Outcome {
         )?;
         assert!(!is_settled(&db, &id, LATER)?, "{state}");
     }
+    Ok(())
+}
+
+#[test]
+fn r8_23_a_mail_that_the_app_read_before_the_mark_does_not_bring_the_row_back() -> Outcome {
+    let (db, id) = database()?;
+    mail(&db, &id, STARTED, STARTED)?;
+    applications::set_settled(&db, &id, true, MARKED)?;
+    assert!(is_settled(&db, &id, MARKED)?);
     Ok(())
 }
 
