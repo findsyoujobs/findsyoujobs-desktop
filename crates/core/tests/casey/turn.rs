@@ -2,6 +2,7 @@ use std::error::Error;
 use std::pin::pin;
 use std::sync::mpsc;
 use std::thread;
+use std::time::Duration;
 
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_fake_llm::{Received, Reply};
@@ -769,6 +770,32 @@ impl Asked {
         assert!(last.1.contains("Count them"), "{last:?}");
         Ok(())
     }
+}
+
+#[tokio::test]
+async fn a_stop_while_the_store_is_busy_for_2_s_ends_the_turn_and_its_score_with_no_error()
+-> Outcome {
+    let app = App::new().await?;
+    let chat = app.chat().await?;
+    let (held, reached, _release) = Reply::stream().hold();
+    app.fake.script(streamed(&scores_at_the_limit(&app).await?));
+    app.fake.script(held);
+    app.send(&chat, "Score the job").await?;
+    came(reached).await?;
+    let asked = Asked::of(&app, chat).await?;
+    let mut store = Held::at(&app, ANY)?;
+    asked.stop(&app).await?;
+    store.reached().await?;
+    app.hands.run(Duration::from_secs(2));
+    for _ in 0..2 {
+        app.call("chats.get", json!({ "id": asked.chat })).await?;
+    }
+    drop(store);
+    asked.ends_with_its_stop(&app).await?;
+    let turn = json!({ "id": asked.turn });
+    let turn = app.call("operations.get", turn).await?;
+    assert_eq!(turn["error_code"], Value::Null);
+    Ok(())
 }
 
 #[tokio::test]
