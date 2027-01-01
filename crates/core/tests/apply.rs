@@ -947,9 +947,13 @@ async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidate
     own["street"] = json!("7 Palm Road");
     own["postal_code"] = json!("411001");
     app.call("applicant.save", own).await?;
-    a_model_says_whose(&app, |asked| match asked["section"] == "References" {
-        true => "somebody else",
-        false => "candidate",
+    a_model_says_whose(&app, |asked| {
+        let is_of_a_reference = asked["section"] == "References";
+        match (is_of_a_reference, asked["question"] == "Email Address") {
+            (true, true) => "unsure",
+            (true, false) => "somebody else",
+            (false, _) => "candidate",
+        }
     });
     let (_employer, id) = application_on(&app, form, "Pune, India").await?;
     app.applied(&id).await?;
