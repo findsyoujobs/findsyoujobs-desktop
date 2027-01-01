@@ -14,7 +14,7 @@ use super::waits::{Failure, MINUTE, within};
 
 /// On Linux this is the program that `/usr/bin/google-chrome` starts. That script sends Chrome's log through
 /// `cat`, which a kill of the group ends too, so its log can end while a Chrome process still runs.
-const CHROME: &str = if cfg!(target_os = "macos") {
+pub const CHROME: &str = if cfg!(target_os = "macos") {
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 } else {
     "/opt/google/chrome/chrome"
