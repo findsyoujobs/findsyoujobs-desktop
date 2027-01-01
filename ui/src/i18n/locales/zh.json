@@ -67,6 +67,9 @@
       "download": "下载 Chrome",
       "check": "再检查一次",
       "waits": "找到 Chrome 后才会开始投递。",
+      "old": "Google Chrome {{version}} 对本应用来说太旧。",
+      "update": "本应用需要 {{needs}} 或更高版本。请更新 Chrome 或重新下载，然后再次检查。",
+      "waits_update": "Chrome 更新后，申请就会开始。",
       "without": "暂时不用 Chrome，继续",
       "failed": "Google Chrome 没有启动",
       "reinstall": "请你自己打开一次 Chrome。如果也打不开，请重新安装。"
@@ -91,13 +94,13 @@
     "jobs": "找到的职位",
     "scanning": "正在扫描",
     "scanning_of": "正在扫描,已完成 {{done}} 个来源,共 {{total}} 个。新职位:{{found}}",
-    "never": "还没有扫描过",
-    "updated": "更新于 {{when}}",
-    "scan_failed": "扫描失败:{{when}}",
+    "never": "还没有扫描过。",
+    "last_scan": "上次扫描：{{when}}。",
+    "scan_failed": "扫描失败。",
     "next_scan": "下次扫描:{{when}}。",
     "next_open": "下次扫描会在你打开应用时开始。",
     "next_press": "按下“{{scan}}”后，下次扫描才会开始。",
-    "by_schedule": "这次扫描由定时计划启动。",
+    "next": "下次：{{when}}。",
     "scan_broke": "{{when}} 的扫描失败了",
     "interrupted": "应用在扫描过程中关闭了。",
     "no_network": "应用无法连接到任何招聘网站。请检查网络。",
@@ -250,6 +253,8 @@
     "lowest": "分数从低到高",
     "score": {
       "to_score": "待评分的职位：{{number}}",
+      "at_most": "{{words}}，最多约 {{total}}",
+      "unpriced": "{{words}}，花费未知",
       "now": "立即评分",
       "cost": "每个职位会调用 1 次你的 AI 模型。",
       "going": "正在评分，{{done}}/{{total}} 个职位",
@@ -305,7 +310,7 @@
     "not_wanted": "没有新职位符合你的求职条件",
     "change_wanted": "更改求职条件",
     "apply": "开始申请",
-    "apply_line": "“开始申请”会调用你的 AI 模型 1 到 3 次，为这个职位写一份简历，并把职位放进“求职申请”。不会发送任何内容。",
+    "apply_line": "为这个职位写一份简历。不会发送任何内容。",
     "applied": {
       "title": "申请已开始。",
       "writing": "应用正在为它写简历。不会发送任何内容。",
@@ -470,6 +475,7 @@
         "unconfirmed": "发送出去了吗？",
         "not_sent": "未发送",
         "stopped": "已停止",
+        "tested": "测试已结束",
         "filling": "正在申请…"
       },
       "answer": "待回答的问题：{{number}}",
@@ -533,7 +539,7 @@
     "from_resume": "根据你的简历建议了 {{number}} 个",
     "suggest": "根据我的简历建议职位名称",
     "again": "重新建议",
-    "one_call": "这会调用 1 次你的 AI 模型。",
+    "one_call": "1 次 AI 调用。",
     "reading": "你的 AI 模型正在读取你的简历。",
     "read": "{{model}} 已读取你的简历。",
     "paid": {
@@ -670,7 +676,7 @@
       "covers": "不用另外付费",
       "used_up": "暂时已用完",
       "extra": "已用完，每次调用另外付费",
-      "no_call": "在套餐重置之前，“测试”不会开始调用。",
+      "no_call": "在套餐重置之前，不会开始调用。",
       "install": "如何安装",
       "connect": "连接",
       "none": "这台电脑上没有已登录的 AI 应用。如果你已为 Claude 套餐付费，请在下面设置 Claude Code。应用暂时还不能使用 ChatGPT、Gemini 或 Grok 的套餐。"
@@ -698,26 +704,25 @@
     "key_optional": "API 密钥(如果你的服务器需要)",
     "address": "地址",
     "key_note": "密钥保存在这台电脑的钥匙串中。应用只会把它发送给这个服务商。",
-    "check_note": "检查只需 1 次小调用。",
-    "test_note": "“测试”会进行 1 次小调用。",
-    "connecting_reads": "连接提供商后，它的模型会读取你的简历 1 次，以建议职位名称。",
-    "work_reads": "把工作交给模型后，它会读取你的简历 1 次，以建议职位名称。",
+    "check_note": "1 次小的 AI 调用。",
+    "few_calls": "1 到 3 次 AI 调用。",
+    "reads": "模型会读取你的简历 1 次，并建议职位名称。",
     "call_cost": {
-      "per_call": "这次调用的费用很可能不到 2 美分。",
-      "small": "这次调用的费用不到 1 美分。",
-      "plan": "这次调用使用你的套餐。只有当套餐用完时，才会另外收费。",
-      "plan_only": "这次调用使用你的套餐。如果套餐已用完，应用会停止这次调用，但其中一部分仍可能另外收费。",
+      "per_call": "费用很可能不到 2 美分。",
+      "small": "费用不到 1 美分。",
+      "plan": "使用你的套餐。套餐用完后会另外收费。",
+      "plan_only": "使用你的套餐。套餐用完后可能会另外收费。",
       "covered": "这次调用包含在你的套餐内。",
-      "free": "这次调用不产生费用。",
-      "unknown": "如果使用套餐，只有当套餐用完时这次调用才会另外收费。如果按次付费，费用很可能不到 2 美分。"
+      "free": "不产生费用。",
+      "unknown": "费用很可能不到 2 美分，或使用你的套餐。"
     },
     "each_cost": {
       "per_call": "每次调用的费用很可能不到 {{cost}}。",
-      "plan": "每次调用都使用你的套餐。只有当套餐用完时，才会另外收费。",
-      "plan_only": "每次调用都使用你的套餐。如果套餐已用完，应用会停止这次调用，但其中一部分仍可能另外收费。",
+      "plan": "使用你的套餐。套餐用完后会另外收费。",
+      "plan_only": "使用你的套餐。套餐用完后可能会另外收费。",
       "covered": "你的套餐包含每次调用。",
       "free": "调用不收费。",
-      "unknown": "如果使用套餐，只有当套餐用完时调用才会另外收费。如果按次付费，费用很可能不到 {{cost}}。"
+      "unknown": "每次调用的费用很可能不到 {{cost}}，或使用你的套餐。"
     },
     "all_cost": {
       "per_call": "应用可能会重试失败的调用。合计达到 {{total}} 后，不再发起新的调用。进行中的调用可能会使合计超过这个数额。",
@@ -772,8 +777,8 @@
     "paused_until": "暂停至 {{when}}",
     "waits": "AI 工作如何等待",
     "at_once": "同时调用数",
-    "at_once_line": "应用同时评分的职位数量。超过 8 时，服务商可能会拒绝调用，应用会等待。",
-    "at_once_plan": "应用同时评分的职位数量。使用你的套餐时，应用的所有工作合计最多同时进行 {{most}} 次调用。",
+    "at_once_line": "应用同时评分的职位数量。超过 8 时，服务商可能会拒绝部分调用。",
+    "at_once_plan": "应用同时评分的职位数量。使用你的套餐时，最多同时进行 {{most}} 次 AI 调用。",
     "extra": "付费的额外用量",
     "extra_line": "套餐用完后，如果你的账户允许，应用会继续工作，每次调用都要付费。关闭时，工作会等到套餐重置。发现套餐用完的那几次调用仍可能产生部分费用。"
   },
@@ -783,7 +788,7 @@
     "retry": "再次保存"
   },
   "about": {
-    "version": "Finds you jobs {{version}}",
+    "version": "版本 {{version}}",
     "build": {
       "release": "正式版本。",
       "debug": "开发版本。"
@@ -795,7 +800,7 @@
     },
     "licence": "许可证",
     "licence_name": "AGPL-3.0.",
-    "credits": "致谢",
+    "sources": "字体和数据",
     "fonts": "2 款字体均采用 SIL OFL 1.1 许可。",
     "no_server": "无需登录，无需账号，也没有我们的服务器。",
     "data": "地点来自 GeoNames，职位名称来自 O*NET，均采用 CC BY 4.0 许可。应用修改了这些数据。"
@@ -1007,6 +1012,7 @@
     "unknown_document": "应用里已经没有这份简历。",
     "document_superseded": "新版本已取代这一版。",
     "browser_missing": "这台电脑上没有 Google Chrome。应用需要它。",
+    "browser_too_old": "这个 Google Chrome 对本应用来说太旧。请更新 Chrome，然后重试。",
     "browser_failed": "Google Chrome 已停止，或者无法打开或打印页面。",
     "browser_timed_out": "Google Chrome 打开或打印页面用时过长。",
     "page_closed": "应用已处理完此页面并将其关闭。",
@@ -1026,7 +1032,7 @@
     "field_not_filled": "申请表的一个字段没有保留答案。",
     "submit_refused": "页面没有接受申请。",
     "submit_unconfirmed": "应用已点击提交，但无法确认申请是否发出。",
-    "stopped_before_submit": "这是一次测试，所以没有发送任何内容。",
+    "stopped_before_submit": "这是一次测试，所以应用没有发送这份申请。",
     "request_held_back": "有一个字段需要测试不会发送的请求。",
     "already_sent": "这份申请已发出，或可能已发出。",
     "form_on_its_way": "应用正在处理这份表单。请先让它停下，再自己填完。",
@@ -1095,7 +1101,6 @@
     "only_yours": "它只能使用“我的简历”里的内容，不会添加任何东西。",
     "edits_go": "你的修改不会带到新版本。",
     "write": "开始写",
-    "cost": "会调用你的 AI 模型 1 到 3 次。",
     "export": "导出 PDF",
     "exporting": "正在导出",
     "exported": "已保存到“下载”文件夹，文件名为 {{file}}",
@@ -1301,6 +1306,7 @@
       "cancelled": "未发送。你已停止。",
       "interrupted": "未发送。应用在点击提交前关闭了。"
     },
+    "tested": "测试在点击提交前结束了。",
     "was_it_sent": "应用绝不会自行再次发送这份申请表。请在邮箱中查找回执。雇主收到了吗？",
     "it_was": "是的，已收到",
     "it_was_not": "没有收到",
@@ -1377,6 +1383,7 @@
     "hands": "你的按键和点击会发送到此页面",
     "asked": "Casey 需要你",
     "captcha_strip": "应用没能通过这项验证。\n请在此完成验证后交还。尚未发送任何内容。",
+    "test_strip": "这是一次测试。\n你无法接管，因为你的点击可能会发送这份申请。",
     "title": "实时申请",
     "idle": "现在没有在填写任何内容。",
     "none": "没有打开的申请表。",
@@ -1737,8 +1744,7 @@
       "tip_one": "请 {{number}} 人内推，然后在 {{days}}内发送申请",
       "tip_other": "请 {{number}} 人内推，然后在 {{days}}内发送申请",
       "tip_at_once_one": "请 {{number}} 人内推，并立即发送申请",
-      "tip_at_once_other": "请 {{number}} 人内推，并立即发送申请",
-      "line": "它调用 AI 模型 1 到 3 次来写请求。"
+      "tip_at_once_other": "请 {{number}} 人内推，并立即发送申请"
     },
     "banner": {
       "signed_out": "{{site}} 让你退出了登录，发现于 {{when}}。",

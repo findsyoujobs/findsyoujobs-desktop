@@ -5,6 +5,7 @@ import { count, moment } from "../discover/words";
 import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
+import { Hint } from "../Hint";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { because, goesOn, joined, waitsForReset } from "../usage/holds";
@@ -238,9 +239,13 @@ function KeyForm(props: OptionProps & { form: Kept["form"] }) {
           dir="ltr"
           className={field}
         />
-        <button type="submit" disabled={isSaving} className={`${look.strong} h-10`}>
-          {t(isLocal ? "models.test" : "models.check_key")}
-        </button>
+        <Hint words={joined(t("models.check_note"), checkCost(shell, known), reads)}>
+          {(hint) => (
+            <button type="submit" aria-describedby={hint} disabled={isSaving} className={`${look.strong} h-10`}>
+              {t(isLocal ? "models.test" : "models.check_key")}
+            </button>
+          )}
+        </Hint>
       </div>
       {!isLocal && !inOnboarding && (
         <details>
@@ -250,8 +255,7 @@ function KeyForm(props: OptionProps & { form: Kept["form"] }) {
           </div>
         </details>
       )}
-      <p className={look.line}>{joined(t("models.key_note"), ...(isLocal ? [] : [t("models.check_note"), checkCost(shell, known)]))}</p>
-      {reads !== "" && <p className="text-12.5 leading-1.45 text-ink2">{reads}</p>}
+      <p className={look.line}>{t("models.key_note")}</p>
       <div className="flex flex-wrap gap-2">
         <KeysLink {...props} />
         {form && (
@@ -339,11 +343,14 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
   const { t } = shell;
   const name = t(`models.name.${provider}`);
   const look = lookOf({ inOnboarding });
-  const note = (text: string): ReactNode => text !== "" && <p className={`basis-full ${look.line} ${inOnboarding ? "ps-[30px]" : ""}`}>{text}</p>;
-  const button = (words: string, press: () => void, className = look.quiet, disabled = false): ReactNode => (
-    <button type="button" aria-label={`${words}, ${name}`} disabled={disabled} onClick={press} className={className}>
-      {words}
-    </button>
+  const button = (words: string, press: () => void, { look: className = look.quiet, disabled = false, says = "" } = {}): ReactNode => (
+    <Hint words={disabled ? "" : says}>
+      {(hint) => (
+        <button type="button" aria-label={`${words}, ${name}`} aria-describedby={hint} disabled={disabled} onClick={press} className={className}>
+          {words}
+        </button>
+      )}
+    </Hint>
   );
   const edit = (): void => store.edit(provider);
   const remove = connection !== null && button(t("models.remove"), () => store.disconnect(provider));
@@ -361,9 +368,12 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
     if (state === "signed_in" && !inOnboarding && (connection === null || isRefused(known))) {
       return (
         <>
-          {button(t("models.plan.connect"), () => store.connect({ provider }), look.strong, kept.busy.includes(provider))}
+          {button(t("models.plan.connect"), () => store.connect({ provider }), {
+            look: look.strong,
+            disabled: kept.busy.includes(provider),
+            says: isAllOff(kept) ? readsResume(shell, kept, known) : "",
+          })}
           {remove}
-          {isAllOff(kept) && note(readsResume(shell, kept, known))}
         </>
       );
     }
@@ -376,15 +386,11 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
   const canRetry = holds.length > 0 && !startsNone;
   return (
     <>
-      {canRetry && button(t("failed.retry"), () => usage.retry(provider))}
-      {canGetWork && button(t("models.use_for_all"), () => void store.use(provider))}
-      {canTest && button(t("models.test"), () => store.test(provider), look.quiet, health === "testing")}
+      {canRetry && button(t("failed.retry"), () => usage.retry(provider), { says: holds.some(({ waiting }) => waiting > 0) ? joined(t("wanted.one_call"), anyCost(shell, known)) : "" })}
+      {canGetWork && button(t("models.use_for_all"), () => void store.use(provider), { says: readsResume(shell, kept, known) })}
+      {canTest && button(t("models.test"), () => store.test(provider), { disabled: health === "testing", says: startsNone ? t("models.plan.no_call") : joined(t("models.check_note"), checkCost(shell, known)) })}
       {command === null && !needsKey(known) && button(t("models.change"), edit)}
       {remove}
-      {canRetry && holds.some(({ waiting }) => waiting > 0) && note(joined(t("wanted.one_call"), anyCost(shell, known)))}
-      {canGetWork && note(readsResume(shell, kept, known))}
-      {canTest && startsNone && note(t("models.plan.no_call"))}
-      {canTest && !startsNone && health !== "testing" && !connection.last_test?.answer && note(joined(t("models.test_note"), checkCost(shell, known)))}
     </>
   );
 }

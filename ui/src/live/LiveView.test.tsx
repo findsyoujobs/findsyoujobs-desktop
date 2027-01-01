@@ -248,6 +248,12 @@ test("while another form is open, the view of an ended run does not say that non
   expect(screen.queryByText("Nothing is being filled right now.")).toBeNull();
 });
 
+test("the view of a test run that filled the form does not say that the app could not fill it", async () => {
+  const { core } = await launch(page);
+  await runEnds(core, { ...run, status: "failed", code: "stopped_before_submit" });
+  expect(await screen.findByText("The test run ended before Submit.")).toBeTruthy();
+});
+
 test("a window that changes its size asks for pictures of the new size, and a hidden one asks for none", async () => {
   const { core, window } = await launch(page);
   await waitFor(() => expect(core.live.shown()?.width).toBe(1352));
@@ -443,6 +449,24 @@ test("a page that closes in the candidate's hands is not handed back", async () 
   expect(await screen.findByText("Not sent. You stopped it.")).toBeTruthy();
   expect(sent(app.core, "browser.hand_back")).toEqual([]);
   expect(app.core.reported).toEqual([]);
+});
+
+test("a test run keeps its page, and the strip says so while the picture goes on", async () => {
+  const { core, user } = await launch(page);
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  core.live.send(7, "the form");
+  core.refusals.set("browser.take_control", { code: "stopped_before_submit", detail: "" });
+  await user.click(await screen.findByRole("button", { name: "Take control" }));
+  const says = await screen.findByText("This is a test run.");
+  expect(says.parentElement?.textContent).toBe("This is a test run. You can't take control, because a click of yours could send the application.");
+  expect(screen.queryByRole("button", { name: "Take control" })).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(/The page did not show|Try again/)).toBeNull();
+  core.live.send(7, "the next frame");
+  await runGoes("filling");
+  expect(screen.getByText("This is a test run.")).toBeTruthy();
+  expect(core.reported).toEqual([]);
+  expect(await violations()).toEqual([]);
 });
 
 test("a page that the app does not give says why", async () => {

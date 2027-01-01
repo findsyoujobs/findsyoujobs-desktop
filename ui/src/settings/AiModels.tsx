@@ -2,15 +2,15 @@ import type { ReactNode } from "react";
 import type { Provider, Route, Settings } from "../api/types";
 import { count } from "../discover/words";
 import { Failure } from "../Failure";
+import { Hint } from "../Hint";
 import { Icon } from "../icons";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { Switch } from "../Switch";
-import { joined } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Card, Group, Row } from "./Card";
-import { foot, rowLine, rowName } from "./controls";
-import { readCost } from "./cost";
+import { foot, rowName } from "./controls";
+import { readsResume } from "./cost";
 import { type Kept, listsWithoutKey, type ModelsStore } from "./models";
 import { Opened } from "./Opened";
 import { ProviderList } from "./Providers";
@@ -18,20 +18,25 @@ import { ProviderList } from "./Providers";
 type Props = { shell: Ready; store: ModelsStore };
 const callsAtOnce: readonly Settings["scoring_cap"][] = [1, 2, 4, 8, 20, null];
 
-type MenuProps = { name: string; value: string; disabled: boolean; pick: (value: string) => void; children: ReactNode };
+type MenuProps = { name: string; says: string; value: string; disabled: boolean; pick: (value: string) => void; children: ReactNode };
 
-function Menu({ name, value, disabled, pick, children }: MenuProps) {
+function Menu({ name, says, value, disabled, pick, children }: MenuProps) {
   return (
     <div className="relative min-w-0 flex-[0_1_210px]">
-      <select
-        aria-label={name}
-        value={value}
-        disabled={disabled}
-        onChange={(event) => pick(event.target.value)}
-        className="h-[34px] w-full appearance-none truncate rounded-[9px] bg-fill ps-3 pe-8 text-13 font-semibold disabled:opacity-60"
-      >
-        {children}
-      </select>
+      <Hint words={disabled ? "" : says}>
+        {(hint) => (
+          <select
+            aria-label={name}
+            aria-describedby={hint}
+            value={value}
+            disabled={disabled}
+            onChange={(event) => pick(event.target.value)}
+            className="h-[34px] w-full appearance-none truncate rounded-[9px] bg-fill ps-3 pe-8 text-13 font-semibold disabled:opacity-60"
+          >
+            {children}
+          </select>
+        )}
+      </Hint>
       <span className="pointer-events-none absolute inset-y-0 end-2.5 grid place-items-center text-ink3">
         <Icon name="down" size={15} />
       </span>
@@ -48,15 +53,13 @@ function RouteRow({ shell, store, route, kept }: Props & { route: Route; kept: K
   const listed = list?.phase === "listed" ? list.models : [];
   const models = model === null || listed.includes(model) ? listed : [model, ...listed];
   const onlyOne = connected.length === 1 && provider === connected[0];
-  const reads = kind === "extract" && kept.resumeWaits && connected.length > 0;
+  const says = kind === "extract" && connected.length > 0 ? readsResume(shell, kept, kept.providers.find((known) => known.provider === provider)) : "";
   return (
     <li className="flex flex-wrap items-center gap-[11px] border-t border-line px-[15px] py-3 first:border-t-0">
-      <div className="min-w-0 flex-[1_1_160px]">
-        <p className={rowName}>{work}</p>
-        {reads && <p className={rowLine}>{joined(t("models.work_reads"), readCost(shell, kept.providers.find((known) => known.provider === provider)))}</p>}
-      </div>
+      <p className={`min-w-0 flex-[1_1_160px] ${rowName}`}>{work}</p>
       <Menu
         name={t("models.provider_of", { work })}
+        says={says}
         value={provider ?? ""}
         disabled={connected.length === 0 || onlyOne}
         pick={(value) => store.route({ kind, provider: connected.find((name) => name === value) ?? null })}
@@ -68,7 +71,7 @@ function RouteRow({ shell, store, route, kept }: Props & { route: Route; kept: K
           </option>
         ))}
       </Menu>
-      <Menu name={t("models.model_of", { work })} value={model ?? ""} disabled={models.length === 0} pick={(value) => store.route({ kind, provider, model: value })}>
+      <Menu name={t("models.model_of", { work })} says={says} value={model ?? ""} disabled={models.length === 0} pick={(value) => store.route({ kind, provider, model: value })}>
         {model === null && (
           <option value="" disabled>
             {t(models.length === 0 ? "models.no_model" : "models.pick")}
@@ -116,17 +119,20 @@ function CallsAtOnce({ shell: { t, settings, picked, save }, kept }: { shell: Re
   const most = kept.providers.find(({ provider }) => provider === scorer)?.command?.most_at_once ?? null;
   const offered = callsAtOnce.filter((cap) => most === null || (cap !== null && cap <= most));
   const chosen = offered.includes(picked.scoring_cap) ? picked.scoring_cap : most;
-  const line = most === null ? t("models.at_once_line") : t("models.at_once_plan", { most: count(settings.language, most) });
   return (
-    <Row title={t("models.at_once")} titleId="at_once" line={line}>
+    <Row title={t("models.at_once")} titleId="at_once">
       <div className="w-[160px]">
-        <Select labelledBy="at_once" value={String(chosen)} pick={(value) => void save({ scoring_cap: callsAtOnce.find((cap) => String(cap) === value) ?? null })}>
-          {offered.map((cap) => (
-            <option key={cap} value={String(cap)}>
-              {cap === null ? t("usage.no_limit") : count(settings.language, cap)}
-            </option>
-          ))}
-        </Select>
+        <Hint words={most === null ? t("models.at_once_line") : t("models.at_once_plan", { most: count(settings.language, most) })}>
+          {(hint) => (
+            <Select labelledBy="at_once" describedBy={hint} value={String(chosen)} pick={(value) => void save({ scoring_cap: callsAtOnce.find((cap) => String(cap) === value) ?? null })}>
+              {offered.map((cap) => (
+                <option key={cap} value={String(cap)}>
+                  {cap === null ? t("usage.no_limit") : count(settings.language, cap)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Hint>
       </div>
     </Row>
   );
