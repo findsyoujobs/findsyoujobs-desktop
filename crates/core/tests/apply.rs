@@ -74,8 +74,6 @@ asha@example.com | +91 98765 43210 | Pune, India
 ";
 /// The end of the line that Cassia's form asks the candidate to sign.
 const TO_SIGN: &str = "(enter your full name and today's date to confirm this)";
-/// How long the app waits for a menu to open. No menu of a recording opens.
-const LIST_OPENS: Duration = Duration::from_secs(5);
 /// The app does nothing for this long before a test takes it to wait for what the page never does.
 const IDLE: Duration = Duration::from_secs(2);
 /// The longest wait for a page: an upload, and the answer to a submit. A test never passes more at once, so
@@ -220,7 +218,7 @@ impl App {
             self.ctx.browser.close().await;
             Ok(())
         };
-        self.soon(Some(LIST_OPENS), close).await?;
+        self.soon(true, close).await?;
         chrome_is_gone(self.folder.path()).await
     }
 
@@ -296,7 +294,7 @@ impl App {
             steps.dedup();
             Ok(steps)
         };
-        self.soon(None, is_filling).await
+        self.soon(false, is_filling).await
     }
 
     async fn candidate_says(&self, said: &[(&str, &str)], other: &str) -> Outcome {
@@ -334,7 +332,7 @@ impl App {
                 }
             }
         };
-        self.soon(Some(LIST_OPENS), is_there).await
+        self.soon(true, is_there).await
     }
 
     /// The page of the form once the count of its answers is as `is_time` says.
@@ -349,7 +347,7 @@ impl App {
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
-        self.soon(Some(IDLE), is_read).await
+        self.soon(true, is_read).await
     }
 
     /// Goes to "First Name" of NICE's form as the candidate does, and presses 1 key there.
@@ -382,28 +380,21 @@ impl App {
             {}
             Ok(page)
         };
-        self.soon(None, is_out).await
+        self.soon(false, is_out).await
     }
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
-    /// while, that clock passes the shortest of the app's waits at once, and `pause` at least, so that the
-    /// app gives up what the page never does. With no `pause`, or while the app waits for Chrome itself or for
-    /// nothing, the test fails after a minute.
-    async fn soon<T>(
-        &self,
-        pause: Option<Duration>,
-        wait: impl Future<Output = Outcome<T>>,
-    ) -> Outcome<T> {
+    /// while, that clock passes the shortest of the app's waits if `passes`, so that the app gives up what
+    /// the page never does. While the app waits for Chrome itself, for nothing, or for more than a page
+    /// gets, the test fails after a minute.
+    async fn soon<T>(&self, passes: bool, wait: impl Future<Output = Outcome<T>>) -> Outcome<T> {
         let clock = Clock::start(0);
         let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
         loop {
             let shortest = waits.borrow().iter().min().copied();
-            let for_the_page =
-                shortest.filter(|wait| *wait <= LONGEST && !OF_CHROME.contains(wait));
-            let pause = pause
-                .zip(for_the_page)
-                .map(|(pause, wait)| wait.max(pause));
-            let limit = Deadline::lasting(pause.map_or(Duration::from_mins(1), |_| IDLE));
+            let given_up =
+                shortest.filter(|wait| passes && *wait <= LONGEST && !OF_CHROME.contains(wait));
+            let limit = Deadline::lasting(given_up.map_or(Duration::from_mins(1), |_| IDLE));
             let step = async {
                 select! {
                     biased;
@@ -411,13 +402,13 @@ impl App {
                     begun = waits.changed() => begun.map(|()| None),
                 }
             };
-            match (clock.within(limit, step).await, pause) {
+            match (clock.within(limit, step).await, given_up) {
                 (Ok(step), _) => {
                     if let Some(done) = step? {
                         return done;
                     }
                 }
-                (Err(_), Some(pause)) => self.seam.run(pause),
+                (Err(_), Some(wait)) => self.seam.run(wait),
                 (Err(still), None) => return Err(still.into()),
             }
         }
