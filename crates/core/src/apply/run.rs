@@ -128,7 +128,7 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
         None => Ok(NoOutput {}),
         Some(code) => Err(CoreError::new(
             crate::settings::known("code", &code)?,
-            end.detail,
+            run_id,
         )),
     }
 }

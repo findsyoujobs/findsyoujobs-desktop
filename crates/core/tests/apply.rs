@@ -27,7 +27,7 @@ use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
-use findsyoujobs_store::Store;
+use findsyoujobs_store::{Connection, Store};
 use model::{connect_to, streamed};
 use processes::chrome_is_gone;
 use serde_json::{Value, json};
@@ -1479,6 +1479,13 @@ async fn r11_16_an_unconfirmed_run_keeps_what_the_page_showed_after_the_press() 
     let folder = Path::new(run["folder"].as_str().ok_or("the run has no folder")?);
     let [before, after] = ["1.png", "2.png"].map(|name| fs::read(folder.join(name)));
     assert_ne!(before?, after?);
+    let fills = "SELECT error_detail FROM operations WHERE error_code = 'submit_unconfirmed'";
+    let tells = move |db: &Connection| Ok(db.query_row(fills, [], |row| row.get(0))?);
+    let told: String = app.ctx.store.read(tells).await?;
+    assert_eq!(
+        run["id"], told,
+        "Casey reads it, so it has none of the page's words"
+    );
     app.closed().await
 }
 

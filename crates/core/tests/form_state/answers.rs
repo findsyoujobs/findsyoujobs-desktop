@@ -7,7 +7,7 @@ use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Turn, call};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::applications::{self, Stage};
-use findsyoujobs_store::apply::{self, Kind, Refused, Status};
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Kind, Refused, Status};
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::ops::RequestedBy;
 use serde_json::{Value, json};
@@ -290,6 +290,43 @@ fn casey(app: &Opened, level: Level) -> Ctx {
         caller: Caller::Agent(turn),
         ..app.ctx.clone()
     }
+}
+
+#[tokio::test]
+async fn casey_reads_how_a_form_ended_and_none_of_the_words_of_its_page() -> Outcome {
+    let app = Opened::queued().await?;
+    let refused = |db: &_, id: &str| {
+        let run = started(db, id, 2)?;
+        let end = End {
+            status: Status::NotSubmitted,
+            code: Some("submit_refused".to_owned()),
+            detail: "Dear Asha, your form needs corrections".to_owned(),
+            final_url: String::new(),
+            evidence_from: Some(EvidenceFrom::Page),
+            evidence: "Missing entry for required field: Name".to_owned(),
+        };
+        apply::end(db, &run, &end, 3).map(drop)
+    };
+    app.write(refused).await?;
+    for (ctx, is_user) in [
+        (app.ctx.clone(), true),
+        (casey(&app, Level::Autopilot), false),
+    ] {
+        let of = json!({ "id": app.id });
+        let form = call(ACTIONS, ctx.clone(), "apply.get", of.clone()).await?;
+        let run = &form["runs"][0];
+        assert_eq!(
+            [&run["status"], &run["code"]],
+            ["not_submitted", "submit_refused"]
+        );
+        let application = call(ACTIONS, ctx, "applications.get", of).await?;
+        let tried = &application["history"][0]["form"];
+        assert_eq!(tried["code"], "submit_refused");
+        for words in [&run["detail"], &run["evidence"], &tried["evidence"]] {
+            assert_eq!(words != "", is_user, "{words}");
+        }
+    }
+    Ok(())
 }
 
 #[tokio::test]
