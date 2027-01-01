@@ -4,7 +4,7 @@ import type { Hand, LivePage, RunSteps } from "../api/types";
 type Shown = Input<"browser.show">;
 type Failed = { error: unknown; retry: () => void };
 /** What the app last had on the screen for an application whose browser rests: the picture of its form, or its resume. */
-type Last = { is: "picture"; png: string; at: number } | { is: "paper"; html: string };
+type Last = { is: "picture"; picture: ImageBitmap; at: number } | { is: "paper"; html: string };
 /** The pages that runs work on, and what the app knows of the application on the screen. `drawn` is the page whose picture is on the canvas. */
 export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; failed?: Failed | undefined; steps?: RunSteps | undefined; last?: Last | undefined; resume?: string | undefined; unread?: Failed | undefined };
 export type LiveStore = {
@@ -28,6 +28,15 @@ const isMove = (hand: Hand | undefined) => hand?.type === "mouse" && hand.action
 
 function isSame(one: Shown | undefined, other: Shown | undefined): boolean {
   return one?.page === other?.page && one?.width === other?.width && one?.height === other?.height;
+}
+
+/** Draws a picture in its own size. The window's policy blocks an `img` whose bytes come from the core. */
+export function paint(canvas: HTMLCanvasElement, picture: ImageBitmap): void {
+  canvas.width = picture.width;
+  canvas.height = picture.height;
+  const pen = canvas.getContext("2d");
+  if (pen === null) throw new Error("the canvas has no pen");
+  pen.drawImage(picture, 0, 0);
 }
 
 /** Brings the pictures of 1 live page to the window. The core makes them only while a canvas in a visible window shows them. */
@@ -70,7 +79,10 @@ export function startLive(): LiveStore {
   async function rest(id: string, run: RunSteps): Promise<Last | undefined> {
     if (run.steps.length > 0 && run.ended_at === null) return undefined;
     const { picture } = await call("apply.picture", { id });
-    if (picture !== null) return { is: "picture", ...picture };
+    if (picture !== null) {
+      const png = Uint8Array.from(atob(picture.png), (letter) => letter.charCodeAt(0));
+      return { is: "picture", picture: await createImageBitmap(new Blob([png])), at: picture.at };
+    }
     const { document } = await call("documents.get", { id });
     return document === null ? undefined : { is: "paper", html: document.html };
   }
@@ -159,11 +171,7 @@ export function startLive(): LiveStore {
         newest = undefined;
         const picture = await createImageBitmap(jpeg);
         if (canvas !== undefined && page === wanted?.page) {
-          canvas.width = picture.width;
-          canvas.height = picture.height;
-          const pen = canvas.getContext("2d");
-          if (pen === null) throw new Error("the canvas of the live page has no pen");
-          pen.drawImage(picture, 0, 0);
+          paint(canvas, picture);
           show({ drawn: page, failed: undefined });
         }
         picture.close();

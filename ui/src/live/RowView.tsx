@@ -14,7 +14,7 @@ import { Menu, type Place, under } from "../Menu";
 import type { Ready } from "../shell";
 import { Ask } from "./Ask";
 import { ToCasey } from "./Foot";
-import { Address, Picture, Skeleton } from "./Picture";
+import { Address, Picture, Skeleton, Still } from "./Picture";
 import { isStarting, type Step, stepsOf, timeOf } from "./steps";
 import type { LiveState, LiveStore } from "./store";
 
@@ -118,7 +118,7 @@ function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn
         <div className="absolute inset-0 overflow-hidden rounded-xl bg-panel shadow-flat">
           {page && <Picture key={page.id} t={t} store={live} page={page} />}
           {isLoading && <Skeleton />}
-          {resting?.is === "picture" && <div tabIndex={0} role="group" aria-label={t("row.last")} className="scroll-pane h-full outline-offset-[-2px]"><img alt={t("row.picture", { when: timeOf(shell, resting.at) })} src={`data:image/png;base64,${resting.png}`} className="w-full" /></div>}
+          {resting?.is === "picture" && <div tabIndex={0} role="group" aria-label={t("row.last")} className="scroll-pane h-full outline-offset-[-2px]"><Still name={t("row.picture", { when: timeOf(shell, resting.at) })} picture={resting.picture} /></div>}
           {resting?.is === "paper" && <div tabIndex={0} role="group" aria-label={t("tailored.title")} className="scroll-pane h-full p-4 outline-offset-[-2px]"><Page name={t("tailored.preview")} store={applications.tailored} html={resting.html} /></div>}
           {!page && !isOpening && !resting && !failed && <div className="grid h-full place-items-center content-center gap-3"><Casey width={96} pose="calm" /><p className="text-13 text-ink3">{t("live.nothing")}</p></div>}
           {failed && <div className="absolute inset-0 bg-panel p-[18px]"><Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} /></div>}
