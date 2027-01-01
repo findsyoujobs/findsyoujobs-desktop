@@ -87,7 +87,7 @@ function Rows({ shell, wide, row: shown, applications, live, track }: Pick<Props
         if (own.length === 0 || (!wide && is === "settled")) return null;
         const isHere = own.some(({ card }) => card.id === shown);
         const buttons = own.map((row) => (
-          <div key={row.card.id} className="group/row relative flex shrink-0">
+          <div key={row.card.id} className={`group/row relative flex shrink-0 ${wide ? "mt-px" : ""}`}>
             <RowButton shell={shell} wide={wide} row={row} isHere={row.card.id === shown} open={() => track(row.card.id)} />
             {wide && is !== "settled" && (
               <button
