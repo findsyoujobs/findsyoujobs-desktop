@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::BrowserError;
 use crate::app::{NoInput, NoOutput};
-use crate::apply::may_send;
+use crate::apply::{Ahead, may_send};
 use crate::clock::{Clock, Deadline};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -98,6 +98,7 @@ struct Open {
     ended: CancellationToken,
     frames_a_second: u32,
     answers: Option<Answers>,
+    ahead: Option<Ahead>,
 }
 
 struct View {
@@ -127,6 +128,15 @@ impl Watched {
     pub fn answered(&self, answers: Answers) {
         self.live.keep(self.id, |open| {
             open.answers.replace(answers) != Some(answers)
+        });
+    }
+
+    /// What the run does on this page of the form.
+    pub(crate) fn plans(&self, ahead: Ahead) {
+        self.live.keep(self.id, |open| {
+            let is_new = open.ahead.as_ref() != Some(&ahead);
+            open.ahead = Some(ahead);
+            is_new
         });
     }
 
@@ -189,6 +199,7 @@ impl Live {
             ended: CancellationToken::new(),
             frames_a_second: 0,
             answers: None,
+            ahead: None,
         });
         self.changed();
         Watched {
@@ -206,7 +217,15 @@ impl Live {
         self.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn changed(&self) {
+    /// What the run of an application does on the page of its form, and whether the candidate has the page.
+    pub(crate) fn ahead(&self, application_id: &str) -> Option<(Ahead, bool)> {
+        let open = self.open();
+        let mut own = open.iter();
+        let own = own.find(|open| open.application_id.as_deref() == Some(application_id))?;
+        Some((own.ahead.clone()?, own.page.driver() != Driver::App))
+    }
+
+    pub(crate) fn changed(&self) {
         if let Err(error) = self.events.send(Event::PagesChanged) {
             eprintln!("no window heard that the live pages changed: {error}");
         }

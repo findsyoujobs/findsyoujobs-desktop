@@ -21,6 +21,7 @@ fn page(has_submit: bool, sights: Vec<Sight>) -> Shown {
         sights,
         errors: Vec::new(),
         has_submit,
+        has_next: false,
         can_submit: has_submit,
         wants_code: false,
         code_error: None,
@@ -160,4 +161,20 @@ fn r9_5_only_the_page_itself_ends_the_wait_for_a_form_that_may_be_out() {
 fn r9_5_a_click_that_the_candidate_forestalled_pressed_nothing() {
     assert!(proves_no_press(&PageError::TakenOver.into()));
     assert!(!proves_no_press(&PageError::ClickNotReceived.into()));
+}
+
+#[test]
+fn a_page_with_submit_and_next_leads_to_submit() {
+    for (has_submit, has_next, then) in [
+        (true, true, Then::Submit),
+        (true, false, Then::Submit),
+        (false, true, Then::NextPage),
+        (false, false, Then::Unknown),
+    ] {
+        let page = Shown {
+            has_next,
+            ..page(has_submit, Vec::new())
+        };
+        assert_eq!(page.then(), then);
+    }
 }

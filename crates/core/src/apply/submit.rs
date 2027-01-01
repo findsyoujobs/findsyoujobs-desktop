@@ -3,13 +3,15 @@
 
 use std::sync::Arc;
 
-use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status, StepKind};
 use tokio::select;
 use tokio::sync::oneshot;
 
+use super::fill::did;
 use super::form::{FieldKey, SENDS, Sheet, Sight, Spot, parted};
 use super::refusal;
 use super::run::Settling;
+use super::steps::Then;
 use super::unsent::refused;
 use super::words::Said;
 use crate::browser::{BrowserError, Driver, Node, PageError};
@@ -154,7 +156,9 @@ pub(super) struct Shown {
     pub errors: Vec<(FieldKey, String)>,
     /// Whether the button that sends the form is still there.
     pub has_submit: bool,
-    /// Whether that button can be pressed.
+    /// Whether a button opens the next page of the form.
+    pub has_next: bool,
+    /// Whether the button that sends the form can be pressed.
     pub can_submit: bool,
     /// Whether the page has boxes for a mailed code.
     pub wants_code: bool,
@@ -177,10 +181,20 @@ impl Shown {
             sights,
             errors: fields.into_iter().filter_map(wrong).collect(),
             has_submit: buttons.iter().any(|(_, one)| one.sends()),
+            has_next: buttons.iter().any(|(_, one)| one.moves_on()),
             can_submit: buttons.iter().any(|(_, one)| one.sends() && !one.off),
             wants_code: !boxes.is_empty(),
             code_error: boxes.into_iter().find_map(wrong).map(|(_, words)| words),
         })
+    }
+
+    /// Where the button under the page leads.
+    pub fn then(&self) -> Then {
+        match (self.has_submit, self.has_next) {
+            (true, _) => Then::Submit,
+            (false, true) => Then::NextPage,
+            (false, false) => Then::Unknown,
+        }
     }
 
     pub fn url(&self) -> &str {
@@ -399,12 +413,28 @@ async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
     (ended.unwrap_or_else(late), url)
 }
 
+/// Keeps a step of a form that may be out. A store that can't keep it ends no such run, because the run
+/// still has to read what became of the form.
+async fn keep(form: &Submit, kind: StepKind) {
+    if let Err(error) = did(&form.run, &form.run_id, kind).await {
+        eprintln!("the record of a run lacks the step {kind}: {error}");
+    }
+}
+
 /// `false` says that the candidate stopped the run, or that the page ended.
 async fn handed_back(form: &Submit) -> bool {
+    let page = form.sheet.tab.page();
+    let back = async {
+        page.taken().await?;
+        keep(form, StepKind::Taken).await;
+        page.handed_back().await?;
+        keep(form, StepKind::HandedBack).await;
+        Ok::<_, PageError>(())
+    };
     select! {
         biased;
         () = form.run.cancel.cancelled() => false,
-        back = form.sheet.tab.page().handed_back() => back
+        back = back => back
             .inspect_err(|error| eprintln!("the page ended in the candidate's hands: {error}"))
             .is_ok(),
     }
@@ -425,6 +455,7 @@ async fn settled(form: &Submit, is_clicked: bool) -> (Verdict, String) {
         }
         if is_puzzle {
             form.run.progress(0.9, "captcha");
+            keep(form, StepKind::Puzzle).await;
         }
         is_last = !handed_back(form).await;
     }
@@ -493,12 +524,13 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     if let Some((code, detail)) = ctx.store.write(pass).await? {
         return Err(CoreError::new(code, detail));
     }
-    let back = async || {
+    let never_pressed = async || {
         let id = run_id.to_owned();
-        ctx.store.write(move |db| apply::not_sent(db, &id)).await
+        let take_back = move |db: &_| apply::never_pressed(db, &id);
+        ctx.store.write(take_back).await
     };
     if is_clicked && form.run.cancel.is_cancelled() {
-        back().await?;
+        never_pressed().await?;
         return Err(CoreError::new(
             ErrorCode::Cancelled,
             "the run was cancelled",
@@ -510,7 +542,7 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     };
     let failed = match clicked {
         Err(error) if proves_no_press(&error) => {
-            back().await?;
+            never_pressed().await?;
             return Ok(Clicked::Not(error));
         }
         clicked => clicked.err(),
@@ -519,7 +551,10 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     let clicked = ended(verdict, url, failed.as_ref());
     match &clicked {
         Clicked::Ended(end) => keep_end(ctx, run_id, end).await?,
-        _ => back().await?,
+        _ => {
+            let id = run_id.to_owned();
+            ctx.store.write(move |db| apply::not_sent(db, &id)).await?;
+        }
     }
     Ok(clicked)
 }
@@ -544,6 +579,7 @@ mod tests {
             }],
             errors: Vec::new(),
             has_submit,
+            has_next: false,
             can_submit: has_submit,
             wants_code: false,
             code_error: None,

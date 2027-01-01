@@ -6,12 +6,13 @@ use std::sync::Arc;
 
 use findsyoujobs_store::StoreError;
 use findsyoujobs_store::applicant::{self, Asking};
-use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status};
+use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status, StepKind};
 
 use super::ask::{self, Material};
 use super::contact::{Contact, mark_those_of_another};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
+use super::steps::{Ahead, FieldState, StepField, Then};
 use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, HeldBack, PageError, Watched};
 use crate::clock::Deadline;
@@ -71,8 +72,16 @@ struct Planned {
     /// `None` leaves the field as it is.
     fill: Option<Fill>,
     state: AnswerState,
+    /// When the page held it.
+    filled_at: Option<i64>,
     /// Whether the field's list answered and has no option for this.
     is_not_offered: bool,
+}
+
+/// A field of the page that the app saw and has not decided on.
+struct Undecided {
+    section: String,
+    label: String,
 }
 
 impl Planned {
@@ -129,14 +138,31 @@ pub(super) struct Filler {
     plan: HashMap<FieldKey, Planned>,
     /// How many answers the pages before this one hold.
     filled_before: usize,
-    /// How many fields of the page the app saw and has not decided on.
-    undecided: usize,
+    undecided: HashMap<FieldKey, Undecided>,
+    /// The field that the app puts its answer in now.
+    typing: Option<FieldKey>,
+    /// Whether a model writes the answers of the undecided fields now.
+    is_writing: bool,
+    /// Where the button under the page leads.
+    pub then: Then,
+    /// Whether the record has the page that the app fills now.
+    is_turned: bool,
     wrong: HashMap<FieldKey, Wrong>,
     /// The place of each field on the page, in the order they came up.
     places: HashMap<FieldKey, u32>,
     /// What each field held when it came up. The form or the candidate may write in it later.
     first: HashMap<FieldKey, String>,
     pictures: u32,
+}
+
+/// Keeps what a run did, and tells the live view.
+pub(super) async fn did(run: &OpCtx, run_id: &str, kind: StepKind) -> Result<(), CoreError> {
+    let (ctx, id) = (&run.core, run_id.to_owned());
+    let now = ctx.clock.now();
+    let keep = move |db: &_| apply::did(db, &id, kind, now);
+    ctx.store.write(keep).await?;
+    ctx.live.changed();
+    Ok(())
 }
 
 fn said(fill: &Fill) -> String {
@@ -241,7 +267,11 @@ impl Filler {
             page: 1,
             plan: HashMap::new(),
             filled_before: 0,
-            undecided: 0,
+            undecided: HashMap::new(),
+            typing: None,
+            is_writing: false,
+            then: Then::Unknown,
+            is_turned: false,
             wrong: HashMap::new(),
             places: HashMap::new(),
             first: HashMap::new(),
@@ -259,6 +289,19 @@ impl Filler {
         self.wrong.clear();
         self.places.clear();
         self.first.clear();
+        self.undecided.clear();
+        (self.then, self.is_turned) = (Then::Unknown, false);
+    }
+
+    /// Keeps what the run did, and tells the live view.
+    pub async fn did(&self, kind: StepKind) -> Result<(), CoreError> {
+        did(&self.run, &self.run_id, kind).await
+    }
+
+    /// Where the button under the page leads, as the page shows it now.
+    pub fn leads(&mut self, then: Then) {
+        self.then = then;
+        self.tell();
     }
 
     fn count(&self, state: AnswerState) -> usize {
@@ -269,10 +312,75 @@ impl Filler {
     /// Tells the live view how far the form is.
     fn tell(&self) {
         let number = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
+        self.live.plans(Ahead {
+            page: self.page,
+            fields: self.ahead(),
+            then: self.then,
+        });
         self.live.answered(Answers {
             filled: number(self.filled_before + self.count(AnswerState::Filled)),
-            left: number(self.undecided + self.count(AnswerState::Planned)),
+            left: number(self.undecided.len() + self.count(AnswerState::Planned)),
         });
+    }
+
+    /// Each field of the page, in the order that the app fills them.
+    fn ahead(&self) -> Vec<StepField> {
+        let mut places: Vec<_> = self.places.iter().collect();
+        places.sort_unstable_by_key(|(_, place)| **place);
+        let fields = places.into_iter().filter_map(|(key, _)| {
+            if let Some(planned) = self.plan.get(key) {
+                let is_typing = self.typing.as_ref() == Some(key);
+                return Some(StepField {
+                    section: planned.section.clone(),
+                    label: planned.label.clone(),
+                    answer: planned.fill.as_ref().map(said).unwrap_or_default(),
+                    source: Some(planned.source),
+                    state: match is_typing {
+                        true => FieldState::Typing,
+                        false => planned.state.into(),
+                    },
+                    filled_at: planned.filled_at,
+                });
+            }
+            let undecided = self.undecided.get(key)?;
+            Some(StepField {
+                section: undecided.section.clone(),
+                label: undecided.label.clone(),
+                answer: String::new(),
+                source: None,
+                state: match self.is_writing {
+                    true => FieldState::Writing,
+                    false => FieldState::Planned,
+                },
+                filled_at: None,
+            })
+        });
+        fields.collect()
+    }
+
+    /// Takes in the fields that the app has to decide on, and gives each its place.
+    fn sees(&mut self, new: &[Spot]) {
+        let undecided = new.iter().map(|spot| {
+            let (section, label) = (spot.field.section.clone(), spot.field.label.clone());
+            (spot.key.clone(), Undecided { section, label })
+        });
+        self.undecided = undecided.collect();
+        let mut in_turn: Vec<_> = new.iter().collect();
+        in_turn.sort_by_key(|spot| {
+            let first = [Control::File, Control::Checkbox];
+            let turn = first
+                .iter()
+                .position(|control| *control == spot.field.control);
+            turn.unwrap_or(first.len())
+        });
+        for spot in in_turn {
+            self.place(&spot.key);
+        }
+    }
+
+    fn place(&mut self, key: &FieldKey) -> u32 {
+        let next = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
+        *self.places.entry(key.clone()).or_insert(next)
     }
 
     /// Answers every field of the page, the ones that an answer brings up too, and reads each back.
@@ -289,7 +397,14 @@ impl Filler {
                 first.or_insert_with(|| read(&spot.field));
             }
             let mut new: Vec<Spot> = spots.into_iter().filter(|spot| self.is_new(spot)).collect();
-            self.undecided = new.len();
+            self.sees(&new);
+            if !self.is_turned {
+                let (id, page) = (self.run_id.clone(), self.page);
+                let now = self.run.core.clock.now();
+                let turned = move |db: &_| apply::turned(db, &id, page, now);
+                self.run.core.store.write(turned).await?;
+                self.is_turned = true;
+            }
             self.tell();
             for first in [Control::File, Control::Checkbox] {
                 if new.iter().any(|spot| spot.field.control == first) {
@@ -395,7 +510,11 @@ impl Filler {
             }
         }
         if !asked.is_empty() {
-            let mut answers = ask::answers(&self.run, &self.material, &asked).await?;
+            self.is_writing = true;
+            self.tell();
+            let answers = ask::answers(&self.run, &self.material, &asked).await;
+            self.is_writing = false;
+            let mut answers = answers?;
             for (at, asked) in asked.into_iter().enumerate() {
                 let fill = match answers.remove(&at) {
                     Some(Fill::Text(letter)) if asked.spot.field.control == Control::File => {
@@ -427,8 +546,8 @@ impl Filler {
         self.write().await?;
         for key in &keys {
             self.put(key).await?;
+            self.write_those(|one| one == key).await?;
         }
-        self.write().await?;
         self.ask_for_others(&keys).await
     }
 
@@ -485,8 +604,7 @@ impl Filler {
         let is_text = matches!(spot.field.control, Control::Text | Control::LongText);
         let is_written_over = is_text && self.first.get(&spot.key) != Some(&read(&spot.field));
         let fill = fill.or_else(|| is_written_over.then(|| Fill::Text(String::new())));
-        let next = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
-        let position = *self.places.entry(spot.key.clone()).or_insert(next);
+        let position = self.place(&spot.key);
         let state = match fill {
             Some(_) => AnswerState::Planned,
             None => AnswerState::Empty,
@@ -500,9 +618,10 @@ impl Filler {
             source,
             fill,
             state,
+            filled_at: None,
             is_not_offered: false,
         };
-        self.undecided -= usize::from(self.is_new(spot));
+        self.undecided.remove(&spot.key);
         self.plan.insert(spot.key.clone(), planned);
     }
 
@@ -596,6 +715,8 @@ impl Filler {
             };
             self.sheet.tab.begins(&name);
             self.sheet.tab.writes([&self.me.facts.email, &text]);
+            self.typing = Some(key.clone());
+            self.tell();
             match self.act(&spot, &fill, enters).await {
                 Ok(Put::Held(held)) => {
                     self.set(key, AnswerState::Filled, Some(held));
@@ -673,10 +794,14 @@ impl Filler {
     }
 
     fn set(&mut self, key: &FieldKey, state: AnswerState, held: Option<Fill>) {
+        let now = self.run.core.clock.now();
         if let Some(planned) = self.plan.get_mut(key) {
             planned.state = state;
             planned.fill = held.or(planned.fill.take());
+            let is_held = state == AnswerState::Filled;
+            planned.filled_at = is_held.then(|| planned.filled_at.unwrap_or(now));
         }
+        self.typing = None;
         self.tell();
     }
 
@@ -847,11 +972,13 @@ impl Filler {
     /// Keeps each answer that the candidate put in the form while they had it. On a page the app has
     /// not read yet, it cannot tell theirs from the form's own.
     pub async fn adopt(&mut self) -> Result<(), Stop> {
+        (self.typing, self.is_writing) = (None, false);
         let spots = self.fields().await?;
         if !spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
             self.turn();
         } else {
-            self.undecided = spots.iter().filter(|spot| self.is_new(spot)).count();
+            let new = spots.iter().filter(|spot| self.is_new(spot)).cloned();
+            self.sees(&new.collect::<Vec<_>>());
             for spot in &spots {
                 let first = self.first.get(&spot.key);
                 if is_by_hand(self.plan.get(&spot.key), first, &spot.field) {
@@ -877,10 +1004,13 @@ impl Filler {
     }
 
     async fn write(&self) -> Result<(), Stop> {
-        let answers: Vec<Answer> = self
-            .plan
-            .values()
-            .map(|planned| Answer {
+        self.write_those(|_| true).await
+    }
+
+    async fn write_those(&self, is_one: impl Fn(&FieldKey) -> bool) -> Result<(), Stop> {
+        let those = self.plan.iter().filter(|(key, _)| is_one(key));
+        let answers: Vec<Answer> = those
+            .map(|(_, planned)| Answer {
                 page: self.page,
                 position: planned.position,
                 section: planned.section.clone(),
@@ -889,6 +1019,7 @@ impl Filler {
                 source: planned.source,
                 answer: planned.fill.as_ref().map(said).unwrap_or_default(),
                 state: planned.state,
+                filled_at: planned.filled_at,
             })
             .collect();
         let run_id = self.run_id.clone();

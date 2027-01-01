@@ -510,6 +510,88 @@ export type ApplyEvidence =
    * A mail of the employer that moved the application after the click.
    */
   | "mail";
+export type FieldState =
+  | "planned"
+  | "failed"
+  /**
+   * A model writes the answer now.
+   */
+  | "writing"
+  /**
+   * The answer goes in now.
+   */
+  | "typing"
+  /**
+   * The page holds it, as the app read back.
+   */
+  | "filled"
+  /**
+   * The app left it empty.
+   */
+  | "empty";
+export type StepKind =
+  | "handed_back"
+  | "code_typed"
+  /**
+   * The app goes from the posting to its form.
+   */
+  | "opening"
+  /**
+   * The form is on the screen.
+   */
+  | "opened"
+  /**
+   * The app fills 1 page of the form.
+   */
+  | "page"
+  /**
+   * The candidate took the page.
+   */
+  | "taken"
+  /**
+   * The page showed a CAPTCHA.
+   */
+  | "puzzle"
+  /**
+   * The app pressed Submit. This was the point of no return.
+   */
+  | "pressed"
+  /**
+   * The form stayed open after the press.
+   */
+  | "refused"
+  /**
+   * The page wants the code that its site mailed.
+   */
+  | "code_asked"
+  /**
+   * A page whose fields the app does not know yet.
+   */
+  | "next_page"
+  /**
+   * The app has not read yet whether another page comes before Submit.
+   */
+  | "next_page_or_submit"
+  /**
+   * The same, in a run that sends nothing.
+   */
+  | "next_page_or_stop"
+  /**
+   * The app will press Submit.
+   */
+  | "submit"
+  /**
+   * The run will end where Submit is, and sends nothing.
+   */
+  | "stop_before_submit";
+export type RunStepState =
+  | "done"
+  | "now"
+  | "planned"
+  /**
+   * It waits for the candidate or for a mail.
+   */
+  | "waiting";
 /**
  * What the candidate's hand does on the page. `x` and `y` go from 0 to 1 across what the page shows.
  */
@@ -1280,6 +1362,10 @@ export interface Contract {
     "apply.start": {
       input: ApplicationInput;
       output: ApplicationForm;
+    };
+    "apply.steps": {
+      input: ApplicationInput;
+      output: RunSteps;
     };
     "apply.take_over": {
       input: ApplicationInput;
@@ -2268,6 +2354,57 @@ export interface Settle {
    * Whether the employer has the application.
    */
   sent: boolean;
+}
+/**
+ * The steps of the newest try to fill and send the form of 1 application. A time is in milliseconds
+ * since 1970, UTC.
+ */
+export interface RunSteps {
+  /**
+   * When the try ended, or null while it goes on.
+   */
+  ended_at: number | null;
+  /**
+   * What it did, then what it does now, then what it does next. A step is done only once the code
+   * that did it said so, and a planned one is there only because the code will do it.
+   */
+  steps: RunStep[];
+}
+export interface RunStep {
+  /**
+   * When it began, or null for a planned one.
+   */
+  at: number | null;
+  /**
+   * What goes in each field of that page, in the order that the app fills them.
+   */
+  fields: StepField[];
+  kind: StepKind;
+  /**
+   * The number of the form's page, for `page` alone.
+   */
+  page: number | null;
+  state: RunStepState;
+}
+/**
+ * 1 field of a page.
+ */
+export interface StepField {
+  /**
+   * What goes in, or empty while the app has not decided.
+   */
+  answer: string;
+  /**
+   * When the page held the answer.
+   */
+  filled_at: number | null;
+  label: string;
+  section: string;
+  /**
+   * Where the answer comes from, or null while the app has not decided.
+   */
+  source: AnswerSource | null;
+  state: FieldState;
 }
 /**
  * The input of `asks.stop`.
@@ -5373,6 +5510,10 @@ export function readFieldChange(value: unknown, at: string, fail: Fail): FieldCh
   };
 }
 
+export function readFieldState(value: unknown, at: string, fail: Fail): FieldState {
+  return readOneOf(value, at, fail, ["planned", "failed", "writing", "typing", "filled", "empty"]);
+}
+
 export function readFinding(value: unknown, at: string, fail: Fail): Finding {
   const fields = readFields(value, at, fail, ["code", "text"]);
   return {
@@ -6564,6 +6705,29 @@ export function readRoutes(value: unknown, at: string, fail: Fail): Routes {
   };
 }
 
+export function readRunStep(value: unknown, at: string, fail: Fail): RunStep {
+  const fields = readFields(value, at, fail, ["at", "fields", "kind", "page", "state"]);
+  return {
+    "at": (fields["at"] === null ? null : readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991)),
+    "fields": readList(fields["fields"], child(at, "fields"), fail, (item, at) => readStepField(item, at, fail)),
+    "kind": readStepKind(fields["kind"], child(at, "kind"), fail),
+    "page": (fields["page"] === null ? null : readInteger(fields["page"], child(at, "page"), fail, 0, 4294967295)),
+    "state": readRunStepState(fields["state"], child(at, "state"), fail),
+  };
+}
+
+export function readRunStepState(value: unknown, at: string, fail: Fail): RunStepState {
+  return readOneOf(value, at, fail, ["done", "now", "planned", "waiting"]);
+}
+
+export function readRunSteps(value: unknown, at: string, fail: Fail): RunSteps {
+  const fields = readFields(value, at, fail, ["ended_at", "steps"]);
+  return {
+    "ended_at": (fields["ended_at"] === null ? null : readInteger(fields["ended_at"], child(at, "ended_at"), fail, 0, 9007199254740991)),
+    "steps": readList(fields["steps"], child(at, "steps"), fail, (item, at) => readRunStep(item, at, fail)),
+  };
+}
+
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {
   const fields = readFields(value, at, fail, ["is_edit", "markdown", "source_filename", "source_format"]);
   return {
@@ -6793,6 +6957,22 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
 
 export function readStep(value: unknown, at: string, fail: Fail): Step {
   return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "done"]);
+}
+
+export function readStepField(value: unknown, at: string, fail: Fail): StepField {
+  const fields = readFields(value, at, fail, ["answer", "filled_at", "label", "section", "source", "state"]);
+  return {
+    "answer": readString(fields["answer"], child(at, "answer"), fail),
+    "filled_at": (fields["filled_at"] === null ? null : readInteger(fields["filled_at"], child(at, "filled_at"), fail, 0, 9007199254740991)),
+    "label": readString(fields["label"], child(at, "label"), fail),
+    "section": readString(fields["section"], child(at, "section"), fail),
+    "source": (fields["source"] === null ? null : readAnswerSource(fields["source"], child(at, "source"), fail)),
+    "state": readFieldState(fields["state"], child(at, "state"), fail),
+  };
+}
+
+export function readStepKind(value: unknown, at: string, fail: Fail): StepKind {
+  return readOneOf(value, at, fail, ["handed_back", "code_typed", "opening", "opened", "page", "taken", "puzzle", "pressed", "refused", "code_asked", "next_page", "next_page_or_submit", "next_page_or_stop", "submit", "stop_before_submit"]);
 }
 
 export function readStepState(value: unknown, at: string, fail: Fail): StepState {
@@ -7074,6 +7254,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),
+  "apply.steps": (value, fail) => readRunSteps(value, "", fail),
   "apply.take_over": (value, fail) => readApplicationForm(value, "", fail),
   "asks.stop": (value, fail) => readNoOutput(value, "", fail),
   "browser.choose": (value, fail) => readNoOutput(value, "", fail),

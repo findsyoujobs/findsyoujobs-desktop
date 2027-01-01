@@ -922,6 +922,147 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
     app.closed().await
 }
 
+/// The field that takes `TAKES_LONG_TO_TYPE`.
+const TYPED_LAST: &str = "Relevant Skill related to the Job?";
+
+/// The kind and the state of each step of a run.
+fn said_of(steps: &Value) -> Vec<(&str, &str)> {
+    let steps = steps["steps"].as_array().into_iter().flatten();
+    let words = steps.map(|step| (step["kind"].as_str(), step["state"].as_str()));
+    words
+        .map(|(kind, state)| (kind.unwrap_or_default(), state.unwrap_or_default()))
+        .collect()
+}
+
+/// The label and the state of each field on the last page of a run.
+fn fields_of(steps: &Value) -> Vec<(String, String)> {
+    let steps = steps["steps"].as_array().into_iter().flatten();
+    let mut pages = steps.filter(|step| step["kind"] == "page");
+    let fields = pages.next_back().and_then(|page| page["fields"].as_array());
+    let word = |field: &Value, name| field[name].as_str().unwrap_or_default().to_owned();
+    let fields = fields.into_iter().flatten();
+    fields
+        .map(|field| (word(field, "label"), word(field, "state")))
+        .collect()
+}
+
+#[tokio::test]
+async fn r11_25_the_steps_of_a_run_grow_in_place_up_to_the_press_on_submit() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    let (mut labels, mut typed) = (Vec::<String>::new(), Vec::new());
+    let is_over = async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            let steps = app.call("apply.steps", json!({ "id": id })).await?;
+            let fields = fields_of(&steps);
+            let now: Vec<_> = fields.iter().map(|(label, _)| label.clone()).collect();
+            assert!(now.starts_with(&labels), "{labels:?} became {now:?}");
+            labels = now;
+            let typing = fields.iter().filter(|(_, state)| state == "typing");
+            let typing: Vec<_> = typing.map(|(label, _)| label.clone()).collect();
+            assert!(typing.len() < 2, "the app types 1 answer at a time");
+            if !typing.is_empty() {
+                let wanted = [("opened", "done"), ("page", "now"), ("submit", "planned")];
+                assert_eq!(said_of(&steps), wanted);
+            }
+            typed.extend(typing);
+            if !steps["ended_at"].is_null() {
+                return Ok(steps);
+            }
+            while !matches!(
+                events.recv().await?,
+                Event::PagesChanged | Event::OperationChanged { .. }
+            ) {}
+        }
+    };
+    let steps = app.soon(Some(LIST_OPENS), is_over).await?;
+
+    assert_eq!(presses(&employer), 1);
+    let done = [("opened", "done"), ("page", "done"), ("pressed", "done")];
+    assert_eq!(said_of(&steps), done);
+    typed.dedup();
+    let in_order: Vec<_> = labels
+        .iter()
+        .filter(|label| typed.contains(label))
+        .collect();
+    assert_eq!(
+        typed.iter().collect::<Vec<_>>(),
+        in_order,
+        "it types from the top down"
+    );
+    assert!(typed.contains(&TYPED_LAST.to_owned()), "{typed:?}");
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    let kept = form["answers"].as_array().into_iter().flatten();
+    let kept: Vec<_> = kept
+        .map(|one| one["label"].as_str().unwrap_or_default())
+        .collect();
+    assert_eq!(kept, labels, "the record has the same order");
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_25_a_stop_in_the_middle_keeps_a_mark_on_what_the_page_held() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
+    let before = app.call("apply.steps", json!({ "id": id })).await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    let run = json!({ "id": form["going"]["operation_id"] });
+    app.call("operations.cancel", run).await?;
+    app.ended(&id).await?;
+
+    let after = app.call("apply.steps", json!({ "id": id })).await?;
+    assert!(!after["ended_at"].is_null());
+    assert_eq!(said_of(&after), [("opened", "done"), ("page", "done")]);
+    let held = |steps: &Value| {
+        let fields = fields_of(steps).into_iter();
+        let held = fields.filter(|(_, state)| state == "filled");
+        held.map(|(label, _)| label).collect::<Vec<_>>()
+    };
+    assert!(held(&before).len() > 3);
+    assert_eq!(held(&after), held(&before));
+    let stopped_at = (TYPED_LAST.to_owned(), "planned".to_owned());
+    assert!(fields_of(&after).contains(&stopped_at));
+    assert_eq!(presses(&employer), 0);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r9_5_the_steps_wait_while_the_candidate_has_the_page() -> Outcome {
+    let (app, _employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    let is_recorded = async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            let steps = app.call("apply.steps", json!({ "id": id })).await?;
+            if said_of(&steps).iter().any(|(kind, _)| *kind == "taken") {
+                return Ok(steps);
+            }
+            events.recv().await?;
+        }
+    };
+    let steps = app.soon(None, is_recorded).await?;
+    let waits = [
+        ("opened", "done"),
+        ("page", "waiting"),
+        ("taken", "waiting"),
+        ("submit", "planned"),
+    ];
+    assert_eq!(said_of(&steps), waits);
+    let busy = ["typing", "writing"];
+    assert!(
+        fields_of(&steps)
+            .iter()
+            .all(|(_, state)| !busy.contains(&state.as_str()))
+    );
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let done = ["opened", "page", "taken", "handed_back", "pressed"].map(|kind| (kind, "done"));
+    assert_eq!(said_of(&steps), done);
+    app.closed().await
+}
+
 /// NICE's form, and a script of ours that saves each text with a POST, as the form of a portal can, and counts
 /// what goes in a menu with a beacon. The recording has no script, and holds the resume and all answers but the
 /// notice period.
@@ -983,6 +1124,10 @@ async fn r11_46_each_run_stops_until_the_setting_is_off_and_then_the_form_goes_o
     let save = json!({ "during": NOTICE_PERIOD, "method": "POST", "host": "127.0.0.1", "path": "/saves", "kind": "XHR" });
     assert_eq!(held_back, [save]);
     app.start(&id).await?;
+    app.page_with(Value::is_object).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let last = said_of(&steps).pop();
+    assert_eq!(last, Some(("stop_before_submit", "planned")));
     stopped_before_submit(&app, &employer, &id).await?;
 
     app.stops_before_submit(false).await?;
