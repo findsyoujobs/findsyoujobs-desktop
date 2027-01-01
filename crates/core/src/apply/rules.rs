@@ -729,6 +729,55 @@ const EMPLOYMENT_OF_THE_PAST: [&str; 10] = [
 const RELATIONS: [&str; 8] = [
     "guardian", "kin", "parent", "parents", "referral", "referrer", "relative", "spouse",
 ];
+/// People of the candidate's family, and another candidate on the same form.
+const FAMILY: [&str; 20] = [
+    "child",
+    "children",
+    "dependant",
+    "dependants",
+    "dependent",
+    "dependents",
+    "family",
+    "father",
+    "guardian",
+    "husband",
+    "kin",
+    "mother",
+    "parent",
+    "parents",
+    "relative",
+    "sibling",
+    "siblings",
+    "spouse",
+    "spouses",
+    "wife",
+];
+/// Words beside one of [`FAMILY`] in a heading over the facts of that person.
+const AROUND_FAMILY: [&str; 22] = [
+    "and",
+    "background",
+    "current",
+    "details",
+    "domestic",
+    "employment",
+    "first",
+    "information",
+    "job",
+    "legal",
+    "member",
+    "members",
+    "next",
+    "of",
+    "or",
+    "partner",
+    "s",
+    "second",
+    "the",
+    "under",
+    "work",
+    "your",
+];
+const LEADERS: [&str; 4] = ["landlord", "manager", "recruiter", "supervisor"];
 const ROLES: [&str; 6] = [
     "company",
     "employer",
@@ -817,6 +866,9 @@ impl Me {
         if let Some(signed) = line.and_then(|line| self.signed(field, line)) {
             return signed;
         }
+        let is_theirs = field.is_of_another
+            || is_about_another(key)
+            || asks_fact(&asked) && asked.has_any(&FAMILY);
         let asking = self.asking(key, field, options);
         if let Some(answer) = self.told(&asking) {
             if let Some(taken) = taken(field, options, answer) {
@@ -838,7 +890,7 @@ impl Me {
                 false => Decision::AskCandidate,
             };
         }
-        if let Some(permit) = self.permit(key, field, &asked, options) {
+        if let Some(permit) = self.permit(field, &asked, options, is_theirs) {
             return permit;
         }
         if let Some(offer) = self.offer(field, &label, options) {
@@ -866,14 +918,16 @@ impl Me {
             return agreed;
         }
         if is_private(&asked) {
-            let is_own = !field.is_of_another && !is_about_another(key);
-            return match is_own && !is_private(&asked.without(&NATIONALITY)) {
+            return match !is_theirs && !is_private(&asked.without(&NATIONALITY)) {
                 true => self.nationality(field, &asked, options),
                 false => missing(field),
             };
         }
         if line.is_none() && is_about_high_school(key) && !takes_yes_or_no(options) {
             return self.high_school(field, &label, options);
+        }
+        if is_theirs && asks_terms(&asked) {
+            return missing(field);
         }
         let is_own_terms = asked.has_any(&PAY) || asks_notice_period(&asked);
         let known = match Part::of(key) {
@@ -1533,17 +1587,16 @@ impl Me {
     /// takes a yes and a no. Every other question on a right or a visa goes to a model.
     fn permit(
         &self,
-        key: &FieldKey,
         field: &Field,
         label: &Said,
         options: &[String],
+        is_theirs: bool,
     ) -> Option<Decision> {
         if !asks_permit(label) {
             return None;
         }
-        let is_of_another = field.is_of_another || is_about_another(key);
         let is_private = is_private(&label.without(&NATIONALITY));
-        if is_of_another || is_private || field.control == Control::Checkbox {
+        if is_theirs || is_private || field.control == Control::Checkbox {
             return Some(missing(field));
         }
         let takes_yes_and_no = match options.is_empty() {
@@ -1585,7 +1638,7 @@ impl Me {
                 (false, _) => Decision::AskModel,
             };
         };
-        let say = Answer::Say(told.clone(), Want::Named(told.clone()));
+        let say = Answer::Say(told.clone(), Want::Nationality(told.clone()));
         let fill = fitted(field, options, say).filter(|_| is_whole);
         fill.map_or(Decision::AskModel, |fill| {
             Decision::Fill(fill, Source::Candidate)
@@ -2224,9 +2277,10 @@ fn numbers_a_job(heading: &str) -> bool {
 /// such as "Referral" also stands over questions to the candidate, and "Manager" can be the title of the job.
 pub(super) fn is_about_another(key: &FieldKey) -> bool {
     let heading = Said::new(&format!("{} {}", key.section, key.within));
-    let is_role = |part: &String| {
-        let part = Said::new(part);
-        part.has_any(&ROLES) && part.without(&ROLES).is_only(&WHICH_ONE)
+    let parts = [&key.section, &key.within].map(|part| Said::new(part));
+    let is_role = |roles: &[&str]| {
+        let mut parts = parts.iter();
+        parts.any(|part| part.has_any(roles) && part.without(roles).is_only(&WHICH_ONE))
     };
     let label = Said::new(&key.label);
     let asks_who = Contact::of(&label).is_some()
@@ -2234,6 +2288,11 @@ pub(super) fn is_about_another(key: &FieldKey) -> bool {
             .iter()
             .any(|names| label.is_any(names))
         || label.has_any(&["date of birth", "birth date", "dob"]);
+    let is_of_family = parts.iter().any(|part| {
+        let mut around = part.each().filter(|word| !FAMILY.contains(word));
+        let is_around = |word: &str| AROUND_FAMILY.contains(&word) || word.parse::<u32>().is_ok();
+        part.has_any(&FAMILY) && around.all(is_around)
+    });
     heading.count() <= LONGEST_HEADING
         && (heading.has_any(&[
             "reference",
@@ -2241,8 +2300,15 @@ pub(super) fn is_about_another(key: &FieldKey) -> bool {
             "referee",
             "referees",
             "emergency",
-        ]) || asks_who
-            && (heading.has_any(&RELATIONS) || is_role(&key.section) || is_role(&key.within)))
+            "second applicant",
+            "co applicant",
+        ]) || asks_who && (heading.has_any(&RELATIONS) || is_of_family || is_role(&ROLES))
+            || asks_fact(&label) && (is_of_family || heading.count() > 1 && is_role(&LEADERS)))
+}
+
+/// Whether a question is about a right to work, a nationality, a notice, a start or a pay, in any words.
+fn asks_fact(label: &Said) -> bool {
+    asks_permit(label) || asks_terms(label) || label.has_any(&NATIONALITY)
 }
 
 /// Whether a field is about a high school, by its own words or by the heading over it.

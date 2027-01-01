@@ -291,6 +291,8 @@ pub(super) enum Want {
     /// The country code of a phone number, such as `+91`.
     PhoneCode(String, Option<&'static Country>),
     Level(Level),
+    /// The option with these words, and with no word more than that they name a citizen.
+    Nationality(String),
     /// The option with exactly these words, or the shortest one that starts with them.
     Named(String),
     /// The first of these that an option has.
@@ -333,6 +335,19 @@ impl Want {
                 })
             }
             Self::Level(level) => first(&said, |option| Level::of(&option.0) == Some(*level)),
+            Self::Nationality(name) => {
+                let bare = |said: &Said| {
+                    said.without(&[
+                        "citizen",
+                        "citizens",
+                        "national",
+                        "nationals",
+                        "nationality",
+                    ])
+                };
+                let name = bare(&Said::new(name));
+                first(&said, |option| bare(option) == name)
+            }
             Self::Named(name) => named(&said, name),
             Self::FirstOf(names) => names
                 .iter()

@@ -637,7 +637,7 @@ check		Yes | No	asks a model	asks a model	Would you accept a role without visa s
 check		Yes | No	asks a model	asks a model	We don't sponsor visas. Do you still want to apply?
 check		Yes | No	asks a model	asks a model	This role does not offer sponsorship. Do you understand?
 check		Yes | No	asks a model	asks a model	If you need sponsorship, will you tell us?
-check		Yes | No	asks a model	asks a model	Do you have dependants who need sponsorship?
+check		Yes | No	asks the candidate	asks the candidate	Do you have dependants who need sponsorship?
 check		Yes | No	asks a model	asks a model	Do you have experience with visa sponsorship cases?
 check		Yes | No	asks a model	asks a model	Have you sponsored visas for your team before?
 check		Yes | No	asks a model	asks a model	Do you have experience in sponsorship sales?
@@ -667,7 +667,7 @@ check		Yes | No	asks a model	asks a model	I can work in the US without sponsorsh
 check		Yes | No	asks a model	asks a model	I don't need sponsorship to work in the US
 check		Yes | No	asks a model	asks a model	Do you have an approved I-140, or need sponsorship?
 check		Yes | No	asks a model	asks a model	Has a company sponsored you before?
-check		Yes | No	asks a model	asks a model	Do you or your spouse need sponsorship?
+check		Yes | No	asks the candidate	asks the candidate	Do you or your spouse need sponsorship?
 check		Yes | No	asks once: May you work in this country? (Canada)	picks Yes / picks Yes / picks No	Are you authorized to work in Canada?
 check		Yes | No	asks once: May you work in this country? (Canada)	picks No / asks a model / picks Yes	Would you require sponsorship to work in Canada?
 check		Yes | No	asks a model	asks a model	Do you currently require visa sponsorship?
@@ -695,7 +695,7 @@ check			asks a model	asks a model	Country of citizenship
 check			asks a model	asks a model	Nationality / citizenship
 check			asks a model	asks a model	What is your second nationality?
 check			asks a model	asks a model	Dual nationality?
-check			asks a model	asks a model	Nationality of your parents
+check			asks the candidate	asks the candidate	Nationality of your parents
 check			asks once: What is your nationality?	writes Indian	Indicate your nationality
 check			asks a model	asks a model	What is your right to work status in Australia?
 check			asks a model	asks a model	What visa do you hold?

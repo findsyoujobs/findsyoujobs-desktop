@@ -325,6 +325,106 @@ fn r11_47_the_dates_of_an_earlier_job_are_no_question_on_the_start_of_this_one()
     assert_eq!(me.topics(&key_of(&pay), &pay), [Topic::Pay]);
 }
 
+/// The headings of the check of 2027-01-01, for a candidate who gave every fact.
+#[test]
+fn r11_47_no_fact_of_the_candidate_answers_a_question_about_another_person() {
+    let me = with_own_answers(new_in("IN"));
+    for heading in [
+        "Spouse",
+        "Spouse's employment",
+        "Father",
+        "Father's details",
+        "Mother",
+        "Dependents",
+        "Dependent 1",
+        "Family details",
+        "Second applicant",
+        "Emergency contact",
+        "Referee",
+        "Your manager",
+    ] {
+        let under = |asked: Field| Field {
+            section: heading.to_owned(),
+            ..asked
+        };
+        for (label, options) in [
+            ("Nationality", &[][..]),
+            ("Nationality", &["Indian", "American"]),
+            ("Are you authorized to work in India?", &YES_NO),
+            ("Current CTC", &[]),
+            ("Expected salary", &[]),
+            ("Notice period", &[]),
+        ] {
+            let asked = under(of(label, options));
+            let answer = says(&me, &asked, options);
+            assert_eq!(answer, "asks the candidate", "{heading}: {label}");
+            let optional = Field {
+                required: false,
+                ..asked
+            };
+            assert_eq!(
+                says(&me, &optional, options),
+                "leaves it",
+                "{heading}: {label}"
+            );
+        }
+        for label in ["Full name", "Phone"] {
+            let answer = says(&me, &under(of(label, &[])), &[]);
+            assert_eq!(answer, "asks a model", "{heading}: {label}");
+        }
+    }
+    for (label, options) in [
+        ("Nationality of your spouse", &[][..]),
+        ("Father nationality", &[]),
+        (
+            "Does your spouse require visa sponsorship to work in India?",
+            &YES_NO,
+        ),
+        ("Do any of your dependents require a visa?", &YES_NO),
+    ] {
+        let answer = says(&me, &of(label, options), options);
+        assert_eq!(answer, "asks the candidate", "{label}");
+    }
+}
+
+#[test]
+fn r11_47_a_heading_that_names_a_job_or_an_employer_leaves_the_facts_the_candidates_own() {
+    let me = with_own_answers(new_in("IN"));
+    for heading in [
+        "Manager",
+        "Registered Nurse, Mother and Baby Unit",
+        "Current employer",
+    ] {
+        for (label, answer) in [
+            ("Nationality", "writes Indian"),
+            ("Current CTC", "writes INR 2,500,000"),
+        ] {
+            let asked = Field {
+                section: heading.to_owned(),
+                ..of(label, &[])
+            };
+            assert_eq!(says(&me, &asked, &[]), answer, "{heading}: {label}");
+        }
+    }
+}
+
+#[test]
+fn r11_47_a_nationality_picks_no_option_that_says_more_than_it() {
+    let me = with_own_answers(new_in("IN"));
+    for (options, answer) in [
+        (&["Indian", "American", "Other"][..], "picks Indian"),
+        (&["Indian citizen", "Other"], "picks Indian citizen"),
+        (&["Indian citizen residing abroad", "Other"], "asks a model"),
+        (
+            &["Indian citizen residing abroad", "Indian national"],
+            "picks Indian national",
+        ),
+    ] {
+        let asked = of("Nationality", options);
+        assert_eq!(says(&me, &asked, options), answer, "{options:?}");
+    }
+}
+
 #[test]
 fn r11_47_a_question_that_no_fact_and_no_model_answers_goes_to_the_candidate() {
     let known = with_own_answers(new_in("IN"));
