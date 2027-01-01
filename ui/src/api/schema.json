@@ -2462,6 +2462,18 @@
           "type": "object"
         },
         {
+          "properties": {
+            "type": {
+              "const": "scan.changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
           "description": "A chat has a new message, name, level or turn.",
           "properties": {
             "id": {
@@ -4917,11 +4929,18 @@
         "url": {
           "description": "Its address.",
           "type": "string"
+        },
+        "board": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
         "id",
         "application_id",
+        "board",
         "url",
         "frames_a_second",
         "answers",
@@ -9482,6 +9501,241 @@
       ],
       "title": "Writing",
       "type": "object"
+    },
+    "ScanSteps": {
+      "properties": {
+        "scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanRun"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "scan"
+      ],
+      "title": "ScanSteps",
+      "type": "object"
+    },
+    "ScanRun": {
+      "properties": {
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanEnd"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "companies": {
+          "$ref": "#/$defs/CompanyBoards"
+        },
+        "boards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScannedBoard"
+          }
+        }
+      },
+      "required": [
+        "end",
+        "companies",
+        "boards"
+      ],
+      "title": "ScanRun",
+      "type": "object"
+    },
+    "ScanEnd": {
+      "properties": {
+        "at": {
+          "format": "int64",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "error"
+      ],
+      "title": "ScanEnd",
+      "type": "object"
+    },
+    "CompanyBoards": {
+      "properties": {
+        "total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "over": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "at": {
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KindOfBoard"
+          }
+        }
+      },
+      "required": [
+        "total",
+        "over",
+        "failed",
+        "at",
+        "kinds"
+      ],
+      "title": "CompanyBoards",
+      "type": "object"
+    },
+    "KindOfBoard": {
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "new_jobs": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "new_jobs"
+      ],
+      "title": "KindOfBoard",
+      "type": "object"
+    },
+    "ScannedBoard": {
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "country": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/BoardState"
+        },
+        "at": {
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "new_jobs": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reading": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reading"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "url",
+        "source",
+        "country",
+        "state",
+        "at",
+        "new_jobs",
+        "reading",
+        "failure"
+      ],
+      "title": "ScannedBoard",
+      "type": "object"
+    },
+    "BoardState": {
+      "enum": [
+        "waiting",
+        "now",
+        "done",
+        "failed"
+      ],
+      "title": "BoardState",
+      "type": "string"
+    },
+    "Reading": {
+      "properties": {
+        "what": {
+          "$ref": "#/$defs/ReadingOf"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "what",
+        "title"
+      ],
+      "title": "Reading",
+      "type": "object"
+    },
+    "ReadingOf": {
+      "enum": [
+        "results",
+        "job"
+      ],
+      "title": "ReadingOf",
+      "type": "string"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11474,6 +11728,22 @@
             "output"
           ],
           "type": "object"
+        },
+        "scan.steps": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ScanSteps"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -11600,7 +11870,8 @@
         "sources.unfollow",
         "titles.from_resume",
         "titles.suggest",
-        "usage.summary"
+        "usage.summary",
+        "scan.steps"
       ],
       "type": "object"
     },

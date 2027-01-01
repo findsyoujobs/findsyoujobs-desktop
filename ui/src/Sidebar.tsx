@@ -1,20 +1,24 @@
-import { useState, useSyncExternalStore } from "react";
-import type { ApplicationCard, LivePage } from "./api/types";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import type { ApplicationCard, LivePage, ScanRun } from "./api/types";
 import { line as lineOf, needsUser, rowLine, type Standing, standing } from "./applications/needs";
 import { type ApplicationsStore, inProgress } from "./applications/tracker";
-import { Avatar } from "./Avatar";
+import { Avatar, WorkMark } from "./Avatar";
 import { Casey } from "./Casey";
 import { count } from "./discover/words";
 import { cents } from "./dollars";
 import { Failure } from "./Failure";
 import { Icon, type IconName } from "./icons";
+import { scanLine } from "./live/scan";
 import type { LiveStore } from "./live/store";
 import { Dots, Menu, type Place, under } from "./Menu";
 import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
 export type Screen = "discover" | "applications" | "referrals" | "resume" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen | undefined; row: string | undefined; jobs: number; applications: ApplicationsStore; live: LiveStore; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
+type Props = { shell: Ready; wide: boolean; open: Screen | undefined; row: string | undefined; jobs: number; applications: ApplicationsStore; live: LiveStore; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void; watchScan: () => void };
+
+/** Names the row of the scan where an application has its id. */
+export const scanRow = "scan";
 
 const looks = {
   top: { row: "min-h-[38px] text-14", icon: 18 },
@@ -37,8 +41,11 @@ function rowsOf(shell: Ready, cards: readonly ApplicationCard[], pages: readonly
     const page = pages.find(({ application_id }) => application_id === card.id);
     return { card, now, page, is: card.is_settled ? "settled" : card.needs_user || page?.pause === "reached" ? "needs" : "working" };
   });
-  const isAtWork = ({ now }: Row) => Number(now?.is === "going");
-  return rows.sort((one, other) => isAtWork(other) - isAtWork(one));
+  return rows.sort((one, other) => Number(isAtWork(other)) - Number(isAtWork(one)));
+}
+
+function isAtWork({ now }: Row): boolean {
+  return now?.is === "going";
 }
 
 function RowMenu({ shell: { t }, store, more: { id, ...place }, company, close }: { shell: Ready; store: ApplicationsStore; more: More; company: string; close: () => void }) {
@@ -50,32 +57,49 @@ function RowMenu({ shell: { t }, store, more: { id, ...place }, company, close }
   );
 }
 
-function RowButton({ shell, wide, row: { card, now, page, is }, isHere, open }: { shell: Ready; wide: boolean; row: Row; isHere: boolean; open: () => void }) {
-  const { t } = shell;
-  const says = page?.pause === "reached" ? t("row.ready") : page?.is_taken ? t("live.taken") : rowLine(shell, card, now);
-  const tip = `${card.company}: ${page?.is_taken || now === undefined ? says : lineOf(now)}`;
+type Look = { wide: boolean; mark: ReactNode; name: string; says: string; tip: string; isLive: boolean; needs: boolean; isHere: boolean; open: () => void };
+
+function RowLook({ wide, mark, name, says, tip, isLive, needs, isHere, open }: Look) {
   return (
     <button type="button" aria-label={tip} title={tip} aria-current={isHere ? "page" : undefined} onClick={open} className={`flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 py-[5px] text-start ${isHere ? "bg-rowSel" : ""} ${wide ? "" : "justify-center"}`}>
-      <span className={`relative shrink-0 ${page !== undefined && !page.is_taken ? "at-work" : ""}`}>
-        <Avatar company={card.company} size="side" />
-        {is === "needs" && <span className="absolute -end-[3px] -top-[3px] size-[9px] rounded-full bg-active ring-2 ring-bg" />}
+      <span className={`relative shrink-0 ${isLive ? "at-work" : ""}`}>
+        {mark}
+        {needs && <span className="absolute -end-[3px] -top-[3px] size-[9px] rounded-full bg-active ring-2 ring-bg" />}
       </span>
       {wide && (
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex text-13 font-semibold">
-            <bdi className="truncate">{card.company}</bdi>
+            <bdi className="truncate">{name}</bdi>
           </span>
-          <span className={`truncate text-11.5 ${is === "needs" ? "text-warnInk" : "text-ink3"}`}>{says}</span>
+          <span className={`truncate text-11.5 ${needs ? "text-warnInk" : "text-ink3"}`}>{says}</span>
         </span>
       )}
     </button>
   );
 }
 
-function Rows({ shell, wide, row: shown, applications, live, track }: Pick<Props, "shell" | "wide" | "row" | "applications" | "live" | "track">) {
+function RowButton({ shell, wide, row: { card, now, page, is }, isHere, open }: { shell: Ready; wide: boolean; row: Row; isHere: boolean; open: () => void }) {
+  const { t } = shell;
+  const says = page?.pause === "reached" ? t("row.ready") : page?.is_taken ? t("live.taken") : rowLine(shell, card, now);
+  const tip = `${card.company}: ${page?.is_taken || now === undefined ? says : lineOf(now)}`;
+  return <RowLook wide={wide} mark={<Avatar company={card.company} size="side" />} name={card.company} says={says} tip={tip} isLive={page !== undefined && !page.is_taken} needs={is === "needs"} isHere={isHere} open={open} />;
+}
+
+/** The row of the newest scan. */
+function ScanRow({ shell, wide, scan, pages, isHere, open }: { shell: Ready; wide: boolean; scan: ScanRun; pages: readonly LivePage[]; isHere: boolean; open: () => void }) {
+  const [name, says] = [shell.t("scan.title"), scanLine(shell, scan)];
+  const isLive = scan.end === null && pages.some(({ board }) => board !== null);
+  return (
+    <div className={`flex shrink-0 ${wide ? "mt-px" : ""}`}>
+      <RowLook wide={wide} mark={<WorkMark icon="search" size="side" />} name={name} says={says} tip={`${name}: ${says}`} isLive={isLive} needs={false} isHere={isHere} open={open} />
+    </div>
+  );
+}
+
+function Rows({ shell, wide, row: shown, applications, live, track, watchScan }: Pick<Props, "shell" | "wide" | "row" | "applications" | "live" | "track" | "watchScan">) {
   const { t, settings } = shell;
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
-  const { pages } = useSyncExternalStore(live.subscribe, live.read);
+  const { pages, scan } = useSyncExternalStore(live.subscribe, live.read);
   const [more, setMore] = useState<More>();
   const rows = rowsOf(shell, list.phase === "listed" ? list.cards : [], pages);
   const held = rows.find(({ card, is }) => card.id === more?.id && is !== "settled");
@@ -84,8 +108,9 @@ function Rows({ shell, wide, row: shown, applications, live, track }: Pick<Props
     <div className="scroll-pane mt-2 -me-2.5 flex min-h-0 flex-1 flex-col gap-px border-t border-line pt-1">
       {groups.map(({ is, tone, isOpen }) => {
         const own = rows.filter((row) => row.is === is);
-        if (own.length === 0 || (!wide && is === "settled")) return null;
-        const isHere = own.some(({ card }) => card.id === shown);
+        const ran = scan !== null && is === (scan.end === null ? "working" : "settled") ? scan : undefined;
+        if ((own.length === 0 && !ran) || (!wide && is === "settled")) return null;
+        const isHere = own.some(({ card }) => card.id === shown) || (ran !== undefined && shown === scanRow);
         const buttons = own.map((row) => (
           <div key={row.card.id} className={`group/row relative flex shrink-0 ${wide ? "mt-px" : ""}`}>
             <RowButton shell={shell} wide={wide} row={row} isHere={row.card.id === shown} open={() => track(row.card.id)} />
@@ -103,12 +128,13 @@ function Rows({ shell, wide, row: shown, applications, live, track }: Pick<Props
             )}
           </div>
         ));
+        if (ran) buttons.splice(own.filter(isAtWork).length, 0, <ScanRow key={scanRow} shell={shell} wide={wide} scan={ran} pages={pages} isHere={shown === scanRow} open={watchScan} />);
         if (!wide) return buttons;
         return (
           <details key={`${is} ${isHere}`} open={isOpen || isHere} className="group flex shrink-0 flex-col">
             <summary title={t(`nav.${is}_tip`)} className={`flex min-h-8 cursor-pointer list-none items-center gap-[7px] px-2 pt-1 text-12 font-bold ${tone}`}>
               {t(`nav.${is}`)}
-              <span className="font-semibold text-ink3">{count(settings.language, own.length)}</span>
+              <span className="font-semibold text-ink3">{count(settings.language, buttons.length)}</span>
               <span className="ms-auto -rotate-90 text-ink3 group-open:rotate-0 rtl:rotate-90 rtl:group-open:rotate-0">
                 <Icon name="down" size={13} />
               </span>
@@ -122,7 +148,7 @@ function Rows({ shell, wide, row: shown, applications, live, track }: Pick<Props
   );
 }
 
-export function Sidebar({ shell, wide, open, row, jobs, applications, live, waiting, spent, go, track }: Props) {
+export function Sidebar({ shell, wide, open, row, jobs, applications, live, waiting, spent, go, track, watchScan }: Props) {
   const { t, settings } = shell;
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
   const cards = list.phase === "listed" ? list.cards : [];
@@ -166,7 +192,7 @@ export function Sidebar({ shell, wide, open, row, jobs, applications, live, wait
         {item("referrals", "people", "top", waiting)}
         {item("resume", "doc", "top")}
       </div>
-      <Rows shell={shell} wide={wide} row={row} applications={applications} live={live} track={track} />
+      <Rows shell={shell} wide={wide} row={row} applications={applications} live={live} track={track} watchScan={watchScan} />
       <div className="flex flex-col gap-0.5 border-t border-line pt-1.5">
         {item("usage", "chart", "foot", 0, spent === undefined ? undefined : t("nav.spent", { spend: cents(settings.language, spent) }))}
         {item("settings", "gear", "foot")}

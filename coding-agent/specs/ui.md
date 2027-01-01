@@ -255,7 +255,9 @@ Built today, "Sign in to LinkedIn": the sheet holds LinkedIn's own page, so no s
 
 The app shows no toast and has no command palette. A finished run changes the line of its row, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
-**Built today, the rows.** A press on a row opens its steps beside its browser ([section 4.6][s-live]). The open row has `rowSel` behind it. The line of a row uses the words of its card in Applications ([section 4.5][s-apps]), and a sent application whose receipt the app found reads "Sent, receipt found". A row that waits for a look at a mail which its other words do not name reads "New mail · Interview", with the kind of the mail. That is so for a mail that fits 2 applications. Once the candidate opens the application, the app reads the list again, and the row leaves Needs you. Search, the autopilot card and the rows of LinkedIn and the job scan are not built yet.
+**Built today, the rows.** A press on a row opens its steps beside its browser ([section 4.6][s-live]). The open row has `rowSel` behind it. The line of a row uses the words of its card in Applications ([section 4.5][s-apps]), and a sent application whose receipt the app found reads "Sent, receipt found". A row that waits for a look at a mail which its other words do not name reads "New mail · Interview", with the kind of the mail. That is so for a mail that fits 2 applications. Once the candidate opens the application, the app reads the list again, and the row leaves Needs you. Search, the autopilot card and the row of LinkedIn are not built yet.
+
+**The job scan** is a row too ([R5.41][R5.41]). It has the search icon on its avatar, the name "Job scan" and the line "38 of 366 sources". It stands in Working under the rows that the app works on, with the blue ring while a job board is open in Chrome. Once the scan ends, the row stands in Settled with "New jobs: 12", or with "Scan failed.", until the next scan starts or the app ends. It has no "More", because the candidate has nothing to settle there.
 
 The first board says that the mark also "stops watching for updates". The app keeps reading the mail of a settled row, because a later change brings it back (the manager, 2027-01-01).
 
@@ -756,7 +758,19 @@ These parts differ from the boards, or are not built yet (Decisions taken by the
 - "Stop this application" is not on the boards. It stands in the header, because the candidate can stop a run at any time.
 - The app leaves out the moments when the candidate took control and gave it back, because neither changes what the form holds.
 - A row shows no bubble of Casey, because his field stands under the steps ([section 4.8][s-casey]).
-- These are not built yet: the rows of LinkedIn and the job scan.
+- The row of LinkedIn is not built yet.
+
+**The job scan** opens the same split view ([R5.41][R5.41]). The candidate watches it and controls nothing. It differs in these parts:
+
+- The header has the search icon on its avatar, "Job scan", "New jobs so far: 12" and "Close", which leads to Discover. After the scan the line reads "New jobs: 12".
+- "Company job boards" is the first step. It holds every source that the app reads with no browser. While the app reads them, the line says "38 of 356 sources". A card under it has each kind of board with its new jobs, such as "Greenhouse" and "New: 6", the most first.
+- Each job board in Chrome is a step, such as "Indeed". If 2 of them have 1 name, the country follows, such as "Indeed, Germany". The app reads several at once, so more than 1 step can read "Now". The page on the right is the first of them.
+- Under a board that the app reads stands "Reading the AI Engineer results", or "Reading the job: Data Engineer" while the app opens the jobs that it found. Under a board that is done stands "New: 5", if it had new jobs.
+- A board that the app could not read has the cross of a step that failed, with the reason. If some company boards failed, their step says how many, in the words of Discover.
+- A scan that ends early keeps the boards that it read. The last step reads "The scan ended early", with the reason, and the boards to come go away.
+- With no board open in Chrome, the live view says "Company job boards need no browser."
+- There is no "Take control", no notes and no "More". The field for Casey reads "Tell Casey what to look for", and a message starts a new chat.
+- The board has a last step "Score the new jobs". The app leaves it out, because no scan starts a paid call ([R6.26][R6.26]). The candidate starts the scoring in Discover.
 
 **The Queue.** The autopilot card opens it. A back link "Applications" (named "Back to Applications"), the title "Queue", and "5 jobs. Autopilot fills 1 form at a time." A pill reads "Autopilot on" (`good`) or "Autopilot stopped" (warn), beside "Pause autopilot".
 
@@ -1485,10 +1499,10 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 ### 8.2 A scan fills Discover
 
 1. A scan starts on its schedule, or from "Scan now" on an empty Discover ([section 4.3][s-disc]).
-2. Discover's header reads "Scanning, 12 of 19 sources", and the sidebar's Working group shows a "Scan" row with "12 of 19 sources" ([section 4.1][s-shell]).
+2. Discover's header reads "Scanning, 12 of 19 sources", and the sidebar's Working group shows the row "Job scan" with "12 of 19 sources" ([section 4.1][s-shell]). A press on it shows the steps of the scan beside the page that it reads ([section 4.6][s-live]).
 3. Each new job lands in the list with a "New" chip and its score badge.
 4. A job at or above the minimum score gets "Queued" and joins the Queue. A job below it stays in Discover.
-5. The header turns to "Last scan: 9:00 AM.", and the scan's row moves to Done.
+5. The header turns to "Last scan: 9:00 AM.", and the scan's row moves to Settled.
 6. If the scan fails, the header reads "Scan failed.", and the error card sits above the old list with "Scan now" and "Show details".
 
 ### 8.3 Apply now
@@ -1641,6 +1655,8 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R5.37]: 05-discovery.md#r5-37
 [R5.39]: 05-discovery.md#r5-39
 [R5.40]: 05-discovery.md#r5-40
+[R5.41]: 05-discovery.md#r5-41
+[R6.26]: 06-scoring.md#r6-26
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24

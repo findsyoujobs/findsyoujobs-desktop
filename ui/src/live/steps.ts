@@ -11,6 +11,10 @@ export type Step = {
   is: "done" | "now" | "ask" | "next" | "waits" | "stopped" | "failed";
   at?: number | null;
   isFar?: boolean;
+  /** What the cross of a step that stopped or failed means. */
+  cross?: string;
+  /** Whether the app does this beside the step that it shows. */
+  isBeside?: boolean;
   /** What the app does now, or why it waits. */
   line?: string | undefined;
   fields?: readonly StepField[];

@@ -1425,6 +1425,20 @@
     "ask_about": "Pregunta a Casey sobre esto",
     "to_casey": "Enviar a Casey"
   },
+  "scan": {
+    "title": "Búsqueda de empleos",
+    "of": "{{done}} de {{total}} fuentes",
+    "so_far": "Empleos nuevos hasta ahora: {{number}}",
+    "new_jobs": "Empleos nuevos: {{number}}",
+    "companies": "Portales de las empresas",
+    "new": "Nuevos: {{number}}",
+    "results": "Leyendo los resultados de: {{title}}",
+    "job": "Leyendo el empleo: {{title}}",
+    "not_read": "No leído",
+    "ended": "La búsqueda terminó antes de tiempo",
+    "no_browser": "Los portales de las empresas no necesitan navegador.",
+    "ask": "Dile a Casey qué buscar"
+  },
   "mailbox": {
     "line": "La única dirección que usa toda tu búsqueda de empleo.",
     "unopened": "Los ajustes de tu buzón no se abrieron",

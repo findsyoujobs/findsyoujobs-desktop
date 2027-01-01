@@ -24,10 +24,10 @@ export type ChatsStore = {
   close: () => void;
   /** Opens a new chat. An empty one is as good. */
   start: () => void;
-  /** Opens the window on the chat about a job. */
-  about: (job: string) => void;
-  /** Sends a message to the chat about a job and opens the window on it. It answers whether the message went. */
-  ask: (job: string, text: string, sees: Sees) => Promise<boolean>;
+  /** Opens the window on the chat about a job, or on a new one. */
+  about: (job?: string) => void;
+  /** Sends a message to the chat about a job, or to a new one, and opens the window on it. It answers whether the message went. */
+  ask: (job: string | undefined, text: string, sees: Sees) => Promise<boolean>;
   /** Asks once more for the chat that did not open: the one about the job, or a new one. */
   again: () => void;
   /** Asks for the next page of older chats. */

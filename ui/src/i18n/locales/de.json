@@ -1419,6 +1419,20 @@
     "ask_about": "Frag Casey zu dieser Bewerbung",
     "to_casey": "An Casey senden"
   },
+  "scan": {
+    "title": "Jobsuche",
+    "of": "{{done}} von {{total}} Quellen",
+    "so_far": "Neue Jobs bisher: {{number}}",
+    "new_jobs": "Neue Jobs: {{number}}",
+    "companies": "Jobseiten der Firmen",
+    "new": "Neu: {{number}}",
+    "results": "Liest die Treffer für: {{title}}",
+    "job": "Liest den Job: {{title}}",
+    "not_read": "Nicht gelesen",
+    "ended": "Die Suche endete vorzeitig",
+    "no_browser": "Die Jobseiten der Firmen brauchen keinen Browser.",
+    "ask": "Was soll Casey suchen?"
+  },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",
     "unopened": "Die Einstellungen für dein Postfach ließen sich nicht öffnen",

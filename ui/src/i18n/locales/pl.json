@@ -1431,6 +1431,20 @@
     "ask_about": "Zapytaj Casey o tę aplikację",
     "to_casey": "Wyślij do Casey"
   },
+  "scan": {
+    "title": "Szukanie ofert",
+    "of": "źródła: {{done}} z {{total}}",
+    "so_far": "Nowe oferty do tej pory: {{number}}",
+    "new_jobs": "Nowe oferty: {{number}}",
+    "companies": "Strony z ofertami firm",
+    "new": "Nowe: {{number}}",
+    "results": "Czyta wyniki dla: {{title}}",
+    "job": "Czyta ofertę: {{title}}",
+    "not_read": "Nie przeczytano",
+    "ended": "Wyszukiwanie zakończyło się przed czasem",
+    "no_browser": "Strony z ofertami firm nie wymagają przeglądarki.",
+    "ask": "Powiedz Casey, czego szukać"
+  },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",
     "unopened": "Ustawienia skrzynki się nie otworzyły",

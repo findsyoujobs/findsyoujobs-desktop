@@ -10,7 +10,7 @@ import { fakeScreen } from "../tests/fake-live";
 import { ask, job, person } from "../tests/fake-referrals";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage } from "../tests/fakes";
 
-const page: LivePage = { id: 4, application_id: null, url: "https://www.linkedin.com/login", frames_a_second: 2, answers: null, is_taken: true, pause: "no" };
+const page: LivePage = { id: 4, application_id: null, board: null, url: "https://www.linkedin.com/login", frames_a_second: 2, answers: null, is_taken: true, pause: "no" };
 
 async function launch() {
   const core = fakeCore();

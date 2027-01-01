@@ -1425,6 +1425,20 @@
     "ask_about": "Chiedi a Casey di questo",
     "to_casey": "Invia a Casey"
   },
+  "scan": {
+    "title": "Ricerca di offerte",
+    "of": "{{done}} fonti su {{total}}",
+    "so_far": "Nuove offerte finora: {{number}}",
+    "new_jobs": "Nuove offerte: {{number}}",
+    "companies": "Siti di lavoro delle aziende",
+    "new": "Nuove: {{number}}",
+    "results": "Lettura dei risultati per: {{title}}",
+    "job": "Lettura dell'offerta: {{title}}",
+    "not_read": "Non letto",
+    "ended": "La ricerca è finita prima del previsto",
+    "no_browser": "I siti di lavoro delle aziende non richiedono il browser.",
+    "ask": "Di' a Casey cosa cercare"
+  },
   "mailbox": {
     "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",
     "unopened": "Le impostazioni della tua casella di posta non si sono aperte",

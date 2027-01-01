@@ -45,6 +45,8 @@ mod score;
 mod server;
 #[path = "common/site.rs"]
 mod site;
+#[path = "scan/steps.rs"]
+mod steps;
 #[path = "scan/unclear.rs"]
 mod unclear;
 #[path = "scan/unread.rs"]

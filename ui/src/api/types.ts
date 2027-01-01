@@ -1277,6 +1277,8 @@ export type Work =
    * The test of a provider.
    */
   | "llm_test";
+export type BoardState = "waiting" | "now" | "done" | "failed";
+export type ReadingOf = "results" | "job";
 /**
  * A message from the core to the UI, tagged by `type`.
  */
@@ -1304,6 +1306,9 @@ export type Event =
        * A live page came, went or moved to another address. `browser.pages` names those that are left.
        */
       type: "browser.pages_changed";
+    }
+  | {
+      type: "scan.changed";
     }
   | {
       id: string;
@@ -1826,6 +1831,10 @@ export interface Contract {
     "usage.summary": {
       input: UsageInput;
       output: UsageSummary;
+    };
+    "scan.steps": {
+      input: NoInput;
+      output: ScanSteps;
     };
   };
   error_code: ErrorCode;
@@ -2626,6 +2635,7 @@ export interface LivePage {
    * Its address.
    */
   url: string;
+  board: string | null;
 }
 /**
  * How many answers a form has got and still wants.
@@ -4873,6 +4883,43 @@ export interface ModelUsage {
   provider: Provider;
   used: Used;
 }
+export interface ScanSteps {
+  scan: ScanRun | null;
+}
+export interface ScanRun {
+  end: ScanEnd | null;
+  companies: CompanyBoards;
+  boards: ScannedBoard[];
+}
+export interface ScanEnd {
+  at: number;
+  error: ErrorCode | null;
+}
+export interface CompanyBoards {
+  total: number;
+  over: number;
+  failed: number;
+  at: number | null;
+  kinds: KindOfBoard[];
+}
+export interface KindOfBoard {
+  source: string;
+  new_jobs: number;
+}
+export interface ScannedBoard {
+  url: string;
+  source: string;
+  country: string | null;
+  state: BoardState;
+  at: number | null;
+  new_jobs: number;
+  reading: Reading | null;
+  failure: ErrorCode | null;
+}
+export interface Reading {
+  what: ReadingOf;
+  title: string;
+}
 
 export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_too_old", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "request_held_back", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired", "people_off", "people_signed_out", "people_checkpoint", "people_paused", "person_gone", "site_changed", "ask_is_out"];
 export const eventChannel: Contract["event_channel"] = "core-event";
@@ -5558,6 +5605,12 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
       "type": "browser.pages_changed",
     };
     }
+    case "scan.changed": {
+  const fields = readFields(value, at, fail, ["type"]);
+    return {
+      "type": "scan.changed",
+    };
+    }
     case "chat.changed": {
   const fields = readFields(value, at, fail, ["id", "type"]);
     return {
@@ -5578,7 +5631,7 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
     };
     }
     default:
-      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\", \"chat.changed\", \"people.changed\", \"settings.changed\"");
+      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\", \"scan.changed\", \"chat.changed\", \"people.changed\", \"settings.changed\"");
   }
 }
 
@@ -6146,7 +6199,7 @@ export function readListedCountry(value: unknown, at: string, fail: Fail): Liste
 }
 
 export function readLivePage(value: unknown, at: string, fail: Fail): LivePage {
-  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "pause", "url"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "pause", "url", "board"]);
   return {
     "answers": (fields["answers"] === null ? null : readAnswers(fields["answers"], child(at, "answers"), fail)),
     "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
@@ -6155,6 +6208,7 @@ export function readLivePage(value: unknown, at: string, fail: Fail): LivePage {
     "is_taken": readBoolean(fields["is_taken"], child(at, "is_taken"), fail),
     "pause": readPause(fields["pause"], child(at, "pause"), fail),
     "url": readString(fields["url"], child(at, "url"), fail),
+    "board": (fields["board"] === null ? null : readString(fields["board"], child(at, "board"), fail)),
   };
 }
 
@@ -7406,6 +7460,79 @@ export function readWriting(value: unknown, at: string, fail: Fail): Writing {
   };
 }
 
+export function readScanSteps(value: unknown, at: string, fail: Fail): ScanSteps {
+  const fields = readFields(value, at, fail, ["scan"]);
+  return {
+    "scan": (fields["scan"] === null ? null : readScanRun(fields["scan"], child(at, "scan"), fail)),
+  };
+}
+
+export function readScanRun(value: unknown, at: string, fail: Fail): ScanRun {
+  const fields = readFields(value, at, fail, ["end", "companies", "boards"]);
+  return {
+    "end": (fields["end"] === null ? null : readScanEnd(fields["end"], child(at, "end"), fail)),
+    "companies": readCompanyBoards(fields["companies"], child(at, "companies"), fail),
+    "boards": readList(fields["boards"], child(at, "boards"), fail, (item, at) => readScannedBoard(item, at, fail)),
+  };
+}
+
+export function readScanEnd(value: unknown, at: string, fail: Fail): ScanEnd {
+  const fields = readFields(value, at, fail, ["at", "error"]);
+  return {
+    "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
+    "error": (fields["error"] === null ? null : readErrorCode(fields["error"], child(at, "error"), fail)),
+  };
+}
+
+export function readCompanyBoards(value: unknown, at: string, fail: Fail): CompanyBoards {
+  const fields = readFields(value, at, fail, ["total", "over", "failed", "at", "kinds"]);
+  return {
+    "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+    "over": readInteger(fields["over"], child(at, "over"), fail, 0, 4294967295),
+    "failed": readInteger(fields["failed"], child(at, "failed"), fail, 0, 4294967295),
+    "at": (fields["at"] === null ? null : readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991)),
+    "kinds": readList(fields["kinds"], child(at, "kinds"), fail, (item, at) => readKindOfBoard(item, at, fail)),
+  };
+}
+
+export function readKindOfBoard(value: unknown, at: string, fail: Fail): KindOfBoard {
+  const fields = readFields(value, at, fail, ["source", "new_jobs"]);
+  return {
+    "source": readString(fields["source"], child(at, "source"), fail),
+    "new_jobs": readInteger(fields["new_jobs"], child(at, "new_jobs"), fail, 0, 4294967295),
+  };
+}
+
+export function readScannedBoard(value: unknown, at: string, fail: Fail): ScannedBoard {
+  const fields = readFields(value, at, fail, ["url", "source", "country", "state", "at", "new_jobs", "reading", "failure"]);
+  return {
+    "url": readString(fields["url"], child(at, "url"), fail),
+    "source": readString(fields["source"], child(at, "source"), fail),
+    "country": (fields["country"] === null ? null : readString(fields["country"], child(at, "country"), fail)),
+    "state": readBoardState(fields["state"], child(at, "state"), fail),
+    "at": (fields["at"] === null ? null : readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991)),
+    "new_jobs": readInteger(fields["new_jobs"], child(at, "new_jobs"), fail, 0, 4294967295),
+    "reading": (fields["reading"] === null ? null : readReading(fields["reading"], child(at, "reading"), fail)),
+    "failure": (fields["failure"] === null ? null : readErrorCode(fields["failure"], child(at, "failure"), fail)),
+  };
+}
+
+export function readBoardState(value: unknown, at: string, fail: Fail): BoardState {
+  return readOneOf(value, at, fail, ["waiting", "now", "done", "failed"]);
+}
+
+export function readReading(value: unknown, at: string, fail: Fail): Reading {
+  const fields = readFields(value, at, fail, ["what", "title"]);
+  return {
+    "what": readReadingOf(fields["what"], child(at, "what"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
+export function readReadingOf(value: unknown, at: string, fail: Fail): ReadingOf {
+  return readOneOf(value, at, fail, ["results", "job"]);
+}
+
 /** Reads the output of each action, and calls `fail` at the first field that breaks the contract. */
 export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: unknown, fail: Fail) => Contract["actions"][A]["output"] } = {
   "app.info": (value, fail) => readAppInfo(value, "", fail),
@@ -7532,4 +7659,5 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "titles.from_resume": (value, fail) => readPrefs(value, "", fail),
   "titles.suggest": (value, fail) => readSuggestedTitles(value, "", fail),
   "usage.summary": (value, fail) => readUsageSummary(value, "", fail),
+  "scan.steps": (value, fail) => readScanSteps(value, "", fail),
 };

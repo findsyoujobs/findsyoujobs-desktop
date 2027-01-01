@@ -1419,6 +1419,20 @@
     "ask_about": "この応募について Casey に聞く",
     "to_casey": "Casey に送る"
   },
+  "scan": {
+    "title": "求人の検索",
+    "of": "{{total}} 件中 {{done}} 件のサイト",
+    "so_far": "これまでの新しい求人: {{number}}",
+    "new_jobs": "新しい求人: {{number}}",
+    "companies": "企業の求人サイト",
+    "new": "新着: {{number}}",
+    "results": "検索結果を読んでいます: {{title}}",
+    "job": "求人を読んでいます: {{title}}",
+    "not_read": "未読",
+    "ended": "検索が途中で終わりました",
+    "no_browser": "企業の求人サイトにはブラウザは必要ありません。",
+    "ask": "探したいものを Casey に伝える"
+  },
   "mailbox": {
     "line": "仕事探し全体で使う 1 つのアドレスです。",
     "unopened": "メールボックスの設定を開けませんでした",
