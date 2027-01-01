@@ -550,6 +550,13 @@
           },
           "type": "array"
         },
+        "receipts": {
+          "description": "The mails that can say what became of a try the app can't confirm, when each can be about another\napplication too. Only the user can tell.",
+          "items": {
+            "$ref": "#/$defs/MailSignal"
+          },
+          "type": "array"
+        },
         "refused": {
           "anyOf": [
             {
@@ -576,6 +583,7 @@
         "runs",
         "questions",
         "answers",
+        "receipts",
         "refused",
         "is_taken_over"
       ],
@@ -1958,6 +1966,27 @@
       "title": "Countries",
       "type": "object"
     },
+    "DetachMails": {
+      "additionalProperties": false,
+      "description": "The input of `mail.detach`.",
+      "properties": {
+        "application_id": {
+          "type": "string"
+        },
+        "mail_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "mail_ids",
+        "application_id"
+      ],
+      "title": "DetachMails",
+      "type": "object"
+    },
     "DocumentInput": {
       "additionalProperties": false,
       "description": "The document that `documents.export_pdf` is about.",
@@ -3059,7 +3088,7 @@
       "type": "object"
     },
     "FormState": {
-      "description": "Where the form of an application stands that is not sent yet. Each name but `filling` and\n`stopped` waits for the candidate.",
+      "description": "Where the form of an application stands that is not sent yet. Each name but `filling`, `unconfirmed`\nand `stopped` waits for the candidate.",
       "oneOf": [
         {
           "enum": [
@@ -3105,7 +3134,12 @@
         },
         {
           "const": "unconfirmed",
-          "description": "The app sent it and cannot tell whether it arrived.",
+          "description": "The app sent it and cannot tell whether it arrived. It looks for the receipt in the mailbox.",
+          "type": "string"
+        },
+        {
+          "const": "which_mail",
+          "description": "The same, and a mail came that can be the receipt of this application or of another.",
           "type": "string"
         },
         {
@@ -10252,6 +10286,22 @@
           ],
           "type": "object"
         },
+        "mail.detach": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/DetachMails"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "mail.disable": {
           "additionalProperties": false,
           "properties": {
@@ -11079,6 +11129,7 @@
         "mail.cancel_sign_in",
         "mail.check_now",
         "mail.connect",
+        "mail.detach",
         "mail.disable",
         "mail.disconnect",
         "mail.enable",

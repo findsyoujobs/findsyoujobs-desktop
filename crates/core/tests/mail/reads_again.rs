@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::*;
 use findsyoujobs_fake_llm::Reply;
-use findsyoujobs_store::apply::{self, End, Status};
+use findsyoujobs_store::apply::Status;
 use model::{connect_to, streamed, streamed_after};
 
 const FROM: &str = "Tideline Systems <no-reply@us.greenhouse-mail.io>";
@@ -55,44 +55,13 @@ impl App {
         assert_eq!(application["mails"][0]["gave_up_by"], kept);
         Ok(kept)
     }
-
-    /// Keeps a run that pressed Submit on December 1 and could not find out if the form arrived.
-    async fn submits_unclearly(&self, id: &str) -> Outcome<String> {
-        let id = id.to_owned();
-        let submit = move |db: &Connection| {
-            db.execute(
-                "INSERT INTO documents (id, application_id, operation_id, markdown, model,
-                    resume_markdown, resume_version, created_at)
-                VALUES ('paper', ?1, 'tailored', '# Asha', 'a-model', '# Asha', 1, 1)",
-                [&id],
-            )?;
-            let run = apply::start(db, &id, "an-operation", "paper", TIDELINE[2], true, DEC_1)?;
-            apply::submitting(db, &run, DEC_1, true)?;
-            let end = End {
-                status: Status::Unconfirmed,
-                code: Some("submit_unconfirmed".to_owned()),
-                detail: String::new(),
-                final_url: TIDELINE[2].to_owned(),
-                evidence_from: None,
-                evidence: String::new(),
-            };
-            apply::end(db, &run, &end, DEC_1)?;
-            Ok(run)
-        };
-        Ok(self.ctx.store.write(submit).await?)
-    }
-
-    async fn run_status(&self, run: String) -> Outcome<Status> {
-        let run = self.ctx.store.read(move |db| apply::get(db, &run)).await?;
-        Ok(run.ok_or("no run")?.status)
-    }
 }
 
 #[tokio::test]
 async fn r10_11_a_receipt_whose_read_was_cancelled_confirms_its_application_after_the_next_check()
 -> Outcome {
     let (app, fake, id) = app().await?;
-    let run = app.submits_unclearly(&id).await?;
+    let run = app.submits_unclearly(&id, 0).await?;
     app.receives(2, &receipt())?;
     app.cancels_a_read(&fake).await?;
     assert_eq!(app.run_status(run.clone()).await?, Status::Unconfirmed);

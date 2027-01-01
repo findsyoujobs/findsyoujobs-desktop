@@ -1133,6 +1133,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, mail::connect),
     },
     ActionSpec {
+        name: "mail.detach",
+        description: "Keeps that the user said these mails are not about this application. The app never ties them to it again. A mail that can then be about 1 other application only moves that one. Refuses a mail that moved an application",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<mail::DetachMails>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, mail::detach),
+    },
+    ActionSpec {
         name: "mail.disable",
         description: "Turns mail off. The app stops reading at once and keeps what it has",
         cost: Cost::Free,

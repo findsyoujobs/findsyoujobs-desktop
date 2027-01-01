@@ -293,6 +293,15 @@ pub struct AttachMail {
     pub application_id: String,
 }
 
+/// The input of `mail.detach`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DetachMails {
+    pub mail_ids: Vec<String>,
+    pub application_id: String,
+}
+
 pub async fn status(ctx: Ctx, _input: NoInput) -> Result<MailStatus, CoreError> {
     let read = |db: &Connection| {
         Ok((
@@ -549,6 +558,20 @@ pub async fn attach(ctx: Ctx, input: AttachMail) -> Result<MailSignal, CoreError
         (Attached::Moved, _) => Err(CoreError::new(ErrorCode::MailMoved, id)),
         (Attached::NoApplication, _) => Err(CoreError::new(ErrorCode::UnknownApplication, id)),
         (Attached::NoMail | Attached::Done, _) => Err(CoreError::new(ErrorCode::UnknownMail, id)),
+    }
+}
+
+/// Keeps that the candidate said these mails are not about the application.
+pub async fn detach(ctx: Ctx, input: DetachMails) -> Result<NoOutput, CoreError> {
+    let now = ctx.clock.now();
+    let of = format!("{} of {}", input.mail_ids.join(", "), input.application_id);
+    let write =
+        move |db: &Connection| rows::detach(db, &input.mail_ids, &input.application_id, now);
+    match ctx.store.write(write).await? {
+        Attached::Done => Ok(NoOutput {}),
+        Attached::Moved => Err(CoreError::new(ErrorCode::MailMoved, of)),
+        Attached::NoApplication => Err(CoreError::new(ErrorCode::UnknownApplication, of)),
+        Attached::NoMail => Err(CoreError::new(ErrorCode::UnknownMail, of)),
     }
 }
 

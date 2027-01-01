@@ -31,6 +31,7 @@ use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::FakeLlm;
 use findsyoujobs_fake_mail::{FakeMail, HOST};
 use findsyoujobs_mail::trust::Trust;
+use findsyoujobs_store::apply::{self, End, Status};
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, Store, StoreError, applications};
@@ -227,6 +228,39 @@ impl App {
             return Err("no list of signals".into());
         };
         Ok(signals)
+    }
+
+    /// Keeps a run that pressed Submit this many days after December 1 and could not find out if the form arrived.
+    async fn submits_unclearly(&self, id: &str, day: i64) -> Outcome<String> {
+        let (id, at) = (id.to_owned(), DEC_1 + day * DAY);
+        let submit = move |db: &Connection| {
+            db.execute(
+                "INSERT INTO documents (id, application_id, operation_id, markdown, model,
+                    resume_markdown, resume_version, created_at)
+                VALUES (?1, ?1, ?1, '# Asha', 'a-model', '# Asha', 1, 1)",
+                [&id],
+            )?;
+            let run = apply::start(db, &id, "an-operation", &id, TIDELINE[2], true, at)?;
+            let Some(run) = run else { return Ok(None) };
+            apply::submitting(db, &run, at, true)?;
+            let end = End {
+                status: Status::Unconfirmed,
+                code: Some("submit_unconfirmed".to_owned()),
+                detail: String::new(),
+                final_url: TIDELINE[2].to_owned(),
+                evidence_from: None,
+                evidence: String::new(),
+            };
+            apply::end(db, &run, &end, at)?;
+            Ok(Some(run))
+        };
+        let run = self.ctx.store.write(submit).await?;
+        Ok(run.ok_or("an earlier run has clicked")?)
+    }
+
+    async fn run_status(&self, run: String) -> Outcome<Status> {
+        let run = self.ctx.store.read(move |db| apply::get(db, &run)).await?;
+        Ok(run.ok_or("no run")?.status)
     }
 
     /// Every row that a check can write, but for the time of the last check.

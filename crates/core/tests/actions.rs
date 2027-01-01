@@ -378,6 +378,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             (
+                "mail.detach",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "mail.disable",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -768,6 +774,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "posting": { "title": "a title", "description": "a".repeat(200) },
             }),
             "mail.attach" => json!({ "mail_id": "no-mail", "application_id": "application-1" }),
+            "mail.detach" => json!({ "mail_ids": ["no-mail"], "application_id": "application-1" }),
             "mail.connect" => json!({
                 "address": "asha@example.com", "host": "localhost", "port": 1, "password": "a-password",
             }),
@@ -837,7 +844,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             continue;
         }
         let refused = match action.name {
-            "mail.attach" => Some(ErrorCode::UnknownMail),
+            "mail.attach" | "mail.detach" => Some(ErrorCode::UnknownMail),
             "mail.check_now" | "mail.connect" => Some(ErrorCode::MailOff),
             "asks.stop" => Some(ErrorCode::AskIsOut),
             "contacts.sync" | "people.check" | "referrals.discover" | "referrals.start" => {

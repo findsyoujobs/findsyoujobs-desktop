@@ -18,6 +18,7 @@ use findsyoujobs_store::apply::{self, AnswerState, EvidenceFrom, Form, Source, S
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::documents;
 use findsyoujobs_store::jobs;
+use findsyoujobs_store::mail;
 use findsyoujobs_store::ops::{self, Moved, New, RequestedBy, Subject};
 use findsyoujobs_store::{Connection, StoreError, holds, new_id};
 #[cfg(feature = "schema")]
@@ -31,6 +32,7 @@ use crate::dispatch::{Caller, Ctx};
 use crate::documents::{Writing, is_going};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::holds::Hold;
+use crate::mail::MailSignal;
 use crate::settings::known;
 
 pub use code::{CodeStep, CodeWanted, Codes, TypedCode, answer, wait_for_code};
@@ -76,6 +78,9 @@ pub struct ApplicationForm {
     pub questions: Vec<AskedQuestion>,
     /// What the newest try put in the form, in the form's order.
     pub answers: Vec<FormAnswer>,
+    /// The mails that can say what became of a try the app can't confirm, when each can be about another
+    /// application too. Only the user can tell.
+    pub receipts: Vec<MailSignal>,
     /// Why the app can't fill the form now, or null when it can.
     pub refused: Option<ErrorCode>,
     /// Whether the user went to finish it by hand. Then no answer sends it.
@@ -358,9 +363,10 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
         });
         let asked = asked.collect::<Result<Vec<_>, StoreError>>()?;
         let now = (last, hold, apply::is_taken_over(db, &id)?);
-        Ok((refusal(db, &id)?, now, runs, asked, answers))
+        let receipts = mail::choices(db, &id)?;
+        Ok((refusal(db, &id)?, now, runs, asked, answers, receipts))
     };
-    let (refused, (going, hold, is_taken_over), runs, questions, answers) =
+    let (refused, (going, hold, is_taken_over), runs, questions, answers, receipts) =
         ctx.store.read(read).await?;
     let refused = refused.map(|(code, _)| code);
     if refused == Some(ErrorCode::UnknownApplication) {
@@ -421,6 +427,10 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
                 state: answer.state,
             })
             .collect(),
+        receipts: receipts
+            .into_iter()
+            .map(MailSignal::try_from)
+            .collect::<Result<_, _>>()?,
         refused,
         is_taken_over,
     })

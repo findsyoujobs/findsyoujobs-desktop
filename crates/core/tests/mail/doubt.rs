@@ -123,3 +123,76 @@ async fn the_mark_on_a_card_goes_once_the_candidate_saw_the_mail() -> Outcome {
     assert_eq!(is_new, true);
     Ok(())
 }
+
+const UNNAMED: &str = "We received your application and will read it soon.";
+
+fn unnamed_receipt(id: &str) -> Vec<u8> {
+    let from = "Tideline Systems <no-reply@us.greenhouse-mail.io>";
+    written(id, from, "Your application to Tideline Systems", UNNAMED)
+}
+
+impl App {
+    /// Where the form of an application stands, and the mails the candidate has to tell apart for it.
+    async fn unclear(&self, id: &str) -> Outcome<(Value, Vec<Value>)> {
+        let card = self.application(id).await?["card"]["form"].clone();
+        let form = self.call("apply.get", json!({ "id": id })).await?;
+        let receipts = form["receipts"].as_array().ok_or("no list of receipts")?;
+        Ok((
+            card,
+            receipts.iter().map(|mail| mail["id"].clone()).collect(),
+        ))
+    }
+}
+
+#[tokio::test]
+async fn r10_19_a_receipt_that_fits_2_forms_asks_once_and_none_of_these_stays() -> Outcome {
+    let app = App::connected().await?;
+    let backend = app.queued(TIDELINE).await?;
+    let frontend = app.queued(FRONTEND).await?;
+    let runs = [
+        app.submits_unclearly(&backend, 1).await?,
+        app.submits_unclearly(&frontend, 2).await?,
+    ];
+    app.check().await?;
+    assert_eq!(app.unclear(&backend).await?, (json!("unconfirmed"), vec![]));
+
+    app.receives(3, &unnamed_receipt("one"))?;
+    app.check().await?;
+    let mail = app.signals().await?[0]["id"].clone();
+    for id in [&backend, &frontend] {
+        let expected = (json!("which_mail"), vec![mail.clone()]);
+        assert_eq!(app.unclear(id).await?, expected);
+    }
+    let detach = json!({ "mail_ids": [mail], "application_id": backend });
+    app.call("mail.detach", detach.clone()).await?;
+    assert_eq!(app.stage(&frontend).await?, "applied");
+    assert_eq!(app.run_status(runs[1].clone()).await?, Status::Submitted);
+
+    app.mail.renumber("INBOX")?;
+    app.check().await?;
+    assert_eq!(app.unclear(&backend).await?, (json!("unconfirmed"), vec![]));
+    assert_eq!(app.run_status(runs[0].clone()).await?, Status::Unconfirmed);
+    let again = app.call("mail.detach", detach).await;
+    assert_eq!(code(again), Some(ErrorCode::MailMoved));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_19_a_mailbox_connected_days_after_the_press_settles_2_forms_by_2_receipts() -> Outcome
+{
+    let app = App::new().await?;
+    let backend = app.queued(TIDELINE).await?;
+    let frontend = app.queued(FRONTEND).await?;
+    app.submits_unclearly(&backend, 1).await?;
+    app.submits_unclearly(&frontend, 1).await?;
+    app.receives(4, &unnamed_receipt("one"))?;
+    app.receives(5, &unnamed_receipt("two"))?;
+    app.call("mail.enable", json!({})).await?;
+    app.connect(PASSWORD, json!({ "folder": null })).await?;
+    app.check().await?;
+    for id in [&backend, &frontend] {
+        assert_eq!(app.stage(id).await?, "applied");
+        assert_eq!(app.unclear(id).await?, (Value::Null, vec![]));
+    }
+    Ok(())
+}

@@ -70,8 +70,8 @@ export type AnswerKind =
  */
 export type ApplicationStage = "queued" | "seeking_referral" | "applied" | "interviewing" | "offer" | "rejected";
 /**
- * Where the form of an application stands that is not sent yet. Each name but `filling` and
- * `stopped` waits for the candidate.
+ * Where the form of an application stands that is not sent yet. Each name but `filling`, `unconfirmed`
+ * and `stopped` waits for the candidate.
  */
 export type FormState =
   | "captcha"
@@ -105,9 +105,13 @@ export type FormState =
    */
   | "closed"
   /**
-   * The app sent it and cannot tell whether it arrived.
+   * The app sent it and cannot tell whether it arrived. It looks for the receipt in the mailbox.
    */
   | "unconfirmed"
+  /**
+   * The same, and a mail came that can be the receipt of this application or of another.
+   */
+  | "which_mail"
   /**
    * The candidate stopped it.
    */
@@ -1511,6 +1515,10 @@ export interface Contract {
       input: ConnectMailbox;
       output: MailStatus;
     };
+    "mail.detach": {
+      input: DetachMails;
+      output: NoOutput;
+    };
     "mail.disable": {
       input: NoInput;
       output: MailStatus;
@@ -2134,6 +2142,11 @@ export interface ApplicationForm {
    * What the newest try asked the candidate, in the form's order.
    */
   questions: AskedQuestion[];
+  /**
+   * The mails that can say what became of a try the app can't confirm, when each can be about another
+   * application too. Only the user can tell.
+   */
+  receipts: MailSignal[];
   /**
    * Why the app can't fill the form now, or null when it can.
    */
@@ -3666,6 +3679,13 @@ export interface PickedScope {
   folder?: string | null;
 }
 /**
+ * The input of `mail.detach`.
+ */
+export interface DetachMails {
+  application_id: string;
+  mail_ids: string[];
+}
+/**
  * The folders or labels of the connected mailbox.
  */
 export interface MailFolders {
@@ -4806,7 +4826,7 @@ export function readApplicationEventKind(value: unknown, at: string, fail: Fail)
 }
 
 export function readApplicationForm(value: unknown, at: string, fail: Fail): ApplicationForm {
-  const fields = readFields(value, at, fail, ["answers", "application_id", "code", "going", "is_taken_over", "questions", "refused", "runs"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "code", "going", "is_taken_over", "questions", "receipts", "refused", "runs"]);
   return {
     "answers": readList(fields["answers"], child(at, "answers"), fail, (item, at) => readFormAnswer(item, at, fail)),
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
@@ -4814,6 +4834,7 @@ export function readApplicationForm(value: unknown, at: string, fail: Fail): App
     "going": (fields["going"] === null ? null : readWriting(fields["going"], child(at, "going"), fail)),
     "is_taken_over": readBoolean(fields["is_taken_over"], child(at, "is_taken_over"), fail),
     "questions": readList(fields["questions"], child(at, "questions"), fail, (item, at) => readAskedQuestion(item, at, fail)),
+    "receipts": readList(fields["receipts"], child(at, "receipts"), fail, (item, at) => readMailSignal(item, at, fail)),
     "refused": (fields["refused"] === null ? null : readErrorCode(fields["refused"], child(at, "refused"), fail)),
     "runs": readList(fields["runs"], child(at, "runs"), fail, (item, at) => readFormRun(item, at, fail)),
   };
@@ -5202,6 +5223,14 @@ export function readCountries(value: unknown, at: string, fail: Fail): Countries
   };
 }
 
+export function readDetachMails(value: unknown, at: string, fail: Fail): DetachMails {
+  const fields = readFields(value, at, fail, ["application_id", "mail_ids"]);
+  return {
+    "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "mail_ids": readList(fields["mail_ids"], child(at, "mail_ids"), fail, (item, at) => readString(item, at, fail)),
+  };
+}
+
 export function readDocumentInput(value: unknown, at: string, fail: Fail): DocumentInput {
   const fields = readFields(value, at, fail, ["id"]);
   return {
@@ -5486,7 +5515,7 @@ export function readFormRun(value: unknown, at: string, fail: Fail): FormRun {
 }
 
 export function readFormState(value: unknown, at: string, fail: Fail): FormState {
-  return readOneOf(value, at, fail, ["captcha", "not_sent", "filling", "questions", "answered", "email_code", "account", "file", "closed", "unconfirmed", "stopped"]);
+  return readOneOf(value, at, fail, ["captcha", "not_sent", "filling", "questions", "answered", "email_code", "account", "file", "closed", "unconfirmed", "which_mail", "stopped"]);
 }
 
 export function readFromResume(value: unknown, at: string, fail: Fail): FromResume {
@@ -7153,6 +7182,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "mail.cancel_sign_in": (value, fail) => readMailStatus(value, "", fail),
   "mail.check_now": (value, fail) => readMailStatus(value, "", fail),
   "mail.connect": (value, fail) => readMailStatus(value, "", fail),
+  "mail.detach": (value, fail) => readNoOutput(value, "", fail),
   "mail.disable": (value, fail) => readMailStatus(value, "", fail),
   "mail.disconnect": (value, fail) => readMailStatus(value, "", fail),
   "mail.enable": (value, fail) => readMailStatus(value, "", fail),

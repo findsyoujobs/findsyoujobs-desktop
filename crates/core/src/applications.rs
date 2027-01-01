@@ -113,8 +113,8 @@ impl ResumeState {
     }
 }
 
-/// Where the form of an application stands that is not sent yet. Each name but `filling` and
-/// `stopped` waits for the candidate.
+/// Where the form of an application stands that is not sent yet. Each name but `filling`, `unconfirmed`
+/// and `stopped` waits for the candidate.
 #[derive(Clone, Copy, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -134,8 +134,10 @@ pub enum FormState {
     File,
     /// The posting closed before the form went out.
     Closed,
-    /// The app sent it and cannot tell whether it arrived.
+    /// The app sent it and cannot tell whether it arrived. It looks for the receipt in the mailbox.
     Unconfirmed,
+    /// The same, and a mail came that can be the receipt of this application or of another.
+    WhichMail,
     NotSent,
     /// The candidate stopped it.
     Stopped,
@@ -159,6 +161,7 @@ impl FormState {
         let code = code.map(|code| known_name("code", code)).transpose()?;
         Ok(match last.status {
             Status::Filling | Status::Submitting => Some(Self::Filling),
+            Status::Unconfirmed if last.has_choice => Some(Self::WhichMail),
             Status::Unconfirmed => Some(Self::Unconfirmed),
             _ if row.is_sent => None,
             Status::Submitted | Status::AlreadyApplied => None,
