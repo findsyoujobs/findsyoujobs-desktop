@@ -1261,7 +1261,7 @@ fn settles_by(line: &'static str) -> impl Fn(&Received) -> Reply + Send + Sync +
 /// DoorDash's form asks for the right to work in the United States in words that a rule reads whole, and for
 /// sponsorship now and later in words that no rule does. Alpaca's asks for all 3 in 1 question.
 #[tokio::test]
-async fn r11_46_the_right_to_work_is_asked_once_and_settles_the_questions_in_other_words() -> Outcome
+async fn r11_47_the_right_to_work_is_asked_once_and_settles_the_questions_in_other_words() -> Outcome
 {
     let doordash = include_str!("../../../fixtures/apply/greenhouse-empty-menu.html");
     let alpaca = include_str!("../../../fixtures/apply/greenhouse-asks-a-permit.html");
@@ -1307,7 +1307,7 @@ async fn r11_46_the_right_to_work_is_asked_once_and_settles_the_questions_in_oth
 }
 
 #[tokio::test]
-async fn r11_46_a_notice_that_the_candidate_takes_out_of_their_details_is_asked_again() -> Outcome {
+async fn r11_47_a_notice_that_the_candidate_takes_out_of_their_details_is_asked_again() -> Outcome {
     let own = "How many days of notice must you give?";
     let app = App::ready().await?;
     let (_employer, id) = application_on(&app, NICE, "Pune, India").await?;

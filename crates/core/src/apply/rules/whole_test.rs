@@ -66,7 +66,7 @@ fn outcome(company: &str, offered: &str, label: &str) -> [String; 2] {
 }
 
 #[test]
-fn r11_46_a_rule_answers_only_the_questions_that_it_reads_whole() -> Result<(), String> {
+fn r11_47_a_rule_answers_only_the_questions_that_it_reads_whole() -> Result<(), String> {
     let (mut wrong, mut of_forms, mut by_rule) = (Vec::new(), 0, 0);
     for line in QUESTIONS.lines() {
         let cells: Vec<&str> = line.split('\t').collect();

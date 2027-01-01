@@ -1,5 +1,5 @@
 //! What the app asks the candidate in its own words, so that 1 answer fits every form, and the facts
-//! that an answer states (`coding-agent/specs/11-applier.md`, R11.46).
+//! that an answer states (`coding-agent/specs/11-applier.md`, R11.47).
 
 use findsyoujobs_store::applicant::Asking;
 use findsyoujobs_store::apply::Kind;

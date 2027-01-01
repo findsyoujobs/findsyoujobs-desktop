@@ -236,7 +236,7 @@ fn of(label: &str, options: &[&str]) -> Field {
 }
 
 #[test]
-fn r11_46_a_form_that_needs_a_fact_gets_the_apps_own_question_and_then_its_answer() {
+fn r11_47_a_form_that_needs_a_fact_gets_the_apps_own_question_and_then_its_answer() {
     for (job, label, options, own, filled) in STOPPED {
         let asked = of(label, options);
         let me = Me {
@@ -256,7 +256,7 @@ fn r11_46_a_form_that_needs_a_fact_gets_the_apps_own_question_and_then_its_answe
 }
 
 #[test]
-fn r11_46_a_question_that_no_rule_reads_whole_goes_to_a_model_with_or_without_the_facts() {
+fn r11_47_a_question_that_no_rule_reads_whole_goes_to_a_model_with_or_without_the_facts() {
     let status = ["Citizen", "Permanent resident", "Visa holder"];
     let seasats = [
         "I am authorized to work in the U.S. without sponsorship now and in the future.",
@@ -295,7 +295,7 @@ fn r11_46_a_question_that_no_rule_reads_whole_goes_to_a_model_with_or_without_th
 /// Jotform 91694358314161 asks for the years of an earlier employer, and Jotform 232334932996163 for the
 /// pay there.
 #[test]
-fn r11_46_the_dates_of_an_earlier_job_are_no_question_on_the_start_of_this_one() {
+fn r11_47_the_dates_of_an_earlier_job_are_no_question_on_the_start_of_this_one() {
     let me = with_own_answers(new_in("IN"));
     let of = |section: &str, within: &str, label: &str| Field {
         section: section.to_owned(),
@@ -310,7 +310,7 @@ fn r11_46_the_dates_of_an_earlier_job_are_no_question_on_the_start_of_this_one()
 }
 
 #[test]
-fn r11_46_a_question_that_no_fact_and_no_model_answers_goes_to_the_candidate() {
+fn r11_47_a_question_that_no_fact_and_no_model_answers_goes_to_the_candidate() {
     let known = with_own_answers(new_in("IN"));
     let nowhere = Me {
         job_in: None,
@@ -357,7 +357,7 @@ fn r11_46_a_question_that_no_fact_and_no_model_answers_goes_to_the_candidate() {
 /// A candidate who may work in India, and in the United States only with a visa. Georgia is a country and a
 /// state.
 #[test]
-fn r11_46_a_right_counts_for_the_1_country_that_a_question_names_or_for_the_jobs() {
+fn r11_47_a_right_counts_for_the_1_country_that_a_question_names_or_for_the_jobs() {
     let right = |country: &str, right| WorkRight {
         country: country.to_owned(),
         right: Some(right),
@@ -422,7 +422,7 @@ fn r11_46_a_right_counts_for_the_1_country_that_a_question_names_or_for_the_jobs
 
 /// Snowflake's own question names 4 countries as examples of visas.
 #[test]
-fn r11_46_an_answer_counts_for_the_country_of_the_job_unless_a_rule_reads_1_in_the_question() {
+fn r11_47_an_answer_counts_for_the_country_of_the_job_unless_a_rule_reads_1_in_the_question() {
     let me = new_in("AU");
     assert_eq!(me.question(SNOWFLAKE).1, format!("{SNOWFLAKE} (Australia)"));
     let named = "Are you authorized to work in Germany?";
@@ -432,7 +432,7 @@ fn r11_46_an_answer_counts_for_the_country_of_the_job_unless_a_rule_reads_1_in_t
 
 /// The question and the answer that an employer got, then what another employer asks.
 #[test]
-fn r11_46_an_answer_to_an_employers_own_question_fills_that_question_and_states_no_fact() {
+fn r11_47_an_answer_to_an_employers_own_question_fills_that_question_and_states_no_fact() {
     let works = "Are you legally authorized to work in India?";
     let notice = "What is your notice period?";
     for (given, options, answer, asked, asked_options, own) in [
@@ -524,7 +524,7 @@ fn r11_46_an_answer_to_an_employers_own_question_fills_that_question_and_states_
 
 /// Point72's own question on Greenhouse, with a part of its list.
 #[test]
-fn r11_46_a_saved_language_fills_the_same_question_again() {
+fn r11_47_a_saved_language_fills_the_same_question_again() {
     let label = "In which language(s) are you fluent (written) other than English?";
     let languages = ["Bengali", "French", "Hindi", "Other", "None"];
     let asked = of(label, &languages);
@@ -547,7 +547,7 @@ fn r11_46_a_saved_language_fills_the_same_question_again() {
 }
 
 #[test]
-fn r11_46_the_own_pay_answer_wins_over_what_an_employer_got() {
+fn r11_47_the_own_pay_answer_wins_over_what_an_employer_got() {
     let variable = kept("What is your current variable pay?", &[], "INR 5 LPA");
     let own = kept(CURRENT, &[], "2500000");
     for learned in [
@@ -564,7 +564,7 @@ fn r11_46_the_own_pay_answer_wins_over_what_an_employer_got() {
 }
 
 #[test]
-fn r11_46_a_new_answer_on_1_country_replaces_the_old_right_and_no_other() {
+fn r11_47_a_new_answer_on_1_country_replaces_the_old_right_and_no_other() {
     let german = WorkRight {
         country: "DE".to_owned(),
         right: Some(RightToWork::SponsorshipLater),
@@ -595,7 +595,7 @@ fn stated(asking: &Asking, answer: &str) -> String {
 }
 
 #[test]
-fn r11_46_the_apps_own_question_takes_a_right_a_notice_or_a_day_and_nothing_else() {
+fn r11_47_the_apps_own_question_takes_a_right_a_notice_or_a_day_and_nothing_else() {
     let right = once(INDIA, &RIGHTS);
     for (answer, kept) in [
         (RIGHTS[0], "IN Some(Unrestricted)"),
@@ -625,7 +625,7 @@ fn r11_46_the_apps_own_question_takes_a_right_a_notice_or_a_day_and_nothing_else
 }
 
 #[test]
-fn r11_46_the_apps_own_pay_question_takes_1_amount_in_its_own_currency() {
+fn r11_47_the_apps_own_pay_question_takes_1_amount_in_its_own_currency() {
     let in_us_dollars = EXPECTED.replace("INR", "USD");
     let in_euros = EXPECTED.replace("INR", "EUR");
     for (asked, answers, filled) in [
@@ -711,7 +711,7 @@ fn r11_46_the_apps_own_pay_question_takes_1_amount_in_its_own_currency() {
 }
 
 #[test]
-fn r11_46_a_model_gets_every_saved_fact_and_reads_which_ones_are_not_known() {
+fn r11_47_a_model_gets_every_saved_fact_and_reads_which_ones_are_not_known() {
     let mut known = with_own_answers(new_in("IN"));
     known.facts.city = "Pune".to_owned();
     assert_eq!(
@@ -754,7 +754,7 @@ fn r11_46_a_model_gets_every_saved_fact_and_reads_which_ones_are_not_known() {
 }
 
 #[test]
-fn r11_46_the_sheet_says_how_long_the_notice_runs_and_the_pay_floor_wins_over_an_answer() {
+fn r11_47_the_sheet_says_how_long_the_notice_runs_and_the_pay_floor_wins_over_an_answer() {
     let mut me = with_own_answers(new_in("IN"));
     me.floor = Some((6_000_000, "INR".to_owned()));
     for (notice, line) in [
@@ -778,7 +778,7 @@ fn r11_46_the_sheet_says_how_long_the_notice_runs_and_the_pay_floor_wins_over_an
 }
 
 #[test]
-fn r11_46_a_pay_of_0_is_an_answer_for_the_current_pay_only() {
+fn r11_47_a_pay_of_0_is_an_answer_for_the_current_pay_only() {
     let in_india = new_in("IN");
     let own = once(CURRENT, &[]);
     assert_eq!(stated(&own, "0"), "keeps the answer");
@@ -806,7 +806,7 @@ fn r11_46_a_pay_of_0_is_an_answer_for_the_current_pay_only() {
 }
 
 #[test]
-fn r11_46_a_pay_says_whether_it_came_from_the_details_the_search_or_an_answer() {
+fn r11_47_a_pay_says_whether_it_came_from_the_details_the_search_or_an_answer() {
     let told = with_own_answers(new_in("IN"));
     let mut saved = with_own_answers(new_in("IN"));
     saved.facts.current_pay = Some(PayFloor {
@@ -832,7 +832,7 @@ fn r11_46_a_pay_says_whether_it_came_from_the_details_the_search_or_an_answer() 
 
 /// A candidate who lives in India and works for an employer there, for a job in Australia.
 #[test]
-fn r11_46_current_pay_is_in_the_currency_of_the_candidates_own_country() {
+fn r11_47_current_pay_is_in_the_currency_of_the_candidates_own_country() {
     let label = "What is your current salary?";
     let mut me = new_in("AU");
     let asked = says(&me, &of(label, &[]), &[]);

@@ -137,7 +137,7 @@ test("the pay now is in the currency of the country the user lives in", async ()
   await waitFor(() => expect(core.applying.facts().current_pay).toEqual({ amount: 1_800_000, currency: "INR" }));
 });
 
-test("R11.46: a candidate with no job now has a pay of 0", async () => {
+test("R11.47: a candidate with no job now has a pay of 0", async () => {
   const { core, user, details } = await launch(fakeCore({ settings: { country: "IN" } }));
   const pay = await details.findByRole<HTMLInputElement>("textbox", { name: "Your pay now, a year" });
   await user.type(pay, "0{Enter}");

@@ -1,6 +1,6 @@
 //! The questions on a right to work, a notice, a start and a pay that a rule may answer. A pattern
 //! takes a question from its first word to its last, so a question with any other word goes to a model
-//! (`coding-agent/specs/11-applier.md`, R11.46).
+//! (`coding-agent/specs/11-applier.md`, R11.47).
 
 use std::sync::LazyLock;
 

@@ -438,7 +438,7 @@ mod tests {
     }
 
     #[test]
-    fn r11_46_an_answer_on_a_fact_copies_lines_of_the_facts_and_none_that_is_not_known() {
+    fn r11_47_an_answer_on_a_fact_copies_lines_of_the_facts_and_none_that_is_not_known() {
         let facts = "Nationality: Indian\nNotice: 60 days, and has not given notice yet. Earliest start date 23 February 2027\nRight to work in any other country or region: not known";
         for (evidence, is_settled) in [
             ("Nationality: Indian", true),
