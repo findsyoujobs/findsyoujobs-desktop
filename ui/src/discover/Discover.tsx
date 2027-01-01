@@ -498,7 +498,7 @@ export function Discover({ shell, store, models, usage, referrals, wide, set, ap
           </>
         )}
       </div>
-      <div key={detail?.id} className="scroll-pane min-h-0 ps-8 pe-[22px] pt-6 pb-12">
+      <div key={detail?.id} className="scroll-pane min-h-0 ps-8 pe-[22px] pt-6 pb-casey">
         <Pane shell={shell} store={store} models={models} referrals={referrals} state={state} set={set} applications={applications} track={track} ask={ask} />
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}
