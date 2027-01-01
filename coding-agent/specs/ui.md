@@ -226,7 +226,7 @@ The sidebar holds search, the screens, the autopilot card, the rows and a bottom
 | "Working" | `blueInk` | Yes | The rest, except settled ones. Those that the app works on now come first | "A blue ring is a browser at work" |
 | "Settled" | `ink3` | No | The settled rows | "A row settles 7 days after its last change, or when you mark it" |
 
-   A row is 46 px tall, radius 10. It has a 26 px avatar (radius 8), the company (13 px, 600) and 1 line (11.5 px) that says where it stands, both cut at the end of the row. Its hint has the whole text. A row that needs the candidate has its line in `warnInk` and a 9 px dot in `active` on its avatar. A blue ring of 2 px in `blue` with a glow in `blueGlow` marks an avatar whose browser works now. It pulses, and it stands still with reduced motion. While the candidate has control there is no ring, and the line reads "You have control".
+   A row is 46 px tall, radius 10. It has a 26 px avatar (radius 8), the company (13 px, 600) and 1 line (11.5 px) that says where it stands, both cut at the end of the row, also where a name runs against the direction of the app's language. Its hint has the whole text. A row that needs the candidate has its line in `warnInk` and a 9 px dot in `active` on its avatar. A blue ring of 2 px in `blue` with a glow in `blueGlow` marks an avatar whose browser works now. It pulses, and it stands still with reduced motion. While the candidate has control there is no ring, and the line reads "You have control".
 
    "More" shows on a row while the pointer is on it or the keyboard focus is in it, and holds "Mark as settled". Its hint reads "Moves it to Settled. A later change brings it back." A settled row has no "More".
 6. **The bottom row.** "Usage" (chart icon) with "$4.12 this week" at the right end of its line, named "Usage: $4.12 this week", then "Settings" (gear). The amount is in whole cents, and a spend under 1 cent reads "<$0.01". Words that do not fit beside "Usage", as in French, go on in a second line and are never cut (the manager, 2027-01-01). On Usage or Settings, that item is the selected one.
@@ -255,7 +255,7 @@ Built today, "Sign in to LinkedIn": the sheet holds LinkedIn's own page, so no s
 
 The app shows no toast and has no command palette. A finished run changes the line of its row, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
-**Built today, the rows.** A press on a row opens the application. The line of a row uses the words of its card in Applications ([section 4.5][s-apps]), and a sent application whose receipt the app found reads "Sent, receipt found". Search, the autopilot card and the rows of LinkedIn and the job scan are not built yet.
+**Built today, the rows.** A press on a row opens the application. The line of a row uses the words of its card in Applications ([section 4.5][s-apps]), and a sent application whose receipt the app found reads "Sent, receipt found". A row that waits for a look at a mail which its other words do not name reads "New mail · Interview", with the kind of the mail. That is so for a mail that fits 2 applications. Once the candidate opens the application, the app reads the list again, and the row leaves Needs you. Search, the autopilot card and the rows of LinkedIn and the job scan are not built yet.
 
 The first board says that the mark also "stops watching for updates". The app keeps reading the mail of a settled row, because a later change brings it back (the manager, 2027-01-01).
 
