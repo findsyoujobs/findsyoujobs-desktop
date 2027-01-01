@@ -1,8 +1,8 @@
 /**
  * The page driver of the skill verify-findsyoujobs. It is a function body: qa.py wraps it in a function, sends it
  * through the QA launcher's door and calls `run(verb, args)`. It finds a control the way a person does, by its
- * role and its name, and acts on it with the events a mouse and a keyboard send. It never calls the core and
- * never sets the app's state, except `info`, which reads `app.info` for the doctor.
+ * role and its name, and acts on it with the events a mouse and a keyboard send. Only `core` calls the core.
+ * qa.py uses it for `app.info`, for the setting `stops_before_submit` and to start a form.
  * The events are built in the page. So a native menu, a system shortcut and the Tab key's move are outside it.
  */
 const TAG_ROLES = {
@@ -21,7 +21,7 @@ const NAMED_BY_CONTENT = new Set(
 const VALUED = new Set(["combobox", "searchbox", "slider", "spinbutton", "textbox"]);
 const TAKES_NO_TEXT = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
 const UNREAD = new Set(["script", "style", "template", "noscript"]);
-const INFO = "__findsyoujobsQaInfo";
+const CORE = "__findsyoujobsQaCore";
 
 class Refusal extends Error {}
 
@@ -340,23 +340,26 @@ function state() {
   };
 }
 
-function info(args) {
-  if (args.again || window[INFO] === undefined) {
-    window[INFO] = { pending: true };
-    window.__TAURI_INTERNALS__.invoke("dispatch", { name: "app.info", input: {} }).then(
+/** The first call with an `id` starts the action, and a later one with the same `id` tells its answer. */
+function core({ id, name, input }) {
+  window[CORE] ??= {};
+  const calls = window[CORE];
+  if (calls[id] === undefined) {
+    calls[id] = { pending: true };
+    window.__TAURI_INTERNALS__.invoke("dispatch", { name, input }).then(
       (value) => {
-        window[INFO] = { value };
+        calls[id] = { value };
       },
       (error) => {
-        window[INFO] = { error: JSON.stringify(error) };
+        calls[id] = { error: JSON.stringify(error) };
       },
     );
   }
-  return { info: window[INFO] };
+  return { core: calls[id] };
 }
 
 function run(verb, args) {
-  const verbs = { click, fill, info, press, select, snapshot: () => undefined, state, upload };
+  const verbs = { click, core, fill, press, select, snapshot: () => undefined, state, upload };
   if (!Object.hasOwn(verbs, verb)) {
     return { ok: false, error: `the driver has no verb ${JSON.stringify(verb)}` };
   }

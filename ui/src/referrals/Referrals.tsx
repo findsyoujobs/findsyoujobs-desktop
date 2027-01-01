@@ -175,7 +175,7 @@ export function Referrals({ shell, store, applications, discover, settings }: Pr
           <Filters shell={shell} list={list} shown={shown} set={setShown} />
         </div>
       )}
-      <div className="mt-3 flex min-h-0 flex-1 flex-col scroll-pane gap-4 pe-2 pb-[18px]">
+      <div className="mt-3 flex min-h-0 flex-1 flex-col scroll-pane gap-4 pe-2 pb-casey">
         {people.phase === "loading" && <Loading />}
         {people.phase === "unopened" && <Failure t={t} title={t("referrals.unopened")} error={people.error} again={t("failed.retry")} retry={store.refresh} />}
         {isOff && list.account.site !== null && <Off shell={shell} account={list.account} connect={store.connect} />}

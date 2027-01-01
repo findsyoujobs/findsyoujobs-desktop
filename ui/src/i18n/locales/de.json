@@ -873,7 +873,9 @@
       "board_on": "Jobbörse eingeschaltet",
       "board_off": "Jobbörse ausgeschaltet",
       "board_followed": "Jobbörse gefolgt",
-      "board_unfollowed": "Jobbörse nicht mehr gefolgt"
+      "board_unfollowed": "Jobbörse nicht mehr gefolgt",
+      "feed_followed": "Feed gefolgt",
+      "feed_unfollowed": "Feed nicht mehr gefolgt"
     },
     "plan": {
       "title": "Das ist mein Plan",
@@ -1024,6 +1026,8 @@
     "field_not_filled": "Ein Feld des Formulars hat die Antwort nicht behalten.",
     "submit_refused": "Die Seite hat die Bewerbung nicht angenommen.",
     "submit_unconfirmed": "Die App hat auf Absenden gedrückt und weiß nicht, ob die Bewerbung angekommen ist.",
+    "stopped_before_submit": "Das ist ein Testlauf, darum wurde nichts gesendet.",
+    "request_held_back": "Ein Feld braucht eine Anfrage, die ein Testlauf nicht sendet.",
     "already_sent": "Diese Bewerbung ist schon raus, oder vielleicht.",
     "form_on_its_way": "Die App arbeitet gerade an diesem Formular. Halte sie erst an, dann füll es selbst zu Ende aus.",
     "application_rejected": "Diese Bewerbung steht unter Abgelehnt, darum sendet die App sie nicht. Verschiebe sie zuerst nach Wartet.",
@@ -1630,6 +1634,7 @@
       "already_invited": "Du hattest die Person selbst eingeladen.",
       "asks_for_email": "{{site}} verlangt die E-Mail-Adresse der Person, darum ging nichts raus.",
       "no_invite": "{{site}} bietet keine Einladung an diese Person an, darum ging nichts raus.",
+      "person_gone": "Die Seite der Person gibt es auf {{site}} nicht mehr, darum ging nichts raus.",
       "already_connected": "Ihr seid schon verbunden, darum ging keine Einladung raus.",
       "not_connected": "{{site}} nimmt keine Nachricht an diese Person an, darum ging nichts raus.",
       "draft_in_the_way": "Eine Nachricht von dir an diese Person wartet ungesendet. Die App hat sie nicht angefasst und nichts gesendet.",

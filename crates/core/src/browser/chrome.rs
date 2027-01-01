@@ -6,8 +6,12 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use findsyoujobs_cdp::commands::browser::{Close, GetVersion, SetDownloadBehavior, Version};
 use findsyoujobs_cdp::{Chrome, Client, LaunchError, Process, launch};
-use tokio::sync::{Mutex, watch};
+use tokio::sync::{Mutex, MutexGuard, watch};
 
+use super::held_back::{
+    Gate, NO_CONNECTION_UNSEEN_BY_FETCH, REPORTS_UNSEEN_BY_FETCH, UNSEEN_BY_FETCH,
+    WEB_SOCKETS_GO_NOWHERE,
+};
 use super::{BrowserError, Identity, Screen};
 use crate::clock::{Clock, Deadline, TimedOut};
 
@@ -17,7 +21,7 @@ const NOT_FOUND_OR_NOT_A_PROGRAM: [i32; 2] = [126, 127];
 const REFUSED_HEADLESS: &str = "Refused Headless";
 /// On macOS a Chrome links a copy of its program into a temporary folder and runs there. While 1 Chrome
 /// removes its copy, another that starts can abort with "Library not loaded", the candidate's own too.
-const NO_COPY_OF_ITSELF: &str = "--disable-features=MacAppCodeSignClone";
+const COPY_OF_ITSELF: &str = "MacAppCodeSignClone";
 /// A picture of the whole page takes its scroll bar away, and the bar comes back at the next change on the
 /// page, such as a mouse press. The page's text breaks anew then, and what was under the mouse moves.
 const SAME_LAYOUT_AFTER_A_PICTURE: &str = "--hide-scrollbars";
@@ -70,6 +74,7 @@ pub(super) struct Profile {
 pub(super) struct Running {
     pub client: Client,
     pub version: String,
+    pub gate: Option<Arc<Gate>>,
     pub identity: Identity,
     user_agent: String,
     child: Mutex<Process>,
@@ -101,6 +106,14 @@ impl Running {
     pub fn busy(&self) -> Busy {
         self.tabs.send_modify(|tabs| *tabs += 1);
         Busy(self.tabs.clone())
+    }
+
+    fn can_load_a_page(&self, is_test_run: bool) -> bool {
+        let is_fit = match &self.gate {
+            Some(gate) => is_test_run && !gate.has_written(),
+            None => !is_test_run,
+        };
+        is_fit && self.client.is_open()
     }
 
     /// Kills Chrome and its helpers, and returns once Chrome's own process is gone.
@@ -153,14 +166,19 @@ impl Profile {
         }
     }
 
-    /// The profile's Chrome, started when it does not run.
-    pub async fn use_chrome(self: &Arc<Self>) -> Result<InUse, BrowserError> {
+    /// The profile's Chrome, started when none runs that takes this tab.
+    pub async fn use_chrome(self: &Arc<Self>, is_test_run: bool) -> Result<InUse, BrowserError> {
         let _admitted = self.admission.lock().await;
-        let mut running = self.running.lock().await;
-        if let Some(running) = running.as_ref().filter(|running| running.client.is_open()) {
-            return Ok(InUse::new(running));
+        let running = self.running.lock().await;
+        let fit = running
+            .as_ref()
+            .filter(|running| running.can_load_a_page(is_test_run));
+        if let Some(fit) = fit {
+            return Ok(InUse::new(fit));
         }
-        let started = self.start(self.identity()?).await?;
+        drop(running);
+        let mut running = self.closed_after_its_tabs().await?;
+        let started = self.start(self.identity()?, is_test_run).await?;
         Ok(self.keep(started, &mut running))
     }
 
@@ -171,16 +189,8 @@ impl Profile {
         if self.identity()? == identity {
             return Ok(());
         }
-        let open = self.running.lock().await.clone();
-        if let Some(open) = open {
-            let mut tabs = open.tabs.subscribe();
-            while *tabs.borrow_and_update() > 0 && tabs.changed().await.is_ok() {}
-        }
-        let mut running = self.running.lock().await;
-        if let Some(old) = running.take() {
-            old.close_within(&self.clock, Deadline::BROWSER_QUIT).await;
-        }
-        let started = self.start(identity).await?;
+        let mut running = self.closed_after_its_tabs().await?;
+        let started = self.start(identity, false).await?;
         let refused_headless = self.folder.join(REFUSED_HEADLESS);
         let written = match identity {
             Identity::Headless => fs::remove_file(refused_headless),
@@ -189,6 +199,25 @@ impl Profile {
         written.map_err(|error| failed(&error))?;
         self.keep(started, &mut running);
         Ok(())
+    }
+
+    async fn closed_after_its_tabs(
+        &self,
+    ) -> Result<MutexGuard<'_, Option<Arc<Running>>>, BrowserError> {
+        let is_open = |running: &Arc<Running>| running.client.is_open();
+        let open = self.running.lock().await.clone().filter(is_open);
+        if let Some(open) = open {
+            let mut tabs = open.tabs.subscribe();
+            let finished =
+                async { while *tabs.borrow_and_update() > 0 && tabs.changed().await.is_ok() {} };
+            let finished = self.clock.within(Deadline::TABS_CLOSED, finished).await;
+            finished.map_err(|_| BrowserError::Deadline)?;
+        }
+        let mut running = self.running.lock().await;
+        if let Some(old) = running.take().filter(is_open) {
+            old.close_within(&self.clock, Deadline::BROWSER_QUIT).await;
+        }
+        Ok(running)
     }
 
     fn identity(&self) -> Result<Identity, BrowserError> {
@@ -240,9 +269,12 @@ impl Profile {
 
     /// Starts Chrome. The user agent of the candidate's own Chrome is that of a headless one that visits no site, so an
     /// update of Chrome can't leave the app with an old one.
-    async fn start(&self, identity: Identity) -> Result<Running, BrowserError> {
+    async fn start(&self, identity: Identity, is_test_run: bool) -> Result<Running, BrowserError> {
         let start = async {
-            let headless = self.launch(Identity::Headless, Vec::new()).await?;
+            let is_first = is_test_run && identity == Identity::Headless;
+            let headless = self
+                .launch(Identity::Headless, Vec::new(), is_first)
+                .await?;
             if identity == Identity::Headless {
                 return Ok(headless);
             }
@@ -251,7 +283,8 @@ impl Profile {
                 reason: "the computer named no main display".to_owned(),
             })?;
             let user_agent = headless.user_agent.replace("HeadlessChrome", "Chrome");
-            let chrome = self.launch(identity, display.flags(&user_agent)).await?;
+            let flags = display.flags(&user_agent);
+            let chrome = self.launch(identity, flags, is_test_run).await?;
             if chrome.user_agent != user_agent {
                 chrome.close().await;
                 let reason = format!("Chrome says it is {}", chrome.user_agent);
@@ -270,10 +303,24 @@ impl Profile {
     async fn launch(
         &self,
         identity: Identity,
-        flags: Vec<String>,
+        mut flags: Vec<String>,
+        is_test_run: bool,
     ) -> Result<Running, BrowserError> {
         let chrome = self.installed()?;
         let log = self.empty_log().map_err(|error| failed(&error))?;
+        let (mut features_off, mut off) = (vec![COPY_OF_ITSELF], Vec::new());
+        if identity == Identity::Chrome {
+            off.push("AutomationControlled");
+        }
+        if is_test_run {
+            features_off.push(REPORTS_UNSEEN_BY_FETCH);
+            off.extend(UNSEEN_BY_FETCH);
+            flags.extend(WEB_SOCKETS_GO_NOWHERE.map(String::from));
+        }
+        flags.push(format!("--disable-features={}", features_off.join(",")));
+        if !off.is_empty() {
+            flags.push(format!("--disable-blink-features={}", off.join(",")));
+        }
         let flags = self.flags().into_iter().chain(flags);
         let launch = async {
             let Chrome { client, child } = launch(chrome, flags, log).await?;
@@ -286,9 +333,17 @@ impl Profile {
                 product,
                 user_agent,
             } = version;
+            let gate = match is_test_run {
+                true => {
+                    client.run_first(NO_CONNECTION_UNSEEN_BY_FETCH);
+                    Some(Gate::of(&client).await.map_err(LaunchError::NoAnswer)?)
+                }
+                false => None,
+            };
             Ok(Running {
                 client,
                 version: product.split('/').next_back().unwrap_or_default().into(),
+                gate,
                 identity,
                 user_agent,
                 child: Mutex::new(child),
@@ -307,7 +362,6 @@ impl Profile {
             "--no-default-browser-check".into(),
             "--disable-renderer-backgrounding".into(),
             SAME_LAYOUT_AFTER_A_PICTURE.into(),
-            NO_COPY_OF_ITSELF.into(),
         ];
         if cfg!(any(debug_assertions, feature = "test-seams")) {
             flags.extend(LEAVES_THE_COMPUTER_ALONE.map(String::from));

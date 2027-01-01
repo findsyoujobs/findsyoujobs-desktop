@@ -1,6 +1,7 @@
 use std::fmt;
 
 use findsyoujobs_store::holds::{self, Reason};
+use findsyoujobs_store::ops;
 use findsyoujobs_store::settings::{self, Settings as Row};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -10,6 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
 use crate::app::NoInput;
+use crate::apply;
 use crate::countries;
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
@@ -97,6 +99,8 @@ pub struct Settings {
     /// "Submit on autopilot": whether the app and Casey may send an application on their own. The user's
     /// own press on "Apply now" always may.
     pub autopilot_apply: bool,
+    /// Whether the app fills each form and sends none, for a test run on an employer's live form.
+    pub stops_before_submit: bool,
 }
 
 /// The input of `settings.update`. A field it leaves out stays as it is.
@@ -174,6 +178,13 @@ pub struct SettingsPatch {
     )]
     #[cfg_attr(feature = "schema", schemars(with = "bool"))]
     pub autopilot_apply: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub stops_before_submit: Option<bool>,
 }
 
 impl TryFrom<Row> for Settings {
@@ -191,6 +202,7 @@ impl TryFrom<Row> for Settings {
             spend_limit_day_usd: row.spend_limit_day_usd,
             extra_usage_allowed: row.extra_usage_allowed,
             autopilot_apply: row.autopilot_apply,
+            stops_before_submit: row.stops_before_submit,
         })
     }
 }
@@ -220,9 +232,15 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Settings, CoreError> {
 }
 
 pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreError> {
-    if patch.autopilot_apply.is_some() && matches!(ctx.caller, Caller::Agent(_)) {
-        let detail = "only the user turns \"Submit on autopilot\" on or off";
-        return Err(CoreError::new(ErrorCode::OnlyTheUser, detail));
+    let limits_casey = [
+        ("\"Submit on autopilot\"", patch.autopilot_apply),
+        ("stops_before_submit", patch.stops_before_submit),
+    ];
+    for (name, asked) in limits_casey {
+        if asked.is_some() && matches!(ctx.caller, Caller::Agent(_)) {
+            let detail = format!("only the user turns {name} on or off");
+            return Err(CoreError::new(ErrorCode::OnlyTheUser, detail));
+        }
     }
     let operations = patch.operations_retention_days;
     let logs = patch.log_retention_days;
@@ -251,6 +269,12 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
     let now_ms = ctx.clock.now();
     let row = ctx.runner.moving(move |db| {
         let old = settings::get(db)?;
+        let is_turned = |stops| stops != old.stops_before_submit;
+        if patch.stops_before_submit.is_some_and(is_turned) && ops::is_open(db, apply::KIND)? {
+            let detail = "stops_before_submit changes only while no form is on its way";
+            let refused = CoreError::new(ErrorCode::FormOnItsWay, detail);
+            return Ok((Err(refused), Vec::new()));
+        }
         let new = Row {
             operations_retention_days: operations.unwrap_or(old.operations_retention_days),
             log_retention_days: logs.unwrap_or(old.log_retention_days),
@@ -266,6 +290,7 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             spend_limit_day_usd: patch.spend_limit_day_usd.unwrap_or(old.spend_limit_day_usd),
             extra_usage_allowed: patch.extra_usage_allowed.unwrap_or(old.extra_usage_allowed),
             autopilot_apply: patch.autopilot_apply.unwrap_or(old.autopilot_apply),
+            stops_before_submit: patch.stops_before_submit.unwrap_or(old.stops_before_submit),
         };
         settings::set(db, &new)?;
         let checked = index.map_or(Ok(()), |index| search::check(db, index, None));
