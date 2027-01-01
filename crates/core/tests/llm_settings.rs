@@ -3,7 +3,7 @@ mod model;
 
 use std::error::Error;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -422,6 +422,12 @@ async fn pass(seam: &Seam, span: Duration) {
     }
 }
 
+/// This file of SQLite holds page numbers and no text (<https://sqlite.org/walformat.html#the_wal_index_file_format>).
+/// Windows refuses to read it while the store writes.
+fn is_index_of_the_log(path: &Path) -> bool {
+    path.to_string_lossy().ends_with("-shm")
+}
+
 #[tokio::test]
 async fn r3_12_the_key_is_in_no_file_no_answer_and_no_error() -> Outcome {
     let fake = FakeLlm::start().await?;
@@ -442,6 +448,9 @@ async fn r3_12_the_key_is_in_no_file_no_answer_and_no_error() -> Outcome {
     let mut files = 0;
     for file in fs::read_dir(app.folder.path())? {
         let path = file?.path();
+        if is_index_of_the_log(&path) {
+            continue;
+        }
         let bytes = fs::read(&path)?;
         let holds_it = bytes
             .windows(secret_part.len())
