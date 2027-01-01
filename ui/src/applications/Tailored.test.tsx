@@ -5,6 +5,7 @@ import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { type Application, type ApplicationResume, eventChannel, type Event, type FailedWriting, type OperationState, type ResumeState, type TailoredResume } from "../api/types";
+import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { payers, pays } from "../tests/payers";
@@ -200,7 +201,7 @@ test("a writing can be stopped, and its end brings the resume in without a press
 });
 
 test("a writing that waits says for what, and can still be stopped", async () => {
-  const waits_for = { reason: "credits_out", provider: "openrouter", model: null, detail: "402", until: null, waiting: 1 } as const;
+  const waits_for = { reason: "credits_out", provider: "openrouter", model: null, detail: "402", until: null, needs_user: true, waiting: 1 } as const;
   const { dialog } = await launch(resume({ document: null, writing: { operation_id: "op-1", state: "waiting", waits_for } }), "writing");
   expect(dialog.getByRole("status").textContent).toBe("Your credits at the AI provider ran out.");
   expect(dialog.getByRole("button", { name: "Stop" })).toBeTruthy();
@@ -309,16 +310,17 @@ test.each(payers("$0.17"))("before a new version, with %s, the app says how many
   const { user, dialog } = await launch(resume(), "ready", core);
   await user.click(dialog.getByRole("button", { name: "Write it again" }));
   const ask = within(screen.getByRole("dialog", { name: "Write it again" }));
-  expect(await ask.findByText(`This is 1 to 3 calls to your AI model. ${words}`)).toBeTruthy();
+  expect(await ask.findByText(`1 to 3 AI calls. ${words}`)).toBeTruthy();
 });
 
 test("a writing that failed or did not start names the calls and their cost beside Try again", async () => {
   const core = fakeCore({ applications: [tracked("not_written")] });
   await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
   const { user, dialog } = await launch(resume({ document: null, failed: failure() }), "not_written", core);
-  const cost = "This is 1 to 3 calls to your AI model. Each call likely costs less than $0.17.";
-  expect(dialog.getByRole("alert").textContent).toContain(`Try again${cost}`);
+  const hints = (): string[] => dialog.getAllByRole("button", { name: "Try again" }).map(hintOf);
+  const cost = "1 to 3 AI calls. Each call likely costs less than $0.17.";
+  expect(hints()).toEqual([cost]);
   core.refusals.set("documents.generate", { code: "store_failed", detail: "the disk is full" });
   await user.click(dialog.getByRole("button", { name: "Try again" }));
-  await waitFor(() => expect(dialog.getAllByRole("alert").map(({ textContent }) => textContent)).toEqual([expect.stringContaining(cost), expect.stringContaining(cost)]));
+  await waitFor(() => expect(hints()).toEqual([cost, cost]));
 });

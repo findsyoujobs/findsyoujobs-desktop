@@ -1,6 +1,8 @@
 //! Casey, the chat agent (`coding-agent/specs/13-chat-agent.md` section 6): a real store on the disk,
 //! the real runner, and a server that answers as the model would.
 
+#[path = "../common/chrome_clock.rs"]
+mod chrome_clock;
 #[path = "../common/model.rs"]
 mod model;
 #[cfg(unix)]
@@ -28,6 +30,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use chrome_clock::chrome_clock;
 use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
@@ -100,7 +103,7 @@ struct App {
         windows,
         expect(dead_code, reason = "only the tests in Chrome move it")
     )]
-    hands: Seam,
+    chrome: Arc<Seam>,
     dispatcher: Dispatcher,
     queue: JoinHandle<()>,
     folder: TempDir,
@@ -113,12 +116,12 @@ impl App {
         secrets: Secrets,
         chromes: Vec<PathBuf>,
     ) -> Outcome<Self> {
-        let (clock, hands) = Clock::seam(NOW, 0);
+        let clock = Arc::new(Clock::seam(NOW, 0).0);
+        let (of_chrome, chrome) = chrome_clock(NOW);
         let store = Arc::new(Store::open(folder.path())?);
-        let clock = Arc::new(clock);
         let ctx = Ctx {
             secrets,
-            browser: Arc::new(Host::new(chromes, folder.path(), Arc::clone(&clock))),
+            browser: Arc::new(Host::new(chromes, folder.path(), Arc::new(of_chrome))),
             ..Ctx::new(folder.path().to_owned(), store, clock)?
         };
         ctx.runner.recover().await?;
@@ -127,7 +130,7 @@ impl App {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
             fake,
             ctx,
-            hands,
+            chrome,
             folder,
         })
     }

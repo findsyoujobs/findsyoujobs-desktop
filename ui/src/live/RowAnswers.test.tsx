@@ -8,6 +8,7 @@ import { violations } from "../tests/axe";
 import { formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { hintOf } from "../tests/hints";
 import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
@@ -130,7 +131,7 @@ test("the step names the other employers whose form goes out with the last answe
   await launch(asks(question("Notice period?", { sends: ["Tideline", "Nexwave"] })));
   const form = await questions();
   expect(form.getByText("Saving an answer also sends your application to Nexwave.")).toBeTruthy();
-  expect(form.getByRole("button", { name: "Save and continue" }).title).toBe("Every later form gets these answers too. After the last one, the app fills in and sends the form by itself.");
+  expect(hintOf(form.getByRole("button", { name: "Save and continue" }))).toBe("Every later form gets these answers too. After the last one, the app fills in and sends the form by itself.");
 });
 
 test("an answer that the app could not save says so, and the words stay", async () => {
@@ -175,7 +176,7 @@ test("a resume that does not open says so, and Try again opens it", async () => 
 test("the candidate asks for a pause before Submit, and takes it back", async () => {
   const { core, user } = await launch(filling());
   const pause = await screen.findByRole("button", { name: "Pause here" });
-  expect(pause.title).toBe("The app stops before this step and waits for you");
+  expect(hintOf(pause)).toBe("The app stops before this step and waits for you");
   await user.click(pause);
   expect(await screen.findByText("The app stops here and waits for you.")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Don't pause" }));

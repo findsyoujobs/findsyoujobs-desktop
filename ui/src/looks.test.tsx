@@ -166,7 +166,7 @@ test("About draws each row's icon, and accents only the version's", async () => 
   const { user } = await launch();
   await user.click(screen.getByRole("button", { name: "About" }));
   const about = within(await screen.findByRole("region", { name: "About" }));
-  const rows = ["Finds you jobs 0.1.0", "Licence", "Credits"].map((title) => about.getByText(title).parentElement);
+  const rows = ["finds you jobs", "Licence", "Fonts and data"].map((title) => about.getByText(title).closest("p")?.parentElement);
   const boxes = rows.map((words) => words?.previousElementSibling);
   expect(boxes.map((box) => box?.innerHTML)).toEqual([drawn("info", 16), drawn("doc", 16), drawn("people", 16)]);
   expect(classes(boxes[0])).toEqual(expect.arrayContaining(["grid", "bg-accSoft", "text-accText"]));

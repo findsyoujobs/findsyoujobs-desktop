@@ -75,6 +75,9 @@
       "download": "Chrome downloaden",
       "check": "Opnieuw controleren",
       "waits": "Sollicitaties starten zodra Chrome is gevonden.",
+      "old": "Google Chrome {{version}} is te oud voor de app.",
+      "update": "De app heeft versie {{needs}} of nieuwer nodig. Werk Chrome bij of download het opnieuw en controleer daarna opnieuw.",
+      "waits_update": "Sollicitaties starten zodra Chrome is bijgewerkt.",
       "without": "Voorlopig doorgaan zonder Chrome",
       "failed": "Google Chrome is niet gestart",
       "reinstall": "Open Chrome een keer zelf. Gaat het dan ook niet open, installeer het dan opnieuw."
@@ -99,13 +102,13 @@
     "jobs": "Gevonden vacatures",
     "scanning": "Aan het zoeken",
     "scanning_of": "Aan het zoeken, {{done}} van {{total}} bronnen. Nieuwe vacatures: {{found}}",
-    "never": "Nog niet gezocht",
-    "updated": "Bijgewerkt: {{when}}",
-    "scan_failed": "Zoeken mislukt: {{when}}",
+    "never": "Nog niet gezocht.",
+    "last_scan": "Gezocht: {{when}}.",
+    "scan_failed": "Zoeken mislukt.",
     "next_scan": "Volgende zoekopdracht: {{when}}.",
     "next_open": "De volgende zoekopdracht start als je de app opent.",
     "next_press": "De volgende zoekopdracht start als je op ‘{{scan}}’ drukt.",
-    "by_schedule": "Het schema heeft deze zoekopdracht gestart.",
+    "next": "Volgende: {{when}}.",
     "scan_broke": "De zoekactie van {{when}} is mislukt",
     "interrupted": "De app sloot tijdens het zoeken.",
     "no_network": "De app kon geen enkele vacaturesite bereiken. Controleer je netwerk.",
@@ -258,6 +261,8 @@
     "lowest": "Laagste eerst",
     "score": {
       "to_score": "Vacatures zonder score: {{number}}",
+      "at_most": "{{words}}, hooguit ongeveer {{total}}",
+      "unpriced": "{{words}}, kosten niet bekend",
       "now": "Nu scoren",
       "cost": "Elke vacature is 1 aanroep van je AI-model.",
       "going": "Bezig met scoren, {{done}} van {{total}} vacatures",
@@ -313,7 +318,7 @@
     "not_wanted": "Geen nieuwe vacature past bij wat je zoekt",
     "change_wanted": "Wijzigen wat je zoekt",
     "apply": "Sollicitatie beginnen",
-    "apply_line": "‘Sollicitatie beginnen’ schrijft met 1 tot 3 aanroepen van je AI-model een cv voor deze baan en zet de baan in Sollicitaties. Er wordt niets verstuurd.",
+    "apply_line": "Schrijft een cv voor deze baan. Verstuurt niets.",
     "applied": {
       "title": "Sollicitatie begonnen.",
       "writing": "De app schrijft er een cv voor. Er wordt niets verstuurd.",
@@ -480,6 +485,7 @@
         "unconfirmed": "Is hij verstuurd?",
         "not_sent": "Niet verstuurd",
         "stopped": "Gestopt",
+        "tested": "Test afgerond",
         "filling": "Solliciteren…"
       },
       "answer": "Vragen te beantwoorden: {{number}}",
@@ -543,7 +549,7 @@
     "from_resume": "{{number}} voorgesteld op basis van je cv",
     "suggest": "Titels voorstellen op basis van mijn cv",
     "again": "Opnieuw voorstellen",
-    "one_call": "Dit is 1 aanroep van je AI-model.",
+    "one_call": "1 AI-aanroep.",
     "reading": "Je AI-model leest nu je cv.",
     "read": "{{model}} heeft je cv gelezen.",
     "paid": {
@@ -680,7 +686,7 @@
       "covers": "geen extra kosten",
       "used_up": "voor nu opgebruikt",
       "extra": "opgebruikt, elke aanroep kost extra",
-      "no_call": "Tot je abonnement weer ruimte heeft, start \"Testen\" geen aanroep.",
+      "no_call": "Start geen aanroep tot je abonnement weer ruimte heeft.",
       "install": "Zo installeer je het",
       "connect": "Verbinden",
       "none": "Er is geen AI-app ingelogd op deze computer. Betaal je voor een Claude-abonnement, stel dan hieronder Claude Code in. De app kan abonnementen van ChatGPT, Gemini of Grok nog niet gebruiken."
@@ -708,26 +714,25 @@
     "key_optional": "API-sleutel, als je server erom vraagt",
     "address": "Adres",
     "key_note": "De sleutel blijft in de sleutelhanger van deze computer. De app stuurt hem alleen naar deze aanbieder.",
-    "check_note": "De controle is 1 kleine aanroep.",
-    "test_note": "\"Testen\" doet 1 kleine aanroep.",
-    "connecting_reads": "Als je een aanbieder verbindt, leest het model daarvan je cv 1 keer om functietitels voor te stellen.",
-    "work_reads": "Als je het werk aan een model geeft, leest het je cv 1 keer om functietitels voor te stellen.",
+    "check_note": "1 kleine AI-aanroep.",
+    "few_calls": "1 tot 3 AI-aanroepen.",
+    "reads": "Het model leest je cv 1 keer en stelt functietitels voor.",
     "call_cost": {
-      "per_call": "Deze aanroep kost waarschijnlijk minder dan 2 cent.",
-      "small": "Deze aanroep kost een fractie van een cent.",
-      "plan": "Deze aanroep gebruikt je abonnement. Hij kost alleen extra als het abonnement op is.",
-      "plan_only": "Deze aanroep gebruikt je abonnement. Als het abonnement op is, stopt de app de aanroep, en een deel ervan kan toch extra kosten.",
+      "per_call": "Kost waarschijnlijk minder dan 2 cent.",
+      "small": "Kost een fractie van een cent.",
+      "plan": "Via je abonnement. Kost extra zodra het op is.",
+      "plan_only": "Via je abonnement. Kan extra kosten zodra het op is.",
       "covered": "Je abonnement dekt de aanroep.",
-      "free": "Deze aanroep kost niets.",
-      "unknown": "Met een abonnement kost deze aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan 2 cent."
+      "free": "Kost niets.",
+      "unknown": "Kost waarschijnlijk minder dan 2 cent, of gaat via je abonnement."
     },
     "each_cost": {
       "per_call": "Elke aanroep kost waarschijnlijk minder dan {{cost}}.",
-      "plan": "Elke aanroep gebruikt je abonnement. Hij kost alleen extra als het abonnement op is.",
-      "plan_only": "Elke aanroep gebruikt je abonnement. Als het abonnement op is, stopt de app de aanroep, en een deel ervan kan toch extra kosten.",
+      "plan": "Via je abonnement. Kost extra zodra het op is.",
+      "plan_only": "Via je abonnement. Kan extra kosten zodra het op is.",
       "covered": "Je abonnement dekt elke aanroep.",
       "free": "Elke aanroep is gratis.",
-      "unknown": "Met een abonnement kost een aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan {{cost}}."
+      "unknown": "Elke aanroep kost waarschijnlijk minder dan {{cost}}, of gaat via je abonnement."
     },
     "all_cost": {
       "per_call": "De app kan een mislukte aanroep herhalen. Vanaf {{total}} in totaal start hij er geen meer. Een lopende aanroep kan daarboven eindigen.",
@@ -782,8 +787,8 @@
     "paused_until": "Gepauzeerd tot {{when}}",
     "waits": "Hoe AI-werk wacht",
     "at_once": "Aanroepen tegelijk",
-    "at_once_line": "Hoeveel vacatures de app tegelijk een score geeft. Boven 8 kan je aanbieder aanroepen weigeren, en dan wacht de app.",
-    "at_once_plan": "Hoeveel vacatures de app tegelijk een score geeft. Met je abonnement lopen er hooguit {{most}} aanroepen tegelijk, voor al het werk in de app.",
+    "at_once_line": "Vacatures die de app tegelijk een score geeft. Boven 8 kan je aanbieder aanroepen weigeren.",
+    "at_once_plan": "Vacatures die de app tegelijk een score geeft. Met je abonnement lopen er hooguit {{most}} AI-aanroepen tegelijk.",
     "extra": "Betaald extra gebruik",
     "extra_line": "Als je abonnement op is, gaat de app door en kost elke aanroep geld, als je account dat toestaat. Zolang dit uit staat, wacht het werk tot je abonnement weer ruimte heeft. De aanroepen die dit ontdekken, kunnen nog wel een deel kosten."
   },
@@ -793,7 +798,7 @@
     "retry": "Opnieuw bewaren"
   },
   "about": {
-    "version": "Finds you jobs {{version}}",
+    "version": "Versie {{version}}",
     "build": {
       "release": "Releaseversie.",
       "debug": "Ontwikkelversie."
@@ -805,7 +810,7 @@
     },
     "licence": "Licentie",
     "licence_name": "AGPL-3.0.",
-    "credits": "Dankbetuigingen",
+    "sources": "Lettertypen en gegevens",
     "fonts": "De 2 lettertypen vallen onder SIL OFL 1.1.",
     "no_server": "Geen login, geen account en geen server van ons.",
     "data": "Plaatsen komen van GeoNames en functietitels van O*NET, beide onder CC BY 4.0. De app heeft de gegevens aangepast."
@@ -1017,6 +1022,7 @@
     "unknown_document": "De app heeft dit cv niet meer.",
     "document_superseded": "Een nieuwere versie nam de plaats van deze in.",
     "browser_missing": "Google Chrome staat niet op deze computer. De app heeft het nodig.",
+    "browser_too_old": "Deze Google Chrome is te oud voor de app. Werk Chrome bij en probeer het daarna opnieuw.",
     "browser_failed": "Google Chrome is gestopt, of kon de pagina niet openen of afdrukken.",
     "browser_timed_out": "Google Chrome deed er te lang over om de pagina te openen of af te drukken.",
     "page_closed": "De app is klaar met deze pagina en heeft die gesloten.",
@@ -1036,7 +1042,7 @@
     "field_not_filled": "Een veld van het formulier hield het antwoord niet vast.",
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
-    "stopped_before_submit": "Dit is een test, dus er is niets verstuurd.",
+    "stopped_before_submit": "Dit is een test, dus de app heeft de sollicitatie niet verstuurd.",
     "request_held_back": "Een veld heeft een verzoek nodig dat een test niet verstuurt.",
     "already_sent": "Deze sollicitatie is al verstuurd, of misschien wel.",
     "form_on_its_way": "De app is nu met dit formulier bezig. Stop de app eerst en maak het dan zelf af.",
@@ -1105,7 +1111,6 @@
     "only_yours": "Hij kan alleen gebruiken wat er in Mijn cv staat. Hij voegt niets toe.",
     "edits_go": "Je wijzigingen gaan niet mee naar de nieuwe versie.",
     "write": "Schrijven",
-    "cost": "Dit zijn 1 tot 3 aanroepen van je AI-model.",
     "export": "Pdf exporteren",
     "exporting": "Bezig met exporteren",
     "exported": "Bewaard in je map Downloads als {{file}}",
@@ -1311,6 +1316,7 @@
       "cancelled": "Niet verstuurd. Je hebt het gestopt.",
       "interrupted": "Niet verstuurd. De app sloot voordat ze op verzenden drukte."
     },
+    "tested": "De test eindigde voordat de app op verzenden drukte.",
     "was_it_sent": "De app verstuurt dit formulier nooit zelf opnieuw. Zoek in je mail naar een bevestiging. Heeft de werkgever het ontvangen?",
     "it_was": "Ja, die heeft het",
     "it_was_not": "Nee, het kwam niet aan",
@@ -1378,6 +1384,7 @@
     "hands": "Je toetsen en klikken gaan naar deze pagina",
     "captcha": "De app kwam hier niet voorbij. Los het hier op en geef de pagina terug. Er is niets verstuurd.",
     "captcha_pressed": "De app drukte op verzenden en weet nog niet of het formulier weg is. Los het hier op en geef de pagina terug.",
+    "withheld": "Dit is een test. Je kunt niet overnemen, want een klik van jou kan de sollicitatie versturen.",
     "nothing": "Niets te tonen.",
     "application": "De sollicitatie openen"
   },
@@ -1388,6 +1395,7 @@
     "opened": "Het formulier geopend",
     "page": "Pagina {{number}}",
     "filled": "Antwoorden in het formulier: {{number}}",
+    "ready": "Antwoorden klaar: {{number}}",
     "see": "Bekijken",
     "pressed": "Op Verzenden gedrukt",
     "refused": "Het formulier bleef open na het verzenden",
@@ -1772,8 +1780,7 @@
       "tip_one": "Vraagt {{number}} persoon om een aanbeveling en verstuurt de sollicitatie binnen {{days}}",
       "tip_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie binnen {{days}}",
       "tip_at_once_one": "Vraagt {{number}} persoon om een aanbeveling en verstuurt de sollicitatie meteen",
-      "tip_at_once_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie meteen",
-      "line": "De vragen schrijft de app met 1 tot 3 aanroepen van het AI-model."
+      "tip_at_once_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie meteen"
     },
     "banner": {
       "signed_out": "{{site}} heeft je uitgelogd, gezien: {{when}}.",

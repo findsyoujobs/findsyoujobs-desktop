@@ -87,8 +87,7 @@ fn listed(
     ahead: Option<&Ahead>,
     stops: bool,
 ) -> Vec<RunStep> {
-    let live = ahead.map(|ahead| (ahead.clone(), false));
-    list(&run(status), did(kinds), Vec::new(), live, stops)
+    list(&run(status), &did(kinds), &[], ahead.cloned(), stops)
 }
 
 const OPENED: (DidKind, u32) = (DidKind::Opened, 0);
@@ -137,7 +136,7 @@ fn the_last_planned_step_is_submit_and_the_page_says_what_comes_before_it() {
 
 #[test]
 fn a_run_that_sends_nothing_stops_before_submit_and_says_so() {
-    let ahead = (page(1, Then::Submit), false);
+    let ahead = page(1, Then::Submit);
     let only_fills = Run {
         sends: false,
         ..run(Status::Filling)
@@ -145,8 +144,8 @@ fn a_run_that_sends_nothing_stops_before_submit_and_says_so() {
     for (run, stops) in [(run(Status::Filling), true), (only_fills, false)] {
         let steps = list(
             &run,
-            did(&[OPENED, PAGE_1]),
-            Vec::new(),
+            &did(&[OPENED, PAGE_1]),
+            &[],
             Some(ahead.clone()),
             stops,
         );
@@ -177,8 +176,8 @@ fn the_page_on_the_screen_comes_from_the_run_and_the_pages_before_it_from_the_re
         answer(1, "Fax", AnswerState::Empty),
         answer(2, "Email", AnswerState::Planned),
     ];
-    let live = Some((page(2, Then::Submit), false));
-    let steps = list(&run(Status::Filling), did(&kinds), answers, live, false);
+    let live = Some(page(2, Then::Submit));
+    let steps = list(&run(Status::Filling), &did(&kinds), &answers, live, false);
     assert_eq!((steps[1].page, steps[2].page), (Some(1), Some(2)));
     assert_eq!(
         (steps[1].state, steps[2].state),
@@ -205,20 +204,13 @@ fn the_page_on_the_screen_comes_from_the_run_and_the_pages_before_it_from_the_re
 }
 
 #[test]
-fn a_run_that_waits_marks_what_it_waits_for_and_types_nothing() {
+fn a_run_that_waits_marks_what_it_waits_for() {
     for kind in [DidKind::Taken, DidKind::Puzzle] {
         let kinds = [OPENED, PAGE_1, (kind, 0)];
-        let live = Some((page(1, Then::Submit), true));
-        let steps = list(&run(Status::Filling), did(&kinds), Vec::new(), live, false);
+        let steps = listed(Status::Filling, &kinds, Some(&page(1, Then::Submit)), false);
         assert_eq!(steps[1].state, RunStepState::Waiting, "{kind:?}");
         assert_eq!(steps[2].state, RunStepState::Waiting, "{kind:?}");
         assert_eq!(rows(&steps)[3], (StepKind::Submit, RunStepState::Planned));
-        let typing = [FieldState::Typing, FieldState::Writing];
-        let fields = &steps[1].fields;
-        assert!(
-            fields.iter().all(|one| !typing.contains(&one.state)),
-            "{kind:?}"
-        );
     }
 }
 
@@ -260,6 +252,35 @@ fn a_puzzle_after_the_press_plans_no_second_press() {
         assert_eq!(steps.len(), kinds.len(), "the form may be out");
         assert_eq!(steps[1].state, RunStepState::Done);
     }
+}
+
+#[test]
+fn a_form_that_comes_back_after_the_press_is_read_as_the_press_goes_on() {
+    let kinds = [
+        OPENED,
+        PAGE_1,
+        (DidKind::Pressed, 0),
+        (DidKind::Puzzle, 0),
+        (DidKind::Taken, 0),
+        (DidKind::HandedBack, 0),
+    ];
+    let ahead = page(1, Then::Submit);
+    let steps = listed(Status::Submitting, &kinds, Some(&ahead), false);
+    let now = steps.iter().filter(|step| step.state != RunStepState::Done);
+    let now: Vec<_> = now.map(|step| (step.kind, step.state)).collect();
+    assert_eq!(now, [(StepKind::Pressed, RunStepState::Now)]);
+}
+
+#[test]
+fn a_run_that_let_its_page_go_plans_nothing_more() {
+    let steps = listed(Status::Filling, &[OPENED, PAGE_1], None, false);
+    assert_eq!(
+        rows(&steps),
+        [
+            (StepKind::Opened, RunStepState::Done),
+            (StepKind::Page, RunStepState::Now),
+        ]
+    );
 }
 
 #[test]
@@ -305,32 +326,77 @@ fn past_the_press_nothing_is_planned_until_the_form_wants_more() {
 }
 
 #[test]
-fn a_run_that_ended_plans_nothing_and_shows_what_the_record_holds() {
-    for status in [
-        Status::Submitted,
-        Status::Cancelled,
-        Status::Failed,
-        Status::Interrupted,
+fn a_run_that_ended_says_how_it_left_the_step_that_it_was_at() {
+    let pressed = [OPENED, PAGE_1, (DidKind::Page, 2), (DidKind::Pressed, 0)];
+    let asked = [&pressed[..], &[(DidKind::CodeAsked, 0)]].concat();
+    let solves = [OPENED, PAGE_1, (DidKind::Puzzle, 0)];
+    for (status, left) in [
+        (Status::Submitted, RunStepState::Done),
+        (Status::AlreadyApplied, RunStepState::Done),
+        (Status::Cancelled, RunStepState::Stopped),
+        (Status::Interrupted, RunStepState::Stopped),
+        (Status::WaitingForUser, RunStepState::Waiting),
+        (Status::Unconfirmed, RunStepState::Waiting),
+        (Status::Failed, RunStepState::Failed),
+        (Status::Blocked, RunStepState::Failed),
+        (Status::NotSubmitted, RunStepState::Failed),
     ] {
-        let answers = vec![
-            answer(1, "Email", AnswerState::Filled),
-            answer(1, "Phone", AnswerState::Planned),
-            answer(1, "Notice", AnswerState::Failed),
-        ];
-        let late = Some((page(1, Then::Submit), false));
-        let kinds = [OPENED, PAGE_1, (DidKind::Taken, 0)];
-        let steps = list(&run(status), did(&kinds), answers, late, false);
-        assert!(
-            steps.iter().all(|step| step.state == RunStepState::Done),
-            "{status}"
-        );
-        let states: Vec<_> = steps[1].fields.iter().map(|one| one.state).collect();
-        let held = [FieldState::Filled, FieldState::Planned, FieldState::Failed];
-        assert_eq!(states, held, "{status}");
+        for (kinds, its_own) in [
+            (&[][..], &[StepKind::Opening][..]),
+            (&pressed[..3], &[StepKind::Page]),
+            (&pressed, &[StepKind::Pressed]),
+            (&asked, &[StepKind::CodeAsked]),
+            (&solves, &[StepKind::Page, StepKind::Puzzle]),
+        ] {
+            let late = page(2, Then::Submit);
+            let steps = listed(status, kinds, Some(&late), false);
+            assert_eq!(steps.len(), kinds.len().max(1), "{status} plans nothing");
+            let (before, last) = steps.split_at(steps.len() - its_own.len());
+            assert!(
+                before.iter().all(|step| step.state == RunStepState::Done),
+                "{status}"
+            );
+            let wanted: Vec<_> = its_own.iter().map(|kind| (*kind, left)).collect();
+            assert_eq!(rows(last), wanted, "{status}");
+        }
     }
+}
+
+#[test]
+fn a_run_that_was_to_send_nothing_did_all_that_it_was_to_do() {
+    let over = Run {
+        code: Some(ErrorCode::NoSending.to_string()),
+        ..run(Status::Cancelled)
+    };
+    let steps = list(&over, &did(&[OPENED, PAGE_1]), &[], None, true);
+    assert!(steps.iter().all(|step| step.state == RunStepState::Done));
+}
+
+#[test]
+fn the_record_keeps_each_field_that_the_run_saw_and_no_source_for_one_that_it_had_not_decided() {
+    let undecided = Answer {
+        source: Source::LeftEmpty,
+        answer: String::new(),
+        ..answer(1, "Why us?", AnswerState::Planned)
+    };
+    let answers = [
+        answer(1, "Email", AnswerState::Filled),
+        answer(1, "Phone", AnswerState::Planned),
+        answer(1, "Notice", AnswerState::Failed),
+        undecided,
+    ];
+    let kinds = did(&[OPENED, PAGE_1]);
+    let steps = list(&run(Status::WaitingForUser), &kinds, &answers, None, false);
+    let fields = steps[1].fields.iter();
+    let held: Vec<_> = fields.map(|one| (one.state, one.source)).collect();
+    let source = Some(Source::Applicant);
     assert_eq!(
-        rows(&listed(Status::Failed, &[], None, false)),
-        [],
-        "it opened no form"
+        held,
+        [
+            (FieldState::Filled, source),
+            (FieldState::Planned, source),
+            (FieldState::Failed, source),
+            (FieldState::Planned, None),
+        ]
     );
 }

@@ -5,6 +5,7 @@ import { screen, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type Resume, type Step } from "../api/types";
+import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
 import { asked, button, card, foot, heading, press, skipToDiscover } from "../tests/card";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openResume } from "../tests/fakes";
@@ -34,10 +35,10 @@ function editor(): Promise<HTMLTextAreaElement> {
   return screen.findByRole<HTMLTextAreaElement>("textbox", { name: "The text of your resume, in markdown" });
 }
 
-const readsOnce = "After the save, open/small reads your resume 1 time to suggest job titles. This call likely costs less than 2 cents.";
-const connectingReads = "When you connect a provider, its model reads your resume 1 time to suggest job titles. This call likely costs less than 2 cents.";
+const readsOnce = "After the save, open/small reads your resume 1 time to suggest job titles. Likely costs less than 2 cents.";
+const connectingReads = "The model reads your resume 1 time and suggests job titles. Likely costs less than 2 cents.";
 const saves = "Continue saves it, and so does opening another step.";
-const unknownCost = "On a plan, this call costs extra only if the plan is used up. If you pay for each call, it likely costs less than 2 cents.";
+const unknownCost = "Likely costs less than 2 cents, or runs on your plan.";
 const broke = { code: "store_failed", detail: "disk full" };
 const resumeKinds = "PDF, DOCX, ODT, Markdown, or TXT";
 const wantedLine = "Titles, places, pay and job types";
@@ -247,10 +248,11 @@ test("with a resume kept, the form of a provider says before the check that the 
   await press(user, "Set up, AI model");
   await press(user, "Add a key, OpenRouter");
   const form = await screen.findByRole("form", { name: "OpenRouter" });
-  expect(within(form).getByText(connectingReads)).toBeTruthy();
+  expect(hintOf(within(form).getByRole("button", { name: "Check key" }))).toBe(`1 small AI call. Costs a fraction of a cent. ${connectingReads}`);
   expect(core.wanted.calls()).toBe(0);
   await press(user, "Set up, A model on this computer");
-  expect((await screen.findByRole("form", { name: "A model on this computer" })).textContent).toContain("suggest job titles. This call costs nothing.");
+  const local = within(await screen.findByRole("form", { name: "A model on this computer" }));
+  expect(hintOf(local.getByRole("button", { name: "Test" }))).toBe("1 small AI call. Costs nothing. The model reads your resume 1 time and suggests job titles. Costs nothing.");
   await press(user, "Add a key, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
   await press(user, "Check key");
@@ -708,7 +710,7 @@ test("a new file the user leaves for another row is saved, and a restart still h
 
 test.each([
   ["openrouter", { provider: "openrouter", key: "sk-test-key-WXYZ" }, readsOnce],
-  ["claude", { provider: "claude" }, "After the save, claude-small reads your resume 1 time to suggest job titles. This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra."],
+  ["claude", { provider: "claude" }, "After the save, claude-small reads your resume 1 time to suggest job titles. On your plan. Can cost extra once the plan is used up."],
 ])("a new file on %s says that another row saves it too, and names the call and its cost, before the user leaves", async (_, input, reads) => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
   core.models.plans.set("claude", { state: "signed_in" });

@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { AppInfo, Language, Theme } from "../api/types";
+import { type AppInfo, eventChannel, type Language, type SettingsPatch, type Theme } from "../api/types";
 import type de from "../i18n/locales/de.json";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
@@ -27,7 +28,7 @@ const languages: readonly [Language, string, "ltr" | "rtl", string, string, stri
 ];
 
 async function launch(core: FakeCore = fakeCore(), display = fakeDisplay()) {
-  mockIPC(core.answer);
+  mockIPC(core.answer, { shouldMockEvents: true });
   await openPage();
   const user = userEvent.setup();
   await openSettings(user);
@@ -120,6 +121,26 @@ test("with System chosen, the window follows the system's theme while the app ru
   expect(shownTheme()).toBe("light");
   display.change({ dark: true });
   expect(shownTheme()).toBe("dark");
+});
+
+test("SRI-176: a theme and a language that Casey changes show in the whole window at once, and Undo shows the old ones", async () => {
+  const { core } = await launch();
+  const change = async (input: SettingsPatch): Promise<void> => {
+    await core.answer("dispatch", { name: "settings.update", input });
+    await emit(eventChannel, { type: "settings.changed" });
+  };
+  await change({ theme: "dark" });
+  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  expect(chosenTheme()).toBe("dark");
+  await change({ language: "ar" });
+  expect(await screen.findByRole("heading", { name: "الإعدادات", level: 1 })).toBeTruthy();
+  expect(document.documentElement).toMatchObject({ lang: "ar", dir: "rtl" });
+  await change({ language: "en" });
+  expect(await screen.findByRole("heading", { name: "Settings", level: 1 })).toBeTruthy();
+  expect(document.documentElement).toMatchObject({ lang: "en", dir: "ltr" });
+  await change({ theme: "system" });
+  await vi.waitFor(() => expect(shownTheme()).toBe("light"));
+  expect(chosenTheme()).toBe("system");
 });
 
 test("a launch with Dark kept is dark on a light system", async () => {
@@ -414,7 +435,7 @@ test("R1.16: a theme and a language picked leave nothing in the browser's storag
 test("a value stands in its sentence as the core wrote it, with no HTML escapes", async () => {
   const { user } = await launch(fakeCore({ info: { version: "0.1.0-rc.1+<a&b>" } }));
   await user.click(screen.getByRole("button", { name: "About" }));
-  expect(await screen.findByText("Finds you jobs 0.1.0-rc.1+<a&b>")).toBeTruthy();
+  expect(await screen.findByText("Version 0.1.0-rc.1+<a&b>")).toBeTruthy();
 });
 
 test.each([
@@ -427,11 +448,12 @@ test.each([
   expect(screen.getByRole("list", { name: computer })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "About" }));
   const about = within(await screen.findByRole("region", { name: "About" }));
-  expect(about.getByText("Finds you jobs 0.1.7")).toBeTruthy();
+  expect(about.getByText("finds you jobs").textContent).toBe("finds you jobs.");
+  expect(about.getByText("Version 0.1.7")).toBeTruthy();
   expect(about.getByText(line)).toBeTruthy();
   expect(about.getByText("Licence")).toBeTruthy();
   expect(about.getByText("AGPL-3.0.")).toBeTruthy();
-  expect(about.getByText("Credits")).toBeTruthy();
+  expect(about.getByText("Fonts and data")).toBeTruthy();
   expect(about.getByText("The 2 fonts are SIL OFL 1.1. Places come from GeoNames and job titles from O*NET, both under CC BY 4.0. The app changed the data.")).toBeTruthy();
   expect(about.getByText("No sign-in, no account and no server of ours.")).toBeTruthy();
   if (os !== "macos") {

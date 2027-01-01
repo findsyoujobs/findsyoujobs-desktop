@@ -5,6 +5,7 @@ import { screen, waitFor, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type ErrorCode, type Hold, type Provider, type TestAnswer } from "../api/types";
+import { hintOf } from "../tests/hints";
 import { goodAnswer } from "../tests/fake-models";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 
@@ -289,7 +290,7 @@ function pausedCore(hold: Partial<Hold>): FakeCore {
   const core = fakeCore();
   core.models.run("llm.providers.connect", { provider: "openrouter", key, base_url: "" });
   if (hold.reason === "auth_failed") core.models.work("openrouter", "auth_failed");
-  core.usage.hold({ reason: "paused", provider: "openrouter", model: null, detail: "503 overloaded", until, waiting: 4, ...hold });
+  core.usage.hold({ reason: "paused", provider: "openrouter", model: null, detail: "503 overloaded", until, needs_user: false, waiting: 4, ...hold });
   return core;
 }
 
@@ -298,7 +299,7 @@ test("a provider the app paused says until when, why and what waits, and Try aga
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("Paused until Dec 26, 12:00 AM"));
   expect(row("OpenRouter").textContent).toContain("The AI provider kept failing, so the app paused its calls. Next try: Dec 26, 12:00 AM. Work that waits: 4.");
   expect(row("OpenRouter").textContent).toContain("paused · 503 overloaded");
-  expect(row("OpenRouter").textContent).toContain("This is 1 call to your AI model. Each call likely costs less than $0.18.");
+  expect(hintOf(screen.getByRole("button", { name: "Try again, OpenRouter" }))).toBe("1 AI call. Each call likely costs less than $0.18.");
   await press(user, "Try again, OpenRouter");
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("Not tested"));
   expect(asked(core, "llm.holds.retry")).toEqual([{ provider: "openrouter" }]);
@@ -306,7 +307,7 @@ test("a provider the app paused says until when, why and what waits, and Try aga
 });
 
 test("a key refused 5 times in a row asks for a new one, and that ends the pause", async () => {
-  const { core, user } = await launch(pausedCore({ reason: "auth_failed", detail: "401" }));
+  const { core, user } = await launch(pausedCore({ reason: "auth_failed", detail: "401", needs_user: true }));
   const field = await screen.findByLabelText("API key");
   core.usage.hold();
   await user.type(field, "sk-test-the-second-key-0001");
@@ -316,7 +317,7 @@ test("a key refused 5 times in a row asks for a new one, and that ends the pause
 });
 
 test("a hold on 1 model leaves its provider's state alone, and names the model", async () => {
-  await launch(pausedCore({ reason: "model_unavailable", model: "open/large", detail: "404", until: null }));
+  await launch(pausedCore({ reason: "model_unavailable", model: "open/large", detail: "404", until: null, needs_user: true }));
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("This AI model is not available. Work that waits: 4."));
   expect(row("OpenRouter").textContent).toContain("model_unavailable · open/large · 404");
   expect(row("OpenRouter").textContent).toContain("Not tested");
@@ -336,6 +337,7 @@ test("the user picks how many jobs are scored at once, and No limit saves as nul
   const menu = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Calls at once" });
   expect([...menu.options].map(({ text }) => text)).toEqual(["1", "2", "4", "8", "20", "No limit"]);
   expect(menu.value).toBe("4");
+  expect(hintOf(menu)).toBe("Jobs the app scores at the same time. Above 8, your provider may refuse some calls.");
   await user.selectOptions(menu, "8");
   await user.selectOptions(menu, "No limit");
   await waitFor(() => expect(core.updates()).toEqual([{ scoring_cap: 8 }, { scoring_cap: null }]));
@@ -351,7 +353,7 @@ test("while a plan scores the jobs, no more calls at once are offered than it ru
   const menu = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Calls at once" });
   expect([...menu.options].map(({ text }) => text)).toEqual(["1", "2", "4"]);
   expect(menu.value).toBe("4");
-  expect(screen.getByText("How many jobs the app scores at the same time. Your plan runs 4 calls at once at most, for all the work in the app.")).toBeTruthy();
+  expect(hintOf(menu)).toBe("Jobs the app scores at the same time. Your plan runs 4 AI calls at once at most.");
   await user.selectOptions(menu, "2");
   await waitFor(() => expect(core.updates()).toEqual([{ scoring_cap: 2 }]));
 

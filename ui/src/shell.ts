@@ -1,4 +1,4 @@
-import { call } from "./api/client";
+import { call, on } from "./api/client";
 import type { AppInfo, Language, ListedCountry, Settings, SettingsPatch } from "./api/types";
 import { computersLanguage } from "./countries";
 import { languages, type Translate, translator } from "./i18n/i18n";
@@ -56,6 +56,7 @@ export function startShell(moved: () => void): ShellStore {
   const watchers = new Set<() => void>();
   const untilTheCoreAnswers = picksInTheAddress();
   let shell: Shell;
+  let settingsChanged = (): void => undefined;
 
   function paint(): void {
     const { language, theme } = shell.phase === "waiting" ? untilTheCoreAnswers : shell.settings;
@@ -91,23 +92,43 @@ export function startShell(moved: () => void): ShellStore {
       let isKept = false;
       try {
         await languages[change.language ?? now.settings.language].load();
-        const kept = await call("settings.update", change);
-        if (kept.country !== now.settings.country) moved();
-        const words = await translator(kept.language);
-        now = { ...now, t: words, settings: kept, unsaved: undefined };
+        await take(await call("settings.update", change));
+        now = { ...now, unsaved: undefined };
         isKept = true;
       } catch (error: unknown) {
         reportError(error);
         now = { ...now, unsaved: { change, error, retry: () => void save(change) } };
       }
       queued -= 1;
+      showKept();
+      return isKept;
+    }
+
+    async function readAgain(): Promise<void> {
+      try {
+        await take(await call("settings.get", {}));
+        showKept();
+      } catch (error: unknown) {
+        reportError(error);
+      }
+    }
+
+    async function take(kept: Settings): Promise<void> {
+      if (kept.country !== now.settings.country) moved();
+      const words = await translator(kept.language);
+      now = { ...now, t: words, settings: kept };
+    }
+
+    function showKept(): void {
       if (queued === 0) {
         now = { ...now, picked: now.settings };
       }
       show(now);
-      return isKept;
     }
 
+    settingsChanged = () => {
+      saves = saves.then(readAgain);
+    };
     show(now);
   }
 
@@ -127,6 +148,7 @@ export function startShell(moved: () => void): ShellStore {
   }
 
   darkSystem.addEventListener("change", paint);
+  void on("settings.changed", () => settingsChanged()).catch(reportError);
   void open();
 
   return {

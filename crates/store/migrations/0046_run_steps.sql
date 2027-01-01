@@ -6,6 +6,6 @@ CREATE TABLE run_steps (
   page   INTEGER CHECK ((page IS NULL) = (kind <> 'page')),
   at     INTEGER NOT NULL
 );
-CREATE INDEX ix_run_steps_run ON run_steps (run_id);
+CREATE UNIQUE INDEX ix_run_steps_page ON run_steps (run_id, page);
 
 ALTER TABLE form_answers ADD COLUMN filled_at INTEGER;

@@ -2,6 +2,7 @@ import { useId } from "react";
 import type { ApplicationCard, ApplicationForm, AskedQuestion } from "../api/types";
 import { Ticks } from "../applicant/Questions";
 import type { SendingStore } from "../applications/forms";
+import { Hint } from "../Hint";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
@@ -73,7 +74,9 @@ export function Ask({ shell: { t, settings }, store, card, form: { questions, is
         </div>
       ))}
       {line !== "" && <p className="leading-1.45 text-ink2">{line}</p>}
-      <button type="submit" title={joined(t("row.save_tip"), stays === "" ? t("sending.goes_on") : "")} className="min-h-9 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white">{t("row.save")}</button>
+      <Hint words={joined(t("row.save_tip"), stays === "" ? t("sending.goes_on") : "")}>
+        {(hint) => <button type="submit" aria-describedby={hint} className="min-h-9 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white">{t("row.save")}</button>}
+      </Hint>
     </form>
   );
 }

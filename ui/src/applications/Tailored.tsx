@@ -253,7 +253,7 @@ function Tools({ shell: { t }, store, reading, resume, document, edit, ask }: Pr
 /** The resume of 1 application, as the PDF shows it, with what the app did to it. */
 export function TailoredDialog({ shell, store, models, reading }: Props & { models: ModelsStore; reading: Reading }) {
   const { t } = shell;
-  const cost = joined(t("tailored.cost"), eachCost(shell, useSyncExternalStore(models.subscribe, models.read), "tailor"));
+  const cost = joined(t("models.few_calls"), eachCost(shell, useSyncExternalStore(models.subscribe, models.read), "tailor"));
   const [asking, setAsking] = useState(reading.again);
   const { edits } = useSyncExternalStore(store.subscribe, store.read);
   const { card, detail } = reading;

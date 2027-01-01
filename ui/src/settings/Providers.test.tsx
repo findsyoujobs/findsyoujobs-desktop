@@ -5,6 +5,7 @@ import { fireEvent, screen, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type ErrorCode, type Hold, type Provider, type Resume, type Routes, type Subscription } from "../api/types";
+import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
 import { midnight } from "../tests/fake-usage";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } from "../tests/fakes";
@@ -440,36 +441,35 @@ test("in Settings a plan next to another company's key is connected with 1 click
   await screen.findByRole("button", { name: "Connect, Claude Code" });
 });
 
-const connecting = "When you connect a provider, its model reads your resume 1 time to suggest job titles.";
-const working = "When you give a model your work, it reads your resume 1 time to suggest job titles.";
-const paid = "This call likely costs less than 2 cents.";
-const covered = "This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra.";
+const reads = "The model reads your resume 1 time and suggests job titles.";
+const paid = "Likely costs less than 2 cents.";
+const covered = "On your plan. Can cost extra once the plan is used up.";
 const keyPlan = "Your plan covers the call.";
-const free = "This call costs nothing.";
+const free = "Costs nothing.";
+const hint = (name: string): string => hintOf(screen.getByRole("button", { name }));
 
 async function keyForm(user: UserEvent, name: string): Promise<string> {
   await press(user, `Add a key, ${name}`);
-  return (await screen.findByRole("form", { name })).textContent;
+  const form = within(await screen.findByRole("form", { name }));
+  return hintOf(form.getByRole("button", { name: "Check key" }));
 }
 
 test("in Settings, the form of the first provider names the call that reads the resume and its likely cost before the call goes out", async () => {
   const core = fakeCore({ resume });
   const user = await settings(core);
-  expect(document.body.textContent).not.toContain(working);
-  expect(await keyForm(user, "OpenRouter")).toContain(`${connecting} ${paid}`);
+  expect(document.body.textContent).not.toContain(reads);
+  expect(await keyForm(user, "OpenRouter")).toBe(`1 small AI call. Costs a fraction of a cent. ${reads} ${paid}`);
   expect(row("Z.ai Coding Plan").textContent).toContain("Your plan covers each call.");
-  const form = await keyForm(user, "Z.ai Coding Plan");
-  expect(form).toContain(`The check is 1 small call. ${keyPlan}`);
-  expect(form).toContain(`${connecting} ${keyPlan}`);
+  expect(await keyForm(user, "Z.ai Coding Plan")).toBe(`1 small AI call. ${keyPlan} ${reads} ${keyPlan}`);
   expect(core.wanted.calls()).toBe(0);
 
-  expect(await keyForm(user, "OpenRouter")).toContain("The check is 1 small call. This call costs a fraction of a cent.");
+  await keyForm(user, "OpenRouter");
   await addKey(user);
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
-  expect(await keyForm(user, "OpenCode")).not.toContain(connecting);
+  expect(await keyForm(user, "OpenCode")).toBe("1 small AI call. Costs a fraction of a cent.");
   await press(user, "Remove, OpenRouter");
   await vi.waitFor(() => expect(row("OpenRouter").textContent).toContain("You pay for each call."));
-  expect(await keyForm(user, "OpenRouter")).not.toContain(connecting);
+  expect(await keyForm(user, "OpenRouter")).not.toContain(reads);
   expect(core.wanted.calls()).toBe(1);
 });
 
@@ -478,12 +478,12 @@ test("in Settings, the row of a plan says before Connect that its model reads th
   core.models.plans.set("claude", asha);
   const user = await settings(core);
   await screen.findByRole("button", { name: "Connect, Claude Code" });
-  expect(row("Claude Code").textContent).toContain(`${connecting} ${covered}`);
+  expect(hint("Connect, Claude Code")).toBe(`${reads} ${covered}`);
   expect(core.wanted.calls()).toBe(0);
   await press(user, "Connect, Claude Code");
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
   await screen.findByRole("button", { name: "Test, Claude Code" });
-  expect(row("Claude Code").textContent).not.toContain(connecting);
+  expect(row("Claude Code").textContent).not.toContain(reads);
 });
 
 test("in Settings, a second plan says that its model reads the resume only where a press gives it the work", async () => {
@@ -493,17 +493,17 @@ test("in Settings, a second plan says that its model reads the resume only where
   core.models.run("llm.providers.test", { provider: "local" });
   core.models.run("llm.routes.set", { kind: "extract", provider: null });
   const user = await settings(core);
-  expect(row("A model on this computer").textContent).toContain(`${working} ${free}`);
-  expect(await keyForm(user, "OpenRouter")).not.toContain("reads your resume");
+  expect(hint("Use for all work, A model on this computer")).toBe(`${reads} ${free}`);
+  expect(await keyForm(user, "OpenRouter")).not.toContain(reads);
   await screen.findByRole("button", { name: "Connect, Claude Code" });
   expect(row("Claude Code").textContent).not.toContain("reads your resume");
   await press(user, "Connect, Claude Code");
   await screen.findByRole("button", { name: "Use for all work, Claude Code" });
-  expect(row("Claude Code").textContent).toContain(`${working} ${covered}`);
+  expect(hint("Use for all work, Claude Code")).toBe(`${reads} ${covered}`);
   expect(core.wanted.calls()).toBe(0);
   await press(user, "Use for all work, Claude Code");
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
-  await vi.waitFor(() => expect(document.body.textContent).not.toContain(working));
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain(reads));
 });
 
 test("the row for reading a resume says what the pick of a model starts, until a model has read it", async () => {
@@ -511,11 +511,11 @@ test("the row for reading a resume says what the pick of a model starts, until a
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "local", base_url: "http://localhost:1234/v1" } });
   const user = await settings(core);
   const menu = await screen.findByRole("combobox", { name: "Reading your resume, model" });
-  expect(menu.closest("li")?.textContent).toContain(`${working} ${free}`);
-  expect(screen.getByRole("combobox", { name: "Scoring jobs, model" }).closest("li")?.textContent).not.toContain(working);
+  expect(hintOf(menu)).toBe(`${reads} ${free}`);
+  expect(hintOf(screen.getByRole("combobox", { name: "Scoring jobs, model" }))).toBe("");
   await user.selectOptions(menu, "llama");
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
-  await vi.waitFor(() => expect(menu.closest("li")?.textContent).not.toContain(working));
+  await vi.waitFor(() => expect(hintOf(menu)).toBe(""));
 });
 
 test("a row answers a press on Connect and on Test at once, and takes no second press until the core is done", async () => {
@@ -551,18 +551,17 @@ test("a Test that the core refuses gives the button back with the reason", async
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Test, Claude Code" }).disabled).toBe(false);
 });
 
-test("Test says that it makes 1 small call and what that costs, until its answer names the cost", async () => {
+test("Test says that it makes 1 small call and what that costs, and its answer names the cost", async () => {
   const core = fakeCore();
   core.models.plans.set("claude", asha);
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
   const user = await settings(core);
   await screen.findByRole("button", { name: "Test, OpenRouter" });
-  expect(row("OpenRouter").textContent).toContain("Test makes 1 small call. This call costs a fraction of a cent.");
-  expect(row("Claude Code").textContent).toContain(`Test makes 1 small call. ${covered}`);
+  expect(hint("Test, OpenRouter")).toBe("1 small AI call. Costs a fraction of a cent.");
+  expect(hint("Test, Claude Code")).toBe(`1 small AI call. ${covered}`);
   await press(user, "Test, Claude Code");
   await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("claude-small answered in"));
-  expect(row("Claude Code").textContent).not.toContain("Test makes 1 small call.");
 });
 
 test("in onboarding, the line beside Continue says that the plan's model reads a kept resume and when that costs extra", async () => {
@@ -571,7 +570,7 @@ test("in onboarding, the line beside Continue says that the plan's model reads a
   const user = await launch(core);
   await press(user, "Set up, AI model");
   await screen.findByRole("button", { name: "Continue with Claude Code" });
-  expect(screen.getByText(`${connecting} ${covered}`)).toBeTruthy();
+  expect(screen.getByText(`${reads} ${covered}`)).toBeTruthy();
   expect(core.wanted.calls()).toBe(0);
   await press(user, "Continue with Claude Code");
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
@@ -767,22 +766,19 @@ test("a plan that is used up and goes on for money says so in its row, and each 
   await screen.findByRole("button", { name: "Connect, Claude Code" });
 });
 
-const usedUp: Hold = { reason: "extra_usage_off", provider: "claude", model: null, detail: "claude: the plan is used up", until: midnight, waiting: 3 };
+const usedUp: Hold = { reason: "extra_usage_off", provider: "claude", model: null, detail: "claude: the plan is used up", until: midnight, needs_user: true, waiting: 3 };
 
 test("a plan that is used up while paid extra usage is off says when it resets, and that a press starts no call until then", async () => {
   const { core } = await planInUse({ isTested: false });
-  expect(row("Claude Code").textContent).toContain(`Test makes 1 small call. ${covered}`);
+  expect(hint("Test, Claude Code")).toBe(`1 small AI call. ${covered}`);
   core.usage.hold(usedUp);
   await scoreEnds("extra_usage_off");
   await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("asha@example.com · Max plan · used up for now"));
   const words = row("Claude Code").textContent;
   expect(words).toContain("Paused until Dec 26, 12:00 AM");
   expect(words).toContain("Your plan at the AI provider is used up for now, and paid extra usage is off. Your plan resets: Dec 26, 12:00 AM. Work that waits: 3.");
-  expect(words).toContain("Until your plan resets, Test does not start a call.");
-  expect(words).not.toContain("Test makes 1 small call.");
-  expect(words).not.toContain("This is 1 call to your AI model.");
+  expect(hint("Test, Claude Code")).toBe("Starts no call until your plan resets.");
   expect(screen.queryByRole("button", { name: "Try again, Claude Code" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Test, Claude Code" })).toBeTruthy();
 });
 
 test("a plan that is used up and did not say when it resets can be tried, and the press names its cost", async () => {
@@ -790,10 +786,9 @@ test("a plan that is used up and did not say when it resets can be tried, and th
   core.usage.hold({ ...usedUp, until: null });
   await scoreEnds("extra_usage_off");
   const again = await screen.findByRole("button", { name: "Try again, Claude Code" });
-  const words = row("Claude Code").textContent;
-  expect(words).toContain("asha@example.com · Max plan · used up for now");
-  expect(words).toContain(`Test makes 1 small call. ${covered}`);
-  expect(words).toContain(`This is 1 call to your AI model. ${covered.replace("This", "Each")}`);
+  expect(row("Claude Code").textContent).toContain("asha@example.com · Max plan · used up for now");
+  expect(hint("Test, Claude Code")).toBe(`1 small AI call. ${covered}`);
+  expect(hintOf(again)).toBe(`1 AI call. ${covered}`);
   await user.click(again);
   await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("nothing extra to pay"));
 });
