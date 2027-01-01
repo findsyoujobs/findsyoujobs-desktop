@@ -1563,12 +1563,37 @@ async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
     let run = &app.ended(&id).await?["runs"][0];
     let ended = [&run["status"], &run["code"]];
     assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_25_no_form_is_open_while_chrome_starts() -> Outcome {
+    let holds = r#"echo >"$0.begun"; while [ -e "$0.held" ]; do sleep 0.1; done"#;
+    let app = App::that_runs_before_chrome(holds).await?;
+    let (_employer, id) = application_on(&app, NICE, "").await?;
+    let [begun, held] = ["begun", "held"].map(|name| {
+        let program = app.folder.path().join(BEFORE_CHROME);
+        program.with_extension(name)
+    });
+    assert!(!begun.exists());
+    fs::write(&held, "")?;
+    app.call("apply.start", json!({ "id": id })).await?;
+    let has_begun = async {
+        while !begun.exists() {
+            tokio::task::yield_now().await;
+        }
+        Ok(())
+    };
+    app.soon(false, has_begun).await?;
     let steps = app.call("apply.steps", json!({ "id": id })).await?;
-    let took = steps["steps"][0]["at"]
-        .as_i64()
-        .zip(run["started_at"].as_i64());
-    let took = took.map(|(opened, started)| opened - started);
-    assert!(took > Some(5_000), "the form was open after {took:?} ms");
+    fs::remove_file(held)?;
+    let wanted = [
+        ("opening", "now"),
+        ("next_page", "planned"),
+        ("submit", "planned"),
+    ];
+    assert_eq!(said_of(&steps), wanted);
+    app.ended(&id).await?;
     app.closed().await
 }
 
