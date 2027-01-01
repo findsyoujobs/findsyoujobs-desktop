@@ -3771,7 +3771,7 @@
           "type": "array"
         },
         "older": {
-          "description": "How many jobs of this tab are older: posted more than 14 days ago. The closed tab has none.",
+          "description": "How many jobs of this tab are older: posted more than 14 days ago. The counts leave them out until the query\nshows them. It is 0 for a tab with only older jobs, which shows them all, and for the closed tab.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -3795,7 +3795,7 @@
           "type": "array"
         },
         "unclear": {
-          "description": "How many jobs of this tab, on every page, have an unclear place, also when the query leaves them out. They come\nafter the sure ones.",
+          "description": "How many jobs in sight in this tab, on every page, have an unclear place, also when the query leaves them out.\nThey come after the sure ones.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -4117,7 +4117,7 @@
           "type": "boolean"
         },
         "is_new": {
-          "description": "The app found it in the last 24 hours, and it is open.",
+          "description": "The app found it in the last 24 hours, after its first scan ended, and it is open.",
           "type": "boolean"
         },
         "is_older": {
@@ -8305,7 +8305,7 @@
       "type": "object"
     },
     "TabCounts": {
-      "description": "How many jobs pass the filters in each tab.",
+      "description": "How many jobs each tab shows: those that pass the filters, without the older ones until the query shows them.",
       "properties": {
         "all": {
           "format": "uint32",

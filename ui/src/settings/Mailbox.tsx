@@ -15,7 +15,7 @@ import { eachCost } from "./cost";
 import type { Folders, Kept, MailboxStore } from "./mail";
 import type { ModelsStore } from "./models";
 
-const consent = ["reads", "keeps", "leaves", "stops", "which"] as const;
+const consent = ["reads", "keeps", "leaves", "which"] as const;
 
 type Props = { shell: Ready; store: MailboxStore };
 type KeptProps = Props & { kept: Kept };

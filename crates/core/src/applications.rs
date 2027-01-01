@@ -10,6 +10,7 @@ use findsyoujobs_store::mail::{self, Kind};
 use findsyoujobs_store::ops::{RequestedBy, State};
 use findsyoujobs_store::people::{self, Answer, Heard};
 use findsyoujobs_store::{Connection, StoreError, holds};
+use futures_util::future::try_join_all;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -551,25 +552,36 @@ pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, Co
     known(written.await?, input.id)
 }
 
-/// Takes an application off the board and stops the work on it. Its job is back in Discover.
+/// Stops the work on an application and takes it off the board. Its job is back in Discover.
 pub async fn remove(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, CoreError> {
+    let refused = |code| CoreError::new(code, &input.id);
     let (id, now) = (input.id.clone(), ctx.clock.now());
-    let removed = ctx.store.write(move |db| {
-        let Some((row, _)) = applications::get(db, &id)? else {
-            return Ok(Err(ErrorCode::UnknownApplication));
-        };
-        if row.is_sent {
-            return Ok(Err(ErrorCode::AlreadySent));
+    let going = ctx.store.read(move |db| work_to_stop(db, &id)).await?;
+    stop(&ctx, going.map_err(refused)?).await?;
+    let id = input.id.clone();
+    let started_since = ctx.store.write(move |db| {
+        let going = work_to_stop(db, &id)?;
+        if going.is_ok() {
+            applications::remove(db, &id, now)?;
         }
-        applications::remove(db, &id, now).map(Ok)
+        Ok(going)
     });
-    let going = removed
-        .await?
-        .map_err(|code| CoreError::new(code, input.id))?;
-    for operation in going {
-        ctx.runner.cancel(&operation).await?;
-    }
+    stop(&ctx, started_since.await?.map_err(refused)?).await?;
     Ok(NoOutput {})
+}
+
+/// The operations of an application that go on, or why it stays on the board.
+fn work_to_stop(db: &Connection, id: &str) -> Result<Result<Vec<String>, ErrorCode>, StoreError> {
+    match applications::get(db, id)? {
+        None => Ok(Err(ErrorCode::UnknownApplication)),
+        Some((row, _)) if row.is_sent => Ok(Err(ErrorCode::AlreadySent)),
+        Some(_) => applications::going(db, id).map(Ok),
+    }
+}
+
+async fn stop(ctx: &Ctx, operations: Vec<String>) -> Result<(), CoreError> {
+    let stops = operations.iter().map(|id| ctx.runner.cancel(id));
+    try_join_all(stops).await.map(drop)
 }
 
 pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {

@@ -78,11 +78,10 @@
     },
     "mailbox": {
       "before": "Códigos de acesso, recibos e respostas",
-      "line": "O app digita os códigos de acesso para você, confirma cada candidatura pelo recibo e move uma candidatura quando a empresa responde. Se você pular esta etapa, cada candidatura fica como “Não confirmada” até você marcá-la.",
+      "line": "O app digita os códigos de acesso para você, confirma cada candidatura pelo recibo e move uma candidatura quando a empresa responde.",
       "best": "O melhor: um endereço novo só para sua busca de emprego.",
-      "best_line": "O app lê todos os e-mails da caixa, então deixe seus e-mails pessoais fora dela.",
+      "best_resume": "Coloque-o também no currículo, ou entre em {{address}}, o que aparece nele agora.",
       "make": "Criar um endereço do Gmail",
-      "resume": "Seu currículo mostra {{address}}. Entre nessa caixa de e-mail, para usar 1 endereço em todo lugar.",
       "skip_line": "Se pular, você digita os códigos de acesso e move cada candidatura à mão.",
       "skipped": "Pulada · você digita os códigos de acesso"
     },
@@ -95,7 +94,7 @@
   "discover": {
     "jobs": "Vagas encontradas",
     "scanning": "Buscando",
-    "scanning_of": "Buscando, {{done}} de {{total}} fontes. Vagas novas: {{found}}",
+    "scanning_of": "Buscando, {{done}} de {{total}} fontes. Vagas encontradas: {{found}}",
     "never": "Nenhuma busca ainda.",
     "last_scan": "Busca: {{when}}.",
     "scan_failed": "A busca falhou.",
@@ -147,7 +146,6 @@
     "folded": "Publicadas há mais de 14 dias: {{number}}",
     "empty": "Nenhuma vaga ainda",
     "first_look": "Estou procurando suas primeiras vagas.",
-    "so_far": "Vagas até agora: {{number}}. Ainda estou procurando.",
     "none": "Nenhuma vaga aqui",
     "filtered": "Nenhuma vaga passa pela sua busca e pelos filtros",
     "hidden": "Vagas que seus filtros escondem: {{number}}",
@@ -234,7 +232,6 @@
     },
     "follow": {
       "link": "Nome de uma empresa, ou link da página de vagas dela",
-      "kinds": "O app lê páginas de vagas no {{boards}}.",
       "now": "Agora você segue {{company}}.",
       "already": "Você já segue {{company}}.",
       "stopped": "Você não segue mais {{company}}. As vagas dela continuam na sua lista.",
@@ -246,7 +243,8 @@
       "read": "Vagas: {{number}}, lida: {{when}}",
       "none": "O app lê as vagas abertas de cada empresa que você segue.",
       "close": "Fechar",
-      "left_out": "Deixadas de fora, porque não combinam com o que você procura: {{number}}"
+      "left_out": "Deixadas de fora, porque não combinam com o que você procura: {{number}}",
+      "again": "A próxima busca lê o site de novo."
     },
     "sort": "Ordenar por",
     "best_match": "Melhor combinação",
@@ -261,6 +259,7 @@
       "cost": "Cada vaga é 1 chamada ao seu modelo de IA.",
       "going": "Avaliando, {{done}} de {{total}} vagas",
       "stop": "Parar",
+      "stopped": "Parado.",
       "tally": "Avaliadas: {{scored}}. Restantes: {{left}}.",
       "resumed": "O app fechou durante esta avaliação. Ele continua só com as vagas que você pediu.",
       "gave_up": "Vagas sem pontuação após 3 tentativas: {{number}}. Abra uma vaga para tentar de novo, com outro modelo de IA se quiser.",
@@ -337,7 +336,6 @@
   },
   "applications": {
     "in_progress": "{{number}} em andamento",
-    "none": "nenhuma ainda",
     "add": "Adicionar candidatura",
     "search_name": "Buscar candidaturas por cargo ou empresa",
     "search": "Buscar",
@@ -412,8 +410,7 @@
       "date": "Data de envio",
       "notes": "Notas, se houver",
       "notes_hint": "O que você quer lembrar sobre esta.",
-      "local": "Isto fica neste computador.",
-      "log": "Registrar"
+      "local": "Isto fica neste computador."
     },
     "score": "Quanto a vaga combina com você, de 100",
     "next": {
@@ -609,7 +606,7 @@
     },
     "how_often": "Com que frequência",
     "look": "Buscar vagas novas",
-    "last_scan": "Fontes lidas na última busca: {{number}}, em {{time}}. Vagas novas: {{found}}.",
+    "last_scan": "Fontes lidas na última busca: {{number}}, em {{time}}. Vagas encontradas: {{found}}.",
     "every": {
       "hour": "A cada hora",
       "four_hours": "A cada 4 horas",
@@ -731,7 +728,8 @@
     },
     "all_cost": {
       "per_call": "O app pode repetir uma chamada que falhou. A partir de {{total}} no total, não inicia mais nenhuma. Uma chamada em andamento pode terminar acima disso.",
-      "over": "Isso pode passar do seu limite de gastos de {{limit}}. Chamadas que o limite deixa passar a este preço: {{number}} de {{total}}."
+      "over": "Você gastou {{spent}} do seu limite de {{limit}}. A avaliação pausa depois de cerca de {{number}} destas vagas e pode passar do limite.",
+      "over_none": "Você gastou {{spent}} do seu limite de {{limit}}. A avaliação pausa antes destas vagas."
     },
     "open_keys": "Abrir as chaves de {{name}}",
     "refused": "{{name}} recusou esta chave.",
@@ -743,8 +741,6 @@
     "key_hint": "{{hint}}, no seu gerenciador de chaves.",
     "key_kept": "A chave está no seu gerenciador de chaves.",
     "key_none": "Não usa chave.",
-    "no_key": "Ainda sem chave.",
-    "no_address": "Ainda sem endereço.",
     "answered": "{{model}} respondeu em {{time}}.",
     "cost": {
       "provider": "O teste custou {{cost}}, segundo o provedor.",
@@ -998,7 +994,7 @@
     "board_unknown": "O app não conhece nenhuma página de vagas com este nome ou link. Abra 1 anúncio da empresa e cole o endereço aqui.",
     "board_closed": "Este site de vagas está fechado ou não existe.",
     "board_unreachable": "O app não conseguiu acessar este site de vagas.",
-    "board_busy": "Este site de vagas pediu que o app esperasse. Tente de novo mais tarde.",
+    "board_busy": "Este site de vagas pediu que o app esperasse.",
     "board_unreadable": "O app não conseguiu ler o que este site de vagas enviou.",
     "board_timed_out": "Este site de vagas demorou demais para responder.",
     "board_refused": "Este site de vagas recusou o app.",
@@ -1405,13 +1401,11 @@
     "consent": {
       "title": "Deixe o app ler seus e-mails de emprego",
       "reads": "O que ele lê",
-      "reads_text": "O app se conecta à sua caixa de e-mail e só lê. Ele abre um e-mail só quando o remetente ou o assunto parece uma resposta a uma candidatura.",
+      "reads_text": "O app só lê. Ele abre um e-mail só quando o remetente ou o assunto parece uma resposta a uma candidatura.",
       "keeps": "O que ele guarda",
       "keeps_text": "O remetente, o assunto, a data, o tipo de resposta e um código ou link. Tudo fica neste computador. O app não guarda o texto dos e-mails.",
       "leaves": "O que sai deste computador",
       "leaves_text": "Só a conexão com seu provedor de e-mail. Se você também deixar a IA classificar e-mails pouco claros, o remetente, o assunto e os primeiros 2.000 caracteres desses e-mails vão para seu provedor de IA.",
-      "stops": "Como parar",
-      "stops_text": "Desative, e o app para de ler na hora. Sair apaga a senha ou o login e todos os e-mails que o app guardou.",
       "which": "Qual caixa de e-mail",
       "which_text": "O melhor é um endereço novo só para sua busca de emprego. Se você conectar outra caixa, escolha 1 pasta ou marcador que o app pode ler."
     },
@@ -1762,7 +1756,8 @@
       "tip_other": "Pede uma indicação a {{number}} pessoas e envia a candidatura em até {{days}}",
       "tip_at_once_one": "Pede uma indicação a {{number}} pessoa e envia a candidatura na hora",
       "tip_at_once_many": "Pede uma indicação a {{number}} de pessoas e envia a candidatura na hora",
-      "tip_at_once_other": "Pede uma indicação a {{number}} pessoas e envia a candidatura na hora"
+      "tip_at_once_other": "Pede uma indicação a {{number}} pessoas e envia a candidatura na hora",
+      "at_once": "“{{button}}” envia a candidatura na hora."
     },
     "banner": {
       "signed_out": "O {{site}} desconectou você, visto: {{when}}.",

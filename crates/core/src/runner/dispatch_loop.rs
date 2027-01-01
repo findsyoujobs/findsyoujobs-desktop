@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::kinds::{OpCtx, Parking};
 use super::lanes::{Lane, SCORING};
-use super::{OperationId, Runner};
+use super::{OperationId, Runner, cancelled};
 use crate::apply;
 use crate::clock::{Deadline, TimedOut};
 use crate::dispatch::Ctx;
@@ -269,6 +269,7 @@ impl Runner {
         Ok(())
     }
 
+    /// Keeps how an operation ended. A cancelled one ends in 1 write with the work that it queued.
     async fn end(&self, id: &str, from: State, outcome: Outcome) -> Result<(), StoreError> {
         let (id, now_ms, running_ms) = (id.to_owned(), self.clock.now(), self.clock.running());
         let (end, error_code) = match outcome {
@@ -289,14 +290,22 @@ impl Runner {
         self.store
             .write_then(
                 move |db| {
+                    let waits = match end {
+                        End::Cancelled { .. } => ops::not_started_of(db, &id)?,
+                        End::Succeeded(_) | End::Failed { .. } => Vec::new(),
+                    };
+                    let stopped = cancelled(db, &waits, now_ms, running_ms)?;
                     let ended = ops::end(db, &id, from, &end, now_ms, running_ms)?;
                     let next = apply::next(db, &ended, now_ms)?;
                     if let Some(next) = &next {
                         ops::enqueue(db, next)?;
                     }
-                    Ok((ended, next))
+                    Ok((stopped, ended, next))
                 },
-                move |(ended, next)| {
+                move |(stopped, ended, next)| {
+                    for stopped in stopped {
+                        news.ended(stopped, None);
+                    }
                     news.ended(ended, error_code);
                     news.queued(next.as_slice());
                 },

@@ -89,7 +89,7 @@ test("with no application, the screen says so and its button opens the form", as
   const { user } = await launch();
   expect(await screen.findByRole("heading", { name: "Applications", level: 1 })).toBeTruthy();
   expect(screen.getByText("No applications yet")).toBeTruthy();
-  expect(screen.getByText("none yet")).toBeTruthy();
+  expect(screen.queryByText("none yet")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Add application" }));
   expect(screen.getByRole("dialog", { name: "Add an application you sent yourself" })).toBeTruthy();
 });
@@ -237,11 +237,16 @@ test("a list that does not open says why, and Try again opens it", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+/** The button that ends the form for an application of the user's own. */
+function last(): HTMLButtonElement {
+  return within(screen.getByRole("dialog")).getByRole("button", { name: "Add application" });
+}
+
 test("the user logs an application with its link, stage and date, and its card stands under that stage", async () => {
   const { core, user } = await launch();
   await user.click(await screen.findByRole("button", { name: "Add application" }));
   expect(document.activeElement).toBe(field("Link to the posting, or paste the text below"));
-  const log = screen.getByRole<HTMLButtonElement>("button", { name: "Log it" });
+  const log = last();
   expect(log.disabled).toBe(true);
   await user.type(field("Link to the posting, or paste the text below"), "https://tideline.example/jobs/7");
   await user.type(field("Job title"), "Backend Engineer");
@@ -271,12 +276,12 @@ test("the user logs an application with its link, stage and date, and its card s
 test.each([
   ["no date", ""],
   ["a day that has not come", "2999-01-01"],
-])("with %s, Log it stays off", async (_what, date) => {
+])("with %s, the last button stays off", async (_what, date) => {
   const { user } = await launch();
   await user.click(await screen.findByRole("button", { name: "Add application" }));
   await user.type(field("Job title"), "Backend Engineer");
   await user.type(field("Company"), "Tideline");
-  const log = screen.getByRole<HTMLButtonElement>("button", { name: "Log it" });
+  const log = last();
   expect(log.disabled).toBe(false);
   fireEvent.change(screen.getByLabelText("Date you sent it"), { target: { value: date } });
   expect(log.disabled).toBe(true);
@@ -288,7 +293,7 @@ test("a rejected application the user logs shows at once", async () => {
   await user.type(field("Job title"), "Platform Engineer");
   await user.type(field("Company"), "Northwind");
   await user.selectOptions(screen.getByRole("combobox", { name: "Where it stands" }), "Rejected");
-  await user.click(screen.getByRole("button", { name: "Log it" }));
+  await user.click(last());
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(cards("Rejected")).toEqual(["Platform Engineer", "Data Engineer"]);
 });
@@ -300,12 +305,12 @@ test("an application the core refuses keeps the form and its words, and names th
   await user.click(await screen.findByRole("button", { name: "Add application" }));
   await user.type(field("Job title"), "Backend Engineer");
   await user.type(field("Company"), "Tideline");
-  await user.click(screen.getByRole("button", { name: "Log it" }));
+  await user.click(last());
   expect((await screen.findByRole("alert")).textContent).toContain("Nothing here names the job.");
   expect(field("Job title").value).toBe("Backend Engineer");
   core.refusals.clear();
   await user.type(field("The posting's text"), "We build tide tables.");
-  await user.click(screen.getByRole("button", { name: "Log it" }));
+  await user.click(last());
   await waitFor(() => expect(cards("Applied")).toEqual(["Backend Engineer"]));
 });
 
