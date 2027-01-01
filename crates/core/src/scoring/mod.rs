@@ -2,6 +2,8 @@
 
 mod llm;
 
+use std::sync::Arc;
+
 use findsyoujobs_store::jobs::{self, Score, Tally};
 use findsyoujobs_store::ops::{self, Batch, RequestedBy, Subject};
 use findsyoujobs_store::{Connection, StoreError, holds, llm as models, resume};
@@ -362,12 +364,13 @@ pub async fn rescore(ctx: Ctx, input: ScoreAgain) -> Result<Job, CoreError> {
     Missing::refuse(missing)?;
     let (id, price) = (input.id.clone(), input.price);
     let by = ctx.caller.requested_by();
+    let runner = Arc::clone(&ctx.runner);
     let find = move |db: &_| {
         let Some((job, _)) = jobs::get(db, &id)? else {
             return Ok(Vec::new());
         };
         if let Some(asked) = ops::unfinished(db, KIND, &id)? {
-            ops::hurry(db, &asked, by)?;
+            runner.hurry(db, &asked, by)?;
         }
         let is_needed = job.scoring.is_none() && !job.is_score_current;
         Ok(asked(is_needed.then_some(id).into_iter().collect(), &price))
