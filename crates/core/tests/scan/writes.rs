@@ -145,7 +145,7 @@ async fn r5_22_a_write_of_a_scan_ends_on_a_whole_job_once_it_took_50_ms_or_has_2
 }
 
 /// The user changes the search while a scan reads its board. So the check at the end of the scan moves each of its 23
-/// jobs to "Left out".
+/// jobs to "Left out", and the scan's report counts none of them.
 #[tokio::test]
 async fn r5_22_the_check_at_the_end_of_a_scan_holds_the_writer_for_50_ms_at_most() -> Outcome {
     let (boards, answers) = (pilots(23), Arc::new(Notify::new()));
@@ -155,6 +155,8 @@ async fn r5_22_the_check_at_the_end_of_a_scan_holds_the_writer_for_50_ms_at_most
     boards.set(GREENHOUSE_API, Page::After(answers.clone(), list));
     let app = App::open(boards).await?;
     app.follow(&[GREENHOUSE]).await?;
+    app.call("prefs.save", json!({ "titles": ["Pilot"] }))
+        .await?;
     let changed = async {
         let mut seen = app.server.seen.subscribe();
         while app.server.seen().is_empty() {
@@ -169,9 +171,11 @@ async fn r5_22_the_check_at_the_end_of_a_scan_holds_the_writer_for_50_ms_at_most
         Ok::<_, Box<dyn Error>>(left_out)
     };
     let (events, left_out) = tokio::join!(app.scan(), changed);
-    assert_eq!(last(&events?, "state"), "succeeded");
+    let report = app.result_of(&events?).await?;
     assert_eq!(taken(&left_out?), [(50, 10), (50, 10), (15, 3)]);
     assert_eq!(app.titles(json!({})).await?, [""; 0]);
+    let of_title = ["postings", "jobs"].map(|count| &report["titles"][0][count]);
+    assert_eq!(of_title, [23, 0]);
     Ok(())
 }
 

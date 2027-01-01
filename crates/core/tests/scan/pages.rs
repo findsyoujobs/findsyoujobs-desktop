@@ -80,12 +80,17 @@ impl App {
 
     /// What the scan that ended with these events did with each of its boards.
     async fn reports_of(&self, events: &[Value]) -> Result<Value, Box<dyn Error>> {
+        Ok(self.result_of(events).await?["boards"].take())
+    }
+
+    /// The whole report of the scan that ended with these events.
+    pub async fn result_of(&self, events: &[Value]) -> Result<Value, Box<dyn Error>> {
         assert_eq!(last(events, "state"), "succeeded");
         let sql = "SELECT result FROM operations WHERE kind = 'scan' ORDER BY rowid DESC LIMIT 1";
         let read = |db: &findsyoujobs_store::Connection| {
             Ok(db.query_row(sql, [], |row| row.get::<_, Value>(0))?)
         };
-        Ok(self.ctx.store.read(read).await?["boards"].clone())
+        Ok(self.ctx.store.read(read).await?)
     }
 }
 
