@@ -43,7 +43,7 @@ fn database() -> Outcome<(Connection, String)> {
 
 fn is_settled(db: &Connection, id: &str, now: i64) -> Outcome<bool> {
     let (application, _) = applications::get(db, id)?.ok_or("no application")?;
-    Ok(application.is_settled(now))
+    Ok(application.is_settled(now, false))
 }
 
 /// An operation for `id` in `state`, made at `at`, and ended at `ended`.
@@ -194,6 +194,21 @@ fn r8_23_work_on_its_way_holds_a_row_that_nobody_marked() -> Outcome {
         )?;
         assert!(!is_settled(&db, &id, LATER)?, "{state}");
     }
+    Ok(())
+}
+
+#[test]
+fn r8_23_a_row_that_needs_the_candidate_settles_by_the_mark_alone() -> Outcome {
+    let (db, id) = database()?;
+    let settles = |now| {
+        let (application, _) = applications::get(&db, &id)?.ok_or("no application")?;
+        Ok::<_, Box<dyn Error>>(application.is_settled(now, true))
+    };
+    assert!(!settles(STARTED + 8 * DAY)?);
+    applications::set_settled(&db, &id, true, MARKED)?;
+    assert!(settles(MARKED)?);
+    change(&db, &id, "a mail")?;
+    assert!(!settles(LATER + 10 * WEEK)?);
     Ok(())
 }
 

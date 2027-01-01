@@ -12,7 +12,7 @@ import { application } from "../tests/tracker";
 
 function queued(company: string, form: FormState | null, more: Partial<ApplicationCard> = {}): Application {
   const made = application(`Engineer at ${company}`, company, "queued");
-  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume: "ready", form, ...more } };
+  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume: "ready", form, needs_user: form !== null && form !== "filling" && form !== "stopped", ...more } };
 }
 
 function run(more: Partial<FormRun>): FormRun {
@@ -82,12 +82,12 @@ test("5 stopped forms show 5 different badges on the board with what moves each 
 });
 
 test.each<[string, Partial<ApplicationCard>, string, string]>([
-  ["account", { form: "account" }, "It wants an account", "Finish it yourself"],
-  ["file", { form: "file" }, "It wants another file", "Finish it yourself"],
-  ["not sent", { form: "not_sent" }, "Not sent", "Try again"],
-  ["answered", { form: "answered" }, "All answered, not sent yet", "Send it now"],
-  ["no resume", { form: null, resume: "not_written" }, "No resume", "Write it"],
-  ["no resume for the form", { form: "not_sent", resume: "not_written" }, "No resume", "Write it"],
+  ["account", { form: "account", needs_user: true }, "It wants an account", "Finish it yourself"],
+  ["file", { form: "file", needs_user: true }, "It wants another file", "Finish it yourself"],
+  ["not sent", { form: "not_sent", needs_user: true }, "Not sent", "Try again"],
+  ["answered", { form: "answered", needs_user: true }, "All answered, not sent yet", "Send it now"],
+  ["no resume", { form: null, resume: "not_written", needs_user: true }, "No resume", "Write it"],
+  ["no resume for the form", { form: "not_sent", resume: "not_written", needs_user: true }, "No resume", "Write it"],
 ])("%s: the board, the sidebar and the history say the same words", async (_, card, says, act) => {
   const { user, sidebar } = await launch([queued("Kelpie Pay", null, card)]);
   expect((await sidebar.findByRole("button", { name: `Kelpie Pay: ${says}. ${act}` })).title).toBe(`Kelpie Pay: ${says}. ${act}`);
@@ -105,7 +105,7 @@ test("what the app does by itself, what the user stopped and what they put away 
     queued("Filling Co", "filling"),
     queued("Writing Co", null, { resume: "writing" }),
     queued("Stopped Co", "stopped"),
-    queued("Away Co", "captcha", { is_archived: true }),
+    queued("Away Co", "captcha", { is_archived: true, needs_user: false }),
   ];
   const { user, sidebar } = await launch(applications);
   expect(await sidebar.findByRole("button", { name: "Filling Co: Applying…" })).toBeTruthy();
@@ -224,11 +224,11 @@ test("Tell the app in the history leads to the first answer", async () => {
   expect(document.activeElement).toBe(form.getByRole("button", { name: "Yes, they have it" }));
 });
 
-const hold = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: Date.UTC(2026, 11, 27, 5, 2), waiting: 1 } as const;
+const hold = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: Date.UTC(2026, 11, 27, 5, 2), needs_user: false, waiting: 1 } as const;
 
 test("a form that waits for the AI provider says so on the board and in the sidebar, and counts when the user must act", async () => {
   const limited = queued("Limited Co", "filling", { waits_for: hold });
-  const refused = queued("Refused Co", "filling", { waits_for: { ...hold, reason: "auth_failed", until: null } });
+  const refused = queued("Refused Co", "filling", { needs_user: true, waits_for: { ...hold, reason: "auth_failed", until: null, needs_user: true } });
   const { user, sidebar } = await launch([limited, refused]);
   expect(await sidebar.findByRole("button", { name: "Limited Co: The AI provider got too many requests at once." })).toBeTruthy();
   expect(sidebar.getByText("Needs you").textContent).toBe("Needs you1");

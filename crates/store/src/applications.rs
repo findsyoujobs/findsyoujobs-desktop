@@ -51,7 +51,10 @@ macro_rules! cards {
             (SELECT count(*) FROM asks WHERE run_id = run.id AND is_open) AS open_questions,
             news.kind AS news_kind, news.received_at AS news_at, news.due_on AS news_due,
             EXISTS (SELECT 1 FROM mail_applications
-                WHERE application_id = a.id AND seen_at IS NULL) AS has_new_mail
+                WHERE application_id = a.id AND seen_at IS NULL) AS has_new_mail,
+            EXISTS (SELECT 1 FROM mail_applications AS t JOIN mails AS m ON m.id = t.mail_id
+                WHERE t.application_id = a.id AND t.seen_at IS NULL
+                    AND m.kind IN ('interview', 'assessment', 'offer')) AS has_mail_to_answer
         FROM applications AS a JOIN jobs AS job ON job.id = a.job_id
         JOIN application_events AS last ON last.rowid = (
             SELECT max(rowid) FROM application_events
@@ -291,13 +294,18 @@ pub struct Application {
     pub news: Option<News>,
     /// Whether a mail came that the candidate did not see beside it.
     pub has_new_mail: bool,
+    /// Whether such a mail asks for an interview or a test, or makes an offer.
+    pub has_mail_to_answer: bool,
 }
 
 impl Application {
-    /// Whether nothing is expected of it at `now`: nothing changed since the candidate marked it, or for 7 days.
-    pub fn is_settled(&self, now: i64) -> bool {
+    /// Whether nothing is expected of it at `now`: nothing changed since the candidate marked it, or for 7 days
+    /// in which it did not need them.
+    pub fn is_settled(&self, now: i64, needs_user: bool) -> bool {
         self.settled_at.is_some_and(|at| at >= self.changed_at)
-            || (!self.has_work && now >= self.changed_at.saturating_add(SETTLES_AFTER_MS))
+            || (!self.has_work
+                && !needs_user
+                && now >= self.changed_at.saturating_add(SETTLES_AFTER_MS))
     }
 }
 
@@ -636,5 +644,6 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         last_run: last_run(row)?,
         news: news(row)?,
         has_new_mail: row.get("has_new_mail")?,
+        has_mail_to_answer: row.get("has_mail_to_answer")?,
     })
 }

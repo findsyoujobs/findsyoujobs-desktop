@@ -93,8 +93,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
 
 function Column({ shell, stage, cards: unsorted, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
   const { t, settings } = shell;
-  const waits = (card: ApplicationCard) => Number(standing(shell, card)?.is === "needs_user");
-  const cards = [...unsorted].sort((one, other) => waits(other) - waits(one));
+  const cards = [...unsorted].sort((one, other) => Number(other.needs_user) - Number(one.needs_user));
   return (
     <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 max-w-[236px] min-w-[168px] flex-[1_0_168px] flex-col">
       <div className="flex items-center gap-[7px] px-1 pb-[5px]">
@@ -245,7 +244,7 @@ export function Applications({ shell, store, models, go }: Props & { models: Mod
   const { cards } = list;
   const empty = cards.length === 0;
   const number = (many: number) => new Intl.NumberFormat(settings.language).format(many);
-  const needs = needsUser(shell, cards);
+  const needs = needsUser(cards);
   const going = t("applications.in_progress", { number: number(inProgress(cards)) });
   const some = needs === 0 ? going : `${going} · ${t("applications.needs.count", { number: number(needs) })}`;
   return (

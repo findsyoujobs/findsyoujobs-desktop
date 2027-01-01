@@ -767,7 +767,7 @@ test("a plan that is used up and goes on for money says so in its row, and each 
   await screen.findByRole("button", { name: "Connect, Claude Code" });
 });
 
-const usedUp: Hold = { reason: "extra_usage_off", provider: "claude", model: null, detail: "claude: the plan is used up", until: midnight, waiting: 3 };
+const usedUp: Hold = { reason: "extra_usage_off", provider: "claude", model: null, detail: "claude: the plan is used up", until: midnight, needs_user: true, waiting: 3 };
 
 test("a plan that is used up while paid extra usage is off says when it resets, and that a press starts no call until then", async () => {
   const { core } = await planInUse({ isTested: false });

@@ -15,7 +15,7 @@ function row(company: string, more: Partial<ApplicationCard>): Application {
   return { ...made, card: { ...made.card, origin: "discovered", ...more } };
 }
 
-const waits = row("Lumon Labs", { form: "captcha", is_sent: false, applied_at: null });
+const waits = row("Lumon Labs", { form: "captcha", needs_user: true, is_sent: false, applied_at: null });
 const fills = row("Brightloop", { form: "filling", is_sent: false, applied_at: null });
 const sent = row("Nexwave", { stage: "applied" });
 const gone = row("Northwind", { stage: "rejected", is_settled: true });
@@ -76,11 +76,18 @@ test("a group with no row does not show", async () => {
 });
 
 test("a settled application that still asks something stands in Settled and is no need", async () => {
-  const { user, sidebar } = await launch({ applications: [waits, row("Old Co", { form: "captcha", is_sent: false, is_settled: true })] });
+  const { user, sidebar } = await launch({ applications: [waits, row("Old Co", { form: "captcha", needs_user: true, is_sent: false, is_settled: true })] });
   expect(companies(group(sidebar, "Settled"))).toEqual(["Old Co"]);
   expect(sidebar.getByText("Needs you").textContent).toBe("Needs you1");
   await user.click(sidebar.getByRole("button", { name: "Applications" }));
   expect(await screen.findByText("2 in progress · Needs you: 1")).toBeTruthy();
+});
+
+test("a row whose employer wrote of an interview stands in Needs you until the candidate saw the mail", async () => {
+  const news = { kind: "interview", received_at: Date.UTC(2026, 11, 30), due_on: null } as const;
+  const { sidebar } = await launch({ applications: [waits, row("Harbour", { stage: "interviewing", news, has_new_mail: true, needs_user: true }), sent] });
+  expect(companies(group(sidebar, "Needs you"))).toEqual(["Lumon Labs", "Harbour"]);
+  expect(companies(group(sidebar, "Working"))).toEqual(["Nexwave"]);
 });
 
 test("the blue ring is on the row whose browser works, and goes with its page", async () => {

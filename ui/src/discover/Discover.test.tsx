@@ -1229,7 +1229,7 @@ test("the bar has 1 least height for each width of the window, so the rows below
   expect([...bar.classList]).toEqual(expect.arrayContaining(["min-h-[156px]", "max-[1180px]:min-h-[176px]"]));
 });
 
-const hold ={ reason: "spend_limit_day", provider: null, model: null, detail: "$3.02 of $3.00", until: new Date(2026, 11, 26).getTime(), waiting: 63 } as const;
+const hold ={ reason: "spend_limit_day", provider: null, model: null, detail: "$3.02 of $3.00", until: new Date(2026, 11, 26).getTime(), needs_user: true, waiting: 63 } as const;
 
 test("a run that waits for a hold says why and when it goes on, and Stop still ends it", async () => {
   const core = full();
@@ -1242,7 +1242,7 @@ test("a run that waits for a hold says why and when it goes on, and Stop still e
 
 test.each([
   ["a daily limit", hold, "Raise the limit", "Usage"],
-  ["a used-up plan", { ...hold, reason: "quota_exceeded", provider: "claude" }, "Open AI models", "AI models"],
+  ["a used-up plan", { ...hold, reason: "quota_exceeded", provider: "claude", needs_user: false }, "Open AI models", "AI models"],
   ["a plan that would cost extra", { ...hold, reason: "extra_usage_off", provider: "claude" }, "Open AI models", "AI models"],
   ["a refused key", { ...hold, reason: "auth_failed", provider: "openrouter", until: null }, "Open AI models", "AI models"],
 ] satisfies [string, Hold, string, string][])("a run that waits for %s has the 1 button that lets it go on", async (_, waits_for, name, title) => {
@@ -1255,7 +1255,7 @@ test.each([
 
 test("a run that goes on by itself after a pause has only Stop", async () => {
   const core = full();
-  scoring(core, { run: going(1, 2, { waits_for: { ...hold, reason: "rate_limited", provider: "openrouter" } }) });
+  scoring(core, { run: going(1, 2, { waits_for: { ...hold, reason: "rate_limited", provider: "openrouter", needs_user: false } }) });
   await launch(core);
   const bar = screen.getByText(/^Scoring waits/).closest("section") as HTMLElement;
   expect(within(bar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Stop"]);

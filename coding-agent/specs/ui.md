@@ -222,7 +222,7 @@ The sidebar holds search, the screens, the autopilot card, the rows and a bottom
 
 | Group | Colour | Open at first | What is in it | Its hint |
 |---|---|---|---|---|
-| "Needs you" | `warnInk` | Yes | The rows that wait for the candidate, except settled ones | "These rows wait for you" |
+| "Needs you" | `warnInk` | Yes | The rows that wait for the candidate ([the rule](08-tracker.md#r8-23)), except settled ones | "These rows wait for you" |
 | "Working" | `blueInk` | Yes | The rest, except settled ones. Those that the app works on now come first | "A blue ring is a browser at work" |
 | "Settled" | `ink3` | No | The settled rows | "A row settles 7 days after its last change, or when you mark it" |
 

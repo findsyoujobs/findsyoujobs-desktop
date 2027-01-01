@@ -35,7 +35,7 @@ function rowsOf(shell: Ready, cards: readonly ApplicationCard[], pages: readonly
   const rows = cards.filter(({ is_archived }) => !is_archived).map((card): Row => {
     const now = standing(shell, card);
     const page = pages.find(({ application_id }) => application_id === card.id);
-    return { card, now, page, is: card.is_settled ? "settled" : now?.is === "needs_user" ? "needs" : "working" };
+    return { card, now, page, is: card.is_settled ? "settled" : card.needs_user ? "needs" : "working" };
   });
   const isAtWork = ({ now }: Row) => Number(now?.is === "going");
   return rows.sort((one, other) => isAtWork(other) - isAtWork(one));

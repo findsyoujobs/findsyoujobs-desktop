@@ -1905,11 +1905,16 @@ export interface ApplicationCard {
    */
   is_sent: boolean;
   /**
-   * Whether nothing is expected of it: nothing changed about it for 7 days, or since the candidate
-   * marked it as settled. A later change makes it false again.
+   * Whether nothing is expected of it: nothing changed about it since the candidate marked it as
+   * settled, or for 7 days in which it did not need them. A later change makes it false again.
    */
   is_settled: boolean;
   job_id: string;
+  /**
+   * Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a
+   * resume, or a look at a mail to answer.
+   */
+  needs_user: boolean;
   /**
    * What the newest mail says that is about this application and no other.
    */
@@ -1961,6 +1966,10 @@ export interface Hold {
    * The 1 model it holds, or null for all of the provider's.
    */
   model: string | null;
+  /**
+   * Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.
+   */
+  needs_user: boolean;
   /**
    * Null for a spend limit, which holds every provider that costs money.
    */
@@ -4774,7 +4783,7 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "needs_user", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
@@ -4785,6 +4794,7 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
     "is_sent": readBoolean(fields["is_sent"], child(at, "is_sent"), fail),
     "is_settled": readBoolean(fields["is_settled"], child(at, "is_settled"), fail),
     "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
+    "needs_user": readBoolean(fields["needs_user"], child(at, "needs_user"), fail),
     "news": (fields["news"] === null ? null : readApplicationNews(fields["news"], child(at, "news"), fail)),
     "open_questions": readInteger(fields["open_questions"], child(at, "open_questions"), fail, 0, 4294967295),
     "origin": readApplicationOrigin(fields["origin"], child(at, "origin"), fail),
@@ -5571,10 +5581,11 @@ export function readHeardReply(value: unknown, at: string, fail: Fail): HeardRep
 }
 
 export function readHold(value: unknown, at: string, fail: Fail): Hold {
-  const fields = readFields(value, at, fail, ["detail", "model", "provider", "reason", "until", "waiting"]);
+  const fields = readFields(value, at, fail, ["detail", "model", "needs_user", "provider", "reason", "until", "waiting"]);
   return {
     "detail": readString(fields["detail"], child(at, "detail"), fail),
     "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)),
+    "needs_user": readBoolean(fields["needs_user"], child(at, "needs_user"), fail),
     "provider": (fields["provider"] === null ? null : readProvider(fields["provider"], child(at, "provider"), fail)),
     "reason": readHoldReason(fields["reason"], child(at, "reason"), fail),
     "until": (fields["until"] === null ? null : readInteger(fields["until"], child(at, "until"), fail, 0, 9007199254740991)),
