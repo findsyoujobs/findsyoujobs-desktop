@@ -5,7 +5,7 @@ use findsyoujobs_store::applicant::Asking;
 use findsyoujobs_store::apply::Kind;
 
 use super::super::words::Said;
-use super::{MONEY, OTHER_DOLLARS, RIGHT, SPONSOR, is_able};
+use super::{MONEY, OTHER_DOLLARS};
 use crate::applicant::{Facts, MOST_NOTICE_DAYS, Notice, RightToWork, WorkRight, day};
 use crate::countries::{COUNTRIES, Country};
 use crate::error::{CoreError, ErrorCode};
@@ -41,18 +41,6 @@ const INDIAN_COUNTS: [(&str, u32); 9] = [
 const A_YEAR: [&str; 4] = ["a", "per", "year", "annum"];
 /// An amount below this leaves out that it counts lakhs or thousands, as "50" does.
 const LEAST_PAY_A_YEAR: u32 = 1_000;
-/// Words that make a question on the right to work ask for more than that, or for the opposite.
-const BESIDE_THE_RIGHT: [&str; 8] = [
-    "visa",
-    "visas",
-    "permit",
-    "permits",
-    "need",
-    "require",
-    "unrestricted",
-    "restrictions",
-];
-
 pub(super) fn once(asked: &str, answers: &[&str]) -> Asking {
     Asking {
         words: Said::new(asked).key().to_owned(),
@@ -102,15 +90,15 @@ impl Pay {
     }
 }
 
-fn pay_asked(asking: &Asking) -> Option<&'static str> {
-    let mut currencies = COUNTRIES.iter().map(|country| country.currency);
-    currencies.find(|currency| {
-        let is_it = |pay| yearly_pay(pay, currency).label == asking.label;
-        is_it(Pay::Current) || is_it(Pay::Expected)
-    })
+fn pay_asked(asking: &Asking) -> Option<(Pay, &'static str)> {
+    let currencies = COUNTRIES.iter().map(|country| country.currency);
+    let mut all =
+        currencies.flat_map(|currency| [Pay::Current, Pay::Expected].map(|pay| (pay, currency)));
+    all.find(|(pay, currency)| yearly_pay(*pay, currency).label == asking.label)
 }
 
-pub(super) fn amount(answer: &str, currency: &str) -> Option<u32> {
+/// A candidate with no job now has a current pay of 0.
+pub(super) fn amount(answer: &str, pay: Pay, currency: &str) -> Option<u32> {
     let answer = answer.to_lowercase();
     let is_digit = |c: char| c.is_ascii_digit();
     let (first, last) = (answer.find(is_digit)?, answer.rfind(is_digit)?);
@@ -133,7 +121,7 @@ pub(super) fn amount(answer: &str, currency: &str) -> Option<u32> {
     let count: u32 = format!("{}{part}", groups.concat()).parse().ok()?;
     let parts = 10_u32.checked_pow(u32::try_from(part.len()).ok()?)?;
     let amount = count.checked_mul(unit.unwrap_or(1) / parts)?;
-    (amount >= LEAST_PAY_A_YEAR).then_some(amount)
+    (amount >= LEAST_PAY_A_YEAR || amount == 0 && pay == Pay::Current).then_some(amount)
 }
 
 fn is_name_of(currency: &str, word: &str) -> bool {
@@ -143,52 +131,6 @@ fn is_name_of(currency: &str, word: &str) -> bool {
     let is_name =
         |(_, [sign, one, many, _]): &(&str, [&str; 4])| [*sign, *one, *many].contains(&word);
     word == currency.to_lowercase() || money.any(is_name)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Permit {
-    MayWork,
-    MayWorkWithNoVisaFromAnEmployer,
-    NeedsAVisaFromTheEmployer,
-    SeveralThings,
-}
-
-impl Permit {
-    /// `None` when the question asks for a status that Applicant details do not hold.
-    pub fn asked_in(label: &Said) -> Option<Self> {
-        let visa = label.place_of_first(&SPONSOR);
-        let right = label.place_of_first(&RIGHT);
-        let is_status = visa.or(right).is_none() && !is_able(label);
-        if is_status || label.has_any(&["what", "comfortable"]) {
-            return None;
-        }
-        let without = label.after_each("without");
-        let not = label.after_each("not");
-        let needs = |(_, next): &(usize, Said)| next.starts("need") || next.starts("require");
-        let none = without.into_iter().chain(not.into_iter().filter(needs));
-        let none = none.filter(|(_, next)| next.has_any(&SPONSOR));
-        let none = none.map(|(at, _)| at).min();
-        if none.is_some_and(|none| right.is_some_and(|at| at < none) || visa > Some(none)) {
-            return Some(Self::MayWorkWithNoVisaFromAnEmployer);
-        }
-        Some(match (right, visa) {
-            (Some(right), Some(visa)) if right < visa => Self::SeveralThings,
-            (_, Some(_)) if label.place_of_last("are you") < visa => {
-                Self::NeedsAVisaFromTheEmployer
-            }
-            (_, None) if !label.has_any(&BESIDE_THE_RIGHT) => Self::MayWork,
-            _ => Self::SeveralThings,
-        })
-    }
-
-    pub fn is_so(self, right: RightToWork) -> Option<bool> {
-        match self {
-            Self::MayWork => Some(right != RightToWork::SponsorshipNow),
-            Self::MayWorkWithNoVisaFromAnEmployer => Some(right == RightToWork::Unrestricted),
-            Self::NeedsAVisaFromTheEmployer => Some(right != RightToWork::Unrestricted),
-            Self::SeveralThings => None,
-        }
-    }
 }
 
 #[derive(Debug)]
@@ -214,12 +156,12 @@ impl Fact {
                 right: Some(*right),
             })));
         }
-        if let Some(currency) = pay_asked(asking) {
+        if let Some((pay, currency)) = pay_asked(asking) {
             let unclear = || {
-                let detail = format!("the answer is not 1 amount a year in {currency}");
+                let detail = format!("the answer is not 1 amount in {currency}: {}", asking.label);
                 CoreError::new(ErrorCode::PayUnclear, detail)
             };
-            amount(answer, currency).ok_or_else(unclear)?;
+            amount(answer, pay, currency).ok_or_else(unclear)?;
         }
         if asking.label != NOTICE {
             return Ok(None);

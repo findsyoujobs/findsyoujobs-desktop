@@ -141,6 +141,13 @@ impl App {
         asked.find(|one| one["question"] == question)
     }
 
+    /// How many questions on a fact the app put to the model.
+    fn told_on_facts(&self) -> usize {
+        let requests = self.llm.requests();
+        let asked = requests.iter().filter_map(questions).flatten();
+        asked.filter(|one| one["facts"] == true).count()
+    }
+
     /// An application for the job at `posting` in `place`, with its resume written.
     async fn application(&self, posting: String, place: &str) -> Outcome<Value> {
         let job = ScannedJob {
@@ -928,14 +935,10 @@ async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notic
 }
 
 /// What each menu of DoorDash's form shows, by the first words of its question.
-const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
+const SHOWN_AT_DOORDASH: [(&str, &str); 14] = [
     ("Country", "+91"),
     ("Location (City)", "Brooklyn Park, Minnesota, United States"),
     ("Will you be able to perform", "Yes"),
-    (
-        "May you work in this country?",
-        "Only with a visa from the employer",
-    ),
     ("Have you worked at DoorDash?", "I am a previous employee"),
     ("Applicant Privacy Acknowledgement", "Yes"),
     ("May employers send you text messages", "No"),
@@ -958,7 +961,10 @@ const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
 /// The end of the app's run on a recording of DoorDash's form. The candidate gives the answers that its
 /// menus show, and the first box of each group.
 async fn at_doordash(form: &'static str) -> Outcome<Value> {
-    let (app, _employer, id) = answering(form, &SHOWN_AT_DOORDASH, "").await?;
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    own["work_rights"] = json!([{ "country": "US", "right": "sponsorship_now" }]);
+    let (app, _employer, id) = answering_as(own, form, &SHOWN_AT_DOORDASH, "").await?;
     let form = app.ended(&id).await?;
     app.ctx.browser.close().await;
     chrome_is_gone(app.folder.path()).await?;
@@ -1236,10 +1242,26 @@ async fn refusal_of(app: &App, key: &Value, answer: &str) -> Option<ErrorCode> {
     Some(refused.code())
 }
 
-/// DoorDash's form asks for the right to work in the United States, for sponsorship now and for sponsorship
-/// later. Alpaca's asks for all 3 in 1 question, on the country of the job.
+/// A model that answers each question on a fact, and copies `line` as its proof.
+fn settles_by(line: &'static str) -> impl Fn(&Received) -> Reply + Send + Sync + 'static {
+    move |asked| {
+        let asked = questions(asked).unwrap_or_default().into_iter();
+        let on_facts = asked.filter(|one| one["facts"] == true);
+        let answers = on_facts.map(|one| {
+            let needs_a_visa = one["question"]
+                .as_str()
+                .is_some_and(|q| q.starts_with("Will you"));
+            let answer = if needs_a_visa { "No" } else { "Yes" };
+            json!({ "id": one["id"], "answer": answer, "evidence": line })
+        });
+        streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
+    }
+}
+
+/// DoorDash's form asks for the right to work in the United States in words that a rule reads whole, and for
+/// sponsorship now and later in words that no rule does. Alpaca's asks for all 3 in 1 question.
 #[tokio::test]
-async fn r11_46_the_right_to_work_is_asked_once_and_fills_the_next_form_in_other_words() -> Outcome
+async fn r11_46_the_right_to_work_is_asked_once_and_settles_the_questions_in_other_words() -> Outcome
 {
     let doordash = include_str!("../../../fixtures/apply/greenhouse-empty-menu.html");
     let alpaca = include_str!("../../../fixtures/apply/greenhouse-asks-a-permit.html");
@@ -1250,13 +1272,11 @@ async fn r11_46_the_right_to_work_is_asked_once_and_fills_the_next_form_in_other
     let run = app.applied(&id).await?["runs"][0].clone();
     let detail = run["detail"].as_str().unwrap_or_default();
     assert_eq!(detail.matches(own).count(), 1, "{detail}");
-    for words in [
-        "Are you legally authorized",
-        "Will you now",
-        "Will you in the future",
-    ] {
+    let sponsorship = ["Will you now", "Will you in the future"];
+    for words in ["Are you legally authorized"].iter().chain(&sponsorship) {
         assert_eq!(asked(&app, words).await?, None);
     }
+    assert_eq!(app.told_on_facts(), 0);
     let question = asked(&app, own).await?.ok_or("the app did not ask")?;
     let refusal = refusal_of(&app, &question["key"], "Yes").await;
     assert_eq!(refusal, Some(ErrorCode::InvalidInput));
@@ -1269,12 +1289,20 @@ async fn r11_46_the_right_to_work_is_asked_once_and_fills_the_next_form_in_other
     let listed = kept["questions"].as_array().into_iter().flatten();
     assert_eq!(listed.filter(|one| one["label"] == own).count(), 0);
 
-    let (_employer, id) = application_on(&app, alpaca, place).await?;
+    let line = "Right to work in United States: yes, for any employer";
+    app.llm.otherwise(settles_by(line));
     let run = app.applied(&id).await?["runs"][0].clone();
     assert_eq!(run["code"], "needs_answer", "{run:#}");
-    for words in ["Are you authorized to work", own] {
+    assert_eq!(app.told_on_facts(), 2);
+    for words in [own].iter().chain(&sponsorship) {
         assert_eq!(asked(&app, words).await?, None);
     }
+
+    app.llm
+        .otherwise(settles_by("Right to work in the country of the role: yes"));
+    let (_employer, id) = application_on(&app, alpaca, place).await?;
+    app.applied(&id).await?;
+    assert!(asked(&app, "Are you authorized to work").await?.is_some());
     app.closed().await
 }
 

@@ -12,7 +12,7 @@ use super::ask::{self, Material};
 use super::contact::{Contact, mark_those_of_another};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::once::Fact;
-use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
+use super::rules::{Decision, Fill, Me, Part, SOURCE, Topic, is_phone_code};
 use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, PageError, Watched};
 use crate::clock::Deadline;
@@ -58,6 +58,8 @@ pub(super) struct Asked {
     pub head: Option<String>,
     /// What the form said of the last answer.
     pub error: Option<String>,
+    /// The facts of the candidate that it asks for. No line of the resume answers such a question.
+    pub topics: Vec<Topic>,
 }
 
 /// What the app decided for 1 field.
@@ -352,6 +354,7 @@ impl Filler {
         let mut asked = Vec::new();
         let mut unknown = Vec::new();
         let mut keys = Vec::new();
+        let mut waits_for = Vec::new();
         for mut spot in spots {
             let wrong = self.wrong.get(&spot.key);
             spot.field.required |= wrong.is_some();
@@ -367,12 +370,18 @@ impl Filler {
                 (decision, _) => decision,
             };
             keys.push(spot.key.clone());
+            let topics = self.me.topics(&spot.key, &spot.field);
             match decision {
                 Decision::Fill(fill, source) => self.keep(&spot, &options, Some(fill), source),
                 Decision::Leave => self.keep(&spot, &options, None, Source::LeftEmpty),
                 Decision::AskCandidate => unknown.push(self.asking(&spot, &options)),
-                Decision::AskOnce(asked) => {
-                    unknown.extend(asked.into_iter().map(|asking| (spot.key.clone(), asking)));
+                Decision::AskOnce(asking) => {
+                    waits_for.extend(
+                        topics
+                            .into_iter()
+                            .filter(|topic| topic.is_settled_at_once()),
+                    );
+                    unknown.push((spot.key, asking));
                 }
                 Decision::NeedsFile => {
                     let label = spot.field.label;
@@ -383,6 +392,7 @@ impl Filler {
                     return Err(Stop::new(status, ErrorCode::NameNeeded, label));
                 }
                 Decision::AskModel => asked.push(Asked {
+                    topics,
                     head: self.me.head(&spot.key).cloned(),
                     error: wrong.map(|wrong| wrong.error.clone()),
                     options,
@@ -390,6 +400,7 @@ impl Filler {
                 }),
             }
         }
+        asked.retain(|one| !one.topics.iter().any(|topic| waits_for.contains(topic)));
         if !asked.is_empty() {
             let mut answers = ask::answers(&self.run, &self.material, &asked).await?;
             for (at, asked) in asked.into_iter().enumerate() {
