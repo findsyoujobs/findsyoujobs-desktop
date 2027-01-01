@@ -1499,6 +1499,7 @@
       "checkpoint": "{{site}} veut vérifier que c'est bien vous",
       "to_continue": "{{site}} fonctionne à nouveau",
       "paused": "{{site}} en pause jusqu'au : {{when}}",
+      "over": "{{site}} en pause jusqu'à ce que l'app puisse le lire",
       "for_good": "{{site}} limite votre compte pour de bon",
       "read": "réponses lues : {{when}}",
       "never_read": "réponses pas encore lues",
@@ -1640,6 +1641,7 @@
       "to_continue": "En pause jusqu'à ce que vous appuyiez sur « Continuer l'envoi ».",
       "off": "En pause jusqu'à ce que vous reconnectiez {{site}}.",
       "until": "En pause jusqu'au : {{when}}.",
+      "over": "En pause jusqu'à ce que l'app puisse lire {{site}}.",
       "for_good": "En pause. {{site}} limite votre compte pour de bon.",
       "asks_off": "En pause. La demande de recommandations est désactivée dans Réglages."
     },
@@ -1776,6 +1778,7 @@
       "limit": "{{site}} a affiché une limite, constaté : {{when}}.",
       "restricted": "{{site}} a limité votre compte, constaté : {{when}}.",
       "until": "Tout ce que l'app fait sur {{site}} est en pause jusqu'au : {{when}}.",
+      "over": "Cette pause est finie. L'app reprend dès qu'elle peut lire {{site}}.",
       "until_invites": "Les invitations sont en pause jusqu'au : {{when}}.",
       "until_messages": "Les messages sont en pause jusqu'au : {{when}}.",
       "until_searches": "L'app ne cherche plus de nouvelles personnes jusqu'au : {{when}}.",

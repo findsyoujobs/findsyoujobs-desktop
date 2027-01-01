@@ -1510,6 +1510,7 @@
       "checkpoint": "{{site}} chce sprawdzić, czy to Ty",
       "to_continue": "{{site}} znów działa",
       "paused": "{{site}} wstrzymany do: {{when}}",
+      "over": "{{site}} wstrzymany, aż aplikacja go odczyta",
       "for_good": "{{site}} ogranicza Twoje konto na stałe",
       "read": "odpowiedzi przeczytane: {{when}}",
       "never_read": "odpowiedzi jeszcze nieprzeczytane",
@@ -1652,6 +1653,7 @@
       "to_continue": "Wstrzymane, aż naciśniesz „Wysyłaj dalej”.",
       "off": "Wstrzymane, aż ponownie połączysz {{site}}.",
       "until": "Wstrzymane do: {{when}}.",
+      "over": "Wstrzymane, aż aplikacja odczyta {{site}}.",
       "for_good": "Wstrzymane. {{site}} ogranicza Twoje konto na stałe.",
       "asks_off": "Wstrzymane. Proszenie o polecenia jest wyłączone w Ustawieniach."
     },
@@ -1793,6 +1795,7 @@
       "limit": "{{site}} pokazał limit, zauważono: {{when}}.",
       "restricted": "{{site}} ograniczył Twoje konto, zauważono: {{when}}.",
       "until": "Wszystko, co aplikacja robi na {{site}}, jest wstrzymane do: {{when}}.",
+      "over": "Ta przerwa się skończyła. Aplikacja wznowi pracę, gdy odczyta {{site}}.",
       "until_invites": "Zaproszenia są wstrzymane do: {{when}}.",
       "until_messages": "Wiadomości są wstrzymane do: {{when}}.",
       "until_searches": "Aplikacja nie szuka nowych osób do: {{when}}.",

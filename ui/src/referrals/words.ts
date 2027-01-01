@@ -110,6 +110,11 @@ export function pauseOfAll({ pauses }: PeopleAccount): SitePause | undefined {
   return pauses.find(({ meter }) => meter === null);
 }
 
+/** Tells if the time that a pause names has passed. The app goes on once it has read the site. */
+export function isOver({ until }: SitePause): boolean {
+  return until !== null && until <= Date.now();
+}
+
 /** Tells if nothing goes out now, because of the site or because the candidate has to do something there. */
 export function isHeld(account: PeopleAccount): boolean {
   return account.state !== "connected" || pauseOfAll(account) !== undefined;
@@ -142,7 +147,10 @@ function held(shell: Ready, account: PeopleAccount): string {
   if (state === "checkpoint") return t("referrals.held.checkpoint", { site });
   if (state === "to_continue") return t("referrals.held.to_continue");
   if (state === "off") return t("referrals.held.off", { site });
-  if (pause !== undefined) return pause.until === null ? t("referrals.held.for_good", { site }) : t("referrals.held.until", { when: stamp(shell, pause.until) });
+  if (pause !== undefined) {
+    if (pause.until === null) return t("referrals.held.for_good", { site });
+    return isOver(pause) ? t("referrals.held.over", { site }) : t("referrals.held.until", { when: stamp(shell, pause.until) });
+  }
   return settings.asks_first ? t("referrals.step.soon") : t("referrals.held.asks_off");
 }
 

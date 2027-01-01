@@ -1488,6 +1488,7 @@
       "checkpoint": "{{site}} wants to check that it is you",
       "to_continue": "{{site}} works again",
       "paused": "{{site}} paused until {{when}}",
+      "over": "{{site}} paused until the app can read it",
       "for_good": "{{site}} limits your account for good",
       "read": "replies read {{when}}",
       "never_read": "replies not read yet",
@@ -1628,6 +1629,7 @@
       "to_continue": "Paused until you press Continue sending.",
       "off": "Paused until you connect {{site}} again.",
       "until": "Paused until {{when}}.",
+      "over": "Paused until the app can read {{site}}.",
       "for_good": "Paused. {{site}} limits your account for good.",
       "asks_off": "Paused. Asking for referrals is off in Settings."
     },
@@ -1759,6 +1761,7 @@
       "limit": "{{site}} showed a limit, seen {{when}}.",
       "restricted": "{{site}} limited your account, seen {{when}}.",
       "until": "Everything the app does on {{site}} is paused until {{when}}.",
+      "over": "That pause is over. The app goes on once it can read {{site}}.",
       "until_invites": "Invites are paused until {{when}}.",
       "until_messages": "Messages are paused until {{when}}.",
       "until_searches": "The app looks for no new people until {{when}}.",

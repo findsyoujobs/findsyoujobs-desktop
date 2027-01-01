@@ -3,7 +3,7 @@ import type { BackOff, MeterUse, PeopleAccount, PeopleMembership, PeopleMeter } 
 import { count, daysWords, moment } from "../discover/words";
 import { Failure } from "../Failure";
 import type { ReferralsStore } from "../referrals/store";
-import { isHeld } from "../referrals/words";
+import { isHeld, isOver, pauseOfAll } from "../referrals/words";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { Switch } from "../Switch";
@@ -34,13 +34,15 @@ export function Account({ shell, store, account }: Props) {
   }
   const line = [`${t(`referrals.membership.${chosen.membership}`)}.`, checked_at === null ? "" : t("mailbox.last_read", { time: moment(settings.language, checked_at) })].filter((part) => part !== "").join(" ");
   const held = isHeld(account);
+  const pause = pauseOfAll(account);
+  const canCheck = !is_reading && (pause === undefined || isOver(pause));
   return (
     <Row title={t("referrals.settings.connected", { name })} icon="people" accent line={line}>
       <p role="status" className={`rounded-full px-[9px] py-[3px] text-11.5 font-bold ${held ? "bg-warnSoft text-warnInk" : "bg-goodSoft text-goodInk"}`}>
         {t(is_reading ? "mailbox.state.checking" : held ? "referrals.standing.paused" : "mailbox.state.working")}
       </p>
       {state === "connected" ? (
-        <button type="button" disabled={is_reading || held} onClick={store.check} className={quiet}>
+        <button type="button" disabled={!canCheck} onClick={store.check} className={quiet}>
           {t("mailbox.check_now")}
         </button>
       ) : (

@@ -385,6 +385,17 @@ test("with the app's own limit on searches spent, each Find button is off and sa
   for (const find of screen.getAllByRole<HTMLButtonElement>("button", { name: /^Find 10 more people/ })) expect(find.disabled).toBe(false);
 });
 
+test("a signed-out account shows no time for the next search", async () => {
+  await open(story({ state: "signed_out", next_search_at: the9th }));
+  expect(screen.getAllByRole("button", { name: /^Find 10 more people/ }).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/^Next search/)).toBeNull();
+});
+
+test("a pause with its time over names no time on the account", async () => {
+  await open(story({ pauses: [{ signal: "throttled", meter: null, since: 0, until: 1 }] }));
+  expect(screen.getByText("LinkedIn paused until the app can read it")).toBeTruthy();
+});
+
 test("a hidden limit stays hidden when another one ends, and a new one shows", async () => {
   const on = (meter: LimitOn, since: number): SitePause => ({ signal: "limit", meter, since, until: the9th });
   const core = story({ pauses: [on("invites", 1), on("searches", 2)], next_search_at: the9th });
@@ -405,6 +416,7 @@ const stops: readonly [string, Partial<PeopleAccount>, RegExp, RegExp, [string, 
   ["a check for humans", { state: "checkpoint" }, /^LinkedIn wants to check that it is you, seen .*Only you can do that check\./, /^Paused until you do the check of LinkedIn\.$/, ["Open the check", "people.connect"]],
   ["after the check", { state: "to_continue" }, /^LinkedIn works again after the check\./, /^Paused until you press Continue sending\.$/, ["Continue sending", "people.resume"]],
   ["throttled", { pauses: [{ signal: "throttled", meter: null, since: 0, until: the9th }], next_search_at: the9th }, /^LinkedIn asked the app to slow down, .*is paused until Jan 9\b/, /^Paused until Jan 9\b/, undefined],
+  ["throttled, with the time over and the site not read yet", { pauses: [{ signal: "throttled", meter: null, since: 0, until: 1 }] }, /^LinkedIn asked the app to slow down, [^.]*\. That pause is over\. The app goes on once it can read LinkedIn\. Applications keep going out\.$/, /^Paused until the app can read LinkedIn\.$/, undefined],
   ["restricted", { pauses: [{ signal: "restricted", meter: null, since: 0, until: the9th }], next_search_at: the9th }, /^LinkedIn limited your account, .*is paused until Jan 9\b.*at most 13 invites a day\. Applications keep going out\.$/, /^Paused until Jan 9\b/, undefined],
   ["restricted for good", { pauses: [{ signal: "restricted", meter: null, since: 0, until: null }] }, /names no end, so the app does nothing more there\./, /^Paused\. LinkedIn limits your account for good\.$/, undefined],
 ];

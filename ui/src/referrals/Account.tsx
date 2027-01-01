@@ -2,7 +2,7 @@ import type { MeterUse, PeopleAccount } from "../api/types";
 import { count } from "../discover/words";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
-import { pauseOfAll, stamp, stampDay } from "./words";
+import { isOver, pauseOfAll, stamp, stampDay } from "./words";
 
 /** What the strip says of the account: who it is, or why nothing goes out. */
 export function accountName(shell: Ready, account: PeopleAccount): string {
@@ -12,7 +12,10 @@ export function accountName(shell: Ready, account: PeopleAccount): string {
   if (state === "signed_out") return t("referrals.account.signed_out", { site });
   if (state === "checkpoint") return t("referrals.account.checkpoint", { site });
   if (state === "to_continue") return t("referrals.account.to_continue", { site });
-  if (pause !== undefined) return pause.until === null ? t("referrals.account.for_good", { site }) : t("referrals.account.paused", { site, when: stamp(shell, pause.until) });
+  if (pause !== undefined) {
+    if (pause.until === null) return t("referrals.account.for_good", { site });
+    return isOver(pause) ? t("referrals.account.over", { site }) : t("referrals.account.paused", { site, when: stamp(shell, pause.until) });
+  }
   return t("referrals.account.named", { name, site });
 }
 

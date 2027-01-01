@@ -4,7 +4,7 @@ import { count } from "../discover/words";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import type { ReferralsStore } from "./store";
-import { queued, stamp } from "./words";
+import { isOver, queued, stamp } from "./words";
 
 type Told = { isWarning: boolean; icon: IconName; title: string; line: string; act?: { words: string; go: () => void } };
 
@@ -31,8 +31,9 @@ function told(shell: Ready, store: ReferralsStore, account: PeopleAccount, waiti
   const title = t(`referrals.banner.${signal}`, { site, when: stamp(shell, newest(account)) });
   if (until === null) return { isWarning: false, icon: "shield", title, line: t("referrals.banner.for_good", { site }) };
   const day = meters.find((use) => use.meter === "invites")?.windows.find(({ span }) => span === "day");
+  const ends = pauses.flatMap(({ meter, until }) => (until === null ? [] : [t(meter === null ? "referrals.banner.until" : `referrals.banner.until_${meter}`, { site, when: stamp(shell, until) })]));
   const lines = [
-    ...pauses.flatMap(({ meter, until }) => (until === null ? [] : [t(meter === null ? "referrals.banner.until" : `referrals.banner.until_${meter}`, { site, when: stamp(shell, until) })])),
+    ...(isOver(first) ? [t("referrals.banner.over", { site })] : ends),
     ...(signal === "restricted" && day ? [t("referrals.banner.then", { number: count(settings.language, day.most) })] : []),
     t("referrals.banner.goes_on"),
   ];

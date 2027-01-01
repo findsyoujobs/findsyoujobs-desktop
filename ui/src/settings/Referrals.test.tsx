@@ -75,6 +75,17 @@ test("while the site pauses all work, the account shows Paused and Check now is 
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check now" }).disabled).toBe(true);
 });
 
+test("once the time of a pause is over, Check now is on, also if the app could not read the site then", async () => {
+  const core = connected();
+  const until = Date.now() - 1;
+  core.referrals.change({ pauses: [{ signal: "throttled", meter: null, since: until - 3_600_000, until }] });
+  const { user } = await launch(core);
+  expect(screen.getByText("Paused", { selector: "[role=status]" })).toBeTruthy();
+  expect(screen.queryByText(/paused until \d/i)).toBeNull();
+  await press(user, "Check now");
+  await waitFor(() => expect(sent(core, "people.check")).toEqual([{}]));
+});
+
 const picks: readonly [string, string, PeoplePatch][] = [
   ["What the invite says", "A bare invite, then the ask after they accept", { note_asks: false }],
   ["People per job", "4", { people_per_job: 4 }],

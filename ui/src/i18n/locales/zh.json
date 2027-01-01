@@ -1488,6 +1488,7 @@
       "checkpoint": "{{site}} 想确认是你本人",
       "to_continue": "{{site}} 恢复正常",
       "paused": "{{site}} 暂停至 {{when}}",
+      "over": "{{site}} 暂停中，等应用能读取它",
       "for_good": "{{site}} 永久限制了你的账号",
       "read": "回复读取于 {{when}}",
       "never_read": "还没有读取回复",
@@ -1628,6 +1629,7 @@
       "to_continue": "暂停中，等你按“继续发送”。",
       "off": "暂停中，等你重新连接 {{site}}。",
       "until": "暂停至 {{when}}。",
+      "over": "暂停中，等应用能读取 {{site}}。",
       "for_good": "已暂停。{{site}} 永久限制了你的账号。",
       "asks_off": "已暂停。设置中关闭了请求内推。"
     },
@@ -1759,6 +1761,7 @@
       "limit": "{{site}} 显示了上限，发现于 {{when}}。",
       "restricted": "{{site}} 限制了你的账号，发现于 {{when}}。",
       "until": "应用在 {{site}} 上的一切操作暂停至 {{when}}。",
+      "over": "这次暂停已结束。应用能读取 {{site}} 后就会继续。",
       "until_invites": "邀请暂停至 {{when}}。",
       "until_messages": "消息暂停至 {{when}}。",
       "until_searches": "应用在 {{when}} 之前不再寻找新的人。",

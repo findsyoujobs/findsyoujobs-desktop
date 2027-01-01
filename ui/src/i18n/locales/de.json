@@ -1488,6 +1488,7 @@
       "checkpoint": "{{site}} will prüfen, ob du es bist",
       "to_continue": "{{site}} geht wieder",
       "paused": "{{site}} angehalten bis {{when}}",
+      "over": "{{site}} angehalten, bis die App es lesen kann",
       "for_good": "{{site}} schränkt dein Konto dauerhaft ein",
       "read": "Antworten gelesen: {{when}}",
       "never_read": "Antworten noch nicht gelesen",
@@ -1628,6 +1629,7 @@
       "to_continue": "Angehalten, bis du „Weiter senden“ drückst.",
       "off": "Angehalten, bis du {{site}} wieder verbindest.",
       "until": "Angehalten bis {{when}}.",
+      "over": "Angehalten, bis die App {{site}} lesen kann.",
       "for_good": "Angehalten. {{site}} schränkt dein Konto dauerhaft ein.",
       "asks_off": "Angehalten. Das Fragen nach Empfehlungen ist in den Einstellungen aus."
     },
@@ -1759,6 +1761,7 @@
       "limit": "{{site}} hat eine Grenze gezeigt, bemerkt: {{when}}.",
       "restricted": "{{site}} hat dein Konto eingeschränkt, bemerkt: {{when}}.",
       "until": "Alles, was die App auf {{site}} macht, ist angehalten bis {{when}}.",
+      "over": "Diese Pause ist vorbei. Die App macht weiter, sobald sie {{site}} lesen kann.",
       "until_invites": "Einladungen sind angehalten bis {{when}}.",
       "until_messages": "Nachrichten sind angehalten bis {{when}}.",
       "until_searches": "Die App sucht keine neuen Personen bis {{when}}.",

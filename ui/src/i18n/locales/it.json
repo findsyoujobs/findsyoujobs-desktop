@@ -1499,6 +1499,7 @@
       "checkpoint": "{{site}} vuole verificare che sei tu",
       "to_continue": "{{site}} funziona di nuovo",
       "paused": "{{site}} in pausa fino a: {{when}}",
+      "over": "{{site}} in pausa finché l'app non riesce a leggerlo",
       "for_good": "{{site}} limita il tuo account per sempre",
       "read": "risposte lette: {{when}}",
       "never_read": "risposte non ancora lette",
@@ -1640,6 +1641,7 @@
       "to_continue": "In pausa finché non premi «Continua a inviare».",
       "off": "In pausa finché non colleghi di nuovo {{site}}.",
       "until": "In pausa fino a: {{when}}.",
+      "over": "In pausa finché l'app non riesce a leggere {{site}}.",
       "for_good": "In pausa. {{site}} limita il tuo account per sempre.",
       "asks_off": "In pausa. La richiesta di segnalazioni è disattivata in Impostazioni."
     },
@@ -1776,6 +1778,7 @@
       "limit": "{{site}} ha mostrato un limite, visto: {{when}}.",
       "restricted": "{{site}} ha limitato il tuo account, visto: {{when}}.",
       "until": "Tutto ciò che l'app fa su {{site}} è in pausa fino a: {{when}}.",
+      "over": "Quella pausa è finita. L'app riprende appena riesce a leggere {{site}}.",
       "until_invites": "Gli inviti sono in pausa fino a: {{when}}.",
       "until_messages": "I messaggi sono in pausa fino a: {{when}}.",
       "until_searches": "L'app non cerca nuove persone fino a: {{when}}.",
