@@ -740,7 +740,7 @@ A page that went dead shows "No frame since 9:42:08" and "Greenhouse answered no
 - A field that the page holds has a check, whose hover says when the app read it back. A file has the same check, because the app reads it back too. The field of now says "Typing now" or "Writing now".
 - A row that waits for the candidate has the button of the strip under the page: "Hand back" or "Take control".
 - An ended run ends in 1 row with the strip's own words, such as "Sent. The employer has it." or "Not sent. You stopped it." If the app can't tell whether the form went out, the row asks "Did the employer get it?" with "Yes, they have it" and "No, it did not arrive".
-- The list grows at its end and inside the page of now, and no row moves. It keeps the field of now in sight until the candidate points at the list.
+- The list grows at its end and inside the page of now, and no row moves. It keeps the field of now in the upper 60% of the list, so the next steps show under it, until the candidate points at the list.
 
 The boards draw 5 things that the log does not have: the count of steps, "Copy the step log", the line with the time, the cost and the model calls, the link "Accounts and codes", and the boxes "Add a solver key" and "Read the page again". No action of the app backs the last 2.
 

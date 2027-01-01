@@ -77,7 +77,7 @@ export function StepLog({ shell: { t, settings }, steps, unread, run, sending, h
   return (
     <section aria-label={t("steps.title")} className={`flex shrink-0 flex-col border-s border-line bg-panel ${wide ? "w-[360px]" : "w-[300px]"}`}>
       <h2 className="px-3.5 pt-[13px] pb-[11px] text-14 font-extrabold">{t("steps.title")}</h2>
-      <ol tabIndex={0} aria-label={t("steps.title")} className="min-h-0 flex-1 scroll-pane px-3.5 pb-casey motion-safe:scroll-smooth">
+      <ol tabIndex={0} aria-label={t("steps.title")} className="scroll-pane min-h-0 flex-1 scroll-pb-[40%] px-3.5 pb-casey motion-safe:scroll-smooth">
         {rows.map(({ kind, state, at: began, page, fields }, index) => {
           const line = lines[kind];
           const isCurrent = index === current;
