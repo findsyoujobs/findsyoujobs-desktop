@@ -18,7 +18,7 @@ import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
 import { ScoringBar } from "./ScoringBar";
 import { Unread } from "./Unread";
-import { ago, boardName, count, moment, nextScan, parts, payEnds, place, unclearWords, unreadBoards } from "./words";
+import { ago, boardName, comingScan, count, moment, parts, payEnds, place, soon, unclearWords, unreadBoards } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed", "left_out"];
 const nearTheEnd = 800;
@@ -53,16 +53,15 @@ function Status({ shell: { t, settings }, shown }: { shell: Ready; shown: Shown 
     const [done, total, found] = (going.progress_note?.split("/") ?? []).map((number) => count(language, Number(number)));
     return <span className="font-bold text-accText">{total === undefined ? t("discover.scanning") : t("discover.scanning_of", { done, total, found })}</span>;
   }
-  if (ended === undefined) return t("discover.never");
-  const when = moment(language, ended.finished_at ?? ended.created_at);
-  return brokenScan(shown) === undefined ? t("discover.updated", { when }) : <span className="font-bold text-warnInk">{t("discover.scan_failed", { when })}</span>;
-}
-
-/** Who started the scan that the line above names, when the user did not, and when the next one starts. */
-function schedule({ t, settings }: Ready, shown: Shown): string {
-  const { going, ended } = shown.scans;
-  const by = (going ?? ended)?.requested_by === "schedule" ? t("discover.by_schedule") : "";
-  return joined(by, nextScan(t, settings.language, shown));
+  const next = comingScan(t, language, shown);
+  if (ended === undefined) return joined(t("discover.never"), next);
+  const when = soon(language, ended.finished_at ?? ended.created_at);
+  if (brokenScan(shown) === undefined) return joined(t("discover.last_scan", { when }), next);
+  return (
+    <>
+      <span className="font-bold text-warnInk">{t("discover.scan_failed", { when })}</span> {next}
+    </>
+  );
 }
 
 function ScanFailure({ shell: { t, settings }, store, shown }: Omit<Props, "state"> & { shown: Shown }) {
@@ -395,7 +394,6 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
           <p role="status" className="text-12.5 font-medium text-mute">
             <Status shell={shell} shown={shown} />
           </p>
-          <p className="text-12.5 font-medium text-mute">{schedule(shell, shown)}</p>
         </div>
         {noted !== null && <ScanNotes shell={shell} store={store} lastScan={noted} missing={shown.missing} openUnread={() => open("unread")} />}
         <ScanFailure shell={shell} store={store} shown={shown} />

@@ -80,6 +80,12 @@ export function moment(language: string, at: number): string {
   return new Intl.DateTimeFormat(language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
 }
 
+/** A moment near now, such as "9:00 AM" today and "Dec 25, 9:00 AM" on another day. */
+export function soon(language: string, at: number): string {
+  const isToday = new Date(at).toDateString() === new Date().toDateString();
+  return isToday ? new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(at) : moment(language, at);
+}
+
 /** What the last scan got from a job board, and when. */
 export function lastRead(t: Translate, language: string, read: LastRead | null): string {
   if (read === null) return t("discover.follow.unread");
@@ -91,6 +97,12 @@ export function nextScan(t: Translate, language: string, { scan_every, next_scan
   if (scan_every === "app_open") return t("discover.next_open");
   if (scan_every === "off") return t("discover.next_press", { scan: t("discover.scan") });
   return next_scan_at === null ? "" : t("discover.next_scan", { when: moment(language, next_scan_at) });
+}
+
+/** The next scan in a few words, beside the last one. It says nothing if only a press starts it. */
+export function comingScan(t: Translate, language: string, { scan_every, next_scan_at }: Pick<Sources, "scan_every" | "next_scan_at">): string {
+  if (scan_every === "app_open") return t("discover.next_opens");
+  return next_scan_at === null ? "" : t("discover.next", { when: soon(language, next_scan_at) });
 }
 
 /** How long work took, such as "7 minutes 24 seconds", or "7m 24s" when it is narrow. */

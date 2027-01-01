@@ -93,13 +93,14 @@
     "jobs": "Empleos encontrados",
     "scanning": "Buscando",
     "scanning_of": "Buscando, {{done}} de {{total}} fuentes. Empleos nuevos: {{found}}",
-    "never": "Aún no hay ninguna búsqueda",
-    "updated": "Actualizado: {{when}}",
-    "scan_failed": "La búsqueda falló: {{when}}",
+    "never": "Aún no hay ninguna búsqueda.",
+    "last_scan": "Última búsqueda: {{when}}.",
+    "scan_failed": "La búsqueda falló: {{when}}.",
     "next_scan": "Próxima búsqueda: {{when}}.",
     "next_open": "La próxima búsqueda empieza cuando abras la app.",
     "next_press": "La próxima búsqueda empieza cuando pulses «{{scan}}».",
-    "by_schedule": "El horario inició esta búsqueda.",
+    "next": "Próxima: {{when}}.",
+    "next_opens": "Próxima: cuando abras la app.",
     "scan_broke": "La búsqueda del {{when}} falló",
     "interrupted": "La app se cerró durante la búsqueda.",
     "no_network": "La app no pudo conectarse a ninguna bolsa de empleo. Revisa tu red.",
@@ -307,7 +308,7 @@
     "not_wanted": "Ningún empleo nuevo encaja con lo que buscas",
     "change_wanted": "Cambiar lo que buscas",
     "apply": "Empezar candidatura",
-    "apply_line": "«Empezar candidatura» escribe un currículum para este empleo con 1 a 3 llamadas a tu modelo de IA y lo pone en Candidaturas. No envía nada.",
+    "apply_line": "Escribe un currículum para este empleo. No envía nada.",
     "applied": {
       "title": "Candidatura empezada.",
       "writing": "La app está escribiendo un currículum para ella. No se envía nada.",
@@ -535,7 +536,7 @@
     "from_resume": "Sugeridos a partir de tu currículum: {{number}}",
     "suggest": "Sugerir puestos a partir de mi currículum",
     "again": "Sugerir de nuevo",
-    "one_call": "Es 1 llamada a tu modelo de IA.",
+    "one_call": "1 llamada de IA.",
     "reading": "Tu modelo de IA está leyendo tu currículum.",
     "read": "{{model}} leyó tu currículum.",
     "paid": {
@@ -674,7 +675,7 @@
       "covers": "sin coste adicional",
       "used_up": "agotado por ahora",
       "extra": "agotado, cada llamada cuesta aparte",
-      "no_call": "Hasta que tu plan se renueve, «Probar» no inicia ninguna llamada.",
+      "no_call": "No inicia ninguna llamada hasta que tu plan se renueve.",
       "install": "Cómo instalarlo",
       "connect": "Conectar",
       "none": "Ninguna app de IA tiene la sesión iniciada en este ordenador. Si pagas un plan de Claude, configura Claude Code aquí abajo. La app todavía no puede usar los planes de ChatGPT, Gemini o Grok."
@@ -702,26 +703,25 @@
     "key_optional": "Clave API, si tu servidor la pide",
     "address": "Dirección",
     "key_note": "La clave se queda en el llavero de este ordenador. La app solo la envía a este proveedor.",
-    "check_note": "La comprobación es 1 llamada pequeña.",
-    "test_note": "«Probar» hace 1 llamada pequeña.",
-    "connecting_reads": "Cuando conectas un proveedor, su modelo lee tu currículum 1 vez para sugerir puestos.",
-    "work_reads": "Cuando das el trabajo a un modelo, este lee tu currículum 1 vez para sugerir puestos.",
+    "check_note": "1 llamada pequeña de IA.",
+    "few_calls": "De 1 a 3 llamadas de IA.",
+    "reads": "El modelo lee tu currículum 1 vez y sugiere puestos.",
     "call_cost": {
-      "per_call": "Esta llamada probablemente cuesta menos de 2 céntimos.",
-      "small": "Esta llamada cuesta una fracción de céntimo.",
-      "plan": "Esta llamada usa tu plan. Solo cuesta más si el plan está agotado.",
-      "plan_only": "Esta llamada usa tu plan. Si el plan está agotado, la app detiene la llamada, y una parte aún puede costar aparte.",
+      "per_call": "Probablemente cuesta menos de 2 céntimos.",
+      "small": "Cuesta una fracción de céntimo.",
+      "plan": "Con tu plan. Cuesta más cuando el plan se agota.",
+      "plan_only": "Con tu plan. Puede costar más cuando el plan se agota.",
       "covered": "Tu plan cubre la llamada.",
-      "free": "Esta llamada no cuesta nada.",
-      "unknown": "Con un plan, esta llamada solo cuesta más si el plan está agotado. Si pagas por cada llamada, probablemente cuesta menos de 2 céntimos."
+      "free": "No cuesta nada.",
+      "unknown": "Probablemente cuesta menos de 2 céntimos, o usa tu plan."
     },
     "each_cost": {
       "per_call": "Cada llamada probablemente cuesta menos de {{cost}}.",
-      "plan": "Cada llamada usa tu plan. Solo cuesta más si el plan está agotado.",
-      "plan_only": "Cada llamada usa tu plan. Si el plan está agotado, la app detiene la llamada, y una parte aún puede costar aparte.",
+      "plan": "Con tu plan. Cuesta más cuando el plan se agota.",
+      "plan_only": "Con tu plan. Puede costar más cuando el plan se agota.",
       "covered": "Tu plan cubre cada llamada.",
       "free": "Cada llamada es gratis.",
-      "unknown": "Con un plan, una llamada solo cuesta más si el plan está agotado. Si pagas por cada llamada, probablemente cuesta menos de {{cost}}."
+      "unknown": "Cada llamada probablemente cuesta menos de {{cost}}, o usa tu plan."
     },
     "all_cost": {
       "per_call": "La app puede repetir una llamada fallida. A partir de {{total}} en total no inicia más. Una llamada en curso puede acabar por encima.",
@@ -776,8 +776,8 @@
     "paused_until": "En pausa hasta {{when}}",
     "waits": "Cómo espera el trabajo de IA",
     "at_once": "Llamadas a la vez",
-    "at_once_line": "Cuántos empleos puntúa la app al mismo tiempo. Con más de 8, tu proveedor puede rechazar llamadas y la app espera.",
-    "at_once_plan": "Cuántos empleos puntúa la app al mismo tiempo. Con tu plan se hacen como máximo {{most}} llamadas a la vez, para todo el trabajo de la app.",
+    "at_once_line": "Empleos que la app puntúa al mismo tiempo. Con más de 8, tu proveedor puede rechazar llamadas.",
+    "at_once_plan": "Empleos que la app puntúa al mismo tiempo. Con tu plan se hacen como máximo {{most}} llamadas de IA a la vez.",
     "extra": "Uso extra de pago",
     "extra_line": "Cuando tu plan se agota, la app sigue y cada llamada cuesta dinero, si tu cuenta lo permite. Mientras esto está desactivado, el trabajo espera hasta que tu plan se renueve. Las llamadas que lo descubren aún pueden costar una parte."
   },
@@ -787,7 +787,7 @@
     "retry": "Guardar de nuevo"
   },
   "about": {
-    "version": "Finds you jobs {{version}}",
+    "version": "Versión {{version}}",
     "build": {
       "release": "Versión de lanzamiento.",
       "debug": "Versión de desarrollo."
@@ -799,7 +799,7 @@
     },
     "licence": "Licencia",
     "licence_name": "AGPL-3.0.",
-    "credits": "Créditos",
+    "sources": "Fuentes y datos",
     "fonts": "Las 2 fuentes usan la licencia SIL OFL 1.1.",
     "no_server": "Sin inicio de sesión, sin cuenta y sin servidor nuestro.",
     "data": "Los lugares vienen de GeoNames y los puestos de O*NET, ambos bajo CC BY 4.0. La app modificó los datos."
@@ -1099,7 +1099,6 @@
     "only_yours": "Solo puede usar lo que dice Mi currículum. No añade nada.",
     "edits_go": "Tus cambios no pasan a la versión nueva.",
     "write": "Escribirlo",
-    "cost": "Son de 1 a 3 llamadas a tu modelo de IA.",
     "export": "Exportar PDF",
     "exporting": "Exportando",
     "exported": "Guardado en tu carpeta Descargas como {{file}}",
@@ -1750,8 +1749,7 @@
       "tip_other": "Pide una recomendación a {{number}} personas y envía la candidatura en un plazo de {{days}}",
       "tip_at_once_one": "Pide una recomendación a {{number}} persona y envía la candidatura en el acto",
       "tip_at_once_many": "Pide una recomendación a {{number}} de personas y envía la candidatura en el acto",
-      "tip_at_once_other": "Pide una recomendación a {{number}} personas y envía la candidatura en el acto",
-      "line": "Escribe las peticiones con 1 a 3 llamadas al modelo de IA."
+      "tip_at_once_other": "Pide una recomendación a {{number}} personas y envía la candidatura en el acto"
     },
     "banner": {
       "signed_out": "{{site}} cerró tu sesión, visto: {{when}}.",
