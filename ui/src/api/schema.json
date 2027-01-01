@@ -2926,6 +2926,28 @@
       "title": "FormAnswer",
       "type": "object"
     },
+    "FormPicture": {
+      "description": "The last picture of a form that the app filled.",
+      "properties": {
+        "at": {
+          "description": "When its run ended, or when it began while it goes on.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "png": {
+          "description": "The PNG file in base64.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "png",
+        "at"
+      ],
+      "title": "FormPicture",
+      "type": "object"
+    },
     "FormQuestion": {
       "properties": {
         "answer": {
@@ -4465,6 +4487,27 @@
       ],
       "title": "Language",
       "type": "string"
+    },
+    "LastPicture": {
+      "description": "The output of `apply.picture`.",
+      "properties": {
+        "picture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormPicture"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null while no run took one."
+        }
+      },
+      "required": [
+        "picture"
+      ],
+      "title": "LastPicture",
+      "type": "object"
     },
     "LastRead": {
       "description": "What the last finished scan got from 1 job board.",
@@ -9326,6 +9369,22 @@
           ],
           "type": "object"
         },
+        "apply.picture": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/LastPicture"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "apply.settle": {
           "additionalProperties": false,
           "properties": {
@@ -11008,6 +11067,7 @@
         "applications.update",
         "apply.code",
         "apply.get",
+        "apply.picture",
         "apply.settle",
         "apply.start",
         "apply.take_over",

@@ -207,6 +207,7 @@ Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 
 | `apply.mark_submitted` | Free, ReversibleWrite | "I submitted it" on a run the user finished by hand: evidence channel `user` |
 | `apply.cancel` | Free, ReversibleWrite | Cancels before submit; after the point of no return, the settle rule runs |
 | `apply.runs`, `apply.run` | Free, Read | The history ([R11.25][R11.25]), 1 run with its fields and screenshots |
+| `apply.picture` | Free, Read | The last picture of the form, for the row's split view ([`ui.md` section 4.6][ui-4.6]) |
 | `accounts.list` | Free, Read | The account ledger, without passwords |
 | `notifications.list`, `notifications.read` | Free, Read / ReversibleWrite | [R11.24][R11.24] |
 | `autopilot.settings.get`, `autopilot.settings.set` | Free, Read / ReversibleWrite | Switch, minimum score |
