@@ -2,6 +2,7 @@
 
 mod build;
 mod compare;
+mod entry;
 mod page;
 
 use std::error::Error;

@@ -84,6 +84,11 @@ jobs:
       - name: The doc tests, which nextest does not run
         if: steps.scope.outputs.rust == 'true'
         run: cargo test --workspace --doc
+      - name: The app built without the linkedin crate holds nothing of it
+        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
+        run: |
+          cargo build -p findsyoujobs --bin findsyoujobs --no-default-features
+          python3 .github/scripts/site_name_check.py target/debug/findsyoujobs
       - name: No mutant in the changed Rust survives
         if: runner.os == 'Linux' && env.SLOW == 'true' && steps.scope.outputs.rust == 'true'
         shell: bash

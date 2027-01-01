@@ -53,7 +53,7 @@ fn line(
     let cost = match action.cost {
         Cost::Free => "free",
         Cost::LlmSpend(_) => "a paid model call, or the user's plan",
-        Cost::LinkedInMeter => "the user's LinkedIn limit",
+        Cost::SiteMeter => "the limits of the user's account on the people site",
         Cost::Application => "an application sent to an employer",
     };
     let input = trimmed(contract, input, types);

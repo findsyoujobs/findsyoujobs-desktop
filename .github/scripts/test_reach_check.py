@@ -206,6 +206,15 @@ class Programs(unittest.TestCase):
         programs = "binary_id(=our-core::apply) + binary_id(=our-core::scan)"
         self.assertEqual(command, ["cargo", "nextest", "run", "-p", "our-core", "-E", programs])
 
+    def test_a_machine_without_nextest_is_told_so_in_1_line(self):
+        with tempfile.TemporaryDirectory() as root:
+            cargo = os.path.join(root, "cargo")
+            with open(cargo, "w", encoding="utf-8") as handle:
+                handle.write('#!/bin/sh\n[ "$1" = metadata ] && echo \'{"packages": []}\' && exit\nexit 101\n')
+            os.chmod(cargo, 0o755)
+            with mock.patch.dict(os.environ, PATH=root), self.assertRaisesRegex(SystemExit, r"\ANo cargo-nextest here\. .+\Z"):
+                RUST.command(root, ["crates/core/tests/apply.rs"], "/marks")
+
 
 class ChangedFiles(unittest.TestCase):
     def test_only_the_tests_of_the_language_are_read(self):

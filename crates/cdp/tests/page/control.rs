@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use crate::rig::{Outcome, Rig, done, path, reads, refused, typed};
 use crate::site::fixture;
-use crate::waits::Failure;
+use crate::waits::{Failure, MINUTE, within};
 
 const HEARS: &str = "(() => {
     const heard = [];
@@ -137,6 +137,13 @@ async fn r9_5_the_candidate_drives_only_between_take_control_and_hand_back() -> 
     done(page.forward(&keys)).await?;
     let rows = "[...document.getElementById('editable').children].length";
     assert_ne!(reads(&page, rows).await?, json!(0), "Enter began no line");
+    let pasted = Hand::Text {
+        text: "correct Horse, 9 \u{20ac}".into(),
+    };
+    done(page.forward(&[mouse(Press, on_text), mouse(Release, on_text), pasted])).await?;
+    let holds =
+        "document.getElementById('editable').textContent.includes('correct Horse, 9 \u{20ac}')";
+    assert_eq!(reads(&page, holds).await?, json!(true));
     let mut wheel = mouse(Wheel, on_text);
     if let Hand::Mouse { wheel, .. } = &mut wheel {
         *wheel = 120.0;
@@ -178,6 +185,29 @@ async fn r9_5_a_run_hears_that_the_candidate_took_the_page_and_gave_it_back() ->
     let gone = page.clone();
     done(page.close()).await?;
     let gone = refused(gone.take_control()).await?;
+    assert_eq!(gone.code(), "window_closed");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r9_5_a_press_that_closes_the_window_has_arrived() -> Outcome {
+    const BUSY: &str = "addEventListener('keydown', () => {
+        fetch('/never');
+        for (const since = performance.now(); performance.now() - since < 20_000;);
+    })";
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    reads(&page, BUSY).await?;
+    done(page.take_control()).await?;
+    let mut held = rig.site.held.subscribe();
+    let presses = [key(true, "x", 88), key(false, "x", 88)];
+    let (pressed, closed) = tokio::join!(done(page.forward(&presses)), async {
+        within(MINUTE, held.wait_for(|held| *held > 0)).await??;
+        done(page.close()).await
+    });
+    closed?;
+    pressed?;
+    let gone = refused(page.forward(&presses)).await?;
     assert_eq!(gone.code(), "window_closed");
     Ok(())
 }
