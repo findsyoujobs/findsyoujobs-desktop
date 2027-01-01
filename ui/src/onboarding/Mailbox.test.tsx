@@ -45,7 +45,7 @@ test("R4.23, R4.29: step 6 says what the mailbox is for, advises a new address, 
   await heading("Set up your job search. 4 of 7 ready, 1 skipped.", 1);
   expect(screen.getByText("Step 6 of 7")).toBeTruthy();
   expect(screen.getAllByText("Optional")).toHaveLength(2);
-  expect(await screen.findByText("The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. The app only reads. It sees the sender and the subject of each mail, and opens only mail from hiring sites, from companies you apply to, or with a subject about an application.")).toBeTruthy();
+  expect(await screen.findByText("The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. The app only reads. It opens a mail only when the sender or the subject looks like an answer to an application.")).toBeTruthy();
   expect(text("Best: a new address only for your job search.")).toBeTruthy();
   await vi.waitFor(() => expect(text(`Put it on your resume too, or sign in to ${onResume}, the one it shows now.`)).toBeTruthy());
   const row = document.querySelector<HTMLElement>("li[aria-current=step]");
@@ -60,6 +60,16 @@ test("R4.23, R4.29: step 6 says what the mailbox is for, advises a new address, 
   await heading("LinkedIn");
   expect(asked(core, "onboarding.complete")).toEqual([{ step: "mailbox" }]);
   expect(asked(core, "mail.enable")).toEqual([]);
+});
+
+test("with no address on the resume, step 6 advises a new address and names none", async () => {
+  const core = atMailbox("");
+  core.applying.resumeSays({ email: undefined });
+  await launch(core);
+  await heading("Job-search mailbox");
+  const best = (await screen.findByText("Best: a new address only for your job search.")).parentElement;
+  await vi.waitFor(() => expect(asked(core, "applicant.get")).not.toEqual([]));
+  expect(best?.textContent).toBe("Best: a new address only for your job search.");
 });
 
 test("a sign-in with Google turns the reading of all mail on, shows the mailbox, and Continue goes to step 7", async () => {

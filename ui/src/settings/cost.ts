@@ -1,6 +1,6 @@
 import type { Billing, CallPrice, CostSource, Kind, KnownProvider, LimitUse, UsageSummary } from "../api/types";
 import { count } from "../discover/words";
-import { dollars } from "../dollars";
+import { cents, dollars } from "../dollars";
 import type { Translate } from "../i18n/i18n";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
@@ -63,13 +63,15 @@ export function oneCost(shell: Ready, models: ModelsState, price: CallPrice): st
   return priced(shell, models, price, price.each_usd, (cost) => shell.t("models.each_cost.per_call", { cost }));
 }
 
-/** The spend limit that can stop the calls first and how many it lets through at the price `each`, or nothing if they stay within both. `before` is how many other calls go first. */
+/** The spend limit that can stop the calls first, what is spent of it, and how many calls start before the core holds the rest, at the price `each`. Nothing if they stay within both. The core starts a call while anything is left, so the last one can end over the limit. `before` is how many other calls go first. */
 export function limitWords({ t, settings: { language } }: Ready, { day, month }: UsageSummary, each: number, calls: number, before: number): string {
-  const room = ({ limit_usd, spend_usd }: LimitUse): number => (limit_usd === null ? Infinity : Math.floor((limit_usd - spend_usd) / each + 1e-6) - before);
-  const [{ limit_usd }, fits] = room(month) < room(day) ? ([month, room(month)] as const) : ([day, room(day)] as const);
-  if (limit_usd === null || calls <= fits) return "";
-  const limit = dollars(language, limit_usd);
-  return fits > 0 ? t("models.all_cost.over", { limit, number: count(language, fits) }) : t("models.all_cost.over_none", { limit });
+  const aHair = 1e-6;
+  const left = ({ limit_usd, spend_usd }: LimitUse): number => (limit_usd === null ? Infinity : (limit_usd - spend_usd) / each - before);
+  const first = left(month) < left(day) ? month : day;
+  if (first.limit_usd === null || calls <= left(first) + aHair) return "";
+  const starts = Math.ceil(left(first) - aHair);
+  const money = { spent: cents(language, first.spend_usd), limit: dollars(language, first.limit_usd) };
+  return starts > 0 ? t("models.all_cost.over", { ...money, number: count(language, starts) }) : t("models.all_cost.over_none", money);
 }
 
 /** What the calls of a plan likely cost, by who pays for each kind of its work. Nothing if no call has a known price. */

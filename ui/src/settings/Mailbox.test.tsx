@@ -69,7 +69,7 @@ test("R10.2: until a mailbox is connected, the screen says what the app reads, k
     "What leaves this computer",
     "Which mailbox",
   ]);
-  expect(screen.getByText("The app only reads. It sees the sender and the subject of each mail, and opens only mail from hiring sites, from companies you apply to, or with a subject about an application.")).toBeTruthy();
+  expect(screen.getByText("The app only reads. It opens a mail only when the sender or the subject looks like an answer to an application.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Let the app read my mail" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
   expect(await violations()).toEqual([]);

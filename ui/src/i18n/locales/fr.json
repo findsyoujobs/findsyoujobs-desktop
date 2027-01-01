@@ -94,7 +94,7 @@
   "discover": {
     "jobs": "Offres trouvées",
     "scanning": "Recherche en cours",
-    "scanning_of": "Recherche en cours, {{done}} sources sur {{total}}. Nouvelles offres : {{found}}",
+    "scanning_of": "Recherche en cours, {{done}} sources sur {{total}}. Offres trouvées : {{found}}",
     "never": "Aucune recherche pour l'instant.",
     "last_scan": "Recherche : {{when}}.",
     "scan_failed": "Échec de la recherche.",
@@ -243,7 +243,8 @@
       "read": "Offres : {{number}}, lue : {{when}}",
       "none": "L'app lit les offres ouvertes de chaque entreprise que vous suivez.",
       "close": "Fermer",
-      "left_out": "Écartées, car elles ne correspondent pas à ce que vous cherchez : {{number}}"
+      "left_out": "Écartées, car elles ne correspondent pas à ce que vous cherchez : {{number}}",
+      "again": "La prochaine recherche le relira."
     },
     "sort": "Trier par",
     "best_match": "Meilleure correspondance",
@@ -604,7 +605,7 @@
     },
     "how_often": "À quelle fréquence",
     "look": "Chercher de nouvelles offres",
-    "last_scan": "Sources lues par la dernière recherche : {{number}}, en {{time}}. Nouvelles offres : {{found}}.",
+    "last_scan": "Sources lues par la dernière recherche : {{number}}, en {{time}}. Offres trouvées : {{found}}.",
     "every": {
       "hour": "Chaque heure",
       "four_hours": "Toutes les 4 heures",
@@ -726,8 +727,8 @@
     },
     "all_cost": {
       "per_call": "L'app peut refaire un appel échoué. À partir de {{total}} au total, elle n'en lance plus. Un appel en cours peut finir au-dessus.",
-      "over": "Votre limite de {{limit}} suffit pour environ {{number}} d'entre elles.",
-      "over_none": "Votre limite de {{limit}} ne suffit pour aucune d'entre elles."
+      "over": "Vous avez dépensé {{spent}} sur votre limite de {{limit}}. L'évaluation se met en pause après environ {{number}} de ces offres et peut dépasser la limite.",
+      "over_none": "Vous avez dépensé {{spent}} sur votre limite de {{limit}}. L'évaluation se met en pause avant ces offres."
     },
     "open_keys": "Ouvrir les clés {{name}}",
     "refused": "{{name}} a refusé cette clé.",
@@ -1398,7 +1399,7 @@
     "consent": {
       "title": "Laisser l'app lire vos mails d'emploi",
       "reads": "Ce qu'elle lit",
-      "reads_text": "L'app ne fait que lire. Elle voit l'expéditeur et l'objet de chaque mail, et n'ouvre que les mails des sites de recrutement, ceux des entreprises où vous postulez et ceux dont l'objet parle d'une candidature.",
+      "reads_text": "L'app ne fait que lire. Elle n'ouvre un mail que si l'expéditeur ou l'objet ressemble à une réponse à une candidature.",
       "keeps": "Ce qu'elle garde",
       "keeps_text": "L'expéditeur, l'objet, la date, le type de réponse et un code ou un lien. Tout reste sur cet ordinateur. L'app ne garde pas le texte des mails.",
       "leaves": "Ce qui quitte cet ordinateur",

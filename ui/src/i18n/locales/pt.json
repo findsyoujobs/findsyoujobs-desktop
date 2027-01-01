@@ -94,7 +94,7 @@
   "discover": {
     "jobs": "Vagas encontradas",
     "scanning": "Buscando",
-    "scanning_of": "Buscando, {{done}} de {{total}} fontes. Vagas novas: {{found}}",
+    "scanning_of": "Buscando, {{done}} de {{total}} fontes. Vagas encontradas: {{found}}",
     "never": "Nenhuma busca ainda.",
     "last_scan": "Busca: {{when}}.",
     "scan_failed": "A busca falhou.",
@@ -243,7 +243,8 @@
       "read": "Vagas: {{number}}, lida: {{when}}",
       "none": "O app lê as vagas abertas de cada empresa que você segue.",
       "close": "Fechar",
-      "left_out": "Deixadas de fora, porque não combinam com o que você procura: {{number}}"
+      "left_out": "Deixadas de fora, porque não combinam com o que você procura: {{number}}",
+      "again": "A próxima busca lê o site de novo."
     },
     "sort": "Ordenar por",
     "best_match": "Melhor combinação",
@@ -604,7 +605,7 @@
     },
     "how_often": "Com que frequência",
     "look": "Buscar vagas novas",
-    "last_scan": "Fontes lidas na última busca: {{number}}, em {{time}}. Vagas novas: {{found}}.",
+    "last_scan": "Fontes lidas na última busca: {{number}}, em {{time}}. Vagas encontradas: {{found}}.",
     "every": {
       "hour": "A cada hora",
       "four_hours": "A cada 4 horas",
@@ -726,8 +727,8 @@
     },
     "all_cost": {
       "per_call": "O app pode repetir uma chamada que falhou. A partir de {{total}} no total, não inicia mais nenhuma. Uma chamada em andamento pode terminar acima disso.",
-      "over": "Seu limite de {{limit}} paga cerca de {{number}} delas.",
-      "over_none": "Seu limite de {{limit}} não paga nenhuma delas."
+      "over": "Você gastou {{spent}} do seu limite de {{limit}}. A avaliação pausa depois de cerca de {{number}} destas vagas e pode passar do limite.",
+      "over_none": "Você gastou {{spent}} do seu limite de {{limit}}. A avaliação pausa antes destas vagas."
     },
     "open_keys": "Abrir as chaves de {{name}}",
     "refused": "{{name}} recusou esta chave.",
@@ -1398,7 +1399,7 @@
     "consent": {
       "title": "Deixe o app ler seus e-mails de emprego",
       "reads": "O que ele lê",
-      "reads_text": "O app só lê. Ele vê o remetente e o assunto de cada e-mail, e abre só os de sites de recrutamento, os de empresas em que você se candidata e os que têm um assunto sobre uma candidatura.",
+      "reads_text": "O app só lê. Ele abre um e-mail só quando o remetente ou o assunto parece uma resposta a uma candidatura.",
       "keeps": "O que ele guarda",
       "keeps_text": "O remetente, o assunto, a data, o tipo de resposta e um código ou link. Tudo fica neste computador. O app não guarda o texto dos e-mails.",
       "leaves": "O que sai deste computador",

@@ -92,7 +92,7 @@
   "discover": {
     "jobs": "Gefundene Jobs",
     "scanning": "Suche läuft",
-    "scanning_of": "Suche läuft, {{done}} von {{total}} Quellen. Neue Jobs: {{found}}",
+    "scanning_of": "Suche läuft, {{done}} von {{total}} Quellen. Gefundene Jobs: {{found}}",
     "never": "Noch keine Suche.",
     "last_scan": "Letzte Suche: {{when}}.",
     "scan_failed": "Suche fehlgeschlagen.",
@@ -241,7 +241,8 @@
       "read": "Jobs: {{number}}, gelesen: {{when}}",
       "none": "Die App liest die offenen Jobs jeder Firma, der du folgst.",
       "close": "Schließen",
-      "left_out": "Weggelassen, weil sie nicht zu deiner Jobsuche passen: {{number}}"
+      "left_out": "Weggelassen, weil sie nicht zu deiner Jobsuche passen: {{number}}",
+      "again": "Die nächste Suche liest sie noch einmal."
     },
     "sort": "Sortieren nach",
     "best_match": "Beste Übereinstimmung",
@@ -600,7 +601,7 @@
     },
     "how_often": "Wie oft",
     "look": "Neue Jobs suchen",
-    "last_scan": "Die letzte Suche hat {{number}} Quellen in {{time}} gelesen. Neue Jobs: {{found}}.",
+    "last_scan": "Die letzte Suche hat {{number}} Quellen in {{time}} gelesen. Gefundene Jobs: {{found}}.",
     "every": {
       "hour": "Jede Stunde",
       "four_hours": "Alle 4 Stunden",
@@ -722,8 +723,8 @@
     },
     "all_cost": {
       "per_call": "Die App kann einen gescheiterten Aufruf wiederholen. Ab insgesamt {{total}} startet sie keinen mehr. Ein laufender Aufruf kann darüber enden.",
-      "over": "Dein Limit von {{limit}} reicht für etwa {{number}} davon.",
-      "over_none": "Dein Limit von {{limit}} reicht für keine davon."
+      "over": "Von deinem Limit von {{limit}} sind {{spent}} ausgegeben. Die Bewertung pausiert nach etwa {{number}} dieser Jobs und kann das Limit überschreiten.",
+      "over_none": "Von deinem Limit von {{limit}} sind {{spent}} ausgegeben. Die Bewertung pausiert vor diesen Jobs."
     },
     "open_keys": "Schlüssel bei {{name}} öffnen",
     "refused": "{{name}} hat diesen Schlüssel abgelehnt.",
@@ -1392,7 +1393,7 @@
     "consent": {
       "title": "Lass die App deine Job-Mails lesen",
       "reads": "Was sie liest",
-      "reads_text": "Die App liest nur. Sie sieht Absender und Betreff jeder Mail und öffnet nur Mails von Bewerbungsportalen, von Firmen, bei denen du dich bewirbst, oder mit einem Betreff zu einer Bewerbung.",
+      "reads_text": "Die App liest nur. Sie öffnet eine Mail nur, wenn Absender oder Betreff nach einer Antwort auf eine Bewerbung aussehen.",
       "keeps": "Was sie behält",
       "keeps_text": "Absender, Betreff, Datum, die Art der Antwort und einen Code oder Link. Das bleibt auf diesem Computer. Den Text einer Mail behält die App nicht.",
       "leaves": "Was diesen Computer verlässt",

@@ -924,7 +924,7 @@ test("the last step opens Discover on the scan it started, and no empty screen c
   expect(document.querySelectorAll("[data-skeleton]")).toHaveLength(1);
   answer();
   expect(await screen.findByText("I'm looking for your first jobs.")).toBeTruthy();
-  expect(screen.getByText("Scanning, 0 of 356 sources. New jobs: 0")).toBeTruthy();
+  expect(screen.getByText("Scanning, 0 of 356 sources. Jobs found: 0")).toBeTruthy();
   expect(screen.queryByText("No jobs yet")).toBeNull();
   expect(asked(core, "scan.run")).toEqual([]);
 });
