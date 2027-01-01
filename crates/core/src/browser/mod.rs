@@ -4,6 +4,7 @@
 mod chrome;
 mod error;
 mod hang;
+mod held_back;
 mod identity;
 mod installed;
 pub mod live;
@@ -19,6 +20,7 @@ pub use findsyoujobs_cdp::page::{
 
 pub use chrome::installed_at;
 pub use error::BrowserError;
+pub use held_back::HeldBack;
 pub use identity::{Identity, Screen};
 pub use installed::{BrowserStatus, InstalledChrome, status};
 pub use live::{Answers, Frame, Live, Watched};
@@ -67,15 +69,27 @@ impl Host {
 
     /// Starts the Chrome that prints and the one that visits sites, unless they run. The second waits for the
     /// first, because only the first start has to read Chrome from the disk.
-    pub async fn start(&self) -> Result<(), BrowserError> {
-        self.printer.use_chrome().await?;
-        self.sites.use_chrome().await?;
+    pub async fn start(&self, is_test_run: bool) -> Result<(), BrowserError> {
+        self.printer.use_chrome(false).await?;
+        self.sites.use_chrome(is_test_run).await?;
         Ok(())
     }
 
     /// Opens a blank tab for a site, and starts Chrome when it does not run.
     pub async fn open(&self, jar: Jar) -> Result<Tab, BrowserError> {
-        Tab::open(&self.sites, jar, &self.clock).await
+        Tab::open(self.sites.use_chrome(false).await?, jar, &self.clock).await
+    }
+
+    /// Opens a blank tab for a form that a test run fills and never sends, with the cookies of the app's own
+    /// profile. Its Chrome holds back what can carry a form, from [`Tab::writes`] until its own end, so this
+    /// waits for the other tabs to close when it needs a Chrome that nobody wrote in.
+    pub async fn open_for_test_run(&self) -> Result<Tab, BrowserError> {
+        Tab::open(
+            self.sites.use_chrome(true).await?,
+            Jar::Profile,
+            &self.clock,
+        )
+        .await
     }
 
     /// Names the candidate's main display, once, before a site has to see the candidate's own Chrome.
@@ -95,7 +109,8 @@ impl Host {
         html: String,
         options: PdfOptions,
     ) -> Result<Vec<u8>, BrowserError> {
-        let tab = Tab::open(&self.printer, Jar::Clean, &self.clock).await?;
+        let chrome = self.printer.use_chrome(false).await?;
+        let tab = Tab::open(chrome, Jar::Clean, &self.clock).await?;
         let print = |page: Page| async move { page.print_pdf(&html, &options).await };
         let pdf = tab.run(Deadline::PDF_PRINT, print).await?;
         tab.close().await?;

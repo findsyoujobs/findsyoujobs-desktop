@@ -88,6 +88,7 @@ struct Site {
     script: Script,
     asked: Arc<Mutex<Vec<String>>>,
     refused: Arc<Mutex<Vec<String>>>,
+    written: Arc<Notify>,
     budgets: Arc<Mutex<Vec<Budget>>>,
 }
 
@@ -146,7 +147,7 @@ impl Site {
             tell(&end, Ok(Found::Budgets { budgets })).await;
             return;
         }
-        locked(&self.asked).push(named(&request.ask));
+        self.write(&self.asked, named(&request.ask));
         let says = {
             let mut script = locked(&self.script);
             let next = script.iter().position(|(of, _)| *of == kind);
@@ -184,13 +185,18 @@ impl Site {
             match end.from_app.recv().await {
                 Some(ToModule::Browser(Ok(_))) => {}
                 other => {
-                    locked(&self.refused).push(format!("{other:?}"));
+                    self.write(&self.refused, format!("{other:?}"));
                     let detail = "the app allows no more".to_owned();
                     return Err(Fault::Refused { detail });
                 }
             }
         }
         Ok(())
+    }
+
+    fn write(&self, list: &Mutex<Vec<String>>, line: String) {
+        locked(list).push(line);
+        self.written.notify_waiters();
     }
 
     fn asked(&self) -> Vec<String> {
@@ -451,11 +457,17 @@ impl App {
         let wait = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
+                let written = self.site.written.notified();
                 last = self.call(action, json!({})).await?;
                 if is_so(&last) {
                     return Ok::<_, Box<dyn Error>>(());
                 }
-                events.recv().await?;
+                tokio::select! {
+                    event = events.recv() => {
+                        event?;
+                    }
+                    () = written => {}
+                }
             }
         };
         let ended = clock.within(Deadline::lasting(Duration::from_secs(20)), wait);
@@ -463,6 +475,15 @@ impl App {
             Ok(ended) => ended.map(|()| last),
             Err(_) => Err(format!("it never came: {:?}\n{last:#}", self.site.asked()).into()),
         }
+    }
+
+    async fn until_no_run_goes_on(&self) -> Outcome {
+        self.until("operations.list", |list| {
+            let mut all = list["operations"].as_array().into_iter().flatten();
+            all.all(|one| one["state"] != "running")
+        })
+        .await?;
+        Ok(())
     }
 
     async fn failed(&self, kind: &str) -> Outcome<Value> {
@@ -1128,6 +1149,7 @@ async fn r12_10_the_look_right_after_the_click_is_the_first_of_the_3() -> Outcom
         app.seam.run(MINUTE * 10);
         app.until("referrals.list", |_| app.site.times("is_invited") == look)
             .await?;
+        app.until_no_run_goes_on().await?;
     }
     app.stand(&[("Omar S.", "not_confirmed")]).await?;
     assert_eq!(app.site.times("invite"), 1);
@@ -1180,6 +1202,7 @@ async fn r12_10_an_invite_that_may_have_gone_out_is_looked_for_3_times_and_never
         app.seam.run(MINUTE * 10);
         app.until("referrals.list", |_| app.site.times("is_invited") == look)
             .await?;
+        app.until_no_run_goes_on().await?;
     }
     app.stand(&[("Omar S.", "not_confirmed")]).await?;
     app.seam.run(DAY);
@@ -1852,4 +1875,33 @@ async fn r12_26_a_job_keeps_1_referrer_with_a_name_and_a_contact_that_reads_as_o
     let job = app.call("jobs.set_referrer", gone).await?;
     assert_eq!(job["referrer"], Value::Null);
     Ok(())
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn r12_8_a_person_whose_page_is_gone_says_so_and_the_list_still_answers() -> Outcome {
+    let server = Server::plain(|_| reply(404, &[("content-type", "text/html")], b"gone")).await?;
+    let site = Site {
+        origin: format!("http://{}", server.address),
+        ..Site::new()
+    };
+    let app = App::with(site, installed_at()).await?;
+    app.sign_in().await?;
+    app.site.on("people", two_people());
+    app.site.on("invite", Says::Real);
+    app.site.on("invite", sent(NOTED));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued"), ("Rhea Nair", "queued")])
+        .await?;
+    app.seam.run(FIRST);
+    assert_eq!(app.failed(people::SEND).await?, "person_gone");
+    let job = app.stand(&[("Omar S.", "found")]).await?;
+    let mut people = job["people"].as_array().into_iter().flatten();
+    let omar = people.find(|one| one["name"] == "Omar S.");
+    assert_eq!(omar.ok_or("Omar is no row")?["not_asked"], "person_gone");
+    assert_eq!(app.ask_of(&job, "Omar S.")?["state"], "not_sent");
+    app.seam.run(MINUTE);
+    app.stand(&[("Rhea Nair", "invite_sent")]).await?;
+    assert_eq!(app.used().await?, [1, 1]);
+    app.end().await
 }

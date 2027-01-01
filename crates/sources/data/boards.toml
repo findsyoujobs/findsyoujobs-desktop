@@ -184,6 +184,7 @@ Visakhapatnam = "_IC2879606"
 name = "indeed"
 url = "https://{site}.indeed.com/jobs"
 sites = { GB = "uk", MY = "malaysia", US = "www" }
+with_state = ["US"]
 countries = [
     "AE", "AR", "AT", "AU", "BE", "BH", "BR", "CA", "CH", "CL", "CN", "CO", "CR", "CZ", "DE", "DK",
     "EC", "EG", "ES", "FI", "FR", "GB", "GR", "HK", "HU", "ID", "IE", "IL", "IN", "IT", "JP", "KR",

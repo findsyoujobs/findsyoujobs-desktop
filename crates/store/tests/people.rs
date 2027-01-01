@@ -3,7 +3,9 @@ use std::error::Error;
 use findsyoujobs_store::applications;
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
-use findsyoujobs_store::people::{self, Answer, Ask, AskKind, AskState, Found, Referrer, Role};
+use findsyoujobs_store::people::{
+    self, Answer, Ask, AskKind, AskState, Found, NotAsked, Referrer, Role,
+};
 use findsyoujobs_store::{MIGRATIONS, add_functions};
 use rusqlite::Connection;
 use serde_json::Value;
@@ -146,11 +148,14 @@ fn what_never_went_out_is_given_back_and_can_be_asked_again() -> Outcome {
     assert!(rig.spent()?.is_empty());
     people::sending(&rig.db, &ask.id, &["invites"], NOW)?;
     people::spent_notes(&rig.db, &ask.id, 3)?;
-    people::not_sent(&rig.db, &ask.id, "asks_for_email", NOW)?;
+    people::not_sent(&rig.db, &ask.id, NotAsked::PersonGone, NOW)?;
     let ended = rig.only_ask()?;
     assert_eq!(ended.state, AskState::NotSent);
     assert_eq!(ended.spent_notes, None);
-    assert_eq!(ended.why.as_deref(), Some("asks_for_email"));
+    assert_eq!(ended.why, Some(NotAsked::PersonGone));
+    let word = "SELECT why FROM referral_asks WHERE id = ?1";
+    let word: String = rig.db.query_row(word, [&ask.id], |row| row.get(0))?;
+    assert_eq!(word, "person_gone");
     assert!(rig.spent()?.is_empty());
     assert!(rig.queue(&contact, AskKind::Invite, "")?);
     Ok(())
