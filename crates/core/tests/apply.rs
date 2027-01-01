@@ -26,7 +26,7 @@ use findsyoujobs_core::apply::{self, page::OpenPage};
 use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
-use findsyoujobs_core::error::CoreError;
+use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
@@ -335,6 +335,23 @@ impl App {
             }
         };
         self.soon(true, is_there).await
+    }
+
+    /// The run of the form once its page shows a CAPTCHA that the app leaves to the candidate.
+    async fn at_the_captcha(&self) -> Outcome<Value> {
+        let is_shown = async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                let running = json!({ "kind": "apply", "states": ["running"] });
+                let list = self.call("operations.list", running).await?;
+                let run = &list["operations"][0];
+                if run["progress_note"] == "captcha" {
+                    return Ok(run["id"].clone());
+                }
+                events.recv().await?;
+            }
+        };
+        self.soon(true, is_shown).await
     }
 
     /// The page of the form once the count of its answers is as `is_time` says.
@@ -1977,6 +1994,87 @@ async fn r11_16_a_form_that_sent_nothing_is_put_right_and_gets_a_second_press() 
         (&json!("submitted"), 2),
         "{run:#}"
     );
+    app.closed().await
+}
+
+/// Rillet's form, whose press shows a CAPTCHA. The page also sends the form, by a request that carries no
+/// data, so the app does not hear it. It closes when a person presses a key.
+const SHOWS_A_CAPTCHA: &str = r#"await fetch("/pressed");
+  const puzzle = document.createElement("iframe");
+  puzzle.src = "/recaptcha/api2/bframe";
+  puzzle.title = "recaptcha challenge";
+  puzzle.style = "position: fixed; inset: 20px; width: 400px; height: 500px";
+  document.body.append(puzzle);
+  addEventListener("keydown", close);"#;
+
+#[derive(Clone, Copy, Debug)]
+enum Breaks {
+    Cancel,
+    Page,
+    Chrome,
+}
+
+fn kill_chrome(folder: &Path) -> Outcome {
+    let listed = Command::new("ps")
+        .args(["-axww", "-o", "pid=,command="])
+        .output()?;
+    let listed = String::from_utf8(listed.stdout)?;
+    let flag = format!("--user-data-dir={}", folder.display());
+    let is_ours = |line: &&str| line.contains(&flag) && !line.contains("--type=");
+    let ours = listed.lines().filter(is_ours);
+    let ours: Vec<_> = ours
+        .filter_map(|line| line.split_whitespace().next())
+        .collect();
+    let killed = Command::new("kill").arg("-9").args(&ours).status()?;
+    assert!(killed.success(), "kill {ours:?}: {killed}");
+    Ok(())
+}
+
+/// What ends a run at a CAPTCHA that came after the press.
+#[tokio::test]
+async fn r11_16_a_form_that_shows_a_captcha_after_the_press_never_goes_out_again() -> Outcome {
+    let app = App::ready().await?;
+    for breaks in [Breaks::Cancel, Breaks::Page, Breaks::Chrome] {
+        let form = rillet(r#"await post("/storage", file());"#, SHOWS_A_CAPTCHA);
+        let (employer, id) = application_on(&app, form, "").await?;
+        app.start(&id).await?;
+        let operation = app.at_the_captcha().await?;
+        match breaks {
+            Breaks::Cancel => {
+                let cancel = json!({ "id": operation });
+                app.call("operations.cancel", cancel).await?;
+            }
+            Breaks::Page => {
+                let page = app.page_with(|_| true).await?;
+                app.call("browser.take_control", json!({ "page": page }))
+                    .await?;
+                let key = json!({ "type": "key", "down": true, "key": "Escape", "code": "Escape", "key_code": 27 });
+                let press = json!({ "page": page, "events": [key] });
+                drop(app.call("browser.input", press).await);
+            }
+            Breaks::Chrome => kill_chrome(app.folder.path())?,
+        }
+        let form = app.ended(&id).await?;
+        let run = &form["runs"][0];
+        let ended = [&run["status"], &run["code"]];
+        assert_eq!(
+            ended,
+            ["unconfirmed", "submit_unconfirmed"],
+            "{breaks:?}: {run:#}"
+        );
+        assert!(run["submitted_at"].is_i64(), "{breaks:?}: {run:#}");
+        let again = app.call("apply.start", json!({ "id": id })).await;
+        let again = again.map(|form| form["going"].clone());
+        assert_eq!(
+            again.map_err(|error| error.code()),
+            Err(ErrorCode::AlreadySent),
+            "{breaks:?}"
+        );
+        let presses = sent(&employer)
+            .into_iter()
+            .filter(|path| path == "/pressed");
+        assert_eq!(presses.count(), 1, "{breaks:?}");
+    }
     app.closed().await
 }
 

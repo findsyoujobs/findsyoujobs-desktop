@@ -399,7 +399,6 @@ pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreE
         Status::Submitted | Status::AlreadyApplied | Status::NotSubmitted | Status::Unconfirmed => {
             true
         }
-        Status::Blocked => run.status == Status::Submitting,
         Status::WaitingForUser => run.status == Status::Filling,
         _ => false,
     };

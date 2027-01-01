@@ -155,7 +155,7 @@ pub(super) struct Submit {
 pub(super) enum Clicked {
     /// The click did not reach the button, so nothing went out.
     Not(BrowserError),
-    /// The form stays open, and may show what is wrong.
+    /// The form stays open and shows what is wrong. With no error, nobody pressed its submit.
     Open(Vec<(FieldKey, String)>),
     /// The form stays open and waits for a mailed code. This is what it says of the code it got.
     Code(Option<String>),
@@ -362,8 +362,7 @@ fn ended(verdict: Verdict, url: String, failed: Option<&BrowserError>) -> Clicke
             words.clone(),
             words,
         ),
-        Verdict::Wants(code, words) => end(Status::Blocked, Some(code), words, nothing),
-        Verdict::Unclear(words) => end(
+        Verdict::Wants(_, words) | Verdict::Unclear(words) => end(
             Status::Unconfirmed,
             Some(ErrorCode::SubmitUnconfirmed),
             match failed {
@@ -465,9 +464,6 @@ async fn settled(form: &Submit, is_clicked: bool) -> (Verdict, String) {
     loop {
         let (verdict, url) = read(form, is_clicked).await;
         let is_puzzle = matches!(verdict, Verdict::Wants(ErrorCode::CaptchaShown, _));
-        if is_last && is_puzzle {
-            return (Verdict::Wrong(Vec::new()), url);
-        }
         let is_taken = form.sheet.tab.page().driver() != Driver::App;
         if is_last || verdict.is_told() || !is_puzzle && !is_taken {
             return (verdict, url);
@@ -587,6 +583,7 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
             }
         }
         Clicked::Code(_) => back(None).await?,
+        Clicked::Open(errors) if errors.is_empty() => back(pressed_at).await?,
         _ if form.sheet.tab.page().requests() == 0 => back(pressed_at).await?,
         _ => back(Some(now)).await?,
     }
