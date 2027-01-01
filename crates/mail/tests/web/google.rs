@@ -56,6 +56,8 @@ struct State {
     broken: Option<(u16, Value)>,
     /// How many mails the app may still ask for, if there is a limit.
     left: Option<usize>,
+    /// The labels that a mail gets once the app knows its labels now.
+    next_labels: Option<Vec<String>>,
     asked: Vec<String>,
     revoked: watch::Sender<Option<String>>,
 }
@@ -153,6 +155,12 @@ impl State {
             Some(["history"]) => self.changes(asked),
             _ => None,
         };
+        if asked.value("format").as_deref() == Some("minimal")
+            && let Some(labels) = self.next_labels.take()
+            && let Some(mail) = self.mails.iter_mut().find(|mail| path.ends_with(&mail.id))
+        {
+            mail.labels = labels;
+        }
         match found {
             Some(found) => Answer::json(200, &found),
             None => Answer::json(404, &refusal(404, "notFound")),
@@ -426,6 +434,12 @@ impl FakeGoogle {
     /// Answers this many questions for a mail, and refuses the next ones as Gmail's quota does.
     pub fn allows(&self, mails: usize) {
         self.state().left = Some(mails);
+    }
+
+    /// Gives the mail that the app asks for next these labels, right after the answer with its labels now.
+    pub fn labels_after_the_next_answer(&self, labels: &[&str]) {
+        let labels = labels.iter().map(ToString::to_string).collect();
+        self.state().next_labels = Some(labels);
     }
 
     pub fn add_label(&self, id: &str, name: &str) {

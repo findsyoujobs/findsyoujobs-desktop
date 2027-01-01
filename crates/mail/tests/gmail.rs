@@ -8,6 +8,7 @@ use std::error::Error;
 use findsyoujobs_mail::gmail::Mailbox;
 use findsyoujobs_mail::mailbox::{Failure, Holds, Part};
 use findsyoujobs_mail::trust::Trust;
+use serde_json::json;
 use web::google::{ADDRESS, FakeGoogle, refusal};
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
@@ -102,6 +103,21 @@ async fn r10_1_the_app_asks_only_to_read_and_opens_no_text_before_it_wants_it() 
     Ok(())
 }
 
+/// What the app asks to read 1 mail.
+const QUESTIONS: [&str; 2] = [
+    "format=minimal&fields=labelIds",
+    "format=raw&fields=labelIds%2Craw",
+];
+
+/// What the app asked about this mail since the test last looked.
+fn asked_about(fake: &FakeGoogle, id: &str) -> Vec<String> {
+    let before = format!("/messages/{id}?");
+    let asked = fake.asked().into_iter();
+    asked
+        .filter_map(|asked| asked.split_once(&before).map(|(_, query)| query.to_owned()))
+        .collect()
+}
+
 /// Gmail finds a mail by its id wherever it is, so the app asks for the labels first. The answer to that
 /// question names no subject and holds no text.
 #[tokio::test]
@@ -131,13 +147,63 @@ async fn r10_4b_a_mail_is_fetched_only_while_its_folder_holds_it() -> Outcome {
         fake.asked();
         let mail = mailbox.mail(folder, &id).await?;
         assert_eq!(mail.is_some(), questions == 2, "{folder} {labels:?}");
-        let asked = fake.asked();
-        let before = format!("/messages/{id}?");
-        let asked = asked.iter().filter_map(|asked| asked.split_once(&before));
-        let asked: Vec<_> = asked.map(|(_, query)| query).collect();
-        let expected = ["format=minimal&fields=labelIds", "format=raw"];
-        assert_eq!(asked, expected[..questions], "{folder} {labels:?}");
+        let asked = asked_about(&fake, &id);
+        assert_eq!(asked, QUESTIONS[..questions], "{folder} {labels:?}");
     }
+    Ok(())
+}
+
+/// A mail can leave its folder after the app asked for its labels, and before its text comes.
+#[tokio::test]
+async fn r10_4b_a_mail_that_leaves_its_folder_between_the_2_questions_is_not_read() -> Outcome {
+    let fake = FakeGoogle::start().await?;
+    fake.add_label("Label_7", "Jobs");
+    let mut mailbox = mailbox(&fake)?;
+    let here = ["Label_7", "INBOX"];
+    let cases: [(&str, &[&str], bool); 6] = [
+        ("Jobs", &["INBOX"], false),
+        ("Jobs", &["Label_7", "TRASH"], false),
+        ("Jobs", &["Label_7", "SPAM"], false),
+        ("Jobs", &["Label_7"], true),
+        (ALL, &["TRASH"], false),
+        (ALL, &[], true),
+    ];
+    for (folder, labels, is_read) in cases {
+        let id = fake.deliver(&here, NOW, &written("a@b.example", "hello"));
+        fake.labels_after_the_next_answer(labels);
+        fake.asked();
+        let mail = mailbox.mail(folder, &id).await?;
+        assert_eq!(mail.is_some(), is_read, "{folder} {labels:?}");
+        assert_eq!(asked_about(&fake, &id), QUESTIONS, "{folder} {labels:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4b_a_mail_whose_labels_gmail_does_not_tell_is_not_fetched() -> Outcome {
+    let fake = FakeGoogle::start().await?;
+    fake.add_label("Label_7", "Jobs");
+    let mut mailbox = mailbox(&fake)?;
+    mailbox.folders().await?;
+    let id = fake.deliver(&["Label_7"], NOW, &written("a@b.example", "hello"));
+    for (status, answer) in [
+        (200, json!({ "labelIds": "Label_7" })),
+        (200, json!("a page")),
+        (401, refusal(401, "authError")),
+        (403, refusal(403, "userRateLimitExceeded")),
+        (404, refusal(404, "notFound")),
+        (500, json!({})),
+    ] {
+        fake.break_with(Some((status, answer.clone())));
+        for folder in ["Jobs", ALL] {
+            fake.asked();
+            let mail = mailbox.mail(folder, &id).await;
+            assert!(!matches!(mail, Ok(Some(_))), "{folder} {status} {answer}");
+            assert_eq!(asked_about(&fake, &id), QUESTIONS[..1], "{status} {answer}");
+        }
+    }
+    fake.break_with(None);
+    assert!(mailbox.mail("Jobs", &id).await?.is_some());
     Ok(())
 }
 
@@ -286,10 +352,7 @@ async fn r10_15_a_dead_token_a_busy_server_and_a_broken_answer_each_say_so() -> 
             (403, refusal(403, "accessNotConfigured")),
             "accessNotConfigured: No.",
         ),
-        (
-            (200, serde_json::json!({ "messages": "secret" })),
-            "another form",
-        ),
+        ((200, json!({ "messages": "secret" })), "another form"),
         ((400, refusal(400, "invalidArgument")), "400"),
     ] {
         fake.break_with(Some(answer));

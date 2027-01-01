@@ -124,8 +124,11 @@ struct Header {
     value: String,
 }
 
+/// 1 whole mail, and its labels at the moment when Gmail sent it.
 #[derive(Deserialize)]
-struct Raw {
+struct Whole {
+    #[serde(flatten)]
+    now: Labelled,
     raw: String,
 }
 
@@ -368,8 +371,9 @@ impl Mailbox {
     }
 
     /// 1 whole mail, or `None` when this folder does not hold it now. Gmail finds a mail by its id
-    /// wherever it is, so the app asks for the labels first. `fields` keeps out the `snippet`, which is
-    /// a part of the text
+    /// wherever it is, so the app asks for the labels first. It looks at them again in the answer with
+    /// the text, because the mail can leave between the 2 questions. `fields` keeps out the `snippet`,
+    /// which is a part of the text
     /// (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages>).
     pub async fn mail(&mut self, folder: &str, id: &str) -> Result<Option<Mail>, Failure> {
         let label = match folder {
@@ -381,11 +385,14 @@ impl Mailbox {
         };
         let path = format!("messages/{id}");
         let only_labels = [("format", "minimal"), ("fields", "labelIds")];
+        let is_here = |now: &Labelled| holds(label.as_deref(), &now.label_ids);
         let now: Option<Labelled> = self.get(&path, &only_labels).await?;
-        if !now.is_some_and(|mail| holds(label.as_deref(), &mail.label_ids)) {
+        if !now.is_some_and(|now| is_here(&now)) {
             return Ok(None);
         }
-        let Some(Raw { raw }) = self.get(&path, &[("format", "raw")]).await? else {
+        let with_text = [("format", "raw"), ("fields", "labelIds,raw")];
+        let whole: Option<Whole> = self.get(&path, &with_text).await?;
+        let Some(Whole { raw, .. }) = whole.filter(|whole| is_here(&whole.now)) else {
             return Ok(None);
         };
         Ok(Some(Mail::read(&BASE_64.decode(raw).map_err(unreadable)?)))
