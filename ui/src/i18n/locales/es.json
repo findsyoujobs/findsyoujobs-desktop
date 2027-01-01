@@ -1420,9 +1420,9 @@
     "full": "El formulario está completo. Revísalo, y la app pulsa Enviar cuando tú lo digas.",
     "ready": "Listo para enviar",
     "notes": "Tus notas",
-    "ask_questions": "Pregunta a Casey por estas preguntas",
+    "ask_questions": "Pregunta a Casey sobre esto",
     "ask_change": "Dile a Casey qué cambiar",
-    "ask_about": "Pregunta a Casey por esta candidatura",
+    "ask_about": "Pregunta a Casey sobre esto",
     "to_casey": "Enviar a Casey"
   },
   "mailbox": {

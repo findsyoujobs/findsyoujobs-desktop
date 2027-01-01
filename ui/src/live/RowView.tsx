@@ -52,7 +52,7 @@ function StepRow({ shell, step: { says, is, at, line, fields = [], act, pause },
   const [isSeen, setSeen] = useState(false);
   const isCurrent = is === "now" || is === "ask";
   return (
-    <li ref={isCurrent ? bring : undefined} aria-current={isCurrent ? "step" : undefined} className={`group/step relative flex gap-3 ${next?.isFar ? "pb-11" : "pb-3.5"}`}>
+    <li ref={isCurrent ? bring : undefined} aria-current={isCurrent ? "step" : undefined} className={`group/step relative flex scroll-mt-4 gap-3 ${next?.isFar ? "pb-11" : "pb-3.5"}`}>
       {next && <span aria-hidden="true" className={`absolute start-[9px] top-[22px] -bottom-0.5 border-s-2 ${next.isFar ? "border-dotted border-mute" : is === "done" ? "border-goodSoft" : "border-line"}`} />}
       <span {...(is === "stopped" || is === "failed" ? { role: "img", "aria-label": t(halts[is]) } : { "aria-hidden": true })} className={`relative grid size-5 shrink-0 place-items-center rounded-full ${dots[is]}`}>
         {(is === "stopped" || is === "failed") && <Icon name="x" size={12} />}

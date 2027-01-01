@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { readdir, readFile } from "node:fs/promises";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
@@ -9,6 +10,7 @@ import { formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { hintOf } from "../tests/hints";
+import { laidOut, pageNow } from "../tests/laid-out";
 import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
@@ -24,9 +26,9 @@ function question(label: string, more: Partial<AskedQuestion> = {}): AskedQuesti
   return { key: label, label, kind: "text", options: [], answer: null, refused: null, is_open: true, sends: [], ...more };
 }
 
-type Given = { card?: Partial<ApplicationCard>; form?: Partial<ApplicationForm>; steps?: RunStep[]; pages?: LivePage[] };
+type Given = { card?: Partial<ApplicationCard>; form?: Partial<ApplicationForm>; steps?: RunStep[]; pages?: LivePage[]; width?: number };
 
-async function launch({ card, form, steps = [], pages = [] }: Given) {
+async function launch({ card, form, steps = [], pages = [], width = 1280 }: Given) {
   const made = application(id, "Tideline", "queued");
   const resume = { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: 1, mail: null, form: null, reply: null, answer: null } as const;
   const core = fakeCore({ applications: [{ ...made, history: [resume], card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, resume: "ready", ...card } }, application("Data Engineer", "Nexwave")] });
@@ -37,7 +39,7 @@ async function launch({ card, form, steps = [], pages = [] }: Given) {
   core.chats.know({ id, title: id, company: "Tideline" });
   core.live.hold(...pages);
   mockIPC(core.answer, { shouldMockEvents: true });
-  fakeDisplay();
+  fakeDisplay({ width });
   fakeScreen({ width: 676, height: 540 });
   await openPage();
   const user = userEvent.setup();
@@ -243,4 +245,46 @@ test("another row starts with its own empty field", async () => {
   await screen.findByRole("heading", { name: "Data Engineer" });
   expect((screen.getByRole("textbox", { name: "Message Casey" }) as HTMLInputElement).value).toBe("");
   expect(await screen.findByRole("heading", { name: "Asha Verma" })).toBeTruthy();
+});
+
+test("the field shows all of its words in each language in the narrow window", async () => {
+  await launch({ width: 1024 });
+  const folder = `${import.meta.dirname}/../i18n/locales`;
+  const files = (await readdir(folder)).filter((name) => name.endsWith(".json"));
+  const words = await Promise.all(files.map(async (name) => {
+    const { row } = JSON.parse(await readFile(`${folder}/${name}`, "utf8"));
+    return [row.ask_questions, row.ask_change, row.ask_about] as string[];
+  }));
+  const html = `${pageNow()}<template data-words='${JSON.stringify(words.flat()).replaceAll("'", "&#39;")}'></template>`;
+  const cut = await laidOut(new Map([["narrow", { width: 1024, height: 680, html }]]), (page) => {
+    const field = page.querySelector("main form input") as HTMLInputElement;
+    const ruler = page.body.appendChild(page.createElement("span"));
+    const { font, letterSpacing } = getComputedStyle(field, "::placeholder");
+    Object.assign(ruler.style, { font, letterSpacing, position: "absolute", whiteSpace: "pre" });
+    const said = JSON.parse((page.querySelector("template") as HTMLElement).dataset["words"] ?? "[]") as string[];
+    return said.flatMap((one) => {
+      ruler.textContent = one;
+      const over = Math.ceil(ruler.getBoundingClientRect().width - field.clientWidth);
+      return over > 0 ? [`${one}: ${over} px`] : [];
+    });
+  });
+  expect(words).toHaveLength(13);
+  expect(cut.get("narrow")).toEqual([]);
+});
+
+test("a step taller than the list stands 16 px under the header once the app brings it into view", async () => {
+  await launch(asks(...Array.from({ length: 12 }, (_, at) => question(`Question ${at}?`))));
+  await questions();
+  const gap = await laidOut(new Map([["en", { width: 1280, height: 800, html: pageNow() }]]), (page) => {
+    const row = page.querySelector("li[aria-current]") as Element;
+    row.scrollIntoView({ block: "nearest" });
+    return row.getBoundingClientRect().top - (row.closest(".scroll-pane") as Element).getBoundingClientRect().top;
+  });
+  expect(gap.get("en")).toBeCloseTo(16, 0);
+});
+
+test.each([["questions", 0], ["stopped", 1]] as const)("for a form with the state %s, %i dotted line leads to Press Submit", async (state, dotted) => {
+  await launch(state === "questions" ? asks(question("Notice period?")) : { card: { form: state }, form: { runs: [{ ...run, status: "cancelled", code: "cancelled" }] } });
+  await waitFor(() => expect(screen.getByText("Press Submit")).toBeTruthy());
+  expect(document.querySelectorAll("main ol .border-dotted")).toHaveLength(dotted);
 });

@@ -123,7 +123,7 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step, pause }
   const asks = now.of !== "form" || now.act === undefined ? undefined : card.form === "questions" ? "questions" : card.form === "unconfirmed" ? "sent" : undefined;
   const ask: Step = { asks, says: asks === "questions" ? t("row.only_you", { number: count(shell.settings.language, card.open_questions) }) : hold ? t("tailored.badge.writing") : now.says, is: now.is === "going" ? "now" : "ask", line: hold ? joined(because(shell, hold), goesOn(shell, hold)) : now.of === "form" ? why : undefined, act: now.act === undefined || asks ? undefined : { name: now.act, of: "card" } };
   if (now.of === "resume") return [ask, open, submit(true)];
-  return canSend && card.form !== "closed" ? [ask, submit(false)] : [ask];
+  return canSend && card.form !== "closed" ? [ask, submit(asks !== "questions")] : [ask];
 }
 
 /** Every step of an application that the app knows: what happened, what it does now and what comes next. */

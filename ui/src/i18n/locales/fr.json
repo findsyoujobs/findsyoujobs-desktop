@@ -1420,9 +1420,9 @@
     "full": "Le formulaire est rempli. Vérifiez-le, et l'app appuie sur Envoyer quand vous le dites.",
     "ready": "Prêt pour l'envoi",
     "notes": "Vos notes",
-    "ask_questions": "Interroger Casey sur ces questions",
+    "ask_questions": "Interroger Casey à ce sujet",
     "ask_change": "Dire à Casey ce qu'il faut changer",
-    "ask_about": "Interroger Casey sur cette candidature",
+    "ask_about": "Interroger Casey à ce sujet",
     "to_casey": "Envoyer à Casey"
   },
   "mailbox": {
