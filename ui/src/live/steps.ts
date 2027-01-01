@@ -1,5 +1,5 @@
 import type { Application, ApplicationForm, MailKind, RunStep, RunSteps, StepField } from "../api/types";
-import { shortDay } from "../applications/dates";
+import { dueDay, shortDay } from "../applications/dates";
 import { standing } from "../applications/needs";
 import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
@@ -41,7 +41,7 @@ function isNamed(kind: RunStep["kind"]): kind is keyof typeof titles {
 }
 
 /** What happened around the form: who wrote the resume, where the application moved, and what the employer mailed. */
-function around({ t }: Ready, { history, mails }: Application): Step[] {
+function around({ t, settings }: Ready, { history, mails }: Application): Step[] {
   const steps = history.flatMap(({ kind, at, to_stage, made_by, mail, reply }): Step[] => {
     if (kind === "resume_written") return [{ says: t("row.resume_done"), is: "done", at }];
     if (kind === "logged" || kind === "resume_edited") return [{ says: t(`applications.history.${kind}`), is: "done", at }];
@@ -49,7 +49,7 @@ function around({ t }: Ready, { history, mails }: Application): Step[] {
     if (kind === "stage_change" && to_stage !== null && mail === null && made_by !== "app") return [{ says: t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage}`) }), is: "done", at }];
     return [];
   });
-  const read = mails.filter(({ kind }) => told.includes(kind)).map(({ kind, received_at }): Step => ({ says: kind === "confirmation" ? t("row.receipt") : t(`applications.mail.kind.${kind}`), is: "done", at: received_at }));
+  const read = mails.filter(({ kind }) => told.includes(kind)).map(({ kind, received_at, subject, due_on }): Step => ({ says: kind === "confirmation" ? t("row.receipt") : t(`applications.mail.kind.${kind}`), is: "done", at: received_at, line: kind === "confirmation" ? undefined : due_on === null ? subject : `${subject} · ${t("applications.mail.due", { date: dueDay(settings.language, due_on) })}` }));
   return [...steps, ...read];
 }
 
@@ -112,7 +112,8 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step }: Known
   const why = last?.code && last.code !== "needs_answer" && last.code !== "cancelled" ? t(`error.${last.code}`) : undefined;
   const open: Step = { says: t("row.open"), is: "next", act: now === undefined ? { name: t("sending.start"), of: "card" } : undefined };
   if (now === undefined) return canSend ? [open, submit(true)] : [];
-  const ask: Step = { says: now.says, is: now.is === "going" ? "now" : "ask", line: now.of === "form" ? why : undefined, act: now.act === undefined ? undefined : { name: now.act, of: "card" } };
+  const hold = now.of === "resume" ? card.waits_for : null;
+  const ask: Step = { says: hold ? t("tailored.badge.writing") : now.says, is: now.is === "going" ? "now" : "ask", line: hold ? joined(because(shell, hold), goesOn(shell, hold)) : now.of === "form" ? why : undefined, act: now.act === undefined ? undefined : { name: now.act, of: "card" } };
   if (now.of === "resume") return [ask, open, submit(true)];
   return canSend && card.form !== "closed" ? [ask, submit(false)] : [ask];
 }

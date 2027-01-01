@@ -4,6 +4,7 @@ use std::error::Error;
 
 use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::jobs::{self, ManualJob};
+use findsyoujobs_store::mail;
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{MIGRATIONS, add_functions};
 use rusqlite::Connection;
@@ -93,6 +94,21 @@ fn ask(db: &Connection, id: &str, asked: i64, sent: Option<i64>) -> Outcome {
     Ok(())
 }
 
+/// The mailbox, connected for the first time at `first` and signed in to again at `again`.
+fn mailbox(db: &Connection, first: i64, again: i64) -> Outcome {
+    let server = ("imap.example.com".to_owned(), 993);
+    for at in [first, again] {
+        mail::connect(
+            db,
+            mail::Provider::Imap,
+            "asha@example.com",
+            Some(&server),
+            at,
+        )?;
+    }
+    Ok(())
+}
+
 fn change(db: &Connection, id: &str, what: &str) -> Outcome {
     match what {
         "a stage" => {
@@ -120,7 +136,7 @@ fn change(db: &Connection, id: &str, what: &str) -> Outcome {
                 [LATER],
             )?;
         }
-        "the way back" => applications::set_settled(db, id, false, LATER)?,
+        "the way back" => applications::set_settled(db, id, false, false, LATER)?,
         other => return Err(format!("no change is called {other}").into()),
     }
     Ok(())
@@ -138,7 +154,7 @@ fn r8_23_a_row_settles_7_days_after_its_last_change_and_not_1_ms_earlier() -> Ou
 #[test]
 fn r8_23_the_mark_settles_a_row_at_once_and_it_stays_so() -> Outcome {
     let (db, id) = database()?;
-    applications::set_settled(&db, &id, true, STARTED)?;
+    applications::set_settled(&db, &id, true, false, STARTED)?;
     for now in [STARTED, STARTED + 1, STARTED + 10 * WEEK] {
         assert!(is_settled(&db, &id, now)?, "{now}");
     }
@@ -159,7 +175,7 @@ fn r8_23_each_later_change_brings_a_settled_row_back_for_7_days() -> Outcome {
         "the way back",
     ] {
         let (db, id) = database()?;
-        applications::set_settled(&db, &id, true, MARKED)?;
+        applications::set_settled(&db, &id, true, false, MARKED)?;
         assert!(is_settled(&db, &id, MARKED)?, "{what}");
         change(&db, &id, what)?;
         assert!(!is_settled(&db, &id, LATER)?, "{what}");
@@ -174,7 +190,7 @@ fn r8_23_a_row_that_settled_by_itself_comes_back_by_hand() -> Outcome {
     let (db, id) = database()?;
     let now = STARTED + 3 * WEEK;
     assert!(is_settled(&db, &id, now)?);
-    applications::set_settled(&db, &id, false, now)?;
+    applications::set_settled(&db, &id, false, false, now)?;
     assert!(!is_settled(&db, &id, now + WEEK - 1)?);
     assert!(is_settled(&db, &id, now + WEEK)?);
     Ok(())
@@ -183,7 +199,7 @@ fn r8_23_a_row_that_settled_by_itself_comes_back_by_hand() -> Outcome {
 #[test]
 fn r8_23_a_note_does_not_bring_a_settled_row_back() -> Outcome {
     let (db, id) = database()?;
-    applications::set_settled(&db, &id, true, MARKED)?;
+    applications::set_settled(&db, &id, true, false, MARKED)?;
     applications::write_notes(&db, &id, "Call Rahul", RequestedBy::User, LATER)?;
     assert!(is_settled(&db, &id, LATER)?);
     Ok(())
@@ -195,7 +211,7 @@ fn r8_23_work_on_its_way_holds_a_row_that_nobody_marked() -> Outcome {
         let (db, id) = database()?;
         operation(&db, &id, state, STARTED, None)?;
         assert!(!is_settled(&db, &id, STARTED + 10 * WEEK)?, "{state}");
-        applications::set_settled(&db, &id, true, MARKED)?;
+        applications::set_settled(&db, &id, true, false, MARKED)?;
         assert!(is_settled(&db, &id, MARKED)?, "{state}");
         db.execute(
             "UPDATE operations SET state = 'succeeded', finished_at = ?1",
@@ -210,7 +226,7 @@ fn r8_23_work_on_its_way_holds_a_row_that_nobody_marked() -> Outcome {
 fn r8_23_a_mail_that_the_app_read_before_the_mark_does_not_bring_the_row_back() -> Outcome {
     let (db, id) = database()?;
     mail(&db, &id, STARTED, STARTED)?;
-    applications::set_settled(&db, &id, true, MARKED)?;
+    applications::set_settled(&db, &id, true, false, MARKED)?;
     assert!(is_settled(&db, &id, MARKED)?);
     Ok(())
 }
@@ -223,7 +239,7 @@ fn r8_23_a_row_that_needs_the_candidate_settles_by_the_mark_alone() -> Outcome {
         Ok::<_, Box<dyn Error>>(application.is_settled(now, true))
     };
     assert!(!settles(STARTED + 8 * DAY)?);
-    applications::set_settled(&db, &id, true, MARKED)?;
+    applications::set_settled(&db, &id, true, true, MARKED)?;
     assert!(settles(MARKED)?);
     change(&db, &id, "a mail")?;
     assert!(!settles(LATER + 10 * WEEK)?);
@@ -231,10 +247,78 @@ fn r8_23_a_row_that_needs_the_candidate_settles_by_the_mark_alone() -> Outcome {
 }
 
 #[test]
+fn r8_23_a_need_that_begins_after_the_mark_brings_the_row_back_also_while_the_app_works() -> Outcome
+{
+    for works in [false, true] {
+        let (db, id) = database()?;
+        if works {
+            operation(&db, &id, "waiting", STARTED, None)?;
+        }
+        applications::set_settled(&db, &id, true, false, MARKED)?;
+        let (application, _) = applications::get(&db, &id)?.ok_or("no application")?;
+        assert!(application.is_settled(MARKED, false), "{works}");
+        assert!(!application.is_settled(MARKED, true), "{works}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r8_23_a_mail_from_over_7_days_before_the_first_connection_brings_no_row_back() -> Outcome {
+    let first = LATER + 3 * WEEK;
+    for (received, is_news) in [(first - WEEK - 1, false), (first - WEEK, true)] {
+        let (db, id) = database()?;
+        mailbox(&db, first, first + 4 * WEEK)?;
+        applications::change_stage(&db, &id, Stage::Applied, RequestedBy::User, STARTED + 1)?;
+        let new = mail::New {
+            id: Uuid::new_v7(Timestamp::from_unix(
+                NoContext,
+                u64::try_from(first / 1_000)?,
+                0,
+            ))
+            .to_string(),
+            message_id: None,
+            folder: "inbox".to_owned(),
+            server_id: "1".to_owned(),
+            sender: "hr@kelpie.example".to_owned(),
+            sender_name: "HR".to_owned(),
+            subject: "An interview".to_owned(),
+            received_at: received,
+            kind: mail::Kind::Interview,
+            code: None,
+            link: None,
+            due_on: None,
+            beside: vec![(id.clone(), mail::Rule::Domain)],
+            is_sure: true,
+        };
+        mail::take(&db, &new, first)?;
+        let (application, _) = applications::get(&db, &id)?.ok_or("no application")?;
+        assert_eq!(application.stage, Stage::Interviewing);
+        assert_eq!(application.mail_to_answer.is_some(), is_news, "{received}");
+        assert_eq!(application.is_settled(first, false), !is_news, "{received}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r8_23_a_test_holds_its_row_until_its_last_day_ends_unless_the_employer_said_no() -> Outcome {
+    let (db, id) = database()?;
+    mail(&db, &id, STARTED, STARTED)?;
+    db.execute_batch("UPDATE mails SET kind = 'assessment', due_on = '1970-05-01'")?;
+    let may_1 = 120 * DAY;
+    assert!(!is_settled(&db, &id, may_1 - DAY)?);
+    assert!(is_settled(&db, &id, may_1 + 3 * DAY)?);
+    applications::set_settled(&db, &id, true, false, MARKED)?;
+    assert!(is_settled(&db, &id, MARKED)?);
+    applications::change_stage(&db, &id, Stage::Rejected, RequestedBy::User, LATER)?;
+    assert!(is_settled(&db, &id, LATER + WEEK)?);
+    Ok(())
+}
+
+#[test]
 fn r8_23_1_row_settles_alone() -> Outcome {
     let (db, id) = database()?;
     let other = application(&db, "Harbour")?;
-    applications::set_settled(&db, &id, true, MARKED)?;
+    applications::set_settled(&db, &id, true, false, MARKED)?;
     assert!(!is_settled(&db, &other, MARKED)?);
     change(&db, &other, "a mail")?;
     assert!(is_settled(&db, &id, LATER)?);
@@ -244,9 +328,9 @@ fn r8_23_1_row_settles_alone() -> Outcome {
 #[test]
 fn r8_23_a_removed_application_takes_no_mark_and_starts_again_unsettled() -> Outcome {
     let (db, id) = database()?;
-    applications::set_settled(&db, &id, true, MARKED)?;
+    applications::set_settled(&db, &id, true, false, MARKED)?;
     applications::remove(&db, &id, MARKED)?;
-    applications::set_settled(&db, &id, true, LATER + DAY)?;
+    applications::set_settled(&db, &id, true, false, LATER + DAY)?;
     let job: String = db.query_row("SELECT job_id FROM applications", [], |row| row.get(0))?;
     let again = applications::start(&db, &job, RequestedBy::User, LATER)?;
     assert_eq!(again, Some(id.clone()));

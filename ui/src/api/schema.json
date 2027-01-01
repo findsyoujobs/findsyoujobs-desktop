@@ -286,6 +286,17 @@
         "job_id": {
           "type": "string"
         },
+        "mail_to_answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MailKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the newest such mail wants that the candidate must answer: an interview, a test or an offer."
+        },
         "needs_user": {
           "description": "Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a\nresume, or a look at a mail to answer.",
           "type": "boolean"
@@ -353,7 +364,7 @@
               "type": "null"
             }
           ],
-          "description": "What stops the model calls for its form now, or null when nothing does."
+          "description": "What stops the model calls for its form or its resume now, or null when nothing does."
         }
       },
       "required": [
@@ -375,7 +386,8 @@
         "waits_for",
         "open_questions",
         "news",
-        "has_new_mail"
+        "has_new_mail",
+        "mail_to_answer"
       ],
       "title": "ApplicationCard",
       "type": "object"

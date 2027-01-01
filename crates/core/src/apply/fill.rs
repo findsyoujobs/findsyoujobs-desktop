@@ -11,7 +11,7 @@ use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Stat
 use super::ask::{self, Material};
 use super::contact::{Contact, mark_those_of_another};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
-use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
+use super::rules::{Decision, Fill, Me, Part, SOURCE, Topic, is_phone_code};
 use super::steps::{Ahead, FieldState, StepField, Then};
 use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, HeldBack, PageError, Watched};
@@ -58,6 +58,8 @@ pub(super) struct Asked {
     pub head: Option<String>,
     /// What the form said of the last answer.
     pub error: Option<String>,
+    /// The facts of the candidate that it asks for. No line of the resume answers such a question.
+    pub topics: Vec<Topic>,
 }
 
 /// What the app decided for 1 field.
@@ -513,10 +515,7 @@ impl Filler {
                 Decision::Fill(fill, source) => self.keep(&spot, &options, Some(fill), source),
                 Decision::Leave => self.keep(&spot, &options, None, Source::LeftEmpty),
                 Decision::AskCandidate => unknown.push(self.asking(&spot, &options)),
-                Decision::AskOnce(asked, answers) => {
-                    let ask = |asked: &String| (spot.key.clone(), once(asked, answers));
-                    unknown.extend(asked.iter().map(ask));
-                }
+                Decision::AskOnce(asking) => unknown.push((spot.key, asking)),
                 Decision::NeedsFile => {
                     let label = spot.field.label;
                     return Err(Stop::new(Status::Blocked, ErrorCode::FileNeeded, label));
@@ -526,6 +525,7 @@ impl Filler {
                     return Err(Stop::new(status, ErrorCode::NameNeeded, label));
                 }
                 Decision::AskModel => asked.push(Asked {
+                    topics: self.me.topics(&spot.key, &spot.field),
                     head: self.me.head(&spot.key).cloned(),
                     error: wrong.map(|wrong| wrong.error.clone()),
                     options,

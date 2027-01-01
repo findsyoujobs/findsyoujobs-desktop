@@ -270,3 +270,16 @@ test("a need goes away from the board and the sidebar once the form went out", a
   expect(sidebar.getByRole("button", { name: "Kelpie Pay: Sent Nov 28" })).toBeTruthy();
   expect(screen.queryByText("Stopped at a CAPTCHA")).toBeNull();
 });
+
+test("a resume that waits for the AI provider says why in its row, as its form does", async () => {
+  const writing = { resume: "writing", waits_for: { ...hold, reason: "credits_out", until: null, needs_user: true }, needs_user: true } as const;
+  const { user, sidebar } = await launch([queued("Kelpie Pay", null, writing), queued("Harbour Co", null, { ...writing, stage: "applied", is_sent: true }), queued("Form Co", "filling", writing)]);
+  const says = async (company: string) => (await sidebar.findByRole("button", { name: new RegExp(`^${company}:`) })).title.replace(company, "");
+  expect(await says("Kelpie Pay")).toMatch(/^: Your credits at the AI provider ran out/);
+  expect(await says("Harbour Co")).toBe(await says("Kelpie Pay"));
+  expect(await says("Form Co")).toBe(await says("Kelpie Pay"));
+  const column = await board(user, sidebar);
+  const card = within(column.getByRole("button", { name: /Kelpie Pay/ }));
+  expect(card.getByText(/^Your credits at the AI provider ran out/)).toBeTruthy();
+  expect(card.queryByText("Writing the resume")).toBeNull();
+});

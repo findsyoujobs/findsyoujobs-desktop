@@ -31,15 +31,15 @@ export function standing(shell: Ready, { form, waits_for, resume, stage, open_qu
   const { t, settings } = shell;
   if (is_archived) return undefined;
   const is = needs_user ? "needs_user" : form === "stopped" || form === "tested" ? "stopped" : "going";
+  const held = waits_for === null ? undefined : because(shell, waits_for);
   const isWaiting = form === null || form === "not_sent" || form === "stopped" || form === "tested";
   if (isWaiting && !is_sent && (stage === "queued" || stage === "seeking_referral")) {
-    if (resume === "writing") return { is, of: "resume", says: t("tailored.badge.writing") };
+    if (resume === "writing") return { is, of: "resume", says: held ?? t("tailored.badge.writing") };
     if (resume === "not_written") return { is, of: "resume", says: t("tailored.badge.not_written"), act: t("tailored.write") };
   }
-  if (form === null) return undefined;
-  if (waits_for !== null) return { is, of: "form", says: because(shell, waits_for) };
+  if (form === null) return held === undefined ? undefined : { is, of: "resume", says: held };
   const says = t(`applications.needs.is.${form}`);
-  if (form === "filling") return { is, of: "form", says };
+  if (form === "filling") return { is, of: "form", says: held ?? says };
   const act = form === "questions" ? t("applications.needs.answer", { number: count(settings.language, open_questions) }) : t(acts[form]);
   return { is, of: "form", says, act };
 }
@@ -51,7 +51,7 @@ export function outcome(t: Translate, { status, code }: Pick<FormRun, "status" |
 
 /** What `standing` says of an application, as 1 line. */
 export function line({ says, act }: Standing): string {
-  return act === undefined ? says : `${says}. ${act}`;
+  return act === undefined ? says : `${says}${/\p{P}$/u.test(says) ? "" : "."} ${act}`;
 }
 
 /** Where an application stands that the app does nothing with and that needs nothing, and how good that is. */
@@ -68,7 +68,8 @@ export function stands({ t, settings: { language } }: Ready, { stage, stage_sinc
 /** What the row of an application says under the company. */
 export function rowLine(shell: Ready, card: ApplicationCard, now: Standing | undefined): string {
   const { t, settings } = shell;
-  const { form, stage, resume, news, applied_at } = card;
+  const { form, stage, resume, news, applied_at, mail_to_answer } = card;
+  if (mail_to_answer !== null && mail_to_answer !== news?.kind && now?.act === undefined) return `${t("applications.mail.new")} · ${t(`applications.mail.kind.${mail_to_answer}`)}`;
   if (now !== undefined) return form === "questions" && now.act !== undefined ? now.act : now.says;
   if (stage === "queued" && resume !== null) return t(`tailored.badge.${resume}`);
   if (stage === "applied" && news?.kind === "confirmation") return t("applications.next.receipt");

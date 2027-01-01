@@ -2020,6 +2020,10 @@ export interface ApplicationCard {
   is_settled: boolean;
   job_id: string;
   /**
+   * What the newest such mail wants that the candidate must answer: an interview, a test or an offer.
+   */
+  mail_to_answer: MailKind | null;
+  /**
    * Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a
    * resume, or a look at a mail to answer.
    */
@@ -2048,7 +2052,7 @@ export interface ApplicationCard {
   stage_since: number;
   title: string;
   /**
-   * What stops the model calls for its form now, or null when nothing does.
+   * What stops the model calls for its form or its resume now, or null when nothing does.
    */
   waits_for: Hold | null;
 }
@@ -4970,7 +4974,7 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "needs_user", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "mail_to_answer", "needs_user", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
@@ -4981,6 +4985,7 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
     "is_sent": readBoolean(fields["is_sent"], child(at, "is_sent"), fail),
     "is_settled": readBoolean(fields["is_settled"], child(at, "is_settled"), fail),
     "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
+    "mail_to_answer": (fields["mail_to_answer"] === null ? null : readMailKind(fields["mail_to_answer"], child(at, "mail_to_answer"), fail)),
     "needs_user": readBoolean(fields["needs_user"], child(at, "needs_user"), fail),
     "news": (fields["news"] === null ? null : readApplicationNews(fields["news"], child(at, "news"), fail)),
     "open_questions": readInteger(fields["open_questions"], child(at, "open_questions"), fail, 0, 4294967295),

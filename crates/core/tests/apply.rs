@@ -500,10 +500,11 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
     let skill = skill.ok_or("Casey never asked about embeddings")?;
     assert_eq!(skill["options"], json!(["Yes", "No"]));
     for question in &asked {
-        let answer = if question["label"] == SKILL {
-            "No"
-        } else {
-            "30"
+        let label = question["label"].as_str().unwrap_or_default();
+        let answer = match label {
+            SKILL => "No",
+            _ if label.contains(" pay ") => "90000",
+            _ => "30",
         };
         let input = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", input).await?;
@@ -817,6 +818,9 @@ async fn r11_4_a_model_that_writes_the_candidates_own_phone_is_told_so_for_each_
 {
     let form = include_str!("../../../fixtures/apply/forminator-yes-no-boxes.html");
     let (app, _employer, id) = posted(form).await?;
+    let mut own = facts();
+    own["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", own).await?;
     let takes_text = |one: &Value| one["options"].is_null();
     app.llm.otherwise(move |asked| {
         let asked = questions(asked).unwrap_or_default().into_iter();
@@ -854,6 +858,7 @@ async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street()
     let (app, _employer, id) = posted(form).await?;
     let mut own = facts();
     own["street"] = json!("7 Palm Road");
+    own["notice"] = json!({ "type": "working", "days": 30 });
     app.call("applicant.save", own).await?;
     app.applied(&id).await?;
     let said = [("State (", "Alabama"), ("Zip", "411001")];
@@ -1513,11 +1518,14 @@ async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
     app.closed().await
 }
 
-/// What a test run held back, as the folder of its pictures says it.
+/// What a test run held back from the form, as the folder of its pictures says it. A new Chrome installs the
+/// extension "Google Docs Offline" by itself, and that extension reports to its own host at any moment of a run.
 fn held_back(run: &Value) -> Outcome<Vec<Value>> {
     let folder = run["folder"].as_str().ok_or("the run has no folder")?;
     let list = std::fs::read(Path::new(folder).join("held back.json"))?;
-    Ok(serde_json::from_slice(&list)?)
+    let mut list: Vec<Value> = serde_json::from_slice(&list)?;
+    list.retain(|one| one["host"] != "docs.google.com");
+    Ok(list)
 }
 
 #[tokio::test]
@@ -1966,11 +1974,10 @@ async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notic
 }
 
 /// What each menu of DoorDash's form shows, by the first words of its question.
-const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
+const SHOWN_AT_DOORDASH: [(&str, &str); 14] = [
     ("Country", "+91"),
     ("Location (City)", "Brooklyn Park, Minnesota, United States"),
     ("Will you be able to perform", "Yes"),
-    ("Are you legally authorized", "No"),
     ("Have you worked at DoorDash?", "I am a previous employee"),
     ("Applicant Privacy Acknowledgement", "Yes"),
     ("May employers send you text messages", "No"),
@@ -1993,7 +2000,10 @@ const SHOWN_AT_DOORDASH: [(&str, &str); 15] = [
 /// The end of the app's run on a recording of DoorDash's form. The candidate gives the answers that its
 /// menus show, and the first box of each group.
 async fn at_doordash(form: &'static str) -> Outcome<Value> {
-    let (app, _employer, id) = answering(form, &SHOWN_AT_DOORDASH, "").await?;
+    let mut own = facts();
+    own["phone"] = json!("+91 9876543210");
+    own["work_rights"] = json!([{ "country": "US", "right": "sponsorship_now" }]);
+    let (app, _employer, id) = answering_as(own, form, &SHOWN_AT_DOORDASH, "").await?;
     let form = app.ended(&id).await?;
     app.leaves_chrome().await?;
     Ok(form)
@@ -2183,7 +2193,10 @@ async fn on_an_empty_list(place: &str, asks: &str) -> Outcome<(Value, Vec<Value>
     for question in open_questions(&app).await? {
         let answer = match question["label"] == asks {
             true => json!("Autsin"),
-            false => question["options"].get(0).cloned().unwrap_or(json!("No")),
+            false => question["options"]
+                .get(0)
+                .cloned()
+                .unwrap_or(json!("90000")),
         };
         let answer = json!({ "key": question["key"], "answer": answer });
         app.call("applicant.answer", answer).await?;
