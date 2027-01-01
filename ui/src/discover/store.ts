@@ -92,14 +92,9 @@ function scansOf(operations: readonly Operation[]): Scans {
   };
 }
 
-/** Tells if the older jobs wait in a fold. A tab with only older jobs shows them. */
-export function folds({ older, counts }: JobList, { tab }: View): boolean {
-  return older > 0 && older < counts[tab];
-}
-
 /** The jobs of the list that have a row, without those in the closed fold. */
-export function inSight(list: JobList, view: View): JobRow[] {
-  return view.older || !folds(list, view) ? list.jobs : list.jobs.filter((job) => !job.is_older);
+export function inSight({ older, jobs }: JobList, view: View): JobRow[] {
+  return view.older || older === 0 ? jobs : jobs.filter((job) => !job.is_older);
 }
 
 /** The scan that ended with nothing to show for it, when no other one waits or runs. */

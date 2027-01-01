@@ -249,7 +249,7 @@ export function Applications({ shell, store, models, go }: Props & { models: Mod
   const going = t("applications.in_progress", { number: number(inProgress(cards)) });
   const some = needs === 0 ? going : `${going} · ${t("applications.needs.count", { number: number(needs) })}`;
   return (
-    <Screen title={title} line={empty ? t("applications.none") : some} add={empty ? undefined : addButton}>
+    <Screen title={title} line={empty ? undefined : some} add={empty ? undefined : addButton}>
       {moved && (
         <div className="pt-3 pe-[18px]">
           <MovedLine shell={shell} store={store} moved={moved} />

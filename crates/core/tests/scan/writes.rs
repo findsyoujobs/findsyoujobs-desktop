@@ -12,37 +12,48 @@ use super::*;
 /// How long 1 job took to write in a scan of the boards that ship, on the lab's Mac on 2026-12-31.
 const A_JOB: Duration = Duration::from_millis(5);
 
-/// A write that added jobs: the milliseconds that it held the writer on the app's clock, and the jobs.
+/// A write that added to a count of jobs: the milliseconds that it held the writer on the app's clock, and how many
+/// it added.
 type Held = (i64, i64);
+type Writes = Arc<Mutex<Vec<Held>>>;
+
+const STORED: &str = "SELECT count(*) FROM jobs";
+const LEFT_OUT: &str = "SELECT count(*) FROM jobs WHERE misses IS NOT NULL";
 
 /// Moves the app's clock by `takes` for each job that the store gets, as if the computer were that slow.
 pub async fn each_job_takes(ctx: &Ctx, seam: Arc<Seam>, takes: Duration) -> Outcome {
+    each_takes(ctx, seam, "INSERT", takes).await
+}
+
+/// The same for each `change` of a job.
+async fn each_takes(ctx: &Ctx, seam: Arc<Seam>, change: &str, takes: Duration) -> Outcome {
+    let sql =
+        format!("CREATE TEMP TRIGGER takes_time AFTER {change} ON jobs BEGIN SELECT pass(); END");
     let slow = move |db: &Connection| {
         db.create_scalar_function("pass", 0, Default::default(), move |_| {
             seam.run(takes);
             Ok(true)
         })?;
-        let sql = "CREATE TEMP TRIGGER takes_time AFTER INSERT ON jobs BEGIN SELECT pass(); END";
-        Ok(db.execute_batch(sql)?)
+        Ok(db.execute_batch(&sql)?)
     };
     Ok(ctx.store.write(slow).await?)
 }
 
 /// Runs inside a write, where a panic fails the scan and so its test.
-fn jobs_in(db: &Connection) -> i64 {
-    let jobs = db.query_row("SELECT count(*) FROM jobs", [], |row| row.get(0));
+fn count(db: &Connection, counted: &str) -> i64 {
+    let jobs = db.query_row(counted, [], |row| row.get(0));
     assert!(jobs.is_ok(), "{jobs:?}");
     jobs.unwrap_or_default()
 }
 
-/// Keeps each later write that adds jobs.
-fn watched(ctx: &Ctx) -> Result<Arc<Mutex<Vec<Held>>>, StoreError> {
-    let writes = Arc::<Mutex<Vec<Held>>>::default();
+/// Keeps each later write that adds to what `counted` counts.
+fn watched(ctx: &Ctx, counted: &'static str) -> Result<Writes, StoreError> {
+    let writes = Writes::default();
     let (clock, seen) = (Arc::clone(&ctx.clock), Arc::clone(&writes));
     let last = Mutex::new((clock.running(), 0));
     ctx.store.before_commit(move |db| {
         let mut last = last.lock().unwrap_or_else(PoisonError::into_inner);
-        let now = (clock.running(), jobs_in(db));
+        let now = (clock.running(), count(db, counted));
         if now.1 > last.1 {
             let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
             seen.push((now.0 - last.0, now.1 - last.1));
@@ -50,6 +61,10 @@ fn watched(ctx: &Ctx) -> Result<Arc<Mutex<Vec<Held>>>, StoreError> {
         *last = now;
     })?;
     Ok(writes)
+}
+
+fn taken(writes: &Writes) -> Vec<Held> {
+    mem::take(&mut *writes.lock().unwrap_or_else(PoisonError::into_inner))
 }
 
 /// Scans the only board that `followed` names, and returns the writes that added its jobs.
@@ -63,11 +78,9 @@ async fn writes_of(
     app.follow(&[followed]).await?;
     app.call("prefs.save", search).await?;
     each_job_takes(&app.ctx, app.seam.clone(), a_job).await?;
-    let writes = watched(&app.ctx)?;
+    let writes = watched(&app.ctx, STORED)?;
     assert_eq!(last(&app.scan().await?, "state"), "succeeded");
-    Ok(mem::take(
-        &mut *writes.lock().unwrap_or_else(PoisonError::into_inner),
-    ))
+    Ok(taken(&writes))
 }
 
 fn pilots(jobs: u32) -> Boards {
@@ -131,6 +144,41 @@ async fn r5_22_a_write_of_a_scan_ends_on_a_whole_job_once_it_took_50_ms_or_has_2
     Ok(())
 }
 
+/// The user changes the search while a scan reads its board. So the check at the end of the scan moves each of its 23
+/// jobs to "Left out", and the scan's report counts none of them.
+#[tokio::test]
+async fn r5_22_the_check_at_the_end_of_a_scan_holds_the_writer_for_50_ms_at_most() -> Outcome {
+    let (boards, answers) = (pilots(23), Arc::new(Notify::new()));
+    let Some(Page::Text(list)) = boards.next(GREENHOUSE_API) else {
+        return Err("no list of pilots".into());
+    };
+    boards.set(GREENHOUSE_API, Page::After(answers.clone(), list));
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.call("prefs.save", json!({ "titles": ["Pilot"] }))
+        .await?;
+    let changed = async {
+        let mut seen = app.server.seen.subscribe();
+        while app.server.seen().is_empty() {
+            seen.changed().await?;
+        }
+        let mut search = berlin();
+        search["titles"] = json!(["Welder"]);
+        app.call("prefs.save", search).await?;
+        each_takes(&app.ctx, app.seam.clone(), "UPDATE OF misses", A_JOB).await?;
+        let left_out = watched(&app.ctx, LEFT_OUT)?;
+        answers.notify_one();
+        Ok::<_, Box<dyn Error>>(left_out)
+    };
+    let (events, left_out) = tokio::join!(app.scan(), changed);
+    let report = app.result_of(&events?).await?;
+    assert_eq!(taken(&left_out?), [(50, 10), (50, 10), (15, 3)]);
+    assert_eq!(app.titles(json!({})).await?, [""; 0]);
+    let of_title = ["postings", "jobs"].map(|count| &report["titles"][0][count]);
+    assert_eq!(of_title, [23, 0]);
+    Ok(())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Write {
     Scan,
@@ -165,7 +213,7 @@ async fn r5_22_a_write_of_the_app_waits_for_1_write_of_a_scan_and_not_for_1_of_e
     let (seen, had) = (Arc::clone(&order), Mutex::new(0));
     app.ctx.store.before_commit(move |db| {
         let mut had = had.lock().unwrap_or_else(PoisonError::into_inner);
-        let has = jobs_in(db);
+        let has = count(db, STORED);
         if has > *had {
             seen.lock()
                 .unwrap_or_else(PoisonError::into_inner)

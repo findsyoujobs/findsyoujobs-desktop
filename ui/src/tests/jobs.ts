@@ -37,9 +37,10 @@ export function row(id: string, title: string, more: Partial<JobRow> = {}): JobR
 }
 
 export function jobList(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
-  const older = jobs.filter((job) => job.is_older).length;
+  const waiting = jobs.filter((job) => job.is_older).length;
+  const older = waiting === jobs.length ? 0 : waiting;
   const unclear = jobs.filter((job) => job.is_place_unclear).length;
-  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0, left_out: 0 }, older, hidden: 0, unclear, unclear_unread: 0, to_score: [], price: key8, gave_up: 0, gave_up_by: null, unfiltered: jobs.length, jobs, ...more };
+  return { counts: { all: jobs.length - older, new: 1, closed: waiting, trashed: 0, left_out: 0 }, older, hidden: 0, unclear, unclear_unread: 0, to_score: [], price: key8, gave_up: 0, gave_up_by: null, unfiltered: jobs.length, jobs, ...more };
 }
 
 /** The first job, as the pane shows it. */

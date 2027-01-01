@@ -84,11 +84,10 @@
     },
     "mailbox": {
       "before": "Sign-in codes, receipts and replies",
-      "line": "The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. If you skip this step, each application stays Not confirmed until you mark it.",
+      "line": "The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies.",
       "best": "Best: a new address only for your job search.",
-      "best_line": "The app reads all mail in the mailbox, so keep your personal mail out of it.",
+      "best_resume": "Put it on your resume too, or sign in to {{address}}, the one it shows now.",
       "make": "Make a Gmail address",
-      "resume": "Your resume shows {{address}}. Sign in to that mailbox, so 1 address is used everywhere.",
       "skip_line": "Skip, and you type sign-in codes yourself and move each application by hand.",
       "skipped": "Skipped · you type sign-in codes yourself"
     },
@@ -101,7 +100,7 @@
   "discover": {
     "jobs": "Jobs found",
     "scanning": "Scanning",
-    "scanning_of": "Scanning, {{done}} of {{total}} sources. New jobs: {{found}}",
+    "scanning_of": "Scanning, {{done}} of {{total}} sources. Jobs found: {{found}}",
     "never": "No scan yet.",
     "last_scan": "Last scan: {{when}}.",
     "scan_failed": "Scan failed.",
@@ -153,7 +152,6 @@
     "folded": "Posted more than 14 days ago: {{number}}",
     "empty": "No jobs yet",
     "first_look": "I'm looking for your first jobs.",
-    "so_far": "Jobs so far: {{number}}. I'm still looking.",
     "none": "No jobs here",
     "filtered": "No job passes your search and filters",
     "hidden": "Jobs your filters hide: {{number}}",
@@ -240,7 +238,6 @@
     },
     "follow": {
       "link": "A company's name, or a link to its job board",
-      "kinds": "The app reads job boards on {{boards}}.",
       "now": "You follow {{company}} now.",
       "already": "You already follow {{company}}.",
       "stopped": "You no longer follow {{company}}. Its jobs stay in your list.",
@@ -252,7 +249,8 @@
       "read": "{{number}} jobs, read {{when}}",
       "none": "The app reads the open jobs of each company you follow.",
       "close": "Close",
-      "left_out": "Left out, because they do not match your job search: {{number}}"
+      "left_out": "Left out, because they do not match your job search: {{number}}",
+      "again": "The next scan reads it again."
     },
     "sort": "Sort by",
     "best_match": "Best match",
@@ -267,6 +265,7 @@
       "cost": "Each job is 1 call to your AI model.",
       "going": "Scoring, {{done}} of {{total}} jobs",
       "stop": "Stop",
+      "stopped": "Stopped.",
       "tally": "Scored: {{scored}}. Left: {{left}}.",
       "resumed": "The app closed during this run. It goes on with the jobs that you asked for, and no others.",
       "gave_up": "Jobs with no score after 3 tries: {{number}}. Open a job to try it again, with another AI model if you like.",
@@ -343,7 +342,6 @@
   },
   "applications": {
     "in_progress": "{{number}} in progress",
-    "none": "none yet",
     "add": "Add application",
     "search_name": "Search applications by title or company",
     "search": "Search",
@@ -418,8 +416,7 @@
       "date": "Date you sent it",
       "notes": "Notes, if any",
       "notes_hint": "What you want to remember about this one.",
-      "local": "This stays on this computer.",
-      "log": "Log it"
+      "local": "This stays on this computer."
     },
     "score": "How well the job fits you, of 100",
     "next": {
@@ -614,7 +611,7 @@
     },
     "how_often": "How often",
     "look": "Look for new jobs",
-    "last_scan": "The last scan read {{number}} sources in {{time}}. New jobs: {{found}}.",
+    "last_scan": "The last scan read {{number}} sources in {{time}}. Jobs found: {{found}}.",
     "every": {
       "hour": "Every hour",
       "four_hours": "Every 4 hours",
@@ -736,7 +733,8 @@
     },
     "all_cost": {
       "per_call": "The app can repeat a failed call. After {{total}} in all, it starts no more. A running call can end above that.",
-      "over": "This can go over your spend limit of {{limit}}. Calls that the limit lets through at this price: {{number}} of {{total}}."
+      "over": "{{spent}} of your {{limit}} limit is spent. Scoring pauses after about {{number}} of these jobs, and can go over the limit.",
+      "over_none": "{{spent}} of your {{limit}} limit is spent. Scoring pauses before these jobs."
     },
     "open_keys": "Open {{name}} keys",
     "refused": "{{name}} refused this key.",
@@ -748,8 +746,6 @@
     "key_hint": "{{hint}}, in your keychain.",
     "key_kept": "The key is in your keychain.",
     "key_none": "It uses no key.",
-    "no_key": "No key yet.",
-    "no_address": "No address yet.",
     "answered": "{{model}} answered in {{time}}.",
     "cost": {
       "provider": "The check cost {{cost}}, as the provider reports it.",
@@ -1001,7 +997,7 @@
     "board_unknown": "The app knows no job board by this name or link. Open 1 of the company's job postings and paste its address here.",
     "board_closed": "This job board is closed, or it does not exist.",
     "board_unreachable": "The app could not reach this job board.",
-    "board_busy": "This job board asked the app to wait. Try again later.",
+    "board_busy": "This job board asked the app to wait.",
     "board_unreadable": "The app could not read what this job board sent.",
     "board_timed_out": "This job board took too long to answer.",
     "board_refused": "This job board refused the app.",
@@ -1413,13 +1409,11 @@
     "consent": {
       "title": "Let the app read your job mail",
       "reads": "What it reads",
-      "reads_text": "The app connects to your mailbox and only reads. It opens a mail only when the sender or the subject looks like an answer to an application.",
+      "reads_text": "The app only reads. It opens a mail only when the sender or the subject looks like an answer to an application.",
       "keeps": "What it keeps",
       "keeps_text": "The sender, the subject, the date, what kind of answer it is, and a code or link. They stay on this computer. The app does not keep the text of a mail.",
       "leaves": "What leaves this computer",
       "leaves_text": "Only the connection to your mail provider. If you also let AI sort unclear mail, the sender, the subject and the first 2,000 characters of such a mail go to your AI provider.",
-      "stops": "How to stop it",
-      "stops_text": "Turn it off, and the app stops reading at once. Sign out deletes the password or sign-in, and every mail the app kept.",
       "which": "Which mailbox",
       "which_text": "A new address only for your job search works best. If you connect another mailbox, pick 1 folder or label for the app to read."
     },
@@ -1760,7 +1754,8 @@
       "tip_one": "Asks {{number}} person for a referral, then sends the application within {{days}}",
       "tip_other": "Asks {{number}} people for a referral, then sends the application within {{days}}",
       "tip_at_once_one": "Asks {{number}} person for a referral and sends the application at once",
-      "tip_at_once_other": "Asks {{number}} people for a referral and sends the application at once"
+      "tip_at_once_other": "Asks {{number}} people for a referral and sends the application at once",
+      "at_once": "“{{button}}” sends the application at once."
     },
     "banner": {
       "signed_out": "{{site}} signed you out, seen {{when}}.",

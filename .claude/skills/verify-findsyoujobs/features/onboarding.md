@@ -113,7 +113,7 @@ This part needs 2 new runs. It uses no AI model. "Take the short way" means [the
 
 The first run signs in with Google. Start the stand-in for Google and launch as in [Mail](./mail.md#sign-in-with-google).
 
-1. Take the short way, and wait for `heading "Job-search mailbox"`. The row says "Optional". The snapshot has `Your resume shows marguerite.oyelaran@example.com`, and the buttons "Make a Gmail address", "Sign in with Google", "Sign in with Microsoft", "Other mailbox" and "Skip this step". Run `qa.py shot --run <run> mailbox-1-choose`.
+1. Take the short way, and wait for `heading "Job-search mailbox"`. The row says "Optional". The snapshot has `Best: a new address only for your job search.` and a line with `marguerite.oyelaran@example.com`, and the buttons "Make a Gmail address", "Sign in with Google", "Sign in with Microsoft", "Other mailbox" and "Skip this step". Run `qa.py shot --run <run> mailbox-1-choose`.
 2. Click "Sign in with Google" and wait for `heading "Waiting for Google"`. Run `qa.py shot --run <run> mailbox-2-waiting`.
 3. Run `echo yes > "$box/say"`. Wait for `button "Continue"`. The step shows `asha.raman.jobs@gmail.com`, "Gmail", "Working" and "Sign out". Run `qa.py shot --run <run> mailbox-3-connected`.
 4. Click "Sign out". The buttons of step 1 are back. Sign in again, click "Continue", and wait for `heading "LinkedIn"`. The row "Job-search mailbox" has `text "asha.raman.jobs@gmail.com · Gmail"`. Click "Skip this step", and wait for `heading "Discover"`. The first scan runs.
