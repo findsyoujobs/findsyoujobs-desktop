@@ -77,7 +77,7 @@ The first slice is built: the board, the search, "Hide rejected", Add applicatio
 - **Archive.** `applications.archive` sets `archived_at`. The switch "Show archived" shows the archived cards in their columns, each with "Bring back". A move to a stage other than Rejected, by the user or by a mail, brings a card back. "Delete forever" and the deletion after 30 days ([R8.7][R8.7]) are not built.
 - **Sent.** An application counts as sent when it has a date of sending, when it stands in Applied, Interviewing or Offer, or when a form went out or may have. The app computes this for each read.
 - **Stage.** The user moves a stage with the select in the detail. Dragging a card is not built.
-- **Settled.** `applications.set_settled` with `is_settled: true` writes the time in `settled_at` ([`0046_settled_rows.sql`][built-settled]), and in `was_needed` whether the row needed the candidate at that time. With `false` it writes the time in `reopened_at`, so the 7 days start again, and it clears the other mark. The core answers `is_settled` for each card, from the last change of the application ([R8.23][R8.23]):
+- **Settled.** `applications.set_settled` with `is_settled: true` writes the time in `settled_at` ([`0047_settled_rows.sql`][built-settled]), and in `was_needed` whether the row needed the candidate at that time. With `false` it writes the time in `reopened_at`, so the 7 days start again, and it clears the other mark. The core answers `is_settled` for each card, from the last change of the application ([R8.23][R8.23]):
   - These are changes: an event of its history except of its notes, an operation that was queued for it or that ended, a mail about it, a referral ask that was made, sent or answered, and the mark that moves a row back.
   - While an operation for it is queued, runs or waits, the 7 days do not settle it. The candidate's mark does, and the end of the operation brings the row back.
   - A need that begins after the mark brings the row back at once, also while its operation runs. An example is a model call that runs out of credits. A need that was there at the mark does not (the manager, 2027-01-01). A row that needed the candidate at the mark comes back only by a change.
@@ -279,7 +279,7 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 [brief-s4.9]: ../docs/design/finding-jobs.md#49-the-job-search-mailbox
 [R8.22]: 08-tracker.md#r8-22
 [R8.23]: 08-tracker.md#r8-23
-[built-settled]: ../../crates/store/migrations/0046_settled_rows.sql
+[built-settled]: ../../crates/store/migrations/0047_settled_rows.sql
 [canvas-rows]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2027-01-01/README.md
 [05discovery]: 05-discovery.md
 [R5.32]: 05-discovery.md#r5-32

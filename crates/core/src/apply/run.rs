@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use findsyoujobs_docs::about;
 use findsyoujobs_store::applicant::Question;
-use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status};
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status, StepKind};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::people::{self, Referrer};
 use findsyoujobs_store::{applicant, applications, documents, resume};
@@ -14,9 +14,10 @@ use tokio::sync::broadcast::error::RecvError;
 
 use super::ask::Material;
 use super::code;
-use super::fill::{Filler, Stop};
+use super::fill::{Filler, Stop, did};
 use super::form::{Button, Sheet};
 use super::rules::Me;
+use super::steps::Then;
 use super::submit::{Clicked, Shown, Submit, keep_end, settle};
 use super::unsent::{self, refused};
 use super::words::Said;
@@ -303,6 +304,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
             found.job.description.trim()
         ),
     };
+    did(&run, run_id, StepKind::Opened).await?;
     let ids = (run_id.to_owned(), id);
     Ok(Filler::new(run, ids, folder, sheet, me, material, live))
 }
@@ -404,11 +406,16 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
     for _ in 0..MOST_PAGES {
         filler.run.progress(0.3, "filling");
         tries.before = Shown::before(&sheet).await?;
+        filler.then = tries.before.then();
         filler.fill_page().await?;
         let marks = stopped(&sheet, tries.has_solved).await?;
         let Some((node, button)) = onward(sheet.buttons().await?) else {
             return Err(stuck("the form has no button to send it or to go on"));
         };
+        filler.leads(match button.sends() {
+            true => Then::Submit,
+            false => Then::NextPage,
+        });
         if button.off {
             return Err(stuck(&format!("the button \"{}\" is off", button.text)));
         }
@@ -489,9 +496,13 @@ async fn through(
             !stops && matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
         if is_puzzle {
             filler.run.progress(0.3, "captcha");
+            filler.did(StepKind::Puzzle).await?;
         }
         let button = if is_puzzle { None } else { found? };
         let is_by_hand = button.is_none();
+        if is_by_hand {
+            filler.lets_go();
+        }
         if !(is_by_hand && tries.before.wants_code) {
             tries.pressed_at = filler.run.core.clock.now();
         }
@@ -513,17 +524,24 @@ async fn through(
         match clicked {
             Clicked::Ended(end) => return Ok(end),
             Clicked::Open(fields) => {
-                tries.clicks += u8::from(!is_by_hand);
+                if !is_by_hand {
+                    tries.clicks += 1;
+                    filler.did(StepKind::Refused).await?;
+                }
                 filler.put_right(fields, tries.clicks == MOST_CLICKS);
             }
             Clicked::Code(refused) => {
+                filler.did(StepKind::CodeAsked).await?;
                 select! {
                     biased;
                     taken = page.taken() => {
                         taken.map_err(BrowserError::from)?;
                         filler.run.progress(0.3, "filling");
                     }
-                    entered = code::enter(filler, refused, tries.pressed_at) => entered?,
+                    entered = code::enter(filler, refused, tries.pressed_at) => {
+                        entered?;
+                        filler.did(StepKind::CodeTyped).await?;
+                    }
                 }
             }
             Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}

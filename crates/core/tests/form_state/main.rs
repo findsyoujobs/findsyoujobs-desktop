@@ -480,6 +480,7 @@ async fn r11_38_the_history_says_what_the_form_that_went_out_said_of_a_referral(
                     source,
                     answer: answer.to_owned(),
                     state: AnswerState::Filled,
+                    filled_at: Some(at),
                 });
             apply::write_answers(db, &run, &answers.collect::<Vec<_>>())?;
             if status == Status::Submitted {
