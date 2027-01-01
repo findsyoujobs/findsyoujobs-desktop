@@ -8,7 +8,6 @@
   const RESULTS = "[class*=dropdown-results], [class*=autocomplete-results]";
   const UNREAD = `input, textarea, select, button, option, script, style, svg, noscript, [role=listbox], [role=option], [role=menu], [aria-live], [class*=dropdown-container], ${RESULTS}`;
   const ERROR = "[role=alert], [class*=error i], [class*=failure i], [data-automation-id=errorMessage]";
-  const stale = (globalThis.stale ??= new WeakMap());
   const GROUPS = new Set(["radio", "checkboxes", "buttons"]);
   const PRESSED = "button, input[type=submit], input[type=button], a, [role=button], [role=tab]";
   const BUTTONS = new Set(["button", "image", "reset", "submit", "hidden"]);
@@ -185,7 +184,7 @@
 
   const wrongNodes = () => [...find(ERROR).filter(isError), ...find("[aria-invalid=true]").map(sayingWhy)];
 
-  const isNew = (node) => stale.get(node) !== clean(node.innerText);
+  const isNew = (node) => globalThis.stale?.get(node) !== clean(node.innerText);
 
   const complaints = () =>
     find(ERROR)
@@ -478,7 +477,7 @@
     lines: text(),
     passwords: find("input[type=password]").filter(seen).length,
     challenge: challenge(),
-    fields: isPuzzle() ? 0 : fields().length,
+    fields: fields().length,
     presses: isPuzzle() ? [] : globalThis.presses,
     top: window === window.top,
     ready: isLoaded(),
@@ -495,7 +494,7 @@
 
   return {
     remember: () => {
-      for (const node of wrongNodes()) stale.set(node, clean(node.innerText));
+      globalThis.stale = new WeakMap(wrongNodes().map((node) => [node, clean(node.innerText)]));
       return [];
     },
     fields,

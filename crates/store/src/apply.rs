@@ -1,5 +1,5 @@
-//! The runs that fill an employer's form and send it. The database holds the point of no return: a
-//! unique index refuses a second submit of an application that went out, or may have.
+//! The runs that fill an employer's form and send it. The database holds the point of no return. While a
+//! run of an application has a time in `submitted_at`, its form may be out, and no run presses submit.
 
 use std::fmt;
 
@@ -15,8 +15,8 @@ use crate::{StoreError, new_id};
 macro_rules! run {
     () => {
         "SELECT id, application_id, operation_id, document_id, status, code, detail, source_url,
-            final_url, evidence_from, evidence, clicks, pressed_by_hand, screenshots, started_at,
-            submitted_at, ended_at
+            final_url, evidence_from, evidence, clicks, screenshots, started_at, submitted_at,
+            ended_at
         FROM apply_runs"
     };
 }
@@ -26,19 +26,21 @@ const START: &str = "INSERT INTO apply_runs
     VALUES (?1, ?2, ?3, ?4, 'filling', ?5, ?6, ?7)";
 const SUBMITTING: &str = "UPDATE apply_runs
     SET status = 'submitting', submitted_at = ?2, clicks = clicks + ?3
-    WHERE id = ?1 AND status = 'filling' AND (sends AND NOT pressed_by_hand OR NOT ?3)
+    WHERE id = ?1 AND status = 'filling'
+        AND (NOT ?3 OR sends AND NOT EXISTS (SELECT 1 FROM apply_runs AS one
+            WHERE one.application_id = apply_runs.application_id AND one.submitted_at IS NOT NULL))
         AND application_id IN (SELECT id FROM applications
         WHERE removed_at IS NULL AND stage IN ('queued', 'seeking_referral'))";
 const GO_BACK: &str = "UPDATE apply_runs SET status = 'filling', submitted_at = ?2
     WHERE id = ?1 AND status = 'submitting'";
-const PRESSED_BY_HAND: &str = "UPDATE apply_runs SET pressed_by_hand = 1 WHERE id = ?1";
 const PICTURED: &str = "UPDATE apply_runs SET screenshots = ?2 WHERE id = ?1";
 const END: &str = "UPDATE apply_runs SET status = :status, code = :code, detail = :detail,
         final_url = :final_url, evidence_from = :evidence_from, evidence = :evidence,
         ended_at = :now
     WHERE id = :id";
 const TELL: &str = "UPDATE apply_runs SET status = ?2, code = NULL, detail = '',
-        evidence_from = 'user', ended_at = ?3
+        evidence_from = 'user', ended_at = ?3,
+        submitted_at = CASE ?2 WHEN 'submitted' THEN submitted_at END
     WHERE id = ?1 AND status = 'unconfirmed' RETURNING application_id";
 const TELL_BY_MAIL: &str = "UPDATE apply_runs SET status = 'submitted', code = NULL, detail = '',
         evidence_from = 'mail', evidence = mail.subject, ended_at = ?2
@@ -53,7 +55,7 @@ const FILLED_BY: &str = "SELECT id FROM apply_runs WHERE operation_id = ?1 AND s
 const OF: &str = concat!(run!(), " WHERE application_id = ?1 ORDER BY rowid DESC");
 const GET: &str = concat!(run!(), " WHERE id = ?1");
 const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = ?1
-    AND status IN ('submitting', 'submitted', 'already_applied', 'unconfirmed'))";
+    AND submitted_at IS NOT NULL)";
 const TO_RESUME: &str = "SELECT a.id, a.job_id, job.company,
         (SELECT sends FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
     FROM applications AS a JOIN jobs AS job ON job.id = a.job_id
@@ -92,7 +94,6 @@ pub(crate) const STATEMENTS: &[&str] = &[
     START,
     SUBMITTING,
     GO_BACK,
-    PRESSED_BY_HAND,
     PICTURED,
     END,
     TELL,
@@ -118,8 +119,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
 /// How much earlier than the click the mail server's clock may date the mail that answers it.
 const CLOCKS_DIFFER: i64 = 60 * 1_000;
 
-/// Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the
-/// form went out or may have, and an application has 1 such run at most.
+/// Where a run is. A run whose form may be out ends as `submitted`, `already_applied` or `unconfirmed`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "schema",
@@ -136,7 +136,7 @@ pub enum Status {
     AlreadyApplied,
     /// The page says that the form did not go through.
     NotSubmitted,
-    /// The app clicked submit and cannot tell whether the form went out. It never clicks again.
+    /// The form may be out, and nothing says whether it is. The app never clicks again.
     Unconfirmed,
     /// A question only the candidate can answer. Nothing was sent.
     WaitingForUser,
@@ -258,15 +258,13 @@ pub struct Run {
     pub evidence_from: Option<EvidenceFrom>,
     /// The words of the page that say what became of the form.
     pub evidence: String,
-    /// How often it clicked submit. A second click follows only a refusal the form itself showed.
+    /// How often it clicked submit. A second click follows only a proof that the one before sent nothing.
     pub clicks: u32,
-    /// The candidate pressed something that may have sent the form, so the app never clicks submit again.
-    pub pressed_by_hand: bool,
     /// How many pictures of the form it took.
     pub screenshots: u32,
     /// Milliseconds since the Unix epoch, as every time in this table.
     pub started_at: i64,
-    /// When it clicked submit last, unless the page proved that nothing went out.
+    /// When the click or the press came that may have sent the form. `None` says that it is not out.
     pub submitted_at: Option<i64>,
     pub ended_at: Option<i64>,
 }
@@ -337,8 +335,7 @@ pub struct Ask {
 }
 
 /// Starts a run and returns its id. A run that waited for a model provider starts again from the top,
-/// so the one it left open ends here. If that one clicked submit, its form may be out, so no run starts
-/// and there is no id. The database refuses a second run beside one that is past the click. One that
+/// so the one it left open ends here. If the form may be out, no run starts and there is no id. One that
 /// does not `sends` only fills the form.
 pub fn start(
     db: &Connection,
@@ -350,8 +347,8 @@ pub fn start(
     now: i64,
 ) -> Result<Option<String>, StoreError> {
     let id = new_id();
-    let left = end_each(db, FILLING, [application_id], &End::cut_off(), now)?;
-    if left.iter().any(|end| end.status == Status::Unconfirmed) {
+    end_each(db, FILLING, [application_id], &End::cut_off(), now)?;
+    if is_sent(db, application_id)? {
         return Ok(None);
     }
     let of = (&id, application_id, operation_id, document_id);
@@ -359,23 +356,18 @@ pub fn start(
     Ok(Some(id))
 }
 
-/// Passes the point of no return, for the app's click or the candidate's hands. `false` says that
-/// the run clicked before, that its application was removed or moved to a stage that sends nothing,
-/// or that the app would click in a run that only fills the form or that the candidate may have sent.
+/// Passes the point of no return, for the app's click or the candidate's hands. From here on the form
+/// may be out. `false` says that the run is past it, that its application was removed or moved to a stage
+/// that sends nothing, or that the app would click in a run that only fills the form, or on a form that may
+/// be out.
 pub fn submitting(db: &Connection, id: &str, now: i64, clicks: bool) -> Result<bool, StoreError> {
     Ok(db.execute(SUBMITTING, (id, now, clicks))? == 1)
 }
 
 /// Goes back to the form, which stays open after a click. `pressed_at` is the last click that may have
-/// sent it, or `None` when it is certain that nothing went out.
+/// sent it, or `None` when it is proven that nothing went out.
 pub fn go_back(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(), StoreError> {
     db.execute(GO_BACK, (id, pressed_at))?;
-    Ok(())
-}
-
-/// Keeps that the candidate may have sent the form. Nothing takes it back.
-pub fn pressed_by_hand(db: &Connection, id: &str) -> Result<(), StoreError> {
-    db.execute(PRESSED_BY_HAND, [id])?;
     Ok(())
 }
 
@@ -399,21 +391,17 @@ pub fn pictured(db: &Connection, id: &str, screenshots: u32) -> Result<(), Store
 /// Keeps how a run ended, and gives the end that it kept. A form that went out moves its application to
 /// Applied. A run that has ended stays as it is.
 ///
-/// A run that clicked submit is unconfirmed whatever `end` says, unless `end` holds what the page said of
-/// the form.
+/// A run whose form may be out is unconfirmed, unless `end` says that the employer has the form.
 pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreError> {
     let Some(run) = get(db, id)?.filter(|run| run.ended_at.is_none()) else {
         return Ok(end.clone());
     };
-    let is_told = match end.status {
-        Status::Submitted | Status::AlreadyApplied | Status::NotSubmitted | Status::Unconfirmed => {
-            true
-        }
-        Status::WaitingForUser => run.status == Status::Filling,
-        _ => false,
-    };
+    let is_out = matches!(
+        end.status,
+        Status::Submitted | Status::AlreadyApplied | Status::Unconfirmed
+    );
     let end = match run.submitted_at {
-        Some(_) if !is_told => End {
+        Some(_) if !is_out => End {
             status: Status::Unconfirmed,
             code: Some("submit_unconfirmed".to_owned()),
             detail: end.code.as_ref().map_or(String::new(), |code| {
@@ -442,18 +430,20 @@ pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreE
     Ok(end)
 }
 
-/// Ends each run that `sql` finds, and gives the ends that it kept.
+/// Ends each run that `sql` finds.
 fn end_each(
     db: &Connection,
     sql: &str,
     of: impl Params,
     how: &End,
     now: i64,
-) -> Result<Vec<End>, StoreError> {
+) -> Result<(), StoreError> {
     let mut query = db.prepare(sql)?;
     let runs = query.query_map(of, |row| row.get(0))?;
-    let runs = runs.collect::<Result<Vec<String>, _>>()?.into_iter();
-    runs.map(|id| end(db, &id, how, now)).collect()
+    for id in runs.collect::<Result<Vec<String>, _>>()? {
+        end(db, &id, how, now)?;
+    }
+    Ok(())
 }
 
 /// Confirms a run that the app could not confirm, once a mail moved its application after the click.
@@ -645,7 +635,6 @@ fn run(row: &Row<'_>) -> rusqlite::Result<Run> {
         evidence_from: row.get("evidence_from")?,
         evidence: row.get("evidence")?,
         clicks: row.get("clicks")?,
-        pressed_by_hand: row.get("pressed_by_hand")?,
         screenshots: row.get("screenshots")?,
         started_at: row.get("started_at")?,
         submitted_at: row.get("submitted_at")?,

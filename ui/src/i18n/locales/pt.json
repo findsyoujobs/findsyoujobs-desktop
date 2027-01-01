@@ -1297,7 +1297,7 @@
       "opening": "O app abre o formulário.",
       "filling": "O app preenche o formulário.",
       "captcha": "Um CAPTCHA de imagens parou o formulário. Resolva na visão ao vivo e o app termina.",
-      "sending": "O app apertou enviar e lê o que a página diz.",
+      "sending": "O app verifica se o formulário foi enviado.",
       "yours": "Talvez você já tenha enviado este formulário, então o app não aperta Enviar. Corrija na visão ao vivo e aperte Enviar você mesmo.",
       "code": "O formulário espera um código do seu e-mail."
     },

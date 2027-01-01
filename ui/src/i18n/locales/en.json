@@ -1291,7 +1291,7 @@
       "opening": "The app opens the form.",
       "filling": "The app fills the form.",
       "captcha": "An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.",
-      "sending": "The app pressed submit and reads what the page says.",
+      "sending": "The app checks if the form went out.",
       "yours": "You may have sent this form, so the app does not press Submit. Correct it in the live view and press Submit yourself.",
       "code": "The form waits for a code from your email."
     },

@@ -1303,7 +1303,7 @@
       "opening": "Aplikacja otwiera formularz.",
       "filling": "Aplikacja wypełnia formularz.",
       "captcha": "Obrazkowa CAPTCHA zatrzymała formularz. Rozwiąż ją w podglądzie na żywo, a aplikacja dokończy.",
-      "sending": "Aplikacja nacisnęła Wyślij i czyta, co mówi strona.",
+      "sending": "Aplikacja sprawdza, czy formularz poszedł.",
       "yours": "Być może ten formularz jest już wysłany, więc aplikacja nie naciska Wyślij. Popraw go w podglądzie na żywo i naciśnij Wyślij.",
       "code": "Formularz czeka na kod z Twojej poczty."
     },

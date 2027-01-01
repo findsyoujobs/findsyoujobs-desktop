@@ -16,6 +16,20 @@ pub struct Sent {
     pub last: Option<Instant>,
 }
 
+/// What a page got for all its requests with data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answered {
+    /// It sent none.
+    NoRequest,
+    /// The server refused each of them, with a status of 400 to 499.
+    Refused,
+    /// Each of them got its whole answer, and no status was 500 or above.
+    Whole,
+    /// A server that answers with 500 may have taken what it got, and so may one whose answer broke off or did
+    /// not come yet.
+    Unclear,
+}
+
 struct Post {
     id: RequestId,
     /// The document that waits for the answer. A form that Chrome itself sends has none.
@@ -24,6 +38,8 @@ struct Post {
     is_own_site: bool,
     /// The status of its answer, or 0 once it failed.
     status: Option<u16>,
+    /// Whether the page has the whole answer.
+    is_whole: bool,
 }
 
 impl Post {
@@ -55,6 +71,7 @@ impl Traffic {
             is_own_site: origin(&sent.request.url) == origin(&sent.document_url),
             request: sent.request,
             status: None,
+            is_whole: false,
         };
         let is_known = |known: &Post| {
             let is_poll = matches!(known.status, Some(1..400)) && known.request == post.request;
@@ -72,6 +89,12 @@ impl Traffic {
         if let Some(post) = waiting.find(|post| post.id == *id) {
             post.status = Some(status);
             self.stir();
+        }
+    }
+
+    pub fn finish(&mut self, id: &RequestId) {
+        if let Some(post) = self.posts.iter_mut().find(|post| post.id == *id) {
+            post.is_whole = true;
         }
     }
 
@@ -98,10 +121,17 @@ impl Traffic {
         self.posts.len()
     }
 
-    /// A server that answers with 500 may have the form, and so may one whose answer got lost.
-    pub fn was_refused(&self) -> bool {
-        let mut all = self.posts.iter();
-        !self.posts.is_empty() && all.all(|post| matches!(post.status, Some(400..500)))
+    pub fn answers(&self) -> Answered {
+        let all = |is: fn(&Post) -> bool| self.posts.iter().all(is);
+        if self.posts.is_empty() {
+            Answered::NoRequest
+        } else if all(|post| matches!(post.status, Some(400..500))) {
+            Answered::Refused
+        } else if all(|post| post.is_whole && matches!(post.status, Some(1..500))) {
+            Answered::Whole
+        } else {
+            Answered::Unclear
+        }
     }
 
     /// Whether a request still runs that holds a file, or that goes to the page's own site.

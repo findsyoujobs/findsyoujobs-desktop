@@ -40,9 +40,11 @@ fn page(has_submit: bool, sights: Vec<Sight>) -> Shown {
     Shown {
         sights,
         errors: Vec::new(),
+        marked: Vec::new(),
+        fields: Vec::new(),
+        has_next: false,
         has_submit,
         can_submit: has_submit,
-        is_refusing: false,
         is_apps: true,
         wants_code: false,
         code_error: None,
@@ -165,27 +167,29 @@ fn r9_5_an_error_that_came_up_in_the_candidates_hands_blames_no_answer_until_the
 /// The page may show the same words as before the press, so they are no news.
 #[test]
 fn r11_16_a_form_that_still_shows_an_error_after_their_press_is_theirs_to_correct() {
-    let form = |lines: &[&str], is_refusing| {
+    let form = |lines: &[&str]| {
         let mut form = page(true, vec![frame(1, 9, &[])]);
         form.sights[0].lines = lines.iter().map(|&line| line.to_owned()).collect();
-        Shown {
-            is_refusing,
-            ..form
-        }
+        form
     };
-    let clean = form(&["Resume"], false);
-    let refusing = form(&["Resume", NEEDS], true);
+    let clean = form(&["Resume"]);
+    let refusing = form(&["Resume", NEEDS]);
     let is_full = "We have reached the maximum number of applications.";
-    let full = form(&["Resume", is_full], false);
+    let full = form(&["Resume", is_full]);
     let sending = Shown {
         can_submit: false,
         ..refusing.clone()
+    };
+    let goes_on = Shown {
+        has_next: true,
+        ..sending.clone()
     };
     let open = || Some(Verdict::Wrong(Vec::new()));
     for (before, now, wanted, what) in [
         (&clean, &refusing, open(), "a new error"),
         (&refusing, &refusing, open(), "the same error again"),
         (&refusing, &sending, None, "the page still sends it"),
+        (&refusing, &goes_on, open(), "its last button is no Submit"),
         (&clean, &clean, None, "the page says nothing"),
         (
             &clean,

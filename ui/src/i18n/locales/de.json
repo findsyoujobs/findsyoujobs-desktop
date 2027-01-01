@@ -1291,7 +1291,7 @@
       "opening": "Die App öffnet das Formular.",
       "filling": "Die App füllt das Formular aus.",
       "captcha": "Ein Bild-CAPTCHA hält das Formular auf. Löse es in der Live-Ansicht, und die App macht den Rest.",
-      "sending": "Die App hat auf Absenden gedrückt und liest, was die Seite sagt.",
+      "sending": "Die App prüft, ob das Formular rausgegangen ist.",
       "yours": "Vielleicht hast du das Formular schon abgesendet, darum drückt die App nicht auf Absenden. Korrigiere es in der Live-Ansicht und drück selbst auf Absenden.",
       "code": "Das Formular wartet auf einen Code aus deinen E-Mails."
     },

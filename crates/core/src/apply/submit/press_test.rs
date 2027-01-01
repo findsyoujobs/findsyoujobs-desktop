@@ -1,4 +1,4 @@
-//! Recorded forms in the real Chrome, in a run whose earlier press may have sent the form.
+//! Recorded forms in the real Chrome, and the press that may send them.
 
 use std::error::Error;
 
@@ -7,7 +7,7 @@ use findsyoujobs_fake_llm::{FakeLlm, Reply};
 use findsyoujobs_store::applications;
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::ops::RequestedBy;
-use findsyoujobs_store::{Connection, Store};
+use findsyoujobs_store::{Connection, Store, StoreError};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -55,6 +55,15 @@ pub struct Rig {
 
 impl Rig {
     pub async fn on(form: &'static str) -> Outcome<Self> {
+        Self::with(form, started).await
+    }
+
+    /// The candidate pressed something at `EARLIER` that may have sent the form, and the run went back to it.
+    async fn after_a_press(form: &'static str) -> Outcome<Self> {
+        Self::with(form, pressed_once).await
+    }
+
+    async fn with(form: &'static str, run: Starts) -> Outcome<Self> {
         let (folder, employer) = (TempDir::new()?, FakeLlm::site().await?);
         employer.otherwise(move |request| match request.path.as_str() {
             "/refused" => Reply::new(428, &PAGE),
@@ -65,7 +74,7 @@ impl Rig {
             secrets: Secrets::in_memory()?,
             ..Ctx::new(folder.path().to_owned(), store, Arc::new(Clock::start(0)))?
         };
-        let run_id = ctx.store.write(pressed_once).await?;
+        let run_id = ctx.store.write(run).await?;
         let sheet = Sheet::new(ctx.clone(), ctx.browser.open(Jar::Profile).await?);
         sheet.load(employer.url()).await?;
         Ok(Self {
@@ -96,18 +105,25 @@ impl Rig {
         Ok(sends.next().map(|(node, _)| node))
     }
 
+    /// How many forms came to the server that refuses them.
+    fn forms(&self) -> usize {
+        let asked = self.employer.requests().into_iter();
+        asked.filter(|one| one.path == "/refused").count()
+    }
+
     async fn run(&self) -> Outcome<apply::Run> {
         let id = self.run_id.clone();
         let run = self.ctx.store.read(move |db| apply::get(db, &id)).await?;
         Ok(run.ok_or("no run")?)
     }
 
-    /// The run fills the form again, and the database still knows its earlier press.
-    async fn keeps_the_earlier_press(self) -> Outcome {
+    /// The run fills the form again, and the database knows of this press.
+    async fn goes_on_after(self, pressed_at: Option<i64>) -> Outcome {
         let run = self.run().await?;
-        let (status, pressed_at) = (run.status, run.submitted_at);
-        assert_eq!((status, pressed_at), (Status::Filling, Some(EARLIER)));
-        assert!(!run.pressed_by_hand);
+        assert_eq!(
+            (run.status, run.submitted_at),
+            (Status::Filling, pressed_at)
+        );
         self.ctx.browser.close().await;
         Ok(())
     }
@@ -140,8 +156,19 @@ fn told(clicked: &Clicked) -> String {
     }
 }
 
-/// A run of 1 application that pressed Submit at `EARLIER` and then went back to the form.
-fn pressed_once(db: &Connection) -> Result<Option<String>, findsyoujobs_store::StoreError> {
+type Starts = fn(&Connection) -> Result<Option<String>, StoreError>;
+
+fn pressed_once(db: &Connection) -> Result<Option<String>, StoreError> {
+    let run = started(db)?;
+    if let Some(run) = &run {
+        apply::submitting(db, run, EARLIER, false)?;
+        apply::go_back(db, run, Some(EARLIER))?;
+    }
+    Ok(run)
+}
+
+/// A run of 1 application that fills its form.
+fn started(db: &Connection) -> Result<Option<String>, StoreError> {
     let job = ManualJob {
         canonical_url: None,
         content_hash: Some("nice-engineer".to_owned()),
@@ -161,27 +188,36 @@ fn pressed_once(db: &Connection) -> Result<Option<String>, findsyoujobs_store::S
             resume_version, created_at) VALUES ('paper', ?1, 'tailored', '# Asha', 'a-model', '# Asha', 1, 1)",
         [&application],
     )?;
-    let run = apply::start(db, &application, "an-operation", "paper", "", true, 1)?;
-    if let Some(run) = &run {
-        apply::submitting(db, run, EARLIER, true)?;
-        apply::go_back(db, run, Some(EARLIER))?;
-    }
-    Ok(run)
+    apply::start(db, &application, "an-operation", "paper", "", true, 1)
+}
+
+/// The gate of each click. Nothing here proves what became of the earlier press.
+#[tokio::test]
+async fn r11_16_the_database_refuses_a_click_on_a_form_that_may_be_out() -> Outcome {
+    let sends = r#"await fetch("/refused", { method: "POST", body: "the form" });"#;
+    let rig = Rig::after_a_press(nice(sends)).await?;
+    let (form, button) = (rig.submit().await?, rig.button().await?);
+    let clicked = settle(form, button).await.map(drop);
+    let code = clicked.map_err(|error| error.code());
+    assert_eq!(code, Err(ErrorCode::AlreadySent));
+    assert_eq!(rig.forms(), 0);
+    assert_eq!(rig.run().await?.clicks, 0);
+    rig.goes_on_after(Some(EARLIER)).await
 }
 
 #[tokio::test]
-async fn r11_16_a_cancel_before_the_click_keeps_an_earlier_press() -> Outcome {
+async fn r11_16_a_cancel_before_the_click_leaves_no_press() -> Outcome {
     let rig = Rig::on(nice("")).await?;
     let (form, button) = (rig.submit().await?, rig.button().await?);
     form.run.cancel.cancel();
     let clicked = settle(form, button).await.map(drop);
     let code = clicked.map_err(|error| error.code());
     assert_eq!(code, Err(ErrorCode::Cancelled));
-    rig.keeps_the_earlier_press().await
+    rig.goes_on_after(None).await
 }
 
 #[tokio::test]
-async fn r11_16_a_click_that_missed_the_button_keeps_an_earlier_press() -> Outcome {
+async fn r11_16_a_click_that_missed_the_button_leaves_no_press() -> Outcome {
     let rig = Rig::on(nice("")).await?;
     let (form, button) = (rig.submit().await?, rig.button().await?);
     let covers = r#"(_, form) => {
@@ -194,7 +230,7 @@ async fn r11_16_a_click_that_missed_the_button_keeps_an_earlier_press() -> Outco
     let clicked = settle(form, button).await?;
     let told = told(&clicked);
     assert!(told.starts_with("not: "), "{told}");
-    rig.keeps_the_earlier_press().await
+    rig.goes_on_after(None).await
 }
 
 #[tokio::test]
@@ -205,26 +241,26 @@ async fn r11_16_a_hand_back_with_nothing_pressed_keeps_an_earlier_press() -> Out
     );
     let wants_a_code = nice_with("", &wants_a_code);
     for (form, says) in [(nice(""), "open: []"), (wants_a_code, "code: None")] {
-        let rig = Rig::on(form).await?;
+        let rig = Rig::after_a_press(form).await?;
         let form = rig.submit().await?;
         let page = rig.sheet.tab.page();
         page.take_control().await?;
         page.hand_back().await?;
         let clicked = settle(form, None).await?;
         assert_eq!(told(&clicked), says);
-        rig.keeps_the_earlier_press().await?;
+        rig.goes_on_after(Some(EARLIER)).await?;
     }
     Ok(())
 }
 
 #[tokio::test]
-async fn r11_16_a_code_page_after_a_refusal_keeps_an_earlier_press() -> Outcome {
+async fn r11_16_a_refusal_of_the_server_before_its_code_page_takes_the_press_back() -> Outcome {
     let refused = r#"await fetch("/refused", { method: "POST", body: "the form" });"#;
     let rig = Rig::on(nice(&format!("{refused} {BOXES}"))).await?;
     let (form, button) = (rig.submit().await?, rig.button().await?);
     let clicked = settle(form, button).await?;
     assert_eq!(told(&clicked), "code: None");
-    rig.keeps_the_earlier_press().await
+    rig.goes_on_after(None).await
 }
 
 /// The server refused the form, and the page shows an error. Then the candidate takes the page again and presses
@@ -251,15 +287,13 @@ async fn r9_5_the_database_refuses_each_click_of_the_app_after_a_press_of_the_ca
         }
         let run = rig.run().await?;
         let (pressed_at, status) = (run.submitted_at, run.status);
-        assert!(run.pressed_by_hand && pressed_at > Some(EARLIER), "{run:?}");
+        assert!(pressed_at > Some(EARLIER), "{run:?}");
         assert_eq!(status, Status::Filling);
         let (form, button) = (rig.submit().await?, rig.button().await?);
         assert!(settle(form, button).await.is_err());
         assert_eq!(rig.run().await?.clicks, run.clicks);
     }
-    let asked = rig.employer.requests();
-    let forms = asked.iter().filter(|one| one.path == "/refused");
-    assert_eq!(forms.count(), 1);
+    assert_eq!(rig.forms(), 1);
     rig.ctx.browser.close().await;
     Ok(())
 }
@@ -286,7 +320,7 @@ async fn r9_5_a_press_of_the_candidate_while_the_app_waits_for_its_own_is_theirs
     assert!(clicked.starts_with("open: [("), "{clicked}");
     settle(rig.submit().await?, None).await?;
     let run = rig.run().await?;
-    assert!(run.pressed_by_hand, "{run:?}");
+    assert!(run.submitted_at.is_some(), "{run:?}");
     rig.ctx.browser.close().await;
     Ok(())
 }

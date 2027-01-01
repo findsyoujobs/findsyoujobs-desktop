@@ -1297,7 +1297,7 @@
       "opening": "L'app apre il modulo.",
       "filling": "L'app compila il modulo.",
       "captcha": "Un CAPTCHA con immagini ha fermato il modulo. Risolvilo nella vista dal vivo e l'app finisce.",
-      "sending": "L'app ha premuto invia e legge cosa dice la pagina.",
+      "sending": "L'app controlla se il modulo è partito.",
       "yours": "Forse hai già inviato questo modulo, quindi l'app non preme Invia. Correggilo nella vista dal vivo e premi Invia tu.",
       "code": "Il modulo aspetta un codice dalla tua posta."
     },

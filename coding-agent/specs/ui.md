@@ -712,6 +712,7 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | In control | "You have control." "Autopilot stopped after the field it was on and kept what you type." | "Hand back" |
 | A code | "Waiting for a code." "Sent to asha.raman.jobs@gmail.com at 9:08:02. The app gives up at 9:11:02." | none |
 | A CAPTCHA | "The app could not pass this one." "Solve it here and hand back. Nothing has been sent." | "Take control" |
+| A form that may be out, while the app reads the page ([R11.16][R11.16]) | "The app checks if the form went out." | none |
 | A form that the candidate may have sent ([R11.16][R11.16]) | "The press on Submit is yours." "Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form." | "Take control" |
 | Blocked | "Cloudflare turned the app away." "Error 1020 came before the form loaded. Nothing was sent." | "Try again now" |
 | Sent | "Sent and confirmed at 9:42:06." "The confirmation page and the receipt mail both proved it." | "Open the application" |

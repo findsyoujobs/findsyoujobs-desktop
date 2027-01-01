@@ -19,8 +19,8 @@ macro_rules! cards {
             a.job_id, job.score,
             a.archived_at IS NOT NULL AS is_archived,
             a.applied_at IS NOT NULL OR a.stage IN ('applied', 'interviewing', 'offer')
-                OR EXISTS (SELECT 1 FROM apply_runs WHERE application_id = a.id AND status IN
-                    ('submitting', 'submitted', 'already_applied', 'unconfirmed')) AS is_sent,
+                OR EXISTS (SELECT 1 FROM apply_runs
+                    WHERE application_id = a.id AND submitted_at IS NOT NULL) AS is_sent,
             EXISTS (SELECT 1 FROM documents WHERE application_id = a.id) AS has_resume,
             EXISTS (SELECT 1 FROM documents AS d JOIN resume AS own ON own.version > d.resume_version
                 WHERE d.application_id = a.id AND d.superseded_by IS NULL) AS is_resume_old,

@@ -194,7 +194,7 @@ test("after the submit click the view promises no unsent form", async () => {
   await runGoes("filling");
   expect(screen.getByRole("button", { name: "Stop this application" })).toBeTruthy();
   await runGoes("sending");
-  expect(await screen.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();
+  expect(await screen.findByText("The app checks if the form went out.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
 });
 
@@ -425,7 +425,7 @@ test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on af
   expect(await screen.findByText("You have control")).toBeTruthy();
   await user.click(within(strip).getByRole("button", { name: "Hand back" }));
   await runGoes("sending");
-  expect(await screen.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();
+  expect(await screen.findByText("The app checks if the form went out.")).toBeTruthy();
   expect(screen.queryByText("Casey asked")).toBeNull();
   expect(screen.queryByRole("button", { name: "Take control" })).toBeNull();
 });

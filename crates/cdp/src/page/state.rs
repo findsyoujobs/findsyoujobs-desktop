@@ -9,7 +9,9 @@ use super::Driver;
 use super::traffic::Traffic;
 use crate::client::{Client, Event, SessionId};
 use crate::commands::browser::DownloadWillBegin;
-use crate::commands::network::{LoadingFailed, RequestWillBeSent, ResponseReceived};
+use crate::commands::network::{
+    LoadingFailed, LoadingFinished, RequestWillBeSent, ResponseReceived,
+};
 use crate::commands::page::{
     AddScriptToEvaluateOnNewDocument, DialogKind, Disposition, Enable, Frame, FrameDetached,
     FrameNavigated, FrameRequestedNavigation, FrameTree, GetFrameTree, HandleJavaScriptDialog,
@@ -213,6 +215,8 @@ impl Listener {
         } else if let Some(answer) = event.parse::<ResponseReceived>()? {
             let (id, status) = (answer.request_id, answer.response.status);
             state.traffic.answer(&id, status);
+        } else if let Some(LoadingFinished { request_id }) = event.parse()? {
+            state.traffic.finish(&request_id);
         } else if let Some(LoadingFailed { request_id }) = event.parse()? {
             state.traffic.answer(&request_id, 0);
         } else if let Some(opened) = event.parse::<JavaScriptDialogOpening>()? {

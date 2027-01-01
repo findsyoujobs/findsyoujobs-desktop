@@ -1291,7 +1291,7 @@
       "opening": "De app opent het formulier.",
       "filling": "De app vult het formulier in.",
       "captcha": "Een CAPTCHA met plaatjes hield het formulier tegen. Los hem op in de live weergave en de app maakt het af.",
-      "sending": "De app drukte op verzenden en leest wat de pagina zegt.",
+      "sending": "De app controleert of het formulier verstuurd is.",
       "yours": "Misschien heb je dit formulier al verstuurd, dus de app drukt niet op Verzenden. Verbeter het in de live weergave en druk zelf op Verzenden.",
       "code": "Het formulier wacht op een code uit je mail."
     },

@@ -1297,7 +1297,7 @@
       "opening": "L'app ouvre le formulaire.",
       "filling": "L'app remplit le formulaire.",
       "captcha": "Un CAPTCHA en images a arrêté le formulaire. Résolvez-le dans la vue en direct et l'app termine.",
-      "sending": "L'app a appuyé sur Envoyer et lit ce que dit la page.",
+      "sending": "L'app vérifie si le formulaire est parti.",
       "yours": "Vous avez peut-être déjà envoyé ce formulaire, donc l'app n'appuie pas sur Envoyer. Corrigez-le dans la vue en direct et appuyez vous-même sur Envoyer.",
       "code": "Le formulaire attend un code reçu par e-mail."
     },

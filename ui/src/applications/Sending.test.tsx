@@ -173,7 +173,7 @@ test("a form that waits for a mailed code asks for it once, and goes on when it 
   expect(sent(core, "apply.code")).toEqual([{ id, code: "hQ7rTz2M" }]);
   await waitFor(() => expect(form.queryByRole("region")).toBeNull());
   await heard({ progress: 0.9, progress_note: "sending" });
-  expect(await form.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();
+  expect(await form.findByText("The app checks if the form went out.")).toBeTruthy();
 });
 
 test("a code that the page refused is asked for again, with the page's words and an empty field", async () => {

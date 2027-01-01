@@ -1,5 +1,6 @@
 //! The point of no return. [`settle`] is the 1 place that clicks a form's submit, and the app reads
-//! what became of it (`coding-agent/docs/design/applying.md`, section 5.7).
+//! what became of it (`coding-agent/docs/design/applying.md`, section 5.7). [`press_next`] clicks the button of a
+//! next page, which sends a form that has no submit.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -15,7 +16,7 @@ use super::refusal;
 use super::run::Settling;
 use super::unsent::refused;
 use super::words::Said;
-use crate::browser::{BrowserError, Driver, Node, PageError};
+use crate::browser::{Answered, BrowserError, Driver, Node, PageError};
 use crate::clock::Deadline;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -137,6 +138,42 @@ impl Verdict {
             Self::Sent(_) | Self::AlreadyApplied(_) | Self::Unclear(_) => false,
         }
     }
+
+    /// Whether it proves that the app's click did not send the form. Either the server refused all that the page
+    /// sent since `before`, or it took nothing that is still in doubt and the same form shows a new error.
+    fn proves_unsent(&self, answers: Answered, before: &Shown, now: &Shown) -> bool {
+        let is_news = match self {
+            Self::Wrong(errors) => errors.iter().any(|error| !before.marked.contains(error)),
+            Self::Refused(_) => true,
+            _ => false,
+        };
+        let forms = before.forms();
+        let is_there = !forms.is_empty() && forms.is_subset(&now.forms());
+        match answers {
+            Answered::Refused => self.is_refusal(),
+            Answered::NoRequest => is_news && is_there,
+            Answered::Whole => is_news && is_there || matches!(self, Self::Code(_)),
+            Answered::Unclear => false,
+        }
+    }
+
+    /// What is left of it when the form may be out. A refusal proves nothing then. The candidate can press again
+    /// after their own press, and the app can't after its own.
+    fn of_a_form_that_may_be_out(self, is_apps: bool) -> Self {
+        match self {
+            Self::Refused(words) => Self::Unclear(words),
+            Self::Wrong(errors) if is_apps => {
+                let words = errors.into_iter().map(|(_, words)| words);
+                Self::Unclear(words.collect::<Vec<_>>().join(" "))
+            }
+            Self::Code(said) if is_apps => {
+                Self::Unclear(said.unwrap_or_else(|| {
+                    "the page asks for the code that its site mailed".to_owned()
+                }))
+            }
+            told => told,
+        }
+    }
 }
 
 /// A form that may go out now, by the app's click or by the candidate's.
@@ -169,13 +206,17 @@ pub(super) enum Clicked {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Shown {
     pub sights: Vec<Sight>,
+    /// The errors that came up since the app last looked for what stood there before a click.
     pub errors: Vec<(FieldKey, String)>,
+    /// Each error that a field shows, old or new.
+    pub marked: Vec<(FieldKey, String)>,
+    pub fields: Vec<FieldKey>,
+    /// Whether the button that opens the next page of the form is there.
+    pub has_next: bool,
     /// Whether the button that sends the form is still there.
     pub has_submit: bool,
     /// Whether that button can be pressed.
     pub can_submit: bool,
-    /// Whether the form shows that something in it is wrong, also if it did so before.
-    pub is_refusing: bool,
     /// Whether nobody but the app had the page up to now.
     pub is_apps: bool,
     /// Whether the page has boxes for a mailed code.
@@ -195,10 +236,11 @@ impl Shown {
         let sights = sheet.sights().await?;
         let (boxes, fields) = parted(sheet.seen_fields().await?);
         let buttons = sheet.buttons().await?;
-        let mut lines = sights.iter().flat_map(|sight| &sight.lines);
+        let marked = |spot: &Spot| Some((spot.key.clone(), spot.field.error.clone()?.words));
         Ok(Self {
-            is_refusing: lines.any(|line| is_incomplete(line))
-                || fields.iter().any(|spot| spot.field.error.is_some()),
+            marked: fields.iter().filter_map(marked).collect(),
+            fields: fields.iter().map(|spot| spot.key.clone()).collect(),
+            has_next: buttons.iter().any(|(_, one)| one.moves_on()),
             is_apps: sheet.tab.page().driver() == Driver::App,
             sights,
             errors: fields.into_iter().filter_map(wrong).collect(),
@@ -212,6 +254,12 @@ impl Shown {
     pub fn url(&self) -> &str {
         let own = self.sights.iter().find(|sight| sight.top);
         own.map(|sight| sight.url.as_str()).unwrap_or_default()
+    }
+
+    /// Whether the form shows that something in it is wrong, also if it did so before.
+    fn is_refusing(&self) -> bool {
+        let mut lines = self.sights.iter().flat_map(|sight| &sight.lines);
+        !self.marked.is_empty() || lines.any(|line| is_incomplete(line))
     }
 
     /// The documents that hold a form.
@@ -229,6 +277,11 @@ impl Shown {
             now.sends() > known.map_or(0, Sight::sends)
         };
         !own.is_apps || self.forms() != own.forms() || self.sights.iter().any(heard)
+    }
+
+    /// Whether it is another page of the form that `before` shows.
+    fn is_page_after(&self, before: &Self) -> bool {
+        (self.has_submit || self.has_next) && self.fields != before.fields
     }
 
     fn marks(&self) -> Vec<String> {
@@ -362,7 +415,9 @@ fn judge_back(before: &Shown, now: &Shown) -> Option<Verdict> {
 fn judge_by_hand(before: &Shown, now: &Shown) -> Option<Verdict> {
     match judge(before, now) {
         Some(Verdict::Refused(words)) if !is_incomplete(&words) => Some(Verdict::Refused(words)),
-        None | Some(Verdict::Refused(_)) if now.can_submit && now.is_refusing => {
+        None | Some(Verdict::Refused(_))
+            if (now.can_submit || now.has_next) && now.is_refusing() =>
+        {
             Some(Verdict::Wrong(now.errors.clone()))
         }
         told => told,
@@ -402,8 +457,46 @@ fn ended(verdict: Verdict, url: String, failed: Option<&BrowserError>) -> Clicke
     })
 }
 
+/// What the page shows after a press on the button of its next page.
+pub(super) struct Next {
+    pub is_new: bool,
+    pub errors: Vec<(FieldKey, String)>,
+    /// What the page says, when that press may have sent the form.
+    pub may_be_out: Option<String>,
+}
+
+/// Clicks the button of a form's next page. Once the page sent something, only another page of the form or a proof
+/// says that the form itself is not out.
+pub(super) async fn press_next(
+    sheet: &Sheet,
+    before: &Shown,
+    button: &Node,
+) -> Result<Next, BrowserError> {
+    let page = sheet.tab.page();
+    sheet.listen(Some(button)).await?;
+    sheet.click(button).await?;
+    let changed = sheet.changed(&before.marks(), Deadline::FORM_SHOWS).await?;
+    let is_kept = |now: &Shown| {
+        let wrong = Verdict::Wrong(now.errors.clone());
+        page.requests() == 0
+            || now.is_page_after(before)
+            || wrong.proves_unsent(page.answers(), before, now)
+    };
+    let mut now = Shown::read(sheet).await?;
+    if !is_kept(&now) {
+        sheet.rests(Deadline::SUBMIT_ANSWER).await?;
+        now = Shown::read(sheet).await?;
+    }
+    let says = || evidence(new_lines(before, &now)).unwrap_or_default();
+    Ok(Next {
+        is_new: changed.is_some(),
+        may_be_out: (!is_kept(&now)).then(says),
+        errors: now.errors.clone(),
+    })
+}
+
 /// Whether an error of the click proves that nothing was pressed. Every other error leaves it open.
-fn proves_no_press(error: &BrowserError) -> bool {
+pub(super) fn proves_no_press(error: &BrowserError) -> bool {
     matches!(
         error,
         BrowserError::Page(
@@ -417,23 +510,28 @@ fn proves_no_press(error: &BrowserError) -> bool {
     )
 }
 
+/// What the app read of a form that may be out.
+struct Read {
+    verdict: Verdict,
+    /// The last address the page showed. A page that waits for its server may answer nothing more.
+    url: String,
+    /// The page proves that the app's click did not send the form.
+    is_unsent: bool,
+}
+
 /// Reads the page until it says what became of the form, or the deadline passes. A refusal counts only
-/// when the page still shows it after its last answer. It gives the last address the page showed too,
-/// because a page that waits for its server may answer nothing more. `own` becomes the page as it last was
-/// before the candidate took it.
-async fn read(
-    form: &Submit,
-    is_clicked: bool,
-    is_by_hand: bool,
-    own: &mut Shown,
-) -> (Verdict, String) {
+/// when the page still shows it after its last answer. `own` becomes the page as it last was before the
+/// candidate took it.
+async fn read(form: &Submit, is_clicked: bool, is_by_hand: bool, own: &mut Shown) -> Read {
     let (sheet, before, clock) = (&form.sheet, &form.before, &form.run.core.clock);
     let mut url = before.url().to_owned();
-    let mut shown = None;
+    let (mut shown, mut is_unsent) = (None, false);
     let read = async {
         let mut known = Vec::new();
-        if is_clicked {
+        if is_clicked || is_by_hand {
             form.run.progress(0.9, "sending");
+        }
+        if is_clicked {
             known = before.marks();
         }
         let mut refusal = None;
@@ -457,8 +555,10 @@ async fn read(
                     };
                     match judge(before, &now) {
                         Some(verdict) if verdict.is_refusal() => {
-                            let sent = sheet.tab.page().requests();
+                            let page = sheet.tab.page();
+                            let sent = page.requests();
                             if refusal.replace(sent) == Some(sent) {
+                                is_unsent = verdict.proves_unsent(page.answers(), before, &now);
                                 return Some(verdict);
                             }
                             match sheet.rests(Deadline::SUBMIT_ANSWER).await {
@@ -483,7 +583,11 @@ async fn read(
             None => "the page said nothing in time".to_owned(),
         }),
     };
-    (verdict, url)
+    Read {
+        verdict,
+        url,
+        is_unsent,
+    }
 }
 
 /// What the candidate did with the page.
@@ -493,9 +597,8 @@ struct Back {
     may_have_sent: bool,
 }
 
-/// Waits until the candidate gave the page back. If they may have sent the form since `own`, the database says
-/// so from now on, and refuses each later click of the run.
-async fn handed_back(form: &Submit, own: &Shown) -> Result<Back, CoreError> {
+/// Waits until the candidate gave the page back. They may have sent the form since `own`.
+async fn handed_back(form: &Submit, own: &Shown) -> Back {
     let page = form.sheet.tab.page();
     let goes_on = select! {
         biased;
@@ -508,34 +611,29 @@ async fn handed_back(form: &Submit, own: &Shown) -> Result<Back, CoreError> {
         && Shown::read(&form.sheet)
             .await
             .map_or(true, |now| now.may_be_sent_since(own));
-    if may_have_sent {
-        let id = form.run_id.clone();
-        let keep = move |db: &_| apply::pressed_by_hand(db, &id);
-        form.run.core.store.write(keep).await?;
-    }
-    Ok(Back {
+    Back {
         goes_on,
         may_have_sent,
-    })
+    }
 }
 
 /// Reads what became of the form, after a click or else once the candidate gave the page `back`. It says too
 /// whether they may have sent it. A CAPTCHA is theirs to solve, and while they have the page only its own word
 /// ends the wait.
-async fn settled(form: &Submit, back: Option<&Back>) -> Result<(Verdict, String, bool), CoreError> {
+async fn settled(form: &Submit, back: Option<&Back>) -> (Read, bool) {
     let (is_clicked, mut own) = (back.is_none(), form.before.clone());
     let (mut is_by_hand, mut is_last) = (back.is_some_and(|back| back.may_have_sent), false);
     loop {
-        let (verdict, url) = read(form, is_clicked, is_by_hand, &mut own).await;
-        let is_puzzle = matches!(verdict, Verdict::Wants(ErrorCode::CaptchaShown, _));
+        let read = read(form, is_clicked, is_by_hand, &mut own).await;
+        let is_puzzle = matches!(read.verdict, Verdict::Wants(ErrorCode::CaptchaShown, _));
         let is_taken = form.sheet.tab.page().driver() != Driver::App;
-        if is_last || verdict.is_told() || !is_puzzle && !is_taken {
-            return Ok((verdict, url, is_by_hand));
+        if is_last || read.verdict.is_told() || !is_puzzle && !is_taken {
+            return (read, is_by_hand);
         }
         if is_puzzle {
             form.run.progress(0.9, "captcha");
         }
-        let back = handed_back(form, &own).await?;
+        let back = handed_back(form, &own).await;
         is_last = !back.goes_on;
         is_by_hand |= back.may_have_sent;
     }
@@ -560,8 +658,8 @@ async fn told(form: &Submit) -> Result<Clicked, BrowserError> {
 }
 
 /// Clicks `button` and settles what became of it. This is the point of no return: the database says
-/// that the form may be out before the mouse moves, and it refuses a second click by itself. With no
-/// button, the candidate has the page, or gets it next.
+/// that the form may be out before the mouse moves, and it refuses each click until a proof or the word of
+/// the candidate takes that back. With no button, the candidate has the page, or gets it next.
 ///
 /// The work goes on in a task of its own, so a cancel or a dropped run never loses its end.
 pub(super) async fn settle(form: Submit, button: Option<Node>) -> Result<Clicked, CoreError> {
@@ -648,7 +746,7 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     }
     let (failed, by_hand) = match button {
         Some(button) => (form.sheet.click(button).await.err(), None),
-        None => (None, Some(handed_back(form, &form.before).await?)),
+        None => (None, Some(handed_back(form, &form.before).await)),
     };
     let failed = match failed {
         Some(error) if proves_no_press(&error) => {
@@ -657,9 +755,19 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
         }
         failed => failed,
     };
-    let (verdict, url, is_by_hand) = settled(form, by_hand.as_ref()).await?;
-    let clicked = ended(verdict, url, failed.as_ref());
+    let (read, is_by_hand) = settled(form, by_hand.as_ref()).await;
+    let is_apps = is_clicked && !is_by_hand;
+    let may_be_out = is_by_hand || is_apps && !read.is_unsent;
+    let pressed_at = may_be_out.then_some(now).or(pressed_at);
+    let verdict = match pressed_at {
+        Some(_) => read.verdict.of_a_form_that_may_be_out(is_apps),
+        None => read.verdict,
+    };
+    let clicked = ended(verdict, read.url, failed.as_ref());
     if let Clicked::Ended(end) = &clicked {
+        if end.status == Status::NotSubmitted {
+            back(None).await?;
+        }
         keep_end(ctx, run_id, end).await?;
         if end.status == Status::Unconfirmed {
             let (folder, number) = (form.folder.clone(), form.pictures + 1);
@@ -670,10 +778,7 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
         }
         return Ok(clicked);
     }
-    let page = form.sheet.tab.page();
-    let has_sent = matches!(clicked, Clicked::Code(_)) || page.requests() > 0;
-    let may_be_out = is_by_hand || is_clicked && has_sent && !page.was_refused();
-    back(may_be_out.then_some(now).or(pressed_at)).await?;
+    back(pressed_at).await?;
     Ok(clicked)
 }
 
@@ -700,9 +805,11 @@ mod tests {
                 ..Sight::default()
             }],
             errors: Vec::new(),
+            marked: Vec::new(),
+            fields: Vec::new(),
+            has_next: false,
             has_submit,
             can_submit: has_submit,
-            is_refusing: false,
             is_apps: true,
             wants_code: false,
             code_error: None,
