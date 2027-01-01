@@ -54,7 +54,7 @@ pub enum PageError {
     /// A site keeps cookies that the app removed.
     CookiesStay { left: usize },
     /// With the mouse on the node, the app took the click back or the page gave the node away. Nothing was
-    /// pressed.
+    /// pressed. Or the page gave the node away between 2 keys, and no key went anywhere else.
     HeldBack,
     /// The candidate has the page, so the app sends nothing.
     TakenOver,

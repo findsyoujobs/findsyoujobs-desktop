@@ -3,6 +3,8 @@
   const UNTYPED = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
   const PICKED = new Set(["date", "datetime-local", "month", "time", "week"]);
   const OFFERED = 50;
+  const PRESS = ["pointerdown", "mousedown", "pointerup", "mouseup", "click"];
+  const KEYS = ["keydown", "keypress", "textInput", "beforeinput", "keyup"];
 
   const everyRoot = (root) =>
     [...root.querySelectorAll("*")].reduce(
@@ -126,6 +128,26 @@
     return spots.find((spot) => activates(over(spot), node)) ?? { blocked: describe(over(spots[0])) };
   };
 
+  const givesOnly = (node, find) => {
+    const found = find();
+    return found.length === 1 && found[0][0] === node;
+  };
+
+  const holdBack = (names, signal, mayGo) => {
+    const look = (event) => {
+      let goes = false;
+      try {
+        goes = mayGo(event);
+      } finally {
+        if (!goes) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      }
+    };
+    for (const name of names) addEventListener(name, look, { capture: true, signal });
+  };
+
   const until = (read) =>
     new Promise((done) => {
       globalThis.watch?.disconnect();
@@ -185,26 +207,30 @@
     },
 
     watchPress: (node, find) => {
-      const isStill = () => {
-        const found = find();
-        return found.length === 1 && found[0][0] === node;
-      };
-      const stop = (event) => {
-        if (isStill()) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      };
       const over = new AbortController();
       const { giveUp } = globalThis;
       globalThis.giveUp = () => {
         over.abort();
         giveUp();
       };
-      for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
-        addEventListener(name, stop, { capture: true, signal: over.signal });
-      }
-      return isStill();
+      holdBack(PRESS, over.signal, () => givesOnly(node, find));
+      return givesOnly(node, find);
     },
+
+    watchKeys: (node, find) => {
+      const keys = { over: new AbortController(), mayGo: givesOnly(node, find) };
+      globalThis.keys = keys;
+      holdBack(KEYS, keys.over.signal, (event) => {
+        const { mayGo } = keys;
+        keys.mayGo = false;
+        keys.mayGo = mayGo && event.composedPath()[0] === node && givesOnly(node, find);
+        return keys.mayGo;
+      });
+    },
+
+    mayType: (node) => globalThis.keys.mayGo && node.getRootNode().activeElement === node,
+
+    endKeys: () => globalThis.keys.over.abort(),
 
     receipt: () => globalThis.awaitReceipt(),
 

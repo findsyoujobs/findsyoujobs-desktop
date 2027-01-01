@@ -263,6 +263,40 @@ impl Page {
     /// The page judges the field only when the plan leaves it. A date or a time goes in at once, in
     /// the format its field keeps, such as `2026-12-25`, and 2 trusted keys tell the page.
     pub async fn type_text(&self, node: &Node, plan: &TypingPlan) -> Result<String, PageError> {
+        self.type_while(node, plan, async || Ok(true)).await
+    }
+
+    /// The same, for a `node` that the script `find` gives alone. The script runs in each event of a key,
+    /// before the event gets to the document. From the event on in which it gives something else, or in
+    /// which `node` is not in use, the document gets none, and the typing ends with [`PageError::HeldBack`].
+    /// What was typed before stays.
+    pub async fn type_if(
+        &self,
+        node: &Node,
+        plan: &TypingPlan,
+        find: &str,
+    ) -> Result<String, PageError> {
+        let watch = format!(
+            "((node) => {{ const verbs = {VERBS}; verbs.watchKeys(node, () => ({find})(verbs)); }})"
+        );
+        self.call_on::<Value>(node, &watch, vec![]).await?;
+        let typed = self
+            .type_while(node, plan, async || self.on(node, "mayType", vec![]).await)
+            .await;
+        let end = self.evaluate_in(&node.document, format!("{VERBS}.endKeys()"));
+        match (typed, end.await) {
+            (Err(PageError::NodeGone { .. }), _) => Err(PageError::HeldBack),
+            (typed, Ok(_)) => typed,
+            (_, Err(error)) => Err(error),
+        }
+    }
+
+    async fn type_while(
+        &self,
+        node: &Node,
+        plan: &TypingPlan,
+        may_type: impl AsyncFn() -> Result<bool, PageError>,
+    ) -> Result<String, PageError> {
         let text = plan.text();
         let breaks = json!(text.contains('\n'));
         let ready: Checked = self
@@ -289,6 +323,9 @@ impl Page {
         for key in &plan.keys {
             pace(key.gap).await;
             let _input = self.input().await?;
+            if !may_type().await? {
+                return Err(PageError::HeldBack);
+            }
             match key_for(key.character) {
                 Some(event) => self.press_key(node, event).await?,
                 None => {
@@ -297,6 +334,9 @@ impl Page {
                     self.call(&InsertText { text }).await?;
                 }
             }
+        }
+        if !may_type().await? {
+            return Err(PageError::HeldBack);
         }
         if plan.leave == Leave::Tab {
             let _input = self.input().await?;
