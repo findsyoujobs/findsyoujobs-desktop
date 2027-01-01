@@ -31,17 +31,18 @@ These steps sign in to nothing and send nothing. The steps that need the user's 
 Preconditions:
 
 - A run whose app was launched 1 time, taken through [the short way](./onboarding.md#the-short-way-through), and then driven through the first 2 steps below.
-- **Invented people.** No screen adds a person, because the app finds them on LinkedIn. After the second step, quit with `qa.py quit --run <run>` and run this with the run's folder. It turns every job board off, and it adds 2 jobs with invented people. Its account is signed out, so the app opens no page of LinkedIn and sends nothing.
+- **Invented people.** No screen adds a person, because the app finds them on LinkedIn. After the second step, quit with `qa.py quit --run <run>` and run this with the run's folder. It turns every job board off, and it adds 2 jobs with invented people. The table `sources` holds the companies' boards, and `boards_off` turns off the boards that the app searches in Chrome, such as Indeed. Its account is signed out, so the app opens no page of LinkedIn and sends nothing.
 
   ```sh
   python3 - <run> <<'PY'
-  import json, sqlite3, sys, time
+  import json, sqlite3, sys, time, tomllib
   db = sqlite3.connect(sys.argv[1] + "/data/findsyoujobs.sqlite")
   db.create_function("split_signs", 1, lambda text: None)
   now, hour = int(time.time() * 1000), 3_600_000
   def add(table, **row):
       db.execute(f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
   db.execute("UPDATE sources SET enabled = 0")
+  db.executemany("INSERT OR IGNORE INTO boards_off VALUES (?)", [(row["name"],) for row in tomllib.load(open("crates/sources/data/boards.toml", "rb"))["board"]])
   db.execute("UPDATE people_account SET state = 'signed_out', state_since = ?, name = 'Asha Raman', read_at = ?", (now, now - 2 * hour))
   for key, title, company in (("one", "Data engineer", "Fake Robotics"), ("two", "Backend engineer", "Fake Pay")):
       add("jobs", id=key, canonical_url=f"https://jobs.example/{key}", title=title, company=company, location_text="Pune, India", workplace="onsite",

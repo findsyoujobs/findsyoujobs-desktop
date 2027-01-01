@@ -39,14 +39,15 @@ Preconditions:
   ```
 
   The file `$log` then holds its address, `<fake>` below.
-- **Fake jobs only.** No screen adds a job that Discover can show. Launch the app, quit it with `qa.py quit --run <run>`, and run this with the run's folder. It turns every job board off, so no scan reads a real one, and it adds 3 jobs.
+- **Fake jobs only.** No screen adds a job that Discover can show. Launch the app, quit it with `qa.py quit --run <run>`, and run this with the run's folder. It turns every job board off, so no scan reads a real one, and it adds 3 jobs. The table `sources` holds the companies' boards, and `boards_off` turns off the boards that the app searches in Chrome, such as Indeed.
 
   ```sh
   python3 - <run> <<'PY'
-  import sqlite3, sys
+  import sqlite3, sys, tomllib
   db = sqlite3.connect(sys.argv[1] + "/data/findsyoujobs.sqlite")
   db.create_function("split_signs", 1, lambda text: None)
   db.execute("UPDATE sources SET enabled = 0")
+  db.executemany("INSERT OR IGNORE INTO boards_off VALUES (?)", [(row["name"],) for row in tomllib.load(open("crates/sources/data/boards.toml", "rb"))["board"]])
   pages = {
       "removed": "https://jobs.example/removed",
       "stopped": "https://jobs.example/stopped",

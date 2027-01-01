@@ -63,14 +63,15 @@ Preconditions:
 
 This part needs a new run with the fake mail server, as above. It opens no form and sends nothing, because it writes the end of 3 tries into the database.
 
-1. Take [the short way through](./onboarding.md#the-short-way-through), quit the app, and run this with the run's folder. Then launch again on the same run, with the same variable.
+1. Take [the short way through](./onboarding.md#the-short-way-through), quit the app, and run this with the run's folder. It turns every job board off. The table `sources` holds the companies' boards, and `boards_off` turns off the boards that the app searches in Chrome, such as Indeed. Then launch again on the same run, with the same variable.
 
    ```sh
    python3 - <run> <<'PY'
-   import sqlite3, sys, time
+   import sqlite3, sys, time, tomllib
    db = sqlite3.connect(sys.argv[1] + "/data/findsyoujobs.sqlite")
    db.create_function("split_signs", 1, lambda text: None)
    db.execute("UPDATE sources SET enabled = 0")
+   db.executemany("INSERT OR IGNORE INTO boards_off VALUES (?)", [(row["name"],) for row in tomllib.load(open("crates/sources/data/boards.toml", "rb"))["board"]])
    version = db.execute("SELECT version FROM resume").fetchone()[0]
    press = int(time.time() * 1000) - 1_800_000
    for id, title, company, page in [
