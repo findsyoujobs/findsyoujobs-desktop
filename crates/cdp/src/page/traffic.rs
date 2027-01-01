@@ -67,6 +67,8 @@ impl Post {
 #[derive(Default)]
 pub(super) struct Traffic {
     posts: Vec<Post>,
+    /// Whether a file before the last one did not arrive.
+    has_lost_earlier: bool,
     /// Whether only the app fills the form now, so that each address it hears of is no address of a submit.
     pub learns: bool,
     known: HashSet<String>,
@@ -83,7 +85,13 @@ impl Traffic {
     pub fn listen(&mut self) {
         self.posts.clear();
         self.tabs = 0;
-        self.learns = false;
+        (self.learns, self.has_lost_earlier) = (false, false);
+        self.stir();
+    }
+
+    /// The page gets another file.
+    pub fn take_file(&mut self) {
+        self.has_lost_earlier = self.has_lost_file();
         self.stir();
     }
 
@@ -182,6 +190,12 @@ impl Traffic {
         } else {
             Answered::Unclear
         }
+    }
+
+    /// Whether a file did not arrive. The page may send it again, so the last request with the file tells.
+    pub fn has_lost_file(&self) -> bool {
+        let last = self.posts.iter().rfind(|post| post.holds_file());
+        self.has_lost_earlier || last.is_some_and(|post| matches!(post.status, Some(0 | 400..)))
     }
 
     /// Whether a request still runs that holds a file, or that goes to the page's own site.

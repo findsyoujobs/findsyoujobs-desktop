@@ -335,7 +335,8 @@ impl Page {
         }
     }
 
-    /// Puts `files` in a file input, a hidden one included. The input's `accept` list has to take each.
+    /// Puts `files` in a file input, a hidden one included, and leaves it, because some pages send a file only
+    /// then. The input's `accept` list has to take each.
     pub async fn upload(&self, node: &Node, files: &[PathBuf]) -> Result<(), PageError> {
         let wanted = listed(files)?;
         let kinds: Vec<_> = files.iter().map(|file| kind_of(file)).collect();
@@ -351,7 +352,7 @@ impl Page {
         let send = async {
             let _input = self.input().await?;
             self.send_to(node, &network::Enable {}).await?;
-            self.0.state.send_modify(|state| state.traffic.stir());
+            self.0.state.send_modify(|state| state.traffic.take_file());
             self.send_to(node, &set).await
         };
         let (receipt, sent) = self.receipt_of(node, send).await;
@@ -360,10 +361,11 @@ impl Page {
             Some(changed) => changed.files,
             None => self.on(node, "uploaded", vec![]).await?,
         };
-        if read == wanted {
-            return Ok(());
+        if read != wanted {
+            return Err(PageError::ValueChanged { read: names(&read) });
         }
-        Err(PageError::ValueChanged { read: names(&read) })
+        self.on::<Value>(node, "leave", vec![]).await?;
+        Ok(())
     }
 
     /// Drags `files` along `path` and drops them on `node`.

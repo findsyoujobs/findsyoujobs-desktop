@@ -75,3 +75,66 @@ fn r11_16_a_form_that_the_server_took_and_sent_on_was_not_refused() -> Heard {
     }
     Ok(())
 }
+
+/// Chrome leaves the body of an upload out of its event, so 2 uploads to 1 address look alike.
+fn uploads(traffic: &mut Traffic, id: &str, to: &str) -> Heard {
+    let request = json!({ "url": to, "method": "POST", "hasPostData": true });
+    begins(traffic, id, request)
+}
+
+#[test]
+fn r11_32_a_file_that_goes_up_again_is_no_poll() -> Heard {
+    let mut traffic = Traffic::default();
+    for id in ["first", "second"] {
+        uploads(&mut traffic, id, FORM)?;
+        assert!(traffic.uploads(&[]) && traffic.sent(&[]).is_none(), "{id}");
+        traffic.answer(&RequestId(id.to_owned()), 200);
+    }
+    assert_eq!(traffic.requests(), 2);
+    Ok(())
+}
+
+/// A server that answers with a 307 makes Chrome send the file again under the same id.
+#[test]
+fn r11_32_a_file_that_the_server_sends_on_is_1_request() -> Heard {
+    let mut traffic = Traffic::default();
+    for to in [FORM, "https://files.example.com/resumes"] {
+        uploads(&mut traffic, "file", to)?;
+        assert!(traffic.sent(&[]).is_none(), "{to}");
+    }
+    traffic.answer(&RequestId("file".to_owned()), 200);
+    assert_eq!(traffic.sent(&[]).map(|sent| sent.requests), Some(1));
+    Ok(())
+}
+
+/// The page may send a file again after a failure. A file before the last one stays lost.
+#[test]
+fn r11_32_a_file_is_lost_when_its_last_request_failed() -> Heard {
+    let cases: [(&[u16], bool); 6] = [
+        (&[200], false),
+        (&[413], true),
+        (&[500], true),
+        (&[0], true),
+        (&[413, 200], false),
+        (&[200, 413], true),
+    ];
+    for (statuses, is_lost) in cases {
+        let mut traffic = Traffic::default();
+        traffic.take_file();
+        for (number, &status) in statuses.iter().enumerate() {
+            let id = number.to_string();
+            uploads(&mut traffic, &id, FORM)?;
+            traffic.answer(&RequestId(id), status);
+        }
+        assert_eq!(traffic.has_lost_file(), is_lost, "{statuses:?}");
+        traffic.take_file();
+        uploads(&mut traffic, "another", FORM)?;
+        traffic.answer(&RequestId("another".to_owned()), 200);
+        assert_eq!(
+            traffic.has_lost_file(),
+            is_lost,
+            "{statuses:?} and another file"
+        );
+    }
+    Ok(())
+}

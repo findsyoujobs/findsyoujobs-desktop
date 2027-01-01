@@ -258,6 +258,7 @@
       if (disabled(node)) return { disabled: true };
       if (files.length > 1 && !node.multiple) return { wrong: "a file input that takes 1" };
       if (!files.every((file) => accepts(node.accept, file))) return { accept: node.accept };
+      node.focus();
       receive(node, "change", () => ({ files: listed(node.files) }));
       return {};
     },

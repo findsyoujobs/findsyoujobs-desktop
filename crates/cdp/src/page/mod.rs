@@ -310,6 +310,11 @@ impl Page {
         self.0.state.borrow().traffic.answers()
     }
 
+    /// Whether the server did not take a file that the app put in.
+    pub fn has_lost_file(&self) -> bool {
+        self.0.state.borrow().traffic.has_lost_file()
+    }
+
     /// Whether a request still runs that holds a file, or that goes to the page's own site.
     pub fn uploads(&self) -> bool {
         let state = self.0.state.borrow();

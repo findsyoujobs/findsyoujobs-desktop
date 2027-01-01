@@ -2922,6 +2922,39 @@ async fn r11_32_a_file_on_its_way_to_another_site_stops_the_press() -> Outcome {
     app.closed().await
 }
 
+/// The page draws the name of the file, and the server does not have it. The page says nothing of that.
+#[tokio::test]
+async fn r11_32_a_file_that_the_server_refused_stops_the_press() -> Outcome {
+    let app = App::ready().await?;
+    let again = r#"await post("/refused", file());
+  await post("/application/lost", file()).catch(String);"#;
+    for (upload, asked) in [
+        (r#"await post("/refused", file());"#, 1),
+        (r#"await post("/application/failed", file());"#, 1),
+        (again, 2),
+    ] {
+        let form = rillet(upload, r#"fetch("/pressed");"#);
+        let (employer, id) = application_on(&app, form, "").await?;
+        let form = app.applied(&id).await?;
+        let run = &form["runs"][0];
+        let ended = [&run["status"], &run["code"], &run["detail"]];
+        let unfinished = ["failed", "upload_unfinished", "Resume"];
+        assert_eq!(ended, unfinished, "{upload}: {run:#}");
+        assert_eq!(asked_for(&employer, "/pressed"), 0, "{upload}");
+        assert_eq!(sent(&employer).len(), asked, "{upload}");
+    }
+    app.closed().await
+}
+
+/// The page sends the file once its field loses the focus, and its submit does not wait for that.
+#[tokio::test]
+async fn r11_32_a_file_that_goes_when_its_field_loses_the_focus_goes_before_the_press() -> Outcome {
+    let app = App::ready().await?;
+    let on_blur = r#"resume.onblur = () => { resume.onblur = null; post("/slow", file()); };"#;
+    assert_eq!(sends(&app, on_blur).await?, ["/slow", "/pressed"]);
+    app.closed().await
+}
+
 /// Rillet's form, which marks the phone as wrong at the first press and then does what `sends` says. It
 /// takes the second press.
 fn marking_the_phone(sends: &str) -> &'static str {

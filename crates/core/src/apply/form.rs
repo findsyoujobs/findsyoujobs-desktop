@@ -816,9 +816,10 @@ impl Sheet {
 
     /// Whether the page has sent the files that the app put in. Ashby's page draws the file's name first,
     /// and then sends the file in 3 requests. A page that never rests has sent them once no request with a
-    /// file or to its own site runs.
+    /// file or to its own site runs. A file that the server refused is not sent.
     pub async fn has_sent_files(&self) -> Result<bool, BrowserError> {
-        Ok(self.rests(Deadline::UPLOAD).await? || !self.tab.page().uploads())
+        let is_over = self.rests(Deadline::UPLOAD).await? || !self.tab.page().uploads();
+        Ok(is_over && !self.tab.page().has_lost_file())
     }
 
     pub async fn holds_file(&self, name: &str) -> Result<bool, BrowserError> {
