@@ -70,6 +70,10 @@ pub struct JobBoard {
     /// `*` stands for every place that the row does not name.
     #[serde(default)]
     places: HashMap<String, String>,
+    /// The countries where a search names a city with its state, such as `Arlington, Virginia`, because the board takes
+    /// the city's name alone for another place.
+    #[serde(default)]
+    pub with_state: Vec<String>,
     /// What the board calls its whole country, if it gives no text of a job in a search with no place.
     whole: Option<String>,
 }

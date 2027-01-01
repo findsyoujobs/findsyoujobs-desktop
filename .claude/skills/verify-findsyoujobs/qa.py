@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -123,6 +124,30 @@ def _drive(port: int, verb: str, args: dict) -> dict:
     if not said["ok"]:
         raise Failed(said["error"])
     return said
+
+
+def _answer(port: int, name: str, sent: dict) -> dict:
+    """What the core of the running app answers to 1 action: its `value` or its `error`."""
+    call = {"id": uuid.uuid4().hex, "name": name, "input": sent}
+
+    def told() -> dict | None:
+        answer = _drive(port, "core", call)["core"]
+        return None if answer.get("pending") else answer
+
+    return _until(ANSWER_WAIT, told, lambda: f"the core did not answer {name} in {ANSWER_WAIT} s")
+
+
+def _core(port: int, name: str, sent: dict) -> dict:
+    answer = _answer(port, name, sent)
+    if "error" in answer:
+        raise Failed(f"the core refused {name}: {answer['error']}")
+    return answer["value"]
+
+
+def _stop_is(port: int, stops: bool) -> None:
+    """Fails unless the running app itself says that its setting is so."""
+    if (_core(port, "settings.get", {}).get("stops_before_submit") is True) != stops:
+        raise Failed(f"stops_before_submit is {'off, so a form could go out' if stops else 'on'}")
 
 
 def _command_of(pid: int) -> str | None:
@@ -236,6 +261,9 @@ def launch(args: argparse.Namespace) -> None:
     try:
         state["port"] = _until(DOOR_WAIT, lambda: _door_of(app, log, logged), lambda: f"the app opened no door in {DOOR_WAIT} s")
         _until(READY_WAIT, lambda: _ready(state), lambda: f"the app mounted no {screen} in {READY_WAIT} s")
+        if not args.expect_alert:
+            _core(state["port"], "settings.update", {"stops_before_submit": not args.submits})
+            _stop_is(state["port"], not args.submits)
     except Failed as failure:
         _stop(state)
         raise Failed(f"{failure}\n{_tail(log)}\nThe app is stopped. Its data stays until: qa.py cleanup --run {run}") from None
@@ -255,8 +283,7 @@ def doctor(args: argparse.Namespace) -> None:
     checks = [(_is_the_app(state), f"process {state['pid']} runs {state['binary']}")]
     if checks[0][0]:
         page = _drive(state["port"], "state", {})["state"]
-        _drive(state["port"], "info", {"again": True})
-        told = _until(ANSWER_WAIT, lambda: _info(state["port"]), lambda: f"the core did not answer app.info in {ANSWER_WAIT} s")
+        told = _answer(state["port"], "app.info", {})
         info = told.get("value") or {}
         checks += [
             (page["visibility"] == "visible", "the page is visible" if page["visibility"] == "visible" else HIDDEN),
@@ -272,11 +299,6 @@ def doctor(args: argparse.Namespace) -> None:
         print(f"{'ok  ' if passed else 'FAIL'}  {what}")
     if not all(passed for passed, _ in checks):
         raise Failed("the doctor failed this run. Do not drive it")
-
-
-def _info(port: int) -> dict | None:
-    told = _drive(port, "info", {})["info"]
-    return None if told.get("pending") else told
 
 
 def _log_step(run: Path, verb: str, args: dict, outcome: str) -> None:
@@ -307,6 +329,19 @@ def step(args: argparse.Namespace) -> None:
         raise
     _log_step(run, args.verb, sent, "ok")
     print(page, end="")
+
+
+def apply(args: argparse.Namespace) -> None:
+    run, state = _state(args)
+    sent = {"application": args.application}
+    try:
+        _stop_is(state["port"], True)
+        _core(state["port"], "apply.start", {"id": args.application})
+    except Failed as failure:
+        _log_step(run, "apply", sent, f"FAILED: {failure}")
+        raise
+    _log_step(run, "apply", sent, "ok, and the app said that it stops before Submit")
+    print("the form starts, and the app stops before Submit")
 
 
 def _has(snapshot: str, start: str) -> bool:
@@ -399,6 +434,7 @@ def _parser() -> argparse.ArgumentParser:
     launches = commands.add_parser("launch", help="build the app, start it on a new data folder, wait for its first screen")
     launches.add_argument("--run", help="start the app again on the data folder of this run, after a quit")
     launches.add_argument("--expect-alert", action="store_true", help="the first screen must show an alert. Without it an alert fails the launch")
+    launches.add_argument("--submits", action="store_true", help="let the app press Submit on every form it fills. Without it no form goes out")
     launches.set_defaults(run_it=launch)
 
     def on_a_run(name: str, action, text: str) -> argparse.ArgumentParser:
@@ -426,6 +462,8 @@ def _parser() -> argparse.ArgumentParser:
     waits.add_argument("--line", required=True, help='the start of a snapshot line, such as: heading "General"')
     waits.add_argument("--gone", action="store_true", help="wait until no line starts with it")
     waits.add_argument("--seconds", type=float, default=10.0)
+    applies = on_a_run("apply", apply, "fill the form of an application, once the running app says that it stops before Submit")
+    applies.add_argument("--application", required=True, help="the application's id")
     on_a_run("shot", shot, "save a picture of the window and the page's snapshot").add_argument("name")
     on_a_run("quit", quit_app, "end the app the way a quit does, and list what it left in its data folder")
     on_a_run("cleanup", cleanup, "end the app and delete its data folder. The proof stays")

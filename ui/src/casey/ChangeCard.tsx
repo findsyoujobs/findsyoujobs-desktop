@@ -1,6 +1,6 @@
-import type { ApplicationStage, BackOff, ChatChange, FieldChange, JobType, Kind, Language, PeopleMembership, PeopleMeter, PeoplePatch, PeopleWindow, PrefsPatch, Provider, ScanEvery, SettingsPatch, Theme, WantedWorkplace } from "../api/types";
+import type { ApplicationStage, BackOff, ChatChange, FieldChange, JobType, Kind, Language, PeopleMembership, PeopleMeter, PeoplePatch, PeopleWindow, PrefsPatch, Provider, ScanEvery, SettingsPatch, SourceKind, Theme, WantedWorkplace } from "../api/types";
 import { countryName } from "../countries";
-import { boards, count, daysWords } from "../discover/words";
+import { boardName, count, daysWords } from "../discover/words";
 import { dollars } from "../dollars";
 import { languages, type Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
@@ -23,26 +23,34 @@ const kinds = {
   "jobs.trash": "discover.chip.trashed",
   "jobs.restore": "casey.did.restored",
   "jobs.set_referrer": "casey.did.referrer",
-  "sources.follow": "casey.did.followed",
-  "sources.unfollow": "casey.did.unfollowed",
 } as const;
 
-const boardNames = new Map(Object.entries(boards));
+const follows = {
+  company: ["casey.did.followed", "casey.did.unfollowed"],
+  feed: ["casey.did.feed_followed", "casey.did.feed_unfollowed"],
+  job_board: ["casey.did.board_followed", "casey.did.board_unfollowed"],
+} as const satisfies Record<SourceKind, readonly [follow: string, unfollow: string]>;
 
-/** What a tool did to a job board. */
-function didToBoard(tool: string, fields: readonly FieldChange[]) {
+function didTo(source: SourceKind, tool: string, fields: readonly FieldChange[]) {
+  const [followed, unfollowed] = follows[source];
   switch (tool) {
     case "sources.follow":
-      return "casey.did.board_followed";
+      return followed;
     case "sources.unfollow":
-      return "casey.did.board_unfollowed";
+      return unfollowed;
     default:
       return fields.some(({ to: [word] }) => word === "true") ? "casey.did.board_on" : "casey.did.board_off";
   }
 }
 
+function named(t: Ready["t"], { source, about: [title, company] }: ChatChange): string | undefined {
+  if (title === undefined) return undefined;
+  if (company !== undefined) return t("casey.at", { title, company });
+  return source === "job_board" ? boardName(title) : title.replace("https://", "");
+}
+
 type Referrer = "referrer_name" | "referrer_contact" | "may_name_referrer";
-type Field = Exclude<keyof SettingsPatch, "autopilot_apply"> | keyof PrefsPatch | Exclude<keyof PeoplePatch, "asks_first" | "limit"> | Kind | Referrer | "stage" | "notes" | "is_enabled";
+type Field = Exclude<keyof SettingsPatch, "autopilot_apply" | "stops_before_submit"> | keyof PrefsPatch | Exclude<keyof PeoplePatch, "asks_first" | "limit"> | Kind | Referrer | "stage" | "notes" | "is_enabled";
 type OwnLimit = `${PeopleMeter}_${PeopleWindow}`;
 
 const labels = {
@@ -167,9 +175,10 @@ function valueOf({ t, settings: { language } }: Ready, name: Field | OwnLimit, w
 type ChangeProps = { shell: Ready; tool: string; change: ChatChange; at: number; undo: () => void };
 
 /** What a tool of Casey's changed, and the way back. */
-export function ChangeCard({ shell, tool, change: { about, fields, can_undo }, at, undo }: ChangeProps) {
+export function ChangeCard({ shell, tool, change, at, undo }: ChangeProps) {
   const { t, settings: { language } } = shell;
-  const [title, company] = about;
+  const { source, fields, can_undo } = change;
+  const subject = named(t, change);
   const stop = t("casey.was", { from: "", to: "" }).slice(-1);
   const lines = fields.map(({ name, from, to }: FieldChange) => {
     const field = name as Field | OwnLimit;
@@ -179,9 +188,8 @@ export function ChangeCard({ shell, tool, change: { about, fields, can_undo }, a
     });
     return { name, label: labelOf(t, field), line: t("casey.was", { from: before, to: now }) };
   });
-  const board = company === undefined && title !== undefined ? boardNames.get(title) : undefined;
-  const did = board === undefined ? kinds[tool as keyof typeof kinds] : didToBoard(tool, fields);
-  const heading = title === undefined ? lines.map(({ label }) => label).join(" · ") : company === undefined ? (board ?? title.replace("https://", "")) : t("casey.at", { title, company });
+  const did = source === null ? kinds[tool as keyof typeof kinds] : didTo(source, tool, fields);
+  const heading = subject ?? lines.map(({ label }) => label).join(" · ");
   return (
     <section aria-label={heading} className="flex flex-col gap-[7px] rounded-[14px] bg-panel p-2.5 ps-3 ring-1 ring-line">
       <div className="flex items-center gap-2.5">
@@ -189,7 +197,7 @@ export function ChangeCard({ shell, tool, change: { about, fields, can_undo }, a
           <Icon name={iconOf(tool)} size={16} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-12 text-mute">{`${t(did)}, ${when(language, at)}`}</p>
+          <p className="text-12 text-mute">{`${t(did)}, `}<span className="whitespace-nowrap">{when(language, at)}</span></p>
           <h3 dir="auto" className="text-13.5 leading-1.35 font-semibold break-words">{heading}</h3>
         </div>
         {can_undo ? (
@@ -202,7 +210,7 @@ export function ChangeCard({ shell, tool, change: { about, fields, can_undo }, a
         )}
       </div>
       {lines.map(({ name, label, line }) => (
-        <p key={name} dir="auto" className="line-clamp-4 text-12 leading-1.45 break-words text-mute">{label !== undefined && (lines.length > 1 || title !== undefined) ? `${label}. ${line}` : line}</p>
+        <p key={name} dir="auto" className="line-clamp-4 text-12 leading-1.45 break-words text-mute">{label !== undefined && (lines.length > 1 || subject !== undefined) ? `${label}. ${line}` : line}</p>
       ))}
     </section>
   );
