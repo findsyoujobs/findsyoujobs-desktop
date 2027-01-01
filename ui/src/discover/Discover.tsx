@@ -18,7 +18,7 @@ import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
 import { ScoringBar } from "./ScoringBar";
 import { Unread } from "./Unread";
-import { ago, boardName, count, moment, parts, payEnds, place, soon, unclearWords, unreadBoards } from "./words";
+import { ago, boardName, count, moment, parts, payEnds, place, soon, unclearWords } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed", "left_out"];
 const nearTheEnd = 800;
@@ -103,22 +103,22 @@ function FirstLook({ shell: { t }, store, state, shown: { list, scans } }: Props
   );
 }
 
-function Missing({ shell: { t, settings }, missing }: Pick<Props, "shell"> & { missing: readonly MissingBoards[] }) {
-  const rows = unreadBoards(settings.language, missing);
-  const [first, ...others] = rows;
-  if (first === undefined) return null;
-  if (others.length === 0) return <p className="text-12.5 leading-1.3 text-ink3">{t("discover.missing", first)}</p>;
+/** What the last scan could not read whole, in 1 line that opens the lists. It warns only of what the next scan can change. */
+function NotRead({ shell: { t, settings }, unread, missing, open }: Pick<Props, "shell"> & { unread: number; missing: readonly MissingBoards[]; open: () => void }) {
+  const boards = new Set(missing.flatMap((country) => country.boards)).size;
+  const what = [
+    unread > 0 ? t("discover.not_read.sources", { count: unread, number: count(settings.language, unread) }) : "",
+    boards > 0 ? t("discover.not_read.boards", { count: boards, number: count(settings.language, boards) }) : "",
+  ].filter((words) => words !== "");
+  if (what.length === 0) return null;
   return (
-    <div className="text-12.5 leading-1.3 text-ink3">
-      <p id="missing-boards">{t("discover.missing_title")}</p>
-      <ul aria-labelledby="missing-boards" className="mt-0.5 flex flex-col gap-0.5">
-        {rows.map(({ country, boards }) => (
-          <li key={country}>
-            <span className="font-semibold">{t("discover.missing_country", { country })}</span> {boards}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <button type="button" aria-haspopup="dialog" onClick={open} className={`flex min-h-[31px] items-center gap-2 rounded-[9px] px-3 py-1.5 text-start text-12.5 font-semibold ${unread > 0 ? "bg-warnSoft text-warnInk" : "bg-fill text-ink2"}`}>
+      {unread > 0 && <Icon name="alert" size={14} />}
+      <span className="min-w-0 flex-1">{t("discover.not_read.line", { what: new Intl.ListFormat(settings.language).format(what) })}</span>
+      <span className="-rotate-90 rtl:rotate-90">
+        <Icon name="down" size={14} />
+      </span>
+    </button>
   );
 }
 
@@ -129,16 +129,7 @@ function ScanNotes({ shell, store, lastScan, missing, openUnread }: Omit<Props, 
   const { unread, is_search_old, empty_titles } = lastScan;
   return (
     <>
-      {unread.length > 0 && (
-        <button type="button" aria-haspopup="dialog" onClick={openUnread} className="flex items-center gap-2 rounded-[9px] bg-warnSoft px-3 py-2 text-start text-12.5 font-semibold text-warnInk">
-          <Icon name="alert" size={14} />
-          <span className="min-w-0 flex-1">{t("discover.unread", { number: number(unread.length) })}</span>
-          <span className="-rotate-90 rtl:rotate-90">
-            <Icon name="down" size={14} />
-          </span>
-        </button>
-      )}
-      <Missing shell={shell} missing={missing} />
+      <NotRead shell={shell} unread={unread.length} missing={missing} open={openUnread} />
       {is_search_old && (
         <div role="status" className={box}>
           <p className="min-w-0 flex-1 text-13 font-semibold">{t("discover.search_old")}</p>
@@ -502,7 +493,7 @@ export function Discover({ shell, store, models, usage, referrals, wide, set, ap
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}
       {jobs.phase === "shown" && open === "companies" && <Companies shell={shell} store={store} sources={jobs.sources} close={close} />}
-      {jobs.phase === "shown" && open === "unread" && <Unread shell={shell} boards={jobs.lastScan?.unread ?? []} close={close} />}
+      {jobs.phase === "shown" && open === "unread" && <Unread shell={shell} boards={jobs.lastScan?.unread ?? []} missing={jobs.missing} close={close} />}
     </main>
   );
 }

@@ -829,7 +829,7 @@ test.each([
   expect(alert.textContent).not.toContain("The jobs below");
   expect(screen.getByText("Scan failed.")).toBeTruthy();
   expect(screen.queryByText("No jobs yet")).toBeNull();
-  expect(screen.queryByText(/^Sources not fully read/)).toBeNull();
+  expect(screen.queryByText(/^Not fully read/)).toBeNull();
   expect(await violations()).toEqual([]);
 
   core.answers.set("scan.run", scan("queued"));
@@ -840,14 +840,14 @@ test.each([
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test("the end of a scan counts and names the sources it could not read, and says that the next scan reads them again", async () => {
+test("the end of a scan counts the sources it could not read, and its list says that the next scan reads them again", async () => {
   const core = full();
   core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { ...lastScan, unread: unreadBoards(1200) }, ...daily });
   const { user } = await launch(core);
-  const words = "Sources not fully read: 1,200. The next scan reads them again.";
+  const words = "Not fully read: 1,200 sources";
   await user.click(press(words));
-  const dialog = within(screen.getByRole("dialog", { name: "Sources not fully read" }));
-  const names = dialog.getAllByRole("listitem");
+  const dialog = within(screen.getByRole("dialog", { name: "Not fully read" }));
+  const names = within(dialog.getByRole("list", { name: "The next scan reads these sources again" })).getAllByRole("listitem");
   expect(names).toHaveLength(1200);
   expect(names[0]?.textContent).toContain("Acme 0");
   expect(names[0]?.textContent).toContain("The app could not reach this job board.");
@@ -869,8 +869,8 @@ test("the count of the sources not read opens the list of them, each with its re
   core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, unread: boards }, ...daily });
   const { user } = await launch(core);
   expect(screen.queryByRole("dialog")).toBeNull();
-  await user.click(press("Sources not fully read: 5. The next scan reads them again."));
-  const dialog = within(screen.getByRole("dialog", { name: "Sources not fully read" }));
+  await user.click(press("Not fully read: 5 sources"));
+  const dialog = within(screen.getByRole("dialog", { name: "Not fully read" }));
   const rows = within(dialog.getByRole("list")).getAllByRole("listitem");
   expect(rows.map((item) => [...item.querySelectorAll("p")].map((line) => line.textContent))).toEqual([
     ["Autodesk", "Workday", "This job board took too long to answer."],
@@ -886,13 +886,32 @@ test("the count of the sources not read opens the list of them, each with its re
 
 const unreadable = "Job boards the app can't read yet";
 
-test("R5.39: after a scan Discover names the job boards that the app can't read yet for the only country", async () => {
+test("R5.39: after a scan 1 line counts the sources and the job boards not read, and a press opens both lists in 1 window", async () => {
+  const core = full();
+  const missing = [{ country: "IN", boards: ["linkedin"] }, { country: "DE", boards: ["linkedin", "stepstone"] }];
+  core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, unread: unreadBoards(3) }, ...daily, missing });
+  const { user } = await launch(core);
+  const line = press("Not fully read: 3 sources and 2 job boards");
+  expect(line.className).toContain("text-warnInk");
+  expect(screen.queryByText(/LinkedIn/)).toBeNull();
+  await user.click(line);
+  const dialog = within(screen.getByRole("dialog", { name: "Not fully read" }));
+  const rows = (name: string) => within(dialog.getByRole("list", { name })).getAllByRole("listitem").map(({ textContent }) => textContent);
+  expect(rows(unreadable)).toEqual(["India: LinkedIn", "Germany: LinkedIn and StepStone"]);
+  expect(rows("The next scan reads these sources again")).toHaveLength(3);
+  expect(await violations()).toEqual([]);
+});
+
+test("R5.39: with only a job board that the app can't read yet, the line does not warn, and its window has 1 list", async () => {
   const core = full();
   core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing: [{ country: "IN", boards: ["linkedin"] }] });
-  await launch(core);
-  expect(screen.getByText(`${unreadable} (India): LinkedIn`)).toBeTruthy();
-  expect(screen.queryByText(unreadable)).toBeNull();
-  expect(screen.queryByText(/^Sources not fully read/)).toBeNull();
+  const { user } = await launch(core);
+  const line = press("Not fully read: 1 job board");
+  expect(line.className).not.toContain("warn");
+  await user.click(line);
+  const dialog = within(screen.getByRole("dialog", { name: "Not fully read" }));
+  expect(dialog.getAllByRole("list")).toHaveLength(1);
+  expect(dialog.getByRole("list", { name: unreadable }).textContent).toBe("India: LinkedIn");
   expect(await violations()).toEqual([]);
 });
 
@@ -901,28 +920,17 @@ test("R5.39: when the app reads each job board of the wanted countries, Discover
   core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing: [] });
   await launch(core);
   expect(screen.getByText(/^Last scan: /)).toBeTruthy();
-  expect(screen.queryByText(new RegExp(`^${unreadable}`))).toBeNull();
+  expect(screen.queryByText(/^Not fully read/)).toBeNull();
 });
 
-test("R5.39: for 2 countries or more, the words stand 1 time over a row for each country", async () => {
+test("R5.39: while a scan runs Discover says nothing of what the last one did not read", async () => {
   const core = full();
-  const missing = [
-    { country: "IN", boards: ["linkedin"] },
-    { country: "GB", boards: ["adzuna", "cvlibrary", "cwjobs", "glassdoor", "indeed", "linkedin", "seek", "stepstone", "totaljobs"] },
-  ];
-  core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing });
+  core.answers.set("sources.list", { sources: [], last_scan: lastScan, ...daily, missing: [{ country: "IN", boards: ["linkedin"] }] });
   await launch(core);
-  const rows = within(screen.getByRole("list", { name: unreadable })).getAllByRole("listitem");
-  expect(rows.map(({ textContent }) => textContent)).toEqual([
-    "India: LinkedIn",
-    "United Kingdom: Adzuna, CV-Library, CWJobs, Glassdoor, Indeed, LinkedIn, Seek, StepStone, and Totaljobs",
-  ]);
-  expect(screen.getByText("United Kingdom:").className).toContain("font-semibold");
-  expect(screen.queryByText(/^Job boards the app can't read yet \(/)).toBeNull();
-  expect(await violations()).toEqual([]);
+  expect(press("Not fully read: 1 job board")).toBeTruthy();
   scans(core, scan("running", { progress_note: "0/2/0" }), scan("succeeded", { id: "scan-0" }));
   await moved("running");
-  await vi.waitFor(() => expect(screen.queryByText(unreadable)).toBeNull());
+  await vi.waitFor(() => expect(screen.queryByText(/^Not fully read/)).toBeNull());
 });
 
 test("a followed company whose board is closed says so in the companies, and the user stops following it", async () => {

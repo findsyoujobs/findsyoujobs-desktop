@@ -134,9 +134,7 @@ function Shown({ step, go, ...shows }: Shows & Pick<Running, "step" | "go">) {
       {going === null && refused !== null && refused !== "already_sent" && refused !== run?.code && <p className="text-13 leading-1.45">{t(`error.${refused}`)}</p>}
       <Answers t={t} answers={answers} />
       {run !== undefined && run.screenshots > 0 && (
-        <p className="text-12 leading-1.45 text-ink3">
-          {t("sending.pictures")} <bdi dir="ltr" className="font-mono wrap-anywhere">{run.folder}</bdi>
-        </p>
+        <button type="button" onClick={() => store.pictures(run.id)} className={`self-start ${quiet}`}>{t("sending.pictures")}</button>
       )}
     </>
   );

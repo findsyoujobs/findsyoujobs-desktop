@@ -102,9 +102,15 @@
     "no_network": "Die App konnte keine Jobbörse erreichen. Prüfe deine Netzwerkverbindung.",
     "read_none": "Die App konnte keine der {{number}} Jobbörsen lesen.",
     "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
-    "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
-    "unread_title": "Nicht ganz gelesene Quellen",
-    "missing": "Jobbörsen, die die App noch nicht lesen kann ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Nicht ganz gelesen",
+      "line": "Nicht ganz gelesen: {{what}}",
+      "again": "Die nächste Suche liest diese Quellen noch einmal",
+      "sources_one": "{{number}} Quelle",
+      "sources_other": "{{number}} Quellen",
+      "boards_one": "{{number}} Jobbörse",
+      "boards_other": "{{number}} Jobbörsen"
+    },
     "missing_title": "Jobbörsen, die die App noch nicht lesen kann",
     "missing_country": "{{country}}:",
     "search_old": "Deine Jobsuche hat sich nach dieser Suche geändert. Die nächste Suche findet die Jobs, die dazu passen.",
@@ -920,6 +926,7 @@
     "action_panicked": "In der App ist etwas kaputtgegangen.",
     "link_refused": "Die App öffnet diesen Link nicht.",
     "link_not_opened": "Die App konnte diesen Link nicht öffnen.",
+    "folder_not_opened": "Die App konnte diesen Ordner nicht öffnen.",
     "unknown_kind": "Diese Version der App kennt diese Art von Arbeit nicht.",
     "no_lane": "Die App kann diese Art von Arbeit nicht ausführen.",
     "unknown_operation": "Die App hat keinen Eintrag zu dieser Arbeit.",
@@ -1312,12 +1319,13 @@
       "left_empty": "Leer gelassen",
       "referral": "Aus den Empfehlungen zu diesem Job"
     },
-    "pictures": "Bilder des ausgefüllten Formulars liegen in",
+    "pictures": "Bilder zeigen",
     "failed": {
       "start": "Die App hat mit dem Formular nicht begonnen",
       "stop": "Die App hat nicht angehalten",
       "settle": "Deine Antwort wurde nicht gespeichert",
-      "code": "Der Code kam nicht beim Formular an"
+      "code": "Der Code kam nicht beim Formular an",
+      "pictures": "Die Bilder ließen sich nicht öffnen"
     },
     "review": {
       "title": "Diese Bewerbung senden?",

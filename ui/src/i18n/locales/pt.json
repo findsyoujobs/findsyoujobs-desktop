@@ -104,9 +104,17 @@
     "no_network": "O app não conseguiu acessar nenhum site de vagas. Verifique sua rede.",
     "read_none": "O app não conseguiu ler nenhum dos {{number}} sites de vagas.",
     "kept": "As vagas abaixo são da busca de {{when}}.",
-    "unread": "Fontes não lidas por completo: {{number}}. A próxima busca lê essas fontes de novo.",
-    "unread_title": "Fontes não lidas por completo",
-    "missing": "Sites de vagas que o app ainda não consegue ler ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Não lido por completo",
+      "line": "Não lido por completo: {{what}}",
+      "again": "A próxima busca lê estas fontes de novo",
+      "sources_one": "{{number}} fonte",
+      "sources_many": "{{number}} fontes",
+      "sources_other": "{{number}} fontes",
+      "boards_one": "{{number}} site de vagas",
+      "boards_many": "{{number}} sites de vagas",
+      "boards_other": "{{number}} sites de vagas"
+    },
     "missing_title": "Sites de vagas que o app ainda não consegue ler",
     "missing_country": "{{country}}:",
     "search_old": "O que você procura mudou depois desta busca. A próxima acha as vagas que combinam.",
@@ -926,6 +934,7 @@
     "action_panicked": "Algo quebrou no app.",
     "link_refused": "O app não abre este link.",
     "link_not_opened": "O app não conseguiu abrir este link.",
+    "folder_not_opened": "O app não conseguiu abrir esta pasta.",
     "unknown_kind": "Esta versão do app não tem esse tipo de trabalho.",
     "no_lane": "O app não consegue executar esse tipo de trabalho.",
     "unknown_operation": "O app não tem registro deste trabalho.",
@@ -1318,12 +1327,13 @@
       "left_empty": "Deixado em branco",
       "referral": "Das indicações desta vaga"
     },
-    "pictures": "As imagens do formulário preenchido estão em",
+    "pictures": "Mostrar as imagens",
     "failed": {
       "start": "O app não começou o formulário",
       "stop": "O app não parou",
       "settle": "A sua resposta não foi salva",
-      "code": "O código não chegou ao formulário"
+      "code": "O código não chegou ao formulário",
+      "pictures": "As imagens não abriram"
     },
     "review": {
       "title": "Enviar esta candidatura?",

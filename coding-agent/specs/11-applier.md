@@ -202,6 +202,7 @@ Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 
 | `applicant.get`, `applicant.save` | Free, Read / ReversibleWrite | [R11.1][R11.1] |
 | `apply.start` | Application, ReversibleWrite (the fill leaves nothing on the employer's side until submit) | Queues `apply`. This is Apply now, and the autonomy rule of [R11.23][R11.23] runs here |
 | `apply.take_over` | Free, ReversibleWrite | Marks a form as the candidate's, after "Finish it yourself". No answer and no restart sends it. `apply.start` takes the mark away. While a run is queued or goes on, the action fails with `form_on_its_way` and changes nothing |
+| `apply.show_pictures` | Free, ReversibleWrite | Opens the folder with the pictures of 1 run in the computer's own file window. It takes the id of the run and never a path, so no caller can open another folder. An id that the app does not know fails with `invalid_input`, and a folder that does not open with `folder_not_opened` |
 | `apply.submit` | Application, Irreversible | The run's own submit click, inside the `apply` operation ([R11.23][R11.23]) |
 | `apply.code` | Application, Irreversible | Gives the open form the code that its site mailed to the candidate. The run types it and submits again ([R11.18][R11.18]) |
 | `apply.mark_submitted` | Free, ReversibleWrite | "I submitted it" on a run the user finished by hand: evidence channel `user` |

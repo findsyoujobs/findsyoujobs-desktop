@@ -102,9 +102,15 @@
     "no_network": "应用无法连接到任何招聘网站。请检查网络。",
     "read_none": "应用无法读取 {{number}} 个招聘网站中的任何一个。",
     "kept": "下面的职位来自 {{when}} 的扫描。",
-    "unread": "未能完整读取的来源:{{number}}。下次扫描会重新读取。",
-    "unread_title": "未能完整读取的来源",
-    "missing": "应用尚无法读取的招聘网站({{country}}):{{boards}}",
+    "not_read": {
+      "title": "未能完整读取",
+      "line": "未能完整读取:{{what}}",
+      "again": "下次扫描会重新读取这些来源",
+      "sources_one": "{{number}} 个来源",
+      "sources_other": "{{number}} 个来源",
+      "boards_one": "{{number}} 个招聘网站",
+      "boards_other": "{{number}} 个招聘网站"
+    },
     "missing_title": "应用尚无法读取的招聘网站",
     "missing_country": "{{country}}:",
     "search_old": "这次扫描之后，你的求职条件有更改。下次扫描会查找符合条件的职位。",
@@ -920,6 +926,7 @@
     "action_panicked": "应用内部出错了。",
     "link_refused": "应用不会打开此链接。",
     "link_not_opened": "应用无法打开此链接。",
+    "folder_not_opened": "应用无法打开此文件夹。",
     "unknown_kind": "这个版本的应用没有这类工作。",
     "no_lane": "应用无法运行这类工作。",
     "unknown_operation": "应用没有这项工作的记录。",
@@ -1312,12 +1319,13 @@
       "left_empty": "留空",
       "referral": "来自此职位的内推记录"
     },
-    "pictures": "已填申请表的截图在",
+    "pictures": "显示截图",
     "failed": {
       "start": "应用没有开始填写申请表",
       "stop": "应用没有停止",
       "settle": "你的回答没有保存",
-      "code": "验证码没有送达表单"
+      "code": "验证码没有送达表单",
+      "pictures": "截图没有打开"
     },
     "review": {
       "title": "发送这份申请？",

@@ -104,9 +104,17 @@
     "no_network": "La app no pudo conectarse a ninguna bolsa de empleo. Revisa tu red.",
     "read_none": "La app no pudo leer ninguna de las {{number}} bolsas de empleo.",
     "kept": "Los empleos de abajo son de la búsqueda del {{when}}.",
-    "unread": "Fuentes no leídas del todo: {{number}}. La próxima búsqueda las lee de nuevo.",
-    "unread_title": "Fuentes no leídas del todo",
-    "missing": "Bolsas de empleo que la app aún no puede leer ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "No leído del todo",
+      "line": "No leído del todo: {{what}}",
+      "again": "La próxima búsqueda lee de nuevo estas fuentes",
+      "sources_one": "{{number}} fuente",
+      "sources_many": "{{number}} fuentes",
+      "sources_other": "{{number}} fuentes",
+      "boards_one": "{{number}} bolsa de empleo",
+      "boards_many": "{{number}} bolsas de empleo",
+      "boards_other": "{{number}} bolsas de empleo"
+    },
     "missing_title": "Bolsas de empleo que la app aún no puede leer",
     "missing_country": "{{country}}:",
     "search_old": "Cambiaste lo que buscas después de esta búsqueda. La próxima encuentra los empleos que encajan.",
@@ -926,6 +934,7 @@
     "action_panicked": "Algo se rompió en la app.",
     "link_refused": "La app no abre este enlace.",
     "link_not_opened": "La app no pudo abrir este enlace.",
+    "folder_not_opened": "La app no pudo abrir esta carpeta.",
     "unknown_kind": "Esta versión de la app no tiene ese tipo de trabajo.",
     "no_lane": "La app no puede ejecutar este tipo de trabajo.",
     "unknown_operation": "La app no tiene ningún registro de este trabajo.",
@@ -1318,12 +1327,13 @@
       "left_empty": "En blanco",
       "referral": "De las recomendaciones de este empleo"
     },
-    "pictures": "Las capturas del formulario están en",
+    "pictures": "Mostrar las capturas",
     "failed": {
       "start": "La app no empezó con el formulario",
       "stop": "La app no se detuvo",
       "settle": "Tu respuesta no se guardó",
-      "code": "El código no llegó al formulario"
+      "code": "El código no llegó al formulario",
+      "pictures": "Las capturas no se abrieron"
     },
     "review": {
       "title": "¿Enviar esta candidatura?",

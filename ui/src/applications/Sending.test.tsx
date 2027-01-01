@@ -148,12 +148,30 @@ test("Send starts the form, the screen says each step, and the page's own words 
   await heard({ state: "succeeded" });
   expect(await form.findByText("Sent. The employer has it.")).toBeTruthy();
   expect(form.getByText("Thank you for applying.")).toBeTruthy();
-  expect(form.queryByRole("button")).toBeNull();
+  expect(form.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Show the pictures"]);
   expect(form.queryByText("This application went out already, or may have.")).toBeNull();
   await user.click(form.getByText("What the app put in the form"));
   expect(form.getByText("First name").nextElementSibling?.textContent).toBe("AshaFrom your applicant details");
   expect(form.getByText("Links · Website").nextElementSibling?.textContent).toBe("Left empty");
-  expect(form.getByText("/data/apply_runs/run-1")).toBeTruthy();
+  expect(form.queryByText(/apply_runs/)).toBeNull();
+});
+
+test("the pictures of a form open by the id of its run, and a folder that does not open says so", async () => {
+  const { core, user, form } = await launch({ refused: "already_sent", runs: [run()] });
+  core.refusals.set("apply.show_pictures", { code: "folder_not_opened", detail: "entity not found" });
+  await user.click(form.getByRole("button", { name: "Show the pictures" }));
+  const alert = within(await form.findByRole("alert"));
+  expect(alert.getByText("The app could not open this folder.")).toBeTruthy();
+  core.refusals.clear();
+  core.answers.set("apply.show_pictures", {});
+  await user.click(alert.getByRole("button", { name: "Try again" }));
+  await vi.waitFor(() => expect(form.queryByRole("alert")).toBeNull());
+  expect(sent(core, "apply.show_pictures")).toEqual([{ run_id: "run-1" }, { run_id: "run-1" }]);
+});
+
+test("a run with no picture offers none", async () => {
+  const { form } = await launch({ runs: [run({ status: "blocked", code: "captcha_shown", evidence: "", screenshots: 0 })] });
+  expect(form.queryByRole("button", { name: "Show the pictures" })).toBeNull();
 });
 
 test("a form that waits for a mailed code asks for it once, and goes on when it is whole", async () => {
@@ -430,7 +448,7 @@ test("a wall says what the page wants, and an application that can't start says 
   const { form } = await launch({ refused: "posting_closed", runs: [run({ status: "blocked", code: "captcha_shown", evidence: "", detail: "the page shows a CAPTCHA" })] });
   expect(form.getByText("The page shows a puzzle that checks for a person. The app does not solve it yet.")).toBeTruthy();
   expect(form.getByText("The job board closed this posting.")).toBeTruthy();
-  expect(form.queryByRole("button")).toBeNull();
+  expect(form.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Show the pictures"]);
 });
 
 test("a state that does not open says so and opens again on request", async () => {

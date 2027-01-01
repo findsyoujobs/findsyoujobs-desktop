@@ -25,11 +25,13 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::app::NoOutput;
 use crate::applicant::FormQuestion;
 use crate::applications::{ApplicationInput, ResumeState};
 use crate::dispatch::{Caller, Ctx};
 use crate::documents::{Writing, is_going};
 use crate::error::{CoreError, ErrorCode};
+use crate::link;
 use crate::llm::holds::Hold;
 use crate::settings::known;
 
@@ -59,6 +61,15 @@ pub struct Settle {
     pub run_id: String,
     /// Whether the employer has the application.
     pub sent: bool,
+}
+
+/// The input of `apply.show_pictures`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ShowPictures {
+    /// The run that filled the form.
+    pub run_id: String,
 }
 
 /// Where the sending of 1 application stands.
@@ -440,6 +451,22 @@ pub async fn settle(ctx: Ctx, input: Settle) -> Result<ApplicationForm, CoreErro
     };
     let id = run.application_id;
     get(ctx, ApplicationInput { id }).await
+}
+
+/// Opens the folder that holds the pictures of 1 run. Only a run that the app knows has one.
+pub async fn show_pictures(ctx: Ctx, input: ShowPictures) -> Result<NoOutput, CoreError> {
+    let id = input.run_id;
+    let Some(run) = ctx.store.read(move |db| apply::get(db, &id)).await? else {
+        return Err(CoreError::new(
+            ErrorCode::InvalidInput,
+            "the app knows no such run",
+        ));
+    };
+    let folder = folder_of(&ctx, &run.id);
+    link::opened(move || (ctx.open_folder)(&folder))
+        .await
+        .map(|()| NoOutput {})
+        .map_err(|reason| CoreError::new(ErrorCode::FolderNotOpened, reason))
 }
 
 /// Ends the runs that an earlier app left open, and starts those again that stopped before the click.

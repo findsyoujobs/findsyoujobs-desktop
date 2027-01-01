@@ -104,9 +104,17 @@
     "no_network": "L'app n'a pu joindre aucun site d'emploi. Vérifiez votre réseau.",
     "read_none": "L'app n'a pu lire aucun des {{number}} sites d'emploi.",
     "kept": "Les offres ci-dessous viennent de la recherche du {{when}}.",
-    "unread": "Sources non lues en entier : {{number}}. La prochaine recherche les relira.",
-    "unread_title": "Sources non lues en entier",
-    "missing": "Sites d'emploi que l'app ne peut pas encore lire ({{country}}) : {{boards}}",
+    "not_read": {
+      "title": "Non lu en entier",
+      "line": "Non lu en entier : {{what}}",
+      "again": "La prochaine recherche relira ces sources",
+      "sources_one": "{{number}} source",
+      "sources_many": "{{number}} sources",
+      "sources_other": "{{number}} sources",
+      "boards_one": "{{number}} site d'emploi",
+      "boards_many": "{{number}} sites d'emploi",
+      "boards_other": "{{number}} sites d'emploi"
+    },
     "missing_title": "Sites d'emploi que l'app ne peut pas encore lire",
     "missing_country": "{{country}} :",
     "search_old": "Vous avez changé ce que vous cherchez après cette recherche. La prochaine trouvera les offres qui correspondent.",
@@ -926,6 +934,7 @@
     "action_panicked": "Quelque chose s'est cassé dans l'app.",
     "link_refused": "L'app n'ouvre pas ce lien.",
     "link_not_opened": "L'app n'a pas pu ouvrir ce lien.",
+    "folder_not_opened": "L'app n'a pas pu ouvrir ce dossier.",
     "unknown_kind": "Cette version de l'app n'a pas ce type de travail.",
     "no_lane": "L'app ne peut pas exécuter ce type de travail.",
     "unknown_operation": "L'app n'a aucune trace de ce travail.",
@@ -1318,12 +1327,13 @@
       "left_empty": "Laissé vide",
       "referral": "Des recommandations de cette offre"
     },
-    "pictures": "Les images du formulaire rempli sont dans",
+    "pictures": "Afficher les images",
     "failed": {
       "start": "L'app n'a pas commencé le formulaire",
       "stop": "L'app ne s'est pas arrêtée",
       "settle": "Votre réponse n'a pas été enregistrée",
-      "code": "Le code n'est pas arrivé au formulaire"
+      "code": "Le code n'est pas arrivé au formulaire",
+      "pictures": "Les images ne se sont pas ouvertes"
     },
     "review": {
       "title": "Envoyer cette candidature ?",

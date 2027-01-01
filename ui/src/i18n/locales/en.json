@@ -102,9 +102,15 @@
     "no_network": "The app could not reach any job board. Check your network.",
     "read_none": "The app could not read any of the {{number}} job boards.",
     "kept": "The jobs below are from the scan of {{when}}.",
-    "unread": "Sources not fully read: {{number}}. The next scan reads them again.",
-    "unread_title": "Sources not fully read",
-    "missing": "Job boards the app can't read yet ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Not fully read",
+      "line": "Not fully read: {{what}}",
+      "again": "The next scan reads these sources again",
+      "sources_one": "{{number}} source",
+      "sources_other": "{{number}} sources",
+      "boards_one": "{{number}} job board",
+      "boards_other": "{{number}} job boards"
+    },
     "missing_title": "Job boards the app can't read yet",
     "missing_country": "{{country}}:",
     "search_old": "Your job search changed after this scan. The next scan finds the jobs that match it.",
@@ -920,6 +926,7 @@
     "action_panicked": "Something in the app broke.",
     "link_refused": "The app does not open this link.",
     "link_not_opened": "The app could not open this link.",
+    "folder_not_opened": "The app could not open this folder.",
     "unknown_kind": "This version of the app has no such kind of work.",
     "no_lane": "The app can't run this kind of work.",
     "unknown_operation": "The app has no record of this piece of work.",
@@ -1312,12 +1319,13 @@
       "left_empty": "Left empty",
       "referral": "From this job's referral record"
     },
-    "pictures": "Pictures of the filled form are in",
+    "pictures": "Show the pictures",
     "failed": {
       "start": "The app did not start on the form",
       "stop": "The app did not stop",
       "settle": "Your answer did not save",
-      "code": "The code did not reach the form"
+      "code": "The code did not reach the form",
+      "pictures": "The pictures did not open"
     },
     "review": {
       "title": "Send this application?",
