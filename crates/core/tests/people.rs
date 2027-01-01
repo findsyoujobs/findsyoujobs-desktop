@@ -1502,6 +1502,7 @@ async fn r12_7_after_a_signal_no_queued_work_opens_a_page_and_every_search_runs_
         for _ in &jobs {
             app.site.on("people", nobody());
         }
+        let before = app.site.times("people");
         match code {
             "people_paused" => app.site.on("session", signed_in()),
             "people_signed_out" => app.sign_in().await?,
@@ -1513,7 +1514,6 @@ async fn r12_7_after_a_signal_no_queued_work_opens_a_page_and_every_search_runs_
                 app.call("people.resume", json!({})).await?;
             }
         }
-        let before = app.site.times("people");
         if code == "people_paused" {
             app.seam.run(HOUR);
         }
