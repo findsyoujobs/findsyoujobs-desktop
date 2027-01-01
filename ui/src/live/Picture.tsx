@@ -2,7 +2,7 @@ import { type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerE
 import type { LivePage, MouseAction } from "../api/types";
 import type { Translate } from "../i18n/i18n";
 import { Icon, type IconName } from "../icons";
-import type { LiveStore } from "./store";
+import { type LiveStore, paint } from "./store";
 
 const bars = ["h-[15px] w-2/5 rounded-[7px]", "h-[11px] w-[72%] rounded-[6px]", "h-[34px] rounded-lg", "h-[34px] rounded-lg", "h-[34px] w-3/5 rounded-lg"];
 
@@ -59,6 +59,14 @@ export function Picture({ t, store, page: { id, is_taken } }: { t: Translate; st
       {is_taken && <span className="pointer-events-none absolute start-3 bottom-3 flex h-7 items-center rounded-full bg-ink px-[11px] text-11.5 font-bold text-bg">{t("live.hands")}</span>}
     </>
   );
+}
+
+/** A picture of a page that the app no longer has open. */
+export function Still({ name, picture }: { name: string; picture: ImageBitmap }) {
+  const draw = useCallback((canvas: HTMLCanvasElement | null) => {
+    if (canvas !== null) paint(canvas, picture);
+  }, [picture]);
+  return <canvas ref={draw} role="img" aria-label={name} className="w-full" />;
 }
 
 /** The address of a live page, or what stands in its place. */

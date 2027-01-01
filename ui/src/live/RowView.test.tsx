@@ -485,7 +485,7 @@ test("after the press on Submit nothing stops or takes the form any more", async
 });
 
 test("a sent application keeps its steps and the last picture of its form", async () => {
-  const { core } = await launch(page);
+  const { core, window } = await launch(page);
   const made = application(id, "Tideline");
   const receipt = { id: "m-1", kind: "confirmation", sender: "no-reply@tideline.example", sender_name: "", subject: "We got it", received_at: at(9, 44), code: null, link: null, due_on: null, moved_to: null, beside: [], sorted_by: "rule" };
   core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", received_at: at(9, 46) }], history: [
@@ -493,14 +493,15 @@ test("a sent application keeps its steps and the last picture of its form", asyn
     { kind: "stage_change", from_stage: "applied", to_stage: "interviewing", made_by: "user", at: at(9, 50), mail: { sender: receipt.sender, sender_name: "", subject: "Can we talk?", received_at: at(9, 46) }, form: null, reply: null, answer: null },
     { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: at(9, 30), mail: null, form: null, reply: null, answer: null },
   ] });
-  core.answers.set("apply.picture", { picture: { png: "iVBORw0KGgo=", at: at(9, 42) } });
+  core.answers.set("apply.picture", { picture: { png: btoa("the form as the app left it"), at: at(9, 42) } });
   await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "done", { page: 2, fields: [field("Notice period", "filled", "60 days"), field("Fax", "empty")] }), step("pressed", "done", { at: at(9, 41) })], run);
   await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Interview | 9:46 AM", "Settled"]));
   const picture = await screen.findByRole("img", { name: "Picture of the page, 9:42 AM" });
   await pagesChange(core);
   await waitFor(() => expect(sent(core, "apply.steps").length).toBeGreaterThan(2));
   expect(sent(core, "apply.picture")).toHaveLength(1);
-  expect(picture.getAttribute("src")).toBe("data:image/png;base64,iVBORw0KGgo=");
+  expect(picture.tagName, "the window's policy blocks an image from a data address").toBe("CANVAS");
+  expect(window.drawn.at(-1)).toBe("the form as the app left it");
   expect(screen.queryByText("Live")).toBeNull();
   expect(await violations()).toEqual([]);
 });
