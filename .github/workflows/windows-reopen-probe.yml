@@ -4,15 +4,42 @@ on:
     branches: [ci/windows-reopen-probe]
 permissions:
   contents: read
+  actions: read
 jobs:
+  reopen:
+    strategy:
+      fail-fast: false
+      matrix:
+        waits: ["0", "100", "300"]
+    name: The release app opens again after ${{ matrix.waits }} ms while each core is busy
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: release program
+          path: program
+          run-id: 53170063972
+          github-token: ${{ github.token }}
+      - shell: pwsh
+        run: |
+          1..[Environment]::ProcessorCount | ForEach-Object { Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'while ($true) { }' }
+          ./probe/reopen.ps1 -App (Resolve-Path program/findsyoujobs.exe).Path -Waits ${{ matrix.waits }} -Rounds 30
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: busy runs ${{ strategy.job-index }}
+          path: runs
   theme:
     runs-on: windows-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        folder: [its own]
-    name: The theme test 60 times, each app with ${{ matrix.folder }} WebView2 folder
+        folder: [the same, its own]
+        machine: [1, 2]
+    name: The theme test 40 times while each core is busy, each app with ${{ matrix.folder }} WebView2 folder, ${{ matrix.machine }}
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
@@ -31,15 +58,19 @@ jobs:
       - run: cargo test -p findsyoujobs --test theme --no-run
       - shell: pwsh
         run: |
-          $refused = 0; $other = 0; $ok = 0
+          1..[Environment]::ProcessorCount | ForEach-Object { Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'while ($true) { }' }
+          $refused = 0; $other = 0; $ok = 0; $took = @()
           New-Item -ItemType Directory -Force runs | Out-Null
-          foreach ($i in 1..60) {
+          foreach ($i in 1..40) {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
             cargo test -q -p findsyoujobs --test theme *> "runs/$i.log"
+            $took += $clock.ElapsedMilliseconds
             if ($LASTEXITCODE -eq 0) { $ok++ } elseif (Select-String -Quiet -Path "runs/$i.log" -Pattern '0x800700AA') { $refused++ } else { $other++; Get-Content "runs/$i.log" -Tail 8 }
           }
-          Write-Output "RESULT the theme test, ${{ matrix.folder }} folder: $ok passed, $refused refused with 0x800700AA, $other other failures"
+          $t = $took | Measure-Object -Minimum -Maximum -Average
+          Write-Output "RESULT the theme test, ${{ matrix.folder }} folder: $ok passed, $refused refused with 0x800700AA, $other other failures, in $($t.Minimum) to $($t.Maximum) ms, $([int]$t.Average) on average"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: theme runs ${{ strategy.job-index }}
+          name: busy theme runs ${{ strategy.job-index }}
           path: runs

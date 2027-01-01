@@ -9,7 +9,7 @@ function Open([string]$log) {
   $began = [Diagnostics.Stopwatch]::StartNew(); $shown = -1
   while (-not $p.HasExited -and $began.ElapsedMilliseconds -lt 60000) {
     $p.Refresh()
-    if ($p.MainWindowHandle -ne 0 -and $shown -lt 0) { $shown = $began.ElapsedMilliseconds }
+    if ($p.MainWindowHandle -ne 0 -and $shown -lt 0 -and (Browsers) -ge 3) { $shown = $began.ElapsedMilliseconds }
     if ($shown -ge 0 -and $began.ElapsedMilliseconds -gt $shown + 700) { break }
     Start-Sleep -Milliseconds 20
   }
@@ -45,5 +45,5 @@ foreach ($wait in $Waits) {
   $script:shows = @()
   $worst = ($leaves | Measure-Object -Maximum).Maximum
   $end = ($ends | Measure-Object -Maximum).Maximum
-  Write-Output "RESULT wait $wait ms: $refused of $Rounds starts refused with 0x800700AA, $other other failures. The app ended at most $end ms after the close. WebView2 was gone at most $worst ms after the app's end. A window showed $($slow.Minimum) to $($slow.Maximum) ms after the start, on average $([int]$slow.Average) ms"
+  Write-Output "RESULT wait $wait ms: $refused of $Rounds starts refused with 0x800700AA, $other other failures. The app ended at most $end ms after the close. WebView2 was gone at most $worst ms after the app's end. The window and WebView2 ran $($slow.Minimum) to $($slow.Maximum) ms after the start, on average $([int]$slow.Average) ms"
 }
