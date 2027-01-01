@@ -19,6 +19,8 @@ use crate::program::write_program;
 const RECORDED: i64 = 1_798_675_200_000;
 /// Longer than the app takes from a click to the end of a scan of 2 jobs.
 const A_WHILE: Deadline = Deadline::lasting(Duration::from_secs(5));
+/// How long the app waits for the end of the load of a page of results.
+const LOAD_END: Duration = Duration::from_secs(10);
 /// Each board's own site, and its name on this machine.
 const SITES: [(&str, &str); 12] = [
     ("https://www.arbeitsagentur.de", "http://agency.localhost"),
@@ -1269,10 +1271,22 @@ async fn a_page_of_results_that_never_ends_its_load_gives_its_jobs() -> Outcome 
     };
     let app = App::in_chrome(&["indeed"], endless).await?;
     app.look_for("Software Engineer", bengaluru()).await?;
+    let (mut seen, mut waits) = (app.server.seen.subscribe(), app.seam.waits());
     let mut report = pin!(app.report());
+    let is_asked =
+        |seen: &Vec<server::Request>| seen.iter().any(|one| one.path.starts_with("/jobs"));
+    let waits_for_the_end = async {
+        seen.wait_for(is_asked).await?;
+        waits.wait_for(|waits| waits.contains(&LOAD_END)).await?;
+        Ok::<_, Box<dyn Error>>(())
+    };
+    tokio::select! {
+        report = &mut report => return Err(format!("it did not wait: {report:?}").into()),
+        waits = waits_for_the_end => waits?,
+    }
     let early = Clock::start(0).within(A_WHILE, &mut report).await;
     assert!(early.is_err(), "it did not wait: {early:?}");
-    app.seam.run(Duration::from_secs(10));
+    app.seam.run(LOAD_END);
     let report = Clock::start(0).within(Deadline::PAGE_LOAD, report).await;
     let report = report.map_err(|_| "it still waits for the end of the load")??;
     assert_eq!(report["failure"], Value::Null, "{report}");
