@@ -12,7 +12,7 @@ import { application } from "../tests/tracker";
 
 function queued(company: string, form: FormState | null, more: Partial<ApplicationCard> = {}): Application {
   const made = application(`Engineer at ${company}`, company, "queued");
-  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume: "ready", form, ...more } };
+  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume: "ready", form, needs_user: form !== null && form !== "filling" && form !== "stopped" && form !== "tested", ...more } };
 }
 
 function run(more: Partial<FormRun>): FormRun {
@@ -83,12 +83,12 @@ test("5 stopped forms show 5 different badges on the board with what moves each 
 });
 
 test.each<[string, Partial<ApplicationCard>, string, string]>([
-  ["account", { form: "account" }, "It wants an account", "Finish it yourself"],
-  ["file", { form: "file" }, "It wants another file", "Finish it yourself"],
-  ["not sent", { form: "not_sent" }, "Not sent", "Try again"],
-  ["answered", { form: "answered" }, "All answered, not sent yet", "Send it now"],
-  ["no resume", { form: null, resume: "not_written" }, "No resume", "Write it"],
-  ["no resume for the form", { form: "not_sent", resume: "not_written" }, "No resume", "Write it"],
+  ["account", { form: "account", needs_user: true }, "It wants an account", "Finish it yourself"],
+  ["file", { form: "file", needs_user: true }, "It wants another file", "Finish it yourself"],
+  ["not sent", { form: "not_sent", needs_user: true }, "Not sent", "Try again"],
+  ["answered", { form: "answered", needs_user: true }, "All answered, not sent yet", "Send it now"],
+  ["no resume", { form: null, resume: "not_written", needs_user: true }, "No resume", "Write it"],
+  ["no resume for the form", { form: "not_sent", resume: "not_written", needs_user: true }, "No resume", "Write it"],
 ])("%s: the board, the sidebar and the history say the same words", async (_, card, says, act) => {
   const { user, sidebar } = await launch([queued("Kelpie Pay", null, card)]);
   expect((await sidebar.findByRole("button", { name: `Kelpie Pay: ${says}. ${act}` })).title).toBe(`Kelpie Pay: ${says}. ${act}`);
@@ -106,7 +106,7 @@ test("what the app does by itself, what the user stopped and what they put away 
     queued("Filling Co", "filling"),
     queued("Writing Co", null, { resume: "writing" }),
     queued("Stopped Co", "stopped"),
-    queued("Away Co", "captcha", { is_archived: true }),
+    queued("Away Co", "captcha", { is_archived: true, needs_user: false }),
   ];
   const { user, sidebar } = await launch(applications);
   expect(await sidebar.findByRole("button", { name: "Filling Co: Applying…" })).toBeTruthy();
@@ -121,6 +121,23 @@ test("what the app does by itself, what the user stopped and what they put away 
   const filling = within(column.getByRole("button", { name: /Filling Co/ }));
   expect(filling.getByText("Applying…")).toBeTruthy();
   expect(filling.queryByText("Resume ready")).toBeNull();
+});
+
+test("a test run that ended before Submit reads as no failure, and Review and send starts the next one", async () => {
+  const { user, sidebar } = await launch([queued("Kelpie Pay", "tested")], { runs: [run({ status: "failed", code: "stopped_before_submit" })] });
+  const column = await board(user, sidebar);
+  const card = column.getByRole("button", { name: /Kelpie Pay/ });
+  expect(within(card).getByText("Test run ended")).toBeTruthy();
+  expect(within(card).getByText("Review and send")).toBeTruthy();
+  expect(sidebar.queryByText("Needs you")).toBeNull();
+  await user.click(card);
+  const dialog = within(await screen.findByRole("dialog", { name: "Application" }));
+  expect(await dialog.findByText("This is a test run, so the app did not send the application.")).toBeTruthy();
+  const now = within(dialog.getByRole("region", { name: "History" })).getAllByRole("listitem")[0];
+  expect(now?.textContent).toBe("Test run endedReview and send");
+  expect(dialog.queryByText(/Not sent|Try again/)).toBeNull();
+  if (now) await user.click(within(now).getByRole("button", { name: "Review and send" }));
+  expect(await screen.findByRole("dialog", { name: "Send this application?" })).toBeTruthy();
 });
 
 test("those that need the user come first in the sidebar, whatever came last", async () => {
@@ -182,17 +199,19 @@ test("the history holds each try with the reason and the page's words, and its f
   const history = [
     { ...tried, at: 9, form: { status: "blocked", code: "email_code_needed", evidence: "Enter the code we sent" } },
     { ...tried, at: 8, form: { status: "blocked", code: "captcha_shown", evidence: "" } },
+    { ...tried, at: 7, form: { status: "failed", code: "stopped_before_submit", evidence: "" } },
     ...made.history,
   ] as const;
   const { core, user, sidebar } = await launch([{ ...made, history: [...history] }], { runs: [run({ code: "email_code_needed" })] });
   const { section, dialog } = await opened(user, sidebar, "Kelpie Pay");
   const events = within(dialog.getByRole("region", { name: "History" }));
   const rows = events.getAllByRole("listitem");
-  expect(rows).toHaveLength(4);
+  expect(rows).toHaveLength(5);
   expect(rows[1]?.textContent).toContain("The app stopped here, because the page wants more.");
   expect(rows[1]?.textContent).toContain("The page wants a code from your email, and it did not get one.");
   expect(rows[1]?.textContent).toContain("Enter the code we sent");
   expect(rows[2]?.textContent).toContain("The page shows a puzzle");
+  expect(rows[3]?.textContent).toContain("The test run ended before Submit.");
   expect(await violations()).toEqual([]);
   await user.click(events.getByRole("button", { name: "Finish it yourself" }));
   await waitFor(() => expect(sent(core, "app.open_external")).toEqual([{ url: "https://kelpie.example/form" }]));
@@ -225,11 +244,11 @@ test("Tell the app in the history leads to the first answer", async () => {
   expect(document.activeElement).toBe(form.getByRole("button", { name: "Yes, they have it" }));
 });
 
-const hold = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: Date.UTC(2026, 11, 27, 5, 2), waiting: 1 } as const;
+const hold = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: Date.UTC(2026, 11, 27, 5, 2), needs_user: false, waiting: 1 } as const;
 
 test("a form that waits for the AI provider says so on the board and in the sidebar, and counts when the user must act", async () => {
   const limited = queued("Limited Co", "filling", { waits_for: hold });
-  const refused = queued("Refused Co", "filling", { waits_for: { ...hold, reason: "auth_failed", until: null } });
+  const refused = queued("Refused Co", "filling", { needs_user: true, waits_for: { ...hold, reason: "auth_failed", until: null, needs_user: true } });
   const { user, sidebar } = await launch([limited, refused]);
   expect(await sidebar.findByRole("button", { name: "Limited Co: The AI provider got too many requests at once." })).toBeTruthy();
   expect(sidebar.getByText("Needs you").textContent).toBe("Needs you1");

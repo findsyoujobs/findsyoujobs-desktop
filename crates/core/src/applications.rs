@@ -58,8 +58,11 @@ pub struct ApplicationCard {
     pub is_sent: bool,
     /// Whether the candidate put it away.
     pub is_archived: bool,
-    /// Whether nothing is expected of it: nothing changed about it for 7 days, or since the candidate
-    /// marked it as settled. A later change makes it false again.
+    /// Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a
+    /// resume, or a look at a mail to answer.
+    pub needs_user: bool,
+    /// Whether nothing is expected of it: nothing changed about it since the candidate marked it as
+    /// settled, or for 7 days in which it did not need them. A later change makes it false again.
     pub is_settled: bool,
     /// Where its tailored resume stands, or null when nobody asked for one.
     pub resume: Option<ResumeState>,
@@ -114,8 +117,8 @@ impl ResumeState {
     }
 }
 
-/// Where the form of an application stands that is not sent yet. Each name but `filling` and
-/// `stopped` waits for the candidate.
+/// Where the form of an application stands that is not sent yet. Each name but `filling`, `stopped` and
+/// `tested` waits for the candidate.
 #[derive(Clone, Copy, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -140,6 +143,8 @@ pub enum FormState {
     NotSent,
     /// The candidate stopped it.
     Stopped,
+    /// A test run ended before Submit.
+    Tested,
 }
 
 impl FormState {
@@ -174,6 +179,7 @@ impl FormState {
                     Some(ErrorCode::AccountNeeded) => Self::Account,
                     Some(ErrorCode::FileNeeded) => Self::File,
                     Some(ErrorCode::PostingClosed) => Self::Closed,
+                    Some(ErrorCode::StoppedBeforeSubmit) => Self::Tested,
                     _ => Self::NotSent,
                 })
             }
@@ -323,13 +329,48 @@ fn hold_of(db: &Connection, row: &Row) -> Result<Option<holds::Hold>, StoreError
     applying.map_or(Ok(None), |operation| holds::of(db, operation))
 }
 
+/// Whether an application waits for the candidate. The sidebar's group Needs you is this rule.
+fn needs_user(
+    row: &Row,
+    resume: Option<ResumeState>,
+    form: Option<FormState>,
+    hold: Option<&Hold>,
+) -> bool {
+    if row.is_archived {
+        return false;
+    }
+    let is_unsent = !row.is_sent && matches!(row.stage, Stage::Queued | Stage::SeekingReferral);
+    let waits_for_resume =
+        is_unsent && matches!(
+            form,
+            None | Some(FormState::NotSent | FormState::Stopped | FormState::Tested)
+        );
+    let needs_work = match (resume, form) {
+        (Some(ResumeState::Writing), _) if waits_for_resume => false,
+        (Some(ResumeState::NotWritten), _) if waits_for_resume => true,
+        (_, None) => false,
+        (_, Some(form)) => hold.map_or(
+            !matches!(
+                form,
+                FormState::Filling | FormState::Stopped | FormState::Tested
+            ),
+            |hold| hold.needs_user,
+        ),
+    };
+    needs_work || row.has_mail_to_answer
+}
+
 impl ApplicationCard {
     fn at(now: i64, row: Row, hold: Option<holds::Hold>) -> Result<Self, CoreError> {
+        let (resume, form) = (ResumeState::of(&row), FormState::of(&row)?);
+        let waits_for = hold.map(Hold::of).transpose()?;
+        let needs_user = needs_user(&row, resume, form, waits_for.as_ref());
         Ok(Self {
-            is_settled: row.is_settled(now),
-            resume: ResumeState::of(&row),
-            form: FormState::of(&row)?,
-            waits_for: hold.map(Hold::of).transpose()?,
+            needs_user,
+            is_settled: row.is_settled(now, needs_user),
+            resume,
+            form,
+            waits_for,
             open_questions: row.last_run.as_ref().map_or(0, |last| last.open_questions),
             score: row.score,
             id: row.id,

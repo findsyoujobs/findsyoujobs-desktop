@@ -280,11 +280,15 @@
           "type": "boolean"
         },
         "is_settled": {
-          "description": "Whether nothing is expected of it: nothing changed about it for 7 days, or since the candidate\nmarked it as settled. A later change makes it false again.",
+          "description": "Whether nothing is expected of it: nothing changed about it since the candidate marked it as\nsettled, or for 7 days in which it did not need them. A later change makes it false again.",
           "type": "boolean"
         },
         "job_id": {
           "type": "string"
+        },
+        "needs_user": {
+          "description": "Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a\nresume, or a look at a mail to answer.",
+          "type": "boolean"
         },
         "news": {
           "anyOf": [
@@ -364,6 +368,7 @@
         "score",
         "is_sent",
         "is_archived",
+        "needs_user",
         "is_settled",
         "resume",
         "form",
@@ -2254,6 +2259,7 @@
         "unknown_document",
         "document_superseded",
         "browser_missing",
+        "browser_too_old",
         "browser_failed",
         "browser_timed_out",
         "page_closed",
@@ -2465,6 +2471,19 @@
           "properties": {
             "type": {
               "const": "people.changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The user or an agent changed a setting, and `settings.get` has a new answer.",
+          "properties": {
+            "type": {
+              "const": "settings.changed",
               "type": "string"
             }
           },
@@ -3116,7 +3135,7 @@
       "type": "object"
     },
     "FormState": {
-      "description": "Where the form of an application stands that is not sent yet. Each name but `filling` and\n`stopped` waits for the candidate.",
+      "description": "Where the form of an application stands that is not sent yet. Each name but `filling`, `stopped` and\n`tested` waits for the candidate.",
       "oneOf": [
         {
           "enum": [
@@ -3168,6 +3187,11 @@
         {
           "const": "stopped",
           "description": "The candidate stopped it.",
+          "type": "string"
+        },
+        {
+          "const": "tested",
+          "description": "A test run ended before Submit.",
           "type": "string"
         }
       ],
@@ -3376,6 +3400,10 @@
             "null"
           ]
         },
+        "needs_user": {
+          "description": "Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.",
+          "type": "boolean"
+        },
         "provider": {
           "anyOf": [
             {
@@ -3413,6 +3441,7 @@
         "model",
         "detail",
         "until",
+        "needs_user",
         "waiting"
       ],
       "title": "Hold",
@@ -3527,6 +3556,13 @@
           "description": "Whether it was there when the app started.",
           "type": "boolean"
         },
+        "needs": {
+          "description": "The oldest version that the app works with, when this one is older.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "path": {
           "description": "The app on macOS, and the program on any other operating system.",
           "type": "string"
@@ -3539,7 +3575,8 @@
       "required": [
         "version",
         "path",
-        "found_at_start"
+        "found_at_start",
+        "needs"
       ],
       "title": "InstalledChrome",
       "type": "object"
@@ -7431,6 +7468,16 @@
           "const": "waiting",
           "description": "It waits for the candidate or for a mail.",
           "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "A stop, a quit or a crash ended the run there.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The run ended there, because it could not go on.",
+          "type": "string"
         }
       ],
       "title": "RunStepState"
@@ -7449,7 +7496,7 @@
           ]
         },
         "steps": {
-          "description": "What it did, then what it does now, then what it does next. A step is done only once the code\nthat did it said so, and a planned one is there only because the code will do it.",
+          "description": "What it did, then what it does now, then what it does next. A step is done only once the code\nthat did it said so, and a planned one is there only because the code will do it. The step that an\nended try was at says how it was left.",
           "items": {
             "$ref": "#/$defs/RunStep"
           },

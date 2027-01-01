@@ -1,19 +1,19 @@
 //! What a run of a form did, does now and does next, as 1 list (`coding-agent/specs/ui.md`,
 //! section 4.6).
 
-use findsyoujobs_store::apply::{self, Answer, AnswerState, Run, Source, Step as Did};
-use findsyoujobs_store::apply::{StepKind as DidKind, answers, of_application};
+use findsyoujobs_store::apply::{self, Answer, AnswerState, Run, Source, Status, Step as Did};
+use findsyoujobs_store::apply::{StepKind as DidKind, fields, of_application};
 use findsyoujobs_store::documents::last_run;
 use findsyoujobs_store::ops::State;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::{KIND, unsent};
+use super::{KIND, refusal, unsent};
 use crate::applications::ApplicationInput;
 use crate::dispatch::Ctx;
 use crate::documents::is_going;
-use crate::error::CoreError;
+use crate::error::{CoreError, ErrorCode};
 
 /// The steps of the newest try to fill and send the form of 1 application. A time is in milliseconds
 /// since 1970, UTC.
@@ -27,7 +27,8 @@ pub struct RunSteps {
     )]
     pub ended_at: Option<i64>,
     /// What it did, then what it does now, then what it does next. A step is done only once the code
-    /// that did it said so, and a planned one is there only because the code will do it.
+    /// that did it said so, and a planned one is there only because the code will do it. The step that an
+    /// ended try was at says how it was left.
     pub steps: Vec<RunStep>,
 }
 
@@ -90,6 +91,10 @@ pub enum RunStepState {
     Now,
     /// It waits for the candidate or for a mail.
     Waiting,
+    /// A stop, a quit or a crash ended the run there.
+    Stopped,
+    /// The run ended there, because it could not go on.
+    Failed,
     Planned,
 }
 
@@ -185,27 +190,42 @@ impl From<DidKind> for StepKind {
     }
 }
 
-fn recorded(answers: &[Answer], page: Option<u32>) -> Vec<StepField> {
-    let own = answers.iter().filter(|one| Some(one.page) == page);
-    let fields = own.map(|one| StepField {
-        section: one.section.clone(),
-        label: one.label.clone(),
-        answer: one.answer.clone(),
-        source: Some(one.source),
-        state: one.state.into(),
-        filled_at: one.filled_at,
-    });
-    fields.collect()
+impl From<&Answer> for StepField {
+    fn from(answer: &Answer) -> Self {
+        Self {
+            section: answer.section.clone(),
+            label: answer.label.clone(),
+            answer: answer.answer.clone(),
+            source: (!answer.is_undecided()).then_some(answer.source),
+            state: answer.state.into(),
+            filled_at: answer.filled_at,
+        }
+    }
 }
 
-/// A run that has not opened its form yet.
-fn opening(at: Option<i64>, sends: bool) -> Vec<RunStep> {
-    let begun = RunStep {
+/// How a run leaves the step that it was at, or `Now` while it goes on.
+fn left(run: &Run) -> RunStepState {
+    match run.status {
+        Status::Filling | Status::Submitting => RunStepState::Now,
+        Status::Submitted | Status::AlreadyApplied => RunStepState::Done,
+        Status::Cancelled if run.code == Some(ErrorCode::NoSending.to_string()) => {
+            RunStepState::Done
+        }
+        Status::Cancelled | Status::Interrupted => RunStepState::Stopped,
+        Status::WaitingForUser | Status::Unconfirmed => RunStepState::Waiting,
+        Status::Failed | Status::Blocked | Status::NotSubmitted => RunStepState::Failed,
+    }
+}
+
+/// A run that has not opened its form.
+fn opening(at: Option<i64>, state: RunStepState, sends: bool) -> Vec<RunStep> {
+    let mut steps = vec![RunStep {
         at,
-        ..RunStep::of(StepKind::Opening, RunStepState::Now)
-    };
-    let mut steps = vec![begun];
-    steps.extend(rest(Then::NextPage, sends));
+        ..RunStep::of(StepKind::Opening, state)
+    }];
+    if state == RunStepState::Now {
+        steps.extend(rest(Then::NextPage, sends));
+    }
     steps
 }
 
@@ -227,84 +247,68 @@ fn rest(then: Then, sends: bool) -> Vec<RunStep> {
         .collect()
 }
 
-/// The steps of `run`. `live` is what it says of the page that it fills, and whether the candidate has
-/// that page. With `stops`, a run presses no Submit.
+/// The steps of `run`. `live` is what it says of the page that it fills, or `None` once it let that page
+/// go. With `stops`, a run presses no Submit.
 fn list(
     run: &Run,
-    did: Vec<Did>,
-    answers: Vec<Answer>,
-    live: Option<(Ahead, bool)>,
+    did: &[Did],
+    answers: &[Answer],
+    live: Option<Ahead>,
     stops: bool,
 ) -> Vec<RunStep> {
-    let is_live = run.ended_at.is_none();
-    let sends = run.sends && !stops;
-    if did.is_empty() {
-        return match is_live {
-            true => opening(Some(run.started_at), sends),
-            false => Vec::new(),
-        };
-    }
-    let kinds: Vec<_> = did.iter().map(|step| step.kind).collect();
-    let after_press = |kind: &DidKind| {
-        let goes_on = [DidKind::Refused, DidKind::CodeAsked, DidKind::CodeTyped];
-        goes_on.contains(kind)
-    };
-    let pressed = kinds.iter().rposition(|kind| *kind == DidKind::Pressed);
-    let may_be_out = pressed.is_some_and(|at| !kinds[at..].iter().any(after_press));
-    let last = kinds.len() - 1;
-    let page_now = kinds.iter().rposition(|kind| *kind == DidKind::Page);
-    let waits = |kind| matches!(kind, DidKind::Taken | DidKind::Puzzle | DidKind::CodeAsked);
+    let (left, sends) = (left(run), run.sends && !stops);
+    let is_live = left == RunStepState::Now;
     let live = live.filter(|_| is_live);
-    let mut steps = Vec::new();
-    for (at, step) in did.into_iter().enumerate() {
-        let is_page = Some(at) == page_now;
-        let state = match kinds[last] {
-            _ if !is_live => RunStepState::Done,
-            DidKind::Taken | DidKind::Puzzle if is_page && !may_be_out => RunStepState::Waiting,
-            DidKind::CodeAsked if is_page => RunStepState::Done,
-            _ if is_page && !may_be_out => RunStepState::Now,
-            kind if at == last && waits(kind) => RunStepState::Waiting,
-            DidKind::Pressed if at == last => RunStepState::Now,
-            _ => RunStepState::Done,
-        };
-        let own = live
-            .as_ref()
-            .filter(|(ahead, _)| Some(ahead.page) == step.page);
-        let fields = match own {
-            Some((ahead, is_taken)) => on_screen(ahead, *is_taken),
-            None => recorded(&answers, step.page),
-        };
-        steps.push(RunStep {
-            kind: step.kind.into(),
-            state,
-            at: Some(step.at),
-            page: step.page,
-            fields,
-        });
-    }
-    if is_live && !may_be_out {
-        let then = live.map_or(Then::Unknown, |(ahead, _)| ahead.then);
-        steps.extend(rest(then, sends));
+    let Some(last) = did.last().map(|step| step.kind) else {
+        return opening(Some(run.started_at), left, sends);
+    };
+    let newest = |kind| did.iter().rposition(|step| step.kind == kind);
+    let (page, pressed) = (newest(DidKind::Page), newest(DidKind::Pressed));
+    let goes_on = [DidKind::Refused, DidKind::CodeAsked, DidKind::CodeTyped];
+    let may_be_out = pressed.is_some_and(|at| {
+        let after = &did[at..];
+        !after.iter().any(|step| goes_on.contains(&step.kind))
+    });
+    let waits = [DidKind::Taken, DidKind::Puzzle, DidKind::CodeAsked].contains(&last);
+    let is_at = |at: usize| match (waits, may_be_out || last == DidKind::CodeAsked) {
+        (true, _) if at == did.len() - 1 => true,
+        (_, false) => Some(at) == page,
+        (false, true) => Some(at) == pressed,
+        (true, true) => false,
+    };
+    let steps = did.iter().enumerate().map(|(at, step)| RunStep {
+        kind: step.kind.into(),
+        state: match is_at(at) {
+            false => RunStepState::Done,
+            true if is_live && waits => RunStepState::Waiting,
+            true => left,
+        },
+        at: Some(step.at),
+        page: step.page,
+        fields: match &live {
+            Some(ahead) if Some(ahead.page) == step.page => ahead.fields.clone(),
+            _ => {
+                let own = answers.iter().filter(|one| Some(one.page) == step.page);
+                own.map(StepField::from).collect()
+            }
+        },
+    });
+    let mut steps: Vec<_> = steps.collect();
+    let has_let_go = live.is_none() && page.is_some();
+    if is_live && !may_be_out && !has_let_go {
+        steps.extend(rest(live.map_or(Then::Unknown, |ahead| ahead.then), sends));
     }
     steps
-}
-
-/// The fields of the page on the screen. While the candidate has it, the app puts nothing in.
-fn on_screen(ahead: &Ahead, is_taken: bool) -> Vec<StepField> {
-    let mut fields = ahead.fields.clone();
-    for field in &mut fields {
-        if is_taken && matches!(field.state, FieldState::Writing | FieldState::Typing) {
-            field.state = FieldState::Planned;
-        }
-    }
-    fields
 }
 
 /// What the newest run of a form did, does now and does next.
 pub async fn steps(ctx: Ctx, input: ApplicationInput) -> Result<RunSteps, CoreError> {
     let live = ctx.live.ahead(&input.id);
-    let id = input.id;
+    let id = input.id.clone();
     let read = move |db: &_| {
+        if matches!(refusal(db, &id)?, Some((ErrorCode::UnknownApplication, _))) {
+            return Ok(None);
+        }
         let stops = unsent::refused(db)?.is_some();
         let going = last_run(db, &id, KIND)?.filter(is_going);
         let run = of_application(db, &id)?.into_iter().next();
@@ -314,14 +318,19 @@ pub async fn steps(ctx: Ctx, input: ApplicationInput) -> Result<RunSteps, CoreEr
         });
         let Some(run) = begun else {
             let runs = going.filter(|going| going.state == State::Running);
-            let steps = runs.map(|going| opening(None, going.input["sends"] == true && !stops));
-            return Ok((None, steps.unwrap_or_default()));
+            let steps = runs.map(|going| {
+                let sends = going.input["sends"] == true && !stops;
+                opening(None, RunStepState::Now, sends)
+            });
+            return Ok(Some((None, steps.unwrap_or_default())));
         };
-        let (did, answers) = (apply::steps(db, &run.id)?, answers(db, &run.id)?);
-        let steps = list(&run, did, answers, live, stops);
-        Ok((run.ended_at, steps))
+        let (did, fields) = (apply::steps(db, &run.id)?, fields(db, &run.id)?);
+        let steps = list(&run, &did, &fields, live, stops);
+        Ok(Some((run.ended_at, steps)))
     };
-    let (ended_at, steps) = ctx.store.read(read).await?;
+    let found = ctx.store.read(read).await?;
+    let unknown = || CoreError::new(ErrorCode::UnknownApplication, input.id);
+    let (ended_at, steps) = found.ok_or_else(unknown)?;
     Ok(RunSteps { ended_at, steps })
 }
 

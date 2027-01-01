@@ -361,7 +361,7 @@ test.each<[string, Parameters<typeof job>[0], string[]]>([
 
 function waiting(reason: Hold["reason"], provider: Hold["provider"], more: Partial<Hold> = {}): FakeCore {
   const core = fakeCore();
-  const waits_for: Hold = { reason, provider, model: null, detail: "", until: null, waiting: 1, ...more };
+  const waits_for: Hold = { reason, provider, model: null, detail: "", until: null, needs_user: true, waiting: 1, ...more };
   core.chats.keep({ ...chat("Today", { turn: { operation_id: "turn-1", state: "waiting" } }, [message("Score them.")]), waits_for });
   return core;
 }

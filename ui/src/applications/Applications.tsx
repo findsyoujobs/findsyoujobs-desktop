@@ -23,7 +23,7 @@ function NextStep({ shell, card, now }: { shell: Ready; card: ApplicationCard; n
   const next = now?.act ?? (now?.of === "form" ? now.says : undefined);
   if (next !== undefined) return <span className={`font-bold ${now?.is === "stopped" ? "text-ink2" : "text-warnInk"}`}>{next}</span>;
   const { says, tone } = stands(shell, card);
-  return <span className={`truncate font-bold ${{ warn: "text-warnInk", good: "text-goodInk", mute: "text-mute" }[tone]}`}>{says}</span>;
+  return <span className={`font-bold ${{ warn: "text-warnInk", good: "text-goodInk", mute: "text-mute" }[tone]}`}>{says}</span>;
 }
 
 function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
@@ -32,10 +32,10 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
   const now = standing(shell, card);
   const isStopped = now?.of === "form" && now.is !== "going";
   return (
-    <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh">
-      <span className="flex w-full items-start gap-[9px]">
+    <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh @container">
+      <span className="flex w-full flex-wrap items-start gap-[9px]">
         <Avatar company={company} size="card" />
-        <span className="min-w-0 flex-1">
+        <span className="order-last min-w-0 basis-full @min-[182px]:order-none @min-[182px]:flex-1">
           <strong dir="auto" className="block text-13.5 leading-1.3 font-semibold wrap-anywhere">
             {title}
           </strong>
@@ -44,12 +44,12 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
           </span>
         </span>
         {score !== null && (
-          <span title={t("applications.score")} className={`grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg px-1.5 text-13 font-extrabold ${badgeTone(score)}`}>
+          <span title={t("applications.score")} className={`ms-auto grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg px-1.5 text-13 font-extrabold ${badgeTone(score)}`}>
             {new Intl.NumberFormat(settings.language).format(score)}
           </span>
         )}
         {score === null && origin === "manual" && (
-          <span title={t("applications.unscored")} className="grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-fill text-ink3">
+          <span title={t("applications.unscored")} className="ms-auto grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-fill text-ink3">
             <Icon name="minus" size={12} />
           </span>
         )}
@@ -93,8 +93,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
 
 function Column({ shell, stage, cards: unsorted, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
   const { t, settings } = shell;
-  const waits = (card: ApplicationCard) => Number(standing(shell, card)?.is === "needs_user");
-  const cards = [...unsorted].sort((one, other) => waits(other) - waits(one));
+  const cards = [...unsorted].sort((one, other) => Number(other.needs_user) - Number(one.needs_user));
   return (
     <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 max-w-[236px] min-w-[168px] flex-[1_0_168px] flex-col">
       <div className="flex items-center gap-[7px] px-1 pb-[5px]">
@@ -245,7 +244,7 @@ export function Applications({ shell, store, models, go }: Props & { models: Mod
   const { cards } = list;
   const empty = cards.length === 0;
   const number = (many: number) => new Intl.NumberFormat(settings.language).format(many);
-  const needs = needsUser(shell, cards);
+  const needs = needsUser(cards);
   const going = t("applications.in_progress", { number: number(inProgress(cards)) });
   const some = needs === 0 ? going : `${going} · ${t("applications.needs.count", { number: number(needs) })}`;
   return (

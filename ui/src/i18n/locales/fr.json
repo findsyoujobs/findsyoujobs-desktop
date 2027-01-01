@@ -77,6 +77,9 @@
       "download": "Télécharger Chrome",
       "check": "Vérifier à nouveau",
       "waits": "Les candidatures commencent dès que Chrome est trouvé.",
+      "old": "Google Chrome {{version}} est trop ancien pour l'app.",
+      "update": "L'app a besoin de la version {{needs}} ou d'une plus récente. Mettez Chrome à jour ou téléchargez-le à nouveau, puis vérifiez à nouveau.",
+      "waits_update": "Les candidatures commencent dès que Chrome est à jour.",
       "without": "Continuer sans Chrome pour l'instant",
       "failed": "Google Chrome n'a pas démarré",
       "reinstall": "Ouvrez Chrome une fois vous-même. S'il ne s'ouvre pas non plus, réinstallez-le."
@@ -101,13 +104,13 @@
     "jobs": "Offres trouvées",
     "scanning": "Recherche en cours",
     "scanning_of": "Recherche en cours, {{done}} sources sur {{total}}. Nouvelles offres : {{found}}",
-    "never": "Aucune recherche pour l'instant",
-    "updated": "Mis à jour : {{when}}",
-    "scan_failed": "Échec de la recherche : {{when}}",
+    "never": "Aucune recherche pour l'instant.",
+    "last_scan": "Recherche : {{when}}.",
+    "scan_failed": "Échec de la recherche.",
     "next_scan": "Prochaine recherche : {{when}}.",
     "next_open": "La prochaine recherche démarre quand vous ouvrez l'app.",
     "next_press": "La prochaine recherche démarre quand vous appuyez sur « {{scan}} ».",
-    "by_schedule": "La planification a lancé cette recherche.",
+    "next": "Prochaine : {{when}}.",
     "scan_broke": "La recherche du {{when}} a échoué",
     "interrupted": "L'app s'est fermée pendant la recherche.",
     "no_network": "L'app n'a pu joindre aucun site d'emploi. Vérifiez votre réseau.",
@@ -260,6 +263,8 @@
     "lowest": "Score le plus bas d'abord",
     "score": {
       "to_score": "Offres à évaluer : {{number}}",
+      "at_most": "{{words}}, au plus environ {{total}}",
+      "unpriced": "{{words}}, coût inconnu",
       "now": "Évaluer maintenant",
       "cost": "Chaque offre est 1 appel à votre modèle d'IA.",
       "going": "Évaluation en cours, {{done}} offres sur {{total}}",
@@ -315,7 +320,7 @@
     "not_wanted": "Aucune nouvelle offre ne correspond à ce que vous cherchez",
     "change_wanted": "Changer ce que vous cherchez",
     "apply": "Commencer la candidature",
-    "apply_line": "« Commencer la candidature » écrit un CV pour cette offre avec 1 à 3 appels à votre modèle d'IA et la place dans Candidatures. Rien n'est envoyé.",
+    "apply_line": "Écrit un CV pour cette offre. N'envoie rien.",
     "applied": {
       "title": "Candidature commencée.",
       "writing": "L'app écrit un CV pour elle. Rien n'est envoyé.",
@@ -482,6 +487,7 @@
         "unconfirmed": "A-t-elle été envoyée ?",
         "not_sent": "Pas envoyée",
         "stopped": "Arrêtée",
+        "tested": "Essai terminé",
         "filling": "Candidature en cours…"
       },
       "answer": "Questions à répondre : {{number}}",
@@ -545,7 +551,7 @@
     "from_resume": "Suggérés d'après votre CV : {{number}}",
     "suggest": "Suggérer des intitulés d'après mon CV",
     "again": "Suggérer à nouveau",
-    "one_call": "C'est 1 appel à votre modèle d'IA.",
+    "one_call": "1 appel d'IA.",
     "reading": "Votre modèle d'IA lit votre CV.",
     "read": "{{model}} a lu votre CV.",
     "paid": {
@@ -684,7 +690,7 @@
       "covers": "rien de plus à payer",
       "used_up": "épuisé pour le moment",
       "extra": "épuisé, chaque appel coûte un supplément",
-      "no_call": "Jusqu'au renouvellement de votre forfait, « Tester » ne lance aucun appel.",
+      "no_call": "Ne lance aucun appel avant le renouvellement de votre forfait.",
       "install": "Comment l'installer",
       "connect": "Connecter",
       "none": "Aucune app d'IA n'est connectée sur cet ordinateur. Si vous payez un forfait Claude, configurez Claude Code ci-dessous. L'app ne peut pas encore utiliser les forfaits ChatGPT, Gemini ou Grok."
@@ -712,26 +718,25 @@
     "key_optional": "Clé API, si votre serveur en demande une",
     "address": "Adresse",
     "key_note": "La clé reste dans le trousseau de cet ordinateur. L'app ne l'envoie qu'à ce fournisseur.",
-    "check_note": "La vérification est 1 petit appel.",
-    "test_note": "« Tester » fait 1 petit appel.",
-    "connecting_reads": "Quand vous connectez un fournisseur, son modèle lit votre CV 1 fois pour proposer des intitulés de poste.",
-    "work_reads": "Quand vous confiez le travail à un modèle, il lit votre CV 1 fois pour proposer des intitulés de poste.",
+    "check_note": "1 petit appel d'IA.",
+    "few_calls": "1 à 3 appels d'IA.",
+    "reads": "Le modèle lit votre CV 1 fois et propose des intitulés de poste.",
     "call_cost": {
-      "per_call": "Cet appel coûte probablement moins de 2 centimes.",
-      "small": "Cet appel coûte une fraction de centime.",
-      "plan": "Cet appel utilise votre forfait. Il ne coûte un supplément que si le forfait est épuisé.",
-      "plan_only": "Cet appel utilise votre forfait. Si le forfait est épuisé, l'app arrête l'appel, et une partie peut quand même coûter un supplément.",
+      "per_call": "Coûte probablement moins de 2 centimes.",
+      "small": "Coûte une fraction de centime.",
+      "plan": "Sur votre forfait. Coûte un supplément une fois le forfait épuisé.",
+      "plan_only": "Sur votre forfait. Peut coûter un supplément une fois le forfait épuisé.",
       "covered": "Votre forfait couvre l'appel.",
-      "free": "Cet appel ne coûte rien.",
-      "unknown": "Avec un forfait, cet appel ne coûte un supplément que si le forfait est épuisé. Si vous payez chaque appel, il coûte probablement moins de 2 centimes."
+      "free": "Ne coûte rien.",
+      "unknown": "Coûte probablement moins de 2 centimes, ou utilise votre forfait."
     },
     "each_cost": {
       "per_call": "Chaque appel coûte probablement moins de {{cost}}.",
-      "plan": "Chaque appel utilise votre forfait. Il ne coûte un supplément que si le forfait est épuisé.",
-      "plan_only": "Chaque appel utilise votre forfait. Si le forfait est épuisé, l'app arrête l'appel, et une partie peut quand même coûter un supplément.",
+      "plan": "Sur votre forfait. Coûte un supplément une fois le forfait épuisé.",
+      "plan_only": "Sur votre forfait. Peut coûter un supplément une fois le forfait épuisé.",
       "covered": "Votre forfait couvre chaque appel.",
       "free": "Chaque appel est gratuit.",
-      "unknown": "Avec un forfait, un appel ne coûte un supplément que si le forfait est épuisé. Si vous payez chaque appel, il coûte probablement moins de {{cost}}."
+      "unknown": "Chaque appel coûte probablement moins de {{cost}}, ou utilise votre forfait."
     },
     "all_cost": {
       "per_call": "L'app peut refaire un appel échoué. À partir de {{total}} au total, elle n'en lance plus. Un appel en cours peut finir au-dessus.",
@@ -786,8 +791,8 @@
     "paused_until": "En pause jusqu'au {{when}}",
     "waits": "Comment le travail d'IA attend",
     "at_once": "Appels simultanés",
-    "at_once_line": "Le nombre d'offres que l'app évalue en même temps. Au-delà de 8, votre fournisseur peut refuser des appels et l'app attend.",
-    "at_once_plan": "Le nombre d'offres que l'app évalue en même temps. Avec votre forfait, {{most}} appels au plus se font en même temps, pour tout le travail de l'app.",
+    "at_once_line": "Offres que l'app évalue en même temps. Au-delà de 8, votre fournisseur peut refuser des appels.",
+    "at_once_plan": "Offres que l'app évalue en même temps. Avec votre forfait, {{most}} appels d'IA au plus se font en même temps.",
     "extra": "Usage supplémentaire payant",
     "extra_line": "Quand votre forfait est épuisé, l'app continue et chaque appel coûte de l'argent, si votre compte le permet. Tant que ce réglage est désactivé, le travail attend le renouvellement du forfait. Les appels qui le découvrent peuvent quand même coûter une partie."
   },
@@ -797,7 +802,7 @@
     "retry": "Enregistrer à nouveau"
   },
   "about": {
-    "version": "Finds you jobs {{version}}",
+    "version": "Version {{version}}",
     "build": {
       "release": "Version publiée.",
       "debug": "Version de développement."
@@ -809,7 +814,7 @@
     },
     "licence": "Licence",
     "licence_name": "AGPL-3.0.",
-    "credits": "Crédits",
+    "sources": "Polices et données",
     "fonts": "Les 2 polices sont sous licence SIL OFL 1.1.",
     "no_server": "Pas de connexion, pas de compte et aucun serveur à nous.",
     "data": "Les lieux viennent de GeoNames et les intitulés de poste d'O*NET, tous deux sous CC BY 4.0. L'app a modifié les données."
@@ -1023,6 +1028,7 @@
     "unknown_document": "L'app n'a plus ce CV.",
     "document_superseded": "Une version plus récente a remplacé celle-ci.",
     "browser_missing": "Google Chrome n'est pas sur cet ordinateur. L'app en a besoin.",
+    "browser_too_old": "Ce Google Chrome est trop ancien pour l'app. Mettez Chrome à jour, puis réessayez.",
     "browser_failed": "Google Chrome s'est arrêté, ou n'a pas pu ouvrir ou imprimer la page.",
     "browser_timed_out": "Google Chrome a mis trop de temps à ouvrir ou à imprimer la page.",
     "page_closed": "L'app a fini avec cette page et l'a fermée.",
@@ -1042,7 +1048,7 @@
     "field_not_filled": "Un champ du formulaire n'a pas gardé la réponse.",
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
-    "stopped_before_submit": "C'est un essai, donc rien n'a été envoyé.",
+    "stopped_before_submit": "C'est un essai, donc l'app n'a pas envoyé la candidature.",
     "request_held_back": "Un champ a besoin d'une requête qu'un essai n'envoie pas.",
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",
     "form_on_its_way": "L'appli remplit ce formulaire en ce moment. Arrêtez-la d'abord, puis finissez-le vous-même.",
@@ -1111,7 +1117,6 @@
     "only_yours": "Elle ne peut utiliser que ce que dit Mon CV. Elle n'ajoute rien.",
     "edits_go": "Vos modifications ne passent pas dans la nouvelle version.",
     "write": "L'écrire",
-    "cost": "Cela fait 1 à 3 appels à votre modèle d'IA.",
     "export": "Exporter en PDF",
     "exporting": "Export en cours",
     "exported": "Enregistré dans votre dossier Téléchargements sous le nom {{file}}",
@@ -1317,6 +1322,7 @@
       "cancelled": "Pas envoyé. Vous l'avez arrêté.",
       "interrupted": "Pas envoyé. L'app s'est fermée avant d'appuyer sur Envoyer."
     },
+    "tested": "L'essai s'est terminé avant l'envoi.",
     "was_it_sent": "L'app ne renvoie jamais ce formulaire d'elle-même. Cherchez un accusé de réception dans vos e-mails. L'employeur l'a-t-il reçu ?",
     "it_was": "Oui, il l'a",
     "it_was_not": "Non, il n'est pas arrivé",
@@ -1384,6 +1390,7 @@
     "hands": "Vos touches et vos clics vont à cette page",
     "captcha": "L'app n'a pas pu passer ce test. Résolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
     "captcha_pressed": "L'app a appuyé sur Envoyer et ne sait pas encore si le formulaire est parti. Résolvez le test ici, puis rendez la main.",
+    "withheld": "C'est un essai. Vous ne pouvez pas prendre la main, car un clic de votre part pourrait envoyer la candidature.",
     "nothing": "Rien à montrer.",
     "application": "Ouvrir la candidature"
   },
@@ -1394,6 +1401,7 @@
     "opened": "Formulaire ouvert",
     "page": "Page {{number}}",
     "filled": "Réponses dans le formulaire : {{number}}",
+    "ready": "Réponses prêtes : {{number}}",
     "see": "Les voir",
     "pressed": "Envoi pressé",
     "refused": "Le formulaire est resté ouvert après l'envoi",
@@ -1772,8 +1780,7 @@
       "tip_other": "Demande une recommandation à {{number}} personnes, puis envoie la candidature sous {{days}}",
       "tip_at_once_one": "Demande une recommandation à {{number}} personne et envoie la candidature tout de suite",
       "tip_at_once_many": "Demande une recommandation à {{number}} de personnes et envoie la candidature tout de suite",
-      "tip_at_once_other": "Demande une recommandation à {{number}} personnes et envoie la candidature tout de suite",
-      "line": "Elle écrit les demandes avec 1 à 3 appels au modèle d'IA."
+      "tip_at_once_other": "Demande une recommandation à {{number}} personnes et envoie la candidature tout de suite"
     },
     "banner": {
       "signed_out": "{{site}} vous a déconnecté, constaté : {{when}}.",

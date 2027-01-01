@@ -9,6 +9,7 @@ use findsyoujobs_cdp::pace;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use super::chrome::oldest;
 use super::{BrowserError, Host};
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
@@ -37,6 +38,8 @@ pub struct InstalledChrome {
     pub path: PathBuf,
     /// Whether it was there when the app started.
     pub found_at_start: bool,
+    /// The oldest version that the app works with, when this one is older.
+    pub needs: Option<String>,
 }
 
 /// Starts Chrome and asks for its version. When the computer has none, the app looks again by itself
@@ -56,9 +59,14 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<BrowserStatus, CoreErro
 impl Host {
     async fn chrome(&self) -> Result<InstalledChrome, BrowserError> {
         let program = self.printer.installed()?;
-        let chrome = self.printer.use_chrome(false).await?;
+        let (version, needs) = match self.printer.use_chrome(false).await {
+            Ok(chrome) => (chrome.0.version.clone(), None),
+            Err(BrowserError::TooOld { version }) => (version, Some(oldest())),
+            Err(error) => return Err(error),
+        };
         Ok(InstalledChrome {
-            version: chrome.0.version.clone(),
+            version,
+            needs,
             path: app_of(program).to_owned(),
             found_at_start: self.found_at_start.as_deref() == Some(program),
         })

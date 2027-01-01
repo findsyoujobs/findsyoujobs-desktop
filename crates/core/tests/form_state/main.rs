@@ -116,6 +116,20 @@ impl Opened {
         Ok(self.dispatcher.dispatch("applications.get", input).await?)
     }
 
+    /// Nothing changed about it since 1970. So it is settled, unless it needs the candidate, who settles it by hand.
+    async fn stands_after_years(&self, needs: bool) -> Outcome {
+        let card = self.application().await?["card"].clone();
+        assert_eq!(
+            [&card["needs_user"], &card["is_settled"]],
+            [&json!(needs), &json!(!needs)],
+            "{card}"
+        );
+        let mark = json!({ "id": self.id, "is_settled": true });
+        let marked = self.dispatcher.dispatch("applications.set_settled", mark);
+        assert_eq!(marked.await?["card"]["is_settled"], true);
+        Ok(())
+    }
+
     async fn form(&self) -> Outcome<Value> {
         Ok(self.application().await?["card"]["form"].clone())
     }
@@ -134,6 +148,11 @@ async fn each_end_of_a_run_says_what_the_application_needs() -> Outcome {
         (Status::Blocked, Some("file_needed"), json!("file")),
         (Status::Failed, Some("posting_closed"), json!("closed")),
         (Status::Failed, Some("form_stuck"), json!("not_sent")),
+        (
+            Status::Failed,
+            Some("stopped_before_submit"),
+            json!("tested"),
+        ),
         (
             Status::NotSubmitted,
             Some("submit_refused"),
@@ -159,6 +178,110 @@ async fn each_end_of_a_run_says_what_the_application_needs() -> Outcome {
         app.write(move |db, id| ran(db, id, status, code, 2))
             .await?;
         assert_eq!(app.form().await?, form, "{status} {code:?}");
+        let needs = !form.is_null() && form != "stopped" && form != "tested";
+        app.stands_after_years(needs).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_23_a_resume_that_nobody_wrote_needs_the_candidate_until_they_put_the_card_away()
+-> Outcome {
+    let app = Opened::queued().await?;
+    app.stands_after_years(false).await?;
+    let app = Opened::queued().await?;
+    app.write(|db, id| {
+        db.execute("DELETE FROM documents", [])?;
+        db.execute(
+            "INSERT INTO operations (id, kind, state, requested_by, application_id, created_at, finished_at)
+            VALUES ('a-tailoring', 'tailor', 'failed', 'user', ?1, 1, 2)",
+            [id],
+        )?;
+        Ok(())
+    })
+    .await?;
+    app.stands_after_years(true).await?;
+    app.write(|db, id| {
+        Ok(db
+            .execute(
+                "UPDATE applications SET archived_at = 3 WHERE id = ?1",
+                [id],
+            )
+            .map(drop)?)
+    })
+    .await?;
+    assert_eq!(app.application().await?["card"]["needs_user"], false);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_23_a_form_that_waits_for_a_model_needs_the_candidate_only_if_no_time_ends_the_wait()
+-> Outcome {
+    let in_2100 = Some(4_102_444_800_000_i64);
+    for (reason, until, needs) in [
+        ("rate_limited", in_2100, false),
+        ("auth_failed", in_2100, true),
+        ("spend_limit_day", in_2100, true),
+        ("extra_usage_off", in_2100, true),
+        ("credits_out", None, true),
+    ] {
+        let app = Opened::queued().await?;
+        app.write(move |db, id| {
+            db.execute(
+                "INSERT INTO llm_holds (id, provider, reason, detail, until_at, wait_ms, created_at)
+                VALUES ('a-hold', iif(?1 LIKE 'spend%', NULL, 'openrouter'), ?1, '', ?2, ?2, 1)",
+                (reason, until),
+            )?;
+            db.execute(
+                "INSERT INTO operations (id, kind, state, requested_by, application_id, created_at, hold_id)
+                VALUES ('an-apply', 'apply', 'waiting', 'user', ?1, 1, 'a-hold')",
+                [id],
+            )?;
+            Ok(())
+        })
+        .await?;
+        let card = app.application().await?["card"].clone();
+        assert_eq!(card["needs_user"], needs, "{reason}");
+        assert_eq!(card["waits_for"]["needs_user"], needs, "{reason}");
+        assert_eq!(card["is_settled"], false, "{reason}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_23_a_mail_to_answer_needs_the_candidate_until_they_see_it() -> Outcome {
+    for (kind, needs) in [
+        ("interview", true),
+        ("assessment", true),
+        ("offer", true),
+        ("confirmation", false),
+        ("rejection", false),
+        ("verification", false),
+        ("unknown", false),
+    ] {
+        let app = Opened::queued().await?;
+        app.write(move |db, id| {
+            let mail = "00000000-0001-7000-8000-000000000001";
+            db.execute(
+                "INSERT INTO mails (id, folder, server_id, sender, sender_name, subject, received_at, kind, sorted_by)
+                VALUES (?1, 'inbox', '1', 'hr@kelpie.example', 'HR', 'Hello', 1, ?2, 'rule')",
+                (mail, kind),
+            )?;
+            db.execute(
+                "INSERT INTO mail_applications (mail_id, application_id, rule) VALUES (?1, ?2, 'domain')",
+                (mail, id),
+            )?;
+            applications::change_stage(db, id, Stage::Applied, RequestedBy::User, 5)
+        })
+        .await?;
+        app.stands_after_years(needs).await?;
+        let input = json!({ "id": app.id });
+        app.dispatcher.dispatch("mail.seen", input).await?;
+        assert_eq!(
+            app.application().await?["card"]["needs_user"],
+            false,
+            "{kind}"
+        );
     }
     Ok(())
 }

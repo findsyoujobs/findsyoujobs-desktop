@@ -6,13 +6,20 @@
 mod closing;
 #[path = "../common/processes.rs"]
 mod processes;
+#[path = "../../../cdp/tests/program/mod.rs"]
+mod program;
 
 use std::path::Path;
 
 use closing::close_without_a_wait;
+use findsyoujobs_core::browser::installed_at;
+use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_docs::{Format, import};
+use findsyoujobs_fake_llm::FakeLlm;
 use processes::chrome_is_gone;
+use program::write_program;
 use serde_json::{Value, json};
+use tempfile::TempDir;
 
 use crate::model::streamed;
 use crate::{App, Outcome, RESUME};
@@ -20,14 +27,17 @@ use crate::{App, Outcome, RESUME};
 impl App {
     /// Ends the app's Chrome, and proves that none is left on its folder.
     async fn close_chrome(&self) -> Outcome {
-        close_without_a_wait(&self.ctx.browser, &self.seam).await?;
+        close_without_a_wait(&self.ctx.browser, &self.chrome).await?;
         chrome_is_gone(self.folder()).await
     }
 }
 
 /// A resume with every line it can have, on paper, and what the PDF says when it is read back.
 async fn printed(resume: &str, answer: &str) -> Outcome<(Vec<u8>, String, String)> {
-    let app = App::with(resume).await?;
+    printed_by(&App::with(resume).await?, answer).await
+}
+
+async fn printed_by(app: &App, answer: &str) -> Outcome<(Vec<u8>, String, String)> {
     app.fake.script(streamed(answer));
     let id = app.applied().await?;
     let written = app.settled(&id).await?;
@@ -107,6 +117,25 @@ async fn the_pdf_says_what_the_preview_says_in_its_order_with_its_own_fonts() ->
     assert_eq!(count(&pdf, "Skia"), 0);
     assert_eq!(count(&pdf, "HeadlessChrome"), 0);
     assert_eq!(count(&pdf, "/Title (Asha Verma resume)"), 1);
+    Ok(())
+}
+
+/// 2 of 12,482 starts of Chrome on 1 Mac stood still for good.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_resume_is_printed_though_chrome_stands_still_at_its_first_start() -> Outcome {
+    let folder = TempDir::new()?;
+    let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
+    let chrome = chrome.ok_or("this computer has no Google Chrome")?;
+    let stands_still_once = folder.path().join("stands-still-once");
+    let script = format!(
+        "#!/bin/sh\nmkdir \"$0.started\" 2>/dev/null && exec sleep 600\nexec '{}' \"$@\"\n",
+        chrome.display()
+    );
+    write_program(&stands_still_once, &script)?;
+    let (fake, secrets) = (FakeLlm::start().await?, Secrets::in_memory()?);
+    let app = App::on(folder, fake, secrets, vec![stands_still_once]).await?;
+    let (_, read, html) = printed_by(&app.ready_with(RESUME).await?, &whole(6)).await?;
+    assert_eq!(letters(&read), shown(&html));
     Ok(())
 }
 

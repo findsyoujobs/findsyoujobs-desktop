@@ -82,6 +82,7 @@ struct Planned {
 struct Undecided {
     section: String,
     label: String,
+    required: bool,
 }
 
 impl Planned {
@@ -145,8 +146,6 @@ pub(super) struct Filler {
     is_writing: bool,
     /// Where the button under the page leads.
     pub then: Then,
-    /// Whether the record has the page that the app fills now.
-    is_turned: bool,
     wrong: HashMap<FieldKey, Wrong>,
     /// The place of each field on the page, in the order they came up.
     places: HashMap<FieldKey, u32>,
@@ -271,7 +270,6 @@ impl Filler {
             typing: None,
             is_writing: false,
             then: Then::Unknown,
-            is_turned: false,
             wrong: HashMap::new(),
             places: HashMap::new(),
             first: HashMap::new(),
@@ -290,7 +288,7 @@ impl Filler {
         self.places.clear();
         self.first.clear();
         self.undecided.clear();
-        (self.then, self.is_turned) = (Then::Unknown, false);
+        self.then = Then::Unknown;
     }
 
     /// Keeps what the run did, and tells the live view.
@@ -333,41 +331,56 @@ impl Filler {
         let mut places: Vec<_> = self.places.iter().collect();
         places.sort_unstable_by_key(|(_, place)| **place);
         let fields = places.into_iter().filter_map(|(key, _)| {
-            if let Some(planned) = self.plan.get(key) {
-                let is_typing = self.typing.as_ref() == Some(key);
-                return Some(StepField {
-                    section: planned.section.clone(),
-                    label: planned.label.clone(),
-                    answer: planned.fill.as_ref().map(said).unwrap_or_default(),
-                    source: Some(planned.source),
-                    state: match is_typing {
-                        true => FieldState::Typing,
-                        false => planned.state.into(),
-                    },
-                    filled_at: planned.filled_at,
-                });
+            let mut field = StepField::from(&self.record(key)?);
+            if self.typing.as_ref() == Some(key) {
+                field.state = FieldState::Typing;
+            } else if self.is_writing && self.undecided.contains_key(key) {
+                field.state = FieldState::Writing;
             }
-            let undecided = self.undecided.get(key)?;
-            Some(StepField {
-                section: undecided.section.clone(),
-                label: undecided.label.clone(),
-                answer: String::new(),
-                source: None,
-                state: match self.is_writing {
-                    true => FieldState::Writing,
-                    false => FieldState::Planned,
-                },
-                filled_at: None,
-            })
+            Some(field)
         });
         fields.collect()
+    }
+
+    /// What the record keeps of 1 field of the page.
+    fn record(&self, key: &FieldKey) -> Option<Answer> {
+        let (page, position) = (self.page, *self.places.get(key)?);
+        let Some(planned) = self.plan.get(key) else {
+            let field = self.undecided.get(key)?;
+            return Some(Answer {
+                page,
+                position,
+                section: field.section.clone(),
+                label: field.label.clone(),
+                required: field.required,
+                source: Source::LeftEmpty,
+                answer: String::new(),
+                state: AnswerState::Planned,
+                filled_at: None,
+            });
+        };
+        Some(Answer {
+            page,
+            position,
+            section: planned.section.clone(),
+            label: planned.label.clone(),
+            required: planned.required,
+            source: planned.source,
+            answer: planned.fill.as_ref().map(said).unwrap_or_default(),
+            state: planned.state,
+            filled_at: planned.filled_at,
+        })
     }
 
     /// Takes in the fields that the app has to decide on, and gives each its place.
     fn sees(&mut self, new: &[Spot]) {
         let undecided = new.iter().map(|spot| {
-            let (section, label) = (spot.field.section.clone(), spot.field.label.clone());
-            (spot.key.clone(), Undecided { section, label })
+            let field = Undecided {
+                section: spot.field.section.clone(),
+                label: spot.field.label.clone(),
+                required: spot.field.required,
+            };
+            (spot.key.clone(), field)
         });
         self.undecided = undecided.collect();
         let mut in_turn: Vec<_> = new.iter().collect();
@@ -403,13 +416,11 @@ impl Filler {
             }
             let mut new: Vec<Spot> = spots.into_iter().filter(|spot| self.is_new(spot)).collect();
             self.sees(&new);
-            if !self.is_turned {
-                let (id, page) = (self.run_id.clone(), self.page);
-                let now = self.run.core.clock.now();
-                let turned = move |db: &_| apply::turned(db, &id, page, now);
-                self.run.core.store.write(turned).await?;
-                self.is_turned = true;
-            }
+            let (id, page) = (self.run_id.clone(), self.page);
+            let now = self.run.core.clock.now();
+            let turned = move |db: &_| apply::turned(db, &id, page, now);
+            self.run.core.store.write(turned).await?;
+            self.write().await?;
             self.tell();
             for first in [Control::File, Control::Checkbox] {
                 if new.iter().any(|spot| spot.field.control == first) {
@@ -466,8 +477,21 @@ impl Filler {
         })
     }
 
-    /// Answers `spots`: by rule first, then by 1 call to a model for all the rest.
+    /// Answers `spots`, and keeps each answer that it decided before a stop.
     async fn answer(&mut self, spots: Vec<Spot>) -> Result<(), Stop> {
+        let decided = self.decide(spots).await;
+        self.tell();
+        self.write().await?;
+        let keys = decided?;
+        for key in &keys {
+            self.put(key).await?;
+            self.write_field(key).await?;
+        }
+        self.ask_for_others(&keys).await
+    }
+
+    /// Decides what goes in each of `spots`: by rule first, then by 1 call to a model for all the rest.
+    async fn decide(&mut self, spots: Vec<Spot>) -> Result<Vec<FieldKey>, Stop> {
         let mut asked = Vec::new();
         let mut unknown = Vec::new();
         let mut keys = Vec::new();
@@ -517,6 +541,7 @@ impl Filler {
         if !asked.is_empty() {
             self.is_writing = true;
             self.tell();
+            self.write().await?;
             let answers = ask::answers(&self.run, &self.material, &asked).await;
             self.is_writing = false;
             let mut answers = answers?;
@@ -547,13 +572,7 @@ impl Filler {
             unknown.sort_by_key(|(asked, _)| keys.iter().position(|key| key == asked));
             return Err(self.ask_candidate(unknown).await?);
         }
-        self.tell();
-        self.write().await?;
-        for key in &keys {
-            self.put(key).await?;
-            self.write_those(|one| one == key).await?;
-        }
-        self.ask_for_others(&keys).await
+        Ok(keys)
     }
 
     /// Asks the candidate for another answer to each of `keys` whose list does not offer the one it got.
@@ -801,10 +820,15 @@ impl Filler {
     fn set(&mut self, key: &FieldKey, state: AnswerState, held: Option<Fill>) {
         let now = self.run.core.clock.now();
         if let Some(planned) = self.plan.get_mut(key) {
+            let is_new = held.is_some() || planned.state != state;
+            let is_held = state == AnswerState::Filled;
+            planned.filled_at = if is_new {
+                is_held.then_some(now)
+            } else {
+                planned.filled_at
+            };
             planned.state = state;
             planned.fill = held.or(planned.fill.take());
-            let is_held = state == AnswerState::Filled;
-            planned.filled_at = is_held.then(|| planned.filled_at.unwrap_or(now));
         }
         self.typing = None;
         self.tell();
@@ -974,23 +998,31 @@ impl Filler {
         }
     }
 
-    /// Keeps each answer that the candidate put in the form while they had it. On a page the app has
-    /// not read yet, it cannot tell theirs from the form's own.
-    pub async fn adopt(&mut self) -> Result<(), Stop> {
+    /// The candidate has the page, so the app puts nothing in.
+    pub fn lets_go(&mut self) {
         (self.typing, self.is_writing) = (None, false);
+        self.tell();
+    }
+
+    /// Keeps each answer that the candidate put in the form while they had it, with no time, because
+    /// nobody told the app when. On a page the app has not read yet, it cannot tell theirs from the form's
+    /// own.
+    pub async fn adopt(&mut self) -> Result<(), Stop> {
         let spots = self.fields().await?;
-        if !spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
-            self.turn();
-        } else {
+        if spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
             let new = spots.iter().filter(|spot| self.is_new(spot)).cloned();
             self.sees(&new.collect::<Vec<_>>());
             for spot in &spots {
                 let first = self.first.get(&spot.key);
                 if is_by_hand(self.plan.get(&spot.key), first, &spot.field) {
                     self.keep(spot, &[], held(&spot.field), Source::Candidate);
-                    self.set(&spot.key, AnswerState::Filled, None);
+                    if let Some(planned) = self.plan.get_mut(&spot.key) {
+                        planned.state = AnswerState::Filled;
+                    }
                 }
             }
+        } else if !self.first.is_empty() {
+            self.turn();
         }
         self.write().await
     }
@@ -1008,27 +1040,21 @@ impl Filler {
         }
     }
 
+    /// Keeps the page as the app has it now.
     async fn write(&self) -> Result<(), Stop> {
-        self.write_those(|_| true).await
+        let fields: Vec<_> = self
+            .places
+            .keys()
+            .filter_map(|key| self.record(key))
+            .collect();
+        let (run_id, page) = (self.run_id.clone(), self.page);
+        let write = move |db: &_| apply::write_page(db, &run_id, page, &fields);
+        Ok(self.run.core.store.write(write).await?)
     }
 
-    async fn write_those(&self, is_one: impl Fn(&FieldKey) -> bool) -> Result<(), Stop> {
-        let those = self.plan.iter().filter(|(key, _)| is_one(key));
-        let answers: Vec<Answer> = those
-            .map(|(_, planned)| Answer {
-                page: self.page,
-                position: planned.position,
-                section: planned.section.clone(),
-                label: planned.label.clone(),
-                required: planned.required,
-                source: planned.source,
-                answer: planned.fill.as_ref().map(said).unwrap_or_default(),
-                state: planned.state,
-                filled_at: planned.filled_at,
-            })
-            .collect();
-        let run_id = self.run_id.clone();
-        let write = move |db: &_| apply::write_answers(db, &run_id, &answers);
+    async fn write_field(&self, key: &FieldKey) -> Result<(), Stop> {
+        let (run_id, field) = (self.run_id.clone(), self.record(key));
+        let write = move |db: &_| apply::write_answers(db, &run_id, field.as_slice());
         Ok(self.run.core.store.write(write).await?)
     }
 

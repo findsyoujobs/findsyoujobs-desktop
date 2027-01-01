@@ -1,12 +1,12 @@
-import { call, type Frame, frames, type Input, on } from "../api/client";
+import { CoreError, call, type Frame, frames, type Input, on } from "../api/client";
 import type { Hand, LivePage, RunSteps } from "../api/types";
 
 type Shown = Input<"browser.show">;
 type Failed = { error: unknown; retry: () => void };
 /** What the app last had on the screen for an application whose browser rests: the picture of its form, or its resume. */
 type Last = { is: "picture"; picture: ImageBitmap; at: number } | { is: "paper"; html: string };
-/** The pages that runs work on, and what the app knows of the application on the screen. `drawn` is the page whose picture is on the canvas. */
-export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; failed?: Failed | undefined; steps?: RunSteps | undefined; last?: Last | undefined; unread?: Failed | undefined };
+/** The pages that runs work on, and what the app knows of the application on the screen. `drawn` is the page whose picture is on the canvas, and `withheld` the page of a test run that the candidate asked for. */
+export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; withheld?: number; failed?: Failed | undefined; steps?: RunSteps | undefined; last?: Last | undefined; unread?: Failed | undefined };
 export type LiveStore = {
   read: () => LiveState;
   subscribe: (changed: () => void) => () => void;
@@ -127,7 +127,10 @@ export function startLive(): LiveStore {
   }
 
   function drive(page: number, is_taken: boolean): void {
-    inTurn(() => call(is_taken ? "browser.take_control" : "browser.hand_back", { page }).then(load, fail));
+    inTurn(() => call(is_taken ? "browser.take_control" : "browser.hand_back", { page }).then(load, (error: unknown) => {
+      if (error instanceof CoreError && error.code === "stopped_before_submit") show({ withheld: page });
+      else fail(error);
+    }));
   }
 
   async function push(): Promise<void> {

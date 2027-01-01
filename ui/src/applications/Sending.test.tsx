@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { EventOf } from "../api/client";
 import { type Application, type ApplicationCard, type ApplicationForm, type AskedQuestion, eventChannel, type FormRun } from "../api/types";
+import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
 import { codeOf, formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -298,7 +299,7 @@ test("a form that the user took over says that no answer sends it, and still tak
 });
 
 test("a form that the user took over offers to send it once every question has its answer", async () => {
-  const core = fakeCore({ applications: [discovered({ form: "answered" })] });
+  const core = fakeCore({ applications: [discovered({ form: "answered", needs_user: true })] });
   const { user, form } = await launch({ ...waiting(question({ answer: "MH12 0001" })), is_taken_over: true }, core);
   expect(form.getByText("You finish this form yourself, so no answer sends it.")).toBeTruthy();
   expect(form.getByRole("button", { name: "I sent it myself" })).toBeTruthy();
@@ -307,7 +308,7 @@ test("a form that the user took over offers to send it once every question has i
 });
 
 test("with an old resume the last answer sends nothing, the form says why, and the application offers a new one", async () => {
-  const core = fakeCore({ applications: [discovered({ form: "questions", open_questions: 1, resume: "out_of_date" })] });
+  const core = fakeCore({ applications: [discovered({ form: "questions", needs_user: true, open_questions: 1, resume: "out_of_date" })] });
   const { user, form } = await launch(waiting(question()), core);
   expect(form.getByText("Questions to answer: 1. You changed My resume after the app wrote this one. Write it again to use the change.")).toBeTruthy();
   expect(form.queryByText(/sends the form by itself/)).toBeNull();
@@ -316,7 +317,7 @@ test("with an old resume the last answer sends nothing, the form says why, and t
 });
 
 test("Send it now asks first when the resume is old", async () => {
-  const core = fakeCore({ applications: [discovered({ form: "answered", resume: "out_of_date" })] });
+  const core = fakeCore({ applications: [discovered({ form: "answered", needs_user: true, resume: "out_of_date" })] });
   const { user, form } = await launch(waiting(question({ answer: "MH12 0001" })), core);
   await user.click(form.getByRole("button", { name: "Send it now" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Send this application?" }));
@@ -423,6 +424,12 @@ test("a form that may have gone out offers no second try, and only the user's wo
   expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
+test("a test run that filled the form does not say that the app could not fill it", async () => {
+  const { form } = await launch({ runs: [run({ status: "failed", code: "stopped_before_submit", evidence: "" })] });
+  expect(form.getByRole("status").textContent).toBe("The test run ended before Submit.");
+  expect(form.getByText("This is a test run, so the app did not send the application.")).toBeTruthy();
+});
+
 test("a wall says what the page wants, and an application that can't start says why", async () => {
   const { form } = await launch({ refused: "posting_closed", runs: [run({ status: "blocked", code: "captcha_shown", evidence: "", detail: "the page shows a CAPTCHA" })] });
   expect(form.getByText("The page shows a puzzle that checks for a person. The app does not solve it yet.")).toBeTruthy();
@@ -460,5 +467,5 @@ test.each(payers("$0.18"))("before Send, with %s, the review says that the form 
   await waitFor(() => expect(dialog.getByText(/After that, nobody can take it back/).textContent).toContain(cost));
   core.refusals.set("apply.start", { code: "store_failed", detail: "the disk is full" });
   await user.click(dialog.getByRole("button", { name: "Send to Tideline" }));
-  expect((await screen.findByRole("alert")).textContent).toContain(`Try again${cost}`);
+  expect(hintOf(within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" }))).toBe(cost);
 });

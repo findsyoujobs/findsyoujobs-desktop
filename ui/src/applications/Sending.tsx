@@ -12,7 +12,7 @@ import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
 import { CodeCard, type Go } from "./CodeCard";
 import type { SendingStore } from "./forms";
-import { isForAPerson, standing } from "./needs";
+import { isForAPerson, outcome, standing } from "./needs";
 import type { ApplicationsStore } from "./tracker";
 
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat";
@@ -183,7 +183,7 @@ export function moveOn(board: ApplicationsStore, card: ApplicationCard, posting:
   const { form: read } = board.sending.read();
   const form = read.phase === "shown" ? read.form : undefined;
   const url = form?.runs[0]?.final_url || posting;
-  const canTry = (card.form === "not_sent" || card.form === "stopped") && (form?.refused ?? null) === null;
+  const canTry = (card.form === "not_sent" || card.form === "stopped" || card.form === "tested") && (form?.refused ?? null) === null;
   if (canTry || (card.form === "answered" && card.resume === "out_of_date")) board.sending.review(true);
   else if (card.form === "answered") board.sending.start();
   else if (card.form === "closed") board.put("remove", card);
@@ -221,11 +221,11 @@ export function Sending({ shell, store, models, board, go, ...what }: Props & Wh
   const isAsking = run?.status === "waiting_for_user" && shown?.questions.some(({ is_open }) => is_open);
   const canStart = shown !== undefined && shown.going === null && shown.refused === null && !isAsking && !what.card.is_sent;
   const isByHand = what.card.is_sent && run !== undefined && !mayBeSent.includes(run.status);
-  const isStuck = what.card.form !== null && !["filling", "not_sent", "stopped"].includes(what.card.form);
+  const isStuck = what.card.form !== null && !["filling", "not_sent", "stopped", "tested"].includes(what.card.form);
   let line: ReactNode = null;
   if (isByHand) line = t("error.already_sent");
   else if (what.card.form === "answered") line = t("applications.needs.is.answered");
-  else if (shown?.going === null) line = t(run === undefined ? "sending.none" : `sending.status.${run.status}`);
+  else if (shown?.going === null) line = run === undefined ? t("sending.none") : outcome(t, run);
   return (
     <section id={formSection} tabIndex={-1} aria-label={t("sending.title")} aria-busy={form.phase === "loading"} className="flex shrink-0 flex-col gap-3 rounded-xl bg-bg px-3.5 py-3">
       <div className="flex flex-wrap items-center gap-3">

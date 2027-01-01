@@ -7,6 +7,7 @@ import type { ApplicationsState, ApplicationsStore, Opened } from "../applicatio
 import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
+import { Hint } from "../Hint";
 import { Icon, type IconName } from "../icons";
 import { Menu, type Place, under } from "../Menu";
 import type { Ready } from "../shell";
@@ -38,7 +39,8 @@ function Fields({ fields }: { fields: readonly StepField[] }) {
   );
 }
 
-const dots = { done: "bg-goodSoft text-goodInk", now: "border-2 border-blue", ask: "border-2 border-active", next: "border-2 border-ring" } as const;
+const dots = { done: "bg-goodSoft text-goodInk", now: "border-2 border-blue", ask: "border-2 border-active", next: "border-2 border-ring", waits: "border-2 border-active", stopped: "bg-fill text-ink2", failed: "bg-warnSoft text-warnInk" } as const;
+const halts = { stopped: "applications.needs.is.stopped", failed: "applications.needs.is.not_sent" } as const;
 
 function StepRow({ shell, step: { says, is, at, line, fields = [], act, asksCode }, next, isPaused, press, children }: { shell: Ready; step: Step; next: Step | undefined; isPaused: boolean; press: (of: "card" | "page") => void; children: ReactNode }) {
   const { t } = shell;
@@ -47,7 +49,8 @@ function StepRow({ shell, step: { says, is, at, line, fields = [], act, asksCode
   return (
     <li ref={isCurrent ? bring : undefined} aria-current={isCurrent ? "step" : undefined} className={`relative flex gap-3 ${next?.isFar ? "pb-11" : "pb-3.5"}`}>
       {next && <span aria-hidden="true" className={`absolute start-[9px] top-[22px] -bottom-0.5 border-s-2 ${next.isFar ? "border-dotted border-mute" : is === "done" ? "border-goodSoft" : "border-line"}`} />}
-      <span aria-hidden="true" className={`relative grid size-5 shrink-0 place-items-center rounded-full ${dots[is]}`}>
+      <span {...(is === "stopped" || is === "failed" ? { role: "img", "aria-label": t(halts[is]) } : { "aria-hidden": true })} className={`relative grid size-5 shrink-0 place-items-center rounded-full ${dots[is]}`}>
+        {(is === "stopped" || is === "failed") && <Icon name="x" size={12} />}
         {is === "done" && <Icon name="check" size={12} />}
         {isCurrent && <span className={`size-2 rounded-full pulse ${is === "ask" ? "bg-active" : "bg-blue"}`} />}
       </span>
@@ -77,7 +80,7 @@ function Header({ shell: { t }, applications, opened, application: { card, locat
         <h1 title={card.title} className="truncate text-18 font-extrabold tracking-panel"><bdi>{card.title}</bdi></h1>
         <p className="truncate text-12.5 text-ink3"><bdi>{[card.company, location].filter(Boolean).join(" · ")}</bdi></p>
       </div>
-      {stop && <button type="button" title={t("live.stop_tip")} onClick={stop} className={quiet}>{t("live.stop")}</button>}
+      {stop && <Hint words={t("live.stop_tip")}>{(hint) => <button type="button" aria-describedby={hint} onClick={stop} className={quiet}>{t("live.stop")}</button>}</Hint>}
       <StagePicker t={t} stage={opened.moving ?? card.stage} move={(stage) => applications.move(card.id, stage)} />
       {url !== null && <button type="button" aria-label={t("applications.detail.open_posting")} title={t("applications.detail.open_posting")} onClick={() => applications.openLink(card.id, url, "posting")} className={tool}><Icon name="external" size={16} /></button>}
       <button type="button" aria-label={settle.name} title={settle.name} onClick={() => applications.settle(card.id, !card.is_settled)} className={tool}><Icon name={settle.icon} size={16} /></button>
@@ -94,7 +97,7 @@ function Header({ shell: { t }, applications, opened, application: { card, locat
 }
 
 /** The browser of a row while it works, or what the app last had on the screen for it. */
-function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn, failed, last } }: Pick<Props, "shell" | "live" | "applications"> & { page: LivePage | undefined; hand: Hand | undefined; isOpening: boolean; state: LiveState }) {
+function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn, withheld, failed, last } }: Pick<Props, "shell" | "live" | "applications"> & { page: LivePage | undefined; hand: Hand | undefined; isOpening: boolean; state: LiveState }) {
   const { t } = shell;
   const isAtWork = page !== undefined && !page.is_taken;
   const isLoading = (page !== undefined && drawn !== page.id) || isOpening;
@@ -104,13 +107,14 @@ function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn
       <div className="flex h-9 shrink-0 items-center gap-2">
         {page && <Address url={page.url} says={page.is_taken ? t("live.by_hand") : <span className="inline-flex items-center gap-1.5 text-12 font-bold text-blueInk"><span className="size-[7px] rounded-full bg-blue pulse" />{t("row.live")}</span>} />}
         {resting && <Address icon="doc" url={resting.is === "picture" ? t("row.picture", { when: timeOf(shell, resting.at) }) : t("tailored.title")} />}
-        {hand && <button type="button" title={hand.tip} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}
+        {hand && <Hint words={hand.tip}>{(hint) => <button type="button" aria-describedby={hint} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}</Hint>}
       </div>
+      {page && withheld === page.id && <p role="status" className="shrink-0 text-13 leading-1.45 text-ink2">{t("live.withheld")}</p>}
       <div className={`relative min-h-0 flex-1 ${isAtWork ? "at-page" : ""}`}>
         <div className="absolute inset-0 overflow-hidden rounded-xl bg-panel shadow-flat">
           {page && <Picture key={page.id} t={t} store={live} page={page} />}
           {isLoading && <Skeleton />}
-          {resting?.is === "picture" && <div tabIndex={0} role="group" aria-label={t("row.last")} className="scroll-pane h-full outline-offset-[-2px]"><Still name={t("row.picture", { when: timeOf(shell, resting.at) })} picture={resting.picture} /></div>}
+          {resting?.is === "picture" && <div tabIndex={0} role="group" aria-label={t("row.last")} className="scroll-pane h-full bg-white outline-offset-[-2px]"><Still name={t("row.picture", { when: timeOf(shell, resting.at) })} picture={resting.picture} /></div>}
           {resting?.is === "paper" && <div tabIndex={0} role="group" aria-label={t("tailored.title")} className="scroll-pane h-full p-4 outline-offset-[-2px]"><Page name={t("tailored.preview")} store={applications.tailored} html={resting.html} /></div>}
           {!page && !isOpening && !resting && !failed && <div className="grid h-full place-items-center content-center gap-3"><Casey width={96} pose="calm" /><p className="text-13 text-ink3">{t("live.nothing")}</p></div>}
           {failed && <div className="absolute inset-0 bg-panel p-[18px]"><Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} /></div>}
@@ -151,7 +155,8 @@ export function RowView({ shell, live, applications, wide, go, card: openCard }:
   const isTaken = page?.is_taken === true;
   const step = isOwn ? sending.step : undefined;
   const going = form?.going ?? null;
-  const canTake = page !== undefined && (isTaken || (state.drawn === page.id && page.answers !== null && step !== "sending"));
+  const isWithheld = page !== undefined && state.withheld === page.id;
+  const canTake = page !== undefined && (isTaken || (!isWithheld && state.drawn === page.id && page.answers !== null && step !== "sending"));
   const hand = canTake ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => live.drive(page.id, !isTaken) } : undefined;
   const steps = application ? stepsOf(shell, { application, form, run: state.steps, step, isTaken }) : [];
   return (

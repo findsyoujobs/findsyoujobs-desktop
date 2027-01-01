@@ -503,6 +503,9 @@ async fn through(
             button = None;
         }
         let is_by_hand = button.is_none();
+        if is_by_hand {
+            filler.lets_go();
+        }
         if !(is_by_hand && tries.before.wants_code) {
             tries.pressed_at = filler.run.core.clock.now();
         }
