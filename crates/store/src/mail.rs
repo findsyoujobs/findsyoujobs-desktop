@@ -27,6 +27,13 @@ macro_rules! is_unsorted {
     };
 }
 
+/// The app may read the mail: `?1` is the folder that the candidate picked, or null for all mail.
+macro_rules! is_picked {
+    () => {
+        "(?1 IS NULL OR m.folder = ?1)"
+    };
+}
+
 const SETTINGS: &str = "SELECT mail_agreed_at, mail_is_on, mail_uses_model FROM settings";
 const TURN_ON: &str =
     "UPDATE settings SET mail_is_on = 1, mail_agreed_at = ?1 WHERE mail_is_on = 0";
@@ -79,8 +86,9 @@ const SORT_FAILED: &str =
 const UNSORTED: &str = concat!(
     "SELECT m.id FROM mails AS m WHERE ",
     is_unsorted!(),
-    " AND m.sort_attempts < 3
-      AND EXISTS (SELECT 1 FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
+    " AND m.sort_attempts < 3 AND ",
+    is_picked!(),
+    " AND EXISTS (SELECT 1 FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
         WHERE t.mail_id = m.id AND a.removed_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM operations WHERE kind = 'mail' AND input ->> 'id' = m.id
         AND state IN ('queued', 'running', 'waiting'))
@@ -313,6 +321,20 @@ pub enum Reads {
     Folder(String),
 }
 
+impl Reads {
+    fn folder(&self) -> Option<&str> {
+        match self {
+            Self::All => None,
+            Self::Folder(name) => Some(name),
+        }
+    }
+
+    /// Whether the app may read the mail of this folder.
+    pub fn holds(&self, folder: &str) -> bool {
+        self.folder().is_none_or(|picked| picked == folder)
+    }
+}
+
 pub fn account(db: &Connection) -> Result<Option<Account>, StoreError> {
     let account = db.query_row(ACCOUNT, [], |row| {
         let host: Option<String> = row.get(2)?;
@@ -378,13 +400,11 @@ pub fn disconnect(db: &Connection) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Keeps what the app may read.
+/// Keeps what the app may read. The next check reads it from the start, so each mail in it has its place
+/// there.
 pub fn pick(db: &Connection, reads: &Reads) -> Result<(), StoreError> {
-    let folder = match reads {
-        Reads::All => None,
-        Reads::Folder(name) => Some(name),
-    };
-    db.execute(PICK, [folder])?;
+    db.execute(PICK, [reads.folder()])?;
+    db.execute(FORGET_FOLDERS, [])?;
     Ok(())
 }
 
@@ -576,11 +596,11 @@ pub fn sort_failed(db: &Connection, id: &str, error_code: &str) -> Result<(), St
     Ok(())
 }
 
-/// The mails that a model can still read: each belongs to an application, nothing sorted it, no read of
-/// it is open, and fewer than 3 failed.
-pub fn unsorted(db: &Connection) -> Result<Vec<String>, StoreError> {
+/// The mails that a model can still read: the app may read each one, it belongs to an application, nothing
+/// sorted it, no read of it is open, and fewer than 3 failed.
+pub fn unsorted(db: &Connection, reads: &Reads) -> Result<Vec<String>, StoreError> {
     let mut query = db.prepare(UNSORTED)?;
-    let ids = query.query_map([], |row| row.get(0))?;
+    let ids = query.query_map([reads.folder()], |row| row.get(0))?;
     Ok(ids.collect::<Result<_, _>>()?)
 }
 

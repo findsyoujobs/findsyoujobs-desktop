@@ -1,6 +1,6 @@
 use findsyoujobs_mail::message::Mail;
 use findsyoujobs_mail::sort::due;
-use findsyoujobs_store::mail::{self as rows, Kind};
+use findsyoujobs_store::mail::{self as rows, Account, Kind, Mail as Row, Reads};
 use findsyoujobs_store::ops::{RequestedBy, Subject};
 use findsyoujobs_store::{Connection, StoreError, llm};
 use serde::Deserialize;
@@ -26,19 +26,20 @@ pub(crate) struct Unsorted {
     id: String,
 }
 
-/// Whether the candidate lets a model read mail, and 1 is there for it.
-fn can_ask(db: &Connection) -> Result<bool, StoreError> {
+/// The mailbox that a model may read now: the candidate lets it, and 1 is there for the work.
+fn for_a_model(db: &Connection) -> Result<Option<(Account, Reads)>, StoreError> {
     let route = llm::route(db, Work::Mail.name())?;
-    Ok(rows::settings(db)?.uses_model && route.model.is_some())
+    let may_ask = rows::settings(db)?.uses_model && route.model.is_some();
+    Ok(rows::readable(db)?.filter(|_| may_ask))
 }
 
 /// Queues a read of each mail that a model can still sort.
 pub(super) async fn read_unsorted(ctx: &Ctx) -> Result<(), CoreError> {
     let find = |db: &Connection| {
-        if rows::readable(db)?.is_none() || !can_ask(db)? {
+        let Some((_, reads)) = for_a_model(db)? else {
             return Ok(Vec::new());
-        }
-        let mails = rows::unsorted(db)?.into_iter();
+        };
+        let mails = rows::unsorted(db, &reads)?.into_iter();
         Ok(mails
             .map(|id| (Subject::default(), json!({ "id": id })))
             .collect())
@@ -48,19 +49,27 @@ pub(super) async fn read_unsorted(ctx: &Ctx) -> Result<(), CoreError> {
 }
 
 /// Reads 1 mail again, and asks a model what it says. The app keeps no text, so it is not in the
-/// store.
+/// store. A candidate who picks another folder while the app signs in cancels the run, and the app then
+/// fetches nothing.
 pub(crate) async fn run(run: OpCtx, input: Unsorted) -> Result<NoOutput, CoreError> {
     let ctx = &run.core;
     let id = input.id.clone();
     let find = move |db: &Connection| {
-        let mail = rows::get(db, &id)?.filter(|mail| mail.kind == Kind::Unknown);
-        Ok((can_ask(db)?, rows::readable(db)?, mail))
+        let Some((account, reads)) = for_a_model(db)? else {
+            return Ok(None);
+        };
+        let may_read = |mail: &Row| mail.kind == Kind::Unknown && reads.holds(&mail.folder);
+        let mail = rows::get(db, &id)?.filter(may_read);
+        Ok(mail.map(|mail| (account, mail)))
     };
-    let (true, Some((account, _)), Some(row)) = ctx.store.read(find).await? else {
+    let Some((account, row)) = ctx.store.read(find).await? else {
         return Ok(NoOutput {});
     };
     let mut mailbox = open(ctx, &account).await?;
-    let mail = answered(ctx, mailbox.mail(&row.folder, &row.server_id)).await;
+    let asked = answered(ctx, mailbox.mail(&row.folder, &row.server_id));
+    let mail = run.cancel.run_until_cancelled(asked).await;
+    let mail =
+        mail.ok_or_else(|| CoreError::new(ErrorCode::Cancelled, "the read was cancelled"))?;
     if mail.is_ok() {
         close(ctx, mailbox).await;
     }
@@ -95,7 +104,7 @@ pub(crate) async fn run(run: OpCtx, input: Unsorted) -> Result<NoOutput, CoreErr
 /// What a model says that a mail is, and the last day of a task in it.
 async fn ask_model(
     run: &OpCtx,
-    row: &rows::Mail,
+    row: &Row,
     mail: &Mail,
 ) -> Result<(Kind, Option<String>), CoreError> {
     let text: String = mail.text.chars().take(MOST_LETTERS).collect();

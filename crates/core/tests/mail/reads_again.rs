@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::*;
 use findsyoujobs_fake_llm::Reply;
 use findsyoujobs_store::apply::{self, End, Status};
+use findsyoujobs_store::ops::Subject;
 use model::{connect_to, streamed, streamed_after};
 
 const FROM: &str = "Tideline Systems <no-reply@us.greenhouse-mail.io>";
@@ -33,6 +34,20 @@ impl App {
         let input = json!({ "uses_model": may });
         self.call("mail.settings.set", input).await?;
         Ok(())
+    }
+
+    /// Picks 1 folder, or all mail with `null`.
+    async fn picks(&self, folder: Value) -> Outcome {
+        let input = json!({ "reads": { "folder": folder } });
+        self.call("mail.settings.set", input).await?;
+        Ok(())
+    }
+
+    /// The folders that the app opened since the test last forgot them.
+    fn opened(&self) -> Vec<String> {
+        let mut opened = self.mail.commands();
+        opened.retain(|command| command.starts_with("EXAMINE"));
+        opened
     }
 
     /// Lets the next check ask the model, and turns mail off before the model answers.
@@ -306,6 +321,136 @@ async fn r10_13_a_mail_that_the_candidate_deleted_is_looked_for_3_times() -> Out
     assert_eq!(app.count(READS).await?, 1 + 3);
     assert_eq!(app.gave_up_by(&id).await?, "mail_gone");
     assert_eq!(fake.requests().len(), 1);
+    Ok(())
+}
+
+/// The app with a mail in its `INBOX` that no rule can sort, and with a second folder. A model may not read
+/// mail yet.
+async fn beside_a_folder() -> Outcome<(App, FakeLlm, String)> {
+    let (app, fake, id) = app().await?;
+    app.mail.add_folder("Work", "");
+    app.lets_a_model_read(false).await?;
+    app.receives(2, &receipt())?;
+    app.check().await?;
+    app.mail.forget_commands();
+    Ok((app, fake, id))
+}
+
+#[tokio::test]
+async fn r10_4b_a_mail_outside_the_picked_folder_goes_to_no_model() -> Outcome {
+    let (app, fake, id) = beside_a_folder().await?;
+    app.picks(json!("Work")).await?;
+    app.lets_a_model_read(true).await?;
+    app.settled().await?;
+    app.check().await?;
+    assert_eq!(app.count(READS).await?, 0);
+    assert_eq!(app.opened(), ["EXAMINE \"Work\""]);
+
+    app.picks(Value::Null).await?;
+    fake.script(streamed(IS_RECEIPT));
+    app.check().await?;
+    assert_eq!(app.stage(&id).await?, "applied");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4b_a_read_that_asks_a_model_ends_when_the_candidate_picks_another_folder() -> Outcome {
+    let (app, fake, id) = beside_a_folder().await?;
+    let (held, reached, _answer) = Reply::stream().hold();
+    fake.script(held);
+    app.lets_a_model_read(true).await?;
+    let limit = Deadline::lasting(Duration::from_secs(30));
+    Clock::start(0).within(limit, reached).await??;
+    app.picks(json!("Work")).await?;
+    app.settled().await?;
+    app.mail.forget_commands();
+    app.check().await?;
+    assert_eq!(app.opened(), ["EXAMINE \"Work\""]);
+    assert_eq!(fake.requests().len(), 1);
+    assert_eq!(app.stage(&id).await?, "queued");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4b_a_read_that_signs_in_while_the_candidate_picks_another_folder_fetches_no_mail()
+-> Outcome {
+    let (app, fake, _) = beside_a_folder().await?;
+    let (signs_in, go) = app.mail.hold("LOGIN");
+    app.lets_a_model_read(true).await?;
+    let limit = Deadline::lasting(Duration::from_secs(30));
+    Clock::start(0).within(limit, signs_in).await??;
+    app.picks(json!("Work")).await?;
+    go.send(()).map_err(|()| "the server is gone")?;
+    app.settled().await?;
+    assert_eq!(app.opened(), [""; 0]);
+    assert_eq!(fake.requests().len(), 0);
+    Ok(())
+}
+
+/// The app can end between the write of the new folder and the end of the reads that wait.
+#[tokio::test]
+async fn r10_4b_a_read_that_waits_from_before_the_new_folder_fetches_no_mail() -> Outcome {
+    let (app, fake, _) = beside_a_folder().await?;
+    app.picks(json!("Work")).await?;
+    app.lets_a_model_read(true).await?;
+    let mail = app.signals().await?[0]["id"].clone();
+    let runner = &app.ctx.runner;
+    let (subject, input) = (Subject::default(), json!({ "id": mail }));
+    runner
+        .submit("mail", RequestedBy::App, subject, input)
+        .await?;
+    app.settled().await?;
+    assert_eq!(app.count(READS).await?, 1);
+    assert_eq!(app.opened(), [""; 0]);
+    assert_eq!(fake.requests().len(), 0);
+    Ok(())
+}
+
+/// A mail with a label is in "All Mail" too. The app keeps the place where it last saw the mail.
+#[tokio::test]
+async fn r10_4b_a_mail_with_the_label_that_the_candidate_picks_a_second_time_is_read() -> Outcome {
+    let (app, fake, id) = app().await?;
+    app.lets_a_model_read(false).await?;
+    app.mail.add_folder("All Mail", "\\All");
+    app.mail.add_folder("Work", "");
+    for folder in ["All Mail", "Work"] {
+        app.mail.deliver(folder, DEC_1 + 2 * DAY, &receipt())?;
+    }
+    for folder in [json!("Work"), Value::Null, json!("Work")] {
+        app.picks(folder).await?;
+        app.check().await?;
+    }
+    fake.script(streamed(IS_RECEIPT));
+    app.lets_a_model_read(true).await?;
+    app.settled().await?;
+    assert_eq!(app.stage(&id).await?, "applied");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_5_a_mail_with_no_message_id_keeps_its_place_when_one_like_it_moves() -> Outcome {
+    let (app, fake, _) = beside_a_folder().await?;
+    app.mail.add_folder("Archive", "");
+    let unnamed = |text: &str| {
+        let head = format!("From: {FROM}\r\nSubject: {SUBJECT}, again\r\n");
+        format!("{head}Content-Type: text/plain\r\n\r\n{text}\r\n").into_bytes()
+    };
+    let texts = ["Papers of June.", "Papers of July."];
+    for (folder, (day, text)) in ["INBOX", "Work"].iter().zip((3..).zip(texts)) {
+        let received_at = DEC_1 + day * DAY;
+        app.mail.deliver(folder, received_at, &unnamed(text))?;
+    }
+    app.check().await?;
+    app.mail.move_mails("INBOX", "Archive")?;
+    app.check().await?;
+    fake.otherwise(|_| streamed(r#"{"kind": "unknown"}"#));
+    app.lets_a_model_read(true).await?;
+    app.settled().await?;
+    let asked = fake.requests().into_iter().map(|asked| asked.body);
+    let asked = String::from_utf8(asked.collect::<Vec<_>>().concat())?;
+    for text in texts {
+        assert_eq!(asked.matches(text).count(), 1, "{text}");
+    }
     Ok(())
 }
 
