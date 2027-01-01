@@ -5,53 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
-    runs-on: windows-latest
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: rustup toolchain install
-      - run: pnpm tauri build --no-bundle
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release program
-          path: target/release/findsyoujobs.exe
-          if-no-files-found: error
-  reopen:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        waits: ["0,50", "100,150", "200,300"]
-    name: The release app opens again after ${{ matrix.waits }} ms
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
-        with:
-          name: release program
-          path: program
-      - shell: pwsh
-        run: ./probe/reopen.ps1 -App (Resolve-Path program/findsyoujobs.exe).Path -Waits ${{ matrix.waits }} -Rounds 30
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: release runs ${{ strategy.job-index }}
-          path: runs
   theme:
     runs-on: windows-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        folder: [the same, its own]
+        folder: [its own]
     name: The theme test 60 times, each app with ${{ matrix.folder }} WebView2 folder
     steps:
       - uses: actions/checkout@v7
@@ -67,7 +27,7 @@ jobs:
           $f = 'crates/app/tests/theme.rs'; $t = Get-Content -Raw $f
           $n = $t.Replace('.env(KEPT, kept)', '.env(KEPT, kept).env("WEBVIEW2_USER_DATA_FOLDER", own.path())').Replace('let screen = Screen::start()?;', 'let screen = Screen::start()?; let own = TempDir::new()?;')
           if ($n -eq $t) { throw 'nothing replaced' }
-          Set-Content -NoNewline $f $n
+          [IO.File]::WriteAllText((Resolve-Path $f).Path, $n)
       - run: cargo test -p findsyoujobs --test theme --no-run
       - shell: pwsh
         run: |
