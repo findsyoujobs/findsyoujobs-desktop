@@ -14,7 +14,7 @@ use crate::{StoreError, new_id};
 
 macro_rules! cards {
     () => {
-        "SELECT a.id, job.title, job.company, a.stage, a.origin, a.applied_at,
+        concat!("SELECT a.id, job.title, job.company, a.stage, a.origin, a.applied_at,
             last.created_at AS stage_since, job.canonical_url, job.location_text, a.notes,
             a.job_id, job.score,
             a.archived_at IS NOT NULL AS is_archived,
@@ -32,6 +32,9 @@ macro_rules! cards {
             run.status AS run_status, run.code AS run_code,
             EXISTS (SELECT 1 FROM run_questions WHERE run_id = run.id) AS has_asked,
             (SELECT count(*) FROM asks WHERE run_id = run.id AND is_open) AS open_questions,
+            run.status = 'unconfirmed' AND EXISTS (SELECT 1 FROM mail_applications AS t
+                JOIN mails AS m ON m.id = t.mail_id WHERE t.application_id = a.id
+                AND ", apply::is_after_click!(), " AND ", mail::is_shared!(), ") AS has_choice,
             news.kind AS news_kind, news.received_at AS news_at, news.due_on AS news_due,
             EXISTS (SELECT 1 FROM mail_applications
                 WHERE application_id = a.id AND seen_at IS NULL) AS has_new_mail
@@ -46,7 +49,7 @@ macro_rules! cards {
             WHERE t.application_id = a.id AND m.kind <> 'unknown'
                 AND (SELECT count(*) FROM mail_applications WHERE mail_id = m.id) = 1
             ORDER BY m.received_at DESC, m.rowid DESC LIMIT 1)
-        WHERE a.removed_at IS NULL"
+        WHERE a.removed_at IS NULL")
     };
 }
 
@@ -276,6 +279,8 @@ pub struct LastRun {
     pub has_asked: bool,
     /// How many questions it asked that wait for an answer.
     pub open_questions: u32,
+    /// Whether only the candidate can tell which mail says what became of it.
+    pub has_choice: bool,
 }
 
 /// What a mail said of an application.
@@ -561,6 +566,7 @@ fn last_run(row: &Row<'_>) -> rusqlite::Result<Option<LastRun>> {
         code: row.get("run_code")?,
         has_asked: row.get("has_asked")?,
         open_questions: row.get("open_questions")?,
+        has_choice: row.get("has_choice")?,
     }))
 }
 

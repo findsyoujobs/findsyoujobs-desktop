@@ -27,6 +27,15 @@ macro_rules! is_unsorted {
     };
 }
 
+/// The mail fits more than 1 application, and says something of 1 of them.
+macro_rules! is_shared {
+    () => {
+        "m.kind NOT IN ('unknown', 'verification')
+            AND (SELECT count(*) FROM mail_applications WHERE mail_id = m.id) > 1"
+    };
+}
+pub(crate) use is_shared;
+
 const SETTINGS: &str = "SELECT mail_agreed_at, mail_is_on, mail_uses_model FROM settings";
 const TURN_ON: &str =
     "UPDATE settings SET mail_is_on = 1, mail_agreed_at = ?1 WHERE mail_is_on = 0";
@@ -68,6 +77,31 @@ const INSERT: &str = "INSERT INTO mails
 const TIE: &str = "INSERT INTO mail_applications (mail_id, application_id, rule, seen_at)
     VALUES (?1, ?2, ?3, ?4)";
 const UNTIE: &str = "DELETE FROM mail_applications WHERE mail_id = ?1";
+const KEEP_TIE: &str = "DELETE FROM mail_applications WHERE mail_id = ?1 AND application_id <> ?2";
+const CUT_TIE: &str = "DELETE FROM mail_applications WHERE mail_id = ?1 AND application_id = ?2";
+/// Each shared mail with each application it can be about: 1 that went out before the mail came, and
+/// that has no receipt of its own that reads the same. The form that went out first comes first.
+const SHARED: &str = concat!(
+    "SELECT m.id, m.sender, m.subject, m.received_at, m.kind, a.id AS application_id
+    FROM mails AS m JOIN mail_applications AS t ON t.mail_id = m.id
+    JOIN applications AS a ON a.id = t.application_id
+    LEFT JOIN apply_runs AS run ON run.rowid = (
+        SELECT max(rowid) FROM apply_runs WHERE application_id = a.id
+            AND submitted_at IS NOT NULL AND status <> 'not_submitted')
+    WHERE ",
+    is_shared!(),
+    " AND CASE WHEN run.id IS NULL
+        THEN a.applied_at IS NOT NULL OR a.stage IN ('applied', 'interviewing', 'offer')
+        ELSE ",
+    apply::is_after_click!(),
+    " END
+      AND NOT (m.kind = 'confirmation' AND EXISTS (
+        SELECT 1 FROM mail_applications AS its JOIN mails AS own ON own.id = its.mail_id
+        WHERE its.application_id = a.id AND own.kind = 'confirmation'
+          AND own.sender = m.sender AND own.subject = m.subject
+          AND (SELECT count(*) FROM mail_applications WHERE mail_id = own.id) = 1))
+    ORDER BY m.received_at, m.rowid, ifnull(run.submitted_at, a.applied_at), a.rowid"
+);
 const TIES: &str = "SELECT t.mail_id, t.application_id, job.title, job.company
     FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
     JOIN jobs AS job ON job.id = a.job_id
@@ -128,6 +162,17 @@ const OF: &str = concat!(
     " JOIN mail_applications AS t ON t.mail_id = m.id WHERE t.application_id = ?1
     ORDER BY m.received_at DESC, m.rowid DESC"
 );
+const CHOICES: &str = concat!(
+    mails!(),
+    " JOIN mail_applications AS t ON t.mail_id = m.id
+    JOIN apply_runs AS run ON run.rowid = (
+        SELECT max(rowid) FROM apply_runs WHERE application_id = t.application_id)
+    WHERE t.application_id = ?1 AND run.status = 'unconfirmed' AND ",
+    apply::is_after_click!(),
+    " AND ",
+    is_shared!(),
+    " ORDER BY m.received_at DESC, m.rowid DESC"
+);
 const COUNT: &str = "SELECT count(*) FROM mails";
 
 pub(crate) const STATEMENTS: &[&str] = &[
@@ -151,6 +196,9 @@ pub(crate) const STATEMENTS: &[&str] = &[
     INSERT,
     TIE,
     UNTIE,
+    KEEP_TIE,
+    CUT_TIE,
+    SHARED,
     TIES,
     RESORT,
     SORT_FAILED,
@@ -164,6 +212,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     LIST,
     GET,
     OF,
+    CHOICES,
     COUNT,
 ];
 
@@ -531,6 +580,7 @@ pub fn take(db: &Connection, new: &New, now: i64) -> Result<bool, StoreError> {
     if let ([(application, _)], true) = (new.beside.as_slice(), new.is_sure) {
         follow(db, application, id, new.kind, new.received_at, now)?;
     }
+    tell_apart(db, now)?;
     Ok(true)
 }
 
@@ -547,6 +597,70 @@ fn follow(
     };
     applications::follow_mail(db, application, to, mail, received_at, now)?;
     apply::tell_by_mail(db, application, now)
+}
+
+/// A mail that fits more than 1 application, with each that it can be about.
+struct Shared {
+    id: String,
+    sender: String,
+    subject: String,
+    received_at: i64,
+    kind: Kind,
+    fits: Vec<String>,
+}
+
+impl Shared {
+    /// Whether it is a receipt for the same applications in the same words, as an employer sends 1 for
+    /// each form.
+    fn is_like(&self, other: &Self) -> bool {
+        self.kind == Kind::Confirmation
+            && (self.kind, &self.sender, &self.subject, &self.fits)
+                == (other.kind, &other.sender, &other.subject, &other.fits)
+    }
+}
+
+/// Gives each mail that fits more than 1 application to the 1 it is about, once the app can tell: no
+/// other went out before the mail came, or each of them has a like receipt. The first mail is then of
+/// the form that went out first.
+pub(crate) fn tell_apart(db: &Connection, now: i64) -> Result<(), StoreError> {
+    while let Some((mail, application)) = told_apart(shared(db)?) {
+        db.execute(KEEP_TIE, (&mail.id, &application))?;
+        follow(db, &application, &mail.id, mail.kind, mail.received_at, now)?;
+    }
+    Ok(())
+}
+
+fn told_apart(shared: Vec<Shared>) -> Option<(Shared, String)> {
+    let is_told = |mail: &Shared| {
+        let like = shared.iter().filter(|other| mail.is_like(other)).count();
+        mail.fits.len() == 1 || like >= mail.fits.len()
+    };
+    let at = shared.iter().position(is_told)?;
+    let mut mail = shared.into_iter().nth(at)?;
+    let application = mail.fits.swap_remove(0);
+    Some((mail, application))
+}
+
+fn shared(db: &Connection) -> Result<Vec<Shared>, StoreError> {
+    let mut query = db.prepare(SHARED)?;
+    let mut rows = query.query([])?;
+    let mut shared: Vec<Shared> = Vec::new();
+    while let Some(row) = rows.next()? {
+        let id: String = row.get("id")?;
+        let application = row.get("application_id")?;
+        match shared.last_mut().filter(|last| last.id == id) {
+            Some(last) => last.fits.push(application),
+            None => shared.push(Shared {
+                id,
+                sender: row.get("sender")?,
+                subject: row.get("subject")?,
+                received_at: row.get("received_at")?,
+                kind: row.get("kind")?,
+                fits: vec![application],
+            }),
+        }
+    }
+    Ok(shared)
 }
 
 /// Keeps what a model says of a mail that no rule could sort, and moves its application. A mail that
@@ -566,7 +680,7 @@ pub fn resort(
     };
     match mail.beside.as_slice() {
         [only] => follow(db, &only.id, id, kind, mail.received_at, now),
-        _ => Ok(()),
+        _ => tell_apart(db, now),
     }
 }
 
@@ -584,7 +698,7 @@ pub fn unsorted(db: &Connection) -> Result<Vec<String>, StoreError> {
     Ok(ids.collect::<Result<_, _>>()?)
 }
 
-/// How an attach ended.
+/// How an attach or a detach ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Attached {
     Done,
@@ -613,6 +727,37 @@ pub fn attach(
     db.execute(UNTIE, [id])?;
     db.execute(TIE, (id, application, Rule::User.to_string(), Some(now)))?;
     follow(db, application, id, mail.kind, mail.received_at, now)?;
+    tell_apart(db, now)?;
+    Ok(Attached::Done)
+}
+
+/// Keeps that the candidate said these mails are not about the application. The app never ties them to
+/// it again. A mail that 1 other application is left for moves that one. All of it or nothing.
+pub fn detach(
+    db: &Connection,
+    ids: &[String],
+    application: &str,
+    now: i64,
+) -> Result<Attached, StoreError> {
+    if applications::get(db, application)?.is_none() {
+        return Ok(Attached::NoApplication);
+    }
+    for id in ids {
+        match get(db, id)? {
+            None => return Ok(Attached::NoMail),
+            Some(mail) if mail.moved_to.is_some() => return Ok(Attached::Moved),
+            Some(_) => {}
+        }
+    }
+    for id in ids {
+        db.execute(CUT_TIE, (id, application))?;
+        if let Some(mail) = get(db, id)?
+            && let [only] = mail.beside.as_slice()
+        {
+            follow(db, &only.id, id, mail.kind, mail.received_at, now)?;
+        }
+    }
+    tell_apart(db, now)?;
     Ok(Attached::Done)
 }
 
@@ -687,27 +832,33 @@ pub struct Mail {
 }
 
 pub fn get(db: &Connection, id: &str) -> Result<Option<Mail>, StoreError> {
-    Ok(collect(db, GET, id)?.pop())
+    Ok(collect(db, GET, [id])?.pop())
 }
 
 /// How many mails the app keeps, and the newest `most` of them.
 pub fn list(db: &Connection, most: u16) -> Result<(u32, Vec<Mail>), StoreError> {
     let count = db.query_row(COUNT, [], |row| row.get(0))?;
-    Ok((count, collect(db, LIST, most)?))
+    Ok((count, collect(db, LIST, [most])?))
 }
 
 /// The mails of 1 application, the newest first.
 pub fn of(db: &Connection, application: &str) -> Result<Vec<Mail>, StoreError> {
-    collect(db, OF, application)
+    collect(db, OF, [application])
+}
+
+/// The mails that can say what became of the form of an application, and can be about another
+/// application too. Only the candidate can tell. The newest comes first.
+pub fn choices(db: &Connection, application: &str) -> Result<Vec<Mail>, StoreError> {
+    collect(db, CHOICES, [application])
 }
 
 fn collect(
     db: &Connection,
     sql: &str,
-    input: impl rusqlite::ToSql,
+    input: impl rusqlite::Params,
 ) -> Result<Vec<Mail>, StoreError> {
     let mut query = db.prepare(sql)?;
-    let mails: Vec<Mail> = query.query_map([input], mail)?.collect::<Result<_, _>>()?;
+    let mails: Vec<Mail> = query.query_map(input, mail)?.collect::<Result<_, _>>()?;
     let mut ties = db.prepare(TIES)?;
     mails
         .into_iter()

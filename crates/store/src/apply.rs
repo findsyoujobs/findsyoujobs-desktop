@@ -9,8 +9,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::applicant::{self, Question};
 use crate::applications::{Stage, change_stage};
+use crate::mail;
 use crate::ops::{RequestedBy, named};
 use crate::{StoreError, new_id};
+
+/// The mail can answer the click. The mail server's clock may date it 5 minutes earlier.
+macro_rules! is_after_click {
+    () => {
+        "m.received_at >= run.submitted_at - 5 * 60 * 1000"
+    };
+}
+pub(crate) use is_after_click;
 
 macro_rules! run {
     () => {
@@ -39,12 +48,15 @@ const END: &str = "UPDATE apply_runs SET status = :status, code = :code, detail 
 const TELL: &str = "UPDATE apply_runs SET status = ?2, code = NULL, detail = '',
         evidence_from = 'user', ended_at = ?3
     WHERE id = ?1 AND status = 'unconfirmed' RETURNING application_id";
-const TELL_BY_MAIL: &str = "UPDATE apply_runs SET status = 'submitted', code = NULL, detail = '',
-        evidence_from = 'mail', evidence = mail.subject, ended_at = ?2
-    FROM (SELECT m.subject, m.received_at FROM application_events AS e
-        JOIN mails AS m ON m.id = e.mail_id
-        WHERE e.application_id = ?1 ORDER BY m.received_at DESC LIMIT 1) AS mail
-    WHERE application_id = ?1 AND status = 'unconfirmed' AND mail.received_at >= submitted_at - ?3";
+const TELL_BY_MAIL: &str = concat!(
+    "UPDATE apply_runs AS run SET status = 'submitted', code = NULL, detail = '',
+        evidence_from = 'mail', evidence = m.subject, ended_at = ?2
+    FROM (SELECT mail.subject, mail.received_at FROM application_events AS e
+        JOIN mails AS mail ON mail.id = e.mail_id
+        WHERE e.application_id = ?1 ORDER BY mail.received_at DESC LIMIT 1) AS m
+    WHERE run.application_id = ?1 AND run.status = 'unconfirmed' AND ",
+    is_after_click!()
+);
 const OPEN: &str = "SELECT id FROM apply_runs WHERE ended_at IS NULL";
 const FILLING: &str = "SELECT id FROM apply_runs
     WHERE application_id = ?1 AND status = 'filling'";
@@ -112,9 +124,6 @@ pub(crate) const STATEMENTS: &[&str] = &[
     IS_TAKEN_OVER,
     COMPANIES,
 ];
-
-/// How much earlier than the click the mail server's clock may date the mail that answers it.
-const CLOCKS_DIFFER: i64 = 60 * 1_000;
 
 /// Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the
 /// form went out or may have, and an application has 1 such run at most.
@@ -431,6 +440,7 @@ pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreE
     )?;
     arrived(db, &run.application_id, end.status, RequestedBy::App, now)?;
     tell_by_mail(db, &run.application_id, now)?;
+    mail::tell_apart(db, now)?;
     Ok(end)
 }
 
@@ -451,7 +461,7 @@ fn end_each(
 /// Confirms a run that the app could not confirm, once a mail moved its application after the click.
 /// The mail may come before the run ends, so both ask.
 pub(crate) fn tell_by_mail(db: &Connection, application: &str, now: i64) -> Result<(), StoreError> {
-    db.execute(TELL_BY_MAIL, (application, now, CLOCKS_DIFFER))?;
+    db.execute(TELL_BY_MAIL, (application, now))?;
     Ok(())
 }
 
@@ -470,6 +480,7 @@ pub fn tell(db: &Connection, id: &str, was_sent: bool, now: i64) -> Result<bool,
         return Ok(false);
     };
     arrived(db, &application, status, RequestedBy::User, now)?;
+    mail::tell_apart(db, now)?;
     Ok(true)
 }
 

@@ -453,7 +453,7 @@ fn r10_11_a_receipt_confirms_a_run_the_app_could_not_whichever_comes_first() -> 
 
 #[test]
 fn r10_11_a_mail_from_before_the_click_or_one_the_app_is_not_sure_of_confirms_no_run() -> Outcome {
-    for (received_at, is_sure) in [(CLICK - 60_001, true), (CLICK + 5, false)] {
+    for (received_at, is_sure) in [(CLICK - 5 * 60_000 - 1, true), (CLICK + 5, false)] {
         let (db, application) = database()?;
         let run = clicked(&db, &application)?;
         apply::end(&db, &run, &unconfirmed(), CLICK + 7)?;
