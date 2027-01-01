@@ -40,8 +40,8 @@ impl Days {
     /// Ends the first scan at `at`.
     async fn scanned(&self, at: i64) -> Result<(), StoreError> {
         let end = move |db: &Connection| {
-            let scan = "INSERT INTO operations (id, kind, requested_by, state, input, created_at, finished_at)
-                VALUES ('first', 'scan', 'app', 'succeeded', '{}', ?1, ?1)";
+            let scan = "INSERT INTO operations (id, kind, requested_by, state, input, result, created_at, finished_at)
+                VALUES ('first', 'scan', 'app', 'succeeded', '{}', '{\"boards\":[],\"titles\":[],\"places\":[]}', ?1, ?1)";
             db.execute(scan, [at])?;
             Ok(())
         };
