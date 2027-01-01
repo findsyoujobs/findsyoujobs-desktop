@@ -7363,6 +7363,16 @@
           "const": "waiting",
           "description": "It waits for the candidate or for a mail.",
           "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "A stop, a quit or a crash ended the run there.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The run ended there, because it could not go on.",
+          "type": "string"
         }
       ],
       "title": "RunStepState"
@@ -7381,7 +7391,7 @@
           ]
         },
         "steps": {
-          "description": "What it did, then what it does now, then what it does next. A step is done only once the code\nthat did it said so, and a planned one is there only because the code will do it.",
+          "description": "What it did, then what it does now, then what it does next. A step is done only once the code\nthat did it said so, and a planned one is there only because the code will do it. The step that an\nended try was at says how it was left.",
           "items": {
             "$ref": "#/$defs/RunStep"
           },

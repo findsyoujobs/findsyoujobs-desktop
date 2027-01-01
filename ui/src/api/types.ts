@@ -596,7 +596,15 @@ export type RunStepState =
   /**
    * It waits for the candidate or for a mail.
    */
-  | "waiting";
+  | "waiting"
+  /**
+   * A stop, a quit or a crash ended the run there.
+   */
+  | "stopped"
+  /**
+   * The run ended there, because it could not go on.
+   */
+  | "failed";
 /**
  * What the candidate's hand does on the page. `x` and `y` go from 0 to 1 across what the page shows.
  */
@@ -2385,7 +2393,8 @@ export interface RunSteps {
   ended_at: number | null;
   /**
    * What it did, then what it does now, then what it does next. A step is done only once the code
-   * that did it said so, and a planned one is there only because the code will do it.
+   * that did it said so, and a planned one is there only because the code will do it. The step that an
+   * ended try was at says how it was left.
    */
   steps: RunStep[];
 }
@@ -6752,7 +6761,7 @@ export function readRunStep(value: unknown, at: string, fail: Fail): RunStep {
 }
 
 export function readRunStepState(value: unknown, at: string, fail: Fail): RunStepState {
-  return readOneOf(value, at, fail, ["done", "now", "planned", "waiting"]);
+  return readOneOf(value, at, fail, ["done", "now", "planned", "waiting", "stopped", "failed"]);
 }
 
 export function readRunSteps(value: unknown, at: string, fail: Fail): RunSteps {
