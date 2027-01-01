@@ -125,7 +125,6 @@ export function summary(shell: Ready, list: Referrals): string {
   const { t, settings } = shell;
   const { account, jobs } = list;
   const words = (key: "people" | "companies" | "asks_today" | "asks_paused" | "replies", number: number): string => t(`referrals.${key}`, { count: number, number: count(settings.language, number) });
-  if (account.state === "off") return t("referrals.off.title", { site: account.site });
   const people = new Set(rowsOf(jobs).map(({ person }) => person.contact_id)).size;
   if (people === 0) return t("referrals.nobody");
   const companies = new Set(jobs.filter((job) => job.people.length > 0).map(({ company }) => company)).size;

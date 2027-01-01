@@ -10,7 +10,7 @@ use tokio::runtime::Handle;
 use tokio::select;
 use tokio::sync::{Mutex, watch};
 
-use super::chrome::InUse;
+use super::chrome::{InUse, Open, Profile};
 use super::hang::end_hang;
 use super::held_back::HeldBack;
 use super::{BrowserError, Identity, Jar};
@@ -25,6 +25,7 @@ pub struct Tab {
     clock: Arc<Clock>,
     jar: Option<Arc<CleanJar>>,
     chrome: InUse,
+    open: Arc<Open>,
 }
 
 struct CleanJar {
@@ -66,11 +67,27 @@ impl CleanJar {
 }
 
 impl Tab {
+    /// Opens a blank tab in the profile's Chrome. If that Chrome opens none in time and has no open tab, the app ends it
+    /// and tries once in a new one.
     pub(super) async fn open(
-        chrome: InUse,
+        profile: &Arc<Profile>,
         jar: Jar,
-        clock: &Arc<Clock>,
+        is_test_run: bool,
     ) -> Result<Self, BrowserError> {
+        let chrome = profile.use_chrome(is_test_run).await?;
+        let first = Arc::clone(&chrome.0);
+        let opened = Self::open_in(chrome, jar, &profile.clock).await;
+        if matches!(opened, Err(BrowserError::Deadline)) {
+            profile.give_up(&first).await;
+        }
+        if !first.is_given_up() {
+            return opened;
+        }
+        let chrome = profile.use_chrome(is_test_run).await?;
+        Self::open_in(chrome, jar, &profile.clock).await
+    }
+
+    async fn open_in(chrome: InUse, jar: Jar, clock: &Arc<Clock>) -> Result<Self, BrowserError> {
         let client = &chrome.0.client;
         let open = async {
             let jar = match jar {
@@ -82,6 +99,7 @@ impl Tab {
         };
         let opened = clock.within(Deadline::PAGE_ACTION, open).await;
         let (page, jar) = opened.map_err(|_| BrowserError::Deadline)??;
+        let open = chrome.0.opened().ok_or(BrowserError::Deadline)?;
         Ok(Self {
             page,
             lane: Arc::default(),
@@ -89,6 +107,7 @@ impl Tab {
             clock: Arc::clone(clock),
             jar: jar.map(Arc::new),
             chrome,
+            open: Arc::new(open),
         })
     }
 
@@ -101,6 +120,7 @@ impl Tab {
             clock: Arc::clone(&self.clock),
             jar: self.jar.clone(),
             chrome: InUse::new(&self.chrome.0),
+            open: Arc::clone(&self.open),
         }
     }
 

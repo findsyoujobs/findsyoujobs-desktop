@@ -78,11 +78,10 @@
     },
     "mailbox": {
       "before": "Codici di accesso, ricevute e risposte",
-      "line": "L'app inserisce per te i codici di accesso, conferma ogni candidatura dalla sua ricevuta e la sposta quando l'azienda risponde. Se salti questo passaggio, ogni candidatura resta “Non confermata” finché non la segni tu.",
+      "line": "L'app inserisce per te i codici di accesso, conferma ogni candidatura dalla sua ricevuta e la sposta quando l'azienda risponde.",
       "best": "La scelta migliore: un indirizzo nuovo solo per la ricerca di lavoro.",
-      "best_line": "L'app legge tutta la posta della casella, quindi tieni fuori quella personale.",
+      "best_resume": "Mettilo anche nel CV, oppure accedi a {{address}}, quello che riporta ora.",
       "make": "Crea un indirizzo Gmail",
-      "resume": "Il tuo CV riporta {{address}}. Accedi a quella casella, così usi 1 solo indirizzo ovunque.",
       "skip_line": "Se lo salti, inserisci tu i codici di accesso e sposti ogni candidatura a mano.",
       "skipped": "Saltato · inserisci tu i codici di accesso"
     },
@@ -95,7 +94,7 @@
   "discover": {
     "jobs": "Offerte trovate",
     "scanning": "Ricerca in corso",
-    "scanning_of": "Ricerca in corso, {{done}} fonti su {{total}}. Nuove offerte: {{found}}",
+    "scanning_of": "Ricerca in corso, {{done}} fonti su {{total}}. Offerte trovate: {{found}}",
     "never": "Ancora nessuna ricerca.",
     "last_scan": "Ultima ricerca: {{when}}.",
     "scan_failed": "Ricerca non riuscita.",
@@ -147,7 +146,6 @@
     "folded": "Pubblicate più di 14 giorni fa: {{number}}",
     "empty": "Ancora nessuna offerta",
     "first_look": "Sto cercando le tue prime offerte.",
-    "so_far": "Offerte finora: {{number}}. Sto ancora cercando.",
     "none": "Nessuna offerta qui",
     "filtered": "Nessuna offerta supera la ricerca e i filtri",
     "hidden": "Offerte nascoste dai tuoi filtri: {{number}}",
@@ -234,7 +232,6 @@
     },
     "follow": {
       "link": "Nome di un'azienda, o link alla sua pagina delle offerte",
-      "kinds": "L'app legge le pagine di lavoro su {{boards}}.",
       "now": "Ora segui {{company}}.",
       "already": "Segui già {{company}}.",
       "stopped": "Non segui più {{company}}. Le sue offerte restano nel tuo elenco.",
@@ -246,7 +243,8 @@
       "read": "Offerte: {{number}}, letta: {{when}}",
       "none": "L'app legge le offerte aperte di ogni azienda che segui.",
       "close": "Chiudi",
-      "left_out": "Escluse, perché non corrispondono a ciò che cerchi: {{number}}"
+      "left_out": "Escluse, perché non corrispondono a ciò che cerchi: {{number}}",
+      "again": "La prossima ricerca la legge di nuovo."
     },
     "sort": "Ordina per",
     "best_match": "Più adatte",
@@ -261,6 +259,7 @@
       "cost": "Ogni offerta è 1 chiamata al tuo modello di IA.",
       "going": "Valutazione in corso, {{done}} offerte su {{total}}",
       "stop": "Ferma",
+      "stopped": "Fermato.",
       "tally": "Valutate: {{scored}}. Rimaste: {{left}}.",
       "resumed": "L'app si è chiusa durante questa valutazione. Continua solo con le offerte che hai chiesto.",
       "gave_up": "Offerte senza punteggio dopo 3 tentativi: {{number}}. Apri un'offerta per riprovare, anche con un altro modello di IA.",
@@ -337,7 +336,6 @@
   },
   "applications": {
     "in_progress": "{{number}} in corso",
-    "none": "ancora nessuna",
     "add": "Aggiungi candidatura",
     "search_name": "Cerca candidature per ruolo o azienda",
     "search": "Cerca",
@@ -412,8 +410,7 @@
       "date": "Data di invio",
       "notes": "Note, se ne hai",
       "notes_hint": "Quello che vuoi ricordare di questa.",
-      "local": "Resta su questo computer.",
-      "log": "Registrala"
+      "local": "Resta su questo computer."
     },
     "score": "Quanto il lavoro è adatto a te, su 100",
     "next": {
@@ -608,7 +605,7 @@
     },
     "how_often": "Con che frequenza",
     "look": "Cerca nuove offerte",
-    "last_scan": "Fonti lette dall'ultima ricerca: {{number}}, in {{time}}. Nuove offerte: {{found}}.",
+    "last_scan": "Fonti lette dall'ultima ricerca: {{number}}, in {{time}}. Offerte trovate: {{found}}.",
     "every": {
       "hour": "Ogni ora",
       "four_hours": "Ogni 4 ore",
@@ -730,7 +727,8 @@
     },
     "all_cost": {
       "per_call": "L'app può ripetere una chiamata fallita. Da {{total}} in tutto non ne avvia altre. Una chiamata in corso può finire oltre.",
-      "over": "Questo può superare il tuo limite di spesa di {{limit}}. Chiamate che il limite lascia passare a questo prezzo: {{number}} su {{total}}."
+      "over": "Hai speso {{spent}} del tuo limite di {{limit}}. La valutazione va in pausa dopo circa {{number}} di queste offerte e può superare il limite.",
+      "over_none": "Hai speso {{spent}} del tuo limite di {{limit}}. La valutazione va in pausa prima di queste offerte."
     },
     "open_keys": "Apri le chiavi di {{name}}",
     "refused": "{{name}} ha rifiutato questa chiave.",
@@ -742,8 +740,6 @@
     "key_hint": "{{hint}}, nel tuo portachiavi.",
     "key_kept": "La chiave è nel tuo portachiavi.",
     "key_none": "Non usa alcuna chiave.",
-    "no_key": "Ancora nessuna chiave.",
-    "no_address": "Ancora nessun indirizzo.",
     "answered": "{{model}} ha risposto in {{time}}.",
     "cost": {
       "provider": "La prova è costata {{cost}}, secondo il fornitore.",
@@ -997,7 +993,7 @@
     "board_unknown": "L'app non conosce nessuna pagina di offerte con questo nome o link. Apri 1 annuncio dell'azienda e incolla qui il suo indirizzo.",
     "board_closed": "Questa bacheca di lavoro è chiusa, oppure non esiste.",
     "board_unreachable": "L'app non è riuscita a raggiungere questa bacheca di lavoro.",
-    "board_busy": "Questa bacheca di lavoro ha chiesto all'app di aspettare. Riprova più tardi.",
+    "board_busy": "Questa bacheca di lavoro ha chiesto all'app di aspettare.",
     "board_unreadable": "L'app non è riuscita a leggere ciò che ha inviato questa bacheca di lavoro.",
     "board_timed_out": "Questa bacheca di lavoro ha impiegato troppo tempo a rispondere.",
     "board_refused": "Questa bacheca di lavoro ha rifiutato l'app.",
@@ -1403,13 +1399,11 @@
     "consent": {
       "title": "Lascia che l'app legga le email di lavoro",
       "reads": "Cosa legge",
-      "reads_text": "L'app si collega alla tua casella di posta e legge soltanto. Apre un'email solo quando il mittente o l'oggetto sembrano una risposta a una candidatura.",
+      "reads_text": "L'app legge soltanto. Apre un'email solo quando il mittente o l'oggetto sembrano una risposta a una candidatura.",
       "keeps": "Cosa conserva",
       "keeps_text": "Il mittente, l'oggetto, la data, il tipo di risposta e un codice o un link. Restano su questo computer. L'app non conserva il testo delle email.",
       "leaves": "Cosa lascia questo computer",
       "leaves_text": "Solo la connessione al tuo fornitore di posta. Se lasci anche che l'IA ordini le email poco chiare, il mittente, l'oggetto e i primi 2.000 caratteri di queste email vanno al tuo fornitore di IA.",
-      "stops": "Come fermarla",
-      "stops_text": "Disattivala e l'app smette subito di leggere. Esci elimina la password o l'accesso e tutte le email che l'app ha conservato.",
       "which": "Quale casella di posta",
       "which_text": "La scelta migliore è un indirizzo nuovo solo per la ricerca di lavoro. Se colleghi un'altra casella, scegli 1 cartella o etichetta che l'app può leggere."
     },
@@ -1765,7 +1759,8 @@
       "tip_other": "Chiede una segnalazione a {{number}} persone, poi invia la candidatura entro {{days}}",
       "tip_at_once_one": "Chiede una segnalazione a {{number}} persona e invia subito la candidatura",
       "tip_at_once_many": "Chiede una segnalazione a {{number}} di persone e invia subito la candidatura",
-      "tip_at_once_other": "Chiede una segnalazione a {{number}} persone e invia subito la candidatura"
+      "tip_at_once_other": "Chiede una segnalazione a {{number}} persone e invia subito la candidatura",
+      "at_once": "“{{button}}” invia subito la candidatura."
     },
     "banner": {
       "signed_out": "{{site}} ti ha disconnesso, visto: {{when}}.",

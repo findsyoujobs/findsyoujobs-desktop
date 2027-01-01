@@ -11,7 +11,7 @@ import { Avatar } from "../Avatar";
 import { joined } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Companies } from "./Companies";
-import { brokenScan, type DiscoverState, type DiscoverStore, type Failed, folds, inSight, leaves, noFilters, type Shown } from "./store";
+import { brokenScan, type DiscoverState, type DiscoverStore, type Failed, inSight, leaves, noFilters, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
 import type { Setting } from "./Fit";
 import { JobDetail, type Tracking } from "./JobDetail";
@@ -87,14 +87,14 @@ function ScanFailure({ shell: { t, settings }, store, shown }: Omit<Props, "stat
   );
 }
 
-/** Casey counts the jobs of the first scan while it looks for more. */
-function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans } }: Props & { shown: Shown }) {
-  if (state.hushed || scans.going === undefined || scans.good !== undefined) return null;
+/** What Casey does while the first scan has no job yet. */
+function FirstLook({ shell: { t }, store, state, shown: { list, scans } }: Props & { shown: Shown }) {
+  if (state.hushed || list.unfiltered > 0 || scans.going === undefined || scans.good !== undefined) return null;
   return (
     <div className="flex items-center gap-2.5 rounded-xl bg-accSoft px-3 py-2">
       <Casey width={44} />
       <p className="min-w-0 flex-1 text-13 leading-1.45 font-semibold text-accText">
-        {list.unfiltered === 0 ? t("discover.first_look") : t("discover.so_far", { number: count(settings.language, list.unfiltered) })}
+        {t("discover.first_look")}
       </p>
       <button type="button" aria-label={t("discover.follow.close")} title={t("discover.follow.close")} onClick={store.hush} className="grid size-[30px] shrink-0 place-items-center rounded-lg text-accText">
         <Icon name="x" size={14} />
@@ -268,7 +268,6 @@ function Tally({ words, action, press }: { words: string; action: string; press:
 function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
   const { t, settings } = shell;
   const { older } = state.view;
-  const hasFold = folds(list, state.view);
   const jobs = inSight(list, state.view);
   const reached = jobs.some(({ id }) => id === state.detail?.id) ? state.detail?.id : jobs[0]?.id;
   const loadMore = ({ currentTarget: { scrollTop, clientHeight, scrollHeight } }: UIEvent<HTMLElement>): void => {
@@ -281,7 +280,7 @@ function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
           <Row key={job.id} shell={shell} store={store} job={job} selected={job.id === state.detail?.id} reached={job.id === reached} />
         ))}
       </ul>
-      {hasFold && (
+      {list.older > 0 && (
         <button
           type="button"
           aria-expanded={older}
@@ -430,7 +429,7 @@ function Column({ shell, store, models, usage, state, shown, open, set }: Props 
         {list.hidden > 0 && list.jobs.length > 0 && (
           <Tally words={t("discover.hidden", { number: count(settings.language, list.hidden) })} action={t("discover.show_hidden")} press={() => store.look(noFilters)} />
         )}
-        {folds(list, view) && !view.older && (
+        {list.older > 0 && !view.older && (
           <Tally words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={() => store.look({ older: true })} />
         )}
         {list.unclear > 0 && !shown.view.hideUnclear && (

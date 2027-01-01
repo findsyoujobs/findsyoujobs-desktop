@@ -36,7 +36,7 @@ Preconditions:
 - `qa.py doctor --run <run>` prints no `FAIL` line.
 - This computer is online. Each scan of the recipe reads over 356 public job boards and takes 4 to 8 minutes.
 
-- **Finish onboarding.** Run `qa.py click --run <run> --role button --name Continue` and `qa.py shot --run <run> discover-scan-start`. The picture shows grey rows and `Scanning, 0 of 356 sources. New jobs: 0`, or already the first jobs.
+- **Finish onboarding.** Run `qa.py click --run <run> --role button --name Continue` and `qa.py shot --run <run> discover-scan-start`. The picture shows grey rows and `Scanning, 0 of 356 sources. Jobs found: 0`, or already the first jobs.
 - **Watch the jobs arrive.** Run `qa.py snapshot --run <run>` until the status reads over 60 sources, then `qa.py shot --run <run> discover-scan-middle`. The list has jobs of more than 1 company, and each row names its company and no link.
 - **Read the end of the scan.** Run `qa.py wait --run <run> --line 'text "Last scan: ' --seconds 900`, then `qa.py shot --run <run> discover-scan-end`. If a board did not answer, the snapshot has a button that starts with "Sources not fully read:".
 - **See which boards.** Click that button by its whole name, wait for `heading "Sources not fully read"`, and run `qa.py shot --run <run> discover-unread`. Each row names a company, its kind of board and 1 reason. Click "Close".

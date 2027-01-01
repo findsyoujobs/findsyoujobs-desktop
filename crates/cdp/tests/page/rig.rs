@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::time::Duration;
 use std::{fs, thread};
 
@@ -7,7 +6,7 @@ use findsyoujobs_cdp::page::{MousePath, Page, PageError, TypingPlan};
 use findsyoujobs_cdp::{Chrome, Client};
 use serde_json::Value;
 
-use crate::chrome::{CHROME, Profile, launch};
+use crate::chrome::{Profile, started};
 use crate::site::Site;
 use crate::waits::{Failure, MINUTE, answer, within};
 
@@ -22,8 +21,7 @@ pub struct Rig {
 
 impl Rig {
     pub async fn start() -> Result<Self, Failure> {
-        let (profile, stderr) = Profile::new()?;
-        let chrome = within(MINUTE, launch(Path::new(CHROME), &profile.flags(), stderr)).await??;
+        let (profile, chrome) = started().await?;
         let client = chrome.client.clone();
         answer(client.call(None, &SetDownloadBehavior::refuse(None))).await?;
         Ok(Self {
