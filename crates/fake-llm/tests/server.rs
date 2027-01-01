@@ -48,11 +48,21 @@ async fn answered<T, E: Error + 'static>(
     Ok(tokio::time::timeout(Duration::from_secs(5), answer).await??)
 }
 
+fn address(fake: &FakeLlm) -> Result<(&str, &str), Box<dyn Error>> {
+    let (_, address) = fake.url().split_once("//").ok_or("no address")?;
+    Ok(address.split_once('/').ok_or("no path of its own")?)
+}
+
 async fn ask(fake: &FakeLlm, body: &str) -> Result<TcpStream, Box<dyn Error>> {
-    let address = fake.url().replace("http://", "");
-    let mut socket = TcpStream::connect(&address).await?;
+    let (_, own_path) = address(fake)?;
+    ask_at(fake, &format!("/{own_path}{PATH}"), body).await
+}
+
+async fn ask_at(fake: &FakeLlm, path: &str, body: &str) -> Result<TcpStream, Box<dyn Error>> {
+    let (address, _) = address(fake)?;
+    let mut socket = TcpStream::connect(address).await?;
     let request = format!(
-        "POST {PATH} HTTP/1.1\r\nHost: {address}\r\nX-Asked-By: this test\r\nContent-Length: {}\r\n\r\n{body}",
+        "POST {path} HTTP/1.1\r\nHost: {address}\r\nX-Asked-By: this test\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
     socket.write_all(request.as_bytes()).await?;
@@ -216,11 +226,28 @@ async fn r3_2_the_fake_sees_a_client_that_leaves_in_the_middle_of_a_reply() -> O
 #[tokio::test]
 async fn r3_2_a_dropped_fake_listens_no_more() -> Outcome {
     let fake = FakeLlm::start().await?;
-    let address = fake.url().replace("http://", "");
+    let address = address(&fake)?.0.to_owned();
     TcpStream::connect(&address).await?;
     drop(fake);
     yield_now().await;
     let refused = TcpStream::connect(&address).await.map_err(|e| e.kind());
     assert_eq!(refused.err(), Some(ErrorKind::ConnectionRefused));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_2_a_request_of_another_program_gets_no_scripted_reply_and_does_not_count() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    fake.script(Reply::new(200, &[]).chunk("for the app"));
+    let mut refused = String::new();
+    let mut other = ask_at(&fake, "/mcp", ASKED).await?;
+    answered(other.read_to_string(&mut refused)).await?;
+    assert!(refused.starts_with("HTTP/1.1 404 "), "{refused}");
+    assert!(fake.requests().is_empty());
+
+    let reply = answer(&fake, ASKED).await?;
+    assert!(reply.contains("for the app"), "{reply}");
+    let paths = fake.requests().into_iter().map(|request| request.path);
+    assert_eq!(paths.collect::<Vec<_>>(), [PATH]);
     Ok(())
 }

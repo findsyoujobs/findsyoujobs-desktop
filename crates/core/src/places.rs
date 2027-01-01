@@ -166,6 +166,12 @@ pub(crate) fn loaded() -> &'static Index {
     }
 }
 
+/// Each country, region and city of the index, as the picker stores it.
+#[cfg(test)]
+pub(crate) fn every_place(index: &Index) -> impl Iterator<Item = WantedPlace> {
+    index.by_id.values().map(|spot| index.place(*spot))
+}
+
 pub async fn suggest(ctx: Ctx, input: Typed) -> Result<SuggestedPlaces, CoreError> {
     let home = ctx.store.read(settings::get).await?.country;
     let places = index().await?.suggest(&input.text, home.as_deref());
@@ -465,23 +471,24 @@ impl Index {
             return Vec::new();
         }
         let home = home.and_then(|code| self.country(code).ok());
-        let mut found: HashMap<Spot, bool> = HashMap::new();
+        let closer = |is: bool| if is { CLOSER } else { 1 };
+        let mut found: HashMap<Spot, u64> = HashMap::new();
         for (name, spot) in self.starting(&typed) {
             let is_exact = **name == *typed;
             if is_exact || self.is_likely(name, *spot, &typed) {
-                *found.entry(*spot).or_default() |= is_exact;
+                let weight = self.weight_as(name, *spot) * closer(is_exact);
+                let best = found.entry(*spot).or_default();
+                *best = weight.max(*best);
             }
         }
         if found.is_empty() {
-            found.extend(self.qualified(&typed).into_iter().map(|spot| (spot, true)));
+            found.extend(self.qualified(&typed));
         }
         let mut ranked: Vec<(u64, WantedPlace)> = found
             .into_iter()
-            .map(|(spot, is_exact)| {
+            .map(|(spot, weight)| {
                 let is_home = home.is_some() && self.country_of(spot) == home;
-                let closer = |is: bool| if is { CLOSER } else { 1 };
-                let weight = self.weight(spot) * closer(is_exact) * closer(is_home);
-                (weight, self.place(spot))
+                (weight * closer(is_home), self.place(spot))
             })
             .collect();
         if fold(REMOTE).starts_with(&typed) {
@@ -513,8 +520,9 @@ impl Index {
         }
     }
 
-    /// The cities of "london ontario" and "san jose ca": a name, then the start of what is around it.
-    fn qualified(&self, typed: &str) -> Vec<Spot> {
+    /// The cities of "london ontario" and "san jose ca", each with its weight: a name, then the start of what is around
+    /// it.
+    fn qualified(&self, typed: &str) -> Vec<(Spot, u64)> {
         let gaps = typed.match_indices(' ').map(|(at, _)| at);
         for gap in gaps.rev() {
             let (city, around) = (&typed[..gap], &typed[gap + 1..]);
@@ -527,11 +535,12 @@ impl Index {
                         .iter()
                         .any(|(_, outer)| self.holds(*outer, *spot))
             };
-            let cities: Vec<Spot> = self
+            let cities: Vec<(Spot, u64)> = self
                 .named(city)
                 .iter()
                 .map(|(_, spot)| *spot)
                 .filter(|spot| matches!(spot, Spot::City(_)) && is_around(spot))
+                .map(|spot| (spot, self.weight_as(city, spot) * CLOSER))
                 .collect();
             if !cities.is_empty() {
                 return cities;
@@ -566,6 +575,38 @@ impl Index {
             Spot::Area(_) => AREA_WEIGHT,
             Spot::City(at) => u64::from(self.cities[at as usize].population),
         }
+    }
+
+    /// The weight of a place by 1 of its names. GeoNames gives the name of some cities to a larger one of the same state
+    /// too, such as "Visakhapatnam" to Rasapūdipalem, a part of it. By that name, the larger one weighs less than the
+    /// city itself.
+    fn weight_as(&self, name: &str, spot: Spot) -> u64 {
+        let weight = self.weight(spot);
+        let Spot::City(at) = spot else {
+            return weight;
+        };
+        let city = &self.cities[at as usize];
+        let is_own = |city: &City| fold(&city.name) == name;
+        if is_own(city) {
+            return weight;
+        }
+        let owners = self
+            .named(name)
+            .iter()
+            .filter_map(|(_, other)| match other {
+                Spot::City(at) => Some(&self.cities[*at as usize]),
+                _ => None,
+            });
+        let in_its_state = |other: &&City| {
+            is_own(other) && (other.country, other.division) == (city.country, city.division)
+        };
+        let owner = owners
+            .filter(in_its_state)
+            .map(|owner| owner.population)
+            .max();
+        owner.map_or(weight, |owner| {
+            weight.min(u64::from(owner).saturating_sub(1))
+        })
     }
 
     fn place(&self, spot: Spot) -> WantedPlace {
@@ -694,6 +735,15 @@ impl Index {
         }
     }
 
+    /// Where a wanted place is. The app reads its label only if it is not in the index, because a label can mean another
+    /// place too: "Georgia" is a country and a state.
+    pub(crate) fn locate_wanted(&self, place: &WantedPlace) -> Option<Located> {
+        match self.spot(place) {
+            Some(spot) => self.located(spot),
+            None => self.locate(&place.label),
+        }
+    }
+
     /// The place as the index names it, or `None` for one that is not in the index.
     pub(crate) fn known(&self, place: &WantedPlace) -> Option<WantedPlace> {
         match place.kind {
@@ -717,7 +767,7 @@ impl Index {
                 } else {
                     1
                 };
-                (self.weight(spot) * closer, place)
+                (self.weight_as(&first(text), spot) * closer, place)
             });
             let best = named.max_by_key(|(weight, _)| *weight);
             best.map(|(_, place)| place)
