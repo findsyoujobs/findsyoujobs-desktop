@@ -1036,7 +1036,6 @@
     "form_stuck": "El formulario no pasó a la página siguiente.",
     "banner_stays": "Un aviso de cookies siguió en la página después de que la app pulsara su botón.",
     "field_not_filled": "Un campo del formulario no guardó la respuesta.",
-    "upload_unfinished": "La página no terminó de subir tu archivo, así que la app no envió la candidatura. Puedes enviarla de nuevo.",
     "submit_refused": "La página no aceptó la candidatura.",
     "submit_unconfirmed": "La app pulsó enviar y no sabe si la candidatura salió.",
     "stopped_before_submit": "Esta es una prueba, así que la app no envió la candidatura.",
@@ -1363,7 +1362,7 @@
     "refused": "La página no aceptó el último código:",
     "type": "Escribe el código de {{company}}",
     "send": "Enviar el código",
-    "meanwhile": "Aún no se ha enviado nada a {{company}}. La app mantiene la página abierta hasta las {{time}}."
+    "meanwhile": "La app mantiene la página abierta hasta las {{time}}."
   },
   "live": {
     "open": "Abrir la vista en directo",

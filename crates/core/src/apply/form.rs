@@ -335,15 +335,6 @@ impl Button {
     }
 }
 
-/// A press that may send a form: of a button, or of Return where it writes no new line and takes no option.
-#[derive(Clone, Debug, Deserialize)]
-pub(super) struct Press {
-    /// The words of the button. Return has none.
-    pub button: Option<String>,
-    /// Before the page heard of it, in milliseconds since 1970, UTC.
-    pub at: f64,
-}
-
 /// What 1 frame of the page shows.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub(super) struct Sight {
@@ -354,8 +345,8 @@ pub(super) struct Sight {
     pub passwords: usize,
     pub challenge: bool,
     pub fields: usize,
-    /// Since the document came, but for a press of a button that opens the form.
-    pub presses: Vec<Press>,
+    /// The words of each button pressed since the document came, but for one that opens the form.
+    pub presses: Vec<String>,
     pub top: bool,
     /// Whether the whole page has come.
     pub ready: bool,

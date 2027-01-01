@@ -9,12 +9,12 @@ use tokio::select;
 use tokio::sync::oneshot;
 
 use super::fill::keep_picture;
-use super::form::{FieldKey, Press, SENDS, Sheet, Sight, Spot, parted};
+use super::form::{FieldKey, SENDS, Sheet, Sight, Spot, parted};
 use super::refusal;
 use super::run::Settling;
 use super::unsent::refused;
 use super::words::Said;
-use crate::browser::{BrowserError, Driver, Node, Page, PageError};
+use crate::browser::{BrowserError, Driver, Node, PageError};
 use crate::clock::Deadline;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -154,7 +154,7 @@ pub(super) struct Submit {
 pub(super) enum Clicked {
     /// The click did not reach the button, so nothing went out.
     Not(BrowserError),
-    /// The form stays open and shows what is wrong. With no error, nobody pressed its submit.
+    /// The form stays open and shows what is wrong, or nobody pressed its submit.
     Open(Vec<(FieldKey, String)>),
     /// The form stays open and waits for a mailed code. This is what it says of the code it got.
     Code(Option<String>),
@@ -205,40 +205,22 @@ impl Shown {
 
     /// Whether the form still waits for its click, once the candidate had the page.
     fn is_open_since(&self, before: &Self) -> bool {
-        let sent = |shown: &Self| shown.presses().filter(|press| is_submit(press)).count();
-        sent(self) <= sent(before)
-            && self.sights.iter().any(|sight| sight.fields > 0)
-            && !self.has_another_form(before)
-    }
-
-    fn has_another_form(&self, before: &Self) -> bool {
+        let sends = |text: &&String| Said::new(text).is_any(&SENDS);
+        let sent = |shown: &Self| {
+            let presses = shown.sights.iter().flat_map(|sight| &sight.presses);
+            presses.filter(sends).count()
+        };
         let document = |sight: &Sight| sight.mark.split(' ').next().map(str::to_owned);
         let here: Vec<_> = self.sights.iter().map(document).collect();
         let mut forms = before.sights.iter().filter(|sight| sight.fields > 0);
-        before.has_submit && !forms.all(|form| here.contains(&document(form)))
-    }
-
-    fn presses(&self) -> impl Iterator<Item = &Press> {
-        self.sights.iter().flat_map(|sight| &sight.presses)
-    }
-
-    /// Whether the page sent data after the candidate pressed Return in a field, or the form's submit, or
-    /// sent some and has a new form. A request by itself says nothing: Ashby's page saves each field.
-    fn is_sent_by_hand(&self, before: &Self, page: &Page) -> bool {
-        let may_send = |press: &Press| press.button.is_none() || is_submit(press);
-        let mut presses = self.presses();
-        self.has_another_form(before) && page.requests() > 0
-            || presses.any(|press| may_send(press) && page.sent_after_hand(press.at))
+        sent(self) <= sent(before)
+            && self.sights.iter().any(|sight| sight.fields > 0)
+            && (!before.has_submit || forms.all(|form| here.contains(&document(form))))
     }
 
     fn marks(&self) -> Vec<String> {
         self.sights.iter().map(|sight| sight.mark.clone()).collect()
     }
-}
-
-fn is_submit(press: &Press) -> bool {
-    let button = press.button.as_ref();
-    button.is_some_and(|text| Said::new(text).is_any(&SENDS))
 }
 
 fn wrong(spot: Spot) -> Option<(FieldKey, String)> {
@@ -408,9 +390,8 @@ fn proves_no_press(error: &BrowserError) -> bool {
 
 /// Reads the page until it says what became of the form, or the deadline passes. A refusal counts only
 /// when the page still shows it after its last answer. It gives the last address the page showed too,
-/// because a page that waits for its server may answer nothing more. Once the candidate may have sent the form,
-/// a field marked as wrong tells nothing, unless the server refused the form.
-async fn read(form: &Submit, is_clicked: bool, is_by_hand: bool) -> (Verdict, String) {
+/// because a page that waits for its server may answer nothing more.
+async fn read(form: &Submit, is_clicked: bool) -> (Verdict, String) {
     let (sheet, before, clock) = (&form.sheet, &form.before, &form.run.core.clock);
     let mut url = before.url().to_owned();
     let mut shown = None;
@@ -428,22 +409,13 @@ async fn read(form: &Submit, is_clicked: bool, is_by_hand: bool) -> (Verdict, St
                 Err(error) => return Some(Verdict::Unclear(error.to_string())),
             }
             match Shown::read(sheet).await {
-                Ok(mut now) => {
+                Ok(now) => {
                     now.url().clone_into(&mut url);
                     shown = evidence(new_lines(before, &now));
-                    let page = sheet.tab.page();
-                    let is_sent = is_by_hand && now.is_sent_by_hand(before, page);
-                    if is_sent && !page.was_refused() {
-                        now.errors.clear();
-                    }
-                    let judge = if is_clicked || is_sent {
-                        judge
-                    } else {
-                        judge_back
-                    };
+                    let judge = if is_clicked { judge } else { judge_back };
                     match judge(before, &now) {
                         Some(verdict) if verdict.is_refusal() => {
-                            let sent = page.requests();
+                            let sent = sheet.tab.page().requests();
                             if refusal.replace(sent) == Some(sent) {
                                 return Some(verdict);
                             }
@@ -485,9 +457,9 @@ async fn handed_back(form: &Submit) -> bool {
 
 /// A CAPTCHA is the candidate's to solve, and while they have the page only its own word ends the wait.
 async fn settled(form: &Submit, is_clicked: bool) -> (Verdict, String) {
-    let (mut is_by_hand, mut is_last) = (!is_clicked, false);
+    let mut is_last = false;
     loop {
-        let (verdict, url) = read(form, is_clicked, is_by_hand).await;
+        let (verdict, url) = read(form, is_clicked).await;
         let is_puzzle = matches!(verdict, Verdict::Wants(ErrorCode::CaptchaShown, _));
         let is_taken = form.sheet.tab.page().driver() != Driver::App;
         if is_last || verdict.is_told() || !is_puzzle && !is_taken {
@@ -497,7 +469,6 @@ async fn settled(form: &Submit, is_clicked: bool) -> (Verdict, String) {
             form.run.progress(0.9, "captcha");
         }
         is_last = !handed_back(form).await;
-        is_by_hand = true;
     }
 }
 
@@ -581,37 +552,36 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
             "the run was cancelled",
         ));
     }
-    let clicked = match button {
-        Some(button) => form.sheet.click(button).await.map(|_| true),
-        None => Ok(handed_back(form).await),
+    let failed = match button {
+        Some(button) => form.sheet.click(button).await.err(),
+        None => {
+            handed_back(form).await;
+            None
+        }
     };
-    let failed = match clicked {
-        Err(error) if proves_no_press(&error) => {
+    let failed = match failed {
+        Some(error) if proves_no_press(&error) => {
             back(pressed_at).await?;
             return Ok(Clicked::Not(error));
         }
-        clicked => clicked.err(),
+        failed => failed,
     };
     let (verdict, url) = settled(form, is_clicked).await;
     let clicked = ended(verdict, url, failed.as_ref());
-    let page = form.sheet.tab.page();
-    let may_be_out = match &clicked {
-        Clicked::Ended(end) => {
-            keep_end(ctx, run_id, end).await?;
-            if end.status == Status::Unconfirmed {
-                let (folder, number) = (form.folder.clone(), form.pictures + 1);
-                let kept = keep_picture(ctx, &form.sheet, folder, run_id, number).await;
-                if let Err(error) = kept {
-                    eprintln!("the run has no picture of the page after its click: {error}");
-                }
+    if let Clicked::Ended(end) = &clicked {
+        keep_end(ctx, run_id, end).await?;
+        if end.status == Status::Unconfirmed {
+            let (folder, number) = (form.folder.clone(), form.pictures + 1);
+            let kept = keep_picture(ctx, &form.sheet, folder, run_id, number).await;
+            if let Err(error) = kept {
+                eprintln!("the run has no picture of the page after its click: {error}");
             }
-            return Ok(clicked);
         }
-        Clicked::Code(None) if !is_clicked && form.before.wants_code => false,
-        Clicked::Code(_) => !page.was_refused(),
-        Clicked::Open(errors) => !errors.is_empty() && page.requests() > 0,
-        Clicked::Not(_) => false,
-    };
+        return Ok(clicked);
+    }
+    let page = form.sheet.tab.page();
+    let has_sent = matches!(clicked, Clicked::Code(_)) || page.requests() > 0;
+    let may_be_out = is_clicked && has_sent && !page.was_refused();
     back(may_be_out.then_some(now).or(pressed_at)).await?;
     Ok(clicked)
 }
@@ -621,7 +591,7 @@ mod hand_test;
 
 #[cfg(test)]
 #[cfg(unix)]
-mod press_test;
+pub(super) mod press_test;
 
 #[cfg(test)]
 mod tests {

@@ -161,7 +161,7 @@ test("a form that waits for a mailed code asks for it once, and goes on when it 
   const code = within(await form.findByRole("region", { name: "Your turn: the code from Tideline" }));
   expect(form.getByText("The form waits for a code from your email.")).toBeTruthy();
   expect(code.getByText("Tideline sent a code to asha@example.com at 9:08 AM. Type it below and the app finishes the form.")).toBeTruthy();
-  expect(code.getByText("Nothing was sent to Tideline yet. The app keeps the page open until 9:28 AM.")).toBeTruthy();
+  expect(code.getByText("The app keeps the page open until 9:28 AM.")).toBeTruthy();
   expect(await violations()).toEqual([]);
   const send = code.getByRole<HTMLButtonElement>("button", { name: "Send the code" });
   await user.type(code.getByRole("textbox", { name: "Type the code from Tideline" }), " hQ7r Tz2");

@@ -66,8 +66,6 @@ pub(super) struct PageState {
     /// The app itself leaves the document, so a `beforeunload` dialog is accepted.
     pub leaving: bool,
     pub driver: Driver,
-    /// When the candidate last took the page, in milliseconds since 1970, UTC.
-    pub taken_at: Option<f64>,
     pub expected: Option<DialogAnswer>,
     pub dialogs: Vec<Dialog>,
     pub downloads: Vec<String>,

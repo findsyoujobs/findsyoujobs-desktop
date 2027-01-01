@@ -38,8 +38,6 @@ pub(super) struct Traffic {
     posts: Vec<Post>,
     /// When the last of them began or got its answer, or the app acted on the page.
     pub last: Option<Instant>,
-    /// When the page last sent data, by a beacon to its own site too, in milliseconds since 1970, UTC.
-    pub sent_at: f64,
 }
 
 impl Traffic {
@@ -62,14 +60,7 @@ impl Traffic {
             let is_poll = matches!(known.status, Some(1..400)) && known.request == post.request;
             known.id == post.id || is_poll && !post.holds_file()
         };
-        if kind == ResourceType::Other || !has_data || self.posts.iter().any(is_known) {
-            return;
-        }
-        let is_beacon = kind == ResourceType::Ping;
-        if !is_beacon || post.is_own_site {
-            self.sent_at = sent.wall_time * 1000.0;
-        }
-        if !is_beacon {
+        if kind != ResourceType::Other && has_data && !self.posts.iter().any(is_known) {
             self.posts.push(post);
             self.stir();
         }

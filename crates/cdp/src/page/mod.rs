@@ -275,14 +275,6 @@ impl Page {
         self.0.state.borrow().traffic.was_refused()
     }
 
-    /// Whether the page sent data after `at`, a time since the candidate last took it. Both the app and the page
-    /// count `at` in milliseconds since 1970, UTC.
-    pub fn sent_after_hand(&self, at: f64) -> bool {
-        let state = self.0.state.borrow();
-        let is_by_hand = state.taken_at.is_some_and(|taken_at| taken_at <= at);
-        is_by_hand && at <= state.traffic.sent_at
-    }
-
     /// Whether a request still runs that holds a file, or that goes to the page's own site.
     pub fn uploads(&self) -> bool {
         let state = self.0.state.borrow();

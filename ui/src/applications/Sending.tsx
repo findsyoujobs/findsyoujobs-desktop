@@ -121,7 +121,7 @@ function Going({ shell, store, form: { going, code }, step, go }: Props & Runnin
   );
 }
 
-/** Whether the app pressed submit and could not tell what came of it. Then its last picture is of the page after the press. */
+/** Whether the app could not tell if the form went out. Then its last picture is of the page after the press. */
 function wasUnsure({ status, evidence_from }: FormRun) {
   return status === "unconfirmed" || evidence_from === "user" || evidence_from === "mail";
 }

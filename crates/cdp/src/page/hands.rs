@@ -1,5 +1,3 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use serde::Deserialize;
 use tokio::sync::MutexGuard;
 
@@ -47,9 +45,6 @@ impl Page {
     pub async fn take_control(&self) -> Result<(), PageError> {
         let _input = self.0.input.lock().await;
         self.documents()?;
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let now = (now.unwrap_or_default().as_secs_f64() * 1000.0).floor();
-        self.0.state.send_modify(|state| state.taken_at = Some(now));
         self.driven_by(Driver::Candidate);
         Ok(())
     }

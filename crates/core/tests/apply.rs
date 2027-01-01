@@ -411,24 +411,6 @@ impl App {
             .await
     }
 
-    /// The candidate clicks beside the form and presses `key`, which goes to the field that has the focus then.
-    async fn types_beside(
-        &self,
-        page: &Value,
-        (key, code, by): (&str, &str, u8),
-    ) -> Result<Value, CoreError> {
-        let click = |action: &str, held: bool| json!({ "type": "mouse", "action": action, "x": 0.002, "y": 0.5, "held": held, "wheel": 0.0 });
-        let press = |down: bool| json!({ "type": "key", "down": down, "key": key, "code": code, "key_code": by });
-        let events = [
-            click("mousePressed", true),
-            click("mouseReleased", false),
-            press(true),
-            press(false),
-        ];
-        self.call("browser.input", json!({ "page": page, "events": events }))
-            .await
-    }
-
     /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
     /// the run says that the form may be out.
     async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
@@ -1622,14 +1604,19 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 /// It answers at `/slow` and `/failed` once the app gave the page a while, at `/pause` once the app looks if
 /// the page sends more, and at `/long-pause` once it does so after a failed request. At `/longest-gap` it
 /// answers the longest gap later than at `/pause`, and at `/overlap` each request when the next one comes. It
-/// refuses a request at `/refused` as Greenhouse does before its code page, and `/thanks` is a page of its own.
+/// refuses a request at `/refused` as Greenhouse does before its code page, and `/thanks` is a page of its own. The
+/// answer to `/application/failed` has the status 500, the one to `/application/refused` is the form with 422, and the one to `/application/lost` breaks off.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
     let employer = FakeLlm::site().await?;
     let (clock, waits, last) = (app.ctx.clock.clone(), app.seam.waits(), Mutex::new(None));
     employer.otherwise(move |request| {
         let (path, clock, mut waits) = (request.path.clone(), clock.clone(), waits.clone());
-        if path == "/refused" {
-            return Reply::new(428, &PAGE);
+        match path.as_str() {
+            "/refused" => return Reply::new(428, &PAGE),
+            "/application/failed" => return Reply::new(500, &PAGE),
+            "/application/refused" => return Reply::new(422, &PAGE).chunk(form),
+            "/application/lost" => return Reply::nothing().cut(),
+            _ => {}
         }
         if path == "/thanks" {
             return Reply::new(200, &PAGE).chunk(THANKFUL);
@@ -2217,12 +2204,32 @@ async fn r11_16_a_run_that_stops_after_a_press_ends_unconfirmed() -> Outcome {
     let detail = "the run stopped after the click with field_not_filled: Resume";
     assert_eq!(ended, ["unconfirmed", "submit_unconfirmed", detail]);
     assert_eq!(presses, 1);
-    let (run, _) = marked(&app, r#"drawn.textContent = "";"#).await?;
-    assert_eq!(
-        [&run["status"], &run["code"]],
-        ["failed", "field_not_filled"],
-        "it sent nothing"
+    let refused = format!(r#"{REFUSED} drawn.textContent = "";"#);
+    for sends in [r#"drawn.textContent = "";"#, &refused] {
+        let (run, _) = marked(&app, sends).await?;
+        let ended = [&run["status"], &run["code"]];
+        assert_eq!(ended, ["failed", "field_not_filled"], "{sends}");
+    }
+    app.closed().await
+}
+
+/// Chrome sends the form of the app's own press and shows it again with an error. The new page has no resume, so the
+/// app can't press again.
+#[tokio::test]
+async fn r11_16_a_form_that_loads_again_is_out_unless_the_server_refused_it() -> Outcome {
+    let app = App::ready().await?;
+    let marks_on_load = format!(
+        "if (location.pathname.startsWith('/application')) setTimeout(() => {{ {MARKS_THE_PHONE} }});"
     );
+    let refused = BY_CHROME.replace("/application", "/application/refused");
+    for (sends, status) in [(BY_CHROME, "unconfirmed"), (&refused, "failed")] {
+        let form = rillet_by_hand(NAME, sends, &marks_on_load);
+        let (employer, id) = application_on(&app, form, "").await?;
+        let form = app.applied(&id).await?;
+        let run = &form["runs"][0];
+        let ended = (&run["status"], asked_for(&employer, "/application"));
+        assert_eq!(ended, (&json!(status), 1), "{run:#}");
+    }
     app.closed().await
 }
 
@@ -2248,6 +2255,10 @@ async fn r11_16_words_that_the_candidate_cannot_see_are_not_the_pages_words() ->
         (
             r#"srcdoc='<body hidden><script>const words = "Thank you for applying.";<\/script>'"#
                 .to_owned(),
+            2,
+        ),
+        (
+            r#"srcdoc='<iframe src="/thanks" hidden></iframe>'"#.to_owned(),
             2,
         ),
         (of_the_page.to_owned(), 1),
@@ -2283,128 +2294,18 @@ const MARKS_THE_PHONE: &str = r#"const phone = document.querySelector("input[typ
   phone.ariaInvalid = "true";
   phone.insertAdjacentHTML("afterend", '<p role="alert">Please enter a valid phone number</p>');"#;
 
-/// The page listens for Return and sends the form, or the candidate presses its submit. A page that Chrome loads
-/// for the form comes back with the phone marked as wrong, and one that the server refused goes out by the app.
-#[tokio::test]
-async fn r9_5_a_form_that_the_candidate_may_have_sent_gets_no_press_of_the_app() -> Outcome {
-    let app = App::ready().await?;
-    let on_return = r#"addEventListener("keydown", (event) => event.key === "Enter" && sends());"#;
-    let by_beacon = r#"navigator.sendBeacon("/application", "the form");"#;
-    let by_chrome = r#"const own = Object.assign(document.createElement("form"), { method: "post", action: "/application" });
+const ON_RETURN: &str =
+    r#"addEventListener("keydown", (event) => event.key === "Enter" && sends());"#;
+/// The page sends the form once it has the answer to a request that holds no data, so the app hears nothing at first.
+const AFTER_A_TOKEN: &str = r#"await fetch("/slow"); await post("/application", "the form");"#;
+
+/// Chrome sends the form and loads the answer as a new page.
+const BY_CHROME: &str = r#"const own = Object.assign(document.createElement("form"), { method: "post", action: "/application" });
   own.innerHTML = '<input name="name" value="the form">';
   document.body.append(own);
   own.submit();"#;
-    let marks_on_load = format!(
-        "{on_return} if (location.pathname === '/application') setTimeout(() => {{ {MARKS_THE_PHONE} }});"
-    );
-    let refused_first = format!(
-        "if (globalThis.isRefused) {{ {BY_FETCH} {THANKS} return; }} globalThis.isRefused = true; {REFUSED}"
-    );
-    let unknown = r#"document.getElementById("form").insertAdjacentHTML("afterbegin", "<p>We have it. We will be in touch.</p>");"#;
-    for (field, hears, sends, says, status) in [
-        (NAME, on_return, BY_FETCH, unknown, "unconfirmed"),
-        (NAME, on_return, by_beacon, unknown, "unconfirmed"),
-        (NAME, on_return, BY_FETCH, MARKS_THE_PHONE, "unconfirmed"),
-        (SUBMIT, "", BY_FETCH, MARKS_THE_PHONE, "unconfirmed"),
-        (NAME, &marks_on_load, by_chrome, "", "unconfirmed"),
-        (
-            NAME,
-            on_return,
-            &refused_first,
-            MARKS_THE_PHONE,
-            "submitted",
-        ),
-        (NAME, on_return, BY_FETCH, THANKS, "submitted"),
-    ] {
-        let what = format!("{field} {sends} {says}");
-        let form = rillet_by_hand(field, &format!("{sends} {says}"), hears);
-        let (employer, id) = application_on(&app, form, "").await?;
-        app.start(&id).await?;
-        let page = app.given_away(&id, Value::is_object).await?;
-        app.types_beside(&page, ENTER).await?;
-        app.call("browser.hand_back", json!({ "page": page }))
-            .await?;
-        let form = app.ended(&id).await?;
-        let run = &form["runs"][0];
-        let ended = (&run["status"], asked_for(&employer, "/application"));
-        assert_eq!(ended, (&json!(status), 1), "{what}: {run:#}");
-        assert!(run["submitted_at"].is_i64(), "{what}: {run:#}");
-        let again = app.call("apply.start", json!({ "id": id })).await;
-        let again = again.map_err(|error| error.code()).err();
-        assert_eq!(again, Some(ErrorCode::AlreadySent), "{what}");
-    }
-    app.closed().await
-}
 
-/// Ashby's page saves each field as the candidate changes it: the lab's logs of 2026-11-04 hold 211 such requests.
-/// Return in a field does nothing on this page.
-#[tokio::test]
-async fn r9_5_a_form_that_the_candidate_corrected_still_goes_out() -> Outcome {
-    let app = App::ready().await?;
-    let saves = r#"addEventListener("input", (event) => post("/value", event.target.value));"#;
-    for presses_return in [false, true] {
-        let form = rillet_by_hand(NAME, &format!("{BY_FETCH} {THANKS}"), saves);
-        let (employer, id) = application_on(&app, form, "").await?;
-        app.start(&id).await?;
-        let page = app.given_away(&id, Value::is_object).await?;
-        app.types_beside(&page, ("k", "KeyK", 75)).await?;
-        let is_saved = async {
-            while asked_for(&employer, "/value") == 0 {
-                app.call("apply.get", json!({ "id": id })).await?;
-            }
-            Ok(())
-        };
-        app.soon(false, is_saved).await?;
-        if presses_return {
-            app.types_beside(&page, ENTER).await?;
-        }
-        app.call("browser.hand_back", json!({ "page": page }))
-            .await?;
-        let form = app.ended(&id).await?;
-        let run = &form["runs"][0];
-        let ended = (&run["status"], asked_for(&employer, "/application"));
-        assert_eq!(
-            ended,
-            (&json!("submitted"), 1),
-            "Return: {presses_return}, {run:#}"
-        );
-    }
-    app.closed().await
-}
-
-/// The candidate takes Rillet's form when the app has the resume ready and has not put it in yet. That is when the
-/// app counts 1 field less than at first.
-#[tokio::test]
-async fn r11_32_a_resume_that_waits_while_the_candidate_has_the_page_goes_in_after_it() -> Outcome {
-    let upload = r#"await post("/storage", file());"#;
-    let form = rillet(upload, &format!("{BY_FETCH} {THANKS}"));
-    let (app, employer, id) = posted(form).await?;
-    app.start(&id).await?;
-    let is_ready = async {
-        let mut first = None;
-        loop {
-            let mut events = app.ctx.events.subscribe();
-            let live = app.call("browser.pages", json!({})).await?;
-            let left = live["pages"][0]["answers"]["left"].as_u64();
-            if left.is_some_and(|left| left < *first.get_or_insert(left)) {
-                return Ok(live["pages"][0]["id"].clone());
-            }
-            while !matches!(events.recv().await?, Event::PagesChanged) {}
-        }
-    };
-    let page = app.soon(true, is_ready).await?;
-    app.call("browser.take_control", json!({ "page": page }))
-        .await?;
-    assert_eq!(asked_for(&employer, "/storage"), 0, "the page has it");
-    app.call("browser.hand_back", json!({ "page": page }))
-        .await?;
-    let form = app.ended(&id).await?;
-    let run = &form["runs"][0];
-    let forms = asked_for(&employer, "/application");
-    assert_eq!((&run["status"], forms), (&json!("submitted"), 1), "{run:#}");
-    assert_eq!(asked_for(&employer, "/storage"), 1);
-    app.closed().await
-}
+const PUZZLE: &str = "iframe[title='recaptcha challenge']";
 
 /// The page asks for the code that its site mailed, in 8 boxes as Greenhouse's page does. The next press sends the
 /// form with the code.
@@ -2412,12 +2313,15 @@ const ASKS_FOR_A_CODE: &str = r#"globalThis.hasCode = true;
   const box = '<input aria-label="Security code" maxlength="1" type="text" required>';
   document.querySelector(".ashby-application-form-submit-button").insertAdjacentHTML("beforebegin", `<fieldset><legend>Security code</legend>${box.repeat(8)}</fieldset>`);"#;
 
-/// A form whose press does what `sends` says and then asks for a code.
+/// A press that does what `sends` says and then asks for a code. The next one sends the form with the code.
+fn with_a_code(sends: &str) -> String {
+    format!(
+        r#"if (globalThis.hasCode) {{ await post("/with-code", "the form"); {THANKS} return; }} {sends} {ASKS_FOR_A_CODE}"#
+    )
+}
+
 async fn on_a_code_page(app: &App, sends: &str, types: bool) -> Outcome<(FakeLlm, Value, Value)> {
-    let with_code = format!(
-        r#"if (globalThis.hasCode) {{ await post("/with-code", "the form"); {THANKS} return; }}"#
-    );
-    let sends = format!("{with_code} {sends} {ASKS_FOR_A_CODE}");
+    let sends = with_a_code(sends);
     let (employer, id) = application_on(app, rillet_by_hand(NAME, &sends, ""), "").await?;
     let run = at_the_code(app, &id, types).await?;
     Ok((employer, id, run))
@@ -2451,7 +2355,9 @@ async fn r11_16_a_form_that_asks_for_a_code_may_be_out_unless_the_server_refused
         "if (!globalThis.isMarked) {{ globalThis.isMarked = true; {BY_FETCH} {MARKS_THE_PHONE} return; }}"
     );
     let refused_later = format!("{first_marks} {REFUSED}");
-    for sends in [BY_FETCH, UNHEARD, &refused_later] {
+    let failed = r#"await post("/application/failed", "the form");"#;
+    let lost = r#"await post("/application/lost", "the form").catch(String);"#;
+    for sends in [BY_FETCH, UNHEARD, &refused_later, failed, lost] {
         let (employer, id, run) = on_a_code_page(&app, sends, false).await?;
         let ended = [&run["status"], &run["code"]];
         assert_eq!(
