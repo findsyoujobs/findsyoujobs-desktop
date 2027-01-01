@@ -21,7 +21,7 @@ use std::fs;
 use std::path::Path;
 use std::pin::pin;
 use std::process::Command;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use chrome_clock::chrome_clock;
@@ -29,7 +29,7 @@ use findsyoujobs_core::apply::{self, page::OpenPage};
 use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
-use findsyoujobs_core::error::CoreError;
+use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
@@ -43,7 +43,7 @@ use program::write_program;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
-use tokio::sync::watch;
+use tokio::sync::{mpsc::unbounded_channel, watch};
 use tokio::task::JoinHandle;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
@@ -1055,6 +1055,45 @@ async fn r11_46_each_run_stops_until_the_setting_is_off_and_then_the_form_goes_o
         self::held_back(run).is_err(),
         "a real run has the record of a test"
     );
+    app.closed().await
+}
+
+/// The candidate presses Remove while the store writes that the app is about to press Submit.
+#[tokio::test]
+async fn r8_10_an_application_whose_form_goes_out_during_its_removal_stays_on_the_board() -> Outcome
+{
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, "Kafka").await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.stops_before_submit(false).await?;
+    let (release, released) = mpsc::channel::<()>();
+    let (reached, mut submits) = unbounded_channel();
+    app.ctx.store.before_commit(move |db| {
+        let sends = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE status = 'submitting')";
+        if db.query_row(sends, [], |row| row.get(0)).unwrap_or(false) {
+            reached.send(()).unwrap_or_default();
+            released.recv().unwrap_or_default();
+        }
+    })?;
+    app.call("apply.start", json!({ "id": id })).await?;
+    let submits = async { Ok(submits.recv().await.ok_or("the app pressed nothing")?) };
+    app.soon(true, submits).await?;
+    let application = json!({ "id": id });
+    let (removed, read) = tokio::join!(
+        app.call("applications.remove", application.clone()),
+        async {
+            for _ in 0..3 {
+                app.call("applications.get", application.clone()).await?;
+            }
+            drop(release);
+            Ok::<_, CoreError>(())
+        }
+    );
+    read?;
+    let refused = removed.err().ok_or("it left the board")?;
+    assert_eq!(refused.code(), ErrorCode::AlreadySent);
+    app.ended(&id).await?;
+    let listed = app.call("applications.list", json!({})).await?;
+    assert_eq!(listed["applications"][0]["id"], id);
     app.closed().await
 }
 
