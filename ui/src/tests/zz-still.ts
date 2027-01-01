@@ -1,0 +1,82 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { text } from "node:stream/consumers";
+import { onTestFinished } from "vitest";
+import css from "../index.css?inline";
+
+const chromes: Partial<Record<string, string>> = {
+  darwin: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  linux: "/usr/bin/google-chrome",
+  win32: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+};
+
+/** A window of this size that shows the page as the test left it. */
+export type Window = { width: number; height: number; html: string };
+
+/** The page of the test with the app's style sheet. */
+export function pageNow(): string {
+  const style = document.createElement("style");
+  style.textContent = css;
+  const { lang, dir } = document.documentElement;
+  return `<!doctype html><html lang="${lang}" dir="${dir}"><head>${style.outerHTML}</head>${document.body.outerHTML}</html>`;
+}
+
+const fonts = process.platform === "win32" ? "/@fs/" : "/@fs";
+
+/** Lays each window out in the Chrome of this computer, with the app's own fonts. Answers what `measure` says of its page, or fails after 60 s and lists what that Chrome did. `measure` runs in that Chrome, so it uses nothing from outside itself. */
+export async function laidOut<Measure>(windows: Map<string, Window>, measure: (page: Document, title: string) => Measure): Promise<Map<string, Measure>> {
+  const sheet = document.createElement("body");
+  for (const [title, { width, height, html }] of windows) {
+    const frame = Object.assign(document.createElement("iframe"), { title, srcdoc: html });
+    frame.style.cssText = `width: ${width}px; height: ${height}px; border: 0`;
+    sheet.append(frame);
+  }
+  const script = `addEventListener("load", async () => {
+    const frames = [...document.querySelectorAll("iframe")];
+    const pages = frames.map((frame) => frame.contentDocument);
+    for (const page of pages) page.body.getBoundingClientRect();
+    await Promise.all(pages.map((page) => page.fonts.ready));
+    const missing = pages.flatMap((page) => [...page.fonts]).find((font) => font.status === "error");
+    if (missing) return fetch("/failed", { method: "POST", body: "The page has no font " + missing.family + " " + missing.weight });
+    return fetch("/measures", { method: "POST", body: JSON.stringify(frames.map((frame) => [frame.title, (${measure})(frame.contentDocument, frame.title)])) });
+  })`;
+  const did: string[] = [];
+  const began = performance.now();
+  const note = (step: string): number => did.push(`${Math.round(performance.now() - began)} ms: ${step}`);
+  const server = createServer(async (asked, answer) => {
+    note(`asked for ${asked.url}`);
+    answer.on("finish", () => note(`got ${asked.url}`));
+    if (asked.url?.startsWith(fonts)) return answer.end(await readFile(decodeURIComponent(asked.url.slice(fonts.length))));
+    if (asked.url === "/measures") server.emit("measures", await text(asked));
+    if (asked.url === "/failed") server.emit("error", new Error(await text(asked)));
+    answer.setHeader("content-type", "text/html; charset=utf-8");
+    answer.end(asked.url === "/" ? `<!doctype html>${sheet.outerHTML}<script>${script}</script>` : "");
+  });
+  const profile = await mkdtemp(join(tmpdir(), "laid-out-"));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+  const flags = ["--headless", "--disable-gpu", "--no-first-run", "--use-mock-keychain", "--disable-background-networking", `--user-data-dir=${profile}`];
+  const chrome = spawn(process.execPath, ["-e", "console.error('I stand still'); setInterval(() => {}, 1000)", "--", ...flags], { stdio: ["ignore", "ignore", "pipe"] });
+  const ended = once(chrome, "close");
+  onTestFinished(async () => {
+    chrome.kill("SIGKILL");
+    await ended;
+    server.close();
+    await rm(profile, { recursive: true, force: true, maxRetries: 9 });
+  });
+  chrome.once("exit", (code, signal) => note(`ended with ${code ?? signal}`));
+  chrome.stderr.setEncoding("utf8").on("data", note);
+  const early = ended.then(() => Promise.reject(new Error("Chrome ended early")));
+  try {
+    const [measures] = await Promise.race([once(server, "measures", { signal: AbortSignal.timeout(60_000) }), early]);
+    return new Map(JSON.parse(measures) as [string, Measure][]);
+  } catch (cause) {
+    throw new Error(`Chrome sent no measures. What it did:\n${did.join("\n")}`, { cause });
+  }
+}
