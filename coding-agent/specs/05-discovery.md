@@ -564,6 +564,7 @@ CREATE TABLE company_facts (
 [R2.19]: 02-store-and-runner.md#r2-19
 [R9.3]: 09-browser.md#r9-3
 [R9.11]: 09-browser.md#r9-11
+[host]: 09-browser.md#52-the-host
 [build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [as42]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as42
 [m18]: ../../crates/store/migrations/0018_registry.sql
@@ -574,5 +575,4 @@ CREATE TABLE company_facts (
 [sri-183]: https://linear.app/srini404/issue/SRI-183
 [boards-proof]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-boards/README.md
 [registry-scan]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-25-registry-scan/README.md
-[host]: 09-browser.md#52-the-host
 [R12.26]: 12-linkedin-plugin.md#r12-26
