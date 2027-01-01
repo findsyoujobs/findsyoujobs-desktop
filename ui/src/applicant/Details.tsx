@@ -279,6 +279,7 @@ function Shown({ shell, store, known }: Props) {
           amountName={t("applicant.current_pay")}
           line={t("applicant.current_pay_line")}
           pay={facts.current_pay}
+          least={0}
           currency={home?.currency ?? null}
           keep={(current_pay) => store.save({ current_pay })}
         />

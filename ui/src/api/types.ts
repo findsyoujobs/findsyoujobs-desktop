@@ -1784,11 +1784,13 @@ export interface Facts {
   work_rights: WorkRight[];
 }
 /**
- * The least pay a year the user accepts. The amount keeps the currency they typed it in.
+ * A pay a year: the least that the user accepts, or what their job pays now. The amount keeps the
+ * currency they typed it in.
  */
 export interface PayFloor {
   /**
-   * In whole units of the currency.
+   * In whole units of the currency. 0 is the pay of a candidate with no job, and never the least
+   * that they accept.
    */
   amount: number;
   /**
@@ -6244,7 +6246,7 @@ export function readPay(value: unknown, at: string, fail: Fail): Pay {
 export function readPayFloor(value: unknown, at: string, fail: Fail): PayFloor {
   const fields = readFields(value, at, fail, ["amount", "currency"]);
   return {
-    "amount": readInteger(fields["amount"], child(at, "amount"), fail, 1, 2000000000),
+    "amount": readInteger(fields["amount"], child(at, "amount"), fail, 0, 2000000000),
     "currency": readString(fields["currency"], child(at, "currency"), fail),
   };
 }

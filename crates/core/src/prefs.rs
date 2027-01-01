@@ -58,13 +58,15 @@ pub enum JobType {
     Other,
 }
 
-/// The least pay a year the user accepts. The amount keeps the currency they typed it in.
+/// A pay a year: the least that the user accepts, or what their job pays now. The amount keeps the
+/// currency they typed it in.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PayFloor {
-    /// In whole units of the currency.
-    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = MOST_PAY)))]
+    /// In whole units of the currency. 0 is the pay of a candidate with no job, and never the least
+    /// that they accept.
+    #[cfg_attr(feature = "schema", schemars(range(min = 0, max = MOST_PAY)))]
     pub amount: u32,
     /// ISO 4217.
     pub currency: String,

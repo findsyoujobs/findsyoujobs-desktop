@@ -5994,13 +5994,13 @@
     },
     "PayFloor": {
       "additionalProperties": false,
-      "description": "The least pay a year the user accepts. The amount keeps the currency they typed it in.",
+      "description": "A pay a year: the least that the user accepts, or what their job pays now. The amount keeps the\ncurrency they typed it in.",
       "properties": {
         "amount": {
-          "description": "In whole units of the currency.",
+          "description": "In whole units of the currency. 0 is the pay of a candidate with no job, and never the least\nthat they accept.",
           "format": "uint32",
           "maximum": 2000000000,
-          "minimum": 1,
+          "minimum": 0,
           "type": "integer"
         },
         "currency": {
