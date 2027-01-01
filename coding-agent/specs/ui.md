@@ -370,7 +370,7 @@ The buttons on every page are "Back" and "Next".
 - With no AI model connected, the left column offers no "Suggest titles from my resume". It reads "No AI model is connected, so the app suggests no titles. You can connect one in the row “AI model”, or later in Settings."
 - The buttons are "Continue" and "More filters: how fresh, companies and words to skip".
 
-**Step 5, "Google Chrome".** Found, a card reads "Google Chrome 143.0.7499.110", "/Applications/Google Chrome.app · found when the app started" and "Ready", over "Chrome runs in the background on a profile of its own. Your own windows, tabs and sign-ins stay as they are." Missing, an alert reads "Google Chrome isn't on this Mac." and "Install Chrome, and this step checks itself. Other browsers don't work yet.", with "Download Chrome" and "Check again". Under it come "Applications start once Chrome is found." and "Continue without Chrome for now". The canvas says "Scans and applications start once Chrome is found.", which is false: a scan reads the job boards without Chrome (Decision taken by the agent). A Chrome that is there and does not start has a state of its own, which the canvas lacks. It reads "Google Chrome did not start" and "Open Chrome once yourself. If it does not open either, install it again.", with "Check again" and "Continue without Chrome for now".
+**Step 5, "Google Chrome".** Found, a card reads "Google Chrome 143.0.7499.110", "/Applications/Google Chrome.app · found when the app started" and "Ready", over "Chrome runs in the background on a profile of its own. Your own windows, tabs and sign-ins stay as they are." Missing, an alert reads "Google Chrome isn't on this Mac." and "Install Chrome, and this step checks itself. Other browsers don't work yet.", with "Download Chrome" and "Check again". Under it come "Applications start once Chrome is found." and "Continue without Chrome for now". The canvas says "Scans and applications start once Chrome is found.", which is false: a scan reads the job boards without Chrome (Decision taken by the agent). A Chrome that is there and does not start has a state of its own, which the canvas lacks. It reads "Google Chrome did not start" and "Open Chrome once yourself. If it does not open either, install it again.", with "Check again" and "Continue without Chrome for now". A Chrome that is too old ([`09-browser.md`, R9.9](09-browser.md#r9-9)) has a state of its own too, which the canvas lacks. It reads "Google Chrome 143.0.7499.110 is too old for the app." and "The app needs version 159.0.8154.107 or newer. Update Chrome or download it again, then check again.", with "Download Chrome" and "Check again". Under it come "Applications start once Chrome is updated." and "Continue without Chrome for now".
 
 **Step 6, "Job-search mailbox".** The line reads "The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. The app only reads. It sees the sender and the subject of each mail, and opens only mail from hiring sites, from companies you apply to, or with a subject about an application." Settings, Mailbox says the last 2 sentences in the same words. The code that they describe is `is_wanted` in `crates/core/src/mail/check.rs`.
 
@@ -594,7 +594,7 @@ Applications is a board of every application by stage. Boards: `Apps`, `AppsDark
 
 An empty column is a dashed `ring` box.
 
-**A card** is a button (`panel`, radius 14, padding 12) with a 30 px avatar (radius 9), the title (13.5 px, 600), the company (12 px), and a 34 by 24 px score badge (13 px, 800) in its tone ([section 3.5][s-tones]). An optional 22 px badge pill names a state, such as "Casey asked · a CAPTCHA" (`warnInk` on `warnSoft`) or "You logged this one" (`ink2` on `fill`). Then come the 4 segments and a footer with the next step (12 px, 700) and the meta (`mute`), such as "P0 · today", "P2 · sent Dec 7" or "Sent Nov 28".
+**A card** is a button (`panel`, radius 14, padding 12) with a 30 px avatar (radius 9), the title (13.5 px, 600), the company (12 px), and a 34 by 24 px score badge (13 px, 800) in its tone ([section 3.5][s-tones]). In a column under 206 px, the title and the company stand below the avatar and the score and take the card's whole width. Beside them the title would have less than 100 px, and "Deployed" needs 65 px. The board draws no such column. An optional 22 px badge pill names a state, such as "Casey asked · a CAPTCHA" (`warnInk` on `warnSoft`) or "You logged this one" (`ink2` on `fill`). Then come the 4 segments and a footer with the next step (12 px, 700) and the meta (`mute`), such as "P0 · today", "P2 · sent Dec 7" or "Sent Nov 28". A next step longer than the card wraps, because a date of another year, such as "Seeking referral · Dec 30, 2026", needs more than the 144 px of the narrowest card.
 
 **The 4 segments** are 4 px bars for "Tailored resume", "Cover letter", "Referral asks" and "Apply". Each one's tooltip reads its name and state, such as "Apply: stopped".
 
@@ -665,6 +665,7 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
 | "No resume" | "Write it" | The writing of the resume failed |
 | "Stopped", in grey, not counted | "Try again" | The candidate stopped it |
+| "Test run ended", in grey, not counted | "Review and send" | A test run ended before Submit ([R11.46][R11.46]) |
 
 These parts differ from the boards (Decisions taken by the agent):
 
@@ -716,6 +717,7 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | Closed | "Nothing was sent." "Tessera AI took the posting down at 11:03:20." | "Open the job" |
 | Loading | "Opening the form." | none |
 | Behind another form | "Queued for autopilot." "Autopilot fills 1 form at a time." | none |
+| A test run whose page the candidate asked for ([R11.46][R11.46]) | "This is a test run." "You can't take control, because a click of yours could send the application." | none, and "Take control" goes away |
 
 While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the place of the strip, so the candidate can type the code there. It goes away while they have control.
 
@@ -1641,6 +1643,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
 [R11.36]: 11-applier.md#r11-36
+[R11.46]: 11-applier.md#r11-46
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1
 [s12-differs]: 12-linkedin-plugin.md#56-the-ui

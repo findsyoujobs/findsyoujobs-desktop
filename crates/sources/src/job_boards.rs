@@ -65,17 +65,20 @@ pub struct JobBoard {
     pub seconds_a_job: Option<u64>,
     /// The button that takes away the box over the results: it refuses the cookies, or declines alerts by mail.
     pub dismiss: Option<String>,
-    /// What the board calls a place that it does not find by the app's name for it. A place that it can't find has an
-    /// empty text, so the search covers the whole country, and the app leaves out the jobs that are elsewhere. The name
-    /// `*` stands for every place that the row does not name.
+    /// What the board calls a place that it does not find by the app's name for it. A city that comes with its state is
+    /// the state here if the row names the state alone. A place that the board can't find has an empty text, so the
+    /// search covers the whole country, and the app leaves out the jobs that are elsewhere. The name `*` stands for every
+    /// place that the row does not name.
     #[serde(default)]
     places: HashMap<String, String>,
     /// The countries where a search names a city with its state, such as `Arlington, Virginia`, because the board takes
     /// the city's name alone for another place.
     #[serde(default)]
     pub with_state: Vec<String>,
-    /// What the board calls its whole country, if it gives no text of a job in a search with no place.
-    whole: Option<String>,
+    /// What the board calls all of a country, by the country's code, if a search with no place reads other jobs or gives
+    /// no text of a job.
+    #[serde(default)]
+    whole: HashMap<String, String>,
 }
 
 /// The attribute of a card or of its link that holds the job's id, and the job's own address with `{id}` in it.
@@ -124,7 +127,7 @@ pub struct Card {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct JobBoards {
-    /// The countries of each board that the app can't read in all of them yet, by its name.
+    /// The countries where the app can't read a board yet, by the board's name.
     pub planned: BTreeMap<String, Vec<String>>,
     #[serde(rename = "board")]
     pub rows: Vec<JobBoard>,
@@ -179,7 +182,10 @@ impl JobBoard {
         let letters = DecomposingNormalizerBorrowed::new_nfd().normalize(name);
         let plain = letters.replace('\u{304}', "");
         let plain = ComposingNormalizerBorrowed::new_nfc().normalize(&plain);
-        let known = self.places.get(&*plain).or_else(|| self.places.get("*"));
+        let state = plain.rsplit_once(", ").map(|(_, state)| state);
+        let known = (self.places.get(&*plain))
+            .or_else(|| self.places.get(state?))
+            .or_else(|| self.places.get("*"));
         known.cloned().unwrap_or_else(|| plain.into_owned())
     }
 
@@ -190,7 +196,9 @@ impl JobBoard {
     /// The address of a page of results, from 1 on. An empty place is every place that the board serves. A `+` is a space
     /// only behind the `?`.
     pub fn results(&self, title: &str, place: &str, page: usize) -> String {
-        let place = match (place, &self.whole) {
+        let mut countries = self.countries.iter();
+        let whole = countries.find_map(|country| self.whole.get(country));
+        let place = match (place, whole) {
             ("", Some(whole)) => whole,
             _ => place,
         };

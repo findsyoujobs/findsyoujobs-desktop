@@ -17,6 +17,7 @@ A new user meets onboarding on the first launch, before the rest of the app. It 
 - `onboarding-wanted` keeps titles, places, workplaces, pay and job types.
 - `onboarding-chrome` shows the version and the path of the Google Chrome on this computer, and marks the row done from the first step on. "Continue" on "What you want" then goes past the step.
 - `onboarding-chrome-missing` says that Chrome is missing, looks for it every 5 s by itself, and goes on with "Continue without Chrome for now".
+- `onboarding-chrome-old` says that Chrome is too old, and names its version and the oldest one that the app works with. "Check again" reads the version again.
 - `onboarding-chrome-failed` says that Chrome is there and did not start.
 - `onboarding-mailbox` names the resume's address, and connects the mailbox with a sign-in at Google or with an app password.
 - `onboarding-mailbox-skip` goes on with no mailbox. The row then says "Skipped · you type sign-in codes yourself".

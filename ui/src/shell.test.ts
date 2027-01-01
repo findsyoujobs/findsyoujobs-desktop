@@ -1,11 +1,14 @@
 /** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
-import { startShell } from "./shell";
-import { fakeCore, fakeDisplay } from "./tests/fakes";
+import { eventChannel, type SettingsPatch } from "./api/types";
+import { languages } from "./i18n/i18n";
+import { type Ready, startShell } from "./shell";
+import { type FakeCore, fakeCore, fakeDisplay, hold } from "./tests/fakes";
 import { useWide } from "./useWide";
 
 afterEach(() => {
@@ -24,6 +27,76 @@ test("a watcher that has stopped watching hears no later change", async () => {
   await vi.waitFor(() => expect(store.read().phase).toBe("ready"));
   expect(stayed).toHaveBeenCalled();
   expect(left).not.toHaveBeenCalled();
+});
+
+async function ready(core: FakeCore, moved: () => void = () => undefined) {
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay();
+  const store = startShell(moved);
+  await vi.waitFor(() => expect(store.read().phase).toBe("ready"));
+  return { shell: () => store.read() as Ready, subscribe: store.subscribe };
+}
+
+async function changeElsewhere(core: FakeCore, input: SettingsPatch): Promise<void> {
+  await core.answer("dispatch", { name: "settings.update", input });
+  await emit(eventChannel, { type: "settings.changed" });
+}
+
+test("a pick made while the words of a new language load stays picked", async () => {
+  const core = fakeCore();
+  const { shell, subscribe } = await ready(core);
+  const { load } = languages.de;
+  let answer = (): void => undefined;
+  const wait = new Promise<void>((resolve) => (answer = resolve));
+  const loads = vi.spyOn(languages.de, "load").mockImplementationOnce(load).mockImplementationOnce(() => wait.then(load));
+  const german = shell().save({ language: "de" });
+  await vi.waitFor(() => expect(loads).toHaveBeenCalledTimes(2));
+  const dark = shell().save({ theme: "dark" });
+  const picked: string[] = [];
+  subscribe(() => picked.push(shell().picked.theme));
+  answer();
+  expect(await Promise.all([german, dark])).toEqual([true, true]);
+  expect(new Set(picked)).toEqual(new Set(["dark"]));
+});
+
+test("SRI-176: only a country changed outside the page tells the search that it moved", async () => {
+  const core = fakeCore();
+  const moved = vi.fn();
+  const { shell } = await ready(core, moved);
+  await changeElsewhere(core, { theme: "dark" });
+  await vi.waitFor(() => expect(shell().settings.theme).toBe("dark"));
+  expect(moved).not.toHaveBeenCalled();
+  await changeElsewhere(core, { country: "DE" });
+  await vi.waitFor(() => expect(shell().picked.country).toBe("DE"));
+  expect(moved).toHaveBeenCalledOnce();
+});
+
+test("SRI-176: a change from outside waits for the user's own save, and both hold", async () => {
+  const core = fakeCore();
+  const { shell } = await ready(core);
+  await core.answer("dispatch", { name: "settings.update", input: { language: "de" } });
+  const release = hold(core, "settings.update");
+  const saved = shell().save({ theme: "dark" });
+  await emit(eventChannel, { type: "settings.changed" });
+  expect(core.sent.at(-1)?.name).toBe("settings.update");
+  expect(shell().picked.theme).toBe("dark");
+  release();
+  expect(await saved).toBe(true);
+  await vi.waitFor(() => expect(core.sent.at(-1)?.name).toBe("settings.get"));
+  await vi.waitFor(() => expect(shell().picked).toMatchObject({ theme: "dark", language: "de" }));
+  expect(document.documentElement).toMatchObject({ lang: "de" });
+});
+
+test("SRI-176: a change from outside that does not read is reported, and the next one shows", async () => {
+  const core = fakeCore();
+  const { shell } = await ready(core);
+  core.refusals.set("settings.get", { code: "store_failed", detail: "the disk is gone" });
+  await changeElsewhere(core, { theme: "dark" });
+  await vi.waitFor(() => expect(core.reported).toEqual([expect.objectContaining({ action: "settings.get", code: "store_failed" })]));
+  expect(shell().settings.theme).toBe("system");
+  core.refusals.delete("settings.get");
+  await changeElsewhere(core, { language: "fr" });
+  await vi.waitFor(() => expect(shell().settings).toMatchObject({ theme: "dark", language: "fr" }));
 });
 
 test("a screen that leaves stops listening for the window's width", () => {
