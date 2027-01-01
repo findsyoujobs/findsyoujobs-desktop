@@ -1656,6 +1656,7 @@
       "already_invited": "Zaproszenie do tej osoby było już od Ciebie.",
       "asks_for_email": "{{site}} prosi o jej adres e-mail, więc nic nie wyszło.",
       "no_invite": "{{site}} nie pozwala jej zaprosić, więc nic nie wyszło.",
+      "person_gone": "Jej strony nie ma już na {{site}}, więc nic nie wyszło.",
       "already_connected": "Jesteście już w kontaktach, więc zaproszenie nie wyszło.",
       "not_connected": "{{site}} nie przyjmuje wiadomości do tej osoby, więc nic nie wyszło.",
       "draft_in_the_way": "Twoja wiadomość do tej osoby czeka niewysłana. Aplikacja jej nie ruszyła i nic nie wysłała.",

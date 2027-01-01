@@ -1644,6 +1644,7 @@
       "already_invited": "Vous aviez déjà invité cette personne.",
       "asks_for_email": "{{site}} demande son adresse e-mail, donc rien n'est parti.",
       "no_invite": "{{site}} ne propose pas de l'inviter, donc rien n'est parti.",
+      "person_gone": "Sa page n'est plus sur {{site}}, donc rien n'est parti.",
       "already_connected": "Vous êtes déjà en relation, donc aucune invitation n'est partie.",
       "not_connected": "{{site}} n'accepte pas de message pour cette personne, donc rien n'est parti.",
       "draft_in_the_way": "Un de vos messages à cette personne attend sans être envoyé. L'app n'y a pas touché et n'a rien envoyé.",
