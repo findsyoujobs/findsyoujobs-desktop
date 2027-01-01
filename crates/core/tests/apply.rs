@@ -2539,7 +2539,7 @@ addEventListener("keydown", solves);"#
     app.closed().await
 }
 
-/// Ashby's page saves each field as the candidate changes it: the lab's logs of 2026-11-04 hold 211 such requests.
+/// Ashby's page saves each field as the candidate changes it: the lab's logs of 2026-11-04 hold 120 such requests.
 /// Return in a field does nothing on this page, and the app can't tell that.
 #[tokio::test]
 async fn r9_5_a_form_that_the_candidate_corrected_goes_out_unless_they_pressed_return() -> Outcome {
