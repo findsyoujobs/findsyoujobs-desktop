@@ -8,11 +8,11 @@ type Payer = readonly [name: string, pays: Pays, words: string];
 export function payers(atMost: string): readonly Payer[] {
   return [
     ["a key", { connects: { provider: "openai", key: "sk-test-key-WXYZ" } }, `Each call likely costs less than ${atMost}.`],
-    ["a plan, and paid extra usage off", { connects: { provider: "claude" } }, "Each call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra."],
-    ["a plan, and paid extra usage on", { connects: { provider: "claude" }, allowsExtra: true }, "Each call uses your plan. It costs extra only if the plan is used up."],
+    ["a plan, and paid extra usage off", { connects: { provider: "claude" } }, "On your plan. Can cost extra once the plan is used up."],
+    ["a plan, and paid extra usage on", { connects: { provider: "claude" }, allowsExtra: true }, "On your plan. Costs extra once the plan is used up."],
     ["a plan with a key", { connects: { provider: "zai-coding", key: "sk-test-key-WXYZ" } }, "Your plan covers each call."],
     ["a model on this computer", { connects: { provider: "local" } }, "Each call costs nothing."],
-    ["a provider the app could not read", { connects: null }, `On a plan, a call costs extra only if the plan is used up. If you pay for each call, it likely costs less than ${atMost}.`],
+    ["a provider the app could not read", { connects: null }, `Each call likely costs less than ${atMost}, or runs on your plan.`],
   ];
 }
 

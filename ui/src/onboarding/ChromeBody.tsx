@@ -30,7 +30,9 @@ function Found({ shell: { t }, chrome }: { shell: Ready; chrome: InstalledChrome
   );
 }
 
-function Missing({ shell: { t, system }, store }: Props) {
+type Lack = { title: string; line: string; waits: string };
+
+function Lacking({ shell: { t }, store, lack }: Props & { lack: Lack }) {
   const way = "inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-13.5";
   return (
     <>
@@ -39,8 +41,8 @@ function Missing({ shell: { t, system }, store }: Props) {
           <Icon name="alert" size={17} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="text-14 font-bold">{t(`onboarding.chrome.missing.${system}`)}</p>
-          <p className="text-13 leading-1.5 text-ink2">{t("onboarding.chrome.install")}</p>
+          <p className="text-14 font-bold">{lack.title}</p>
+          <p className="text-13 leading-1.5 text-ink2">{lack.line}</p>
           <div className="flex flex-wrap gap-2 pt-1">
             <button type="button" onClick={store.download} className={`${way} bg-acc font-bold text-white`}>
               {t("onboarding.chrome.download")}
@@ -53,21 +55,23 @@ function Missing({ shell: { t, system }, store }: Props) {
           </div>
         </div>
       </div>
-      <p className="text-13.5 leading-1.55 text-ink2">{t("onboarding.chrome.waits")}</p>
+      <p className="text-13.5 leading-1.55 text-ink2">{lack.waits}</p>
     </>
   );
 }
 
 /** What the app knows of Google Chrome, and how the user gets it. */
 export function ChromeBody({ shell, store, answer }: Props & { answer: Answer | undefined }) {
-  const { t } = shell;
+  const { t, system } = shell;
   switch (answer?.phase) {
     case undefined:
       return null;
     case "ready":
       return <Found shell={shell} chrome={answer.chrome} />;
     case "missing":
-      return <Missing shell={shell} store={store} />;
+      return <Lacking shell={shell} store={store} lack={{ title: t(`onboarding.chrome.missing.${system}`), line: t("onboarding.chrome.install"), waits: t("onboarding.chrome.waits") }} />;
+    case "old":
+      return <Lacking shell={shell} store={store} lack={{ title: t("onboarding.chrome.old", { version: answer.version }), line: t("onboarding.chrome.update", { needs: answer.needs }), waits: t("onboarding.chrome.waits_update") }} />;
     case "failed":
       return <Failure t={t} title={t("onboarding.chrome.failed")} line={t("onboarding.chrome.reinstall")} error={answer.error} again={t("onboarding.chrome.check")} retry={store.ask} isWarning />;
   }
