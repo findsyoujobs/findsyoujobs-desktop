@@ -16,6 +16,9 @@ pub(super) const READS: &str = "SELECT count(*) FROM operations WHERE kind = 'ma
 const CHECKS: &str =
     "SELECT count(*) FROM operations WHERE kind = 'mail_check' AND state = 'succeeded'";
 const FAILED: &str = "SELECT count(*) FROM operations WHERE kind = 'mail' AND state = 'failed'";
+/// The reads whose mail was no longer there.
+pub(super) const GONE: &str = "SELECT count(*) FROM operations
+    WHERE kind = 'mail' AND state = 'failed' AND error_code = 'mail_gone'";
 pub(super) const IS_RECEIPT: &str = r#"{"kind": "confirmation"}"#;
 
 /// A receipt whose words no rule of the app knows.
@@ -513,6 +516,32 @@ async fn r10_4b_a_mail_outside_the_picked_folder_goes_to_no_model() -> Outcome {
     fake.script(streamed(IS_RECEIPT));
     app.check().await?;
     assert_eq!(app.stage(&id).await?, "applied");
+    Ok(())
+}
+
+/// A server that numbers a folder anew can give the old number of a mail to another mail.
+#[tokio::test]
+async fn r10_4b_a_mail_is_not_fetched_by_an_old_number_or_from_a_folder_that_is_gone() -> Outcome {
+    for is_gone in [true, false] {
+        let (app, fake, id) = beside_a_folder().await?;
+        if is_gone {
+            app.mail.close_folders(Some("[NONEXISTENT] no such folder"));
+        } else {
+            app.mail.renumber("INBOX")?;
+        }
+        app.lets_a_model_read(true).await?;
+        app.settled().await?;
+        let asked = app.mail.commands().join("\n");
+        assert!(!asked.contains("UID FETCH"), "gone: {is_gone}, {asked}");
+        assert_eq!(app.count(GONE).await?, 1, "gone: {is_gone}");
+        assert_eq!(app.gave_up_by(&id).await?, "mail_gone");
+
+        app.mail.close_folders(None);
+        fake.script(streamed(IS_RECEIPT));
+        app.check().await?;
+        assert_eq!(app.stage(&id).await?, "applied", "gone: {is_gone}");
+        assert_eq!(fake.requests().len(), 1, "gone: {is_gone}");
+    }
     Ok(())
 }
 

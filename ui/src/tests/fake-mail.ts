@@ -2,11 +2,6 @@ import { expect } from "vitest";
 import type { Input } from "../api/client";
 import { type ErrorCode, errorCodes, type MailboxStatus, type MailFolder, type MailSignal, type MailStatus } from "../api/types";
 
-const folders: readonly MailFolder[] = [
-  { name: "INBOX", label: "INBOX" },
-  { name: "Jobs &ANw-", label: "Jobs Ü" },
-];
-
 /** What the app gives the user's browser to show in English, whichever way a sign-in ends. */
 export const goodbye = {
   connected: "Your mailbox is connected",
@@ -39,6 +34,10 @@ export function mail(more: Partial<MailSignal> = {}): MailSignal {
 export function fakeMail() {
   let status: MailStatus = { is_on: false, agreed_at: null, uses_model: false, mailbox: null, is_checking: false };
   let signals: MailSignal[] = [];
+  let folders: readonly MailFolder[] = [
+    { name: "INBOX", label: "INBOX" },
+    { name: "Jobs &ANw-", label: "Jobs Ü" },
+  ];
 
   function change(next: Partial<MailboxStatus>): void {
     if (status.mailbox) status = { ...status, mailbox: { ...status.mailbox, ...next } };
@@ -76,6 +75,10 @@ export function fakeMail() {
       const whole: MailboxStatus = { provider: "imap", address: "asha@example.com", host: "imap.example.com", port: 993, reads: { folder: null, label: null }, read_at: null, error_code: null };
       status = { ...status, is_on: true, agreed_at: 0, mailbox: { ...whole, ...mailbox } };
       signals = kept;
+    },
+    /** The folders that the mailbox has from now on. */
+    has(now: readonly MailFolder[]): void {
+      folders = now;
     },
     /** Ends a check, and gives the event the core sends for it. */
     end(how: MailSignal[] | ErrorCode) {

@@ -1070,6 +1070,7 @@
     "mail_app_refused": "El proveedor de correo rechazó esta copia de la app, no tu cuenta. Conecta un buzón de otra forma o inténtalo de nuevo después de actualizar la app.",
     "mail_unregistered": "Esta versión de la app aún no puede iniciar sesión con este proveedor. Elige otra forma de conectar un buzón.",
     "mail_unreachable": "La app no pudo conectar con el servidor de correo. Revisa tu red y, si los escribiste, el nombre y el puerto del servidor.",
+    "mail_folder_gone": "Tu buzón ya no tiene la carpeta o etiqueta que lee la app. Elige otra.",
     "mail_unreadable": "La app no pudo leer lo que envió el servidor de correo.",
     "mail_timeout": "No llegó a tiempo ningún correo con un código o un enlace.",
     "mail_unparseable": "La respuesta del modelo de IA sobre este correo no tenía la forma que la app puede leer.",

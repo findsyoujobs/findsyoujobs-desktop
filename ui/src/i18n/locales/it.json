@@ -1070,6 +1070,7 @@
     "mail_app_refused": "Il fornitore di posta ha rifiutato questa copia dell'app, non il tuo account. Collega una casella in un altro modo, o riprova dopo un aggiornamento dell'app.",
     "mail_unregistered": "Questa versione dell'app non può ancora accedere con questo fornitore. Scegli un altro modo per collegare una casella di posta.",
     "mail_unreachable": "L'app non ha raggiunto il server di posta. Controlla la tua rete e, se li hai scritti, il nome e la porta del server.",
+    "mail_folder_gone": "La tua casella di posta non ha più la cartella o l'etichetta che l'app legge. Scegline un'altra.",
     "mail_unreadable": "L'app non è riuscita a leggere ciò che ha inviato il server di posta.",
     "mail_timeout": "Non è arrivata in tempo nessuna email con un codice o un link.",
     "mail_unparseable": "La risposta del modello di IA su questa email non aveva la forma che l'app sa leggere.",

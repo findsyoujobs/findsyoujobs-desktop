@@ -279,7 +279,7 @@ async fn r10_4b_a_label_holds_its_own_mail_and_what_the_candidate_puts_in_it() -
     let read = part(&mut mailbox, "Jobs/R&D-team", read.cursor.as_deref()).await?;
     assert_eq!(subjects(&read), ["other"]);
     let gone = mailbox.newer("No such label", None, SINCE).await;
-    assert!(matches!(gone, Err(Failure::Unreadable(_))));
+    assert!(matches!(gone, Err(Failure::NoFolder)));
     Ok(())
 }
 

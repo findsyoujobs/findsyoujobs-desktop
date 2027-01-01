@@ -17,6 +17,8 @@ pub enum Failure {
     Denied,
     /// The provider refused the app itself, whoever signs in. It holds the provider's own words.
     AppRefused(String),
+    /// The mailbox has no folder or label with this name.
+    NoFolder,
     /// The server answered something the app can't use.
     Unreadable(String),
 }
@@ -28,6 +30,7 @@ impl fmt::Display for Failure {
             Self::Refused => formatter.write_str("the mail server refused the sign-in"),
             Self::Denied => formatter.write_str("the candidate did not let the app read the mail"),
             Self::AppRefused(words) => formatter.write_str(words),
+            Self::NoFolder => formatter.write_str("the mailbox has no such folder or label"),
             Self::Unreadable(why) => write!(formatter, "the mail server's answer: {why}"),
         }
     }

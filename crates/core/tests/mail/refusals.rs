@@ -85,6 +85,24 @@ async fn a_server_with_no_room_for_a_sign_in_says_nothing_about_the_password() -
 }
 
 #[tokio::test]
+async fn r10_4b_a_folder_that_the_mailbox_no_longer_has_says_so_until_it_is_back() -> Outcome {
+    let app = App::connected().await?;
+    for (answer, says) in [
+        ("[NONEXISTENT] Unknown Mailbox: Jobs", "mail_folder_gone"),
+        ("Mailbox doesn't exist: Jobs", "mail_folder_gone"),
+        ("[INUSE] Try later", "mail_unreachable"),
+    ] {
+        app.mail.close_folders(Some(answer));
+        let status = app.check().await?;
+        assert_eq!(status["mailbox"]["error_code"], says, "{answer}");
+    }
+    app.mail.close_folders(None);
+    let status = app.check().await?;
+    assert_eq!(status["mailbox"]["error_code"], Value::Null);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r10_4_a_mailbox_is_kept_only_when_the_server_takes_the_password() -> Outcome {
     let app = App::new().await?;
     app.call("mail.enable", json!({})).await?;

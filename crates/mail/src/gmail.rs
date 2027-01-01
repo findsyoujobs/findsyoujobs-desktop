@@ -230,10 +230,7 @@ impl Mailbox {
     ) -> Result<Part, Failure> {
         let label = match folder {
             ALL => None,
-            name => {
-                let label = self.label(name).await?;
-                Some(label.ok_or_else(|| unreadable("the mailbox has no such label"))?)
-            }
+            name => Some(self.label(name).await?.ok_or(Failure::NoFolder)?),
         };
         let label = label.as_deref();
         let (history, after) = match from.and_then(|from| from.split_once(' ')) {

@@ -101,14 +101,14 @@ fn answer(state: &State, opened: &mut Option<String>, command: &str) -> (Vec<u8>
             .collect()),
         ["EXAMINE", ..] => {
             let name = quoted(command.trim_start_matches("EXAMINE "));
-            *opened = Some(name);
+            *opened = state.closed.is_none().then_some(name);
             match folder(opened) {
                 Some(folder) => ok(format!(
                     "* {} EXISTS\r\n* OK [UIDVALIDITY {}] is valid\r\n",
                     folder.mails.len(),
                     folder.uid_validity
                 )),
-                None => no("[NONEXISTENT] no such folder"),
+                None => no(state.closed.as_deref().unwrap_or("[NONEXISTENT] none")),
             }
         }
         ["UID", "SEARCH", by, value] => match folder(opened) {

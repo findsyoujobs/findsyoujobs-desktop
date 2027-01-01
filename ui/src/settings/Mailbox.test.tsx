@@ -137,6 +137,21 @@ test("a folder the server no longer has stays on the screen under its own name",
   expect(menu.selectedOptions[0]?.textContent).toBe("Old");
 });
 
+test("R10.4b: a picked label that got a new name says that it is gone, and the list offers the new name", async () => {
+  const { core, user } = await launch(connected({ reads: { folder: "Jobs", label: "Jobs" } }));
+  const menu = () => screen.findByRole<HTMLSelectElement>("combobox", { name: "Folder or label" });
+  expect((await menu()).selectedOptions[0]?.textContent).toBe("Jobs");
+  core.mail.has([{ name: "Work", label: "Work" }]);
+  await press(user, "Check now");
+  await emit(eventChannel, core.mail.end("mail_folder_gone"));
+  const words = "Your mailbox no longer has the folder or label that the app reads. Pick another one.";
+  expect(within(await screen.findByRole("alert")).getByText(words)).toBeTruthy();
+  await screen.findByRole("option", { name: "Work" });
+  expect((await menu()).selectedOptions[0]?.textContent).toBe("Jobs");
+  await user.selectOptions(await menu(), "Work");
+  await waitFor(() => expect(asked(core, "mail.settings.set")).toEqual([{ reads: { folder: "Work" } }]));
+});
+
 test("Check now shows that the app reads, and the mails it kept show when it is done", async () => {
   const { core, user } = await launch(connected());
   await screen.findByText("Not read yet.");

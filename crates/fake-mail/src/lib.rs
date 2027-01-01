@@ -41,6 +41,7 @@ struct State {
     commands: Vec<String>,
     connections: usize,
     refusal: Option<String>,
+    closed: Option<String>,
     breaks_on: Option<String>,
     held: Option<Held>,
 }
@@ -165,6 +166,11 @@ impl FakeMail {
     /// Answers each sign-in with `NO` and this text, until `None` ends it.
     pub fn refuse(&self, answer: Option<&str>) {
         locked(&self.state).refusal = answer.map(str::to_owned);
+    }
+
+    /// Opens no folder, and answers with `NO` and this text, until `None` ends it.
+    pub fn close_folders(&self, answer: Option<&str>) {
+        locked(&self.state).closed = answer.map(str::to_owned);
     }
 
     /// Breaks the connection off at each command that holds this text, until `None` ends it.

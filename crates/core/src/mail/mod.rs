@@ -644,6 +644,7 @@ impl From<Failure> for CoreError {
             Failure::Refused => ErrorCode::MailRefused,
             Failure::Denied => ErrorCode::MailDenied,
             Failure::AppRefused(_) => ErrorCode::MailAppRefused,
+            Failure::NoFolder => ErrorCode::MailFolderGone,
             Failure::Unreadable(_) => ErrorCode::MailUnreadable,
         };
         Self::new(code, failure.to_string())

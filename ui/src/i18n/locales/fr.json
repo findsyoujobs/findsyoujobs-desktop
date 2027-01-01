@@ -1070,6 +1070,7 @@
     "mail_app_refused": "Le fournisseur de messagerie a refusé cette copie de l'app, pas votre compte. Connectez une boîte mail autrement, ou réessayez après une mise à jour de l'app.",
     "mail_unregistered": "Cette version de l'app ne peut pas encore se connecter chez ce fournisseur. Choisissez une autre façon de connecter une boîte mail.",
     "mail_unreachable": "L'app n'a pas pu joindre le serveur de messagerie. Vérifiez votre réseau, ainsi que le nom et le port du serveur si vous les avez saisis.",
+    "mail_folder_gone": "Votre boîte mail n'a plus le dossier ou le libellé que l'app lit. Choisissez-en un autre.",
     "mail_unreadable": "L'app n'a pas pu lire ce que le serveur de messagerie a envoyé.",
     "mail_timeout": "Aucun mail avec un code ou un lien n'est arrivé à temps.",
     "mail_unparseable": "La réponse du modèle d'IA sur ce mail n'avait pas la forme que l'app peut lire.",

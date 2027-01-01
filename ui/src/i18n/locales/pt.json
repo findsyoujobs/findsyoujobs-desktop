@@ -1070,6 +1070,7 @@
     "mail_app_refused": "O provedor de e-mail recusou esta cópia do app, não a sua conta. Conecte uma caixa de e-mail de outra forma ou tente de novo depois de atualizar o app.",
     "mail_unregistered": "Esta versão do app ainda não consegue entrar com este provedor. Escolha outra forma de conectar uma caixa de e-mail.",
     "mail_unreachable": "O app não conseguiu acessar o servidor de e-mail. Verifique sua rede e, se você os digitou, o nome e a porta do servidor.",
+    "mail_folder_gone": "Sua caixa de e-mail não tem mais a pasta ou o marcador que o app lê. Escolha outra opção.",
     "mail_unreadable": "O app não conseguiu ler o que o servidor de e-mail enviou.",
     "mail_timeout": "Nenhum e-mail com código ou link chegou a tempo.",
     "mail_unparseable": "A resposta do modelo de IA sobre este e-mail não tinha a forma que o app consegue ler.",

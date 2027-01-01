@@ -11,7 +11,7 @@ The app reads the mail that answers the user's applications. A receipt, a reject
 - `mail-route` offers Google's sign-in for a Gmail address that the user types under "Other mailbox".
 - `mail-connect` connects a mailbox with an address, a server, a port and an app password, and reads nothing before the user picks what it may read.
 - `mail-refused` keeps the form when the server refuses the password, and names the reason and the code `mail_refused`.
-- `mail-scope` lets the app read all mail, or 1 folder or label.
+- `mail-scope` lets the app read all mail, or 1 folder or label. If the mailbox no longer has that folder or label, the page says so and lists the ones that are there.
 - `mail-move` moves an application when a mail answers it, and marks its card with "New mail" until the user opens it.
 - `mail-in-application` shows "From your mail" in the application, and "Your mail" with the sender and the subject in its history.
 - `mail-next-step` shows "Coding test, due" with a date on a card.

@@ -2,7 +2,7 @@
 //! read goes to no model.
 
 use super::google::AtGoogle;
-use super::reads_again::{IS_RECEIPT, READS, receipt};
+use super::reads_again::{GONE, IS_RECEIPT, READS, receipt};
 use super::web::google::FakeGoogle;
 use super::*;
 use model::{connect_to, streamed};
@@ -47,6 +47,7 @@ async fn r10_4b_a_mail_that_left_its_gmail_folder_goes_to_no_model() -> Outcome 
         at.app.lets_a_model_read(true).await?;
         at.app.settled().await?;
         assert_eq!(at.app.count(READS).await?, 1, "{how} {folder}");
+        assert_eq!(at.app.count(GONE).await?, 1, "{how} {folder}");
         at.app.check().await?;
         assert_eq!(fake.requests().len(), 0, "{how} {folder}");
         assert_eq!(at.app.gave_up_by(&id).await?, "mail_gone");

@@ -44,7 +44,7 @@ pub struct SignIn {
     pub password: String,
 }
 
-/// Whether a server that refused a sign-in says that the password is not why (RFC 5530).
+/// Whether a server that said no says that it can say yes later (RFC 5530).
 fn is_busy(answer: &str) -> bool {
     ["[UNAVAILABLE]", "[INUSE]", "[LIMIT]", "[SERVERBUG]"]
         .iter()
@@ -166,19 +166,26 @@ impl Mailbox {
             .collect())
     }
 
-    /// Opens a folder read-only, and returns its UIDVALIDITY. A new value means that every uid the
-    /// app knows of the folder is worth nothing.
-    async fn examine(&mut self, folder: &str) -> Result<u32, Failure> {
+    /// Opens a folder read-only, and returns its UIDVALIDITY, or `None` when the mailbox has no such
+    /// folder. A new value means that every uid the app knows of the folder is worth nothing.
+    async fn examine(&mut self, folder: &str) -> Result<Option<u32>, Failure> {
         if let Some((name, validity)) = &self.opened
             && name == folder
         {
-            return Ok(*validity);
+            return Ok(Some(*validity));
         }
-        let validity = self.session.examine(folder).await?.uid_validity;
-        let validity = validity
+        let opened = match self.session.examine(folder).await {
+            Err(ImapError::No(answer)) if is_busy(&answer) => {
+                return Err(Failure::Unreachable("it opens no folder now".to_owned()));
+            }
+            Err(ImapError::No(_)) => return Ok(None),
+            opened => opened?,
+        };
+        let validity = opened
+            .uid_validity
             .ok_or_else(|| Failure::Unreadable("the folder has no UIDVALIDITY".to_owned()))?;
         self.opened = Some((folder.to_owned(), validity));
-        Ok(validity)
+        Ok(Some(validity))
     }
 
     /// The mail of a folder after `from`, the lowest uid first. With no `from`, or one from before
@@ -190,7 +197,7 @@ impl Mailbox {
         from: Option<&str>,
         since: i64,
     ) -> Result<Part, Failure> {
-        let validity = self.examine(folder).await?;
+        let validity = self.examine(folder).await?.ok_or(Failure::NoFolder)?;
         let last = from
             .and_then(numbers)
             .filter(|(known, _)| *known == validity)
@@ -245,7 +252,7 @@ impl Mailbox {
     /// 1 whole mail, or `None` when this folder does not hold it now.
     pub async fn mail(&mut self, folder: &str, id: &str) -> Result<Option<Mail>, Failure> {
         let validity = self.examine(folder).await?;
-        let Some((_, uid)) = numbers(id).filter(|(known, _)| *known == validity) else {
+        let Some((_, uid)) = numbers(id).filter(|(known, _)| Some(*known) == validity) else {
             return Ok(None);
         };
         let query = format!("(UID BODY.PEEK[]<0.{MOST_BYTES}>)");

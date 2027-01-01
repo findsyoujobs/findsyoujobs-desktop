@@ -79,8 +79,9 @@ export function startMailbox(changed: () => void): MailboxStore {
     if (listening) return;
     listening = true;
     try {
-      await on("operation.changed", ({ kind }) => {
+      await on("operation.changed", ({ kind, error_code }) => {
         if (kind === "mail_check" || kind === "mail") void reread().catch(refused);
+        if (error_code === "mail_folder_gone") void listPicked();
       });
     } catch (error: unknown) {
       listening = false;

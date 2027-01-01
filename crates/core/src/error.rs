@@ -132,6 +132,7 @@ pub enum ErrorCode {
     MailAppRefused,
     MailUnregistered,
     MailUnreachable,
+    MailFolderGone,
     MailUnreadable,
     MailTimeout,
     MailUnparseable,

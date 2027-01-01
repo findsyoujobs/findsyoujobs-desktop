@@ -1062,6 +1062,7 @@
     "mail_app_refused": "The mail provider refused this copy of the app, not your account. Connect a mailbox another way, or try again after an update of the app.",
     "mail_unregistered": "This version of the app can't sign in with this provider yet. Pick another way to connect a mailbox.",
     "mail_unreachable": "The app could not reach the mail server. Check your network, and the server's name and port if you typed them.",
+    "mail_folder_gone": "Your mailbox no longer has the folder or label that the app reads. Pick another one.",
     "mail_unreadable": "The app could not read what the mail server sent.",
     "mail_timeout": "No mail with a code or link came in time.",
     "mail_unparseable": "The AI model's answer about this mail was not in the form the app can read.",

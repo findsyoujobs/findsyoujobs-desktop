@@ -195,6 +195,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "mail_app_refused",
             "mail_unregistered",
             "mail_unreachable",
+            "mail_folder_gone",
             "mail_unreadable",
             "mail_timeout",
             "mail_unparseable",
