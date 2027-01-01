@@ -75,12 +75,17 @@ impl App {
 
     /// What the scan that ended with these events did with its only board.
     pub async fn report_of(&self, events: &[Value]) -> Result<Value, Box<dyn Error>> {
+        Ok(self.reports_of(events).await?[0].clone())
+    }
+
+    /// What the scan that ended with these events did with each of its boards.
+    async fn reports_of(&self, events: &[Value]) -> Result<Value, Box<dyn Error>> {
         assert_eq!(last(events, "state"), "succeeded");
         let sql = "SELECT result FROM operations WHERE kind = 'scan' ORDER BY rowid DESC LIMIT 1";
         let read = |db: &findsyoujobs_store::Connection| {
             Ok(db.query_row(sql, [], |row| row.get::<_, Value>(0))?)
         };
-        Ok(self.ctx.store.read(read).await?["boards"][0].clone())
+        Ok(self.ctx.store.read(read).await?["boards"].clone())
     }
 }
 
@@ -216,6 +221,51 @@ async fn the_live_count_holds_the_jobs_whose_pages_wait_for_a_later_scan() -> Ou
         .filter_map(|event| event["progress_note"].as_str())
         .collect();
     assert_eq!(notes.last(), Some(&"1/1/103"));
+    Ok(())
+}
+
+/// BambooHR lists 101 jobs and its first page takes a while. Meanwhile Greenhouse lists the 101st at the same link.
+#[tokio::test]
+async fn a_job_past_the_100th_page_that_another_board_adds_meanwhile_counts_1_time() -> Outcome {
+    let boards = Boards::default();
+    bamboo(&boards, 1..=101);
+    let (page, list) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    let text = json!({ "result": { "jobOpening": { "description": DUTIES } } }).to_string();
+    boards.set(&page_of(1), Page::After(page.clone(), text));
+    let mut job = greenhouse_job(101, "Engineer 101", "Pune, India", "2026-12-20T09:00:00Z");
+    job["absolute_url"] = json!("https://acme.bamboohr.com/careers/101");
+    let listed = json!({ "jobs": [job] }).to_string();
+    boards.set(GREENHOUSE_API, Page::After(list.clone(), listed));
+    let app = App::open(boards).await?;
+    app.follow(&[BAMBOO, GREENHOUSE]).await?;
+    let in_order = async {
+        let mut seen = app.server.seen.subscribe();
+        while app.reads_of(&page_of(1)) == 0 {
+            seen.changed().await?;
+        }
+        let mut events = app.ctx.events.subscribe();
+        list.notify_one();
+        while app.titles(json!({})).await?.is_empty() {
+            events.recv().await?;
+        }
+        page.notify_one();
+        Ok::<_, Box<dyn Error>>(())
+    };
+    let (events, in_order) = tokio::join!(app.scan(), in_order);
+    in_order?;
+    let events = events?;
+    assert_eq!(app.titles(json!({ "limit": 200 })).await?.len(), 101);
+    let mut notes = events
+        .iter()
+        .filter_map(|event| event["progress_note"].as_str());
+    assert_eq!(notes.next_back(), Some("2/2/101"));
+    let reports = app.reports_of(&events).await?;
+    let mut reports = reports.as_array().into_iter().flatten();
+    let bamboo = reports.find(|board| board["source"] == "bamboohr");
+    assert_eq!(
+        counts(bamboo.ok_or("no report of BambooHR")?),
+        [100, 1, 0, 0]
+    );
     Ok(())
 }
 

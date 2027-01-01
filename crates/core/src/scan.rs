@@ -118,14 +118,6 @@ impl BoardReport {
         let dropped = self.dropped.len() as u32;
         self.fetched - self.inserted - self.seen_again - self.waiting - dropped
     }
-
-    /// Counts a job whose page this scan did not read.
-    fn left_for_later(&mut self, why: Why) {
-        match why {
-            Why::New => self.waiting += 1,
-            Why::Unread | Why::Renamed | Why::Aged(_) => self.seen_again += 1,
-        }
-    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -651,19 +643,23 @@ async fn describe(
     }
     if matches!(next, Next::Over) {
         turn.report.failure = stopped_by.map(BoardFailure::from);
-        for (why, _) in &left {
-            turn.report.left_for_later(*why);
-        }
+        turn.report.seen_again += left.len() as u32;
         let new = left.iter().filter(|(why, _)| *why == Why::New);
         let new: Vec<Posting> = new.map(|(_, posting)| posting.clone()).collect();
-        search.found.fetch_add(new.len() as u32, Ordering::Relaxed);
         for batch in batches(new) {
             let batch = fitted(batch, search);
-            let add_unread = move |db: &_, (fits, posting): (Fits, _), (): &mut ()| {
-                let job = scanned(posting, true, now);
-                add(db, &job, fits.is_place_unclear, now).map(drop)
+            let add_unread = move |db: &_, (fits, posting): (Fits, Posting), added: &mut u32| {
+                if jobs::see(db, posting.url.as_deref(), now)?.is_none() {
+                    let job = scanned(posting, true, now);
+                    add(db, &job, fits.is_place_unclear, now)?;
+                    *added += 1;
+                }
+                Ok(())
             };
-            write_each(ctx, search, batch, add_unread).await?;
+            let added = write_each(ctx, search, batch, add_unread).await?;
+            search.found.fetch_add(added, Ordering::Relaxed);
+            turn.report.waiting += added;
+            turn.report.seen_again -= added;
         }
     }
     turn.pages = Some(left.into());
