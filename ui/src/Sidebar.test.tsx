@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { type Application, type ApplicationCard, eventChannel, type LivePage } from "./api/types";
 import { violations } from "./tests/axe";
 import { fakeCore, fakeDisplay, openPage } from "./tests/fakes";
+import { laidOut, pageNow } from "./tests/laid-out";
 import { application } from "./tests/tracker";
 
 function row(company: string, more: Partial<ApplicationCard>): Application {
@@ -163,6 +164,22 @@ test.each([["en", "224px"], ["ar", "24px"]] as const)("in %s the menu stands bel
   const panel = screen.getByRole("dialog").firstElementChild as HTMLElement;
   expect(panel.style.top).toBe("332px");
   expect(panel.style.getPropertyValue("inset-inline-end")).toBe(end);
+});
+
+test("in Arabic a company with a Latin name stands beside its avatar, like the line under it", async () => {
+  await launch({ language: "ar" });
+  const gaps = await laidOut(new Map([["ar", { width: 1280, height: 800, html: pageNow() }]]), (page) => {
+    const row = page.querySelector("nav details button") as Element;
+    const [avatar, ...lines] = [row.querySelector(".avatar"), ...row.querySelectorAll(".truncate")].map((one) => {
+      const words = page.createRange();
+      words.selectNodeContents(one as Element);
+      return words.getBoundingClientRect();
+    });
+    return lines.map(({ x, width }) => (avatar as DOMRect).x - x - width);
+  });
+  const [name, line] = gaps.get("ar") ?? [];
+  expect(name).toBeGreaterThan(5);
+  expect(Math.abs((name ?? 0) - (line ?? 99))).toBeLessThan(2);
 });
 
 test("a narrow window shows the avatars of Needs you and Working alone, each with its whole name", async () => {

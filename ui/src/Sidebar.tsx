@@ -70,8 +70,8 @@ function RowButton({ shell, wide, row: { card, now, page, is }, open }: { shell:
       </span>
       {wide && (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span dir="auto" className="truncate text-13 font-semibold">
-            {card.company}
+          <span className="truncate text-13 font-semibold">
+            <bdi>{card.company}</bdi>
           </span>
           <span className={`truncate text-11.5 ${is === "needs" ? "text-warnInk" : "text-ink3"}`}>{says}</span>
         </span>
