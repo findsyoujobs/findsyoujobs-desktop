@@ -2155,7 +2155,7 @@ enum Breaks {
     Chrome,
 }
 
-/// Kills Chrome, or the processes that draw its pages.
+/// Kills Chrome, or the processes that draw its pages. One of them can end by itself before its turn.
 fn kill(folder: &Path, breaks: Breaks) -> Outcome {
     let listed = Command::new("ps")
         .args(["-axww", "-o", "pid=,command="])
@@ -2171,8 +2171,14 @@ fn kill(folder: &Path, breaks: Breaks) -> Outcome {
         .filter(is_it)
         .filter_map(|line| line.split_whitespace().next())
         .collect();
-    let killed = Command::new("kill").arg("-9").args(&ours).status()?;
-    assert!(killed.success(), "kill {ours:?}: {killed}");
+    assert!(!ours.is_empty(), "no process of {breaks:?} runs");
+    for process in ours {
+        let mut kill = Command::new("kill");
+        let killed = kill.env("LC_ALL", "C").args(["-9", process]).output()?;
+        let said = String::from_utf8(killed.stderr)?;
+        let is_gone = killed.status.success() || said.contains("No such process");
+        assert!(is_gone, "kill {process}: {said}");
+    }
     Ok(())
 }
 
