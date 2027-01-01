@@ -6,6 +6,7 @@ use super::*;
 use findsyoujobs_core::mail::watch;
 use findsyoujobs_fake_llm::Reply;
 use findsyoujobs_store::apply::{self, End, Status};
+use findsyoujobs_store::mail::{Reads, pick};
 use findsyoujobs_store::ops::Subject;
 use model::{connect_to, streamed, streamed_after};
 
@@ -554,6 +555,72 @@ async fn r10_4b_a_read_that_waits_from_before_the_new_folder_fetches_no_mail() -
     assert_eq!(app.count(READS).await?, 1);
     assert_eq!(app.opened(), [""; 0]);
     assert_eq!(fake.requests().len(), 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_3_a_read_that_waits_from_before_mail_went_off_opens_no_mailbox() -> Outcome {
+    let (app, fake, _) = beside_a_folder().await?;
+    app.call("mail.disable", json!({})).await?;
+    app.lets_a_model_read(true).await?;
+    app.reads_the_newest().await?;
+    assert_eq!(app.count(READS).await?, 1);
+    assert_eq!(app.mail.commands(), [""; 0]);
+    assert_eq!(fake.requests().len(), 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4b_a_mail_in_a_folder_inside_the_picked_one_goes_to_no_model() -> Outcome {
+    let (app, fake, _) = app().await?;
+    app.lets_a_model_read(false).await?;
+    app.mail.add_folder("Work", "");
+    app.mail.add_folder("Work/Old", "");
+    let received_at = DEC_1 + 2 * DAY;
+    app.mail.deliver("Work/Old", received_at, &receipt())?;
+    app.check().await?;
+    app.picks(json!("Work")).await?;
+    app.lets_a_model_read(true).await?;
+    app.settled().await?;
+    app.check().await?;
+    assert_eq!(app.count(READS).await?, 0);
+    app.mail.forget_commands();
+    app.reads_the_newest().await?;
+    assert_eq!(app.opened(), [""; 0]);
+    assert_eq!(fake.requests().len(), 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_13_a_read_of_a_mail_that_was_sorted_meanwhile_asks_no_model() -> Outcome {
+    let (app, fake, _) = app().await?;
+    app.receives(2, &receipt())?;
+    fake.script(streamed(IS_RECEIPT));
+    app.check().await?;
+    app.reads_the_newest().await?;
+    assert_eq!(app.count(READS).await?, 2);
+    assert_eq!(fake.requests().len(), 1);
+    Ok(())
+}
+
+/// The answer of a model can come between the write of the new folder and the end of its read.
+#[tokio::test]
+async fn r10_4b_an_answer_about_a_mail_outside_the_new_folder_moves_no_application() -> Outcome {
+    let (app, fake, id) = app().await?;
+    app.receives(2, &receipt())?;
+    let (held, reached, answer) = Reply::stream().hold();
+    fake.script(streamed_after(held, IS_RECEIPT));
+    app.call("mail.check_now", json!({})).await?;
+    let limit = Deadline::lasting(Duration::from_secs(30));
+    Clock::start(0).within(limit, reached).await??;
+    let store = &app.ctx.store;
+    store
+        .write(|db| pick(db, &Reads::Folder("Work".to_owned())))
+        .await?;
+    answer.send(()).map_err(|()| "the call ended")?;
+    app.settled().await?;
+    assert_eq!(app.stage(&id).await?, "queued");
+    assert_eq!(app.signals().await?[0]["sorted_by"], "rule");
     Ok(())
 }
 
