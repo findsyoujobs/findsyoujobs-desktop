@@ -220,6 +220,8 @@ fn reason(why: Why) -> NotAsked {
         Why::AlreadyConnected => NotAsked::AlreadyConnected,
         Why::NotConnected => NotAsked::NotConnected,
         Why::AnotherName => NotAsked::AnotherName,
+        Why::ProfileMoved => NotAsked::ProfileMoved,
+        Why::TextChanged => NotAsked::TextChanged,
         Why::DraftInTheWay => NotAsked::DraftInTheWay,
         Why::NotThere => NotAsked::NotThere,
     }

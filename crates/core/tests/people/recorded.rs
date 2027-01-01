@@ -128,10 +128,12 @@ const A_DIALOG_IN_EACH_FRAME: &str = "
 async fn a_profile_is_read_from_its_own_card_and_no_frame_speaks_for_the_page() -> Outcome {
     let server = recorded(Some(TOP_BAR.to_owned())).await?;
     let app = on(&server).await?;
-    let person = json!({ "name": NAME, "degree": 1, "is_invited": false });
-    assert_eq!(answers(&app, "profile()").await?, [person]);
-    let stranger = json!({ "name": NAME, "degree": null, "is_invited": false });
-    let read = answers_after(&app, NO_DEGREE_AND_ANOTHER_IS_INVITED, "profile()");
+    let person =
+        |degree| json!({ "name": NAME, "is_theirs": true, "degree": degree, "is_invited": false });
+    let profile = format!("profile('{HANDLE}')");
+    assert_eq!(answers(&app, &profile).await?, [person(Some(1))]);
+    let stranger = person(None);
+    let read = answers_after(&app, NO_DEGREE_AND_ANOTHER_IS_INVITED, &profile);
     assert_eq!(read.await?, [stranger]);
     assert_eq!(answers(&app, "noForm()").await?, [json!(true)]);
     let in_a_frame = answers_after(&app, A_DIALOG_IN_EACH_FRAME, "form()").await?;
@@ -155,8 +157,9 @@ fn a_link_in_the_card(reads: &str) -> String {
 async fn a_message_to_a_connection_starts_at_the_link_of_their_own_card() -> Outcome {
     let server = recorded(Some(TOP_BAR.to_owned())).await?;
     let app = on(&server).await?;
+    let message = format!("message('{HANDLE}')");
     for (reads, links) in [("w1", 1), ("Message", 0)] {
-        let found = answers_after(&app, &a_link_in_the_card(reads), "message()").await?;
+        let found = answers_after(&app, &a_link_in_the_card(reads), &message).await?;
         assert_eq!(found.len(), links, "with a second link that reads {reads}");
     }
     let people = vec![card(HANDLE, NAME, "Staff Engineer", 1)];

@@ -1638,6 +1638,8 @@
       "already_connected": "You are connected already, so no invite went out.",
       "not_connected": "{{site}} takes no message to them, so nothing went out.",
       "another_name": "Their {{site}} profile has another name now, so nothing went out.",
+      "profile_moved": "Their {{site}} profile moved to another address, so nothing went out.",
+      "text_changed": "The text in the chat on {{site}} changed, so nothing went out.",
       "wrong_chat": "The app could not be sure that the chat on {{site}} was with them alone, so nothing went out.",
       "draft_in_the_way": "A message of yours to them waits unsent. The app left it alone and sent nothing.",
       "not_there": "It never showed on {{site}}, so nothing went out."

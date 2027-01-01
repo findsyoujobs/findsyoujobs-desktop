@@ -99,8 +99,9 @@ pub enum Act {
     /// The page proves that the last click of this kind sent nothing, so the app takes back what it counted,
     /// the mark and the wait of the next ask. Another one has to follow.
     Unsent,
-    /// Types in the 1 node that a script finds, which has to be empty. The script runs again before the page
+    /// Types in the 1 node that a script finds, in place of what it holds. The script runs again before the page
     /// gets a key. Once it no longer finds that node alone, or another one has the keyboard, the page gets none.
+    /// The answer is the text that the node then holds. With no keys the node is left empty.
     Type { find: String, keys: Vec<Stroke> },
     /// Turns the mouse wheel.
     Wheel { turns: Vec<Turn> },
@@ -242,6 +243,10 @@ pub enum Why {
     NotConnected,
     /// The name on their page can be another person's.
     AnotherName,
+    /// The address of their page leads to another one now.
+    ProfileMoved,
+    /// The page changed the text before it went out.
+    TextChanged,
     /// The thread has a text that nobody sent yet.
     DraftInTheWay,
     /// The site shows no trace of it.

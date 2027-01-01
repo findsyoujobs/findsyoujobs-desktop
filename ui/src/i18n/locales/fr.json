@@ -1650,6 +1650,8 @@
       "already_connected": "Vous êtes déjà en relation, donc aucune invitation n'est partie.",
       "not_connected": "{{site}} n'accepte pas de message pour cette personne, donc rien n'est parti.",
       "another_name": "Son profil {{site}} porte maintenant un autre nom, donc rien n'est parti.",
+      "profile_moved": "Son profil {{site}} a maintenant une autre adresse, donc rien n'est parti.",
+      "text_changed": "Le texte dans la discussion sur {{site}} a changé, donc rien n'est parti.",
       "wrong_chat": "L'app n'était pas sûre que la discussion sur {{site}} était avec cette personne seule, donc rien n'est parti.",
       "draft_in_the_way": "Un de vos messages à cette personne attend sans être envoyé. L'app n'y a pas touché et n'a rien envoyé.",
       "not_there": "Elle n'est jamais apparue sur {{site}}, donc rien n'est parti."

@@ -1638,6 +1638,8 @@
       "already_connected": "Jullie zijn al verbonden, dus er ging geen uitnodiging uit.",
       "not_connected": "{{site}} neemt geen bericht aan deze persoon aan, dus er ging niets uit.",
       "another_name": "Het profiel op {{site}} heeft nu een andere naam, dus er ging niets uit.",
+      "profile_moved": "Het profiel op {{site}} heeft nu een ander adres, dus er ging niets uit.",
+      "text_changed": "De tekst in de chat op {{site}} is veranderd, dus er ging niets uit.",
       "wrong_chat": "De app wist niet zeker of de chat op {{site}} alleen met deze persoon was, dus er ging niets uit.",
       "draft_in_the_way": "Een bericht van jou aan deze persoon wacht onverstuurd. De app liet het met rust en verstuurde niets.",
       "not_there": "Het verscheen nooit op {{site}}, dus er ging niets uit."

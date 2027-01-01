@@ -1650,6 +1650,8 @@
       "already_connected": "Siete già collegati, quindi non è partito nessun invito.",
       "not_connected": "{{site}} non accetta messaggi per questa persona, quindi non è partito nulla.",
       "another_name": "Il suo profilo {{site}} ha ora un altro nome, quindi non è partito nulla.",
+      "profile_moved": "Il suo profilo {{site}} ha ora un altro indirizzo, quindi non è partito nulla.",
+      "text_changed": "Il testo nella chat su {{site}} è cambiato, quindi non è partito nulla.",
       "wrong_chat": "L'app non era sicura che la chat su {{site}} fosse solo con questa persona, quindi non è partito nulla.",
       "draft_in_the_way": "Un tuo messaggio a questa persona aspetta non inviato. L'app non l'ha toccato e non ha inviato nulla.",
       "not_there": "Non è mai apparsa su {{site}}, quindi non è partito nulla."

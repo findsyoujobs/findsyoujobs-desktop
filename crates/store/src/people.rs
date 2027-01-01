@@ -313,6 +313,10 @@ pub enum NotAsked {
     NotConnected,
     /// The name on their page can be another person's.
     AnotherName,
+    /// The address of their page leads to another one now.
+    ProfileMoved,
+    /// The page changed the text before it went out.
+    TextChanged,
     /// The chat that opened was not theirs alone, 2 times.
     WrongChat,
     /// A message of the candidate's own waits in the box.

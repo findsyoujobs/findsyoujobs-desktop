@@ -20,6 +20,8 @@
     return kind === part ? decodeURIComponent(handle ?? "") : "";
   };
 
+  const isAt = (handle) => handleOf(location, "in").toLowerCase() === handle.toLowerCase();
+
   const isOnTop = (node) => {
     node.scrollIntoView({ block: "center", behavior: "instant" });
     const box = node.getBoundingClientRect();
@@ -94,7 +96,7 @@
     const isDay = (node) => inRootOfBox(node).closest(LIST) && DAY.test(textOf(node));
     return {
       texts: nodes.filter((node) => isSeen(node) && !isDay(node)).map(textOf),
-      links: nodes.filter((node) => /^\/in\//i.test(node.pathname)),
+      links: nodes.filter((node) => node.matches("a[href]")),
       pictures: nodes.filter((node) => node.localName === "img").map((picture) => words(picture.alt)),
     };
   };
@@ -116,24 +118,30 @@
     return isOfThemAlone(lines, name) && next?.localName === "p" ? words(next.innerText) : null;
   };
 
-  const ownMessages = () => {
-    const card = profile()?.card;
+  const ownMessages = (handle) => {
+    const card = isAt(handle) ? profile()?.card : null;
     const isOwn = (link) => card?.contains(link) && !link.hasAttribute("aria-label") && reads(link, "Message");
     return shown('a[href*="/messaging/compose/"]').filter(isOwn);
   };
 
-  const leadsToThem = (link) => {
-    const handle = decodeURIComponent(link.pathname.split("/")[2]);
-    const ids = ownMessages().map(({ href }) => new URL(href).searchParams.get("recipient"));
-    return handle.toLowerCase() === handleOf(location, "in").toLowerCase() || ids.includes(handle);
+  const leadsTo = (handle, id) => (link) => {
+    if (!/^(https?:)?\//.test(link.getAttribute("href"))) return false;
+    const [, kind, to] = (link.pathname ?? "").split("/").map(decodeURIComponent);
+    return /^in$/i.test(kind) && Boolean(to) && (to.toLowerCase() === handle.toLowerCase() || to === id);
   };
 
-  const ownChat = (name) => {
-    const [person, chat] = [profile(), chatWith(name)];
+  const ownChat = (name, handle, id) => {
+    const [person, chat] = [isAt(handle) ? profile() : null, chatWith(name)];
     if (person?.name !== name || !chat) return null;
     const { texts, links, pictures } = chat.head;
     const isOfThem = (alt) => alt === "" || alt === name;
-    return isOfThemAlone(texts, name, headlineOf(person)) && links.every(leadsToThem) && pictures.every(isOfThem) ? chat : null;
+    const isLinkedToThem = links.some(isSeen) && links.every(leadsTo(handle, id));
+    return isLinkedToThem && isOfThemAlone(texts, name, headlineOf(person)) && pictures.every(isOfThem) ? chat : null;
+  };
+
+  const written = (box, text) => {
+    const [held, ask] = [words(box.innerText), words(text)];
+    return { is_whole: held === ask, is_start: ask.startsWith(held) };
   };
 
   const linesWith = (name) => {
@@ -143,10 +151,8 @@
 
   const talks = () => shown("li[class*=conversation-listitem]").map((item) => [item, words(item.querySelector("[class*=participant-names]")?.innerText)]);
 
-  const ownInvites = () => {
-    const person = handleOf(location, "in").toLowerCase();
-    return shown(INVITE).filter((link) => new URL(link.href).searchParams.get("vanityName")?.toLowerCase() === person);
-  };
+  const ownInvites = (handle) =>
+    shown(INVITE).filter((link) => new URL(link.href).searchParams.get("vanityName")?.toLowerCase() === handle.toLowerCase());
 
   return {
     warnings: () => drawn("[role=alert], [role=alertdialog], [role=dialog], dialog, .artdeco-modal").map((node) => [node, words(node.innerText).slice(0, 2000)]),
@@ -195,22 +201,23 @@
         return [one.link, { handle: one.handle, name: one.name, about: lines[0] ?? "" }];
       }),
 
-    profile: () => {
+    profile: (handle) => {
       const person = profile();
       if (!person) return null;
       return {
         name: person.name,
+        is_theirs: isAt(handle),
         degree: degreeOf(words(person.card.innerText)),
         is_invited: pressable(person.card).some((node) => names(node).some((text) => /^Pending\b/.test(text))),
       };
     },
 
-    invite: () => found(ownInvites()).slice(0, 1),
+    invite: (handle) => found(ownInvites(handle)).slice(0, 1),
 
-    unknownInvite: (name) => {
+    unknownInvite: (name, handle) => {
       const isTheirs = ([text, label]) => (label === "" ? text === "Connect" : label === `Invite ${name} to connect`);
       const unknown = pressable().filter((node) => isTheirs(names(node)) && !node.matches(INVITE));
-      return [...ownInvites(), ...unknown].map((node) => [node, null]);
+      return [...ownInvites(handle), ...unknown].map((node) => [node, null]);
     },
 
     more: () => {
@@ -247,28 +254,31 @@
 
     chats: () => found(pressable().filter((node) => names(node).some((name) => /^Close your .*conversation/.test(name)))).slice(0, 1),
 
-    message: () => {
-      const own = ownMessages();
-      return new Set(own.map((link) => link.href)).size === 1 ? found(own).slice(0, 1) : [];
+    message: (handle) => {
+      const own = ownMessages(handle);
+      if (new Set(own.map((link) => link.href)).size !== 1) return [];
+      const id = new URL(own[0].href).searchParams.get("recipient") ?? "";
+      return own.filter(isOnTop).slice(0, 1).map((link) => [link, id]);
     },
 
     box: () => boxes().map((box) => [box, null]),
 
     chatWith: (name) => (chatWith(name) ? true : null),
 
-    ownChat: (name) => {
-      const chat = ownChat(name);
-      return chat ? words(chat.box.innerText) : null;
+    ownChat: (name, handle, id, text) => {
+      const chat = ownChat(name, handle, id);
+      return chat ? written(chat.box, text) : null;
     },
 
-    writeIn: (name) => {
-      const chat = ownChat(name);
-      return chat ? [[chat.box, null]] : [];
+    writeIn: (name, handle, id, text) => {
+      const chat = ownChat(name, handle, id);
+      return chat ? [[chat.box, written(chat.box, text)]] : [];
     },
 
-    send: (name) => {
-      const { chat } = ownChat(name) ?? {};
-      return found(shown("button").filter((node) => chat?.contains(node) && reads(node, "Send"))).slice(0, 1);
+    send: (name, handle, id, text) => {
+      const own = ownChat(name, handle, id);
+      if (!own || !written(own.box, text).is_whole) return [];
+      return found(shown("button").filter((node) => own.chat.contains(node) && reads(node, "Send"))).slice(0, 1);
     },
 
     said: (name) => (linesWith(name).length > 0 ? true : null),

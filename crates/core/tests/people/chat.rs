@@ -9,6 +9,7 @@ use super::*;
 const CHAT: &str = include_str!("chat.js");
 const HEADLINE: &str = "w332 & w369 w370 w123 | w371 w230, w372 w373 | w374 w375 | w376 | w377";
 const STRANGER: &str = "w900 w901";
+const NAMESAKE: &str = "namesake";
 const MUTUAL: [&str; 2] = ["w224", "w409"];
 const MEMBER_ID: &str = "s380";
 const TEXT: &str = "Hello w368";
@@ -27,6 +28,13 @@ fn thread(with: &str, from: &str) -> Value {
     })
 }
 
+fn namesake(handle: Option<&str>) -> Value {
+    let mut chat = thread(NAME, NAME);
+    chat["to"] = json!(NAMESAKE);
+    chat["card"]["handle"] = json!(handle);
+    chat
+}
+
 fn hidden(how: &str) -> String {
     format!(
         "const name = bubble.querySelector('header').appendChild(document.createElement('p'));
@@ -40,7 +48,7 @@ async fn opens(app: &App, chats: &[Value], change: &str, call: &str) -> Outcome<
     let open = format!(
         "if (window === top) for (const chat of {chats}) {{ const bubble = ({CHAT})(chat); {change} }}"
     );
-    let call = format!("{call}({})", json!(NAME));
+    let call = format!("{call}({}, '{HANDLE}', '{MEMBER_ID}', '')", json!(NAME));
     Ok(answers_after(app, &open, &call).await?.len())
 }
 
@@ -162,6 +170,51 @@ async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() ->
             [0, 1],
         ),
         ("a link to nobody", vec![own.clone()], to("/in/"), [0, 1]),
+        (
+            "no link",
+            vec![own.clone()],
+            "bubble.querySelector('.card a').removeAttribute('href');".to_owned(),
+            [0, 1],
+        ),
+        (
+            "a link to them that nobody sees",
+            vec![own.clone()],
+            "bubble.querySelector('.card a').style.display = 'none';".to_owned(),
+            [0, 1],
+        ),
+        (
+            "a link to another member's page for sales",
+            vec![own.clone()],
+            to("/sales/lead/s900"),
+            [0, 1],
+        ),
+        (
+            "such a link beside theirs",
+            vec![own.clone()],
+            in_the_head(&format!("<a href='/sales/lead/s900'>{NAME}</a>")),
+            [0, 1],
+        ),
+        (
+            "2 links to them",
+            vec![own.clone()],
+            in_the_head(&format!(
+                "<a href='/in/{}?x=1'>{NAME}</a>",
+                HANDLE.to_uppercase()
+            )),
+            [1, 1],
+        ),
+        (
+            "a link to a part of the page",
+            vec![own.clone()],
+            to("#"),
+            [0, 1],
+        ),
+        (
+            "a link to the page itself",
+            vec![own.clone()],
+            to("?x=1"),
+            [0, 1],
+        ),
         ("a group", vec![group], String::new(), [0, 0]),
         (
             "a longer name",
@@ -307,7 +360,7 @@ async fn r12_10_both_unicode_forms_of_a_letter_are_1_name() -> Outcome {
         let server = serving(page, Some(TOP_BAR.to_owned())).await?;
         let app = on(&server).await?;
         let open = format!("if (window === top) ({CHAT})({});", new_chat(&[in_chat]));
-        let call = format!("writeIn({})", json!(whole));
+        let call = format!("writeIn({}, '{HANDLE}', '{MEMBER_ID}')", json!(whole));
         assert_eq!(
             answers_after(&app, &open, &call).await?.len(),
             1,
@@ -327,13 +380,33 @@ struct Seen {
     kept: String,
 }
 
-const OPENS: &str = "const after_3_letters = (change) => {
+/// Passes the time that the app waits for a chat, once the page says that the right one never comes.
+async fn no_chat_comes(app: &App, server: &Server) -> Outcome {
+    const WAITS: Duration = Duration::from_secs(20);
+    asked_for(server, "/did/never").await?;
+    let mut waits = app.seam.waits();
+    waits.wait_for(|waits| waits.contains(&WAITS)).await?;
+    app.seam.run(WAITS);
+    Ok(())
+}
+
+const OPENS: &str = "const never = () => fetch('/did/never');
+    const after = (letters, change) => {
         const look = () => {
-            if (bubble.box.innerText.length < 3) return;
+            if (bubble.box.innerText.length < letters) return;
             bubble.box.removeEventListener('input', look);
             change();
         };
         bubble.box.addEventListener('input', look);
+    };
+    const after_the_text = (change) => after(10, () => setTimeout(change, 400));
+    const turns = () => {
+        history.pushState({}, '', '/in/s900/');
+        bubble.show(namesake);
+    };
+    const turns_in_place = () => {
+        for (const link of document.querySelectorAll('a[href*=\"recipient=s380\"]')) link.href = link.href.replace('s380', 's900');
+        bubble.show(namesake);
     };";
 
 fn ends(list: &Value) -> Vec<Value> {
@@ -349,12 +422,17 @@ async fn after_days(days: usize, page: &str, chat: &Value, then: &str) -> Outcom
             if (!click.composedPath().some((node) => node.pathname?.startsWith('/messaging/compose'))) return;
             click.preventDefault();
             const open = {CHAT};
-            const theirs = {};
-            const bubble = open({chat});
+            const chat = {chat};
+            const [theirs, namesake, unlinked] = {};
+            const bubble = open(chat);
             {OPENS}
             {then}
         }}, true)</script>",
-        thread(STRANGER, STRANGER),
+        json!([
+            thread(STRANGER, STRANGER),
+            namesake(Some("s900")),
+            namesake(None)
+        ]),
     );
     let server = serving(format!("{page}{open}"), Some(TOP_BAR.to_owned())).await?;
     let app = on(&server).await?;
@@ -370,7 +448,12 @@ async fn after_days(days: usize, page: &str, chat: &Value, then: &str) -> Outcom
         app.site.on("message", Says::Real);
         app.seam.run(if day == 1 { FIRST } else { DAY });
         let is_over = |list: &Value| ends(list).len() == day;
-        ended = ends(&app.within(MINUTE, "operations.list", is_over).await?);
+        let list = app.within(MINUTE, "operations.list", is_over);
+        ended = ends(&if then.contains("never()") {
+            tokio::try_join!(list, no_chat_comes(&app, &server))?.0
+        } else {
+            list.await?
+        });
     }
     let person = app.call("referrals.list", json!({})).await?["jobs"][0]["people"][0].take();
     let now = app.ctx.clock.now();
@@ -445,7 +528,7 @@ const TO_THE_PERSON: [&str; 3] = ["w368%20w82: H", "w368%20w82: He", "w368%20w82
 #[tokio::test]
 async fn r12_10_another_chat_that_takes_the_keyboard_gets_no_letter_and_the_second_time_ends_the_ask()
 -> Outcome {
-    let then = "after_3_letters(() => open(theirs).box.focus());";
+    let then = "after(3, () => open(theirs).box.focus());";
     let first = after_days(1, PAGE, &new_chat(&[NAME]), then).await?;
     assert_eq!(first.letters, TO_THE_PERSON);
     assert_eq!((first.messages.len(), first.spent), (0, 0));
@@ -465,14 +548,98 @@ async fn r12_10_another_chat_that_takes_the_keyboard_gets_no_letter_and_the_seco
 #[tokio::test]
 async fn r12_10_a_chat_that_turns_to_another_person_gets_no_letter_from_then_on() -> Outcome {
     for then in [
-        "after_3_letters(() => bubble.show(theirs));",
-        "after_3_letters(() => { bubble.remove(); open(theirs).box.focus(); });",
-        "after_3_letters(() => bubble.querySelector('.pills').append('w900 w901'));",
+        "after(3, () => bubble.show(theirs));",
+        "after(3, () => { bubble.remove(); open(theirs).box.focus(); });",
+        "after(3, () => bubble.querySelector('.pills').append('w900 w901'));",
     ] {
         let seen = after_days(1, PAGE, &new_chat(&[NAME]), then).await?;
         assert_eq!(seen.letters, TO_THE_PERSON, "{then}");
         assert_eq!((seen.messages.len(), seen.spent), (0, 0), "{then}");
         assert_eq!(seen.person["standing"], "queued", "{then}");
+    }
+    Ok(())
+}
+
+/// What reached each chat in these runs, with 1 line for each run that did not end as it should.
+async fn astray(page: &str, chat: &Value, runs: &[&str], ends: [&str; 2]) -> Outcome<Vec<String>> {
+    let mut astray = Vec::new();
+    for then in runs {
+        let seen = after_days(1, page, chat, then).await?;
+        let person = ["standing", "not_asked"].map(|key| seen.person[key].as_str().unwrap_or(""));
+        let to_the_namesake = seen.letters.iter().filter(|one| one.starts_with(NAMESAKE));
+        let letters = to_the_namesake.count();
+        if (letters, seen.messages.len(), seen.spent, person) != (0, 0, 0, ends) {
+            let (messages, spent) = (&seen.messages, seen.spent);
+            astray.push(format!(
+                "{then}: {letters} letters to the namesake, sent {messages:?}, counted {spent}, {person:?}"
+            ));
+        }
+    }
+    Ok(astray)
+}
+
+const NONE: [String; 0] = [];
+
+#[tokio::test]
+async fn r12_10_a_page_that_moves_to_a_namesake_gets_no_letter_and_no_message() -> Outcome {
+    let runs = [
+        "turns(); never();",
+        "after(3, turns);",
+        "after_the_text(turns);",
+        "turns_in_place(); never();",
+        "after(3, turns_in_place);",
+    ];
+    let astray = astray(PAGE, &new_chat(&[NAME]), &runs, ["queued", ""]).await?;
+    assert_eq!(astray, NONE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_an_address_that_leads_to_another_profile_gets_no_ask_and_the_candidate_reads_why()
+-> Outcome {
+    const LEADS: &str = "<script>if (window === top && location.pathname === '/in/s356/') history.replaceState({}, '', '/in/s900/');</script>";
+    let page = format!("{PAGE}{LEADS}");
+    let ends = ["found", "profile_moved"];
+    let astray = astray(&page, &namesake(Some("s900")), &[""], ends).await?;
+    assert_eq!(astray, NONE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_a_chat_with_a_namesake_and_no_link_gets_no_letter_and_no_message() -> Outcome {
+    let runs = [
+        "bubble.remove(); open(unlinked); never();",
+        "after(3, () => bubble.show(unlinked));",
+        "after_the_text(() => bubble.show(unlinked));",
+        "after_the_text(() => { bubble.remove(); open(unlinked).box.innerText = 'a note of the candidate'; });",
+    ];
+    let astray = astray(PAGE, &new_chat(&[NAME]), &runs, ["queued", ""]).await?;
+    assert_eq!(astray, NONE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_a_text_that_the_page_changed_is_not_sent_and_the_apps_own_words_leave_the_box()
+-> Outcome {
+    const AS_THE_MOUSE_COMES: &str = "after(10, () => addEventListener('mousemove', () => (bubble.box.innerText = 'Hel'), { once: true }));";
+    let (chat, ends) = (new_chat(&[NAME]), ["found", "text_changed"]);
+    let runs = [
+        "after(10, () => (bubble.box.innerText = 'Hel'));",
+        "after_the_text(() => (bubble.box.innerText = 'Hel'));",
+        AS_THE_MOUSE_COMES,
+        "after_the_text(() => (bubble.box.innerText = 'Hello w900'));",
+    ];
+    assert_eq!(astray(PAGE, &chat, &runs, ends).await?, NONE);
+
+    for (holds, letters) in [("Hel", 11), ("Hello w900", 10)] {
+        let then = format!("after_the_text(() => (bubble.box.innerText = '{holds}'));");
+        let seen = after_days(1, PAGE, &chat, &then).await?;
+        assert_eq!(seen.letters.len(), letters, "{holds}: {:?}", seen.letters);
+        let is_cleared = seen
+            .letters
+            .last()
+            .is_some_and(|last| last.trim_end().ends_with(':'));
+        assert_eq!(is_cleared, letters == 11, "{holds}: {:?}", seen.letters);
     }
     Ok(())
 }

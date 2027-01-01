@@ -410,14 +410,11 @@ impl Browser<'_> {
         let write = |page: Page| async move {
             let node = only(&page, &find).await?;
             match page.type_if(&node, &plan, &find).await {
-                Err(PageError::ValueChanged { read }) if words(&read) == words(&plan.text()) => {
-                    Ok(read)
-                }
+                Err(PageError::ValueChanged { read }) => Ok(read),
                 typed => typed,
             }
         };
-        self.tab().await?.run(limit, write).await?;
-        Ok(Value::Null)
+        Ok(json!(self.tab().await?.run(limit, write).await?))
     }
 
     async fn wheel(&mut self, turns: Vec<Turn>) -> Result<Value, BrowserError> {
@@ -502,12 +499,11 @@ async fn only(page: &Page, find: &str) -> Result<Node, PageError> {
 }
 
 fn called(script: &str) -> String {
-    let call = script.rsplit("(verbs).").next();
-    call.unwrap_or_default().to_owned()
-}
-
-fn words(text: &str) -> Vec<&str> {
-    text.split_whitespace().collect()
+    let call = script.rsplit("(verbs).").next().unwrap_or_default();
+    match call.split_once("\", \"") {
+        Some((with_the_first, _)) => format!("{with_the_first}\")"),
+        None => call.to_owned(),
+    }
 }
 
 fn refused(detail: &str) -> Broke {

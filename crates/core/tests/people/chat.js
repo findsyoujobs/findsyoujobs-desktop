@@ -20,19 +20,22 @@
     item.querySelector("p").textContent = text;
     return item;
   };
-  const show = ({ head, presence = "", pills = [], card = null, lines = [] }) => {
+  const show = ({ to = "", head, presence = "", pills = [], card = null, lines = [] }) => {
+    bubble.dataset.to = to;
     part("h2").textContent = head;
     part(".presence").textContent = presence;
     part(".pills").replaceChildren(...pills.map(pill));
     part(".card").hidden = card === null;
     part(".who").textContent = card?.name;
     part(".card img").alt = card?.name;
-    part(".card a").href = `/in/${card?.handle}/`;
+    part(".card a").toggleAttribute("href", Boolean(card?.handle));
+    if (card?.handle) part(".card a").href = `/in/${card.handle}/`;
     part(".headline").textContent = card?.headline;
     part("ul").replaceChildren(...lines.map(line));
   };
   show(chat);
-  const to = () => (part("h2").textContent === "New message" ? part(".pills").innerText : part("h2").textContent);
+  const names = () => (part("h2").textContent === "New message" ? part(".pills").innerText : part("h2").textContent);
+  const to = () => bubble.dataset.to || names();
   box.addEventListener("input", () => fetch(`/did/letter?to=${encodeURIComponent(to())}`, { method: "POST", body: box.innerText }));
   part("header button").onclick = () => bubble.remove();
   part("form button").onclick = () => {

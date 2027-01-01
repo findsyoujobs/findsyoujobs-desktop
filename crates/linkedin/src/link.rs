@@ -150,12 +150,12 @@ impl Link {
         name: &str,
         arguments: &[&str],
         text: &str,
-    ) -> Result<(), Fault> {
+    ) -> Result<String, Fault> {
         let act = Act::Type {
             find: script(name, arguments),
             keys: human::typing(&mut self.rng, text),
         };
-        self.act(act).await.map(drop)
+        parsed(self.act(act).await?)
     }
 
     pub(crate) async fn scroll(&mut self, down: u32) -> Result<(), Fault> {
