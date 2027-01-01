@@ -1501,7 +1501,8 @@
     },
     "signal": {
       "throttled": "ペースを落とすよう求められました",
-      "limit": "1種類の依頼が送れません",
+      "limit_invites": "招待が送れません",
+      "limit_messages": "メッセージが送れません",
       "limit_searches": "人の検索ができません",
       "restricted": "招待が制限されています"
     },
@@ -1518,6 +1519,7 @@
     "remaining": "残り{{number}}",
     "none_remain": "残りなし",
     "next_free": "次は{{when}}",
+    "next_search": "次の検索は{{when}}",
     "limits": "この上限の根拠",
     "no_notes": "招待メモは{{when}}まで残っていません。",
     "no_notes_line": "あなたのアカウントは月{{number}}件です。それまではメモなしの招待を送り、承認後に依頼を送ります。",
@@ -1754,8 +1756,7 @@
       "continue": "送信を続ける",
       "not_now": "今はしない（依頼は一時停止のまま）",
       "throttled": "{{site}}がアプリにペースを落とすよう求めました：{{when}}。",
-      "limit": "{{site}}が1種類の依頼を受け付けなくなりました（確認：{{when}}）。",
-      "limit_searches": "{{site}}が人の検索を受け付けなくなりました（確認：{{when}}）。",
+      "limit": "{{site}}が上限を表示しました（確認：{{when}}）。",
       "restricted": "{{site}}があなたのアカウントを制限しました（確認：{{when}}）。",
       "until": "{{site}}でのアプリの動作は{{when}}まですべて一時停止です。",
       "until_invites": "招待は{{when}}まで一時停止です。",

@@ -1,4 +1,4 @@
-import type { JobReferral, PeopleAccount, PersonStanding, ReferralPerson, Referrals, SentAsk } from "../api/types";
+import type { JobReferral, PeopleAccount, PersonStanding, ReferralPerson, Referrals, SentAsk, SitePause } from "../api/types";
 import { count, daysWords, moment } from "../discover/words";
 import type { IconName } from "../icons";
 import type { Ready } from "../shell";
@@ -105,9 +105,14 @@ export function queued({ jobs }: Referrals): SentAsk[] {
   return rowsOf(jobs).flatMap(({ person }) => person.asks.filter(({ state }) => state === "queued"));
 }
 
+/** The pause that stops all work on the site. A limit stops 1 kind alone. */
+export function pauseOfAll({ pauses }: PeopleAccount): SitePause | undefined {
+  return pauses.find(({ meter }) => meter === null);
+}
+
 /** Tells if nothing goes out now, because of the site or because the candidate has to do something there. */
-export function isHeld({ state, pause }: PeopleAccount): boolean {
-  return state !== "connected" || pause?.meter === null;
+export function isHeld(account: PeopleAccount): boolean {
+  return account.state !== "connected" || pauseOfAll(account) !== undefined;
 }
 
 /** What the header says after the screen's name. */
@@ -129,13 +134,15 @@ export function summary(shell: Ready, list: Referrals): string {
   ].join(" · ");
 }
 
-function held(shell: Ready, { state, state_since, pause, settings, site }: PeopleAccount): string {
+function held(shell: Ready, account: PeopleAccount): string {
   const { t } = shell;
+  const { state, state_since, settings, site } = account;
+  const pause = pauseOfAll(account);
   if (state === "signed_out") return t("referrals.held.signed_out", { when: stamp(shell, state_since) });
   if (state === "checkpoint") return t("referrals.held.checkpoint", { site });
   if (state === "to_continue") return t("referrals.held.to_continue");
   if (state === "off") return t("referrals.held.off", { site });
-  if (pause !== null) return pause.until === null ? t("referrals.held.for_good", { site }) : t("referrals.held.until", { when: stamp(shell, pause.until) });
+  if (pause !== undefined) return pause.until === null ? t("referrals.held.for_good", { site }) : t("referrals.held.until", { when: stamp(shell, pause.until) });
   return settings.asks_first ? t("referrals.step.soon") : t("referrals.held.asks_off");
 }
 

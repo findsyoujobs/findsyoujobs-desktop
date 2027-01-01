@@ -1501,7 +1501,8 @@
     },
     "signal": {
       "throttled": "bat um langsameres Tempo",
-      "limit": "1 Art von Anfrage geht nicht mehr",
+      "limit_invites": "Einladungen gehen nicht mehr",
+      "limit_messages": "Nachrichten gehen nicht mehr",
       "limit_searches": "Personensuche geht nicht mehr",
       "restricted": "Einladungen eingeschränkt"
     },
@@ -1518,6 +1519,7 @@
     "remaining": "{{number}} übrig",
     "none_remain": "keine übrig",
     "next_free": "nächste: {{when}}",
+    "next_search": "Nächste Suche: {{when}}",
     "limits": "Woher diese Grenzen kommen",
     "no_notes": "Keine Einladungsnotiz übrig bis {{when}}.",
     "no_notes_line": "Dein Konto hat {{number}} im Monat. Bis dahin geht jede Einladung ohne Notiz raus, und die Anfrage folgt nach der Annahme.",
@@ -1754,8 +1756,7 @@
       "continue": "Weiter senden",
       "not_now": "Nicht jetzt, die Anfragen bleiben angehalten",
       "throttled": "{{site}} bat die App um langsameres Tempo: {{when}}.",
-      "limit": "{{site}} nimmt 1 Art von Anfrage nicht mehr an, bemerkt: {{when}}.",
-      "limit_searches": "{{site}} nimmt keine Personensuchen mehr an, bemerkt: {{when}}.",
+      "limit": "{{site}} hat eine Grenze gezeigt, bemerkt: {{when}}.",
       "restricted": "{{site}} hat dein Konto eingeschränkt, bemerkt: {{when}}.",
       "until": "Alles, was die App auf {{site}} macht, ist angehalten bis {{when}}.",
       "until_invites": "Einladungen sind angehalten bis {{when}}.",

@@ -263,6 +263,11 @@ fn signed_in() -> Says {
     Says::Now(Ok(Found::Session { name }))
 }
 
+fn limit(wait: Option<Duration>) -> Says {
+    let for_ms = wait.and_then(|wait| u64::try_from(wait.as_millis()).ok());
+    Says::Now(Err(Fault::LimitReached { for_ms }))
+}
+
 fn companies(listed: &[(&str, &str)]) -> Says {
     let companies = listed.iter().map(|(handle, name)| Company {
         handle: (*handle).to_owned(),
@@ -1232,13 +1237,12 @@ async fn r12_6_a_limit_gives_the_invite_back_and_stops_invites_for_7_days() -> O
     app.stand(&[("Omar S.", "queued")]).await?;
     app.seam.run(FIRST);
     let account = app
-        .until("people.get", |account| !account["pause"].is_null())
+        .until("people.get", |account| account["pauses"] != json!([]))
         .await?;
     let now = app.ctx.clock.now();
     let week = i64::try_from((DAY * 7).as_millis())?;
-    assert_eq!(account["pause"]["signal"], "limit");
-    assert_eq!(account["pause"]["meter"], "invites");
-    assert_eq!(account["pause"]["until"], now + week);
+    let pause = json!({ "signal": "limit", "meter": "invites", "since": now, "until": now + week });
+    assert_eq!(account["pauses"], json!([pause]));
     assert_eq!(account["meters"][0]["windows"][0]["used"], 0);
     let job = app.stand(&[("Omar S.", "queued")]).await?;
     assert_eq!(app.ask_of(&job, "Omar S.")?["goes_at"], now + week);
@@ -1265,9 +1269,8 @@ async fn r12_7_a_limit_on_people_searches_stops_the_searches_and_an_invite_still
     assert_eq!(app.failed("people_find").await?, "people_paused");
     let account = app.call("people.get", json!({})).await?;
     let ends_at = app.ctx.clock.now() + i64::try_from(for_ms)?;
-    assert_eq!(account["pause"]["signal"], "limit");
-    assert_eq!(account["pause"]["meter"], "searches");
-    assert_eq!(account["pause"]["until"], ends_at);
+    assert_eq!(account["pauses"][0]["meter"], "searches");
+    assert_eq!(account["next_search_at"], ends_at);
     let press = app.refused("referrals.discover", json!({ "id": id }));
     assert_eq!(press.await?, ErrorCode::PeoplePaused);
 
@@ -1401,6 +1404,151 @@ async fn r12_7_after_a_signal_no_queued_work_opens_a_page_and_every_search_runs_
 }
 
 #[tokio::test]
+async fn r12_7_the_account_names_each_kind_that_met_a_limit() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", one_person(2));
+    let id = app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.site.on("people", limit(Some(DAY)));
+    app.until_no_run_goes_on().await?;
+    app.call("referrals.discover", json!({ "id": id })).await?;
+    app.failed("people_find").await?;
+    let searches = app.ctx.clock.now();
+    app.site.on("invite", limit(None));
+    app.seam.run(FIRST);
+    let account = app
+        .until("people.get", |account| account["pauses"][1].is_object())
+        .await?;
+    let invites = app.ctx.clock.now();
+    let day = i64::try_from(DAY.as_millis())?;
+    let named = |meter: &str, since: i64, days: i64| {
+        let until = since + days * day;
+        json!({ "signal": "limit", "meter": meter, "since": since, "until": until })
+    };
+    let of_invites = named("invites", invites, 7);
+    assert_eq!(
+        account["pauses"],
+        json!([of_invites, named("searches", searches, 1)])
+    );
+    assert_eq!(account["next_search_at"], searches + day);
+    let press = app.refused("referrals.discover", json!({ "id": id }));
+    assert_eq!(press.await?, ErrorCode::PeoplePaused);
+
+    app.site.on("session", signed_in());
+    app.site.on("people", nobody());
+    app.seam.run(DAY);
+    let account = app
+        .until("people.get", |account| account["pauses"][1].is_null())
+        .await?;
+    assert_eq!(account["pauses"], json!([of_invites]));
+    assert_eq!(account["next_search_at"], Value::Null);
+    app.until("people.get", |_| app.site.times("people") == 3)
+        .await?;
+    assert_eq!(app.site.times("invite"), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_7_a_search_past_a_lowered_cap_waits_and_the_account_says_until_when() -> Outcome {
+    let app = App::connected().await?;
+    app.site.on("people", one_person(2));
+    let id = app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    let start = app.ctx.clock.now();
+    let six = move |db: &Connection| {
+        (0..6).try_for_each(|_| spend(db, Meter::Searches.name(), None, start))
+    };
+    app.ctx.store.write(six).await?;
+    app.site.on("people", limit(Some(DAY)));
+    app.until_no_run_goes_on().await?;
+    app.call("referrals.discover", json!({ "id": id })).await?;
+    app.failed("people_find").await?;
+    app.site.on("session", signed_in());
+    app.seam.run(DAY);
+    let account = app
+        .until("people.get", |account| account["pauses"] == json!([]))
+        .await?;
+    let month = Window::Month.ms();
+    assert_eq!(account["next_search_at"], start + month);
+    let press = app.refused("referrals.discover", json!({ "id": id }));
+    assert_eq!(press.await?, ErrorCode::PeoplePaused);
+    assert_eq!(app.site.times("people"), 2);
+
+    app.site.on("people", nobody());
+    app.seam.run(DAY * 30);
+    app.until("people.get", |_| app.site.times("people") == 3)
+        .await?;
+    Ok(())
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn r12_7_a_message_waits_during_a_limit_on_messages_and_an_invite_goes_out() -> Outcome {
+    let app = App::in_chrome().await?;
+    let people = vec![
+        card("omar-s", "Omar S.", "Engineering Manager", 1),
+        card("rhea-n", "Rhea Nair", "Staff Engineer", 2),
+    ];
+    app.site
+        .on("people", Says::Now(Ok(Found::People { people })));
+    app.site.on("message", limit(Some(DAY)));
+    app.site.on("invite", sent(NOTED));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued"), ("Rhea Nair", "queued")])
+        .await?;
+    app.seam.run(FIRST);
+    let job = app.stand(&[("Rhea Nair", "invite_sent")]).await?;
+    let now = app.ctx.clock.now();
+    let until = now + i64::try_from(DAY.as_millis())?;
+    assert_eq!(app.ask_of(&job, "Omar S.")?["goes_at"], until);
+    let account = app.call("people.get", json!({})).await?;
+    let pause = json!({ "signal": "limit", "meter": "messages", "since": now, "until": until });
+    assert_eq!(account["pauses"], json!([pause]));
+    assert_eq!(account["next_search_at"], Value::Null);
+    app.seam.run(HOUR * 23);
+    app.until("referrals.list", |_| true).await?;
+    assert_eq!(app.site.times("message"), 1);
+    app.site.on("session", signed_in());
+    app.site.on("message", sent(WRITTEN));
+    app.seam.run(HOUR);
+    app.stand(&[("Omar S.", "message_sent")]).await?;
+    app.end().await
+}
+
+#[tokio::test]
+async fn r12_7_a_restriction_lowers_the_limit_on_invites() -> Outcome {
+    let app = App::connected().await?;
+    let start = app.ctx.clock.now();
+    let ten = move |db: &Connection| {
+        (0..10).try_for_each(|_| spend(db, Meter::Invites.name(), None, start))
+    };
+    app.ctx.store.write(ten).await?;
+    app.site.on("people", one_person(2));
+    let id = app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    let restricted = Fault::Restricted {
+        for_ms: Some(u64::try_from(HOUR.as_millis())?),
+        is_final: false,
+    };
+    app.site.on("people", Says::Now(Err(restricted)));
+    app.until_no_run_goes_on().await?;
+    app.call("referrals.discover", json!({ "id": id })).await?;
+    app.failed("people_find").await?;
+    app.site.on("session", signed_in());
+    app.site.on("people", nobody());
+    app.seam.run(HOUR);
+    let account = app
+        .until("people.get", |account| account["pauses"] == json!([]))
+        .await?;
+    let invites = json!({ "span": "day", "used": 10, "most": 8, "own": null });
+    assert_eq!(account["meters"][1]["windows"], json!([invites]));
+    let job = app.stand(&[("Omar S.", "queued")]).await?;
+    let day = i64::try_from(DAY.as_millis())?;
+    assert_eq!(app.ask_of(&job, "Omar S.")?["goes_at"], start + day);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r12_7_a_restriction_stops_the_site_and_the_application_still_goes_out_after_2_days()
 -> Outcome {
     let app = App::connected().await?;
@@ -1411,9 +1559,9 @@ async fn r12_7_a_restriction_stops_the_site_and_the_application_still_goes_out_a
     app.site.on("people", Says::Now(Err(restricted)));
     app.start().await?;
     let account = app
-        .until("people.get", |account| !account["pause"].is_null())
+        .until("people.get", |account| account["pauses"] != json!([]))
         .await?;
-    assert_eq!(account["pause"]["signal"], "restricted");
+    assert_eq!(account["pauses"][0]["signal"], "restricted");
     assert_eq!(
         app.refused("contacts.sync", json!({})).await?,
         ErrorCode::PeoplePaused
@@ -1437,7 +1585,7 @@ async fn r12_7_after_a_pause_the_app_reads_the_session_before_it_goes_on() -> Ou
     app.start().await?;
     assert_eq!(app.failed("people_find").await?, "people_paused");
     let account = app.call("people.get", json!({})).await?;
-    assert_eq!(account["pause"]["signal"], "throttled");
+    assert_eq!(account["pauses"][0]["signal"], "throttled");
     app.site.on("session", signed_in());
     app.site.on("people", two_people());
     app.seam.run(HOUR);

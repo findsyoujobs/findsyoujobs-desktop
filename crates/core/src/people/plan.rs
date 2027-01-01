@@ -145,6 +145,14 @@ impl Desk {
         Err(CoreError::new(code, detail))
     }
 
+    pub fn searches_at(&self, budgets: &[Budget], now: i64) -> Option<i64> {
+        let at = self.free_at(Meter::Searches, budgets, now)?;
+        match limits::stops_all(&self.pauses) {
+            Some(pause) => pause.until_at.map(|until| at.max(until)),
+            None => Some(at),
+        }
+    }
+
     pub fn is_searching(&self, application: &str) -> bool {
         self.finds.get(application).is_some_and(is_going)
     }

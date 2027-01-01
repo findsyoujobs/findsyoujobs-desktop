@@ -1512,7 +1512,8 @@
     },
     "signal": {
       "throttled": "pediu para ir mais devagar",
-      "limit": "1 tipo de pedido não sai mais",
+      "limit_invites": "os convites não saem mais",
+      "limit_messages": "as mensagens não saem mais",
       "limit_searches": "as buscas de pessoas não saem mais",
       "restricted": "convites limitados"
     },
@@ -1529,6 +1530,7 @@
     "remaining": "restam {{number}}",
     "none_remain": "nenhuma restante",
     "next_free": "próxima: {{when}}",
+    "next_search": "Próxima busca: {{when}}",
     "limits": "De onde vêm estes limites",
     "no_notes": "Sem notas de convite até: {{when}}.",
     "no_notes_line": "Sua conta tem {{number}} por mês. Até lá, todo convite vai sem nota e o pedido segue depois do aceite.",
@@ -1771,8 +1773,7 @@
       "continue": "Continuar enviando",
       "not_now": "Agora não, manter os pedidos em pausa",
       "throttled": "O {{site}} pediu ao app para ir mais devagar: {{when}}.",
-      "limit": "O {{site}} não aceita mais 1 tipo de pedido, visto: {{when}}.",
-      "limit_searches": "O {{site}} não aceita mais buscas de pessoas, visto: {{when}}.",
+      "limit": "O {{site}} mostrou um limite, visto: {{when}}.",
       "restricted": "O {{site}} limitou sua conta, visto: {{when}}.",
       "until": "Tudo o que o app faz no {{site}} está em pausa até: {{when}}.",
       "until_invites": "Os convites estão em pausa até: {{when}}.",

@@ -13,7 +13,7 @@ use std::time::Duration;
 use findsyoujobs_cdp::page::Page;
 use findsyoujobs_people::{Budget, Membership, Meter, Window};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
-use findsyoujobs_store::people::{self as store, Account, AccountState, BackOff, Signal};
+use findsyoujobs_store::people::{self as store, Account, AccountState, BackOff, Pause, Signal};
 use findsyoujobs_store::{Connection, DueAt, StoreError, applications};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -83,8 +83,14 @@ pub struct PeopleAccount {
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
     )]
     pub read_at: Option<i64>,
-    /// What stops the work there now.
-    pub pause: Option<SitePause>,
+    /// What stops work there now: 1 pause of all work, or 1 for each kind that met a limit.
+    pub pauses: Vec<SitePause>,
+    /// When the site takes the next people search, or null when it takes one now or names no time.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
+    )]
+    pub next_search_at: Option<i64>,
     pub meters: Vec<MeterUse>,
     pub settings: PeopleSettings,
     /// The operation that shows the sign-in page now.
@@ -360,26 +366,26 @@ fn uses(desk: &Desk, budgets: &[Budget], own: &[Budget], now: i64) -> Vec<MeterU
         .collect()
 }
 
-fn pause_now(desk: &Desk) -> Option<SitePause> {
-    let limit = || {
-        let kinds = [
-            (Meter::Invites, LimitOn::Invites),
-            (Meter::Messages, LimitOn::Messages),
-            (Meter::Searches, LimitOn::Searches),
-        ];
-        kinds.into_iter().find_map(|(meter, on)| {
-            let pause = limits::stops_meter(&desk.pauses, meter)?;
-            Some((pause, Some(on)))
-        })
-    };
-    let all = limits::stops_all(&desk.pauses).map(|pause| (pause, None));
-    let (pause, meter) = all.or_else(limit)?;
-    Some(SitePause {
+fn pauses_now(desk: &Desk) -> Vec<SitePause> {
+    let shown = |pause: &Pause, meter| SitePause {
         signal: pause.signal,
         meter,
         since: pause.started_at,
         until: pause.until_at,
-    })
+    };
+    if let Some(pause) = limits::stops_all(&desk.pauses) {
+        return vec![shown(pause, None)];
+    }
+    let kinds = [
+        (Meter::Invites, LimitOn::Invites),
+        (Meter::Messages, LimitOn::Messages),
+        (Meter::Searches, LimitOn::Searches),
+    ];
+    let limits = kinds.into_iter().filter_map(|(meter, on)| {
+        let pause = limits::stops_meter(&desk.pauses, meter)?;
+        Some(shown(pause, Some(on)))
+    });
+    limits.collect()
 }
 
 fn settings(account: &Account) -> Result<PeopleSettings, CoreError> {
@@ -406,12 +412,14 @@ fn open_run(db: &Connection, kind: &str) -> Result<Option<String>, StoreError> {
 async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> {
     let now = ctx.clock.now();
     let module = ctx.people.as_ref();
-    let meters = match module {
+    let (meters, next_search_at) = match module {
         Some(_) => {
             let own = limits::choices(&desk.account)?.overrides;
-            uses(desk, &site::budgets(ctx).await?, &own, now)
+            let budgets = site::budgets(ctx).await?;
+            let next_search_at = desk.searches_at(&budgets, now);
+            (uses(desk, &budgets, &own, now), next_search_at)
         }
-        None => Vec::new(),
+        None => (Vec::new(), None),
     };
     let read = |db: &Connection| {
         let is_reading = ops::is_open(db, CHECK)? || ops::is_open(db, READ)?;
@@ -427,7 +435,8 @@ async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> 
         name: account.name.clone(),
         checked_at: account.checked_at,
         read_at: account.read_at,
-        pause: pause_now(desk),
+        pauses: pauses_now(desk),
+        next_search_at: next_search_at.filter(|at| *at > now),
         meters,
         settings: settings(account)?,
         signing_in,

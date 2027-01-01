@@ -230,7 +230,8 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | "Resets Jan 1" for invite notes | The day the next note is free | The limit counts the last 31 days, not a calendar month |
 | "Apply with referral" on a job | Hidden while no account is connected or asking is off | The press would be refused ([R12.17][R12.17]) |
 | Settings, Referrals | 2 more rows, for the plan the candidate pays for and how much of the limits to use, and a group with 1 number field for each limit | [R12.5][R12.5] |
-| A banner on every screen | A sign-out, a check, a limit or a restriction, with what the candidate does next | [R12.21][R12.21] |
+| A banner on every screen | A sign-out, a check, a limit or a restriction, with what the candidate does next. With limits on 2 kinds of work it names both, each with its end | [R12.21][R12.21], [R12.7][R12.7] |
+| "Find 10 more people" while the site or the app's own limit takes no people search | The button is off, and "Next search: Jan 9, 12:00 PM" stands beside it | [R12.7][R12.7] |
 
 ## 6. Tests
 
@@ -244,6 +245,7 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 | The pauses with a fake clock: a 999 pauses 1 hour and a repeat 2; a limit dialog with no stated time pauses 7 days; a restriction repeated at day 10 pauses 14 days; a checkpoint ends on a working session check and Continue on the prompt, and Not now keeps it paused; a permanent restriction never lifts | Rust unit | [R12.7][R12.7] |
 | 3 presses on "Find 10 more people", a read of the replies and a check of the session, then a 429, a restriction, a limit on searches, a checkpoint or a sign-out in the first run: no page opens after it, but a limit on searches leaves the read and the check alone. Later all 3 searches run with no press | Rust integration | [R12.7][R12.7] |
 | With 2 pauses of all work open, the app reads the session at the end of the later one | Rust unit | [R12.7][R12.7] |
+| The account names each kind of work that met a limit, with its own end, and when it takes the next people search. 6 searches and a limit lower the cap to 5, so the next press is refused until the first of the 6 is 31 days old. A message waits during a limit on messages while an invite goes out. A restriction lowers the limit on invites from 13 to 8 a day after 10 invites | Rust integration, the message and the invite in a real Chrome. The button and the banner: UI, vitest | [R12.7][R12.7], [R12.5][R12.5] |
 | Status mapping per [R12.8][R12.8], from recorded responses | Rust unit | [R12.8][R12.8] |
 | A profile that answers 404 ends its ask with the reason `person_gone`. The list of referrals still answers, its row says so, and the next person gets their invite | Rust integration, in a real Chrome | [R12.8][R12.8] |
 | A search of 1 company: each act is 1 message, and the pauses are acts of their own. A text goes out as 1 act with its whole plan, and the app types it past the limit of a short act | Rust integration, the typing in a real Chrome on a recorded form | [R12.9][R12.9] |

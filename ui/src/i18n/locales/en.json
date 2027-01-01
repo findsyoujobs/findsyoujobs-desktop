@@ -1501,7 +1501,8 @@
     },
     "signal": {
       "throttled": "asked to slow down",
-      "limit": "no more of 1 kind of ask",
+      "limit_invites": "no more invites",
+      "limit_messages": "no more messages",
       "limit_searches": "no more people searches",
       "restricted": "invitations limited"
     },
@@ -1518,6 +1519,7 @@
     "remaining": "{{number}} left",
     "none_remain": "none left",
     "next_free": "next {{when}}",
+    "next_search": "Next search: {{when}}",
     "limits": "Where these limits come from",
     "no_notes": "No invite notes left until {{when}}.",
     "no_notes_line": "Your account gets {{number}} a month. Until then every invite goes bare and the ask follows the accept.",
@@ -1754,8 +1756,7 @@
       "continue": "Continue sending",
       "not_now": "Not now, keep the asks paused",
       "throttled": "{{site}} asked the app to slow down, {{when}}.",
-      "limit": "{{site}} takes no more asks of 1 kind, seen {{when}}.",
-      "limit_searches": "{{site}} takes no more people searches, seen {{when}}.",
+      "limit": "{{site}} showed a limit, seen {{when}}.",
       "restricted": "{{site}} limited your account, seen {{when}}.",
       "until": "Everything the app does on {{site}} is paused until {{when}}.",
       "until_invites": "Invites are paused until {{when}}.",

@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Event, eventChannel, type NotAsked, type PeopleAccount, type PersonStanding } from "../api/types";
+import { type Event, eventChannel, type LimitOn, type NotAsked, type PeopleAccount, type PersonStanding, type SitePause } from "../api/types";
 import { violations } from "../tests/axe";
 import { choices, ask, job, person } from "../tests/fake-referrals";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage } from "../tests/fakes";
@@ -341,32 +341,72 @@ test("every person says why the app did not ask them, or what comes next", async
   const core = fakeCore();
   const why = Object.keys(reasons).map((not_asked) => person(not_asked, { not_asked: not_asked as NotAsked }));
   const standings = Object.keys(steps).map((standing) => person(standing, { standing: standing as PersonStanding, asks: standing === "queued" ? [ask()] : [] }));
-  core.referrals.hold({ pause: null }, job("Backend Engineer", "Lumen Health", { people: [...why, ...standings.filter(({ standing }) => standing !== "paused")] }));
+  core.referrals.hold({}, job("Backend Engineer", "Lumen Health", { people: [...why, ...standings.filter(({ standing }) => standing !== "paused")] }));
   await open(core);
   const said = new Map(cells(screen.getByRole("table")).map(([name = "", , , , last = ""]) => [name.split(" | ")[0], last.split(" | ")[1]]));
   for (const [name, words] of Object.entries(reasons)) expect(said.get(name), name).toBe(words);
   for (const [name, words] of Object.entries(steps)) if (name !== "paused") expect(said.get(name), name).toMatch(words);
 });
 
+const the8th = Date.UTC(2027, 0, 8, 12);
+const the9th = Date.UTC(2027, 0, 9, 12);
+
+function limits(...on: readonly LimitOn[]): Partial<PeopleAccount> {
+  const pauses = on.map((meter): SitePause => ({ signal: "limit", meter, since: 0, until: meter === "searches" ? the8th : the9th }));
+  return { pauses, next_search_at: on.includes("searches") ? the8th : null };
+}
+
 test.each([
-  ["invites", /^LinkedIn takes no more asks of 1 kind, seen .*\. Invites are paused until Jan 9\b.*Applications keep going out\.$/, "Free account · no more of 1 kind of ask", false],
-  ["messages", /^LinkedIn takes no more asks of 1 kind, seen .*\. Messages are paused until Jan 9\b.*Applications keep going out\.$/, "Free account · no more of 1 kind of ask", false],
-  ["searches", /^LinkedIn takes no more people searches, seen .*\. The app looks for no new people until Jan 9\b.*Applications keep going out\.$/, "Free account · no more people searches", true],
-] as const)("a limit on %s says what stopped and until when, and the rest goes on", async (meter, banner, line, stopsFind) => {
-  await open(story({ pause: { signal: "limit", meter, since: 0, until: Date.UTC(2027, 0, 9, 12) } }));
+  [["invites"], /^LinkedIn showed a limit, seen .*\. Invites are paused until Jan 9\b[^.]*\. Applications keep going out\.$/, "Free account · no more invites"],
+  [["messages"], /^LinkedIn showed a limit, seen .*\. Messages are paused until Jan 9\b[^.]*\. Applications keep going out\.$/, "Free account · no more messages"],
+  [["searches"], /^LinkedIn showed a limit, seen .*\. The app looks for no new people until Jan 8\b[^.]*\. Applications keep going out\.$/, "Free account · no more people searches"],
+  [["invites", "searches"], /^LinkedIn showed a limit, seen .*\. Invites are paused until Jan 9\b[^.]*\. The app looks for no new people until Jan 8\b[^.]*\. Applications keep going out\.$/, "Free account · no more invites · no more people searches"],
+] as const)("a limit on %s says what stopped and until when, and the rest goes on", async (on, banner, line) => {
+  await open(story(limits(...on)));
   expect(screen.getByRole("alert").querySelector("p")?.textContent).toMatch(banner);
   expect(screen.getByText(line)).toBeTruthy();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Read replies" }).disabled).toBe(false);
-  for (const find of screen.getAllByRole<HTMLButtonElement>("button", { name: /^Find 10 more people/ })) expect(find.disabled).toBe(stopsFind);
+  const stopsFind = on.some((meter) => meter === "searches");
+  const finds = screen.getAllByRole<HTMLButtonElement>("button", { name: /^Find 10 more people/ });
+  for (const find of finds) expect(find.disabled).toBe(stopsFind);
+  expect(screen.queryAllByText(/^Next search: Jan 8\b/)).toHaveLength(stopsFind ? finds.length : 0);
+});
+
+test("with the app's own limit on searches spent, each Find button is off and says when the next search is", async () => {
+  const core = story({ next_search_at: the9th });
+  await open(core);
+  expect(screen.queryByRole("alert")).toBeNull();
+  const finds = screen.getAllByRole<HTMLButtonElement>("button", { name: /^Find 10 more people/ });
+  for (const find of finds) expect(find.disabled).toBe(true);
+  expect(screen.getAllByText(/^Next search: Jan 9\b/)).toHaveLength(finds.length);
+  core.referrals.change({ next_search_at: null });
+  await tell({ type: "people.changed" });
+  await waitFor(() => expect(screen.queryByText(/^Next search/)).toBeNull());
+  for (const find of screen.getAllByRole<HTMLButtonElement>("button", { name: /^Find 10 more people/ })) expect(find.disabled).toBe(false);
+});
+
+test("a hidden limit stays hidden when another one ends, and a new one shows", async () => {
+  const on = (meter: LimitOn, since: number): SitePause => ({ signal: "limit", meter, since, until: the9th });
+  const core = story({ pauses: [on("invites", 1), on("searches", 2)], next_search_at: the9th });
+  const { user } = await open(core);
+  await user.click(within(screen.getByRole("alert")).getAllByRole("button").at(-1) as HTMLElement);
+  expect(screen.queryByRole("alert")).toBeNull();
+  core.referrals.change({ pauses: [on("invites", 1)], next_search_at: null });
+  await tell({ type: "people.changed" });
+  await waitFor(() => expect(screen.queryByText(/^Next search/)).toBeNull());
+  expect(screen.queryByRole("alert")).toBeNull();
+  core.referrals.change({ pauses: [on("invites", 1), on("messages", 3)] });
+  await tell({ type: "people.changed" });
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Messages are paused until/);
 });
 
 const stops: readonly [string, Partial<PeopleAccount>, RegExp, RegExp, [string, string] | undefined][] = [
   ["signed out", { state: "signed_out" }, /^LinkedIn signed you out, seen .*2 asks wait, and applications still go out after their wait\.$/, /^Paused since .* It goes out about 20 minutes after you sign in again\.$/, ["Sign in to LinkedIn", "people.connect"]],
   ["a check for humans", { state: "checkpoint" }, /^LinkedIn wants to check that it is you, seen .*Only you can do that check\./, /^Paused until you do the check of LinkedIn\.$/, ["Open the check", "people.connect"]],
   ["after the check", { state: "to_continue" }, /^LinkedIn works again after the check\./, /^Paused until you press Continue sending\.$/, ["Continue sending", "people.resume"]],
-  ["throttled", { pause: { signal: "throttled", meter: null, since: 0, until: Date.UTC(2027, 0, 9, 12) } }, /^LinkedIn asked the app to slow down, .*is paused until Jan 9\b/, /^Paused until Jan 9\b/, undefined],
-  ["restricted", { pause: { signal: "restricted", meter: null, since: 0, until: Date.UTC(2027, 0, 9, 12) } }, /^LinkedIn limited your account, .*is paused until Jan 9\b.*at most 13 invites a day\. Applications keep going out\.$/, /^Paused until Jan 9\b/, undefined],
-  ["restricted for good", { pause: { signal: "restricted", meter: null, since: 0, until: null } }, /names no end, so the app does nothing more there\./, /^Paused\. LinkedIn limits your account for good\.$/, undefined],
+  ["throttled", { pauses: [{ signal: "throttled", meter: null, since: 0, until: the9th }], next_search_at: the9th }, /^LinkedIn asked the app to slow down, .*is paused until Jan 9\b/, /^Paused until Jan 9\b/, undefined],
+  ["restricted", { pauses: [{ signal: "restricted", meter: null, since: 0, until: the9th }], next_search_at: the9th }, /^LinkedIn limited your account, .*is paused until Jan 9\b.*at most 13 invites a day\. Applications keep going out\.$/, /^Paused until Jan 9\b/, undefined],
+  ["restricted for good", { pauses: [{ signal: "restricted", meter: null, since: 0, until: null }] }, /names no end, so the app does nothing more there\./, /^Paused\. LinkedIn limits your account for good\.$/, undefined],
 ];
 
 test.each(stops)("%s: every screen says what stopped the asks, each ask says how long, and only the candidate acts", async (_, account, banner, row, act) => {

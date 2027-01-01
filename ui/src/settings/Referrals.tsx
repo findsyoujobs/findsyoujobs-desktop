@@ -40,7 +40,7 @@ export function Account({ shell, store, account }: Props) {
         {t(is_reading ? "mailbox.state.checking" : held ? "referrals.standing.paused" : "mailbox.state.working")}
       </p>
       {state === "connected" ? (
-        <button type="button" disabled={is_reading} onClick={store.check} className={quiet}>
+        <button type="button" disabled={is_reading || held} onClick={store.check} className={quiet}>
           {t("mailbox.check_now")}
         </button>
       ) : (

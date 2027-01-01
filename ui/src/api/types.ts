@@ -2724,9 +2724,13 @@ export interface PeopleAccount {
    */
   name: string;
   /**
-   * What stops the work there now.
+   * When the site takes the next people search, or null when it takes one now or names no time.
    */
-  pause: SitePause | null;
+  next_search_at: number | null;
+  /**
+   * What stops work there now: 1 pause of all work, or 1 for each kind that met a limit.
+   */
+  pauses: SitePause[];
   /**
    * When it last read the replies.
    */
@@ -6276,13 +6280,14 @@ export function readPayFloor(value: unknown, at: string, fail: Fail): PayFloor {
 }
 
 export function readPeopleAccount(value: unknown, at: string, fail: Fail): PeopleAccount {
-  const fields = readFields(value, at, fail, ["checked_at", "is_reading", "meters", "name", "pause", "read_at", "sent_url", "settings", "signing_in", "site", "state", "state_since"]);
+  const fields = readFields(value, at, fail, ["checked_at", "is_reading", "meters", "name", "next_search_at", "pauses", "read_at", "sent_url", "settings", "signing_in", "site", "state", "state_since"]);
   return {
     "checked_at": (fields["checked_at"] === null ? null : readInteger(fields["checked_at"], child(at, "checked_at"), fail, 0, 9007199254740991)),
     "is_reading": readBoolean(fields["is_reading"], child(at, "is_reading"), fail),
     "meters": readList(fields["meters"], child(at, "meters"), fail, (item, at) => readMeterUse(item, at, fail)),
     "name": readString(fields["name"], child(at, "name"), fail),
-    "pause": (fields["pause"] === null ? null : readSitePause(fields["pause"], child(at, "pause"), fail)),
+    "next_search_at": (fields["next_search_at"] === null ? null : readInteger(fields["next_search_at"], child(at, "next_search_at"), fail, 0, 9007199254740991)),
+    "pauses": readList(fields["pauses"], child(at, "pauses"), fail, (item, at) => readSitePause(item, at, fail)),
     "read_at": (fields["read_at"] === null ? null : readInteger(fields["read_at"], child(at, "read_at"), fail, 0, 9007199254740991)),
     "sent_url": (fields["sent_url"] === null ? null : readString(fields["sent_url"], child(at, "sent_url"), fail)),
     "settings": readPeopleSettings(fields["settings"], child(at, "settings"), fail),

@@ -2,23 +2,25 @@ import type { MeterUse, PeopleAccount } from "../api/types";
 import { count } from "../discover/words";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
-import { stamp, stampDay } from "./words";
+import { pauseOfAll, stamp, stampDay } from "./words";
 
 /** What the strip says of the account: who it is, or why nothing goes out. */
-export function accountName(shell: Ready, { state, name, site, pause }: PeopleAccount): string {
+export function accountName(shell: Ready, account: PeopleAccount): string {
   const { t } = shell;
+  const { state, name, site } = account;
+  const pause = pauseOfAll(account);
   if (state === "signed_out") return t("referrals.account.signed_out", { site });
   if (state === "checkpoint") return t("referrals.account.checkpoint", { site });
   if (state === "to_continue") return t("referrals.account.to_continue", { site });
-  if (pause?.meter === null) return pause.until === null ? t("referrals.account.for_good", { site }) : t("referrals.account.paused", { site, when: stamp(shell, pause.until) });
+  if (pause !== undefined) return pause.until === null ? t("referrals.account.for_good", { site }) : t("referrals.account.paused", { site, when: stamp(shell, pause.until) });
   return t("referrals.account.named", { name, site });
 }
 
-function accountLine(shell: Ready, { settings, state, pause, read_at }: PeopleAccount): string {
+function accountLine(shell: Ready, { settings, state, pauses, read_at }: PeopleAccount): string {
   const { t } = shell;
   const read = read_at === null ? t("referrals.account.never_read") : t(state === "connected" ? "referrals.account.read" : "referrals.account.last_read", { when: stamp(shell, read_at) });
-  const says = pause === null ? read : t(pause.meter === "searches" ? "referrals.signal.limit_searches" : `referrals.signal.${pause.signal}`);
-  return [t(`referrals.membership.${settings.membership}`), says].join(" · ");
+  const says = pauses.map(({ signal, meter }) => t(meter !== null ? `referrals.signal.limit_${meter}` : signal === "restricted" ? "referrals.signal.restricted" : "referrals.signal.throttled"));
+  return [t(`referrals.membership.${settings.membership}`), ...(says.length === 0 ? [read] : says)].join(" · ");
 }
 
 function Meter({ shell, use }: { shell: Ready; use: MeterUse }) {

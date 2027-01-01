@@ -6069,16 +6069,22 @@
           "description": "The candidate's name there.",
           "type": "string"
         },
-        "pause": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SitePause"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "What stops the work there now."
+        "next_search_at": {
+          "description": "When the site takes the next people search, or null when it takes one now or names no time.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pauses": {
+          "description": "What stops work there now: 1 pause of all work, or 1 for each kind that met a limit.",
+          "items": {
+            "$ref": "#/$defs/SitePause"
+          },
+          "type": "array"
         },
         "read_at": {
           "description": "When it last read the replies.",
@@ -6132,7 +6138,8 @@
         "name",
         "checked_at",
         "read_at",
-        "pause",
+        "pauses",
+        "next_search_at",
         "meters",
         "settings",
         "signing_in",

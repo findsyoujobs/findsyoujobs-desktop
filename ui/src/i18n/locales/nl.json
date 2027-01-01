@@ -1501,7 +1501,8 @@
     },
     "signal": {
       "throttled": "vroeg om rustiger aan te doen",
-      "limit": "1 soort vraag gaat niet meer",
+      "limit_invites": "uitnodigingen gaan niet meer",
+      "limit_messages": "berichten gaan niet meer",
       "limit_searches": "zoeken naar mensen gaat niet meer",
       "restricted": "uitnodigingen beperkt"
     },
@@ -1518,6 +1519,7 @@
     "remaining": "nog {{number}}",
     "none_remain": "geen over",
     "next_free": "volgende: {{when}}",
+    "next_search": "Volgende zoekopdracht: {{when}}",
     "limits": "Waar deze limieten vandaan komen",
     "no_notes": "Geen notities over tot {{when}}.",
     "no_notes_line": "Je account krijgt er {{number}} per maand. Tot dan gaat elke uitnodiging zonder notitie uit en volgt de vraag na het accepteren.",
@@ -1754,8 +1756,7 @@
       "continue": "Verder versturen",
       "not_now": "Niet nu, laat de vragen gepauzeerd",
       "throttled": "{{site}} vroeg de app om rustiger aan te doen: {{when}}.",
-      "limit": "{{site}} neemt 1 soort vraag niet meer aan, gezien: {{when}}.",
-      "limit_searches": "{{site}} neemt geen zoekopdrachten naar mensen meer aan, gezien: {{when}}.",
+      "limit": "{{site}} toonde een limiet, gezien: {{when}}.",
       "restricted": "{{site}} heeft je account beperkt, gezien: {{when}}.",
       "until": "Alles wat de app op {{site}} doet, is gepauzeerd tot {{when}}.",
       "until_invites": "Uitnodigingen zijn gepauzeerd tot {{when}}.",

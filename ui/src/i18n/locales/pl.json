@@ -1523,7 +1523,8 @@
     },
     "signal": {
       "throttled": "poprosił o wolniejsze tempo",
-      "limit": "1 rodzaj próśb już nie wychodzi",
+      "limit_invites": "zaproszenia już nie wychodzą",
+      "limit_messages": "wiadomości już nie wychodzą",
       "limit_searches": "wyszukiwanie osób już nie działa",
       "restricted": "zaproszenia ograniczone"
     },
@@ -1540,6 +1541,7 @@
     "remaining": "zostało {{number}}",
     "none_remain": "nic nie zostało",
     "next_free": "następna: {{when}}",
+    "next_search": "Następne wyszukiwanie: {{when}}",
     "limits": "Skąd biorą się te limity",
     "no_notes": "Brak notatek w zaproszeniach do: {{when}}.",
     "no_notes_line": "Twoje konto ma ich {{number}} miesięcznie. Do tego czasu każde zaproszenie idzie bez notatki, a prośba po przyjęciu.",
@@ -1788,8 +1790,7 @@
       "continue": "Wysyłaj dalej",
       "not_now": "Nie teraz, zostaw prośby wstrzymane",
       "throttled": "{{site}} poprosił aplikację o wolniejsze tempo: {{when}}.",
-      "limit": "{{site}} nie przyjmuje już 1 rodzaju próśb, zauważono: {{when}}.",
-      "limit_searches": "{{site}} nie przyjmuje już wyszukiwań osób, zauważono: {{when}}.",
+      "limit": "{{site}} pokazał limit, zauważono: {{when}}.",
       "restricted": "{{site}} ograniczył Twoje konto, zauważono: {{when}}.",
       "until": "Wszystko, co aplikacja robi na {{site}}, jest wstrzymane do: {{when}}.",
       "until_invites": "Zaproszenia są wstrzymane do: {{when}}.",

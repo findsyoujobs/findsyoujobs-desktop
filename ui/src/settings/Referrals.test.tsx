@@ -66,6 +66,15 @@ test("a signed-out account shows Paused and offers the sign-in in place of the c
   await waitFor(() => expect(sent(core, "people.connect")).toEqual([{}]));
 });
 
+test("while the site pauses all work, the account shows Paused and Check now is off", async () => {
+  const core = connected();
+  const until = Date.now() + 3_600_000;
+  core.referrals.change({ pauses: [{ signal: "throttled", meter: null, since: Date.now(), until }], next_search_at: until });
+  await launch(core);
+  expect(screen.getByText("Paused", { selector: "[role=status]" })).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check now" }).disabled).toBe(true);
+});
+
 const picks: readonly [string, string, PeoplePatch][] = [
   ["What the invite says", "A bare invite, then the ask after they accept", { note_asks: false }],
   ["People per job", "4", { people_per_job: 4 }],

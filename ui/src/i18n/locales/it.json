@@ -1512,7 +1512,8 @@
     },
     "signal": {
       "throttled": "ha chiesto di rallentare",
-      "limit": "1 tipo di richiesta non parte più",
+      "limit_invites": "gli inviti non partono più",
+      "limit_messages": "i messaggi non partono più",
       "limit_searches": "le ricerche di persone non partono più",
       "restricted": "inviti limitati"
     },
@@ -1529,6 +1530,7 @@
     "remaining": "ne restano {{number}}",
     "none_remain": "finite",
     "next_free": "prossima: {{when}}",
+    "next_search": "Prossima ricerca: {{when}}",
     "limits": "Da dove vengono questi limiti",
     "no_notes": "Nessuna nota di invito fino a: {{when}}.",
     "no_notes_line": "Il tuo account ne ha {{number}} al mese. Fino ad allora ogni invito parte senza nota e la richiesta segue l'accettazione.",
@@ -1771,8 +1773,7 @@
       "continue": "Continua a inviare",
       "not_now": "Non ora, lascia le richieste in pausa",
       "throttled": "{{site}} ha chiesto all'app di rallentare: {{when}}.",
-      "limit": "{{site}} non accetta più 1 tipo di richiesta, visto: {{when}}.",
-      "limit_searches": "{{site}} non accetta più ricerche di persone, visto: {{when}}.",
+      "limit": "{{site}} ha mostrato un limite, visto: {{when}}.",
       "restricted": "{{site}} ha limitato il tuo account, visto: {{when}}.",
       "until": "Tutto ciò che l'app fa su {{site}} è in pausa fino a: {{when}}.",
       "until_invites": "Gli inviti sono in pausa fino a: {{when}}.",
