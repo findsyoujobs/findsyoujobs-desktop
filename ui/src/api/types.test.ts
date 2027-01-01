@@ -148,6 +148,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "mail_unreadable",
     "mail_timeout",
     "mail_unparseable",
+    "mail_gone",
     "mail_moved",
     "unknown_mail",
     "email_invalid",
