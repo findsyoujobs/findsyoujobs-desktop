@@ -9,6 +9,7 @@ import { hintOf } from "../tests/hints";
 import { choices } from "../tests/fake-referrals";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { violations } from "../tests/axe";
+import { filled } from "../tests/filled";
 import { payers, pays } from "../tests/payers";
 import { fit, job, jobList as list, key8, row } from "../tests/jobs";
 import { application } from "../tests/tracker";
@@ -117,7 +118,7 @@ test("with no company followed, Scan now starts a scan, and the list shows grey 
   core.answers.set("scan.run", scan("queued"));
   scans(core, scan("running", { progress_note: "3/360/0" }));
   await user.click(press("Scan now"));
-  expect(await screen.findByText("Scanning, 3 of 360 sources. New jobs: 0")).toBeTruthy();
+  expect(await screen.findByText("Scanning, 3 of 360 sources. Jobs found: 0")).toBeTruthy();
   expect(press("Scan now").disabled).toBe(true);
   expect(sent(core, "scan.run")).toEqual([{}]);
   expect(screen.queryByText("No jobs yet")).toBeNull();
@@ -127,7 +128,7 @@ test("with no company followed, Scan now starts a scan, and the list shows grey 
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
   await moved("running");
-  expect(await screen.findByText("Scanning, 60 of 360 sources. New jobs: 2,300")).toBeTruthy();
+  expect(await screen.findByText("Scanning, 60 of 360 sources. Jobs found: 2,300")).toBeTruthy();
   expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]);
   expect(await screen.findByRole("article", { name: "AI Engineer" })).toBeTruthy();
   expect(document.querySelectorAll("[data-skeleton]")).toHaveLength(0);
@@ -140,7 +141,6 @@ test("the user follows a company by its name or its link, the app says which one
   const { className } = dialog.getByRole("heading", { name: "Companies you follow" });
   expect(className, "ui.md section 3.2: a dialog's title has no letter spacing").toBe("text-18 font-extrabold");
   const field = dialog.getByRole<HTMLInputElement>("textbox", { name: "A company's name, or a link to its job board" });
-  expect(dialog.getByText(/^The app reads job boards on Arbeitnow, Arbeitsagentur, Ashby, .* and XING\.$/)).toBeTruthy();
   core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse", company: "Halcyon Labs", was_followed: false });
   core.answers.set("scan.run", scan("queued"));
   core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: null }], last_scan: null, ...daily });
@@ -223,6 +223,15 @@ test("R5.29: older jobs wait in a fold that is closed at first", async () => {
   expect(titles()).toEqual(["AI Engineer", "Backend Engineer", "Data Engineer"]);
   expect(fold.getAttribute("aria-expanded")).toBe("true");
   expect(fold.textContent).toBe("Hide older jobs1");
+});
+
+test("the tab counts the jobs that the list shows, with the older ones once the user opens them", async () => {
+  const { core, user } = await launch();
+  expect(screen.getByRole("button", { name: /^All/ }).textContent).toBe("All 2");
+  core.answers.set("jobs.list", list(rows, { counts: { all: 3, new: 1, closed: 0, trashed: 0, left_out: 0 } }));
+  await user.click(press("Posted more than 14 days ago: 1 Show them"));
+  await vi.waitFor(() => expect(screen.getByRole("button", { name: /^All/ }).textContent).toBe("All 3"));
+  expect(titles()).toHaveLength(3);
 });
 
 test("the top of the list counts the jobs in the closed fold, and 1 press shows them", async () => {
@@ -727,13 +736,13 @@ test("a running scan shows its progress, its jobs land as it goes, and its end s
   core.answers.set("jobs.list", list([]));
   scans(core, scan("running", { progress_note: "0/2/0" }));
   await launch(core);
-  expect(screen.getByText("Scanning, 0 of 2 sources. New jobs: 0")).toBeTruthy();
+  expect(screen.getByText("Scanning, 0 of 2 sources. Jobs found: 0")).toBeTruthy();
   expect(press("Scan now").disabled).toBe(true);
 
   scans(core, scan("running", { progress_note: "1/2/3" }));
   core.answers.set("jobs.list", list(rows));
   await moved("running");
-  expect(await screen.findByText("Scanning, 1 of 2 sources. New jobs: 3")).toBeTruthy();
+  expect(await screen.findByText("Scanning, 1 of 2 sources. Jobs found: 3")).toBeTruthy();
   expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]);
 
   scans(core, scan("succeeded"));
@@ -742,43 +751,40 @@ test("a running scan shows its progress, its jobs land as it goes, and its end s
   expect(press("Scan now").disabled).toBe(false);
 });
 
-test("on the first scan Casey counts the jobs in the list, until the scan ends", async () => {
+test("on the first scan Casey says what it looks for, until the list has a job", async () => {
   const core = full();
   core.answers.set("jobs.list", list([]));
   scans(core, scan("running", { progress_note: "0/356/0" }), scan("interrupted", { id: "scan-0" }));
   await launch(core);
   expect(screen.getByText("I'm looking for your first jobs.")).toBeTruthy();
 
-  core.answers.set("jobs.list", list(rows, { unfiltered: 1234 }));
-  await moved("running");
-  expect(await screen.findByText("Jobs so far: 1,234. I'm still looking.")).toBeTruthy();
-  expect(screen.queryByText("I'm looking for your first jobs.")).toBeNull();
   expect(await violations()).toEqual([]);
 
-  scans(core, scan("succeeded"));
-  await moved("succeeded");
-  await vi.waitFor(() => expect(screen.queryByText(/I'm still looking/)).toBeNull());
+  core.answers.set("jobs.list", list(rows));
+  await moved("running");
+  await vi.waitFor(() => expect(screen.queryByText("I'm looking for your first jobs.")).toBeNull());
 });
 
 test("the user closes Casey's line, and it stays closed on the way back to Discover", async () => {
   const core = full();
-  scans(core, scan("running", { progress_note: "1/356/3" }));
+  core.answers.set("jobs.list", list([]));
+  scans(core, scan("running", { progress_note: "1/356/0" }));
   const { user } = await launch(core);
-  expect(screen.getByText("Jobs so far: 3. I'm still looking.")).toBeTruthy();
   await user.click(press("Close"));
-  expect(screen.queryByText(/I'm still looking/)).toBeNull();
+  expect(screen.queryByText("I'm looking for your first jobs.")).toBeNull();
   await user.click(press("Applications"));
   await user.click(screen.getByRole("button", { name: /^Discover/ }));
-  await screen.findByRole("list", { name: "Jobs found" });
-  expect(screen.queryByText(/I'm still looking/)).toBeNull();
+  await screen.findByText("Scanning, 1 of 356 sources. Jobs found: 0");
+  expect(screen.queryByText("I'm looking for your first jobs.")).toBeNull();
 });
 
 test("a later scan has no line from Casey", async () => {
   const core = full();
-  scans(core, scan("running", { progress_note: "1/356/3" }), scan("succeeded", { id: "scan-0" }));
+  core.answers.set("jobs.list", list([]));
+  scans(core, scan("running", { progress_note: "1/356/0" }), scan("succeeded", { id: "scan-0" }));
   await launch(core);
-  expect(screen.getByText("Scanning, 1 of 356 sources. New jobs: 3")).toBeTruthy();
-  expect(screen.queryByText(/I'm still looking/)).toBeNull();
+  expect(screen.getByText("Scanning, 1 of 356 sources. Jobs found: 0")).toBeTruthy();
+  expect(screen.queryByText("I'm looking for your first jobs.")).toBeNull();
 });
 
 test("other work that moves asks the core for no jobs", async () => {
@@ -868,7 +874,7 @@ test("the count of the sources not read opens the list of them, each with its re
   const rows = within(dialog.getByRole("list")).getAllByRole("listitem");
   expect(rows.map((item) => [...item.querySelectorAll("p")].map((line) => line.textContent))).toEqual([
     ["Autodesk", "Workday", "This job board took too long to answer."],
-    ["Stripe", "Greenhouse", "This job board asked the app to wait. Try again later."],
+    ["Stripe", "Greenhouse", "This job board asked the app to wait."],
     ["jobs.lever.co/kestrel", "Lever", "This job board refused the app."],
     ["Halcyon", "Ashby", "The app could not read what this job board sent."],
     ["Salesforce", "Workday", "This job board has more jobs than it showed the app."],
@@ -923,7 +929,8 @@ test("a followed company whose board is closed says so in the companies, and the
   const { core, user } = await launch();
   await user.click(press("Companies you follow"));
   const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
-  expect(dialog.getByText("This job board is closed, or it does not exist.")).toBeTruthy();
+  expect(dialog.getByText("This job board is closed, or it does not exist. The next scan reads it again.")).toBeTruthy();
+  expect(dialog.getAllByText(/reads it again/), "a board the app read has no such line").toHaveLength(1);
   core.answers.set("sources.list", { sources: [greenhouse], last_scan: null, ...daily });
   await user.click(dialog.getByRole("button", { name: "Stop following Kestrel Data" }));
   await vi.waitFor(() => expect(dialog.queryByText("Kestrel Data")).toBeNull());
@@ -1172,13 +1179,23 @@ test.each([
 
 const refusedKey = "The AI provider refused your key or sign-in.";
 
+test("only Start application is filled, beside jobs and an open job that wait for a score", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: named(2) }));
+  core.answers.set("jobs.get", job({ can_score: true, price: key8 }));
+  await launch(core);
+  await screen.findByRole("button", { name: "Score this job" });
+  expect(screen.getByRole("button", { name: "Score now" })).toBeTruthy();
+  expect(filled(screen.getByRole("main"))).toEqual(["Start application"]);
+});
+
 test.each([
   ["key_missing", "There is no key for this AI provider. Paste one.", "Open AI models"],
   ["auth_failed", refusedKey, "Open AI models"],
   ["no_resume", "The app does not have your resume yet.", "Open My resume"],
   ["provider_changed", "The work moved to another AI provider or model, which can cost more or less, so the app stopped it.", undefined],
   ["price_reached", "The next call could cost more than the price you agreed to, so the app stopped.", undefined],
-  ["cancelled", "This was cancelled.", undefined],
+  ["cancelled", "Stopped.", undefined],
   ["network", "The app could not connect to the network.", undefined],
 ] satisfies [ErrorCode, string, string | undefined][])("a run whose calls failed by %s says so and how far it got, and the rest can be scored again", async (error, words, fix) => {
   const core = full();
@@ -1186,6 +1203,7 @@ test.each([
   scoring(core, { ended: { scored: 1234, left: 2, error } });
   await launch(core);
   const line = screen.getByText(`${words} Scored: 1,234. Left: 2.`);
+  expect(line.classList.contains("text-warnInk")).toBe(error !== "cancelled");
   const buttons = within(line.closest("section") as HTMLElement).getAllByRole("button");
   expect(buttons.map((button) => button.textContent)).toEqual(["Score now", ...(fix === undefined ? [] : [fix])]);
 });
@@ -1267,7 +1285,7 @@ test("after a run that a quit cut short, the list says how many are left and why
 
 const eachIs = "Each job is 1 call to your AI model.";
 const stopsAt = (total: string): string => `The app can repeat a failed call. After ${total} in all, it starts no more. A running call can end above that.`;
-const over = (limit: string, number: number, total: number): string => `This can go over your spend limit of ${limit}. Calls that the limit lets through at this price: ${number} of ${total.toLocaleString("en")}.`;
+const over = (spent: string, limit: string, number: number): string => `${spent} of your ${limit} limit is spent. Scoring pauses after about ${number} of these jobs, and can go over the limit.`;
 const offer = (): HTMLElement => screen.getByText(/^Jobs to score: /);
 const bar = (): string => offer().closest("section")?.textContent ?? "";
 const cost = (): string => hintOf(press("Score now"));
@@ -1280,10 +1298,10 @@ test.each([
   ["1 job", 1, 0.08, 0, "$0.08", ""],
   ["10 jobs", 10, 0.08, 0, "$0.80", ""],
   ["37 jobs, under the daily limit", 37, 0.08, 0, "$2.96", ""],
-  ["38 jobs, over the daily limit", 38, 0.08, 0, "$3.04", over("$3.00", 37, 38)],
-  ["2,000 jobs", 2000, 0.08, 0, "$160.00", over("$3.00", 37, 2000)],
+  ["38 jobs, over the daily limit", 38, 0.08, 0, "$3.04", over("$0.00", "$3.00", 38)],
+  ["2,000 jobs", 2000, 0.08, 0, "$160.00", over("$0.00", "$3.00", 38)],
   ["50 jobs with a cheap model", 50, 0.0009, 0, "$0.05", ""],
-  ["3 jobs with a dear model near the limit", 3, 0.5, 2.5, "$1.50", over("$3.00", 1, 3)],
+  ["3 jobs with a dear model near the limit", 3, 0.5, 2.5, "$1.50", over("$2.50", "$3.00", 1)],
   ["1 job for less than a cent", 1, 0.0031, 0, "$0.01", ""],
 ])("before the press the bar says what %s cost with a key, and the hint says how the run stops there", async (_, jobs, each_usd, today, total, warning) => {
   const core = full();
@@ -1314,12 +1332,14 @@ test("ui.md section 3.2: on the grey box of the scoring, the line is in ink2", a
 test.each([
   ["under the limit", 3, null, 2.7, 2.7, 3, ""],
   ["exactly at the limit", 3, null, 2.2, 2.2, 10, ""],
-  ["over the daily limit", 3, null, 2.9, 2.9, 3, over("$3.00", 1, 3)],
-  ["with the daily limit used up", 3, null, 3.2, 3.2, 1, over("$3.00", 0, 1)],
-  ["over the monthly limit", null, 20, 0, 19.8, 10, over("$20.00", 2, 10)],
-  ["over both, the month first", 3, 20, 2, 19.9, 20, over("$20.00", 1, 20)],
-  ["over both, the day first", 3, 20, 2.9, 19, 20, over("$3.00", 1, 20)],
-] as const)("%s, the bar warns before the press only if it goes over, and says how many calls the limit lets through", async (_, day, month, today, thisMonth, jobs, warning) => {
+  ["over the daily limit", 3, null, 2.9, 2.9, 3, over("$2.90", "$3.00", 2)],
+  ["with less left than 1 call costs", 3, null, 2.95, 2.95, 1, over("$2.95", "$3.00", 1)],
+  ["with the daily limit just used up", 3, null, 3, 3, 1, "$3.00 of your $3.00 limit is spent. Scoring pauses before these jobs."],
+  ["with more spent than the daily limit", 3, null, 3.2, 3.2, 1, "$3.20 of your $3.00 limit is spent. Scoring pauses before these jobs."],
+  ["over the monthly limit", null, 20, 0, 19.8, 10, over("$19.80", "$20.00", 3)],
+  ["over both, the month first", 3, 20, 2, 19.9, 20, over("$19.90", "$20.00", 2)],
+  ["over both, the day first", 3, 20, 2.9, 19, 20, over("$2.90", "$3.00", 2)],
+] as const)("%s, the bar warns before the press only if it goes over, and says what is spent and after how many jobs the scoring pauses", async (_, day, month, today, thisMonth, jobs, warning) => {
   const core = full({ settings: { spend_limit_day_usd: day, spend_limit_month_usd: month } });
   await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
   spends(core, today, thisMonth);
@@ -1335,20 +1355,20 @@ test("the price and the limit stay the same at the press, and the limit counts w
   spends(core, 2.5);
   core.answers.set("jobs.list", list(rows, { to_score: named(10) }));
   const { user } = await launch(core);
-  expect(await screen.findByText(over("$3.00", 6, 10))).toBeTruthy();
+  expect(await screen.findByText(over("$2.50", "$3.00", 7))).toBeTruthy();
   expect(offer().textContent).toBe("Jobs to score: 10, at most about $0.80");
   scoring(core, { run: going(0, 10) });
   core.answers.set("jobs.list", list(rows, { price: { ...key8, each_usd: 0.03 } }));
   await user.click(press("Score now"));
   await screen.findByText("Scoring, 0 of 10 jobs, at most about $0.80");
-  expect(screen.getByText(over("$3.00", 6, 10))).toBeTruthy();
+  expect(screen.getByText(over("$2.50", "$3.00", 7))).toBeTruthy();
 
   scoring(core, { run: going(8, 10) });
   core.answers.set("jobs.list", list(rows, { to_score: named(5, "older") }));
   await moved("succeeded", "score");
   await screen.findByText("Scoring, 8 of 10 jobs, at most about $0.80");
   expect(offer().textContent).toBe("Jobs to score: 5, at most about $0.40");
-  expect(screen.getByText(over("$3.00", 4, 5))).toBeTruthy();
+  expect(screen.getByText(over("$2.50", "$3.00", 5))).toBeTruthy();
 });
 
 test("while a run goes on, the jobs in sight that it does not hold have their own count, price and press", async () => {
@@ -1625,12 +1645,15 @@ test("Start application says that it sends nothing, follows the resume until it 
   expect(await dialog.findByRole("region", { name: "Tailored resume" })).toBeTruthy();
 });
 
+const atOnce = "“Apply with referral” sends the application at once.";
+
 test("Apply with referral stands beside Start application once an account is connected, says what it does, and then says when the job applies", async () => {
   const core = full();
   core.referrals.hold({});
   const { user } = await launch(core);
   const button = press("Apply with referral");
   expect(hintOf(button)).toMatch(/^Asks 2 people for a referral, then sends the application within 2 days\. 1 to 3 AI calls\.$/);
+  expect(screen.queryByText(atOnce)).toBeNull();
   expect(await violations()).toEqual([]);
   tracks(core);
   await user.click(button);
@@ -1651,8 +1674,16 @@ test("a job offers no referral while no account is connected or the user asks no
   await emit(eventChannel, { type: "people.changed" } satisfies Event);
   const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Apply with referral" });
   expect(hintOf(button)).toMatch(/^Asks 1 person for a referral and sends the application at once\. /);
+  expect(screen.getByText(atOnce)).toBeTruthy();
+  core.answers.set("jobs.get", job({ closed_at: now }));
+  await user.click(jobButton("Backend Engineer"));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Apply with referral" })).toBeNull());
+  expect(screen.queryByText(atOnce), "a closed job has no such button").toBeNull();
+  core.answers.set("jobs.get", job());
+  await user.click(jobButton("AI Engineer"));
+  await screen.findByText(atOnce);
   core.refusals.set("referrals.start", { code: "no_resume", detail: "no resume" });
-  await user.click(button);
+  await user.click(press("Apply with referral"));
   expect(await screen.findByText("The application did not start")).toBeTruthy();
 });
 
@@ -1871,7 +1902,7 @@ test("R5.20: the header shows a scan that runs alone, and keeps a scan that fail
   core.answers.set("sources.list", schedule);
   scans(core, scan("running", { progress_note: "0/2/0" }));
   await launch(core);
-  expect(screen.getByText("Scanning, 0 of 2 sources. New jobs: 0").closest("[role=status]")?.textContent).toBe("Scanning, 0 of 2 sources. New jobs: 0");
+  expect(screen.getByText("Scanning, 0 of 2 sources. Jobs found: 0").closest("[role=status]")?.textContent).toBe("Scanning, 0 of 2 sources. Jobs found: 0");
 
   scans(core, scan("failed", { finished_at: ended, error_code: "network" }));
   await moved("failed");
