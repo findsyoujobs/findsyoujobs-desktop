@@ -33,6 +33,15 @@ fn for_a_model(db: &Connection) -> Result<Option<(Account, Reads)>, StoreError> 
     Ok(rows::readable(db)?.filter(|_| may_ask))
 }
 
+/// Gives each mail that the app gave up on 1 more try, if a model may read mail now.
+pub(super) async fn try_again(ctx: &Ctx) -> Result<(), CoreError> {
+    let again = |db: &Connection| match for_a_model(db)? {
+        Some((_, reads)) => rows::try_again(db, &reads),
+        None => Ok(()),
+    };
+    Ok(ctx.store.write(again).await?)
+}
+
 /// Queues a read of each mail that a model can still sort.
 pub(super) async fn read_unsorted(ctx: &Ctx) -> Result<(), CoreError> {
     let find = |db: &Connection| {

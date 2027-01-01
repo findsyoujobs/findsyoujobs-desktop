@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::*;
+use findsyoujobs_core::mail::watch;
 use findsyoujobs_fake_llm::Reply;
 use findsyoujobs_store::apply::{self, End, Status};
 use findsyoujobs_store::ops::Subject;
@@ -11,6 +12,9 @@ use model::{connect_to, streamed, streamed_after};
 const FROM: &str = "Tideline Systems <no-reply@us.greenhouse-mail.io>";
 const SUBJECT: &str = "News from Tideline Systems";
 const READS: &str = "SELECT count(*) FROM operations WHERE kind = 'mail'";
+const CHECKS: &str =
+    "SELECT count(*) FROM operations WHERE kind = 'mail_check' AND state = 'succeeded'";
+const FAILED: &str = "SELECT count(*) FROM operations WHERE kind = 'mail' AND state = 'failed'";
 const IS_RECEIPT: &str = r#"{"kind": "confirmation"}"#;
 
 /// A receipt whose words no rule of the app knows.
@@ -48,6 +52,17 @@ impl App {
         let mut opened = self.mail.commands();
         opened.retain(|command| command.starts_with("EXAMINE"));
         opened
+    }
+
+    /// Lets 10 minutes pass, and waits until the check that the app then makes and its reads have ended.
+    async fn checks_by_itself(&self) -> Outcome {
+        let checks = self.count(CHECKS).await?;
+        let goes_on = tokio::spawn(watch(self.ctx.clone()));
+        self.seam.run(Duration::from_mins(10));
+        self.until(CHECKS, checks + 1).await?;
+        goes_on.abort();
+        self.settled().await?;
+        Ok(())
     }
 
     /// Lets the next check ask the model, and turns mail off before the model answers.
@@ -145,7 +160,7 @@ async fn r10_13_after_3_answers_that_name_no_kind_the_app_asks_no_more_and_says_
         app.check().await?;
         assert_eq!(app.gave_up_by(&id).await?, json!(why), "after {tries}");
     }
-    app.check().await?;
+    app.checks_by_itself().await?;
     app.lets_a_model_read(true).await?;
     app.settled().await?;
     assert_eq!(fake.requests().len(), 3);
@@ -316,11 +331,99 @@ async fn r10_13_a_mail_that_the_candidate_deleted_is_looked_for_3_times() -> Out
     app.cancels_a_read(&fake).await?;
     app.mail.move_mails("INBOX", "Trash")?;
     for _ in 0..5 {
-        app.check().await?;
+        app.checks_by_itself().await?;
     }
     assert_eq!(app.count(READS).await?, 1 + 3);
     assert_eq!(app.gave_up_by(&id).await?, "mail_gone");
     assert_eq!(fake.requests().len(), 1);
+
+    app.mail.move_mails("Trash", "INBOX")?;
+    fake.script(streamed(IS_RECEIPT));
+    app.check().await?;
+    assert_eq!(app.stage(&id).await?, "applied");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_13_check_now_gives_a_mail_that_the_app_gave_up_on_1_more_try() -> Outcome {
+    let (app, fake, id) = app().await?;
+    app.receives(2, &receipt())?;
+    for tries in 1..=5 {
+        fake.script(streamed("no idea"));
+        app.check().await?;
+        assert_eq!(fake.requests().len(), tries);
+    }
+    assert_eq!(app.gave_up_by(&id).await?, "mail_unparseable");
+    app.checks_by_itself().await?;
+    assert_eq!(fake.requests().len(), 5);
+
+    app.mail.add_folder("Work", "");
+    app.picks(json!("Work")).await?;
+    app.check().await?;
+    assert_eq!(app.gave_up_by(&id).await?, "mail_unparseable");
+    app.picks(Value::Null).await?;
+    fake.script(streamed(IS_RECEIPT));
+    app.check().await?;
+    assert_eq!(app.stage(&id).await?, "applied");
+    assert_eq!(app.gave_up_by(&id).await?, Value::Null);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_13_a_press_of_check_now_while_no_model_may_read_mail_keeps_the_reason() -> Outcome {
+    let (app, fake, id) = app().await?;
+    app.receives(2, &receipt())?;
+    for _ in 0..3 {
+        fake.script(streamed("no idea"));
+        app.check().await?;
+    }
+    app.lets_a_model_read(false).await?;
+    app.check().await?;
+    assert_eq!(app.gave_up_by(&id).await?, "mail_unparseable");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_13_a_read_that_failed_starts_again_from_check_now_and_from_no_other_place() -> Outcome
+{
+    let (app, fake, _) = app().await?;
+    app.receives(2, &receipt())?;
+    fake.script(streamed("no idea"));
+    app.check().await?;
+    let reads = app.call("operations.list", json!({ "kind": "mail" }));
+    let failed = reads.await?["operations"][0]["id"].clone();
+    let refused = app.call("operations.retry", json!({ "id": failed })).await;
+    let refused = refused.err().ok_or("it read the mail again")?;
+    assert_eq!(
+        (refused.code(), refused.detail()),
+        (ErrorCode::RetryFromSurface, "settings.mailbox")
+    );
+    assert_eq!(app.count(READS).await?, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_13_a_refused_key_and_a_rate_limit_are_none_of_the_3_tries() -> Outcome {
+    for status in [401, 429] {
+        let (app, fake, id) = app().await?;
+        app.receives(2, &receipt())?;
+        let refusal = json!({ "error": { "code": status, "message": "no" } });
+        fake.otherwise(move |_| Reply::new(status, &[]).chunk(refusal.to_string()));
+        for checks in 1..=3 {
+            let asked = fake.requests().len();
+            app.call("mail.check_now", json!({})).await?;
+            app.until(CHECKS, checks).await?;
+            while app.count(FAILED).await? < checks {
+                if fake.requests().len() > asked {
+                    app.seam.run(Duration::from_secs(1));
+                }
+            }
+        }
+        assert_eq!(app.count("SELECT sort_attempts FROM mails").await?, 0);
+        fake.otherwise(|_| streamed(IS_RECEIPT));
+        app.check().await?;
+        assert_eq!(app.stage(&id).await?, "applied", "{status}");
+    }
     Ok(())
 }
 

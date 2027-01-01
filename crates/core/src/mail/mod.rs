@@ -474,6 +474,7 @@ pub async fn set(ctx: Ctx, input: MailSettings) -> Result<MailStatus, CoreError>
 }
 
 pub async fn check_now(ctx: Ctx, input: NoInput) -> Result<MailStatus, CoreError> {
+    sort::try_again(&ctx).await?;
     ask(&ctx, &ctx.caller).await?;
     status(ctx, input).await
 }

@@ -83,6 +83,12 @@ const RESORT: &str = "UPDATE mails SET kind = ?2, due_on = ?3, sorted_by = 'mode
     WHERE id = ?1 AND kind = 'unknown'";
 const SORT_FAILED: &str =
     "UPDATE mails SET sort_error = ?2, sort_attempts = sort_attempts + 1 WHERE id = ?1";
+const TRY_AGAIN: &str = concat!(
+    "UPDATE mails AS m SET sort_attempts = 2 WHERE ",
+    is_unsorted!(),
+    " AND m.sort_attempts >= 3 AND ",
+    is_picked!()
+);
 const UNSORTED: &str = concat!(
     "SELECT m.id FROM mails AS m WHERE ",
     is_unsorted!(),
@@ -118,9 +124,7 @@ macro_rules! mails {
             "SELECT m.id, m.sender, m.sender_name, m.subject, m.received_at, m.kind, m.sorted_by, m.code,
                 m.link, m.due_on, m.used_at, m.folder, m.server_id,
                 (SELECT to_stage FROM application_events WHERE mail_id = m.id) AS moved_to,
-                iif(",
-            is_unsorted!(),
-            " AND m.sort_attempts >= 3, m.sort_error, NULL) AS gave_up_by
+                iif(m.sort_attempts >= 3, m.sort_error, NULL) AS gave_up_by
             FROM mails AS m"
         )
     };
@@ -162,6 +166,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TIES,
     RESORT,
     SORT_FAILED,
+    TRY_AGAIN,
     UNSORTED,
     PLACE,
     SEE,
@@ -593,6 +598,12 @@ pub fn resort(
 /// Keeps why a model's read of a mail failed. It is 1 of 3 tries.
 pub fn sort_failed(db: &Connection, id: &str, error_code: &str) -> Result<(), StoreError> {
     db.execute(SORT_FAILED, (id, error_code))?;
+    Ok(())
+}
+
+/// Gives each mail of `reads` that 3 tries could not sort 1 more try.
+pub fn try_again(db: &Connection, reads: &Reads) -> Result<(), StoreError> {
+    db.execute(TRY_AGAIN, [reads.folder()])?;
     Ok(())
 }
 
