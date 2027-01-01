@@ -1395,7 +1395,7 @@
     "opened": "フォームを開きました",
     "page": "{{number}} ページ目",
     "filled": "フォームの回答数：{{number}}",
-    "ready": "用意できた回答：{{number}}件",
+    "decided": "用意できた回答：{{number}}件",
     "see": "見る",
     "pressed": "送信を押しました",
     "refused": "送信後もフォームが開いたままでした",
