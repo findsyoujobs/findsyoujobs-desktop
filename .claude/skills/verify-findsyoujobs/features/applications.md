@@ -43,10 +43,12 @@ Preconditions:
 
   ```sh
   python3 - <run> <<'PY'
-  import sqlite3, sys
+  import sqlite3, sys, tomllib
   db = sqlite3.connect(sys.argv[1] + "/data/findsyoujobs.sqlite")
   db.create_function("split_signs", 1, lambda text: None)
   db.execute("UPDATE sources SET enabled = 0")
+  boards = tomllib.load(open("crates/sources/data/boards.toml", "rb"))["board"]
+  db.executemany("INSERT OR IGNORE INTO boards_off VALUES (:name)", boards)
   pages = {
       "removed": "https://jobs.example/removed",
       "stopped": "https://jobs.example/stopped",

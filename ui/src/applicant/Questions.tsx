@@ -13,12 +13,17 @@ export const factName = "text-13.5 leading-1.4 font-semibold";
 type Asked = FormQuestion & Partial<Pick<AskedQuestion, "refused" | "is_open">>;
 type Props = { shell: Ready; keep: (key: string, answer: string, sends: boolean) => void; sent?: Sends | undefined };
 
-/** Whether the user picks the answer from a list. A pick alone sends no form. */
-export function isPicked({ kind, options }: FormQuestion): boolean {
+function isPicked({ kind, options }: FormQuestion): boolean {
   return kind !== "choices" && options.length > 0;
 }
 
-function Several({ t, keep, describedBy, labelledBy, question: { key, label, options, answer, refused } }: { t: Ready["t"]; keep: Props["keep"]; describedBy: string | undefined; labelledBy: string; question: Asked }) {
+/** Whether saving the answer sends its forms too. A pick from a list does not, and nor does an answer once a form has them all and waits for its own button. */
+export function sendsOnSave(question: FormQuestion): boolean {
+  return !isPicked(question) && question.ready.length === 0;
+}
+
+function Several({ t, keep, describedBy, labelledBy, question }: { t: Ready["t"]; keep: Props["keep"]; describedBy: string | undefined; labelledBy: string; question: Asked }) {
+  const { key, label, options, answer, refused } = question;
   const kept = (answer ?? refused?.answer)?.split("\n");
   const [ticked, tick] = useState(options.filter((option) => kept?.includes(option)));
   return (
@@ -28,7 +33,7 @@ function Several({ t, keep, describedBy, labelledBy, question: { key, label, opt
       aria-describedby={describedBy}
       onSubmit={(event) => {
         event.preventDefault();
-        keep(key, options.filter((option) => ticked.includes(option)).join("\n"), true);
+        keep(key, options.filter((option) => ticked.includes(option)).join("\n"), sendsOnSave(question));
       }}
       className="flex flex-col items-start gap-2"
     >
@@ -61,7 +66,7 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
   const id = useId();
   const why = refused && is_open ? `${id}-why` : undefined;
   const going = sent?.key === key ? sent.companies : [];
-  const goes = !isPicked(question) && sends.length > 0 && String(sends) !== String(going) ? `${id}-goes` : undefined;
+  const goes = sendsOnSave(question) && sends.length > 0 && String(sends) !== String(going) ? `${id}-goes` : undefined;
   const about = [why, goes].filter(Boolean).join(" ") || undefined;
   const all = (companies: readonly string[]) => new Intl.ListFormat(settings.language).format(companies);
   const names = (companies: readonly string[]) => t("applicant.sends", { companies: all(companies) });
@@ -105,7 +110,7 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
           onSubmit={(event) => {
             event.preventDefault();
             const typed = new FormData(event.currentTarget).get("answer");
-            if (typeof typed === "string" && typed.trim() !== "") keep(key, typed, true);
+            if (typeof typed === "string" && typed.trim() !== "") keep(key, typed, sendsOnSave(question));
           }}
           className="flex items-end gap-2"
         >
@@ -115,7 +120,7 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
           </button>
         </form>
       )}
-      {isPicked(question) && answer !== null && ready.some((company) => sends.includes(company)) && (
+      {answer !== null && ready.some((company) => sends.includes(company)) && (
         <button type="button" aria-label={`${send}, ${label}`} onClick={() => keep(key, answer, true)} className={`self-start wrap-anywhere ${strong}`}>
           {send}
         </button>

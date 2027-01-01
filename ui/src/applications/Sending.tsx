@@ -1,6 +1,6 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import type { ApplicationCard, ApplicationForm, FormAnswer, FormRun } from "../api/types";
-import { isPicked, Questions } from "../applicant/Questions";
+import { Questions, sendsOnSave } from "../applicant/Questions";
 import { Dialog } from "../Dialog";
 import { count } from "../discover/words";
 import { Failure } from "../Failure";
@@ -80,7 +80,7 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
 function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows) {
   const { t, settings } = shell;
   const open = questions.filter(({ is_open }) => is_open);
-  let next = open.length > 0 && !open.some(isPicked) ? t("sending.goes_on") : "";
+  let next = open.length > 0 && open.every(sendsOnSave) ? t("sending.goes_on") : "";
   if (is_taken_over) next = t("sending.yours");
   else if (card.resume === "out_of_date") next = t("tailored.out_of_date");
   const line = joined(open.length > 0 ? `${t("applications.needs.answer", { number: count(settings.language, open.length) })}.` : "", next);

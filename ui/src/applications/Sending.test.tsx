@@ -287,11 +287,29 @@ test("the pick of the last answer sends nothing and can change, and 1 press of t
 test("a picked answer that other forms wait for too sends them all with 1 press that names each employer", async () => {
   const shift = question({ key: "shift", label: "Which shift?", options: ["Day", "Night"], answer: "Day", sends: ["Kelpie Pay"], ready: ["Tideline", "Kelpie Pay"] });
   const { core, user, form } = await launch(waiting(shift, question({ answer: "MH12 0001", sends: ["Other Co"], ready: ["Tideline", "Other Co"] })));
-  expect(form.getAllByText(/^Saving an answer/).map(({ textContent }) => textContent)).toEqual(["Saving an answer also sends your application to Other Co."]);
+  expect(form.queryByText(/^Saving an answer/)).toBeNull();
   expect(await violations()).toEqual([]);
-  expect(form.getAllByRole("button", { name: /^Send to/ })).toHaveLength(1);
+  const named = form.getAllByRole("button", { name: /^Send to/ }).map((button) => button.getAttribute("aria-label"));
+  expect(named).toEqual(["Send to Tideline and Kelpie Pay, Which shift?", "Send to Tideline and Other Co, What is your driving licence number?"]);
   await user.click(form.getByRole("button", { name: "Send to Tideline and Kelpie Pay, Which shift?" }));
   await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "shift", answer: "Day", sends: true }]));
+});
+
+test("once every question has its answer, Save keeps a changed answer and sends nothing", async () => {
+  const shifts = question({ key: "shifts", label: "Which shifts?", kind: "choices", options: ["Evenings", "Nights"], answer: "Evenings", ready: ["Tideline"] });
+  const card = discovered({ form: "answered" });
+  const { core, user, form } = await launch(waiting(question({ answer: "MH12 0001", ready: ["Tideline"] }), shifts), fakeCore({ applications: [card] }));
+  await user.type(form.getByRole("textbox"), "9");
+  await user.click(form.getByRole("button", { name: "Save, What is your driving licence number?" }));
+  await user.click(form.getByRole("checkbox", { name: "Nights" }));
+  await user.click(form.getByRole("button", { name: "Save, Which shifts?" }));
+  await waitFor(() =>
+    expect(sent(core, "applicant.answer")).toEqual([
+      { key: "licence", answer: "MH12 00019", sends: false },
+      { key: "shifts", answer: "Evenings\nNights", sends: false },
+    ]),
+  );
+  expect(form.getAllByRole("button", { name: /^Send to/ })).toHaveLength(1);
 });
 
 test("an answer that the form refused stands on its question with the words of the form, and the user can finish it by hand", async () => {
