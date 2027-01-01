@@ -1021,11 +1021,14 @@ async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
     app.closed().await
 }
 
-/// What a test run held back, as the folder of its pictures says it.
+/// What a test run held back from the form, as the folder of its pictures says it. A new Chrome installs the
+/// extension "Google Docs Offline" by itself, and that extension reports to its own host at any moment of a run.
 fn held_back(run: &Value) -> Outcome<Vec<Value>> {
     let folder = run["folder"].as_str().ok_or("the run has no folder")?;
     let list = std::fs::read(Path::new(folder).join("held back.json"))?;
-    Ok(serde_json::from_slice(&list)?)
+    let mut list: Vec<Value> = serde_json::from_slice(&list)?;
+    list.retain(|one| one["host"] != "docs.google.com");
+    Ok(list)
 }
 
 #[tokio::test]
