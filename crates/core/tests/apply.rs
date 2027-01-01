@@ -1157,6 +1157,8 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
 async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
     let app = App::that_runs_before_chrome("sleep 5").await?;
     let (_employer, id) = application_on(&app, NICE, "").await?;
+    let none = app.call("apply.picture", json!({ "id": id })).await?;
+    assert_eq!(none, json!({ "picture": null }));
     app.call("apply.start", json!({ "id": id })).await?;
     let run = &app.ended(&id).await?["runs"][0];
     let ended = [&run["status"], &run["code"]];
@@ -1308,6 +1310,18 @@ async fn r11_46_the_candidate_gets_no_page_while_the_stop_is_on() -> Outcome {
     let code = told.err().map(|error| error.code().to_string());
     assert_eq!(code.as_deref(), Some("stopped_before_submit"));
     stopped_before_submit(&app, &employer, &id).await?;
+    app.closed().await
+}
+
+#[tokio::test]
+async fn a_picture_of_a_form_that_is_gone_from_the_disk_fails_loud() -> Outcome {
+    let (app, employer, id) = a_test_run_at_nice(NICE, "Kafka").await?;
+    let form = stopped_before_submit(&app, &employer, &id).await?;
+    let folder = form["runs"][0]["folder"].as_str().ok_or("no folder")?;
+    std::fs::remove_file(Path::new(folder).join("1.png"))?;
+    let told = app.call("apply.picture", json!({ "id": id })).await;
+    let code = told.err().map(|error| error.code().to_string());
+    assert_eq!(code.as_deref(), Some("store_failed"));
     app.closed().await
 }
 

@@ -4,8 +4,12 @@
 use std::process::{Command, Output};
 use std::{env, process};
 
+use findsyoujobs_store::StoreError;
+
 use super::*;
+use crate::left_out::{at, berlin};
 use crate::newest::{REMOTIVE, remotive};
+use crate::writes::each_job_takes;
 
 const FOLDER: &str = "FINDSYOUJOBS_SCAN_CRASH_FOLDER";
 
@@ -90,6 +94,86 @@ async fn after_the_crash(folder: TempDir) -> Outcome {
         "none is from the scan that died"
     );
     assert_eq!(app.titles(json!({})).await?, ["Engineer", "Designer"]);
+    Ok(())
+}
+
+fn ten_pilots() -> Boards {
+    let boards = Boards::default();
+    let jobs: Vec<Value> = (1..=10)
+        .map(|number| at(number, &format!("Pilot {number}"), "Pune, India"))
+        .collect();
+    boards.list(GREENHOUSE_API, &jobs);
+    boards
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn die_in_the_second_write(folder: &Path) -> Outcome {
+    let server = ten_pilots().serve().await?;
+    let (ctx, seam) = core(folder, server.network(), NOW)?;
+    keep_boards(&ctx, &[]).await?;
+    let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
+    for (action, input) in [
+        ("sources.follow", json!({ "company": GREENHOUSE })),
+        ("prefs.save", json!({ "titles": ["Pilot"] })),
+        ("prefs.save", berlin()),
+    ] {
+        dispatcher.dispatch(action, input).await?;
+    }
+    each_job_takes(&ctx, Arc::new(seam), Duration::from_millis(20)).await?;
+    ctx.store.before_commit(|db| {
+        if db.query_row("SELECT count(*) > 3 FROM jobs", [], |row| row.get(0)) == Ok(true) {
+            process::abort();
+        }
+    })?;
+    tokio::spawn(dispatch_loop(ctx.clone()));
+    let mut events = ctx.events.subscribe();
+    let asked = dispatcher.dispatch("scan.run", json!({})).await?;
+    ended(&mut events, &asked["id"]).await?;
+    Ok(())
+}
+
+#[test]
+fn r5_22_a_crash_between_2_writes_of_a_board_keeps_whole_jobs_and_the_next_scan_adds_the_rest()
+-> Outcome {
+    if let Some(folder) = env::var_os(FOLDER) {
+        return die_in_the_second_write(Path::new(&folder));
+    }
+    let folder = TempDir::new()?;
+    let test = "crash::r5_22_a_crash_between_2_writes_of_a_board_keeps_whole_jobs_and_the_next_scan_adds_the_rest";
+    let child = child(test, folder.path())?;
+    assert_eq!(child.status.code(), ABORTED, "the child aborted");
+    after_the_second_write(folder)
+}
+
+/// The number of jobs that the scan at `found_at` added and that miss the wanted place, and of those that miss nothing.
+async fn found_at(store: &Store, found_at: i64) -> Result<(i64, i64), StoreError> {
+    let sql =
+        "SELECT count(*) FILTER (WHERE misses = 'place'), count(*) FILTER (WHERE misses IS NULL)
+        FROM jobs WHERE ingested_at = ?1";
+    let count = move |db: &Connection| {
+        Ok(db.query_row(sql, [found_at], |row| Ok((row.get(0)?, row.get(1)?)))?)
+    };
+    store.read(count).await
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn after_the_second_write(folder: TempDir) -> Outcome {
+    let store = Store::open(folder.path())?;
+    assert_eq!(
+        found_at(&store, NOW).await?,
+        (3, 0),
+        "the first write stays, and each of its jobs says what it misses"
+    );
+    store.close()?;
+    let boards = ten_pilots();
+    let server = boards.serve().await?;
+    let app = App::on(folder, boards, server, NOW + DAY).await?;
+    assert_eq!(app.settled().await?, ["succeeded", "interrupted"]);
+    assert_eq!(found_at(&app.ctx.store, NOW).await?, (3, 0));
+    assert_eq!(found_at(&app.ctx.store, NOW + DAY).await?, (7, 0));
+    let left_out = app.titles(json!({ "tab": "left_out" })).await?;
+    let left_out: BTreeSet<String> = left_out.into_iter().collect();
+    assert_eq!(left_out.len(), 10, "each job is there 1 time: {left_out:?}");
     Ok(())
 }
 
