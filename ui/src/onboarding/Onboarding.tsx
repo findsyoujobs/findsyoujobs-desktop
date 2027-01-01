@@ -6,15 +6,17 @@ import { computersCountry, countryName } from "../countries";
 import { count } from "../discover/words";
 import { Failure } from "../Failure";
 import { languages, type Translate } from "../i18n/i18n";
-import { Icon } from "../icons";
+import { Icon, type IconName } from "../icons";
 import { sendReady } from "../ready";
+import type { ReferralsStore } from "../referrals/store";
 import { fileKinds } from "../resume/MyResume";
 import type { ResumeState, ResumeStore } from "../resume/resume";
 import { fixWords, Providers, whyNot } from "../settings/Providers";
 import { stepQuiet } from "../settings/controls";
 import { CountrySelect, LanguageSelect } from "../settings/General";
 import { readsResume } from "../settings/cost";
-import type { MailboxStore } from "../settings/mail";
+import type { MailboxState, MailboxStore } from "../settings/mail";
+import { whyUnread } from "../settings/Mailbox";
 import { type ModelsState, type ModelsStore, pickOf, readerOf, works } from "../settings/models";
 import { NotSaved } from "../settings/NotSaved";
 import type { Ready } from "../shell";
@@ -24,11 +26,12 @@ import { jobTypes, Wanted } from "../wanted/Wanted";
 import { Wordmark } from "../Wordmark";
 import { ChromeBody } from "./ChromeBody";
 import type { ChromeStore } from "./chrome";
-import { MailboxBody } from "./MailboxBody";
+import { MailboxBody, providerOf } from "./MailboxBody";
+import { PeopleBody } from "./PeopleBody";
 import { ResumeBody, wayOn } from "./ResumeBody";
-import { type Going, isPast, type OnboardingStore, type OpenStep, steps } from "./store";
+import { type Going, isPast, type OnboardingStore, type OpenStep, steps, stepsOf } from "./store";
 
-type Stores = { onboarding: OnboardingStore; chrome: ChromeStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; mailbox: MailboxStore; applicant: ApplicantStore; usage: UsageStore };
+type Stores = { onboarding: OnboardingStore; chrome: ChromeStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; mailbox: MailboxStore; applicant: ApplicantStore; usage: UsageStore; referrals: ReferralsStore };
 type Props = Stores & { shell: Ready; going: Going };
 type Mark = "done" | "skipped" | "failed" | "todo" | "here" | "open" | "blocked";
 type Way = "on" | "around" | "skip";
@@ -43,6 +46,7 @@ const marks: Readonly<Record<Mark, string>> = {
   open: "bg-acc text-white",
   blocked: "bg-warnSoft text-warnInk",
 };
+const optional: readonly OpenStep[] = ["mailbox", "people"];
 const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", failed: "font-semibold", todo: "font-medium text-ink3", here: "font-semibold", open: "", blocked: "" };
 
 const ways: Readonly<Record<Way, string>> = {
@@ -86,6 +90,7 @@ type StepProps = Props & {
   step: OpenStep;
   go?: () => void;
   words?: string | undefined;
+  icon?: IconName | undefined;
   disabled?: boolean;
   /** What pressing the button does, or what it still needs. */
   before?: string | undefined;
@@ -101,7 +106,7 @@ type StepProps = Props & {
 };
 
 /** The step the card has open: its body, which scrolls where the card fills the window, and the way on, which stays in sight. */
-function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, other, failure, way = "on", cancel, children }: StepProps) {
+function OpenedStep({ shell, onboarding, going, step, go, words, icon, disabled = false, before, other, failure, way = "on", cancel, children }: StepProps) {
   const { t, settings } = shell;
   const id = useId();
   const number = (value: number): string => count(settings.language, value);
@@ -110,11 +115,11 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
       <div className="flex items-center gap-3 ps-[18px] pe-4 pt-4 pb-2">
         <Circle shell={shell} step={step} mark={way === "around" ? "blocked" : "open"} />
         <h2 ref={show} id={id} tabIndex={-1} className="text-17 font-extrabold outline-none">
-          {t(`onboarding.step.${step}`)}
+          {t(`onboarding.step.${step}`, { site: going.site })}
         </h2>
-        {step === "mailbox" && <Optional shell={shell} />}
+        {optional.includes(step) && <Optional shell={shell} />}
         <span className="ms-auto shrink-0 text-12.5 text-mute">
-          {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(steps.length) })}
+          {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(stepsOf(going).length) })}
         </span>
       </div>
       <div className="more-below scroll-pane flex min-h-0 flex-col gap-3.5 ps-[54px] pe-3 py-1 *:shrink-0">{children}</div>
@@ -126,8 +131,9 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
             type="button"
             disabled={disabled || going.saving}
             onClick={go ?? (() => onboarding.complete(step))}
-            className={`shrink-0 rounded-[10px] disabled:opacity-50 ${ways[way]}`}
+            className={`flex shrink-0 items-center gap-2 rounded-[10px] disabled:opacity-50 ${ways[way]}`}
           >
+            {icon && <Icon name={icon} size={16} />}
             {words ?? t("onboarding.continue")}
           </button>
           {other}
@@ -147,13 +153,13 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
 function ClosedStep({ shell, onboarding, resume, going, row: { step, mark, line, words: own } }: Props & { row: Row }) {
   const { t } = shell;
   const { work } = useSyncExternalStore(resume.subscribe, resume.read);
-  const name = t(`onboarding.step.${step}`);
+  const name = t(`onboarding.step.${step}`, { site: going.site });
   const words = own ?? t(mark === "done" ? "models.change" : "models.set_up");
   return (
     <div className="flex min-h-[46px] items-center gap-3 ps-[18px] pe-3.5">
       <Circle shell={shell} step={step} mark={mark} />
       <span className={`shrink-0 text-14 ${names[mark]}`}>{name}</span>
-      {step === "mailbox" && <Optional shell={shell} />}
+      {optional.includes(step) && <Optional shell={shell} />}
       <span className="min-w-0 flex-1 truncate text-13 text-mute">{line}</span>
       {hasEnded(mark) && (
         <button
@@ -338,12 +344,43 @@ function MailboxStep(props: Props) {
       step="mailbox"
       way={isConnected ? "on" : "skip"}
       disabled={form?.phase === "connecting"}
-      words={isConnected ? undefined : t("onboarding.mailbox.skip")}
+      words={isConnected ? undefined : t("onboarding.skip")}
       before={isConnected ? undefined : t("onboarding.mailbox.skip_line")}
       go={goOn}
       failure={failed && <Failure t={t} title={t("models.failed")} error={failed.error} />}
     >
       <MailboxBody shell={shell} store={mailbox} state={state} resumeAddress={known.phase === "known" ? known.applicant.from_resume.email : undefined} />
+    </OpenedStep>
+  );
+}
+
+function PeopleStep(props: Props) {
+  const { shell, onboarding, referrals, going } = props;
+  const { t } = shell;
+  const { people, failed } = useSyncExternalStore(referrals.subscribe, referrals.read);
+  const state = people.phase === "listed" ? people.list.account.state : undefined;
+  const isOff = state === "off";
+  const isConnected = state !== undefined && !isOff;
+  const skip = t("onboarding.skip");
+  return (
+    <OpenedStep
+      {...props}
+      step="people"
+      way={state === undefined ? "skip" : "on"}
+      icon={isOff ? "people" : undefined}
+      words={isConnected ? undefined : isOff ? t("referrals.connect", { site: going.site }) : skip}
+      go={isOff ? referrals.connect : undefined}
+      other={
+        isOff && (
+          <button type="button" disabled={going.saving} onClick={() => onboarding.complete("people")} className="min-h-10 shrink-0 rounded-[10px] bg-fill px-3.5 text-14 font-semibold text-ink2 disabled:opacity-50">
+            {skip}
+          </button>
+        )
+      }
+      before={isConnected ? undefined : t("onboarding.people.skip_line")}
+      failure={failed && <Failure t={t} title={t(`referrals.failed.${failed.act}`)} error={failed.error} />}
+    >
+      <PeopleBody shell={shell} store={referrals} people={people} />
     </OpenedStep>
   );
 }
@@ -362,6 +399,8 @@ function body(props: Props): ReactNode {
       return <ChromeStep {...props} />;
     case "mailbox":
       return <MailboxStep {...props} />;
+    case "people":
+      return <PeopleStep {...props} />;
   }
 }
 
@@ -400,13 +439,24 @@ function wantedLine(t: Translate, language: Language, wanted: WantedState): stri
   ].join(" · ");
 }
 
+function mailboxRow(t: Translate, mailbox: MailboxState): Row {
+  const step = "mailbox";
+  if (mailbox.phase === "loading") return { step, mark: "done" };
+  if (mailbox.phase === "unopened") return { step, mark: "failed", line: t("mailbox.unopened") };
+  const { mailbox: connected } = mailbox.status;
+  if (connected === null) return { step, mark: "skipped", line: t("onboarding.mailbox.skipped") };
+  if (connected.error_code !== null) return { step, mark: "failed", line: whyUnread(t, connected), words: t("models.change") };
+  return { step, mark: "done", line: `${connected.address} · ${providerOf(connected)}` };
+}
+
 function chromeLine({ t, system }: Ready, { version }: InstalledChrome): string {
   return t(`onboarding.chrome.found.${system}`, { version: version.split(".")[0] });
 }
 
 /** How far the user is with each step, and the line of its row. */
-function rowsOf({ shell, going: { step: at } }: Props, models: ModelsState, resume: ResumeState, wanted: WantedState, chrome: InstalledChrome | undefined): Row[] {
+function rowsOf({ shell, going }: Props, models: ModelsState, resume: ResumeState, wanted: WantedState, chrome: InstalledChrome | undefined, mailbox: MailboxState): Row[] {
   const { t, settings } = shell;
+  const { step: at } = going;
   const todo: Readonly<Record<OpenStep, string | undefined>> = {
     language: undefined,
     model: undefined,
@@ -414,23 +464,25 @@ function rowsOf({ shell, going: { step: at } }: Props, models: ModelsState, resu
     wanted: t("onboarding.wanted_line"),
     chrome: undefined,
     mailbox: t("onboarding.mailbox.before"),
+    people: t("onboarding.people.before"),
   };
-  const done: Readonly<Record<Exclude<OpenStep, "model" | "mailbox">, string | undefined>> = {
+  const done: Readonly<Record<Exclude<OpenStep, "model" | "mailbox" | "people">, string | undefined>> = {
     language: languageLine(settings),
     resume: resumeLine(t, resume),
     wanted: wantedLine(t, settings.language, wanted),
     chrome: chrome && chromeLine(shell, chrome),
   };
-  return steps.map((step): Row => {
+  return stepsOf(going).map((step): Row => {
     if (step === at) return { step, mark: "here", line: t("onboarding.here") };
-    if (step === "mailbox" || (!isPast(step, at) && !(step === "chrome" && chrome))) return { step, mark: "todo", line: todo[step] };
-    return step === "model" ? modelRow(t, settings.language, models) : { step, mark: "done", line: done[step] };
+    if (step === "people" || (!isPast(step, at) && !(step === "chrome" && chrome))) return { step, mark: "todo", line: todo[step] };
+    if (step === "model") return modelRow(t, settings.language, models);
+    return step === "mailbox" ? mailboxRow(t, mailbox) : { step, mark: "done", line: done[step] };
   });
 }
 
 /** What a new user sees before the app: 1 card with a row for each step, and the open step inside it. */
 export function Onboarding(props: Props) {
-  const { shell, going, models, resume, wanted, chrome } = props;
+  const { shell, going, models, resume, wanted, chrome, mailbox } = props;
   const { t, settings } = shell;
   const { answer } = useSyncExternalStore(chrome.subscribe, chrome.read);
   const rows = rowsOf(
@@ -439,12 +491,13 @@ export function Onboarding(props: Props) {
     useSyncExternalStore(resume.subscribe, resume.read),
     useSyncExternalStore(wanted.subscribe, wanted.read),
     answer?.phase === "ready" ? answer.chrome : undefined,
+    useSyncExternalStore(mailbox.subscribe, mailbox.read),
   );
   const marked = (mark: Mark): number => rows.filter((row) => row.mark === mark).length;
   const number = (value: number): string => count(settings.language, value);
   const skipped = marked("skipped");
-  const ready = { done: number(marked("done")), all: number(steps.length) };
-  const isWhole = going.view === "mailbox";
+  const ready = { done: number(marked("done")), all: number(rows.length) };
+  const isWhole = optional.includes(going.view);
   return (
     <div ref={sendReady} className="flex h-screen flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 px-6">

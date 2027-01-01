@@ -74,6 +74,8 @@ pub struct JobBoard {
     /// the city's name alone for another place.
     #[serde(default)]
     pub with_state: Vec<String>,
+    /// What the board calls its whole country, if it gives no text of a job in a search with no place.
+    whole: Option<String>,
 }
 
 /// The attribute of a card or of its link that holds the job's id, and the job's own address with `{id}` in it.
@@ -188,6 +190,10 @@ impl JobBoard {
     /// The address of a page of results, from 1 on. An empty place is every place that the board serves. A `+` is a space
     /// only behind the `?`.
     pub fn results(&self, title: &str, place: &str, page: usize) -> String {
+        let place = match (place, &self.whole) {
+            ("", Some(whole)) => whole,
+            _ => place,
+        };
         let filled = |part: &str, space: &str| {
             let encoded = |text: &str| {
                 let encoded: String = byte_serialize(text.as_bytes()).collect();

@@ -457,3 +457,10 @@ test("a page that the app does not give says why", async () => {
   await user.click(failure.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(within(theFrame()).queryByRole("alert")).toBeNull());
 });
+
+test("what the candidate pastes on the page they have goes to that page, as text", async () => {
+  const launched = await launch(page);
+  const canvas = await takesControl(launched);
+  fireEvent.paste(canvas, { clipboardData: { getData: (kind: string) => (kind === "text/plain" ? "correct Horse 9" : "") } });
+  await waitFor(() => expect(hands(launched.core)).toEqual([{ type: "text", text: "correct Horse 9" }]));
+});

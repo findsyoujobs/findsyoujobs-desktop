@@ -236,7 +236,9 @@ impl InChrome {
         } = results;
         self.shown = Some(self.board.results(title, place, *page));
         self.show(ctx).await?;
-        let read = self.run(|page, board| async move { cards(&page, board).await });
+        let read = self.run("read its results", |page, board| async move {
+            cards(&page, board).await
+        });
         let (total, cards) = read.await?;
         let cards: Vec<Card> = cards.into_iter().map(|(_, card)| card).collect();
         let links: HashSet<&String> = cards.iter().map(|card| &card.link).collect();
@@ -279,10 +281,13 @@ impl InChrome {
             };
             open(&page, board, results, &link).await
         };
-        let html = self.run(open).await?.ok_or_else(|| SourceError::BadReply {
-            url,
-            reason: "the results do not list the job".to_owned(),
-        })?;
+        let html = self
+            .run("open a job", open)
+            .await?
+            .ok_or_else(|| SourceError::BadReply {
+                url,
+                reason: "the results do not list the job".to_owned(),
+            })?;
         Ok(Posting {
             description: plain(&html),
             ..posting
@@ -323,11 +328,12 @@ impl InChrome {
         let url = self.shown.clone().unwrap_or_default();
         let clock = &ctx.clock;
         let load = |page: Page, _| async move { Shown { url: &url, clock }.load(&page).await };
-        self.run(load).await
+        self.run("load its results", load).await
     }
 
     async fn run<T, F>(
         &mut self,
+        step: &str,
         act: impl FnOnce(Page, &'static JobBoard) -> F,
     ) -> Result<T, SourceError>
     where
@@ -342,7 +348,9 @@ impl InChrome {
         };
         done.map_err(|broken| {
             self.tab = None;
-            self.unread(broken)
+            let unread = self.unread(broken);
+            eprintln!("{}: the app could not {step}: {unread}", self.board.name);
+            unread
         })
     }
 

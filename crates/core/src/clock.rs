@@ -125,6 +125,13 @@ impl Deadline {
     /// It is the budget of a whole run (`coding-agent/specs/11-applier.md`, section 5.3).
     pub const CODE_TYPED: Self = Self(Duration::from_mins(20));
 
+    /// From a click or a load to what a script of a people site draws.
+    pub const SITE_SHOWS: Self = Self(Duration::from_secs(20));
+
+    /// How long the sign-in page of a people site waits for the candidate, who may have to find a password
+    /// or a phone first.
+    pub const SITE_SIGN_IN: Self = Self(Duration::from_mins(15));
+
     /// This deadline, and the time a paced act takes by its own plan.
     #[must_use]
     pub const fn plus(self, pace: Duration) -> Self {

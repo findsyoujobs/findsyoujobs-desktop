@@ -3,20 +3,20 @@ import { line as lineOf, standing } from "./applications/needs";
 import { inProgress } from "./applications/tracker";
 import { Casey } from "./Casey";
 import { count } from "./discover/words";
-import { dollars } from "./dollars";
+import { cents } from "./dollars";
 import { Icon, type IconName } from "./icons";
 import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
-export type Screen = "discover" | "applications" | "resume" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; cards: readonly ApplicationCard[]; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
+export type Screen = "discover" | "applications" | "referrals" | "resume" | "usage" | "settings";
+type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; cards: readonly ApplicationCard[]; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
 
 const looks = {
   top: { row: "min-h-10 text-14", weight: "font-medium", icon: 18 },
   foot: { row: "min-h-[38px] text-13.5", weight: "font-semibold", icon: 17 },
 } as const;
 
-export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Props) {
+export function Sidebar({ shell, wide, open, jobs, cards, waiting, spent, go, track }: Props) {
   const { t, settings } = shell;
   const work = cards.flatMap((card) => {
     const now = standing(shell, card);
@@ -45,12 +45,12 @@ export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Pr
       >
         <Icon name={icon} size={size} />
         {wide && (
-          <span className="flex flex-col">
+          <span className={`flex flex-col ${place === "foot" ? "shrink-0" : ""}`}>
             {words}
             {place === "top" && line !== undefined && <span className="text-11.5 font-bold text-warnInk">{line}</span>}
           </span>
         )}
-        {wide && place === "foot" && line !== undefined && <span className="ms-auto min-w-0 truncate text-11.5 font-medium text-ink3">{line}</span>}
+        {wide && place === "foot" && line !== undefined && <span className="ms-auto min-w-0 text-end text-11.5 leading-1.3 font-medium text-ink3">{line}</span>}
         {wide && holds > 0 && <span className="ms-auto text-12 font-medium text-ink3">{count(settings.language, holds)}</span>}
       </button>
     );
@@ -65,6 +65,7 @@ export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Pr
       <div className="mt-3 flex flex-col gap-0.5">
         {item("discover", "search", "top", jobs)}
         {item("applications", "briefcase", "top", inProgress(cards), needsLine)}
+        {item("referrals", "people", "top", waiting)}
         {item("resume", "doc", "top")}
       </div>
       {wide && work.length > 0 && (
@@ -106,7 +107,7 @@ export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Pr
         </button>
       )}
       <div className={`flex flex-col gap-0.5 border-t border-line pt-1 ${work.length > 0 ? "mt-1" : "mt-auto"}`}>
-        {item("usage", "chart", "foot", 0, spent === undefined ? undefined : t("nav.spent", { spend: dollars(settings.language, spent) }))}
+        {item("usage", "chart", "foot", 0, spent === undefined ? undefined : t("nav.spent", { spend: cents(settings.language, spent) }))}
         {item("settings", "gear", "foot")}
       </div>
     </nav>

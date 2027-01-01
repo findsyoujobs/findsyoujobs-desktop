@@ -32,6 +32,7 @@ text = "#detail-beschreibung-text-container"
 elsewhere = "#detail-beschreibung-extern"
 opens = { over = "#detailansicht-close" }
 dismiss = "[data-testid='bahf-cookie-disclaimer-btn-ablehnen']"
+whole = "Deutschland"
 
 [board.places]
 Munich = "München"

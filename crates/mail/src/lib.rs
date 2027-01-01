@@ -12,3 +12,5 @@ pub mod senders;
 pub mod sort;
 mod tokens;
 pub mod trust;
+
+pub use tokens::company_key;

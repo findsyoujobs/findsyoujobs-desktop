@@ -22,6 +22,7 @@ use tokio::task::JoinSet;
 use crate::client::{Client, Command, SessionId};
 use crate::commands::dom::{BackendNodeId, DescribeNode, ResolveNode};
 use crate::commands::emulation::SetFocusEmulationEnabled;
+use crate::commands::network::{ClearDataForOrigin, DeleteCookies, GetCookies};
 use crate::commands::page::{Crash, Navigate, StopLoading};
 use crate::commands::runtime::{
     CallFunctionOn, CreateIsolatedWorld, Evaluate, ExecutionContextId, FrameId, GetProperties,
@@ -39,7 +40,7 @@ pub use hands::{Driver, Hand};
 pub use keys::{Key, Keystroke, Leave, TypingPlan};
 pub use read::{AxEntry, Paper, PdfOptions};
 pub use state::{Dialog, DialogAnswer};
-pub use verbs::{MousePath, PathStep, Pressed};
+pub use verbs::{MousePath, PathStep, Pressed, WheelTurn};
 
 const WORLD: &str = "findsyoujobs";
 const VERBS: &str = include_str!("verbs.js").trim_ascii_end();
@@ -117,6 +118,27 @@ impl Drop for Tab {
 }
 
 impl Page {
+    /// Removes the cookies that Chrome sends to `origin` and everything else the site keeps in the
+    /// profile. No page of the site has to be open.
+    pub async fn forget(&self, origin: &str) -> Result<(), PageError> {
+        let of = || GetCookies {
+            urls: vec![format!("{origin}/")],
+        };
+        for cookie in self.call(&of()).await?.cookies {
+            self.call(&DeleteCookies(cookie)).await?;
+        }
+        self.call(&ClearDataForOrigin {
+            origin: origin.to_owned(),
+            storage_types: "all",
+        })
+        .await?;
+        let left = self.call(&of()).await?.cookies.len();
+        match left {
+            0 => Ok(()),
+            left => Err(PageError::CookiesStay { left }),
+        }
+    }
+
     /// Opens a blank tab in `context`, or among the profile's own when that is `None`. It runs at
     /// full speed in the background, and the app hears every frame inside it.
     pub async fn open(
@@ -394,6 +416,12 @@ impl Page {
     pub fn ended(&self) -> Option<CdpError> {
         let heard = self.0.state.borrow().ended.clone();
         heard.or_else(|| self.0.client.end_of(&self.0.session))
+    }
+
+    /// Ends once the tab has ended.
+    pub async fn closed(&self) {
+        let mut state = self.0.state.subscribe();
+        while self.ended().is_none() && state.changed().await.is_ok() {}
     }
 
     /// Gives up the loads that still run. Chrome refuses while a new document takes the page, and the

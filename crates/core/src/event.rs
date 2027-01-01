@@ -31,4 +31,8 @@ pub enum Event {
     /// A chat has a new message, name, level or turn.
     #[serde(rename = "chat.changed")]
     ChatChanged { id: String },
+    /// Something changed about the people who can refer the candidate, or about the account on their
+    /// site. `referrals.list` has it all.
+    #[serde(rename = "people.changed")]
+    PeopleChanged,
 }

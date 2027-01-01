@@ -7,7 +7,8 @@
     "settings": "Instellingen",
     "usage": "Verbruik",
     "spent": "{{spend}} in 7 dagen",
-    "working": "Bezig"
+    "working": "Bezig",
+    "referrals": "Aanbevelingen"
   },
   "onboarding": {
     "title": "Stel je zoektocht naar werk in.",
@@ -15,6 +16,7 @@
     "ready_skipped": "{{done}} van {{all}} klaar, {{skipped}} overgeslagen.",
     "saved": "Elke afgeronde stap is bewaard",
     "continue": "Doorgaan",
+    "skip": "Deze stap overslaan",
     "continue_with": "Doorgaan met {{name}}",
     "number": "Stap {{number}} van {{all}}",
     "here": "Je bent hier",
@@ -25,7 +27,8 @@
       "resume": "Je cv",
       "wanted": "Wat je zoekt",
       "chrome": "Google Chrome",
-      "mailbox": "Mailbox voor je zoektocht naar werk"
+      "mailbox": "Mailbox voor je zoektocht naar werk",
+      "people": "{{site}}"
     },
     "failed": "Deze stap is niet afgerond",
     "needs_country": "Kies je land om door te gaan.",
@@ -75,8 +78,13 @@
       "best_line": "De app leest alle mail in de mailbox, dus houd je privémail erbuiten.",
       "make": "Gmail-adres maken",
       "resume": "Op je cv staat {{address}}. Log in bij die mailbox, zodat je overal 1 adres gebruikt.",
-      "skip": "Deze stap overslaan",
-      "skip_line": "Dan typ je inlogcodes zelf en verplaats je elke sollicitatie met de hand."
+      "skip_line": "Dan typ je inlogcodes zelf en verplaats je elke sollicitatie met de hand.",
+      "skipped": "Overgeslagen · je typt inlogcodes zelf"
+    },
+    "people": {
+      "before": "Vragen om een aanbeveling",
+      "skip_line": "Dan gaan sollicitaties uit zonder vraag om een aanbeveling.",
+      "way_out": "Je zet aanbevelingen op elk moment uit in Instellingen."
     }
   },
   "discover": {
@@ -304,6 +312,20 @@
       "ready": "Het cv is klaar. Er wordt niets verstuurd.",
       "not_written": "Er is nog geen cv voor. Er wordt niets verstuurd.",
       "open": "Bekijken"
+    },
+    "referrer": {
+      "add": "Voeg toe wie je aanbeveelt",
+      "sub": "Iemand bij het bedrijf die je aanbeveelt. De app bewaart die persoon alleen voor deze vacature.",
+      "name": "Naam",
+      "contact": "E-mail of telefoon",
+      "may_name": "Ik mag de naam van deze persoon gebruiken",
+      "may_name_line": "Zonder dit krijgt een formulier dat naar een aanbeveling vraagt Nee.",
+      "title": "{{name}} beveelt je aan.",
+      "named": "Een formulier voor deze vacature dat ernaar vraagt krijgt deze naam.",
+      "unnamed": "Een formulier voor deze vacature dat ernaar vraagt krijgt Nee, omdat je de naam nog niet mag gebruiken.",
+      "change": "Wijzigen",
+      "remove": "Verwijderen",
+      "failed": "De persoon is niet bewaard"
     }
   },
   "applications": {
@@ -357,7 +379,14 @@
       "free": "Gratis",
       "started": "Je bent deze sollicitatie begonnen",
       "resume_written": "De app schreef een cv op maat",
-      "resume_edited": "Je hebt het cv bewerkt"
+      "resume_edited": "Je hebt het cv bewerkt",
+      "replied": {
+        "yes": "{{name}} zei ja op een aanbeveling",
+        "no": "{{name}} zei nee op een aanbeveling",
+        "other": "{{name}} schreef terug over een aanbeveling"
+      },
+      "answered": "\"{{question}}\" beantwoord: {{answer}}",
+      "answered_line": "Uit de aanbevelingen voor deze vacature. Een andere vacature bij {{company}} krijgt Nee tot iemand daar ja op zegt."
     },
     "by": {
       "user": "Jij",
@@ -594,7 +623,8 @@
     "applicant": "Jouw gegevens",
     "job_search": "Je zoektocht naar werk",
     "applying": "Solliciteren",
-    "mailbox": "Mailbox"
+    "mailbox": "Mailbox",
+    "asks": "Aanbevelingen"
   },
   "general": {
     "language": "Taal van de app",
@@ -725,7 +755,8 @@
       "apply": "Sollicitaties invullen",
       "chat": "Casey",
       "mail": "Onduidelijke mail indelen",
-      "mail_check": "Je mailbox lezen"
+      "mail_check": "Je mailbox lezen",
+      "referral": "Om aanbevelingen vragen"
     },
     "provider_of": "{{work}}, aanbieder",
     "model_of": "{{work}}, modelkeuze",
@@ -825,6 +856,7 @@
     "on": "Aan",
     "undone": "Ongedaan gemaakt",
     "was": "Eerst: {{from}}. Nu: {{to}}.",
+    "membership": "Het abonnement van je account voor aanbevelingen",
     "logs_kept": "Dagen dat de app zijn logboeken bewaart",
     "activity_kept": "Dagen dat de app zijn activiteit bewaart",
     "actions_one": "{{number}} actie",
@@ -837,6 +869,7 @@
       "restored": "Baan teruggehaald",
       "followed": "Bedrijf gevolgd",
       "unfollowed": "Bedrijf niet meer gevolgd",
+      "referrer": "Gewijzigd wie je aanbeveelt",
       "board_on": "Vacaturesite aangezet",
       "board_off": "Vacaturesite uitgezet",
       "board_followed": "Vacaturesite gevolgd",
@@ -1022,7 +1055,14 @@
     "no_choose": "Casey kan nog geen optie op een pagina kiezen.",
     "no_type": "Casey kan nog niets op een pagina typen.",
     "no_upload": "Casey kan nog geen bestand naar een pagina uploaden.",
-    "element_expired": "De pagina veranderde voordat Casey iets kon doen."
+    "element_expired": "De pagina veranderde voordat Casey iets kon doen.",
+    "people_off": "Er is geen account gekoppeld voor aanbevelingen, of vragen staat uit. Pas dit aan in Instellingen, onder Aanbevelingen.",
+    "people_signed_out": "De site waar de app om aanbevelingen vraagt heeft je uitgelogd. Log opnieuw in op het scherm Aanbevelingen.",
+    "people_checkpoint": "De site wil controleren of jij het bent. Open de controle op het scherm Aanbevelingen en doe die zelf.",
+    "people_paused": "Vragen om aanbevelingen staat op pauze, omdat de site een limiet liet zien. Het scherm Aanbevelingen zegt tot wanneer.",
+    "person_gone": "De pagina van deze persoon staat niet meer op de site.",
+    "site_changed": "De site liet een pagina zien die de app niet kent. De app is daar gestopt en heeft niets meer verstuurd.",
+    "ask_is_out": "Deze vraag is al verstuurd, dus de app kan hem niet meer stoppen."
   },
   "tailored": {
     "title": "Cv op maat",
@@ -1270,7 +1310,8 @@
       "rule": "Volgens een regel van de app",
       "candidate": "Jouw antwoord",
       "model": "Van je AI-model",
-      "left_empty": "Leeg gelaten"
+      "left_empty": "Leeg gelaten",
+      "referral": "Uit de aanbevelingen voor deze vacature"
     },
     "pictures": "Afbeeldingen van het ingevulde formulier staan in",
     "failed": {
@@ -1412,5 +1453,383 @@
     "fits_none": "Deze mail past bij geen sollicitatie.",
     "attach": "Aan een sollicitatie koppelen",
     "attach_name": "\"{{subject}}\" aan een sollicitatie koppelen"
+  },
+  "referrals": {
+    "people_one": "{{number}} persoon",
+    "people_other": "{{number}} personen",
+    "companies_one": "{{number}} bedrijf",
+    "companies_other": "{{number}} bedrijven",
+    "found_at": "{{people}} bij {{companies}}",
+    "asks_today_one": "{{number}} vraag gaat vandaag uit",
+    "asks_today_other": "{{number}} vragen gaan vandaag uit",
+    "asks_paused_one": "{{number}} vraag gepauzeerd",
+    "asks_paused_other": "{{number}} vragen gepauzeerd",
+    "replies_one": "{{number}} antwoord wacht op jou",
+    "replies_other": "{{number}} antwoorden wachten op jou",
+    "nobody": "nog niemand",
+    "today_at": "om {{time}}",
+    "day_at": "op {{day}} om {{time}}",
+    "read_replies": "Antwoorden lezen",
+    "reading": "Antwoorden worden gelezen",
+    "more": "Meer: gearchiveerde personen en personen die je nooit wilt vragen",
+    "more_title": "Personen die de app met rust laat",
+    "archived": "Gearchiveerde personen",
+    "archived_none": "Nog niemand. De app archiveert iemand 60 dagen na een vraag zonder antwoord.",
+    "never": "Personen die je nooit wilt vragen",
+    "never_none": "Nog niemand. Het venster van een vraag heeft er een knop voor.",
+    "unopened": "Je aanbevelingen gingen niet open",
+    "account": {
+      "named": "{{name}} op {{site}}",
+      "signed_out": "{{site}} heeft je uitgelogd",
+      "checkpoint": "{{site}} wil controleren of jij het bent",
+      "to_continue": "{{site}} werkt weer",
+      "paused": "{{site}} gepauzeerd tot {{when}}",
+      "for_good": "{{site}} beperkt je account voorgoed",
+      "read": "antwoorden gelezen: {{when}}",
+      "never_read": "antwoorden nog niet gelezen",
+      "last_read": "laatst gelezen: {{when}}"
+    },
+    "membership": {
+      "free": "Gratis account",
+      "premium": "Premium-account",
+      "sales_navigator": "Sales Navigator-account",
+      "recruiter_lite": "Recruiter Lite-account"
+    },
+    "signal": {
+      "throttled": "vroeg om rustiger aan te doen",
+      "limit": "1 soort vraag gaat niet meer",
+      "restricted": "uitnodigingen beperkt"
+    },
+    "meter": {
+      "notes": "Notities bij uitnodigingen",
+      "invites": "Uitnodigingen",
+      "messages": "Berichten"
+    },
+    "span": {
+      "day": "{{used}} van {{most}} vandaag",
+      "week": "{{used}} van {{most}} deze week",
+      "month": "{{used}} van {{most}} deze maand"
+    },
+    "remaining": "nog {{number}}",
+    "none_remain": "geen over",
+    "next_free": "volgende: {{when}}",
+    "limits": "Waar deze limieten vandaan komen",
+    "no_notes": "Geen notities over tot {{when}}.",
+    "no_notes_line": "Je account krijgt er {{number}} per maand. Tot dan gaat elke uitnodiging zonder notitie uit en volgt de vraag na het accepteren.",
+    "view": "Weergave van aanbevelingen",
+    "people_tab": "Personen",
+    "asks_tab": "Vragen",
+    "search": "Personen zoeken",
+    "search_name": "Personen zoeken op naam of functie",
+    "company": "Bedrijf",
+    "all": "Alle {{number}}",
+    "turn": {
+      "on_you": "Wacht op jou",
+      "on_them": "Wacht op de ander",
+      "finished": "Klaar"
+    },
+    "goes_out": "Gaat uit: {{when}}",
+    "applies": {
+      "days_over": "Solliciteert {{when}}, {{days}} na de eerste vraag",
+      "reply": "Solliciteert {{when}}, omdat iemand antwoordde",
+      "nobody_left": "Solliciteert {{when}}, omdat er niemand meer te vragen is",
+      "no_wait": "Solliciteert {{when}}. Je koos om niet te wachten",
+      "days_unasked": "Solliciteert {{when}}, {{days}} nadat je een aanbeveling koos"
+    },
+    "ended": {
+      "reply": "{{name}} antwoordde, dus het wachten stopte {{when}}",
+      "over": "Het wachten stopte {{when}}"
+    },
+    "apply_now": "Nu solliciteren",
+    "wait": {
+      "title_zero": "Geen wachttijd",
+      "title_one": "De wachttijd van 24 uur",
+      "title_other": "De wachttijd van {{number}} dagen",
+      "during": "De app schrijft het cv tijdens het wachten. Een antwoord stopt het wachten eerder.",
+      "at_once": "‘Nu solliciteren’ verstuurt de sollicitatie meteen.",
+      "for_good": "Wat verstuurd is, kun je niet terughalen.",
+      "tip": "Het formulier gaat naar de werkgever",
+      "change": "Wachttijd wijzigen in Instellingen, Aanbevelingen",
+      "keep": "Blijven wachten"
+    },
+    "head": {
+      "person": "Persoon",
+      "years": "Jaren daar",
+      "connect": "Jullie connectie",
+      "why": "Waarom de app deze persoon koos",
+      "ask": "De vraag",
+      "person_job": "Persoon en baan",
+      "state": "Stand",
+      "out": "Wat er uitging",
+      "next": "Volgende stap"
+    },
+    "not_known": "Onbekend",
+    "years_tip": "{{site}} toont het alleen op de eigen pagina van de persoon, en de app opent geen pagina om iemand te bekijken.",
+    "degree": {
+      "1": "1e",
+      "2": "2e",
+      "3": "3e"
+    },
+    "degree_long": "{{degree}} graad",
+    "why_role": {
+      "hiring_manager": "Beslist waarschijnlijk over de aanname.",
+      "peer": "Doet het werk van deze baan.",
+      "recruiter": "Werft voor het bedrijf.",
+      "leadership": "Leidt een team bij het bedrijf.",
+      "other": "Werkt bij het bedrijf."
+    },
+    "why_near": {
+      "1": "Al een connectie, dus de vraag is een bericht. Het kost geen uitnodiging en geen notitie.",
+      "2": "Jullie delen een connectie, dus deze persoon komt vroeg aan de beurt.",
+      "3": "3e graad, dus mensen dichterbij gaan voor."
+    },
+    "standing": {
+      "found": "Gevonden",
+      "queued": "Uitnodiging gepland",
+      "paused": "Gepauzeerd",
+      "checking": "Wordt gecontroleerd",
+      "invite_sent": "Uitnodiging verstuurd",
+      "message_sent": "Bericht verstuurd",
+      "no_reply": "Nog geen antwoord",
+      "accepted": "Geaccepteerd",
+      "replied": "Antwoord, jij bent aan zet",
+      "referred": "Aanbevolen",
+      "declined": "Afgewezen",
+      "not_confirmed": "Niet bevestigd"
+    },
+    "message_queued": "Bericht gepland",
+    "step": {
+      "found": "Niet gevraagd. {{number}} personen per baan is jouw instelling.",
+      "too_late": "Niet gevraagd. Het wachten is voorbij.",
+      "noted": "Uitnodiging {{when}}, met de vraag in de notitie.",
+      "last_note": "Dit neemt de laatste notitie van deze maand.",
+      "bare": "Uitnodiging zonder notitie {{when}}. De vraag volgt na het accepteren.",
+      "none_left": "Uitnodiging zonder notitie {{when}}. Er is geen notitie over, dus de vraag volgt na het accepteren.",
+      "message": "Bericht met de vraag {{when}}.",
+      "soon": "Gaat uit zodra de limieten het toelaten.",
+      "reading": "De vraag ging uit in de notitie. De app kijkt elke 6 uur of er antwoord is.",
+      "checking": "De app zoekt ernaar op {{site}}.",
+      "waiting": "De app kijkt elke 6 uur of er antwoord is. Gearchiveerd als er niets verandert: {{when}}.",
+      "replied": "Schrijf terug. De app antwoordt niemand namens jou.",
+      "referred": "Niets meer te doen.",
+      "declined": "De persoon zei nee. De app vraagt het nooit meer.",
+      "not_confirmed": "De app zocht er 3 keer naar op {{site}} en vond niets. Ze verstuurt een vraag nooit twee keer."
+    },
+    "held": {
+      "signed_out": "Gepauzeerd sinds {{when}}. De vraag gaat uit ongeveer 20 minuten nadat je weer inlogt.",
+      "checkpoint": "Gepauzeerd tot je de controle van {{site}} doet.",
+      "to_continue": "Gepauzeerd tot je op ‘Verder versturen’ drukt.",
+      "off": "Gepauzeerd tot je {{site}} weer koppelt.",
+      "until": "Gepauzeerd tot {{when}}.",
+      "for_good": "Gepauzeerd. {{site}} beperkt je account voorgoed.",
+      "asks_off": "Gepauzeerd. Vragen om aanbevelingen staat uit in Instellingen."
+    },
+    "not_asked": {
+      "never": "Je wilt deze persoon nooit vragen.",
+      "stopped": "Je hebt deze vraag gestopt.",
+      "already_invited": "Je had deze persoon zelf al uitgenodigd.",
+      "asks_for_email": "{{site}} vraagt om het e-mailadres van de persoon, dus er ging niets uit.",
+      "no_invite": "{{site}} biedt geen uitnodiging aan deze persoon, dus er ging niets uit.",
+      "already_connected": "Jullie zijn al verbonden, dus er ging geen uitnodiging uit.",
+      "not_connected": "{{site}} neemt geen bericht aan deze persoon aan, dus er ging niets uit.",
+      "draft_in_the_way": "Een bericht van jou aan deze persoon wacht onverstuurd. De app liet het met rust en verstuurde niets.",
+      "not_there": "Het verscheen nooit op {{site}}, dus er ging niets uit."
+    },
+    "read": {
+      "note": "Notitie lezen",
+      "invite": "Uitnodiging lezen",
+      "message": "Bericht lezen",
+      "thread": "Gesprek lezen",
+      "both": "Beide lezen"
+    },
+    "out": {
+      "noted": "Een uitnodiging met de vraag in de notitie, {{number}} van {{most}} tekens.",
+      "bare": "Een uitnodiging zonder notitie. De vraag gaat uit na het accepteren."
+    },
+    "stop": "Deze vraag stoppen",
+    "find": "Nog 10 personen bij {{company}} zoeken",
+    "finding": "Personen bij {{company}} worden gezocht",
+    "found_none": "De app vond niemand bij {{company}}.",
+    "not_searched": "De app heeft nog geen personen bij {{company}} gezocht.",
+    "which": {
+      "title": "Welk bedrijf is {{company}} op {{site}}?",
+      "line": "De app zoekt alleen naar mensen bij het bedrijf dat je kiest. Je antwoord geldt voor elke vacature bij {{company}}.",
+      "none": "Geen van deze"
+    },
+    "dialog": "Vraag om een aanbeveling",
+    "open_on": "Openen op {{site}}",
+    "words": "De exacte woorden die uitgingen",
+    "words_queued": "De exacte woorden die uitgaan",
+    "history": "Wat er gebeurde, oudste eerst",
+    "card": {
+      "note": "Notitie bij de uitnodiging",
+      "bare": "Uitnodiging zonder notitie",
+      "message": "Bericht",
+      "more": "Meer details, na het accepteren",
+      "queued": "nog niet verstuurd",
+      "unsent": "niet verstuurd",
+      "short": "{{number}} van {{most}} tekens",
+      "long": "{{number}} tekens",
+      "no_note": "Geen notitie.",
+      "notes_gone": "Geen notitie. {{number}} van {{number}} voor de maand waren al uitgegaan ({{when}}).",
+      "notes_taken": "Geen notitie. {{number}} van {{number}} voor de maand gaan eerder uit.",
+      "follows": "De vraag gaat uit als bericht zodra {{name}} accepteert, zonder de limiet van {{most}} tekens.",
+      "facts": "Elk feit erin staat in je cv.",
+      "last_note": "De laatste notitie van de maand, {{number}} van {{number}}.",
+      "pool": "De openingszin komt uit een verzameling. Er is geen ander profiel gelezen om dit te schrijven."
+    },
+    "past": {
+      "found": "Gevonden bij het zoeken naar personen bij {{company}}",
+      "no_profile": "De app opende de pagina van de persoon niet.",
+      "noted": "Uitnodiging verstuurd met de notitie",
+      "bare": "Uitnodiging verstuurd zonder notitie",
+      "message": "Bericht verstuurd",
+      "read_back": "Nagelezen op {{site}}: {{when}}.",
+      "accepted": "De persoon accepteerde",
+      "from_inbox": "De app las het op je eigen pagina.",
+      "replied": "Het antwoord: ‘{{quote}}’",
+      "their_words": "De eigen woorden van de persoon, gelezen in het gesprek. De app schreef geen antwoord.",
+      "ended": "Het wachten stopte en de sollicitatie ging verder"
+    },
+    "foot": {
+      "queued": "Deze vraag is nog niet uit",
+      "queued_line": "Je kunt de vraag stoppen tot die uitgaat.",
+      "replied": "Het antwoord schrijf jij",
+      "pending": "Intrekken doe jij, op {{site}}",
+      "pending_line": "De knop opent in je browser de lijst met verstuurde uitnodigingen van {{site}}, waar je zelf op Intrekken drukt. {{site}} blokkeert daarna tot 3 weken een nieuwe uitnodiging aan {{name}}.",
+      "done": "Hier is niets meer te doen",
+      "referred": "De persoon zei ja en de sollicitatie ging verder.",
+      "nothing": "De app stuurt deze persoon niets meer voor deze baan."
+    },
+    "withdraw": "Intrekken op {{site}}",
+    "never_again": "Deze persoon nooit meer vragen",
+    "off": {
+      "title": "{{site}} is niet gekoppeld",
+      "line_zero": "Sollicitaties gaan toch uit, zonder aanbeveling.",
+      "line_one": "Sollicitaties gaan toch uit, zonder aanbeveling en zonder 24 uur wachten.",
+      "line_other": "Sollicitaties gaan toch uit, zonder aanbeveling en zonder {{number}} dagen wachten.",
+      "does": "Wat de app ermee doet",
+      "finds": "Vindt 1 of 2 personen bij elk bedrijf waar je solliciteert, zoals engineers in het team.",
+      "invites": "Stuurt ieder een uitnodiging met de vraag in de notitie. Is er geen notitie over, dan volgt de vraag na het accepteren.",
+      "waits_zero": "Solliciteert meteen en wacht niet op antwoord.",
+      "waits_one": "Wacht tot 24 uur op antwoord en solliciteert daarna hoe dan ook.",
+      "waits_other": "Wacht tot {{number}} dagen op antwoord en solliciteert daarna hoe dan ook.",
+      "never": "Wat de app nooit doet",
+      "posts": "Iets plaatsen, liken of erop reageren.",
+      "messages": "Iemand schrijven over iets anders dan een aanbeveling voor een baan waarop je solliciteert.",
+      "sends": "Je login voor {{site}} ergens heen sturen. Die blijft op deze computer.",
+      "risk": "Het risico voor je account.",
+      "risk_line": "De regels van {{site}} staan dit soort hulpmiddelen niet toe. De app houdt een rustig, menselijk tempo en stopt bij elke waarschuwing, maar {{site}} kan je account toch beperken."
+    },
+    "connect": "{{site}} koppelen",
+    "sign_in": "Inloggen bij {{site}}",
+    "empty": {
+      "title": "Nog niemand gevonden",
+      "line": "‘Solliciteren met aanbeveling’ bij een baan start de eerste vraag."
+    },
+    "start": {
+      "button": "Solliciteren met aanbeveling",
+      "tip_one": "Vraagt {{number}} persoon om een aanbeveling en verstuurt de sollicitatie binnen {{days}}",
+      "tip_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie binnen {{days}}",
+      "tip_at_once_one": "Vraagt {{number}} persoon om een aanbeveling en verstuurt de sollicitatie meteen",
+      "tip_at_once_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie meteen",
+      "line": "De vragen schrijft de app met 1 tot 3 aanroepen van het AI-model."
+    },
+    "banner": {
+      "signed_out": "{{site}} heeft je uitgelogd, gezien: {{when}}.",
+      "waits_one": "Dat gebeurt als je op een ander apparaat inlogt. Er is niets verloren: {{number}} vraag wacht, en sollicitaties gaan nog steeds uit na hun wachttijd.",
+      "waits_other": "Dat gebeurt als je op een ander apparaat inlogt. Er is niets verloren: {{number}} vragen wachten, en sollicitaties gaan nog steeds uit na hun wachttijd.",
+      "goes_on": "Sollicitaties blijven uitgaan.",
+      "checkpoint": "{{site}} wil controleren of jij het bent, gezien: {{when}}.",
+      "checkpoint_line": "Alleen jij kunt die controle doen. Vragen wachten en sollicitaties blijven uitgaan.",
+      "open_check": "Controle openen",
+      "to_continue": "{{site}} werkt weer na de controle.",
+      "to_continue_line": "De vragen gaan verder zodra jij het zegt.",
+      "continue": "Verder versturen",
+      "not_now": "Niet nu, laat de vragen gepauzeerd",
+      "throttled": "{{site}} vroeg de app om rustiger aan te doen: {{when}}.",
+      "limit": "{{site}} neemt 1 soort vraag niet meer aan, gezien: {{when}}.",
+      "restricted": "{{site}} heeft je account beperkt, gezien: {{when}}.",
+      "until": "Alles wat de app op {{site}} doet, is gepauzeerd tot {{when}}.",
+      "until_invites": "Uitnodigingen zijn gepauzeerd tot {{when}}.",
+      "until_messages": "Berichten zijn gepauzeerd tot {{when}}.",
+      "for_good": "{{site}} noemt geen einde, dus de app doet daar niets meer. Sollicitaties blijven uitgaan.",
+      "then": "Daarna verstuurt de app hoogstens {{number}} uitnodigingen per dag.",
+      "details": "Details tonen"
+    },
+    "sheet": {
+      "page": "De eigen pagina van {{site}}",
+      "line": "Dit is de eigen pagina van {{site}}, in de eigen Chrome van de app. Je gewone Chrome blijft zoals die is, en de app bewaart je wachtwoord niet.",
+      "waiting": "Wachten op {{site}}",
+      "in": "Ingelogd.",
+      "again_one": "{{number}} verzoek om een aanbeveling gaat weer uit, in hetzelfde rustige tempo.",
+      "again_other": "{{number}} verzoeken om een aanbeveling gaan weer uit, in hetzelfde rustige tempo.",
+      "ready": "De app kan nu om aanbevelingen vragen.",
+      "failed": "Je bent niet ingelogd",
+      "over": "15 minuten lang logde niemand in, dus sloot de app de pagina."
+    },
+    "settings": {
+      "account": "Jouw {{site}}",
+      "off": "Sollicitaties gaan uit zonder vraag om een aanbeveling.",
+      "connected": "Gekoppeld als {{name}}",
+      "disconnect": "Verbinding verbreken",
+      "disconnect_tip": "Vergeet je login voor {{site}} op deze computer. Vragen die niet uitgingen, wachten tot je weer koppelt.",
+      "asks": "Wat de app vraagt",
+      "first": "Om een aanbeveling vragen vóór het solliciteren",
+      "invite": "Wat de uitnodiging zegt",
+      "invite_line": "Standaard vraagt de notitie bij de uitnodiging om de aanbeveling.",
+      "note": "De notitie bij de uitnodiging bevat de vraag",
+      "bare": "Een uitnodiging zonder notitie, en de vraag na het accepteren",
+      "people": "Personen per baan",
+      "people_line": "De app zoekt personen in het team en personen dicht bij jou.",
+      "wait": "Wachten vóór het solliciteren",
+      "wait_line": "‘Nu solliciteren’ bij een baan slaat het wachten over.",
+      "no_wait": "Niet wachten",
+      "membership": "Je abonnement bij {{site}}",
+      "membership_line": "De limieten van de app volgen het abonnement.",
+      "notes": "Notities bij uitnodigingen per maand",
+      "notes_line": "{{site}} staat er {{number}} per maand toe op je account. Daarna gaat een uitnodiging zonder notitie uit en volgt de vraag na het accepteren.",
+      "used": "{{used}} van {{most}} gebruikt",
+      "risk": "Het risico voor je account",
+      "back_off": "Terugschakelen na een signaal",
+      "back_offs": {
+        "safest": "Veiligst",
+        "moderate": "Gemiddeld",
+        "most_aggressive": "Meest gedurfd"
+      },
+      "back_off_line": {
+        "safest": "Een limiet zakt naar 80% van het aantal dat het signaal gaf en stijgt weer met 10% per maand.",
+        "moderate": "Een limiet zakt naar 90% van het aantal dat het signaal gaf en stijgt weer met 10% per maand.",
+        "most_aggressive": "Een limiet zakt naar het aantal dat het signaal gaf en stijgt weer met 10% per maand. Een herhaling maakt de pauze niet langer."
+      },
+      "share": "Hoeveel van de limieten te gebruiken",
+      "share_line": "De limieten zijn een schatting van de app van wat {{site}} accepteert van een account als het jouwe.",
+      "limits": "Je eigen limieten",
+      "limits_line": "Boven de schatting van de app is de kans groter dat {{site}} je account beperkt. Als je {{site}}-abonnement verandert, vervallen je eigen getallen.",
+      "limit_in": {
+        "hour": "{{what}} in 1 uur",
+        "day": "{{what}} in 1 dag",
+        "week": "{{what}} in 1 week",
+        "month": "{{what}} in 1 maand"
+      },
+      "estimate": "De app schat {{number}}.",
+      "own": "Je eigen getal. Maak het veld leeg en de schatting van de app telt weer.",
+      "limit_wrong": "Typ een heel getal van 1 tot en met {{most}}.",
+      "none": "Deze versie van de app heeft geen site om op te vragen."
+    },
+    "failed": {
+      "read": "De antwoorden zijn niet gelezen",
+      "check": "De controle is niet begonnen",
+      "connect": "Het inloggen ging niet open",
+      "disconnect": "Het account is nog gekoppeld",
+      "resume": "De vragen zijn nog gepauzeerd",
+      "set": "Je keuze is niet opgeslagen",
+      "find": "Het zoeken is niet begonnen",
+      "stop": "De vraag is niet gestopt",
+      "never": "Je keuze is niet opgeslagen",
+      "apply": "De sollicitatie is niet begonnen",
+      "start": "De sollicitatie is niet begonnen",
+      "link": "De pagina ging niet open"
+    }
   }
 }

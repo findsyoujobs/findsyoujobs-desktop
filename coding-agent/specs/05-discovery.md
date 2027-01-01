@@ -268,6 +268,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 | `jobs.restore` | Free, ReversibleWrite | Takes a job out of the trash, or brings a left-out job into the list with its text |
 | `jobs.delete_forever` | Free, ReversibleWrite | Deletes and tombstones ([R5.14][R5.14]). Reversible in the dispatcher's sense: nothing left the machine |
 | `jobs.dismiss_duplicate` | Free, ReversibleWrite | "They're different" |
+| `jobs.set_referrer` | Free, ReversibleWrite | Keeps or takes away who refers the candidate for 1 job: a name, an email address or a phone number, and whether a form may name them ([R12.26][R12.26]) |
 | `sources.list`, `sources.set_enabled`, `sources.add`, `sources.remove` | Free, Read / ReversibleWrite | The registry and the feeds |
 | `sources.follow`, `sources.unfollow` | Free, ReversibleWrite | [R5.19][R5.19], from a job or from a URL |
 | `discovery.report` | Free, Read | The last 10 scans' per-source reports |
@@ -313,7 +314,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - A page of results can draw its jobs and never end its load, because 1 of its other requests gets no answer. So the app waits for the end of the load for 10 s after the page arrived, and then reads what the page shows. 6 pages of Indeed ended their load after 1.3 to 4.0 s in Chrome on 2026-12-31 ([proof][boards-proof]). A page that never arrives counts as not read after 45 s.
 - Indeed puts 1 job into its results that it hides from people, with an id such as `123456789abcdef0`. The app lists only results that the page draws, so it never opens that one.
 - Cards on Indeed and Instahyre name no date. Their rows ask for the last week on Indeed, and for the site's own order on Instahyre.
-- A row says what its board calls a place that it does not find by the app's name. Arbeitsagentur finds nothing for "Munich" and finds "München". If a board can't find a state at all, such as Xing with Hesse, the row makes the search cover the whole country, and the app leaves out the jobs that are elsewhere. Glassdoor finds a place only by a number, so its row holds the numbers of 27 Indian cities and of Delhi, and searches all of India for any other place. No board gets the long vowels of the app's Indian names, as in "Thāne", because Naukri, foundit and Instahyre find only "Thane".
+- A row says what its board calls a place that it does not find by the app's name. Arbeitsagentur finds nothing for "Munich" and finds "München". If a board can't find a state at all, such as Xing with Hesse, the row makes the search cover the whole country, and the app leaves out the jobs that are elsewhere. Glassdoor finds a place only by a number, so its row holds the numbers of 27 Indian cities and of Delhi, and searches all of India for any other place. For all of Germany, Arbeitsagentur gets the name "Deutschland". It lists the same jobs with an empty place, but then its own server answers status 400 when a click asks for the text of one ([proof][boards-proof]). No board gets the long vowels of the app's Indian names, as in "Thāne", because Naukri, foundit and Instahyre find only "Thane".
 - Reed ignores an order by date in its address, so its row asks for the jobs of the last week: 160 of 1,113 for "Software Engineer" in London on 2026-12-31 ([proof][boards-proof]).
 - Some results have no text on the board. Arbeitsagentur shows only a link to another site for them, and the app keeps such a job with the failure `posting_empty`. An advert of another site between Xing's results has no page on Xing, so the scan names it as a job it can't read.
 - Arbeitnow answers about 15 pages a minute and then sends status 429. The scan waits the 60 s it asks for and goes on at the next page.
@@ -569,4 +570,5 @@ CREATE TABLE company_facts (
 [sri-183]: https://linear.app/srini404/issue/SRI-183
 [boards-proof]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-boards/README.md
 [registry-scan]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-25-registry-scan/README.md
+[R12.26]: 12-linkedin-plugin.md#r12-26
 [chrome-hang]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-rust-tests-by-chance/a-page-that-did-not-load-on-macos.md

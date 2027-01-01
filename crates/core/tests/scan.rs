@@ -43,6 +43,8 @@ mod score;
     reason = "the board readers' own tests use the rest of this server"
 )]
 mod server;
+#[path = "common/site.rs"]
+mod site;
 #[path = "scan/unclear.rs"]
 mod unclear;
 #[path = "scan/unread.rs"]
@@ -68,6 +70,7 @@ use findsyoujobs_store::{Connection, Store};
 use look::what_the_chromes_do;
 use serde_json::{Value, json};
 use server::{Answer, Server, ok, reply};
+use site::a_site;
 use tempfile::TempDir;
 use tokio::sync::{Notify, broadcast};
 use tokio::time::Instant;
@@ -212,6 +215,7 @@ fn core(folder: &Path, mut network: Network, now: i64) -> Result<(Ctx, Seam), Bo
     ctx.http = Arc::new(Http::with(network)?);
     ctx.secrets = Secrets::in_memory()?;
     ctx.job_boards = &[];
+    ctx.people = Some(a_site());
     Ok((ctx, seam))
 }
 

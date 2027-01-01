@@ -656,7 +656,7 @@ fn each_failure_reads_as_a_sentence_a_person_understands() {
         ),
         (
             SourceError::Timeout { url: url.clone() },
-            "https://board.example/ took longer than 20 seconds",
+            "https://board.example/ took too long",
         ),
         (
             SourceError::Unreachable {

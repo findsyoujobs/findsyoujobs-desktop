@@ -216,7 +216,7 @@ The sidebar holds search, the screens, the autopilot card, the run inbox and a b
 3. **Nav items.** 40 px tall, radius 10, icon 18 px, text 14 px. The items are "Discover" (search icon, the count of all jobs in the list, whatever the filters and the search box say), "Applications" (briefcase, the count in progress), "Referrals" (people, the count that needs the candidate), "My resume" (doc) and "Activity" (activity). The selected item is `navSel`, `navSh`, `accText` and weight 700. The rest are `ink2` at 500.
 4. **The autopilot card.** A `panel` card, radius 12, `cardSh`, that opens the Queue. It holds a dot (`good` on, `mute` paused), "Autopilot on" or "Autopilot paused", a second line, and a right chevron. Its name is "Open the queue, 5 jobs", its tooltip "Queue". A 30 px pause button on the card reads "Pause autopilot" or "Resume autopilot", with the pause or play icon.
 5. **The run inbox.** Its groups, each with an uppercase label, a count and a chevron: "Working" (`accText`, open by default) and "Done" (`goodInk`, closed by default). A row has a 15 px icon, a title (13 px, 600), a line (11.5 px) and a badge pill (10.5 px, 700), such as "CAPTCHA" or "Offline". A done run leaves after 1 day, and Activity keeps it.
-6. **The bottom row.** "Usage" (chart icon) with "$4.12 this week" at the right end of its line, named "Usage: $4.12 this week", then "Settings" (gear). On Usage or Settings, that item is the selected one.
+6. **The bottom row.** "Usage" (chart icon) with "$4.12 this week" at the right end of its line, named "Usage: $4.12 this week", then "Settings" (gear). The amount is in whole cents, and a spend under 1 cent reads "<$0.01". Words that do not fit beside "Usage", as in French, go on in a second line and are never cut (the manager, 2027-01-01). On Usage or Settings, that item is the selected one.
 
 The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued · nothing new starts", "Queue empty" and "Nothing new starts". A run that waits for the candidate stays in Working with a badge saying why, and its tooltip ends with "Casey asked you" ([R13.16][R13.16]). The inbox, when empty, reads "Nothing is running. The first scan starts at 9:00."
 
@@ -238,6 +238,8 @@ A plan that is used up raises 1 of 2 banners, by the setting "Paid extra usage" 
 | "Sign in to LinkedIn" | "LinkedIn's sign-in page opened in the app's own Chrome window. Your everyday Chrome stays as it is." | "Waiting for LinkedIn" | "Signed in. 3 referral asks go out again, at the same slow pace." |
 | "Sign in to Gmail" | "Google's sign-in page opened in your browser. Pick asha.raman.jobs@gmail.com and allow reading mail. The app never sends mail." | "Waiting for Google" | "Signed in. The app reads the mail it missed since 6:40." |
 
+Built today, "Sign in to LinkedIn": the sheet holds LinkedIn's own page, so no second window opens and the candidate signs in inside the app. While the page is open the sheet is at most 1040 px wide. Its body reads "This is LinkedIn's own page, in the app's own Chrome. Your everyday Chrome stays as it is, and the app does not keep your password." If nobody signs in for 15 minutes, the app closes the page, and the sheet reads "You are not signed in" with "Try again" ([step 12 section 5.6][s12-built]).
+
 The app shows no toast and has no command palette. A finished run shows in Done, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
 **Built today, the run inbox.** "Applications" has the line "Needs you: 5" under it while an application waits for the candidate ([section 4.5][s-apps]). The group "Working" lists each application that waits, then each that the app fills or writes a resume for. A row shows the company, the state and the action, and opens the application. At 1024 px the button is named "Working: 6. Needs you: 5" and opens Applications. The group "Done", the scans and the other kinds of run are not in it yet.
@@ -252,7 +254,7 @@ Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `O
 
 The title reads "Set up your job search." with "3 of 8 ready." after it in `ink3`, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
 
-The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. At steps 1 to 5 the card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. At step 6 the card is as tall as the canvas draws it, and the page below the header scrolls. The page stays at its end, so a message above a button moves the rows up and leaves the button in sight. The buttons that connect a mailbox stand inside the step's body, and on 2026-12-30 a body that scrolled cut them in a window of 1280 by 800 (Decision taken by the agent). The reason for a failed save shows above the button, outside the part of the card that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
+The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. At steps 1 to 5 the card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. At steps 6 and 7 the card is as tall as the canvas draws it, and the page below the header scrolls. The page stays at its end, so a message above a button moves the rows up and leaves the button in sight. The buttons that connect a mailbox stand inside the step's body, and on 2026-12-30 a body that scrolled cut them in a window of 1280 by 800 (Decision taken by the agent). The reason for a failed save shows above the button, outside the part of the card that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
 
 - "Change" and "Set up" open a finished step in the card. The card then goes back to the step the candidate was on. That step's row keeps its number in an `acc` ring, with the line "You are here". The button of steps 1 and 3 reads "Save". Step 2 keeps "Continue", because the form of each provider has its own "Save".
 - "Cancel" beside the button goes back too. On step 1 it brings back the language and the country from before. On step 2 it closes an open form, and a provider the candidate saved stays connected. Step 3 has no "Cancel" while a new file or an edit waits, because "Keep the old one", or the editor's own "Cancel", drops it.
@@ -267,7 +269,7 @@ The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, a
 | 3 | "Your resume" | "PDF, Word, Pages or text, or build one here" | "Asha_Raman_Resume.pdf · 2 pages" |
 | 4 | "What you want" | "Titles, places, pay and job types" | "4 titles · 4 places · all job types" |
 | 5 | "Google Chrome" | none | "Found on this Mac · version 143" |
-| 6 | "Job-search mailbox", optional | "Sign-in codes, receipts and replies" | "asha.raman.jobs@gmail.com · Gmail" |
+| 6 | "Job-search mailbox", optional | "Sign-in codes, receipts and replies" | "asha.raman.jobs@gmail.com · Gmail", or "Skipped · you type sign-in codes yourself" |
 | 7 | "LinkedIn", optional | "Referral asks" | "Connected", or "Skipped · no referral asks" |
 | 8 | "Autopilot and schedule" | "Auto-apply, scans and the minimum score" | "Auto-apply on · every 4 hours · 75 or more" |
 
@@ -318,6 +320,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
   | A tailored resume, 1 to 3 calls | 6,000 and 3,000 ([estimate][d-9.1]) | $0.168 | $0.17 |
   | A page of a form | 15,244 and 1,417 ([measured on 1 form][d-9.1]) | $0.179 | $0.18 |
   | A mail | 1,000 and 100, an estimate from the 2,000 characters it sends | $0.012 | $0.02 |
+  | The words of a referral ask, 1 to 3 calls | 4,000 and 300, an estimate from the resume and the first 6,000 characters of the posting | $0.044 | $0.05 |
 
   A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. Every other screen shows no likely cost for a score, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). A plan of Casey's names no jobs yet, so the core has no price for it. The screen of a run says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
 - A call that went beyond a used-up plan says "Your plan is used up, so this call was paid extra usage." and its dollars, in place of "Your plan covers the call."
@@ -386,7 +389,7 @@ The buttons on every page are "Back" and "Next".
 - The page in the browser says "Your mailbox is connected", or "The mailbox did not connect" with the reason, and "You can close this tab and go back to Finds you jobs."
 - If the resume's address is not at Gmail, the last line says "that mailbox" and not "that Gmail".
 - "Sign in with Microsoft" answers that this version cannot sign in there yet ([step 10 section 5.7][s10-built]).
-- Step 6 is the last step today, so the title counts 6 steps. The done line and the skipped line of row 6 need a step after it.
+- Once the card is past step 6, its row names the mailbox. If the app could not read that mailbox, the row says why.
 
 **Step 7, "LinkedIn".** The cards "What the app does with it" and "What it never does" sit side by side.
 
@@ -397,6 +400,13 @@ The buttons on every page are "Back" and "Next".
 | "Waits up to 2 days for a reply before it applies, then applies anyway." | "Sends your LinkedIn sign-in anywhere. It stays on this computer." |
 
 The build shows `RefOff`'s second line in place of "Sends each a connection invite…" ([section 6][s-notdrawn]). A switch reads "Also find jobs people post on LinkedIn", with "They show in Discover like any other job." A shield line reads "**The risk to your account.** LinkedIn's rules don't allow tools like this. The app keeps a slow, human pace and stops on any warning, but LinkedIn could still limit your account. Turn referrals off any time in Settings." The buttons are "Connect LinkedIn" and "Skip this step", with "Skip, and applications go out without a referral ask."
+
+- The build shows no switch yet, because the app reads no posts ([R12.24][R12.24]).
+- "Connect LinkedIn" opens the sign-in sheet of Referrals over the setup ([step 12's list of differences][s12-differs]). The site's own page stands in it.
+- Once an account is connected, the step shows its row of Settings, Referrals, with "Check now" and "Disconnect", over "Continue". It waits for "Continue", so the candidate sees that the sign-in worked.
+- If the sign-in page does not open, the reason shows above the buttons.
+- Step 7 is the last step today, so the title counts 7 steps. The done line and the skipped line of row 7 need a step after it.
+- An app built without the module for LinkedIn has no step 7, and its title counts 6 steps ([R12.1][R12.1]).
 
 **Step 8, "Autopilot and schedule".** Radio cards, each with its line.
 
@@ -478,7 +488,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - A bar over the rows reads "Jobs to score: 40" with "Score now", over "Each job is 1 call to your AI model. The app can repeat a failed call. After $0.12 in all, it starts no more. A running call can end above that." ([section 4.2][s-onb], [R6.26][sp6-26]). If the press can go over a spend limit, it names the limit and how many calls the limit lets through at this price. The Fit card says the same for 1 job beside "Score this job", "Score it again" and "Try again". During a run it reads "Scoring, 12 of 40 jobs" with "Stop". A second line has "Score now" for the jobs in sight that the run does not hold. A run that waits for the user has the button that lets it go on, and a run that goes on after a quit says so. A run that ended early reads, for example, "This was cancelled. Scored: 3. Left: 7." under "Score now". After 3 tries with no score the bar stays and says what failed. "Sort the list again" shows in the bar after a run, because the rows keep their places while scores arrive. The bar is at least 156 px high, and 176 px in the narrow window, so its text changes and the rows below it stay ([R6.26][sp6-26]). With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
 - The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
 - The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
-- "Start application" is the primary button of a job, and "Apply with referral" is not built. A line under it says that it writes a resume with 1 to 3 calls to the AI model, what each call likely costs, and that it sends nothing. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
+- "Start application" is the primary button of a job. "Apply with referral" stands beside it once a LinkedIn account is connected and asking is on ([section 4.4][s-job]). A line under "Start application" says that it writes a resume with 1 to 3 calls to the AI model, what each call likely costs, and that it sends nothing. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
 - After a press the job leaves the list, and the detail stays on it with the button off, so a second click does nothing. A box under the buttons reads "Application started." with the state of the resume, "Undo" and "Open it" ([step 7 section 5.6][s7-built]).
 
 ### 4.4 Job detail
@@ -497,7 +507,7 @@ The detail pane (`bg`, padding 24, 32 and 48 px, gap 16 px) shows the selected j
 
 | Action | Label and behaviour |
 |---|---|
-| First slot | "Apply with referral" (people icon, primary), with the tooltip "Asks 2 people for a referral, then applies within 2 days". On a job already in work it becomes a label with a check: "Queued for autopilot" or "Autopilot is on it", with the tooltip "Already queued for autopilot", or "Applied", with the tooltip "Already applied" |
+| First slot | "Apply with referral" (people icon, primary), with the tooltip "Asks 2 people for a referral, then applies within 2 days". On a job already in work it becomes a label with a check: "Queued for autopilot" or "Autopilot is on it", with the tooltip "Already queued for autopilot", or "Applied", with the tooltip "Already applied". Built today: the tooltip reads "Asks 2 people for a referral, then sends the application within 2 days", and a line under the buttons adds the calls to the AI model and their cost. The button is hidden while no account is connected or asking is off, because the core would refuse the press ([R12.17][R12.17]) |
 | Second slot | "Apply now" (up icon), with the tooltip "Skips the 2-day referral wait". It is primary on a job in work that isn't applying. While applying it reads "Applying now" with the refresh icon and the tooltip "The form is open now". It hides once applied |
 | Open posting | The external icon, named "Open posting", with the tooltip "Open posting in your browser" |
 | "Ask Casey" | The spark icon. It opens a chat about this job ([section 4.8][s-casey]) |
@@ -572,7 +582,7 @@ Applications is a board of every application by stage. Boards: `Apps`, `AppsDark
 1. **Header.** "Applications", "5 in progress" or "none yet", "Add application" (plus icon, primary, 38 px), and a 38 px "…" named "More: deleted applications, export".
 2. **Filter row.** A 240 by 36 px search with the placeholder "Search", named "Search applications by title or company". A "Priority" select ("All", "P0", "P1", "P2", "P3"). A "Found by" select ("Anyone", "You", "Casey", "Autopilot"). The switch "Hide rejected". The board draws it on by default. The app ships it off, because a card moved to Rejected seemed lost ([user walk of 2026-12-26][user-walk], M16). When it is on, a line reads "Rejected, not shown: 2". The switch "Show archived" shows once a card is archived.
 3. **The guesses strip.** A db icon tile, "**3 answers the app guessed** on forms it filled for you." and "Check the answers", which opens Questions to answer.
-4. **Columns,** 168 to 236 px wide with a gap of 14 px, so the 5 columns of today fit a window of 1024 px. "Seeking referral" shows only while it holds a card, until the Referrals screen is built. The header is the name (14 px, 700) and the count. The board draws a "‹ 2 more" pill for the columns scrolled out of view. The app has no pill yet. The columns scroll sideways, and their bar is quiet like every other ([section 3.3][s-motion]).
+4. **Columns,** 168 to 236 px wide with a gap of 14 px, so 5 of the 6 columns fit a window of 1024 px. The header is the name (14 px, 700) and the count. The board draws a "‹ 2 more" pill for the columns scrolled out of view. The app has no pill yet. The columns scroll sideways, and their bar is quiet like every other ([section 3.3][s-motion]).
 
 | Column | Its empty line |
 |---|---|
@@ -661,7 +671,7 @@ These parts differ from the boards (Decisions taken by the agent):
 
 - The badge does not say "Casey asked", and the footer does not say "Open live view", because neither is built. The footer names the action.
 - "Resume ready" shows only while the form needs nothing, because a card that is stopped must not look ready.
-- The top of the history holds the state and its action. "Questions to answer" and "Tell the app" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words.
+- The top of the history holds the state and its action. "Questions to answer" and "Tell the app" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words. So does each reply to a referral ask, such as "Mira K. said yes to a referral" with "They replied:" and its first line, as `AppDetail` draws it. A reply that says neither yes nor no reads "Mira K. wrote back about a referral" ([R12.23][R12.23]).
 
 ### 4.6 The live view and the Queue
 
@@ -769,7 +779,9 @@ With no invite notes left (`RefQuota`), an info line reads "No invite notes left
 
 **People.** 1 group per job: an avatar, the title, "Northwind Robotics · Bengaluru · Queued, tailoring the resume", the score badge, and a wait pill such as "Applies Dec 17 at 10:05, 2 days after the first ask" with "Apply now". A table follows: "Person", "Years there", "How you connect", "Why the app picked them", and "The ask" (a chip, the next step, and "Read the note"). The group ends with "+ Find 10 more people at Northwind Robotics".
 
-**The wait popover** (`RefWait`). "The 2-day wait", "The resume and the cover letter are written during the wait. A reply ends it early, as Arun M.'s did at 9:50." and "Apply now sends the application at once. Nothing sent can be taken back.", with the tooltip "The form goes to the employer". The buttons are "Apply now", "Keep waiting", and the link "Change the wait in Settings, Referrals".
+**The company question,** which no board draws ([R12.13][R12.13]). If LinkedIn lists 2 or more companies that an employer can be, a card takes the place of "+ Find 10 more people". It reads "Which company is Kelpie Pay on LinkedIn?" and "The app looks for people only at the company you pick. It keeps your answer for every job at Kelpie Pay." Under them stand 1 button per company with its trade and its city, and "None of these". The header and the sidebar count an open question with the replies that wait on the candidate, 1 time per employer.
+
+**The wait popover** (`RefWait`). "The 2-day wait", "The resume and the cover letter are written during the wait. A reply ends it early, as Arun M.'s did at 9:50." and "Apply now sends the application at once. Nothing sent can be taken back.", with the tooltip "The form goes to the employer". The buttons are "Apply now", "Change the wait in Settings, Referrals" and "Keep waiting", in this order.
 
 | Ask chip | Colours |
 |---|---|
@@ -801,6 +813,26 @@ The foot box reads "Nothing is left to do here" (`good`). For a pending invite (
 | Signed out | The banner "**LinkedIn signed you out at 6:12.** It does that when you sign in on another device. Nothing is lost: 3 asks wait, and applications still go out after their 2-day wait." with "Sign in to LinkedIn" and "Show details". A paused row reads "Paused since 6:12. It goes out about 20 minutes after you sign in again." |
 | Restricted | The banner (`bad`, shield) "**LinkedIn limited invitations on your account on Dec 13 at 21:40.** Every LinkedIn action is paused until Dec 20 at 21:40, the week LinkedIn named. After it the daily invite cap is 10, not 13. Applications keep going out." with "Show details" |
 | Narrow | The inbox button reads "Runs: 3 referral asks working" |
+
+**Built today, where the screen differs from its boards:**
+
+- "Years there" reads "Not known". LinkedIn shows the years only on a person's own page, and the app opens no page to look at a person.
+- Each time is a clock time, such as "replies read 10:09 AM", in place of "2 hours ago". It stays true while the screen stands open.
+- The meter "Invite notes" names the day the next note is free in place of "resets Jan 1". The limit counts the last 31 days.
+- The wait popover names only the resume, because the app writes no cover letter yet. Its title and `RefOff` name the wait that the candidate chose: "The 24-hour wait", "The 3-day wait", or "No wait".
+- A job's stage is "Seeking referral" from the press on, as [section 8.4][s-apply-referral] says, so no job reads "Queued" while it waits. After the stage stands what its card on Applications says of the work, such as "Seeking referral · Writing the resume" and "Seeking referral · Applying…". `Ref` reads "Queued, tailoring the resume" and "Seeking referral, form running". 1 piece of work has the same words on both screens.
+- An invite note that took the last one reads "The last note for the month, 3 of 3. Every fact in it is on your resume." An invite that found none reads "No note. 3 of 3 for the month had gone out by Dec 8." The boards name December, but the limit counts the last 31 days. "3 of 3" also reads well for a limit of 1. The app calls the resume "My resume" and never "master resume".
+- A bare invite reads "The ask goes out as a message once Jonas B. accepts, with no 200-character limit." The board says "the moment Jonas accepts", but the app reads who accepted every 6 hours. The app writes whole names, because it can't tell the first name of "G Arun Kumar".
+- The chip of a person reads the same on their row and in their ask. For Jonas B., `Ref` says "No reply yet" and `RefAskPending` says "Invite sent". The app says "Invite sent" while the application waits, and "No reply yet" once the wait has ended.
+- The history of an ask has 1 line for each thing that happened. The line of an invite also names when the app read it back, so the card above it does not repeat that. What the app does next stands on the person's row, so the history has no "No accept in 7 days".
+- "Withdraw opens LinkedIn's own Sent page in your browser", because the button opens the candidate's default browser.
+- While the screen loads, it shows no account strip. The account comes in the same answer as the people.
+- The card of a message after the accept is named "More detail, after they accepted". The app knows nobody's pronouns.
+- "Where these limits come from" opens Settings, Referrals.
+- "Read replies" is off while the account is signed out, paused or waits for a check.
+- The banner stands on every screen. On Referrals it has no "Show details", because "Show details" opens Referrals.
+- The inbox has no row for a referral ask yet. The sidebar's "Referrals" counts what needs the candidate.
+- `RefCasey` shows a rule for 1 job, "5 years or more", and a card "Referral ask, queued for 10:05" with "Stop" in Casey's chat. Neither is built. The app knows nobody's years, for the reason above, and "Stop this ask" stands on Referrals.
 
 `RefOff`'s 2 lists, each line with a check or an x:
 
@@ -1165,8 +1197,12 @@ An open rule (`SetRules`) shows a text area named "The rule, in your words", wit
 | | "People per job" | "2", "1", "3", "4". Tooltip "It looks for engineers on the team and for people who held your job there." |
 | | "Wait before applying" | "2 days", "1 day", "3 days", "Don't wait". "Apply now on a job skips the wait." |
 | | "Invite notes a month" | A mail tile and "2 of 3 used". "LinkedIn allows 3 a month on a free account. After 3, an invite goes out with no note and the ask follows the accept." |
-| "The risk to your account" | "Back off after a signal" | A shield tile and "Change it". "A cap drops to 80% of the count that drew the signal and climbs back 10% a month." |
-| | "What each site has shown" | An activity tile and "Open Risk". "LinkedIn paused itself once, on Dec 13, after its invitation restriction screen." |
+| "The risk to your account" | "Back off after a signal" | A shield tile and "Change it". "A cap drops to 80% of the count that drew the signal and climbs back 10% a month." Built: a select with "Safest", "Moderate" and "Most aggressive" in place of "Change it" |
+| | "What each site has shown" | An activity tile and "Open Risk". "LinkedIn paused itself once, on Dec 13, after its invitation restriction screen." Not built, because Activity has no Risk yet |
+
+[R12.5][R12.5] adds 2 rows that the board does not draw. "Your LinkedIn plan" has "Free account", "Premium account", "Sales Navigator account" and "Recruiter Lite account", and the limits follow it. "How much of the limits to use" has "100%", "75%", "50%" and "25%".
+
+A last group, "Your own limits", has 1 number field for each limit that the app counts, such as "Invites in 1 day" and "Messages in 1 week" (Decision taken by the agent, because no board draws the limits that [R12.5][R12.5] lets the candidate set). An empty field stands for the app's estimate, which its line names: "The app's estimate is 13." With a number in it, the line reads "Your own number. Empty the field, and the app's estimate counts again." The field takes 1 to 1,000. The group ends with "Above the app's estimate, LinkedIn is more likely to limit your account. A change of your LinkedIn plan takes your own numbers away."
 
 The risk group ends with "LinkedIn's rules do not allow tools like this. The app keeps a slow, human pace and stops on any warning, and LinkedIn could still limit your account."
 
@@ -1366,7 +1402,7 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | The run inbox's "Not confirmed" group | From step 11, a third group, "Not confirmed", sits between Working and Done and holds every run that holds an unsettled step, for as long as it holds it, whatever its age. Each row has its kind's icon and title, and the line "It may have gone in. Open it to check or confirm." in warn. The row opens the run in Activity, with the run pane of the row above. At 1024 px the inbox button reads "Runs: 3 working, 1 not confirmed" ([step 2 section 5.9][s2-5.9], [R2.41][s2-r2-41]) | The build coordinator's ruling on the third review of step 2's plan. The `Shell` board draws Working and Done only. Done keeps a run for 1 day, so a run that may have sent something would leave the inbox while the candidate still needs to check it |
 | A request for an act that already ran or runs | From step 11, a button or a Casey request for an act whose act key another run holds shows the words for that run's state, with "Open the run": "This is already in progress." for a run that waits or runs with no step, "This may have gone in already, and the app never sends it twice." for a run that holds an unsettled step, and "This already went in." for a run that ended Done. The words show where the button's failure line shows, and in Casey's reply ([step 2 section 5.9][s2-5.9], [R2.43][s2-r2-43]) | Decision taken by the agent. No board draws a refused second request. Each line names what the other run did, so the candidate can open it |
 | How long things are kept | Under "Step logs" and "Runs" in Settings, Privacy and data, the line "Counted in time the app was running, so a wrong clock never deletes anything early." in `mute` ([R2.44][s2-r2-44]) | The build coordinator's ruling on the third review of step 2's plan: deletes by age count running time. The canvas draws "kept for 90 days", and a run stays longer than 90 calendar days when the app was not running, so the line says why |
-| "Add a referrer" | Under the job's Referral step, it opens a form with a name, an email or phone, the box "They said I may use their name", and "Save". The referrer is kept for this job only. Without the tick, the form's referral question gets No ([R12.26][R12.26]) | The canvas draws the button. FlowReferral step 5 names the fields and the tick |
+| "Add a referrer" | Under the job's Referral step, it opens a form with a name, an email or phone, the box "They said I may use their name", and "Save". The referrer is kept for this job only. Without the tick, the form's referral question gets No ([R12.26][R12.26]). Built on the job's detail, above the Fit card, because the 5 steps are not built yet. A saved referrer shows as a line with "Change" | The canvas draws the button. FlowReferral step 5 names the fields and the tick |
 | The progress note on a job from a LinkedIn post | "From a LinkedIn post. The app sends the poster 1 LinkedIn message with your resume, as the post asks." | `JobPost`'s note says the app emails the poster from the job-search address. Its own poster line, FlowPostJob step 4 and [R11.21][R11.21] send 1 LinkedIn message, and the app never sends mail from the candidate's address |
 | Mail that matches no application | It becomes an unread Casey thread for the company it came from. Casey names the sender and the subject and offers "Attach to an application". Attaching it moves that application, and later mail from that sender matches. Activity gains no tab | Decision taken by the agent, implied by the canvas. Anything that needs the candidate is an unread Casey thread (Decision, maintainer, 2026-12-21, [R13.16][R13.16]). FlowMail step 5 and [R10.17][R10.17] name a list in Activity, which no board draws. This row wins over R10.17, and step 10's plan rewrites R10.17 to agree |
 | A coding test on a card | The card's next step reads "Coding test, due Dec 23" in `warnInk`, and it comes before a reply's event in the next-step order of [section 4.5][s-apps] ([R10.18][R10.18]) | FlowMail step 4 and `FlowAutopilot` name it. No screen board draws an assessment |
@@ -1601,6 +1637,12 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.21]: 11-applier.md#r11-21
 [R11.36]: 11-applier.md#r11-36
 [R11.45]: 11-applier.md#r11-45
+[R12.1]: 12-linkedin-plugin.md#r12-1
+[s12-differs]: 12-linkedin-plugin.md#56-the-ui
+[R12.5]: 12-linkedin-plugin.md#r12-5
+[R12.13]: 12-linkedin-plugin.md#r12-13
+[R12.17]: 12-linkedin-plugin.md#r12-17
+[R12.23]: 12-linkedin-plugin.md#r12-23
 [R12.24]: 12-linkedin-plugin.md#r12-24
 [R12.26]: 12-linkedin-plugin.md#r12-26
 [R13.5]: 13-chat-agent.md#r13-5
@@ -1634,6 +1676,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [user-walk]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-26-user-walk/report.md
 [s7-built]: 07-tailoring.md#56-the-ui
 [s6-built]: 06-scoring.md#55-the-ui
+[s12-built]: 12-linkedin-plugin.md#56-the-ui
 [s5-built]: 05-discovery.md#56-the-ui
 [s3-built]: 03-llm.md#57-the-ui
 [s-disc]: #43-discover
@@ -1651,6 +1694,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [s-a11y]: #7-accessibility-and-language
 [s-flow-scan]: #82-a-scan-fills-discover
 [s-flow-now]: #83-apply-now
+[s-apply-referral]: #84-apply-with-referral
 [s-flow-question]: #85-a-question-for-the-candidate
 [s-flow-watch]: #86-watch-and-take-control
 [s-flow-ask]: #87-a-referral-ask

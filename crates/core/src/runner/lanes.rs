@@ -46,4 +46,8 @@ pub static LANES: &[Lane] = &[
         name: "ai_writing",
         cap: 4,
     },
+    Lane {
+        name: "people",
+        cap: 1,
+    },
 ];
