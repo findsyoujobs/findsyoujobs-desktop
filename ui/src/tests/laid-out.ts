@@ -35,7 +35,8 @@ export async function laidOut<Measure>(windows: Map<string, Window>, measure: (p
     frame.style.cssText = `width: ${width}px; height: ${height}px; border: 0`;
     sheet.append(frame);
   }
-  const script = `addEventListener("load", async () => {
+  const script = `addEventListener("unhandledrejection", ({ reason }) => fetch("/failed", { method: "POST", body: String(reason) }));
+  addEventListener("load", async () => {
     const frames = [...document.querySelectorAll("iframe")];
     const pages = frames.map((frame) => frame.contentDocument);
     for (const page of pages) page.body.getBoundingClientRect();
