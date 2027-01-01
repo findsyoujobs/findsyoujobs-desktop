@@ -753,8 +753,14 @@ impl Filler {
 
     /// Compares every field with the plan, and puts right once what a later answer changed. The app
     /// never sends a form that holds something else, or that lacks a required answer or a file that the
-    /// app put in.
+    /// app put in. A file still waits if the candidate took the page before it was in.
     async fn verify(&mut self) -> Result<(), Stop> {
+        for key in self.lost_files(false).await? {
+            let state = self.plan.get(&key).map(|one| one.state);
+            if state == Some(AnswerState::Planned) {
+                self.put(&key).await?;
+            }
+        }
         for tries in 1..=MOST_TRIES {
             let mut strays = Vec::new();
             let is_sent = self.sheet.has_sent_files().await?;

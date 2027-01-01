@@ -2323,6 +2323,40 @@ async fn r9_5_a_form_that_the_candidate_corrected_still_goes_out() -> Outcome {
     app.closed().await
 }
 
+/// The candidate takes Rillet's form when the app has the resume ready and has not put it in yet. That is when the
+/// app counts 1 field less than at first.
+#[tokio::test]
+async fn r11_32_a_resume_that_waits_while_the_candidate_has_the_page_goes_in_after_it() -> Outcome {
+    let upload = r#"await post("/storage", file());"#;
+    let form = rillet(upload, &format!("{BY_FETCH} {THANKS}"));
+    let (app, employer, id) = posted(form).await?;
+    app.start(&id).await?;
+    let is_ready = async {
+        let mut first = None;
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            let live = app.call("browser.pages", json!({})).await?;
+            let left = live["pages"][0]["answers"]["left"].as_u64();
+            if left.is_some_and(|left| left < *first.get_or_insert(left)) {
+                return Ok(live["pages"][0]["id"].clone());
+            }
+            while !matches!(events.recv().await?, Event::PagesChanged) {}
+        }
+    };
+    let page = app.soon(true, is_ready).await?;
+    app.call("browser.take_control", json!({ "page": page }))
+        .await?;
+    assert_eq!(asked_for(&employer, "/storage"), 0, "the page has it");
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let forms = asked_for(&employer, "/application");
+    assert_eq!((&run["status"], forms), (&json!("submitted"), 1), "{run:#}");
+    assert_eq!(asked_for(&employer, "/storage"), 1);
+    app.closed().await
+}
+
 /// The page asks for the code that its site mailed, in 8 boxes as Greenhouse's page does. The next press sends the
 /// form with the code.
 const ASKS_FOR_A_CODE: &str = r#"globalThis.hasCode = true;
