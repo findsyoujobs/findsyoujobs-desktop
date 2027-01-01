@@ -1,8 +1,10 @@
+use std::pin::pin;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
 use findsyoujobs_core::browser::{BrowserError, Jar, Page, Tab};
 use findsyoujobs_core::clock::{Clock, Deadline};
+use findsyoujobs_core::error::{CoreError, ErrorCode};
 use serde_json::json;
 use tokio::select;
 
@@ -84,6 +86,33 @@ async fn a_load_that_never_ends_stops_at_its_deadline() -> Outcome {
         assert_eq!(refusal?, BrowserError::Deadline, "{path}");
         still_works(&tab).await?;
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_tab_that_never_opens_ends_with_browser_timed_out_after_10_s() -> Outcome {
+    const LIMIT: Duration = Duration::from_secs(10);
+    const MOMENT: Duration = Duration::from_millis(1);
+    let (clock, hands) = Clock::seam(0, 0);
+    let mut waits = hands.waits();
+    let rig = Rig::with_clock(clock).await?;
+    let _holds_chrome_open = rig.at(Jar::Profile, "blur.html").await?;
+    stop(&rig.chromes("chrome")?)?;
+    let mut opens = pin!(refused(rig.host()?.open(Jar::Profile)));
+    let limit = waits.wait_for(|waits| waits.contains(&LIMIT));
+    select! {
+        ended = &mut opens => return Err(format!("the tab ended at once: {ended:?}").into()),
+        begun = within(MINUTE, limit) => drop(begun??),
+    }
+    hands.run(LIMIT - MOMENT);
+    select! {
+        biased;
+        ended = &mut opens => return Err(format!("the tab ended early: {ended:?}").into()),
+        () = async {} => {}
+    }
+    hands.run(MOMENT);
+    let refusal = within(MINUTE, opens).await??;
+    assert_eq!(CoreError::from(refusal).code(), ErrorCode::BrowserTimedOut);
     Ok(())
 }
 

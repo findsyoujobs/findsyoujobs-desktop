@@ -20,7 +20,7 @@ const NICE_SENDS: &str = "/nice/jobs/5089523101";
 #[tokio::test]
 async fn r11_46_a_list_that_looks_up_on_enter_gets_no_enter_while_the_stop_is_on()
 -> Result<(), Box<dyn Error>> {
-    let (folder, employer) = (TempDir::new()?, FakeLlm::start().await?);
+    let (folder, employer) = (TempDir::new()?, FakeLlm::site().await?);
     employer.otherwise(|_| Reply::new(200, &PAGE).chunk(NICE));
     let store = Arc::new(Store::open(folder.path())?);
     let ctx = Ctx {

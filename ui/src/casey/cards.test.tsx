@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type ChatMessage } from "../api/types";
+import { eventChannel, type ChatMessage, type Language } from "../api/types";
 import { violations } from "../tests/axe";
 import { change, chat, message, plan, step } from "../tests/fake-chats";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -230,6 +230,16 @@ test.each<[string, string, string[], string[], string]>([
   const { log } = await openChat([message("Change it."), step("settings.update", "Change it", "done", change({ name, from, to }))]);
   const card = log.getByRole("region", { name: label });
   expect([...card.querySelectorAll(":scope > p")].map(({ textContent }) => textContent)).toEqual([line]);
+});
+
+test.each<[Language, string, string]>([
+  ["en", "Acme Inc.", "Before: Initech Ltd. Now: Acme Inc."],
+  ["zh", "Acme Inc.", "之前：Initech Ltd.。现在：Acme Inc.。"],
+  ["zh", "不急。", "之前：Initech Ltd.。现在：不急。"],
+])("a value that ends with a full stop gets no second one, in %s with %s", async (language, now, line) => {
+  const changed = change({ name: "exclude_companies", from: ["Initech Ltd."], to: [now] });
+  const { log } = await openChat([message("Skip it."), step("prefs.save", "Change it", "done", changed)], undefined, fakeCore({ settings: { language } }));
+  expect(log.getByText(line)).toBeTruthy();
 });
 
 test.each<[string, string[], string, string]>([
