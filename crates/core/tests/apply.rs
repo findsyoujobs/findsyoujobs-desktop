@@ -1009,7 +1009,11 @@ async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidate
             .iter()
             .any(|word| label.contains(word))
     });
-    let texts: Vec<_> = texts.map(|one| [&one["label"], &one["answer"]]).collect();
+    let (theirs, own): (Vec<_>, Vec<_>) = texts.partition(|one| one["section"] == "References");
+    let [own, theirs] = [own, theirs].map(|texts| {
+        let texts = texts.into_iter().map(|one| [&one["label"], &one["answer"]]);
+        texts.collect::<Vec<_>>()
+    });
     let expected = [
         ["Full name", "Asha Verma"],
         ["Email", "asha@example.com"],
@@ -1018,6 +1022,9 @@ async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidate
         ["Last name", "Verma"],
         ["Email Address", "asha@example.com"],
         ["Phone Number", "+91 98765 43210"],
+    ];
+    assert_eq!(own, expected, "{:#}", form["runs"][0]);
+    let expected = [
         ["1. Name", "Meera Nair"],
         ["Email Address", "meera@example.com"],
         ["Phone Number", "+91 22 4000 1234"],
@@ -1025,7 +1032,7 @@ async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidate
         ["Email Address", "ravi@example.com"],
         ["Phone Number", "+91 22 4000 5678"],
     ];
-    assert_eq!(texts, expected, "{:#}", form["runs"][0]);
+    assert_eq!(theirs, expected, "{:#}", form["runs"][0]);
     app.closed().await
 }
 

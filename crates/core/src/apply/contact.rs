@@ -48,8 +48,9 @@ const OF_AN_ADDRESS: [&str; 18] = [
     "town",
     "zip",
 ];
-/// Roles of another person. The model says whose a contact is, and where it is unsure, these keep the candidate's own
-/// contact out of the field. A role that is not here costs something only then.
+/// Roles of another person. The model says whose a contact is. These keep the candidate's own contact out of the field
+/// where the model is unsure, or where its reason speaks against its answer. A role that is not here costs something
+/// only then.
 const ROLES: [&str; 8] = [
     "emergency",
     "guardian",
@@ -309,7 +310,7 @@ pub(super) fn mark_those_that_may_be_of_another(
     for (key, field) in &mut page {
         let is_a_contact = contacts.iter().any(|(_, one)| one == key);
         field.stands_with_another = match is_a_contact {
-            true => of_a_second.contains(key) || names_another_role(key),
+            true => of_a_second.contains(key) || stands_under_another_role(key),
             false => of_a_second.iter().any(|one| are_in_1_section(one, key)),
         };
         field.may_be_of_another = match is_a_contact {
@@ -358,9 +359,15 @@ fn are_in_1_section(key: &FieldKey, other: &FieldKey) -> bool {
     key.section == other.section
 }
 
-fn names_another_role(key: &FieldKey) -> bool {
-    let words = [&key.section, &key.within, &key.label];
-    words.iter().any(|words| Said::new(words).has_any(&ROLES))
+/// Whether the heading or the group over a field names the role of another person.
+pub(super) fn stands_under_another_role(key: &FieldKey) -> bool {
+    [&key.section, &key.within]
+        .into_iter()
+        .any(|heading| names_another_role(heading))
+}
+
+pub(super) fn names_another_role(text: &str) -> bool {
+    Said::new(text).has_any(&ROLES)
 }
 
 fn says_your(key: &FieldKey) -> bool {

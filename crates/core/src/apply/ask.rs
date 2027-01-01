@@ -7,9 +7,9 @@ use findsyoujobs_sources::words::{fold, words};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::contact::OwnContacts;
+use super::contact::{OwnContacts, names_another_role, stands_under_another_role};
 use super::fill::{Around, Asked};
-use super::form::{Control, Field};
+use super::form::{Control, Field, FieldKey};
 use super::rules::{Fill, Part, is_threshold};
 use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
@@ -247,16 +247,20 @@ fn asks_threshold(asked: &Asked) -> bool {
 /// refuses it.
 fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Given>, String> {
     if asked.asks_whose {
-        return whose(&answer.answer);
+        return whose(answer, &asked.spot.key);
     }
     let filled = filled(answer, asked, material)?;
     Ok(filled.map(Given::Fill))
 }
 
 /// Whose contact a field asks for. The app knows the candidate's own, so a model that gives no answer does not
-/// send the question to the candidate.
-fn whose(answer: &Value) -> Result<Option<Given>, String> {
-    match answer.as_str() {
+/// send the question to the candidate. Under another person's role, "candidate" is no answer when the model's own
+/// reason names a role.
+fn whose(answer: &Answer, key: &FieldKey) -> Result<Option<Given>, String> {
+    let is_against_its_reason =
+        stands_under_another_role(key) && names_another_role(&answer.evidence);
+    match answer.answer.as_str() {
+        Some(OWN) if is_against_its_reason => Ok(None),
         Some(OWN) => Ok(Some(Given::Own)),
         Some(UNSURE) => Ok(Some(Given::Unsure)),
         Some(OF_ANOTHER) => Ok(None),
@@ -420,12 +424,48 @@ mod tests {
     /// Haiku gave null for a street and a phone of the candidate on 2 of 52 recorded forms.
     #[test]
     fn r11_4_a_model_has_to_say_whose_contact_it_is() {
-        assert!(matches!(whose(&json!("candidate")), Ok(Some(Given::Own))));
-        assert!(matches!(whose(&json!("unsure")), Ok(Some(Given::Unsure))));
-        assert!(matches!(whose(&json!("somebody else")), Ok(None)));
+        let says = |answer: Value| whose_under("Signature", answer, "");
+        assert!(matches!(says(json!("candidate")), Ok(Some(Given::Own))));
+        assert!(matches!(says(json!("unsure")), Ok(Some(Given::Unsure))));
+        assert!(matches!(says(json!("somebody else")), Ok(None)));
         for other in [Value::Null, json!(""), json!("Asha Verma"), json!(true)] {
-            assert!(whose(&other).is_err(), "{other}");
+            assert!(says(other.clone()).is_err(), "{other}");
         }
+    }
+
+    /// Haiku gave the first of these reasons and answered "candidate" in 1 of 86 rows about another person.
+    #[test]
+    fn r11_4_candidate_is_no_answer_under_another_role_when_its_reason_names_a_role() {
+        for (section, reason, is_own) in [
+            (
+                "Reference 1",
+                "Section \"Reference 1\" heading is about a reference",
+                false,
+            ),
+            ("Emergency contact", "section \"Emergency contact\"", false),
+            ("Reference 1", "\"Confirm your own name\" before it", true),
+            ("Signature", "It stands after the reference's phone", true),
+        ] {
+            let given = whose_under(section, json!("candidate"), reason);
+            let is_taken = matches!(given, Ok(Some(Given::Own)));
+            assert_eq!(is_taken, is_own, "{section}: {reason}");
+            assert!(given.is_ok(), "{section}: {reason}");
+        }
+    }
+
+    fn whose_under(section: &str, answer: Value, reason: &str) -> Result<Option<Given>, String> {
+        let key = FieldKey {
+            section: section.to_owned(),
+            within: String::new(),
+            label: "Full name".to_owned(),
+            nth: 0,
+        };
+        let answer = Answer {
+            id: 1,
+            answer,
+            evidence: reason.to_owned(),
+        };
+        whose(&answer, &key)
     }
 
     #[test]

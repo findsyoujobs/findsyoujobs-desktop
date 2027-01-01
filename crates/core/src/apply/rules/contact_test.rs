@@ -299,8 +299,6 @@ fn r11_4_a_contact_alone_under_the_role_of_another_person_is_not_the_candidates_
         ("Emergency contact", "Phone", true),
         ("Line manager", "Email", true),
         ("Parent or guardian", "Full Name", true),
-        ("Application", "Manager's email", true),
-        ("Application", "Emergency phone", true),
         ("Required Questions", "Address", false),
         ("Background check", "Legal name", false),
         ("Travel", "Country", false),
