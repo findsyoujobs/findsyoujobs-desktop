@@ -10,6 +10,7 @@ pub mod page;
 mod rules;
 mod run;
 mod submit;
+mod unsent;
 mod words;
 
 use findsyoujobs_store::applications::{self, Stage};
@@ -35,6 +36,7 @@ use crate::settings::known;
 pub use code::{CodeStep, CodeWanted, Codes, TypedCode, answer, wait_for_code};
 pub(crate) use form::mouse;
 pub(crate) use run::run;
+pub(crate) use unsent::may_send;
 
 /// The kind of operation that fills and sends 1 form.
 pub const KIND: &str = "apply";

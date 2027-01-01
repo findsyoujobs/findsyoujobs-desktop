@@ -10,8 +10,9 @@ use tokio::runtime::Handle;
 use tokio::select;
 use tokio::sync::{Mutex, watch};
 
-use super::chrome::{InUse, Profile};
+use super::chrome::InUse;
 use super::hang::end_hang;
+use super::held_back::HeldBack;
 use super::{BrowserError, Identity, Jar};
 use crate::clock::{Clock, Deadline};
 
@@ -66,11 +67,10 @@ impl CleanJar {
 
 impl Tab {
     pub(super) async fn open(
-        profile: &Arc<Profile>,
+        chrome: InUse,
         jar: Jar,
         clock: &Arc<Clock>,
     ) -> Result<Self, BrowserError> {
-        let chrome = profile.use_chrome().await?;
         let client = &chrome.0.client;
         let open = async {
             let jar = match jar {
@@ -153,6 +153,28 @@ impl Tab {
             Some(ended) => ended.into(),
             None => error.into(),
         })
+    }
+
+    /// Names what the app does on the page from now on: the field that it fills, or the button that it
+    /// presses.
+    pub fn begins(&self, act: &str) {
+        if let Some(gate) = &self.chrome.0.gate {
+            gate.begins(act);
+        }
+    }
+
+    /// Comes before the app writes `texts` in a form. In the Chrome of a test run, nothing that can carry a
+    /// form leaves the computer from here on.
+    pub fn writes(&self, texts: [&str; 2]) {
+        if let Some(gate) = &self.chrome.0.gate {
+            gate.writes(texts);
+        }
+    }
+
+    /// What the Chrome of a test run held back so far.
+    pub fn held_back(&self) -> Vec<HeldBack> {
+        let gate = self.chrome.0.gate.as_ref();
+        gate.map(|gate| gate.held_back()).unwrap_or_default()
     }
 
     /// Closes the page, and returns once it is gone.
