@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::change::{self, Change};
-use super::chats::{changing, unknown};
+use super::chats::{changing, changing_then, unknown};
 use super::plan::{self, Plan, PlanStep};
 use super::prompt;
 use super::reply::{Call, Reply};
@@ -41,14 +41,19 @@ pub(crate) async fn run(run: OpCtx, input: Answer) -> Result<NoOutput, CoreError
         chat_id: input.chat_id,
         page: OpenPage::default(),
     };
-    tokio::select! {
+    let ended = tokio::select! {
         biased;
-        () = cancel.cancelled() => {
-            core.runner.cancel_work_of(&id).await?;
-            Err(CoreError::new(ErrorCode::Cancelled, "the user stopped the turn"))
-        }
+        () = cancel.cancelled() => Err(stopped()),
         ended = answering.whole() => ended,
+    };
+    if cancel.is_cancelled() {
+        core.runner.end_what_waits(&id).await?;
     }
+    ended
+}
+
+fn stopped() -> CoreError {
+    CoreError::new(ErrorCode::Cancelled, "the user stopped the turn")
 }
 
 /// Runs the tool, and says what it changed of what its action `reads`.
@@ -295,6 +300,9 @@ impl Answering {
             chats::add(db, &last, now)?;
             chats::end_turn(db, chat, read_up_to)
         };
-        changing(&self.run.core, &self.chat_id, write).await
+        let last_words = self.run.core.runner.last_words_of(&self.run.id);
+        let last_words = last_words.ok_or_else(stopped)?;
+        let saved = move |ended: &bool| last_words.are_saved(*ended);
+        changing_then(&self.run.core, &self.chat_id, write, saved).await
     }
 }

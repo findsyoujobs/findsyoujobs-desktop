@@ -7,6 +7,7 @@ use findsyoujobs_sources::words::{fold, words};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::contact::OwnContacts;
 use super::fill::Asked;
 use super::form::Control;
 use super::rules::{Fill, Part, is_threshold};
@@ -41,6 +42,7 @@ const LICENCE: [&str; 10] = [
 pub(super) struct Material {
     /// The candidate's facts, as lines.
     pub facts: String,
+    pub own: OwnContacts,
     pub resume: String,
     /// The title, the employer and the text of the posting.
     pub posting: String,
@@ -211,6 +213,9 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         Value::Object(_) => return Err("`answer` is an object".to_owned()),
     };
     let field = &asked.spot.field;
+    if texts.iter().any(|text| material.own.are_in(text)) {
+        return Err("it holds the candidate's own contact, which the app alone writes".to_owned());
+    }
     let own = Text::new(&[&material.resume, &material.facts]);
     let is_listed = (1..=LONGEST_LIST).contains(&asked.options.len());
     if is_listed {

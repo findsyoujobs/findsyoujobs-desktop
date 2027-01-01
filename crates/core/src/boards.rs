@@ -29,8 +29,10 @@ const PAGES_A_SEARCH: usize = 4;
 
 /// How many jobs a page of results says there are, once it shows those it has. A heading such as "1 - 20 of 451" names
 /// its own ones first, and one with no number says there are none. A page that loads more results as it scrolls can hide
-/// them all for a moment.
+/// them all for a moment. On a board with no such heading the app counts the results that the page shows, and the box
+/// of `none` means 0.
 const TOTAL: &str = "(verbs, row) => {
+    if (row.none) return verbs.find(row.none).length ? 0 : verbs.find(row.card).filter(verbs.drawn).length || null;
     const [heading] = verbs.find(row.total);
     if (!heading) return null;
     const [, total] = heading.innerText.match(/(?:\\d+ - \\d+ of )?(\\d[\\d.,]*)/) ?? ['', '0'];
@@ -40,7 +42,7 @@ const TOTAL: &str = "(verbs, row) => {
 /// Each result that the page shows, by its link without the query, which only names the search, or by the address of its
 /// id. An advert of another site has neither, so the listing names it as a job that the app can't read.
 const CARDS: &str = "(verbs, row) => {
-    const text = (node) => node?.innerText.trim() ?? '';
+    const text = (node) => node?.innerText.trim().replace(/\\s+/g, ' ') ?? '';
     return verbs.find(row.card).map((card) => {
         const link = card.querySelector(row.link);
         const posted = row.posted && card.querySelector(row.posted);
@@ -218,7 +220,9 @@ impl InChrome {
         } = results;
         self.shown = Some(self.board.results(title, place, *page));
         self.show(ctx).await?;
-        let read = self.run(|page, board| async move { cards(&page, board).await });
+        let read = self.run("read its results", |page, board| async move {
+            cards(&page, board).await
+        });
         let (total, cards) = read.await?;
         let cards: Vec<Card> = cards.into_iter().map(|(_, card)| card).collect();
         let links: HashSet<&String> = cards.iter().map(|card| &card.link).collect();
@@ -254,10 +258,13 @@ impl InChrome {
         }
         let results = url.clone();
         let open = |page, board| async move { open(&page, board, &results, &link).await };
-        let html = self.run(open).await?.ok_or_else(|| SourceError::BadReply {
-            url,
-            reason: "the results do not list the job".to_owned(),
-        })?;
+        let html = self
+            .run("open a job", open)
+            .await?
+            .ok_or_else(|| SourceError::BadReply {
+                url,
+                reason: "the results do not list the job".to_owned(),
+            })?;
         Ok(Posting {
             description: plain(&html),
             ..posting
@@ -297,11 +304,12 @@ impl InChrome {
         ctx.http.page_pause().await;
         let url = self.shown.clone().unwrap_or_default();
         let load = |page: Page, _| async move { page.navigate(&url).await.map(drop) };
-        self.run(load).await
+        self.run("load its results", load).await
     }
 
     async fn run<T, F>(
         &mut self,
+        step: &str,
         act: impl FnOnce(Page, &'static JobBoard) -> F,
     ) -> Result<T, SourceError>
     where
@@ -316,7 +324,9 @@ impl InChrome {
         };
         done.map_err(|broken| {
             self.tab = None;
-            self.unread(broken)
+            let unread = self.unread(broken);
+            eprintln!("{}: the app could not {step}: {unread}", self.board.name);
+            unread
         })
     }
 

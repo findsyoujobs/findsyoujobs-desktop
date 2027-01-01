@@ -247,9 +247,22 @@ pub(super) async fn changing<T: Send + 'static>(
     id: &str,
     job: impl FnOnce(&Connection, &str) -> Result<T, StoreError> + Send + 'static,
 ) -> Result<T, CoreError> {
+    changing_then(ctx, id, job, |_| ()).await
+}
+
+pub(super) async fn changing_then<T: Send + 'static>(
+    ctx: &Ctx,
+    id: &str,
+    job: impl FnOnce(&Connection, &str) -> Result<T, StoreError> + Send + 'static,
+    then: impl FnOnce(&T) + Send + 'static,
+) -> Result<T, CoreError> {
     let (tell, id) = (tell(ctx, id), id.to_owned());
     let job = move |db: &_| job(db, &id);
-    Ok(ctx.store.write_then(job, |_| tell()).await?)
+    let written = ctx.store.write_then(job, |written| {
+        then(written);
+        tell();
+    });
+    Ok(written.await?)
 }
 
 /// Tells every window that the chat changed.
@@ -526,8 +539,10 @@ fn to_undo(
 }
 
 /// Keeps the user's message and queues the turn that answers it. A turn that goes on reads the message
-/// at its next step.
+/// at its next step. One that the user stopped before the message reads no more, so the message gets a
+/// turn of its own.
 pub async fn send(ctx: Ctx, input: ChatSend) -> Result<ChatCard, CoreError> {
+    let told_to_stop = ctx.runner.told_to_stop();
     let (id, text) = (input.id, input.text.trim().to_owned());
     if text.is_empty() || text.chars().count() > LONGEST_TEXT {
         let detail = format!("a message has 1 to {LONGEST_TEXT} characters");
@@ -547,6 +562,12 @@ pub async fn send(ctx: Ctx, input: ChatSend) -> Result<ChatCard, CoreError> {
         input.sees.map(|sees| json!(sees)),
     );
     let keep = move |db: &Connection, turn: &str| {
+        let goes_on = rows::get(db, &chat)?.and_then(|chat| chat.turn);
+        if let Some((goes_on, _)) = goes_on
+            && told_to_stop.contains(&goes_on)
+        {
+            rows::stopped(db, &goes_on, now)?;
+        }
         rows::name(db, &chat, name_of(&text))?;
         let message = New {
             body: &text,
