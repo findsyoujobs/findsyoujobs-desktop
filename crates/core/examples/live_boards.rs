@@ -65,7 +65,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
             break now;
         }
     };
-    println!("the scan {}", ended["state"]);
+    println!("the scan {}, {}", ended["state"], ended["error_code"]);
     let sources = app.dispatch("sources.list", json!({})).await?;
     println!("{:#}", sources["last_scan"]);
     let list = app.dispatch("jobs.list", json!({ "limit": 100 })).await?;
