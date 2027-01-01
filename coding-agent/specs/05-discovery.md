@@ -327,7 +327,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - Hypothesis: the largest paged board sets the length of a scan. Capital One lists 1,976 jobs at 20 a page and keeps each text on its own page, so 1 scan makes about 200 requests to it, 0.3 to 0.9 s apart.
 - Each board is read in a task of its own. In 1 shared task, the work on a large board held up the downloads of the other 7. A debug build then lost 4 of the first 89 boards to the 20 s limit and took 73 s. With 1 task a board it lost none and took 29 s.
 - On 2026-12-25 Workable answered a scan that started right after another with status 429 and `Retry-After: 0`. The app then read none of its 11 boards in that scan. Now each of them gets its second try after the first try of every other board.
-- A board gets at most 2 tries in a scan. The second one comes after the first try of every other board, and goes on where the first one stopped: at the same page of the list, or at the same posting. A turn that sends no request, because the host still cools, is no try. A board that is closed, that the app does not know, or that sent only what it would send again, gets 1 try. A Chrome that does not start is 1 try of the board that asked for it, and the second try starts a new one. 1 of 8,728 starts hung on a Mac on 2026-12-31 ([the finding][chrome-hang]), and the app gives such a start up after 1 minute.
+- A board gets at most 2 tries in a scan. The second one comes after the first try of every other board, and goes on where the first one stopped: at the same page of the list, or at the same posting. A turn that sends no request, because the host still cools, is no try. A board that is closed, that the app does not know, or that sent only what it would send again, gets 1 try. A board whose Chrome does not start gets 1 try too, because the browser host itself starts a second Chrome when the first one stands still ([spec 09, section 5.2][host]).
 - A board's jobs land when its list is read to the end, or after its last try. So a board that fails half way shows its first jobs at the end of the scan.
 - The last step of onboarding starts the first scan ([`04-onboarding.md`][04onboarding]). If the end of the app cuts a scan short, the next start queues it again 1 time. If that one is cut short too, Discover says so and waits for the candidate, so a scan that ends the app can't run at every start. The jobs a scan kept before the end stay.
 - The app scans by itself ([R5.20][R5.20]). `crates/core/src/schedule.rs` queues the same `scan` operation as the button, with `requested_by = schedule`. It makes no model call, because a score still needs a press.
@@ -564,6 +564,7 @@ CREATE TABLE company_facts (
 [R2.19]: 02-store-and-runner.md#r2-19
 [R9.3]: 09-browser.md#r9-3
 [R9.11]: 09-browser.md#r9-11
+[host]: 09-browser.md#52-the-host
 [build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [as42]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as42
 [m18]: ../../crates/store/migrations/0018_registry.sql
@@ -575,4 +576,3 @@ CREATE TABLE company_facts (
 [boards-proof]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-boards/README.md
 [registry-scan]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-25-registry-scan/README.md
 [R12.26]: 12-linkedin-plugin.md#r12-26
-[chrome-hang]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-31-rust-tests-by-chance/a-page-that-did-not-load-on-macos.md
