@@ -177,6 +177,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "field_not_filled",
             "submit_refused",
             "submit_unconfirmed",
+            "stopped_before_submit",
+            "request_held_back",
             "already_sent",
             "form_on_its_way",
             "application_rejected",
@@ -210,7 +212,14 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "no_choose",
             "no_type",
             "no_upload",
-            "element_expired"
+            "element_expired",
+            "people_off",
+            "people_signed_out",
+            "people_checkpoint",
+            "people_paused",
+            "person_gone",
+            "site_changed",
+            "ask_is_out"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;
@@ -218,7 +227,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
     let browser = &events["oneOf"][1];
     let pages = &events["oneOf"][2];
     let chat = &events["oneOf"][3];
-    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(4));
+    let people = &events["oneOf"][4];
+    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(5));
     assert_eq!(chat["properties"]["type"]["const"], json!("chat.changed"));
     assert_eq!(keys(&chat["properties"]), BTreeSet::from(["type", "id"]));
     assert_eq!(
@@ -229,6 +239,10 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
     assert_eq!(
         pages["properties"]["type"]["const"],
         json!("browser.pages_changed")
+    );
+    assert_eq!(
+        people["properties"]["type"]["const"],
+        json!("people.changed")
     );
     assert_eq!(
         changed["properties"]["type"]["const"],

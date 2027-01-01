@@ -61,6 +61,26 @@ async fn a_page_that_never_loads_ends_at_the_callers_deadline_and_the_tab_loads_
 }
 
 #[tokio::test]
+async fn a_document_arrives_with_its_status_before_what_it_asks_for() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.blank().await?;
+    let stuck = rig.site.url("stuck.html");
+    let arrival = done(page.go_to(&stuck)).await?;
+    assert_eq!((arrival.url, arrival.status), (stuck, 200));
+    let loaded = within(Duration::from_millis(500), page.loaded()).await;
+    assert!(loaded.is_err(), "a request of it still runs");
+    let missing = refused(page.go_to(&rig.site.url("not-there"))).await?;
+    assert_eq!(missing.code(), "http_status", "{missing}");
+    let never = rig.site.url("never");
+    let load = page.go_to(&never);
+    assert!(within(Duration::from_millis(500), load).await.is_err());
+    done(page.stop_loading()).await?;
+    let blur = rig.site.url("blur.html");
+    assert_eq!(done(page.go_to(&blur)).await?.url, blur);
+    done(page.loaded()).await
+}
+
+#[tokio::test]
 async fn a_load_stops_also_while_its_document_takes_the_page() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.blank().await?;

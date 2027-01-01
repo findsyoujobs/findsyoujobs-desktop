@@ -12,6 +12,8 @@ mod in_chrome;
 mod left_out;
 #[path = "scan/list.rs"]
 mod list;
+#[path = "../../cdp/tests/waits/look.rs"]
+mod look;
 #[path = "common/model.rs"]
 mod model;
 #[path = "scan/newest.rs"]
@@ -22,6 +24,9 @@ mod pages;
 mod preferences;
 #[path = "common/price.rs"]
 mod price;
+#[cfg(unix)]
+#[path = "../../cdp/tests/program/mod.rs"]
+mod program;
 #[path = "scan/refresh.rs"]
 mod refresh;
 #[path = "scan/registry.rs"]
@@ -38,6 +43,8 @@ mod score;
     reason = "the board readers' own tests use the rest of this server"
 )]
 mod server;
+#[path = "common/site.rs"]
+mod site;
 #[path = "scan/unclear.rs"]
 mod unclear;
 #[path = "scan/unread.rs"]
@@ -45,12 +52,13 @@ mod unread;
 
 use std::collections::{BTreeSet, HashMap};
 use std::error::Error;
+use std::fs;
 use std::path::Path;
 use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use findsyoujobs_core::clock::{Clock, Deadline, Seam};
+use findsyoujobs_core::clock::{Clock, Deadline, Seam, TimedOut};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
@@ -59,8 +67,10 @@ use findsyoujobs_core::scan;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_sources::http::{Http, Network};
 use findsyoujobs_store::{Connection, Store};
+use look::what_the_chromes_do;
 use serde_json::{Value, json};
 use server::{Answer, Server, ok, reply};
+use site::a_site;
 use tempfile::TempDir;
 use tokio::sync::{Notify, broadcast};
 use tokio::time::Instant;
@@ -68,6 +78,7 @@ use tokio::time::Instant;
 type Outcome = Result<(), Box<dyn Error>>;
 
 const HANGS: Deadline = Deadline::lasting(Duration::from_secs(30));
+const A_MINUTE: Duration = Duration::from_mins(1);
 const DAY: i64 = 86_400_000;
 /// 2026-12-24 at 09:00 UTC.
 const NOW: i64 = 1_798_102_800_000;
@@ -204,6 +215,7 @@ fn core(folder: &Path, mut network: Network, now: i64) -> Result<(Ctx, Seam), Bo
     ctx.http = Arc::new(Http::with(network)?);
     ctx.secrets = Secrets::in_memory()?;
     ctx.job_boards = &[];
+    ctx.people = Some(a_site());
     Ok((ctx, seam))
 }
 
@@ -288,8 +300,8 @@ impl App {
         Ok(())
     }
 
-    /// Asks for a scan, waits for its end, and returns every event it sent. A scan that hangs fails
-    /// after 30 s with no request to a board. A scan of 100 pages takes longer on a busy computer.
+    /// Asks for a scan, waits for its end, and returns every event it sent. A scan that hangs is one with no request
+    /// to a board for 30 s. A scan of 100 pages takes longer on a busy computer.
     async fn scan(&self) -> Result<Vec<Value>, Box<dyn Error>> {
         let mut events = self.ctx.events.subscribe();
         let mut hears = self.server.seen.subscribe();
@@ -306,10 +318,29 @@ impl App {
                     asked = hears.changed() => Ok(asked.map(|()| None)?),
                 }
             };
-            if let Some(heard) = clock.within(HANGS, step).await?? {
-                return Ok(heard);
+            match clock.within(HANGS, step).await {
+                Ok(Ok(Some(heard))) => return Ok(heard),
+                Ok(asked) => drop(asked?),
+                Err(TimedOut) => self.give_up_what_hangs()?,
             }
         }
+    }
+
+    /// The app's clock stands still in a test, so no deadline of the app ends what hangs. This passes a minute there,
+    /// the longest that the app waits for Chrome, and the app goes on as it does for a candidate. It fails when the
+    /// app waits for nothing on its clock.
+    fn give_up_what_hangs(&self) -> Outcome {
+        let waits = self.seam.waits().borrow().clone();
+        eprintln!("no board got a request for 30 s, and the app waits for {waits:?}");
+        eprintln!("{}", what_the_chromes_do());
+        if let Ok(log) = fs::read_to_string(self.folder.path().join("chrome.log")) {
+            eprintln!("Chrome's log:\n{log}");
+        }
+        if !waits.iter().any(|wait| *wait <= A_MINUTE) {
+            return Err(TimedOut.into());
+        }
+        self.seam.run(A_MINUTE);
+        Ok(())
     }
 
     /// Scans while the app's clock runs, so a pause that a board asks for ends in no time.

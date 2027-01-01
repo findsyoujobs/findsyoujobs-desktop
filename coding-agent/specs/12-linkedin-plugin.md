@@ -4,13 +4,13 @@
 
 ## 1. Outcome
 
-A user who turns on LinkedIn, and reads what it risks, gets: LinkedIn's job search as a source; the people at a company found for each saved job; referral asks sent as connection notes or DMs, paced and capped, on autopilot and never by the candidate's own click ([design section 18][decisions], the 2026-12-14 screen review); replies read back so the People screen knows who owes the next message; LinkedIn-hosted postings applied to through the employer's own link; and Easy Apply. In v0.1 all of it lives in 1 module inside the app's binary, which runs only after opt-in. Only that module talks to LinkedIn, through the core's browser host.
+A user who turns on LinkedIn, and reads what it risks, gets: LinkedIn's job search as a source; the people at a company found for each saved job; referral asks sent as connection notes or DMs, paced and capped, on autopilot and never by the candidate's own click ([design section 18][decisions], the 2026-12-14 screen review); replies read back so the Referrals screen knows who owes the next message; LinkedIn-hosted postings applied to through the employer's own link; and Easy Apply. In v0.1 all of it lives in 1 module inside the app's binary, and the part that uses the candidate's account runs only after opt-in. Only that module talks to LinkedIn, through the core's browser host.
 
 The design is [design section 19.4][linkedinplugin]. This spec turns it into code, tests and tasks.
 
 ## 2. Scope
 
-**In.** The `linkedin` crate behind a build feature, its message path to the core, the core's general tables and actions, Settings, Networking's LinkedIn sections, the outreach half of the autopilot tick. In the crate: the flows, pacing and caps with the escalating pauses, the human-input models, the exception router, Easy Apply and the apply-link read.
+**In.** The `linkedin` crate behind a build feature, its message path to the core, the core's general tables and actions, the Referrals section of Settings and the Referrals screen. In the crate: the flows, pacing and caps with the escalating pauses, the human-input models, the exception router, Easy Apply and the apply-link read.
 
 **Out.** Sending mail, InMail, and withdrawing invites: not built, and no version rules them out (old app linkedin-addon section 6.4, fix 9: withdrawing is done by hand in LinkedIn's own UI). The crate host, the separate repo and signed plugin releases: v0.2 ([`spec.md`][spec] row B10).
 
@@ -39,191 +39,257 @@ Design requirements are [design section 19.4][linkedinplugin] (install, protocol
 |---|---|---|
 | <a id="r12-1"></a>R12.1 | The LinkedIn code is 1 crate, `linkedin`, behind a build feature that v0.1's builds turn on. It carries OpenOutreach provenance per file. A CI check fails on the string "linkedin" outside the crate, its tests or `coding-agent/`, and a second check builds with the feature off and fails on the same string in the binary | Decision, maintainer, [design section 19.4][s19.4] |
 | <a id="r12-2"></a>R12.2 | The crate talks to the core only through typed messages: `request`, `progress`, `result`, `error`, `cancel`, `browser`. So the v0.2 move changes only the channel the messages travel on | Requirement, [design section 19.4][s19.4] |
-| <a id="r12-3"></a>R12.3 | LinkedIn is off by default. Turning it on shows the risk notice (what each autopilot risks, on the user's own account, never a claim of safety or undetectability). No typed acknowledgement: the maintainer called it not necessary on 2026-11-26 | Requirement, [design section 19][brief]; old app linkedin-addon Claim 8, D37 |
-| <a id="r12-4"></a>R12.4 | Job search runs logged out by default, 10 results a page (136 of 136 search pages in [X27][x27]), a snapshot and a cursor for "Next page" (12 hours), metered at 7 pages an hour ([R12.5][R12.5]). The logged-in search is a separate opt-in that shows its own risk line | Requirement, linkedin-addon section 6.8, Finding 1 |
+| <a id="r12-3"></a>R12.3 | Code that uses the candidate's account runs only after the candidate turns LinkedIn on. The signed-out job search uses no account, so it follows the candidate's country like every other job board ([spec 05 section 5.7][s05-5.7]). Turning LinkedIn on shows the risk notice (what each autopilot risks, on the user's own account, never a claim of safety or undetectability). No typed acknowledgement: the maintainer called it not necessary on 2026-11-26 | Requirement, [design section 19][brief]; old app linkedin-addon Claim 8, D37; manager, 2026-12-31, for the signed-out search |
+| <a id="r12-4"></a>R12.4 | Unbuilt ([section 4.1][s4.1]). Job search runs logged out by default, 10 results a page (136 of 136 search pages in [X27][x27]), a snapshot and a cursor for "Next page" (12 hours), metered at 7 pages an hour ([R12.5][R12.5]). The logged-in search is a separate opt-in that shows its own risk line | Requirement, linkedin-addon section 6.8, Finding 1 |
 | <a id="r12-5"></a>R12.5 | Caps resolve from 3 stored choices: membership (free, premium, Sales Navigator, Recruiter Lite), risk percent (10 to 100, default 100: LinkedIn's own estimated limit, so the app never throttles below it; maintainer 2026-10-18) and per-meter overrides. At free and 100%: invites 13 a day and 50 a week; DMs 17 a day and 83 a week; notes 3 per 31 days, 200 characters each (free only. LinkedIn help article 46662, read 2026-10-24, says 3 a month. The old app had 5); profile views 42 a day; searches 250 per 31 days; job-search pages 7 an hour; Easy Apply 30 a day. All windows roll on each action's own timestamp | Requirement, linkedin-addon section 6.2, 6.3 |
-| <a id="r12-6"></a>R12.6 | Each send is charged before the browser acts and refunded only on proof it didn't land (LinkedIn's limit dialog, or a verify read showing nothing) | Requirement, [design section 19.4][linkedinplugin] rule 4 |
+| <a id="r12-6"></a>R12.6 | Each send is charged right before each click that can send it, and refunded only on proof it didn't land (LinkedIn's limit dialog, its open form, or a verify read showing nothing). An ask that ends `sent` is always counted | Requirement, [design section 19.4][linkedinplugin] rule 4 |
 | <a id="r12-7"></a>R12.7 | Each LinkedIn signal pauses work by the rule of [design section 7.8][s7.8] and step 2 [R2.28][R2.28]: a 429 or 999 pauses all LinkedIn work, 1 hour doubled on each repeat up to 24 hours; a limit dialog pauses that kind of send for the time LinkedIn names, else 7 days; an "unusual activity" screen or an invitation restriction pauses every operation on the account for the time LinkedIn names, else 7 days, doubled on a repeat within 30 days, up to 30 days. A checkpoint stops sends until the session check reads the session as working and the candidate answers 1 prompt, "Continue sending on LinkedIn?", with Continue (maintainer, 2026-11-26). A restriction LinkedIn states as permanent stops that kind of work, and no timer lifts it. After each pause, caps follow step 2 [R2.29][R2.29] and the candidate's risk setting. The 24-hour and 30-day doubling applies in the Safest and Moderate positions only. No pause ends before LinkedIn's own stated time | Requirement, [design section 7.8][s7.8] |
-| <a id="r12-8"></a>R12.8 | A 503 or other transient error retries 3 times (2 s, then 4 s) and never enters backoff; a 401 marks the session expired; a 403 or 404 on a profile skips that person | Requirement, linkedin-addon section 6.6 |
+| <a id="r12-8"></a>R12.8 | A 503 or other transient error retries 3 times (2 s, then 4 s) and never enters backoff; a 401 marks the session expired; a 403 or 404 on a profile skips that person, and their row says that the page is gone | Requirement, linkedin-addon section 6.6 |
 | <a id="r12-9"></a>R12.9 | Every flow is a sequence of short lane actions; pauses between profiles (6 to 10 s) are crate-side waits, never inside a lane action. Each typing action carries the deadline its typing plan predicts | Requirement, [design section 19.4][linkedinplugin] rules 1, 2 |
-| <a id="r12-10"></a>R12.10 | A connection note's point of no return is the Connect click; its verify read is the profile showing Pending or Connected. A DM's point of no return is the compose box opening; its verify read is the thread's last message being ours and newer than the attempt. Each settles to `sent`, `not_sent` or `unconfirmed` ([design section 19.7, settle by reading][browser-5]), stored on `messages.state` | Requirement, [design section 19.4][linkedinplugin] rule 3 |
+| <a id="r12-10"></a>R12.10 | The point of no return is each click that can send: Connect, "Send without a note" and "Send" for an invite, and "Send" in the chat of a DM. The write that marks the ask as going out is the last thing before each of them, and only the click follows it. When Connect opens its form, the form proves that nothing went out, and the app takes the mark and the count back. An invite's verify read is LinkedIn's Sent list. A DM's verify read is the thread's last message being ours and newer than the attempt. Each settles to `sent`, `not_sent` or `unconfirmed` ([design section 19.7, settle by reading][browser-5]), stored on `messages.state` | Requirement, [design section 19.4][linkedinplugin] rule 3 |
 | <a id="r12-11"></a>R12.11 | Gaps between sends follow a Weibull draw (shape under 1) with a 30 s floor and a 900 s cap | Requirement, linkedin-addon section 6.4 fix 1 |
 | <a id="r12-12"></a>R12.12 | Typing, mouse moves and scrolling follow the carried human-input models: no fixed cadence, real wheel events, 1 kept browser per account | Requirement, linkedin-addon section 3.1 |
-| <a id="r12-13"></a>R12.13 | Company resolution keys an employer by its website domain, else its ATS board slug, else its name, and asks the user once when LinkedIn returns several companies; the answer is cached for every later job at that employer | Requirement, old app `company_resolutions`, `company_anchor.py` |
-| <a id="r12-14"></a>R12.14 | Contact sync reads the inbox in 1 call and moves each contact by who wrote last (D33); a contact with an unknown degree costs 1 profile view to probe. With invite or DM autopilot on, sync runs from the tick at most every 6 hours; otherwise only on the user's click | Requirement, Python contact sync; the schedule is a Decision taken by the agent, because autopilot DMs need their replies read |
+| <a id="r12-13"></a>R12.13 | Company resolution keys an employer by its own job board, else by its name, and asks the user once when LinkedIn lists more than 1 company that it can be. The only company with the name needs no question. The answer holds for every later job at that employer | Requirement, old app `company_resolutions`, `company_anchor.py`. The key is a Decision taken by the agent, 2026-12-31: the old app used the domain of the job's link first, and employers share those. All 155 jobs on Lyft's Greenhouse board link to `app.careerpuck.com`, so that key would give 1 employer's answer to another |
+| <a id="r12-14"></a>R12.14 | Contact sync reads the inbox in 1 call and moves each contact by who wrote last (D33). Sync runs every 6 hours while an ask is out, and on the user's click. A contact with an unknown degree costs no extra profile view: the send opens their profile anyway, and a person who is a connection already gets the ask as a message | Requirement, Python contact sync; the schedule and the degree rule are Decisions taken by the agent |
 | <a id="r12-15"></a>R12.15 | A contact sent an invite 60 days ago that never accepted is archived | Requirement, old app `archive_stale_contacts` |
-| <a id="r12-16"></a>R12.16 | The tick's outreach half: for cards at or above the minimum score, up to 2 discovers a tick (10 people each), drafts for the top `referrals_per_job` candidates in the order of [design section 6.6][s6.6] (1st-degree connections, then people with a tie to the candidate, then 2nd and 3rd degree by role: hiring manager, peer, recruiter, leadership) whose channel's autopilot is on, and a send per finished draft. A send that didn't end `sent` is retried after a day, its verify read first | Requirement, old app `autopilot_op.py` |
-| <a id="r12-17"></a>R12.17 | With an invite's or a DM's autopilot off, the dispatcher refuses that send whoever asked, the candidate included: v0.1.0 has no Send button on a draft | Requirement, [design section 13.1][chatagent-3]; maintainer 2026-12-14 (the screen review) |
-| <a id="r12-18"></a>R12.18 | A LinkedIn-hosted posting is applied to through its employer's own apply link, read through the LinkedIn session on the LinkedIn lane, then handed to step 11's Applier | Requirement, G9 |
-| <a id="r12-19"></a>R12.19 | Easy Apply runs as a LinkedIn operation on the LinkedIn lane, inside its cap, with step 11's 2 fill passes filling its steps and its submit settled by reading the "Applied" state | Requirement, G9 |
+| <a id="r12-16"></a>R12.16 | For each application that waits for a referral, the app finds 1 page of people (10 each), and writes an ask to as many as the candidate chose, in the order of [design section 6.6][s6.6] (1st-degree connections, then people with a tie to the candidate, then 2nd and 3rd degree by role: hiring manager, peer, recruiter, leadership). An ask that didn't end `sent` is looked up again, and never sent again ([R12.10][R12.10]). Which jobs apply with a referral on their own is the tick of the autopilot, which is not built | Requirement, old app `autopilot_op.py`. The old app retried a send after a day. The lab showed that a click alone completes it ([X37][x37]) |
+| <a id="r12-17"></a>R12.17 | With an invite's or a DM's autopilot off, the dispatcher refuses that send whoever asked, the candidate included: v0.1.0 has no Send button on a draft. A switch turned off after an ask is marked as going out stops the next ask, not the one in flight | Requirement, [design section 13.1][chatagent-3]; maintainer 2026-12-14 (the screen review) |
+| <a id="r12-18"></a>R12.18 | Unbuilt ([section 4.1][s4.1]). A LinkedIn-hosted posting is applied to through its employer's own apply link, read through the LinkedIn session on the LinkedIn lane, then handed to step 11's Applier | Requirement, G9 |
+| <a id="r12-19"></a>R12.19 | Unbuilt ([section 4.1][s4.1]). Easy Apply runs as a LinkedIn operation on the LinkedIn lane, inside its cap, with step 11's 2 fill passes filling its steps and its submit settled by reading the "Applied" state | Requirement, G9 |
 | <a id="r12-20"></a>R12.20 | An unrecognized failure goes through the exception router: rules first (`/checkpoint`, `/authwall`, a captcha: account wall; 999, 429, "unusual activity": throttle; a missing control: the page changed; a timeout, a closed target, `net::ERR_*`: transient), the model only when no rule matches, and the label on screen in 13 languages | Requirement, [design section 19.4][linkedinplugin] |
-| <a id="r12-21"></a>R12.21 | An account wall or a checkpoint raises 1 notification and a banner on Applications and People, and the user clears it in their own LinkedIn session outside the app | Requirement, linkedin-addon section 6.5 |
+| <a id="r12-21"></a>R12.21 | The notification is unbuilt ([section 4.1][s4.1]). An account wall or a checkpoint raises 1 notification and a banner on Applications and People, and the user clears it in their own LinkedIn session outside the app | Requirement, linkedin-addon section 6.5 |
 | <a id="r12-22"></a>R12.22 | An invite carries the referral ask in its note by default, inside the note's 200 characters. A bare invite, with the ask sent as a message after the accept, happens in 2 cases: the candidate asks for a bare invite, or the month's invite notes are spent ([R12.5][R12.5]: 3 per 31 days on a free account) | Decision, maintainer, 2026-12-15, the screen review, round 2; [design section 6.1, the notes][notes] |
 | <a id="r12-23"></a>R12.23 | Each reply from a person asked for a referral is read by the AI model on its own, and labelled yes, no or other (a question, or a request such as "send me the job link"). Each label is 1 History row for that person, with a quote of the reply's first line, so 2 yeses make 2 rows. A reply the model can't label is "other", shown with its quote. [R12.14][R12.14]'s who-wrote-last stage still moves the contact | Decision taken by the agent, 2026-12-17, answering the maintainer's question in the screen review, round 3. Fact: the screens showed "said yes" and no requirement read a reply's meaning |
-| <a id="r12-24"></a>R12.24 | With the switch "Also find jobs people post on LinkedIn" on, off by default, the app searches LinkedIn posts for the candidate's titles, at the pace of its other LinkedIn work, and the place filter runs after. A post that links a job the app already has adds the poster to that job. A post with no link makes a new job. A post becomes a job when it names a role, an employer and a way to apply. The job shows in Discover like any other, with the source "LinkedIn post", and goes through the same score and tailoring. Only the apply step differs: a link in the post opens that page for the Applier, and "message me" sends the poster 1 message, counted in the same limits as a referral ask. The app drops a post that asks for a fee, moves the talk to Telegram or WhatsApp only, or comes from a profile under 30 days old or with no job at the named employer. A model check reads every other post with a prompt of labeled scam and real posts, and drops one that asks for ID or bank details before an interview, or promises pay far above the title's range. Each drop is an Activity row with its reason. The prompt's examples are a fixture set the tests score (maintainer, round 6) | Decision, maintainer, 2026-12-20, the screen review, round 4 |
-| <a id="r12-25"></a>R12.25 | A job from a LinkedIn post shows the poster above the Fit card: their name, their role at the employer and since when, and the way the post asks the candidate to apply. Its last autopilot step names that way, such as "Message Kavya S., as the post asks" | Decision, maintainer, 2026-12-20, the screen review, round 5 |
+| <a id="r12-24"></a>R12.24 | Unbuilt ([section 4.1][s4.1]). With the switch "Also find jobs people post on LinkedIn" on, off by default, the app searches LinkedIn posts for the candidate's titles, at the pace of its other LinkedIn work, and the place filter runs after. A post that links a job the app already has adds the poster to that job. A post with no link makes a new job. A post becomes a job when it names a role, an employer and a way to apply. The job shows in Discover like any other, with the source "LinkedIn post", and goes through the same score and tailoring. Only the apply step differs: a link in the post opens that page for the Applier, and "message me" sends the poster 1 message, counted in the same limits as a referral ask. The app drops a post that asks for a fee, moves the talk to Telegram or WhatsApp only, or comes from a profile under 30 days old or with no job at the named employer. A model check reads every other post with a prompt of labeled scam and real posts, and drops one that asks for ID or bank details before an interview, or promises pay far above the title's range. Each drop is an Activity row with its reason. The prompt's examples are a fixture set the tests score (maintainer, round 6) | Decision, maintainer, 2026-12-20, the screen review, round 4 |
+| <a id="r12-25"></a>R12.25 | Unbuilt ([section 4.1][s4.1]). A job from a LinkedIn post shows the poster above the Fit card: their name, their role at the employer and since when, and the way the post asks the candidate to apply. Its last autopilot step names that way, such as "Message Kavya S., as the post asks" | Decision, maintainer, 2026-12-20, the screen review, round 5 |
 | <a id="r12-26"></a>R12.26 | A job's Referral step has "Add a referrer": a name, an email or phone, and the box "They said I may use their name". Only a referrer saved with the box ticked lets [R11.38][R11.38] answer Yes with that name | Decision, maintainer, 2026-12-20, the screen review, round 6 |
+
+### 4.1 Rows with no code yet
+
+On 2026-12-31 these rows are unbuilt, or the half named here is. An unbuilt row has no test, and the last column says why none can exist yet. Every other row above has code and a test.
+
+| Row | What is unbuilt | Why no test can exist yet |
+|---|---|---|
+| [R12.4][R12.4] | Both job searches | A test reads recorded pages, and 2 of the signed-out ones are not recorded: 1 job, and a search with no result. The signed-in one needs a recording of a signed-in results page |
+| [R12.18][R12.18] | The read of the employer's own apply link | It needs a recording of a signed-in job page |
+| [R12.19][R12.19] | Easy Apply | It needs a recording of its steps, up to the review |
+| [R12.20][R12.20] | The model that names a page no rule knows. The rules are built | No code asks the model yet, so a test has nothing to run |
+| [R12.21][R12.21] | The notification. The banner is built | A notification is an unread thread of Casey and a notification of the system ([`ui.md` section 6][s-notdrawn]). No run can write in a thread yet ([R13.16][R13.16]), and the app has no code for the system's own |
+| [R12.24][R12.24] | Jobs from posts | It needs a recording of a signed-in search for posts. The scam check needs real posts with a label, and nobody has collected any |
+| [R12.25][R12.25] | The poster on a job | The poster comes from the posts of [R12.24][R12.24] |
 
 ## 5. Design
 
 ### 5.1 The crate boundary
 
-- `crates/linkedin` is compiled in only with the `linkedin` build feature.
-- The message types are `request`, `progress`, `result`, `error`, `cancel` and `browser`, carried on an in-process channel. A `browser` message carries CDP commands for the `linkedin` profile. The core runs them on that profile's lane through the same denylist, and replies with the result or a coded error.
-- The core is the only database writer: a `result` carries records (jobs, contacts, message outcomes, company candidates), and the core writes them.
+- `crates/people` holds the messages between the app and the module of a people site, as plain data ([`message.rs`][people-messages]). The core has it in every build.
+- `crates/linkedin` is in a build only with the feature `linkedin`, which is on by default. Without it, the app has no module, and `people.get` names no site.
+- 1 request runs over 1 pair of channels. The module sends `Progress`, `Browser`, `Result` or `Error`. The app sends how the last act went, or `Cancel`. A panic in the module ends its operation, and nothing else.
+- A `Browser` message names 1 act: open an address, read, wait, click, `Send`, type, turn the wheel, let time pass or `Spend`. The app runs it in a tab of the candidate's own profile. The module has no other way to the network, the disk or a clock.
+- `Send` is a click that can send an ask, and a point of no return. The app finds the button and moves the mouse onto it. Then 1 write reads the switch for asking, counts the send and marks the ask as going out. The press follows that write with nothing between them. The app presses nothing when the switch is off or a limit is spent, so the module can't send what the app did not count.
+- `Unsent` says that the page proves the last `Send` sent nothing. The app takes back the mark and the count, and refuses it in a run that made no `Send`.
+- The core is the only database writer. A `Result` carries records, and the core writes them.
+- Outside the crate, the site has no name. The core and the UI take its name, its address and the path of its list of sent invites from the module.
 
 ### 5.2 The crate
 
 `crates/linkedin`, a Rust library:
 
-| Module | Job | From the Python upstream |
-|---|---|---|
-| `session` | Is the account logged in (the `li_at` cookie and a light page read), its expiry | `session.py` |
-| `voyager` | LinkedIn's internal API calls the flows use, with the request shape pinned | `voyager.py`, `client.py` |
-| `company` | Resolution candidates for an employer | `company.py` |
-| `discover` | People at a company: 1 search action, then 1 action per profile | `discovery.py`, `worker.py` |
-| `send` | Invite (with or without a note) and DM, each with its point of no return and verify read | `actions.py` |
-| `sync` | The inbox read and the degree probe | `worker.py`, `voyager.py` |
-| `jobs` | The logged-out search, the logged-in search, the cursor | `jobs.py` |
-| `apply` | Easy Apply's steps, and reading an employer's apply link | new, on step 11's fill passes via the protocol |
-| `pacing` | Meters, windows, the pauses, charge and refund, on the core's limit ledger for the account (step 2 [R2.30][R2.30]), so 1 ledger holds every count | `pacing.py` |
-| `human` | Typing plans, mouse paths, scroll wheel | `typing_dynamics.py`, `mouse_dynamics.py`, `scroll_dynamics.py` |
-| `router` | [R12.20][R12.20] | Old app `exception_router.py` |
+| Module | Job |
+|---|---|
+| `lib` | 1 request in, 1 result out |
+| `session` | Whether the candidate is signed in, and the wait for their own sign-in |
+| `people` | The companies that a name can mean, and the people at 1 company by role. The search is the one that the company's own page links to. It opens no profile |
+| `send` | An invite with or without a note, a message, and the read that settles each |
+| `inbox` | Who wrote last in the newest chats, who accepted last, and the lines of 1 chat |
+| `pacing` | The limits of [R12.5][R12.5] for the candidate's choices |
+| `human` | The rest between 2 sends, the typing, the mouse's way and the wheel |
+| `router` | What an address, a status or a warning says about the account |
+| `link` | The module's end of the channel: the 3 tries of [R12.8][R12.8], and the look at a page before an act |
+| `page.js` | The readers of a page, 1 function each |
+
+The crate reads what the pages show, and calls none of LinkedIn's internal API. It is new code. It takes rules and numbers from the old app, and no file is a translation of an upstream file, so no file has an upstream header. Job search, the apply link, Easy Apply and posts have no code yet.
+
+A page that does not show what the module waits for within 20 s ends the run as `browser_timed_out`, and the run names that wait. A page that shows something else ends it as `site_changed`. A slow page and a changed one can look the same, so the app waits a day after either.
+
+A run that ends in one of these 2 ways keeps the page: the text it missed, what the page holds and a picture, in `people-pages/` of the data folder. The newest of each kind stays, and `people.disconnect` deletes them all.
 
 The `send` module follows the rules the lab's sends taught ([design section 6.4][s6.4], Fact (lab) [[E28]][ev28], [X37][x37]):
 
-- The click alone completes a send. With the driver and Chrome killed 300 ms after the Connect click, the invite still reached the Sent list. So a send stays `sending` until a read of the Sent list settles it.
-- Some members accept an invite only from someone who knows their email. Their form asks for the email and disables "Send without a note", as 1 of 5 members did. `send` reads the form before the send, records the gate, and moves on.
+- The click alone completes a send. With the driver and Chrome killed 300 ms after the click on "Send without a note", the invite still reached the Sent list. So a send stays `sending` until a read of the Sent list settles it.
+- Connect opened a form in each of the 16 invites that the lab recorded. No record shows that it can't send on its own, so the app counts it as a click that can send (the manager, 2026-12-31).
+  - If the form comes, names the person and offers its send button, the module says `Unsent`. The candidate can then still stop the ask, and a failure in the form puts the ask off by a day.
+  - If no form comes, `send` reads the Sent list. An invite that stands there counts, and it has no words, because its note never went out. The ask then follows the accept as a message.
+  - With no trace of it there, that read is the first of the 3 ([section 5.4][s5.4]), and nobody sends the ask again.
+- Some members accept an invite only from someone who knows their email. Their form asks for the email and disables "Send without a note", as 1 of 5 members did. `send` reads the form before the send, records the reason, and moves on.
 - The profile is the main route. 0 of 5 members, all 3rd-degree or further, offered Connect on a search card, and 4 of 5 profiles hid Connect in the "..." menu.
-- `send` clicks only an element labelled "Invite NAME to connect", or an item in the menu it just opened, and only an element drawn at its own centre. The profile's side list offers Connect for other members, and a hidden sticky header copies the profile's buttons.
-- A message step closes every open chat window before it opens a composer, and confirms the send by reading the thread. In X37, 3 of 4 asks typed into a second chat box were never sent.
+- `send` clicks only the invite link of the person whose page is open, on the page or in the "..." menu. That link goes to `/preload/custom-invite/` and names the person's own handle in `vanityName`, as in X37, where 10 of 10 invites reached the right person. A name does not decide it, because the profile's side list offers Connect for other members, and one of them can have the same name. `send` also clicks only an element drawn at its own centre, because a hidden sticky header copies the profile's buttons.
+- The form that opens then has to name the person before `send` presses anything in it. 15 of 16 recorded forms name them, and the other one asks for the email, which stops the send too.
+- If the page has a Connect that fits none of these rules, `send` stops as `site_changed` before it counts the invite. A page with no Connect for the person ends as "no invite".
+- The person's own "Message" is a link to `/messaging/compose/` with no `aria-label`, in 4 of 4 recorded sends. The links of the side list are labelled "Message NAME". `send` takes the 1 address that the links with no label share, before it counts the message, and stops as `site_changed` if there is none or more than 1.
+- A message step closes every open chat window before it opens a composer, reads the person's name over the box, and confirms the send by reading the thread. In X37, 3 of 4 asks typed into a second chat box were never sent.
+- A chat that holds a draft of the candidate stays as it is, and the ask waits a day. The start of the ask's own text is no draft. The app left it there when it stopped between the typing and the click.
+- A message counts as sent only if it is the last line of the thread, and ours ([R12.10][R12.10]). The app writes to a person once, so a last line of ours with the ask's words is newer than the attempt. If the person has answered by then, the look ends as "not there", the app never sends the ask again, and the reply still counts.
+- After a send that broke past its point of no return, the next one waits 15 minutes, the longest rest of [R12.11][R12.11]. The broken send gave no rest of its own.
 - A LinkedIn name is never split on its first space. X37's runner greeted "G Arun Kumar" as "Hi G,".
 
-Every translated file carries an `SPDX-License-Identifier: GPL-3.0-only` header and a provenance line naming its upstream file and the OpenOutreach pin from `provenance.md`.
+### 5.3 The tables
 
-### 5.3 Migration 0010 (core)
+[`0044_people.sql`][people-sql] makes them:
 
-```sql
-CREATE TABLE linkedin_account (
-  id             INTEGER PRIMARY KEY CHECK (id = 1),
-  status         TEXT NOT NULL DEFAULT 'never_set' CHECK (status IN ('never_set','valid','expired','backing_off','checkpoint','restricted')),
-  connected_as   TEXT NOT NULL DEFAULT '',
-  session_expires_at INTEGER,
-  membership     TEXT NOT NULL DEFAULT 'free' CHECK (membership IN ('free','premium','sales_navigator','recruiter_lite')),
-  risk_pct       INTEGER NOT NULL DEFAULT 100 CHECK (risk_pct BETWEEN 10 AND 100),
-  cap_overrides  TEXT NOT NULL DEFAULT '{}'      -- JSON {meter_window: n}, read whole, sent to the crate
-);
--- The pause and its end are read from step 2's risk rows (R2.28), never stored here.
-INSERT INTO linkedin_account (id) VALUES (1);
+| Table | What a row is |
+|---|---|
+| `people_account` | The 1 account: its state, the member's name, when the app last read it, when the next ask may go out, and the candidate's choices |
+| `people_pauses` | 1 signal of the site ([R12.7][R12.7]): its kind, what the account had done by then, and until when the app stays away |
+| `contacts` | 1 person on the site, for every application |
+| `people_employers` | Which company an employer is ([R12.13][R12.13]), or the companies that the candidate picks from |
+| `referrals` | 1 application that asks for a referral: since when, the next page of the search, the phrase about the candidate, and when its wait ended |
+| `referral_people` | 1 person found for 1 application, and their role for that job |
+| `referral_asks` | 1 invite or 1 message, with its exact words and its state. An index allows a person 1 live ask of each kind |
+| `people_spends` | 1 act that a limit counts |
+| `replies` | 1 reply, with its quote and its label |
+| `referrers` | The 1 person outside the site whom the candidate entered for a job ([R12.26][R12.26]) |
 
-CREATE TABLE linkedin_strikes (                  -- the pause history (R12.7)
-  id         TEXT PRIMARY KEY,
-  level      INTEGER NOT NULL,
-  signal     TEXT NOT NULL,                      -- throttle | limit_dialog | unusual_activity | checkpoint | restriction
-  meter      TEXT,
-  created_at INTEGER NOT NULL
-);
-CREATE INDEX ix_linkedin_strikes ON linkedin_strikes (created_at);
+The effective limits are computed by the crate from the candidate's choices on every request. The core shows them by asking the crate, so the number on screen is the number enforced (Python fix 7).
 
-CREATE TABLE company_resolutions (
-  resolution_key TEXT PRIMARY KEY,               -- domain:okta.com | greenhouse:tekion | name:tata consultancy services
-  company_name   TEXT NOT NULL,
-  company_urn    TEXT NOT NULL,
-  company_vanity TEXT NOT NULL DEFAULT '',
-  industry       TEXT NOT NULL DEFAULT '',
-  source         TEXT NOT NULL CHECK (source IN ('domain','single','user')),
-  resolved_at    INTEGER NOT NULL
-);
+### 5.4 Operations and the plan
 
-CREATE TABLE linkedin_search_cursor (
-  id       INTEGER PRIMARY KEY CHECK (id = 1),
-  fresh_at INTEGER,
-  queries  TEXT NOT NULL DEFAULT '[]'            -- JSON [{keyword, location, next_start, exhausted}], read whole
-);
-INSERT INTO linkedin_search_cursor (id) VALUES (1);
+7 kinds of operation do the work. The first 5 share the lane `people`, which runs 1 at a time.
 
-ALTER TABLE contacts ADD COLUMN profile_urn TEXT;              -- the cached member id that lets sync skip a profile view
-ALTER TABLE contacts ADD COLUMN accepted_at INTEGER;
-ALTER TABLE contacts ADD COLUMN first_replied_at INTEGER;     -- old app D33's sticky marker, now a column
-ALTER TABLE settings ADD COLUMN linkedin_enabled INTEGER NOT NULL DEFAULT 0 CHECK (linkedin_enabled IN (0,1));
-ALTER TABLE settings ADD COLUMN linkedin_ack_at INTEGER;
-ALTER TABLE settings ADD COLUMN linkedin_search_logged_in INTEGER NOT NULL DEFAULT 0 CHECK (linkedin_search_logged_in IN (0,1));
-ALTER TABLE settings ADD COLUMN linkedin_search_ack_at INTEGER;
-ALTER TABLE settings ADD COLUMN autopilot_invite INTEGER NOT NULL DEFAULT 0 CHECK (autopilot_invite IN (0,1));
-ALTER TABLE settings ADD COLUMN autopilot_dm INTEGER NOT NULL DEFAULT 0 CHECK (autopilot_dm IN (0,1));
+| Kind | What it does |
+|---|---|
+| `people_sign_in` | Shows the site's own sign-in page to the candidate until they are through, for 15 minutes at most |
+| `people_check` | Reads whether the session works |
+| `people_find` | Looks up the company, then finds up to 1 page of people there |
+| `people_send` | Sends 1 ask, or looks for one that may have gone out |
+| `people_read` | Reads who accepted and who replied |
+| `referral_pitch` | A model picks what the asks say about the candidate: 1 line of their resume, the work and the employer. All 3 come from 1 entry of the resume, which is 1 job, project or school with its lines |
+| `referral_reply` | A model labels 1 reply ([R12.23][R12.23]) |
 
-INSERT INTO schedules (id, kind, interval_minutes, next_due_at, enabled)
-VALUES ('<a fixed UUIDv7 written in the file>', 'archive_stale_contacts', 1440, 0, 1);
-```
+`people::watch` decides what runs next. It reads everything from the store each time something changes, and at least once an hour, so a crash loses nothing. Its rules, in [`plan.rs`][people-plan]:
 
-The effective caps are computed by the crate from the 3 choices on every request; the core shows them by asking the crate (`linkedin.quota`), so the number on screen is the number enforced (Python fix 7).
+- An application asks for referrals after the candidate or Casey presses "Apply with referral". It moves to "Seeking referral".
+- The app asks the nearest people first, and among those the hiring manager, a peer, a recruiter and the leadership, in that order ([R12.16][R12.16]). It asks as many as the candidate chose.
+- The first ask after a sign-in waits 20 minutes.
+- An ask that may have gone out is looked up after 10 minutes, 3 times at most. It is never sent again.
+- The app reads the replies every 6 hours while an ask is out.
+- The inbox names people and nothing else. Of 2 people with the same name, the one asked last has the thread.
+- The answer to "which company is this employer" is kept under the employer's own job board, else under its name. The host of a job's link is no key, because employers share one: Lyft's jobs stand on app.careerpuck.com.
+- A note that passes 200 characters loses the work first, then the sentence about it, then the end of the job's title.
+- The wait of an application ends when somebody answers yes or asks something, when nobody is left to ask, or when the chosen days are over. The days count from the first ask that went out, and from the press while none did. The app then queues the form, unless the candidate finishes it by hand.
+- "Apply now" ends the wait at once. A run of Casey's that only fills the form leaves the wait on.
 
-### 5.4 Operations
+**Where each word of an ask comes from.** A model picks only the 3 parts of `referral_pitch`, and [`pitch.rs`][people-pitch] checks them before the app keeps them:
 
-All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 [R9.2][R9.2]). Kinds: `linkedin_login` (opens the view on LinkedIn's login page; the user signs in by taking over), `linkedin_search`, `discover`, `send`, `contact_sync`, `easy_apply`, `apply_link`, `archive_stale_contacts` (core only, no LinkedIn traffic). Priorities from the Python policy: login 0, send 2, discover 3. Each LinkedIn kind declares `cost: LinkedInMeter` and its meter.
+- The work stands side by side in 1 line of the entry, or is 2 or more such pieces joined with commas or "and".
+- The employer stands in the lines that head that entry, in the resume's own spelling.
+- A line with no such head is refused, such as a list of skills.
+
+The model can answer 3 times. After the third refused answer the run fails with `gate_failed`, and no ask of that application goes out. The rest of an ask has no model behind it. The sentences are the fixed ones of [`words.rs`][people-words], the role and the company are the job's own, and the first name is from the person's card in the search. The app types a line break as a space, because a site can send a message at a line break.
+
+**1 switch for both asks.** In v0.1.0 the choice `asks_first` is the autopilot of the invite and of the message ([R12.17][R12.17]). While it is off, no plan starts an ask. The write right before each click that can send reads it again ([`site.rs`][people-site]). So an ask stays unsent even when its text stands in the form and the mouse is on the button, and its run ends with `people_off`.
+
+**Who refers the candidate.** A form that asks about a referral gets its answer from the job's own record ([R11.38][R11.38]), in this order:
+
+1. The person whom the candidate entered, if the box "They said I may use their name" is ticked.
+2. The first person whom the app asked for this job and who said yes. A later "no" of the same person takes the yes back.
+3. Nobody. The form gets "No". A text field that asks for the name of that person gets "N/A" if the form requires it, and stays empty if not.
+
+If the form wants a detail that the record lacks, such as the referrer's phone number, the app leaves an optional field empty. A model answers a required one from the same record. The app never asks the candidate, because it would keep the answer and give it to the forms of other jobs. "How did you hear about us?" is another question, and its answer stays as it was.
 
 ### 5.5 Actions
 
-| Action | Cost, reversibility | What it does |
-|---|---|---|
-| `linkedin.status`, `linkedin.quota` | Free, Read | Install state, session, pause, strikes; the effective caps and what's used |
-| `linkedin.enable`, `linkedin.disable` | Free, ReversibleWrite | [R12.3][R12.3] |
-| `linkedin.login`, `linkedin.logout` | Free, ReversibleWrite | Queues `linkedin_login`; logout clears the profile's cookies |
-| `linkedin.settings.set` | Free, ReversibleWrite | Membership, risk, overrides, the 2 autopilot switches, logged-in search |
-| `linkedin.resume` | Free, ReversibleWrite | After a checkpoint, the session check and the candidate's Continue on 1 prompt. Other pauses end on their own ([R12.7][R12.7]) |
-| `linkedin.search`, `linkedin.search_next` | LinkedInMeter, Read | Job search pages |
-| `referrals.discover` | LinkedInMeter, Read | People at a job's company; asks for the company once when ambiguous |
-| `referrals.resolve_company` | Free, ReversibleWrite | The user's pick in the company popup |
-| `messages.send` | LinkedInMeter, Irreversible | 1 invite or DM for a drafted message; the dispatcher's [R12.17][R12.17] rule |
-| `contacts.sync` | LinkedInMeter, Read | [R12.14][R12.14] |
-| `apply.easy_apply` | Application, Irreversible | [R12.19][R12.19] |
+| Action | Cost, reversibility | What it does | Casey |
+|---|---|---|---|
+| `people.get` | Free, Read | The account: its state, what stops it, the limits and what is used, the choices | Yes |
+| `people.connect`, `people.disconnect` | Free, ReversibleWrite | Opens the sign-in page, or forgets the session with its cookies | Only the user |
+| `people.check` | SiteMeter, Read | Queues `people_check` | Yes |
+| `people.resume` | Free, ReversibleWrite | The candidate's Continue after a check of the site ([R12.7][R12.7]) | Only the user |
+| `people.set` | Free, ReversibleWrite | Changes the choices for the asks that it names, and sets 1 limit by hand ([R12.3][R12.3], [R12.5][R12.5], [R12.22][R12.22]) | Every choice but 1, unless the chat is read-only. Only the user turns the asks on or off, as they turn the account on or off. Casey sets the plan, the risk, the note, the number of people, the days and a limit, because [R13.2][R13.2] wants no trip to Settings for a number that the candidate asked Casey for |
+| `referrals.start` | Application, Irreversible | "Apply with referral" on 1 job. It refuses while no account is connected or asking is off ([R12.17][R12.17]) | Only while "Submit on autopilot" is on, and in no chat that sends nothing ([R13.6][R13.6]) |
+| `referrals.list` | Free, Read | Each application with its people, their asks and replies, and when it goes out | Yes |
+| `referrals.discover` | SiteMeter, Read | Queues `people_find` for the next page. It asks again which company an employer is when the answer was "None of these" | Yes |
+| `referrals.resolve_company` | Free, ReversibleWrite | The candidate's answer to that question ([R12.13][R12.13]) | Yes |
+| `contacts.sync` | SiteMeter, Read | Queues `people_read` | Yes |
+| `contacts.never_ask` | Free, ReversibleWrite | Keeps that a person gets nothing, and stops what was queued for them | Yes |
+| `asks.stop` | Free, ReversibleWrite | Stops 1 ask that did not go out yet | Yes |
+
+No action sends 1 ask by hand ([R12.17][R12.17]).
 
 ### 5.6 The UI
 
-- **Settings, Networking** gains: the LinkedIn opt-in with the risk notice; the account (connected as, session expiry, Log in, Log out); membership, the risk slider with the effective caps beside it, per-meter overrides; "Send invites on autopilot" and "Send DMs on autopilot", each with what it risks in 1 line; logged-in job search with its own acknowledgement; the pause state with its reason, when it ends, and Resume.
-- **People**: each ask says whether it goes as an invite note or as a message after the accept ([R12.22][R12.22]); Find people on a job; the company popup; each message's outcome (sending, sent, not sent, unconfirmed with "Checking LinkedIn"); Sync. Every ask on the screen has gone out or is queued to go out, so the screen carries no Send button and no confirmation card ([R12.17][R12.17]).
-- **Discover**: LinkedIn appears as a source with its pages and "Next page".
-- **A banner** on Applications and People while the account is paused, at a checkpoint or restricted, with what the user does next.
+The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table names what no board draws, or draws in another way:
+
+| Where | What the app shows | Why |
+|---|---|---|
+| Referrals, a job whose employer can be 2 companies | A card in place of "Find 10 more people": "Which company is Kelpie Pay on LinkedIn?", 1 button per company with its trade and city, and "None of these" | [R12.13][R12.13]. No board draws it. It has the look of the card for a mailed code |
+| The sign-in sheet | The site's own page inside a dialog, with the candidate's hands on it | The candidate signs in inside the app. The board opens a second window |
+| Onboarding's step 7 | The 2 lists and the risk line of the Referrals screen, and the same sign-in sheet. No switch for posts | The app reads no posts yet ([R12.24][R12.24]) |
+| "Years there" | "Not known" | The search card does not say it, and the app opens no profile for it |
+| "2 hours ago" | The time, such as "10:09 AM" | A time stays true while the screen stands open |
+| "Resets Jan 1" for invite notes | The day the next note is free | The limit counts the last 31 days, not a calendar month |
+| "Apply with referral" on a job | Hidden while no account is connected or asking is off | The press would be refused ([R12.17][R12.17]) |
+| Settings, Referrals | 2 more rows, for the plan the candidate pays for and how much of the limits to use, and a group with 1 number field for each limit | [R12.5][R12.5] |
+| A banner on every screen | A sign-out, a check, a limit or a restriction, with what the candidate does next | [R12.21][R12.21] |
 
 ## 6. Tests
 
 | Test | Kind | Proves |
 |---|---|---|
-| The string check fails on a planted "linkedin" outside the crate, and the feature-off build holds no such string in its binary | CI | [R12.1][R12.1] |
-| The protocol: request, progress, result, error, cancel; a `browser` message with `Runtime.enable` is refused; a panic in the crate mid-request gives `linkedin_crashed` and the operation lands terminal | Rust integration | [design section 19.4][linkedinplugin] |
-| Caps at free and 100% equal [R12.5][R12.5]'s table; each membership and risk change; overrides wiped by a membership change | Rust unit | [R12.5][R12.5] |
+| [`site_name_check.py`](../../.github/scripts/site_name_check.py) fails on a planted "linkedin" outside the crate, in any case. The app built with the feature off holds neither the site's address nor the crate's name. The candidate's own profile link, which employers' forms ask for, is in every build | CI | [R12.1][R12.1] |
+| The protocol: request, progress, result, error, cancel; a panic in the module mid-request ends its operation and nothing else | Rust integration | [design section 19.4][linkedinplugin] |
+| Caps at free and 100% equal [R12.5][R12.5]'s table; each membership and risk change; a number of the candidate's own in place of a limit | Rust unit | [R12.5][R12.5] |
+| A limit set by hand stands until the candidate empties it or changes the plan. 0, 1,001 and a window that the app does not count are refused | Rust integration, and UI, vitest | [R12.5][R12.5] |
 | Charge and refund: a send that lands and then times out keeps its charge; a limit dialog refunds | Rust integration on fixture pages | [R12.6][R12.6] |
 | The pauses with a fake clock: a 999 pauses 1 hour and a repeat 2; a limit dialog with no stated time pauses 7 days; a restriction repeated at day 10 pauses 14 days; a checkpoint ends on a working session check and Continue on the prompt, and Not now keeps it paused; a permanent restriction never lifts | Rust unit | [R12.7][R12.7] |
 | Status mapping per [R12.8][R12.8], from recorded responses | Rust unit | [R12.8][R12.8] |
-| Discover of 10 profiles: 11 lane actions, the pauses outside them (the failure suite's F11, now with the real flow) | Rust integration | [R12.9][R12.9] |
-| Settle for invites and DMs on fixture LinkedIn pages: each outcome, and a retry of an unconfirmed send that reads first | Rust integration | [R12.10][R12.10] |
-| The note rule: with notes left, the invite carries the ask; with the month's 3 spent, the invite goes bare and the ask waits as a message for the accept; the candidate's own choice of a bare invite does the same | Rust integration | [R12.22][R12.22] |
+| A profile that answers 404 ends its ask with the reason `person_gone`. The list of referrals still answers, its row says so, and the next person gets their invite | Rust integration, in a real Chrome | [R12.8][R12.8] |
+| A search of 1 company: each act is 1 message, and the pauses are acts of their own. A text goes out as 1 act with its whole plan, and the app types it past the limit of a short act | Rust integration, the typing in a real Chrome on a recorded form | [R12.9][R12.9] |
+| An invite with a Connect that the app does not know, with a form that names somebody else, and a message on a page with no Message of the person's own: each stops as `site_changed`, and nothing goes out | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
+| A wait that runs out names itself and keeps the page | Rust integration, in a real Chrome | [R12.20][R12.20] |
+| Casey sets every choice of `people.set` but the switch, and starts a referral only while "Submit on autopilot" is on | Rust integration | [R13.2][R13.2], [R13.6][R13.6] |
+| Settle for invites and DMs: each outcome, a last line that is theirs, and a retry of an unconfirmed send that reads first | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
+| The work, the employer and the line of a pitch are of 1 entry of the resume. "payment ledgers" of Kelpie Pay with the name of Corvid Labs is refused, the model answers again, and after 3 refused answers no ask goes out. Words that stand apart in the entry are refused too | Rust unit, and Rust integration | [R12.22][R12.22] |
+| An ask has no line break, whatever the title or the name holds | Rust integration | [R12.22][R12.22] |
+| With asking off, a queued invite and a queued message both stay unsent for a day. "Apply with referral" is refused to the candidate and to Casey in each kind of chat, and Casey can't turn asking on. Asking turned off while a run has the page open stops the ask before its click, and it goes out after asking is on again | Rust integration | [R12.17][R12.17] |
+| Asking turned off in the last write before the app's own, with the mouse on the button: the page gets no click, and the ask goes out after asking is on again | Rust integration, in a real Chrome on a recorded page | [R12.17][R12.17] |
+| Connect and the last click are each a `Send`, and a refused one is the last act of its run. The open form gives the first one back, and a run can be cancelled there. A form for somebody else gives nothing back. An ask that no click tried is tried again after a day. A text that the app left in the chat is no draft of the candidate | Rust integration, with the answers of `page.js` in a script | [R12.10][R12.10] |
+| An invite that Connect sends with no form counts as the 13th of the day, has its time, has no words, and rests. The 14th waits for the next day. The same for an ask that ends `sent` with no `Send` | Rust integration, in a real Chrome | [R12.5][R12.5], [R12.6][R12.6], [R12.11][R12.11] |
+| The read right after a click is the first of the 3 | Rust integration, in a real Chrome | [R12.10][R12.10] |
+| A person who accepted no invite in 60 days is archived, and not on day 59 | Rust integration | [R12.15][R12.15] |
+| The note rule: with notes left, the invite carries the ask; with the month's 3 spent, the invite goes bare and the ask waits as a message for the accept; the candidate's own choice of a bare invite does the same. An invite that takes the last note or finds none keeps how many the month had, so a later change of the limit does not change what the screen says of it | Rust integration | [R12.22][R12.22] |
 | Gap draws: 10,000 samples have the floor, the cap and a shape under 1 | Rust unit | [R12.11][R12.11] |
 | Typing plans: a 262-character DM plans about 45 s and a 524-character one about 84 s; consecutive key gaps are never constant | Rust unit | [R12.12][R12.12], [R12.9][R12.9] |
-| Company resolution: a domain key hit needs no popup; 2 candidates open it once; the answer serves the next job | Rust integration | [R12.13][R12.13] |
-| Sync from a recorded inbox: who wrote last decides the stage; an unknown degree costs 1 view; the 6-hour schedule only with an autopilot switch on | Rust integration | [R12.14][R12.14] |
-| The tick's outreach: 3 cards over the score, 2 discovers, drafts in audience order, sends only for switched-on channels; a send from the agent or the candidate is refused with the switch off | Rust integration | [R12.16][R12.16], [R12.17][R12.17] |
-| A fixture LinkedIn posting with an offsite apply link hands that link to the Applier; an Easy Apply fixture fills and settles | Rust integration | [R12.18][R12.18], [R12.19][R12.19] |
+| Company resolution: the only company with the name needs no question. 3 companies ask once, and the answer serves the next job | Rust integration | [R12.13][R12.13] |
+| Sync from a scripted inbox: who wrote last decides the stage, and the app reads every 6 hours while an ask is out | Rust integration | [R12.14][R12.14] |
+| The plan: the people are asked in audience order, as many as the candidate chose; with asking off, "Apply with referral" is refused whoever asks | Rust integration | [R12.16][R12.16], [R12.17][R12.17] |
+| Unbuilt. A fixture LinkedIn posting with an offsite apply link hands that link to the Applier; an Easy Apply fixture fills and settles | Rust integration | [R12.18][R12.18], [R12.19][R12.19] |
 | Labels on 4 recorded replies with the fake engine: 2 yeses give 2 History rows, each with its quote; a "send me the link" is other; a reply the engine fails on is other with its quote | Rust integration | [R12.23][R12.23] |
-| The router: each rule's fixture; an unknown page reaches the model fallback (fake engine) and shows its label | Rust integration | [R12.20][R12.20] |
-| Settings, Networking with each state; People with each message outcome; the banner. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
+| The router: each rule's fixture. Unbuilt: an unknown page reaches the model fallback (fake engine) and shows its label | Rust integration | [R12.20][R12.20] |
+| A job keeps 1 referrer, and refuses a contact that is neither an email address nor a phone number. Without the tick a recorded form gets "No", and with it the name. A yes answers for its own job and for no other | Rust integration, on a recorded form | [R12.26][R12.26], [R11.38][R11.38] |
+| The setup's step for the site: what the app does there, the risk, a sign-in, a skip, and an account that did not load. An app built without the module ends its setup at the mailbox, and 2 presses of the last step start 1 scan | UI, vitest, and Rust integration | [R12.3][R12.3], [R4.29][R4.29] |
+| The Referrals section of Settings with each state; the Referrals screen with each outcome of an ask; the banner for each stop, on every screen, with the act that only the candidate can do. English, Arabic, axe | UI, vitest | [`ui.md`][ui], [R12.21][R12.21] |
 | Live, on the maintainer's logged-in account, per old app D99: find people at 1 company; 1 DM over 500 characters and 1 invite to the maintainer's test profile; a forced kill mid-DM settles by reading; a logged-out job search page | live, the maintainer | [design section 19][brief] done bar |
+
+5 rows are unbuilt and have no test: [R12.4][R12.4], [R12.18][R12.18], [R12.19][R12.19], [R12.24][R12.24] and [R12.25][R12.25]. So are the notification of [R12.21][R12.21] and the model of [R12.20][R12.20]. [Section 4.1][s4.1] says why no test can exist yet.
+
+`page.js` has no test on a signed-in page yet, because nobody recorded one. The lab kept lists of the controls and the texts it read ([X37][x37]), and the readers follow those lists. A recorded profile with its menu open and a side list of other members, the Sent list, the inbox and 1 thread close that gap.
 
 ## 7. Tasks
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
 | T12.1 | `crates/linkedin` behind its build feature, the message path, the `browser` path, both CI checks | Step 11 | The boundary tests pass |
-| T12.3 | Migration 0010 and the core's actions | T12.1 | Dispatcher tests for each action |
-| T12.4 | Crate: `session`, `voyager`, `human`, `pacing` with the pause rules, carried with provenance | T12.1 | The crate's unit tests pass |
-| T12.5 | Crate: `company`, `discover` | T12.4 | Their fixture tests pass |
+| T12.3 | Migration 0044 and the core's actions | T12.1 | Dispatcher tests for each action |
+| T12.4 | Crate: `session`, `human`, `pacing`, `router`, and the pause rules in the core | T12.1 | The crate's unit tests pass |
+| T12.5 | Crate: `people` | T12.4 | Their fixture tests pass |
 | T12.6 | Crate: `send` with settle; the core's messages wiring | T12.4 | The settle tests pass |
-| T12.7 | Crate: `sync`, `jobs` (both tiers); the stale-contact archive | T12.4 | Their tests pass |
+| T12.7 | Crate: `inbox`, job search (both tiers); the stale-contact archive | T12.4 | Their tests pass |
 | T12.8 | The router; the banner; notifications | T12.6 | The router tests pass |
 | T12.9 | Crate: `apply_link`, with step 11's Applier taking the link | T12.6 | The offsite-link test passes |
 | T12.10 | Crate: Easy Apply on the 2 fill passes | T12.9 | The Easy Apply fixture test passes |
 | T12.11 | The tick's outreach half and the autonomy rules | T12.6 | The tick tests pass |
-| T12.12 | Settings, Networking, People's LinkedIn parts, Discover's LinkedIn source; 13 languages | T12.3 to T12.11 | Screenshots, axe clean |
+| T12.12 | Settings, Referrals, the Referrals screen, Discover's LinkedIn source; 13 languages | T12.3 to T12.11 | Screenshots, axe clean |
 | T12.13 | The live runs | T12.12; the maintainer | Each run recorded on its issue |
 
 ## 8. Exit check
@@ -241,6 +307,7 @@ All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 
 [R12.12]: 12-linkedin-plugin.md#r12-12
 [R12.13]: 12-linkedin-plugin.md#r12-13
 [R12.14]: 12-linkedin-plugin.md#r12-14
+[R12.15]: 12-linkedin-plugin.md#r12-15
 [R12.16]: 12-linkedin-plugin.md#r12-16
 [R12.17]: 12-linkedin-plugin.md#r12-17
 [R12.18]: 12-linkedin-plugin.md#r12-18
@@ -255,10 +322,8 @@ All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 
 [R12.7]: 12-linkedin-plugin.md#r12-7
 [R12.8]: 12-linkedin-plugin.md#r12-8
 [R12.9]: 12-linkedin-plugin.md#r12-9
-[R9.2]: 09-browser.md#r9-2
 [R2.28]: 02-store-and-runner.md#r2-28
 [R2.29]: 02-store-and-runner.md#r2-29
-[R2.30]: 02-store-and-runner.md#r2-30
 [s7.8]: ../docs/design/browser-and-safety.md#78-risk-signals-and-pauses
 [s6.6]: ../docs/design/linkedin.md#66-the-message-and-the-people-who-receive-it
 [x27]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#159-x27-signed-out-job-search-at-the-products-volume
@@ -285,3 +350,24 @@ All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 
 [ev28]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/invites-send-paths.md
 [x37]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x37-invites-kept-and-the-referral-ask
 [build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
+[R12.21]: 12-linkedin-plugin.md#r12-21
+[people-messages]: ../../crates/people/src/message.rs
+[people-sql]: ../../crates/store/migrations/0044_people.sql
+[people-pitch]: ../../crates/core/src/people/pitch.rs
+[people-plan]: ../../crates/core/src/people/plan.rs
+[people-site]: ../../crates/core/src/people/site.rs
+[people-words]: ../../crates/core/src/people/words.rs
+[s4.1]: 12-linkedin-plugin.md#41-rows-with-no-code-yet
+[s5.4]: 12-linkedin-plugin.md#54-operations-and-the-plan
+[s-notdrawn]: ui.md#6-not-drawn
+[ui-47]: ui.md#47-referrals
+[ui-411]: ui.md#411-settings
+[R12.26]: 12-linkedin-plugin.md#r12-26
+[R12.24]: 12-linkedin-plugin.md#r12-24
+[R12.4]: 12-linkedin-plugin.md#r12-4
+[R12.25]: 12-linkedin-plugin.md#r12-25
+[R13.2]: 13-chat-agent.md#r13-2
+[R13.6]: 13-chat-agent.md#r13-6
+[R13.16]: 13-chat-agent.md#r13-16
+[s05-5.7]: 05-discovery.md#57-the-boards-table
+[R4.29]: 04-onboarding.md#r4-29

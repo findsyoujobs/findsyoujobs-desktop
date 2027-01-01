@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type ChatMessage } from "../api/types";
+import { eventChannel, type ChatMessage, type Language } from "../api/types";
 import { violations } from "../tests/axe";
 import { change, chat, message, plan, step } from "../tests/fake-chats";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -215,11 +215,31 @@ test.each<[string, string, string[], string[], string]>([
   ["pay_floor", "Lowest pay you would take", [], ["90000 EUR"], "Before: none. Now: €90,000."],
   ["job_types", "Job types", ["full_time", "contract"], ["full_time"], "Before: Full time, Contract. Now: Full time."],
   ["workplaces", "Where you work", ["remote", "onsite"], ["hybrid"], "Before: Remote, On-site. Now: Hybrid."],
+  ["note_asks", "What the invite says", ["true"], ["false"], "Before: The invite note carries the ask. Now: A bare invite, then the ask after they accept."],
+  ["people_per_job", "People per job", ["2"], ["4"], "Before: 2. Now: 4."],
+  ["wait_days", "Wait before applying", ["2"], ["0"], "Before: 2 days. Now: Don't wait."],
+  ["membership", "The plan of your referral account", ["free"], ["premium"], "Before: Free account. Now: Premium account."],
+  ["risk_pct", "How much of the limits to use", ["60"], ["50"], "Before: 60%. Now: 50%."],
+  ["back_off", "Back off after a signal", ["safest"], ["most_aggressive"], "Before: Safest. Now: Most aggressive."],
+  ["invites_day", "Invites in 1 day", [], ["5"], "Before: none. Now: 5."],
+  ["referrer_name", "Name", [], ["Mira Kaur"], "Before: none. Now: Mira Kaur."],
+  ["referrer_contact", "Email or phone", ["mira@example.com"], [""], "Before: mira@example.com. Now: none."],
+  ["may_name_referrer", "They said I may use their name", ["false"], ["true"], "Before: Off. Now: On."],
   ["score", "Scoring jobs", ["claude", "sonnet"], ["openrouter", "x-ai/grok-5"], "Before: Claude Code, sonnet. Now: OpenRouter, x-ai/grok-5."],
 ])("a change of %s shows in the app's own words", async (name, label, from, to, line) => {
   const { log } = await openChat([message("Change it."), step("settings.update", "Change it", "done", change({ name, from, to }))]);
   const card = log.getByRole("region", { name: label });
   expect([...card.querySelectorAll(":scope > p")].map(({ textContent }) => textContent)).toEqual([line]);
+});
+
+test.each<[Language, string, string]>([
+  ["en", "Acme Inc.", "Before: Initech Ltd. Now: Acme Inc."],
+  ["zh", "Acme Inc.", "之前：Initech Ltd.。现在：Acme Inc.。"],
+  ["zh", "不急。", "之前：Initech Ltd.。现在：不急。"],
+])("a value that ends with a full stop gets no second one, in %s with %s", async (language, now, line) => {
+  const changed = change({ name: "exclude_companies", from: ["Initech Ltd."], to: [now] });
+  const { log } = await openChat([message("Skip it."), step("prefs.save", "Change it", "done", changed)], undefined, fakeCore({ settings: { language } }));
+  expect(log.getByText(line)).toBeTruthy();
 });
 
 test.each<[string, string[], string, string]>([
@@ -228,16 +248,17 @@ test.each<[string, string[], string, string]>([
   ["applications.remove", ["AI Engineer", "Halcyon Labs"], "Application removed", "AI Engineer at Halcyon Labs"],
   ["jobs.trash", ["AI Engineer", "Halcyon Labs"], "Trashed", "AI Engineer at Halcyon Labs"],
   ["jobs.restore", ["AI Engineer", "Halcyon Labs"], "Job brought back", "AI Engineer at Halcyon Labs"],
+  ["jobs.set_referrer", ["AI Engineer", "Halcyon Labs"], "Referrer changed", "AI Engineer at Halcyon Labs"],
   ["sources.follow", ["https://jobs.lever.co/kestrel"], "Company followed", "jobs.lever.co/kestrel"],
   ["sources.unfollow", ["https://jobs.lever.co/kestrel"], "Company no longer followed", "jobs.lever.co/kestrel"],
 ])("the card of %s names what it is about", async (tool, about, kind, heading) => {
-  const { log } = await openChat([message("Do it."), step(tool, "Do it", "done", { change: { about, can_undo: true, fields: [] } })]);
+  const { log } = await openChat([message("Do it."), step(tool, "Do it", "done", { change: { source: tool.startsWith("sources.") ? "company" : null, about, can_undo: true, fields: [] } })]);
   expect(log.getByRole("region", { name: heading }).textContent).toMatch(new RegExp(`^${kind}, `));
 });
 
 test("a moved application says from where to where", async () => {
   const fields = [{ name: "stage", from: ["applied"], to: ["interviewing"] }];
-  const { log } = await openChat([message("They replied."), step("applications.move", "Move it", "done", { change: { about: ["AI Engineer", "Halcyon Labs"], can_undo: true, fields } })]);
+  const { log } = await openChat([message("They replied."), step("applications.move", "Move it", "done", { change: { source: null, about: ["AI Engineer", "Halcyon Labs"], can_undo: true, fields } })]);
   expect(within(log.getByRole("region", { name: "AI Engineer at Halcyon Labs" })).getByText("Where it stands. Before: Applied. Now: Interviewing.")).toBeTruthy();
 });
 

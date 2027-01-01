@@ -7,7 +7,8 @@
     "settings": "Impostazioni",
     "usage": "Utilizzo",
     "spent": "{{spend}} in 7 giorni",
-    "working": "In corso"
+    "working": "In corso",
+    "referrals": "Segnalazioni"
   },
   "onboarding": {
     "title": "Prepara la tua ricerca di lavoro.",
@@ -15,6 +16,7 @@
     "ready_skipped": "{{done}} di {{all}} pronti, saltati: {{skipped}}.",
     "saved": "Ogni passaggio completato è salvato",
     "continue": "Continua",
+    "skip": "Salta questo passaggio",
     "continue_with": "Continua con {{name}}",
     "number": "Passo {{number}} di {{all}}",
     "here": "Sei qui",
@@ -25,7 +27,8 @@
       "resume": "Il tuo curriculum",
       "wanted": "Cosa cerchi",
       "chrome": "Google Chrome",
-      "mailbox": "Casella per la ricerca di lavoro"
+      "mailbox": "Casella per la ricerca di lavoro",
+      "people": "{{site}}"
     },
     "failed": "Questo passo non è finito",
     "needs_country": "Scegli il tuo paese per continuare.",
@@ -77,8 +80,13 @@
       "best_line": "L'app legge tutta la posta della casella, quindi tieni fuori quella personale.",
       "make": "Crea un indirizzo Gmail",
       "resume": "Il tuo CV riporta {{address}}. Accedi a quella casella, così usi 1 solo indirizzo ovunque.",
-      "skip": "Salta questo passaggio",
-      "skip_line": "Se lo salti, inserisci tu i codici di accesso e sposti ogni candidatura a mano."
+      "skip_line": "Se lo salti, inserisci tu i codici di accesso e sposti ogni candidatura a mano.",
+      "skipped": "Saltato · inserisci tu i codici di accesso"
+    },
+    "people": {
+      "before": "Richieste di segnalazione",
+      "skip_line": "Se lo salti, le candidature partono senza chiedere una segnalazione.",
+      "way_out": "Puoi disattivare le segnalazioni nelle Impostazioni quando vuoi."
     }
   },
   "discover": {
@@ -306,6 +314,20 @@
       "ready": "Il curriculum è pronto. Non viene inviato nulla.",
       "not_written": "Non ha ancora un curriculum. Non viene inviato nulla.",
       "open": "Aprila"
+    },
+    "referrer": {
+      "add": "Aggiungi chi ti segnala",
+      "sub": "Qualcuno in azienda che ti segnala. L'app tiene questa persona solo per questa offerta.",
+      "name": "Nome",
+      "contact": "Email o telefono",
+      "may_name": "Mi ha detto che posso usare il suo nome",
+      "may_name_line": "Senza questo, un modulo che chiede se qualcuno ti ha segnalato riceve No.",
+      "title": "{{name}} ti segnala.",
+      "named": "Un modulo di questa offerta che lo chiede riceve questo nome.",
+      "unnamed": "Un modulo di questa offerta che lo chiede riceve No, perché non ti ha ancora detto che puoi usare il suo nome.",
+      "change": "Cambia",
+      "remove": "Rimuovi",
+      "failed": "Chi ti segnala non è stato salvato"
     }
   },
   "applications": {
@@ -359,7 +381,14 @@
       "free": "Gratis",
       "started": "Hai iniziato questa candidatura",
       "resume_written": "L'app ha scritto un Curriculum su misura",
-      "resume_edited": "Hai modificato il curriculum"
+      "resume_edited": "Hai modificato il curriculum",
+      "replied": {
+        "yes": "{{name}} ha detto di sì a una segnalazione",
+        "no": "{{name}} ha detto di no a una segnalazione",
+        "other": "{{name}} ha risposto sulla segnalazione"
+      },
+      "answered": "Risposta a \"{{question}}\": {{answer}}",
+      "answered_line": "Dalle segnalazioni per questa offerta. Un'altra offerta di {{company}} riceve No finché qualcuno non dice di sì."
     },
     "by": {
       "user": "Tu",
@@ -598,7 +627,8 @@
     "applicant": "Dati del candidato",
     "job_search": "La tua ricerca di lavoro",
     "applying": "Candidature",
-    "mailbox": "Casella di posta"
+    "mailbox": "Casella di posta",
+    "asks": "Segnalazioni"
   },
   "general": {
     "language": "Lingua dell'app",
@@ -729,7 +759,8 @@
       "apply": "Compilare le candidature",
       "chat": "Casey",
       "mail": "Ordinare le email poco chiare",
-      "mail_check": "Leggere la tua casella di posta"
+      "mail_check": "Leggere la tua casella di posta",
+      "referral": "Chiedere segnalazioni"
     },
     "provider_of": "{{work}}, fornitore",
     "model_of": "{{work}}, modello",
@@ -830,6 +861,7 @@
     "on": "Attivo",
     "undone": "Annullato",
     "was": "Prima: {{from}}. Ora: {{to}}.",
+    "membership": "Il piano del tuo account per le segnalazioni",
     "logs_kept": "Giorni per cui l'app tiene i log",
     "activity_kept": "Giorni per cui l'app tiene la sua attività",
     "actions_one": "{{number}} azione",
@@ -843,10 +875,13 @@
       "restored": "Lavoro recuperato",
       "followed": "Azienda seguita",
       "unfollowed": "Azienda non più seguita",
+      "referrer": "Chi ti segnala è cambiato",
       "board_on": "Bacheca di lavoro attivata",
       "board_off": "Bacheca di lavoro disattivata",
       "board_followed": "Bacheca di lavoro seguita",
-      "board_unfollowed": "Bacheca di lavoro non più seguita"
+      "board_unfollowed": "Bacheca di lavoro non più seguita",
+      "feed_followed": "Feed seguito",
+      "feed_unfollowed": "Feed non più seguito"
     },
     "plan": {
       "title": "Ecco il mio piano",
@@ -997,6 +1032,8 @@
     "field_not_filled": "Un campo del modulo non ha tenuto la risposta.",
     "submit_refused": "La pagina non ha accettato la candidatura.",
     "submit_unconfirmed": "L'app ha premuto invia e non sa se la candidatura è partita.",
+    "stopped_before_submit": "Questa è una prova, quindi non è stato inviato nulla.",
+    "request_held_back": "Un campo richiede una richiesta che una prova non invia.",
     "already_sent": "Questa candidatura è già partita, o forse sì.",
     "form_on_its_way": "L'app sta lavorando a questo modulo. Prima fermala, poi finiscilo tu.",
     "application_rejected": "Questa candidatura è in Rifiutata, quindi l'app non la invia. Spostala prima in In coda.",
@@ -1028,7 +1065,14 @@
     "no_choose": "Casey non può ancora scegliere un'opzione su una pagina.",
     "no_type": "Casey non può ancora scrivere su una pagina.",
     "no_upload": "Casey non può ancora caricare un file su una pagina.",
-    "element_expired": "La pagina è cambiata prima che Casey potesse agire."
+    "element_expired": "La pagina è cambiata prima che Casey potesse agire.",
+    "people_off": "Nessun account è collegato per le segnalazioni, o le richieste sono disattivate. Cambialo nelle Impostazioni, in Segnalazioni.",
+    "people_signed_out": "Il sito dove l'app chiede segnalazioni ti ha disconnesso. Accedi di nuovo dalla schermata Segnalazioni.",
+    "people_checkpoint": "Il sito vuole verificare che sia tu. Apri la verifica dalla schermata Segnalazioni e completala di persona.",
+    "people_paused": "Le richieste di segnalazione sono in pausa, perché il sito ha mostrato un limite. La schermata Segnalazioni dice fino a quando.",
+    "person_gone": "La pagina di questa persona non è più sul sito.",
+    "site_changed": "Il sito ha mostrato una pagina che l'app non conosce, quindi si è fermata lì e non ha inviato altro.",
+    "ask_is_out": "Questa richiesta è già partita, quindi l'app non può fermarla."
   },
   "tailored": {
     "title": "Curriculum su misura",
@@ -1276,7 +1320,8 @@
       "rule": "Per una regola dell'app",
       "candidate": "La tua risposta",
       "model": "Dal tuo modello di IA",
-      "left_empty": "Lasciato vuoto"
+      "left_empty": "Lasciato vuoto",
+      "referral": "Dalle segnalazioni per questa offerta"
     },
     "pictures": "Le immagini del modulo compilato sono in",
     "failed": {
@@ -1418,5 +1463,396 @@
     "fits_none": "Non corrisponde a nessuna candidatura.",
     "attach": "Associa a una candidatura",
     "attach_name": "Associa \"{{subject}}\" a una candidatura"
+  },
+  "referrals": {
+    "people_one": "{{number}} persona",
+    "people_many": "{{number}} di persone",
+    "people_other": "{{number}} persone",
+    "companies_one": "{{number}} azienda",
+    "companies_many": "{{number}} di aziende",
+    "companies_other": "{{number}} aziende",
+    "found_at": "{{people}} in {{companies}}",
+    "asks_today_one": "{{number}} richiesta parte oggi",
+    "asks_today_many": "{{number}} di richieste partono oggi",
+    "asks_today_other": "{{number}} richieste partono oggi",
+    "asks_paused_one": "{{number}} richiesta in pausa",
+    "asks_paused_many": "{{number}} di richieste in pausa",
+    "asks_paused_other": "{{number}} richieste in pausa",
+    "replies_one": "{{number}} risposta ti aspetta",
+    "replies_many": "{{number}} di risposte ti aspettano",
+    "replies_other": "{{number}} risposte ti aspettano",
+    "nobody": "ancora nessuno",
+    "today_at": "alle {{time}}",
+    "day_at": "il {{day}} alle {{time}}",
+    "read_replies": "Leggi le risposte",
+    "reading": "Lettura delle risposte",
+    "more": "Altro: persone archiviate e persone a cui non vuoi mai chiedere",
+    "more_title": "Persone che l'app lascia in pace",
+    "archived": "Persone archiviate",
+    "archived_none": "Ancora nessuno. L'app archivia una persona 60 giorni dopo una richiesta senza risposta.",
+    "never": "Persone a cui non vuoi mai chiedere",
+    "never_none": "Ancora nessuno. La finestra di una richiesta ha un pulsante per questo.",
+    "unopened": "Le tue segnalazioni non si sono aperte",
+    "account": {
+      "named": "{{name}} su {{site}}",
+      "signed_out": "{{site}} ti ha disconnesso",
+      "checkpoint": "{{site}} vuole verificare che sei tu",
+      "to_continue": "{{site}} funziona di nuovo",
+      "paused": "{{site}} in pausa fino a: {{when}}",
+      "for_good": "{{site}} limita il tuo account per sempre",
+      "read": "risposte lette: {{when}}",
+      "never_read": "risposte non ancora lette",
+      "last_read": "ultima lettura: {{when}}"
+    },
+    "membership": {
+      "free": "Account gratuito",
+      "premium": "Account Premium",
+      "sales_navigator": "Account Sales Navigator",
+      "recruiter_lite": "Account Recruiter Lite"
+    },
+    "signal": {
+      "throttled": "ha chiesto di rallentare",
+      "limit": "1 tipo di richiesta non parte più",
+      "restricted": "inviti limitati"
+    },
+    "meter": {
+      "notes": "Note degli inviti",
+      "invites": "Inviti",
+      "messages": "Messaggi"
+    },
+    "span": {
+      "day": "{{used}} di {{most}} oggi",
+      "week": "{{used}} di {{most}} questa settimana",
+      "month": "{{used}} di {{most}} questo mese"
+    },
+    "remaining": "ne restano {{number}}",
+    "none_remain": "finite",
+    "next_free": "prossima: {{when}}",
+    "limits": "Da dove vengono questi limiti",
+    "no_notes": "Nessuna nota di invito fino a: {{when}}.",
+    "no_notes_line": "Il tuo account ne ha {{number}} al mese. Fino ad allora ogni invito parte senza nota e la richiesta segue l'accettazione.",
+    "view": "Vista delle segnalazioni",
+    "people_tab": "Persone",
+    "asks_tab": "Richieste",
+    "search": "Cerca persone",
+    "search_name": "Cerca persone per nome o ruolo",
+    "company": "Azienda",
+    "all": "Tutte e {{number}}",
+    "turn": {
+      "on_you": "Aspettano te",
+      "on_them": "Aspettano loro",
+      "finished": "Finite"
+    },
+    "goes_out": "Parte: {{when}}",
+    "applies": {
+      "days_over": "Si candida {{when}}, {{days}} dopo la prima richiesta",
+      "reply": "Si candida {{when}}, perché qualcuno ha risposto",
+      "nobody_left": "Si candida {{when}}, perché non resta nessuno a cui chiedere",
+      "no_wait": "Si candida {{when}}. Hai scelto di non aspettare",
+      "days_unasked": "Si candida {{when}}, {{days}} dopo la tua scelta di una segnalazione"
+    },
+    "ended": {
+      "reply": "{{name}} ha risposto, quindi l'attesa è finita {{when}}",
+      "over": "L'attesa è finita {{when}}"
+    },
+    "apply_now": "Candidati ora",
+    "wait": {
+      "title_zero": "Nessuna attesa",
+      "title_one": "L'attesa di 24 ore",
+      "title_many": "L'attesa di {{number}} di giorni",
+      "title_other": "L'attesa di {{number}} giorni",
+      "during": "L'app scrive il curriculum durante l'attesa. Una risposta la fa finire prima.",
+      "at_once": "«Candidati ora» invia subito la candidatura.",
+      "for_good": "Ciò che è inviato non si può ritirare.",
+      "tip": "Il modulo va al datore di lavoro",
+      "change": "Cambia l'attesa in Impostazioni, Segnalazioni",
+      "keep": "Continua ad aspettare"
+    },
+    "head": {
+      "person": "Persona",
+      "years": "Anni lì",
+      "connect": "Il vostro legame",
+      "why": "Perché l'app l'ha scelta",
+      "ask": "La richiesta",
+      "person_job": "Persona e lavoro",
+      "state": "Stato",
+      "out": "Che cosa è partito",
+      "next": "Prossimo passo"
+    },
+    "not_known": "Non noto",
+    "years_tip": "{{site}} lo mostra solo sulla pagina della persona, e l'app non apre nessuna pagina per guardare qualcuno.",
+    "degree": {
+      "1": "1º",
+      "2": "2º",
+      "3": "3º"
+    },
+    "degree_long": "{{degree}} grado",
+    "why_role": {
+      "hiring_manager": "Probabilmente decide l'assunzione.",
+      "peer": "Fa il lavoro di questa posizione.",
+      "recruiter": "Seleziona personale per l'azienda.",
+      "leadership": "Guida un team in azienda.",
+      "other": "Lavora in azienda."
+    },
+    "why_near": {
+      "1": "È già un collegamento, quindi la richiesta è un messaggio. Non consuma inviti né note.",
+      "2": "Avete un collegamento in comune, quindi viene tra i primi.",
+      "3": "3º grado, quindi le persone più vicine vengono prima."
+    },
+    "standing": {
+      "found": "Trovata",
+      "queued": "Invito in coda",
+      "paused": "In pausa",
+      "checking": "Verifica in corso",
+      "invite_sent": "Invito inviato",
+      "message_sent": "Messaggio inviato",
+      "no_reply": "Ancora nessuna risposta",
+      "accepted": "Accettato",
+      "replied": "Ha risposto, tocca a te",
+      "referred": "Segnalazione fatta",
+      "declined": "Rifiutata",
+      "not_confirmed": "Non confermato"
+    },
+    "message_queued": "Messaggio in coda",
+    "step": {
+      "found": "Non chiesto. {{number}} persone per lavoro è la tua impostazione.",
+      "too_late": "Non chiesto. L'attesa è finita.",
+      "noted": "Invito {{when}}, con la richiesta nella nota.",
+      "last_note": "Usa l'ultima nota di questo mese.",
+      "bare": "Invito senza nota {{when}}. La richiesta segue l'accettazione.",
+      "none_left": "Invito senza nota {{when}}. Non resta nessuna nota, quindi la richiesta segue l'accettazione.",
+      "message": "Messaggio di segnalazione {{when}}.",
+      "soon": "Parte appena i limiti lo permettono.",
+      "reading": "La richiesta è partita nella nota. L'app cerca una risposta ogni 6 ore.",
+      "checking": "L'app la cerca su {{site}}.",
+      "waiting": "L'app cerca una risposta ogni 6 ore. Se nulla cambia, viene archiviata: {{when}}.",
+      "replied": "Rispondi tu. L'app non risponde a nessuno al posto tuo.",
+      "referred": "Non resta nulla da fare.",
+      "declined": "Ha detto di no. L'app non glielo chiede mai più.",
+      "not_confirmed": "L'app l'ha cercata su {{site}} 3 volte e non ha trovato nulla. Non invia mai una richiesta due volte."
+    },
+    "held": {
+      "signed_out": "In pausa da: {{when}}. Parte circa 20 minuti dopo il tuo nuovo accesso.",
+      "checkpoint": "In pausa finché non fai la verifica di {{site}}.",
+      "to_continue": "In pausa finché non premi «Continua a inviare».",
+      "off": "In pausa finché non colleghi di nuovo {{site}}.",
+      "until": "In pausa fino a: {{when}}.",
+      "for_good": "In pausa. {{site}} limita il tuo account per sempre.",
+      "asks_off": "In pausa. La richiesta di segnalazioni è disattivata in Impostazioni."
+    },
+    "not_asked": {
+      "never": "Non vuoi mai chiedere a questa persona.",
+      "stopped": "Hai fermato questa richiesta.",
+      "already_invited": "L'avevi già invitata tu.",
+      "asks_for_email": "{{site}} chiede il suo indirizzo email, quindi non è partito nulla.",
+      "no_invite": "{{site}} non permette di invitarla, quindi non è partito nulla.",
+      "person_gone": "La sua pagina non è più su {{site}}, quindi non è partito nulla.",
+      "already_connected": "Siete già collegati, quindi non è partito nessun invito.",
+      "not_connected": "{{site}} non accetta messaggi per questa persona, quindi non è partito nulla.",
+      "draft_in_the_way": "Un tuo messaggio a questa persona aspetta non inviato. L'app non l'ha toccato e non ha inviato nulla.",
+      "not_there": "Non è mai apparsa su {{site}}, quindi non è partito nulla."
+    },
+    "read": {
+      "note": "Leggi la nota",
+      "invite": "Leggi l'invito",
+      "message": "Leggi il messaggio",
+      "thread": "Leggi la conversazione",
+      "both": "Leggi entrambi"
+    },
+    "out": {
+      "noted": "Un invito con la richiesta nella nota, {{number}} caratteri su {{most}}.",
+      "bare": "Un invito senza nota. La richiesta parte dopo l'accettazione."
+    },
+    "stop": "Ferma questa richiesta",
+    "find": "Trova altre 10 persone in {{company}}",
+    "finding": "Ricerca di persone in {{company}}",
+    "found_none": "L'app non ha trovato nessuno in {{company}}.",
+    "not_searched": "L'app non ha ancora cercato persone in {{company}}.",
+    "which": {
+      "title": "Quale azienda è {{company}} su {{site}}?",
+      "line": "L'app cerca persone solo nell'azienda che scegli. Conserva la tua risposta per ogni offerta di {{company}}.",
+      "none": "Nessuna di queste"
+    },
+    "dialog": "Richiesta di segnalazione",
+    "open_on": "Apri su {{site}}",
+    "words": "Le parole esatte che sono partite",
+    "words_queued": "Le parole esatte che partiranno",
+    "history": "Che cosa è successo, dal più vecchio",
+    "card": {
+      "note": "Nota di invito",
+      "bare": "Invito senza nota",
+      "message": "Messaggio",
+      "more": "Altri dettagli, dopo l'accettazione",
+      "queued": "non ancora inviato",
+      "unsent": "non inviato",
+      "short": "{{number}} caratteri su {{most}}",
+      "long": "{{number}} caratteri",
+      "no_note": "Nessuna nota.",
+      "notes_gone": "Nessuna nota. Erano già partite {{number}} di {{number}} del mese ({{when}}).",
+      "notes_taken": "Nessuna nota. Prima partono {{number}} di {{number}} del mese.",
+      "follows": "La richiesta parte come messaggio appena {{name}} accetta, senza il limite di {{most}} caratteri.",
+      "facts": "Ogni fatto è nel tuo curriculum.",
+      "last_note": "L'ultima nota del mese, {{number}} di {{number}}.",
+      "pool": "La prima frase viene da un insieme di frasi. Nessun altro profilo è stato letto per scriverlo."
+    },
+    "past": {
+      "found": "Trovata nella ricerca di persone in {{company}}",
+      "no_profile": "L'app non ha aperto la sua pagina.",
+      "noted": "Invito inviato con la nota",
+      "bare": "Invito inviato senza nota",
+      "message": "Messaggio inviato",
+      "read_back": "Riletto su {{site}}: {{when}}.",
+      "accepted": "Ha accettato",
+      "from_inbox": "L'app l'ha letto sulla tua pagina.",
+      "replied": "Ha risposto: «{{quote}}»",
+      "their_words": "Le sue parole, lette nella conversazione. L'app non ha scritto nessuna risposta.",
+      "ended": "L'attesa è finita e la candidatura è andata avanti"
+    },
+    "foot": {
+      "queued": "Non è ancora partita",
+      "queued_line": "Puoi fermarla finché non parte.",
+      "replied": "La risposta la scrivi tu",
+      "pending": "Ritirarlo tocca a te, su {{site}}",
+      "pending_line": "Il pulsante apre nel tuo browser l'elenco degli inviti inviati di {{site}}, dove premi tu Ritira. {{site}} blocca poi un nuovo invito a {{name}} per 3 settimane al massimo.",
+      "done": "Qui non resta nulla da fare",
+      "referred": "Ha detto di sì e la candidatura è andata avanti.",
+      "nothing": "L'app non invia altro a questa persona per questo lavoro."
+    },
+    "withdraw": "Ritiralo su {{site}}",
+    "never_again": "Non chiedere mai più a questa persona",
+    "off": {
+      "title": "{{site}} non è collegato",
+      "line_zero": "Le candidature partono lo stesso, senza segnalazione.",
+      "line_one": "Le candidature partono lo stesso, senza segnalazione e senza l'attesa di 24 ore.",
+      "line_many": "Le candidature partono lo stesso, senza segnalazione e senza l'attesa di {{number}} di giorni.",
+      "line_other": "Le candidature partono lo stesso, senza segnalazione e senza l'attesa di {{number}} giorni.",
+      "does": "Che cosa ne fa l'app",
+      "finds": "Trova 1 o 2 persone in ogni azienda a cui ti candidi, per esempio ingegneri del team.",
+      "invites": "Invia a ognuna un invito con la richiesta nella nota. Se non restano note, la richiesta segue l'accettazione.",
+      "waits_zero": "Si candida subito, senza aspettare una risposta.",
+      "waits_one": "Aspetta una risposta fino a 24 ore prima di candidarsi, poi si candida comunque.",
+      "waits_many": "Aspetta una risposta fino a {{number}} di giorni prima di candidarsi, poi si candida comunque.",
+      "waits_other": "Aspetta una risposta fino a {{number}} giorni prima di candidarsi, poi si candida comunque.",
+      "never": "Che cosa non fa mai",
+      "posts": "Pubblicare, mettere «Mi piace» o commentare.",
+      "messages": "Scrivere a qualcuno per altro che una segnalazione per un lavoro a cui ti candidi.",
+      "sends": "Inviare il tuo accesso a {{site}} da qualche parte. Resta su questo computer.",
+      "risk": "Il rischio per il tuo account.",
+      "risk_line": "Le regole di {{site}} non permettono strumenti come questo. L'app tiene un ritmo lento e umano e si ferma a ogni avviso, ma {{site}} potrebbe comunque limitare il tuo account."
+    },
+    "connect": "Collega {{site}}",
+    "sign_in": "Accedi a {{site}}",
+    "empty": {
+      "title": "Ancora nessuno trovato",
+      "line": "«Candidati con segnalazione» su un lavoro avvia la prima richiesta."
+    },
+    "start": {
+      "button": "Candidati con segnalazione",
+      "tip_one": "Chiede una segnalazione a {{number}} persona, poi invia la candidatura entro {{days}}",
+      "tip_many": "Chiede una segnalazione a {{number}} di persone, poi invia la candidatura entro {{days}}",
+      "tip_other": "Chiede una segnalazione a {{number}} persone, poi invia la candidatura entro {{days}}",
+      "tip_at_once_one": "Chiede una segnalazione a {{number}} persona e invia subito la candidatura",
+      "tip_at_once_many": "Chiede una segnalazione a {{number}} di persone e invia subito la candidatura",
+      "tip_at_once_other": "Chiede una segnalazione a {{number}} persone e invia subito la candidatura",
+      "line": "Scrive le richieste con 1-3 chiamate al modello di IA."
+    },
+    "banner": {
+      "signed_out": "{{site}} ti ha disconnesso, visto: {{when}}.",
+      "waits_one": "Succede quando accedi su un altro dispositivo. Nulla è perso: {{number}} richiesta aspetta, e le candidature partono comunque dopo la loro attesa.",
+      "waits_many": "Succede quando accedi su un altro dispositivo. Nulla è perso: {{number}} di richieste aspettano, e le candidature partono comunque dopo la loro attesa.",
+      "waits_other": "Succede quando accedi su un altro dispositivo. Nulla è perso: {{number}} richieste aspettano, e le candidature partono comunque dopo la loro attesa.",
+      "goes_on": "Le candidature continuano a partire.",
+      "checkpoint": "{{site}} vuole verificare che sei tu, visto: {{when}}.",
+      "checkpoint_line": "Solo tu puoi fare quella verifica. Le richieste aspettano e le candidature continuano a partire.",
+      "open_check": "Apri la verifica",
+      "to_continue": "{{site}} funziona di nuovo dopo la verifica.",
+      "to_continue_line": "Le richieste riprendono quando lo dici tu.",
+      "continue": "Continua a inviare",
+      "not_now": "Non ora, lascia le richieste in pausa",
+      "throttled": "{{site}} ha chiesto all'app di rallentare: {{when}}.",
+      "limit": "{{site}} non accetta più 1 tipo di richiesta, visto: {{when}}.",
+      "restricted": "{{site}} ha limitato il tuo account, visto: {{when}}.",
+      "until": "Tutto ciò che l'app fa su {{site}} è in pausa fino a: {{when}}.",
+      "until_invites": "Gli inviti sono in pausa fino a: {{when}}.",
+      "until_messages": "I messaggi sono in pausa fino a: {{when}}.",
+      "for_good": "{{site}} non indica una fine, quindi l'app non fa altro lì. Le candidature continuano a partire.",
+      "then": "Dopo, l'app invia al massimo {{number}} inviti al giorno.",
+      "details": "Mostra dettagli"
+    },
+    "sheet": {
+      "page": "La pagina di {{site}}",
+      "line": "Questa è la pagina di {{site}}, nel Chrome dell'app. Il tuo Chrome di tutti i giorni resta com'è, e l'app non conserva la tua password.",
+      "waiting": "In attesa di {{site}}",
+      "in": "Accesso eseguito.",
+      "again_one": "{{number}} richiesta di referenza riparte, allo stesso ritmo lento.",
+      "again_many": "{{number}} di richieste di referenza ripartono, allo stesso ritmo lento.",
+      "again_other": "{{number}} richieste di referenza ripartono, allo stesso ritmo lento.",
+      "ready": "Ora l'app può chiedere referenze.",
+      "failed": "Non hai effettuato l'accesso",
+      "over": "Nessuno ha effettuato l'accesso per 15 minuti, quindi l'app ha chiuso la pagina."
+    },
+    "settings": {
+      "account": "Il tuo {{site}}",
+      "off": "Le candidature partono senza richiesta di segnalazione.",
+      "connected": "Collegato come {{name}}",
+      "disconnect": "Scollega",
+      "disconnect_tip": "Dimentica il tuo accesso a {{site}} su questo computer. Le richieste non partite aspettano che ti colleghi di nuovo.",
+      "asks": "Che cosa chiede",
+      "first": "Chiedi una segnalazione prima di candidarti",
+      "invite": "Che cosa dice l'invito",
+      "invite_line": "Di norma la nota dell'invito chiede la segnalazione.",
+      "note": "La nota dell'invito contiene la richiesta",
+      "bare": "Un invito senza nota, poi la richiesta dopo l'accettazione",
+      "people": "Persone per lavoro",
+      "people_line": "Cerca persone del team e persone vicine a te.",
+      "wait": "Attesa prima di candidarsi",
+      "wait_line": "«Candidati ora» su un lavoro salta l'attesa.",
+      "no_wait": "Non aspettare",
+      "membership": "Il tuo piano {{site}}",
+      "membership_line": "I limiti dell'app dipendono da esso.",
+      "notes": "Note di invito al mese",
+      "notes_line": "{{site}} ne permette {{number}} al mese sul tuo account. Dopo, un invito parte senza nota e la richiesta segue l'accettazione.",
+      "used": "{{used}} di {{most}} usate",
+      "risk": "Il rischio per il tuo account",
+      "back_off": "Rallenta dopo un segnale",
+      "back_offs": {
+        "safest": "Più sicuro",
+        "moderate": "Moderato",
+        "most_aggressive": "Più aggressivo"
+      },
+      "back_off_line": {
+        "safest": "Un limite scende all'80% del numero che ha causato il segnale e risale del 10% al mese.",
+        "moderate": "Un limite scende al 90% del numero che ha causato il segnale e risale del 10% al mese.",
+        "most_aggressive": "Un limite scende al numero che ha causato il segnale e risale del 10% al mese. Una ripetizione non allunga la pausa."
+      },
+      "share": "Quanto usare dei limiti",
+      "share_line": "I limiti sono la stima dell'app di ciò che {{site}} accetta da un account come il tuo.",
+      "limits": "I tuoi limiti",
+      "limits_line": "Sopra la stima dell'app, è più probabile che {{site}} limiti il tuo account. Se cambi il tuo piano {{site}}, i tuoi numeri spariscono.",
+      "limit_in": {
+        "hour": "{{what}} in 1 ora",
+        "day": "{{what}} in 1 giorno",
+        "week": "{{what}} in 1 settimana",
+        "month": "{{what}} in 1 mese"
+      },
+      "estimate": "La stima dell'app è {{number}}.",
+      "own": "Un numero tuo. Svuota il campo e vale di nuovo la stima dell'app.",
+      "limit_wrong": "Scrivi un numero intero da 1 a {{most}}.",
+      "none": "Questa versione dell'app non ha un sito su cui chiedere."
+    },
+    "failed": {
+      "read": "Le risposte non sono state lette",
+      "check": "La verifica non è iniziata",
+      "connect": "L'accesso non si è aperto",
+      "disconnect": "L'account è ancora collegato",
+      "resume": "Le richieste sono ancora in pausa",
+      "set": "La tua scelta non è stata salvata",
+      "find": "La ricerca non è iniziata",
+      "stop": "La richiesta non è stata fermata",
+      "never": "La tua scelta non è stata salvata",
+      "apply": "La candidatura non è iniziata",
+      "start": "La candidatura non è iniziata",
+      "link": "La pagina non si è aperta"
+    }
   }
 }

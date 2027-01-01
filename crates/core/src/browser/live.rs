@@ -15,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::BrowserError;
 use crate::app::{NoInput, NoOutput};
+use crate::apply::may_send;
 use crate::clock::{Clock, Deadline};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -33,8 +34,8 @@ pub struct LivePages {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct LivePage {
     pub id: u32,
-    /// The application whose form it holds.
-    pub application_id: String,
+    /// The application whose form it holds, or null for a page that the candidate signs in on.
+    pub application_id: Option<String>,
     /// Its address.
     pub url: String,
     /// How many pictures of it the window got in the last second. A page that stands still sends none.
@@ -92,7 +93,7 @@ pub struct Frame {
 
 struct Open {
     id: u32,
-    application_id: String,
+    application_id: Option<String>,
     page: Page,
     ended: CancellationToken,
     frames_a_second: u32,
@@ -178,8 +179,8 @@ impl Live {
         }
     }
 
-    /// Makes `page` live for as long as the run of this application keeps what this returns.
-    pub fn watch(self: &Arc<Self>, application_id: String, page: &Page) -> Watched {
+    /// Makes `page` live for as long as the run on it keeps what this returns.
+    pub fn watch(self: &Arc<Self>, application_id: Option<String>, page: &Page) -> Watched {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         self.open().push(Open {
             id,
@@ -360,6 +361,7 @@ pub async fn hide_page(ctx: Ctx, _input: NoInput) -> Result<NoOutput, CoreError>
 
 /// Gives a page to the candidate. The input that the app sends now ends first, and then the app waits.
 pub async fn take_control(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreError> {
+    may_send(&ctx).await?;
     let (page, _) = ctx.live.found(input.page)?;
     ctx.live.acted(page.take_control()).await?;
     ctx.live.changed();

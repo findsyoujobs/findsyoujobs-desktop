@@ -17,6 +17,20 @@ impl Command for Enable {
     type Reply = Done;
 }
 
+/// Runs `source` in every document of the session, before the document's own scripts.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddScriptToEvaluateOnNewDocument {
+    pub source: &'static str,
+    /// In the document that is there now, too.
+    pub run_immediately: bool,
+}
+
+impl Command for AddScriptToEvaluateOnNewDocument {
+    const METHOD: &'static str = "Page.addScriptToEvaluateOnNewDocument";
+    type Reply = Done;
+}
+
 /// Turns [`LifecycleEvent`] on.
 #[derive(Serialize)]
 pub struct SetLifecycleEventsEnabled {

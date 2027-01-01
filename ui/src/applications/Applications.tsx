@@ -117,7 +117,7 @@ function Column({ shell, stage, cards: unsorted, searching, open }: { shell: Rea
         <h2 className="text-14 font-bold">{t(`applications.stage.${stage}`)}</h2>
         <span className="text-12 font-semibold text-ink3">{new Intl.NumberFormat(settings.language).format(cards.length)}</span>
       </div>
-      <div className="scroll-pane -ms-1 -me-3.5 flex min-h-0 flex-1 flex-col gap-2.5 p-1">
+      <div className={`scroll-pane -ms-1 -me-3.5 flex min-h-0 flex-1 flex-col gap-2.5 p-1 ${cards.length === 0 ? "" : "pb-casey"}`}>
         {cards.map((card) => (
           <Card key={card.id} shell={shell} card={card} open={() => open(card.id)} />
         ))}
@@ -157,10 +157,7 @@ function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCar
   const words = search.trim().toLocaleLowerCase(settings.language);
   const found = cards.filter(({ title, company, is_archived }) => (showArchived || !is_archived) && [title, company].some((text) => text.toLocaleLowerCase(settings.language).includes(words)));
   const rejected = found.filter(({ stage }) => stage === "rejected").length;
-  const shown = stages.filter((stage) => {
-    if (stage === "seeking_referral") return found.some((card) => card.stage === stage);
-    return stage !== "rejected" || !hideRejected;
-  });
+  const shown = stages.filter((stage) => stage !== "rejected" || !hideRejected);
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 pt-3 pe-[18px]">

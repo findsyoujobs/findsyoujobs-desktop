@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde_json::json;
 
 use super::rules::{dates_the_line_before, shown};
+use super::unsent::may_send;
 use super::words::{Said, Want};
 use crate::browser::{
     BrowserError, Key, MousePath, Node, Page, PageError, Pressed, Tab, TypingPlan,
@@ -148,6 +149,18 @@ pub(super) struct FieldKey {
     pub label: String,
     /// How many fields before it have the same words.
     pub nth: usize,
+}
+
+impl FieldKey {
+    pub fn name_on_its_page(&self) -> String {
+        let words = [&self.section, &self.within, &self.label].into_iter();
+        let words = words.filter(|words| !words.is_empty()).map(String::as_str);
+        let words = words.collect::<Vec<_>>().join(": ");
+        match self.nth {
+            0 => words,
+            before => format!("{words} ({})", before + 1),
+        }
+    }
 }
 
 /// A field and its nodes, which end when the form draws it again.
@@ -597,12 +610,23 @@ impl Sheet {
             .await
     }
 
+    /// Whether this list looks up `typed` only on Enter, a key that can send a form.
+    pub async fn enters(&self, spot: &Spot, typed: &str) -> Result<bool, CoreError> {
+        let enters = spot.field.control == Control::Prompt && !typed.is_empty();
+        if enters {
+            may_send(&self.ctx).await?;
+        }
+        Ok(enters)
+    }
+
     /// Opens the list of a field, types `typed` when it says something, and clicks the option that
-    /// `choose` takes. It gives that option's words. Of a branch it gives the leaf.
+    /// `choose` takes. It gives that option's words. Of a branch it gives the leaf. [`Sheet::enters`]
+    /// says whether it presses Enter.
     pub async fn pick(
         &self,
         spot: &Spot,
         typed: &str,
+        enters: bool,
         choose: impl Fn(&[String]) -> Option<usize>,
     ) -> Result<Picked, BrowserError> {
         self.open(spot).await?;
@@ -610,10 +634,10 @@ impl Sheet {
             let plan = typing(typed).staying();
             self.act(async |page| page.type_text(&spot.node, &plan).await)
                 .await?;
-            if spot.field.control == Control::Prompt {
-                self.act(async |page| page.press(&spot.node, Key::Enter).await)
-                    .await?;
-            }
+        }
+        if enters {
+            self.act(async |page| page.press(&spot.node, Key::Enter).await)
+                .await?;
         }
         let Some(offered) = self.options(&spot.node, typed).await? else {
             self.shut(spot).await?;
@@ -1158,6 +1182,10 @@ mod banner_tests {
         assert_eq!(ended, ["Decline all non-necessary cookies"]);
     }
 }
+
+#[cfg(test)]
+#[cfg(unix)]
+mod enter_test;
 
 #[cfg(test)]
 mod casey_tests {

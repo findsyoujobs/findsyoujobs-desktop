@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{CostSource, Provider};
+use crate::people;
 use crate::settings::known;
 use crate::titles;
 
@@ -76,6 +77,8 @@ pub enum Work {
     Mail,
     /// Reading the mailbox, with no model.
     MailCheck,
+    /// Finding people who can refer the candidate, and asking them.
+    Referral,
     /// The test of a provider.
     LlmTest,
 }
@@ -85,6 +88,10 @@ impl Work {
     fn of_run(kind: &str) -> Result<Self, CoreError> {
         match kind {
             titles::KIND => Ok(Self::Extract),
+            people::PITCH | people::REPLY => Ok(Self::Draft),
+            people::CHECK | people::SIGN_IN | people::FIND | people::SEND | people::READ => {
+                Ok(Self::Referral)
+            }
             _ => known("kind", kind),
         }
     }

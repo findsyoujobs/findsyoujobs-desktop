@@ -339,6 +339,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "boards_off",
             "chat_messages",
             "chats",
+            "contacts",
             "documents",
             "form_answers",
             "held_back",
@@ -365,7 +366,16 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "nudges",
             "onboarding",
             "operations",
+            "people_account",
+            "people_employers",
+            "people_pauses",
+            "people_spends",
             "questions",
+            "referral_asks",
+            "referral_people",
+            "referrals",
+            "referrers",
+            "replies",
             "resume",
             "run_questions",
             "search_prefs",
@@ -1740,6 +1750,7 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
                     spend_limit_day_usd: None,
                     extra_usage_allowed: true,
                     autopilot_apply: false,
+                    stops_before_submit: false,
                 },
             )?;
             panic!("broke before the commit")
@@ -1770,6 +1781,7 @@ async fn r2_12_the_settings_a_job_sets_read_back_and_null_means_for_good() -> Ou
             spend_limit_day_usd: country.map(|_| 0.0),
             extra_usage_allowed: country.is_some(),
             autopilot_apply: country.is_none(),
+            stops_before_submit: country.is_some(),
         };
         let sent = asked.clone();
         store.write(move |db| settings::set(db, &sent)).await?;
@@ -2057,7 +2069,7 @@ async fn r4_18_an_update_keeps_the_step_the_user_is_at_and_takes_the_steps_it_ad
         old.close()?;
         let store = Store::open(folder.path())?;
         assert_eq!(store.read(onboarding::step).await?, at);
-        for step in ["chrome", "mailbox", "linked_in", "autopilot", "done"] {
+        for step in ["chrome", "mailbox", "people", "autopilot", "done"] {
             store
                 .write(move |db| onboarding::set_step(db, step))
                 .await?;

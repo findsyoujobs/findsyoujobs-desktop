@@ -7,7 +7,8 @@
     "settings": "Ustawienia",
     "usage": "Zużycie",
     "spent": "{{spend}} w 7 dni",
-    "working": "W toku"
+    "working": "W toku",
+    "referrals": "Polecenia"
   },
   "onboarding": {
     "title": "Przygotuj swoje szukanie pracy.",
@@ -15,6 +16,7 @@
     "ready_skipped": "Gotowe: {{done}} z {{all}}, pominięte: {{skipped}}.",
     "saved": "Każdy ukończony krok jest zapisany",
     "continue": "Dalej",
+    "skip": "Pomiń ten krok",
     "continue_with": "Dalej z {{name}}",
     "number": "Krok {{number}} z {{all}}",
     "here": "Jesteś tutaj",
@@ -25,7 +27,8 @@
       "resume": "Twoje CV",
       "wanted": "Czego szukasz",
       "chrome": "Google Chrome",
-      "mailbox": "Skrzynka do szukania pracy"
+      "mailbox": "Skrzynka do szukania pracy",
+      "people": "{{site}}"
     },
     "failed": "Ten krok nie został ukończony",
     "needs_country": "Wybierz swój kraj, aby przejść dalej.",
@@ -79,8 +82,13 @@
       "best_line": "Aplikacja czyta całą pocztę w skrzynce, więc nie trzymaj w niej prywatnych wiadomości.",
       "make": "Utwórz adres Gmail",
       "resume": "W Twoim CV jest {{address}}. Zaloguj się do tej skrzynki, aby wszędzie używać 1 adresu.",
-      "skip": "Pomiń ten krok",
-      "skip_line": "Wtedy wpisujesz kody logowania samodzielnie i ręcznie przenosisz każde zgłoszenie."
+      "skip_line": "Wtedy wpisujesz kody logowania samodzielnie i ręcznie przenosisz każde zgłoszenie.",
+      "skipped": "Pominięto · kody logowania wpisujesz samodzielnie"
+    },
+    "people": {
+      "before": "Prośby o polecenie",
+      "skip_line": "Wtedy zgłoszenia wychodzą bez prośby o polecenie.",
+      "way_out": "Polecenia wyłączysz w każdej chwili w Ustawieniach."
     }
   },
   "discover": {
@@ -308,6 +316,20 @@
       "ready": "CV jest gotowe. Nic nie jest wysyłane.",
       "not_written": "Nie ma jeszcze CV. Nic nie jest wysyłane.",
       "open": "Zobacz"
+    },
+    "referrer": {
+      "add": "Dodaj osobę polecającą",
+      "sub": "Ktoś z firmy, kto Cię poleca. Aplikacja pamięta tę osobę tylko dla tej oferty.",
+      "name": "Imię i nazwisko",
+      "contact": "E-mail lub telefon",
+      "may_name": "Mam zgodę na podanie nazwiska tej osoby",
+      "may_name_line": "Bez tego formularz, który pyta o polecenie, dostaje odpowiedź Nie.",
+      "title": "Poleca Cię {{name}}.",
+      "named": "Formularz tej oferty, który o to pyta, dostaje to nazwisko.",
+      "unnamed": "Formularz tej oferty, który o to pyta, dostaje odpowiedź Nie, bo nie masz jeszcze zgody na podanie nazwiska.",
+      "change": "Zmień",
+      "remove": "Usuń",
+      "failed": "Osoba polecająca nie została zapisana"
     }
   },
   "applications": {
@@ -361,7 +383,14 @@
       "free": "Za darmo",
       "started": "Rozpoczęto to zgłoszenie",
       "resume_written": "Aplikacja napisała dopasowane CV",
-      "resume_edited": "Zmieniono CV ręcznie"
+      "resume_edited": "Zmieniono CV ręcznie",
+      "replied": {
+        "yes": "{{name}}: zgoda na polecenie",
+        "no": "{{name}}: odmowa polecenia",
+        "other": "{{name}}: odpowiedź w sprawie polecenia"
+      },
+      "answered": "Odpowiedź na „{{question}}”: {{answer}}",
+      "answered_line": "Z poleceń do tej oferty. Inna oferta w {{company}} dostaje Nie, dopóki ktoś się nie zgodzi."
     },
     "by": {
       "user": "Ty",
@@ -602,7 +631,8 @@
     "applicant": "Dane kandydata",
     "job_search": "Twoje szukanie pracy",
     "applying": "Aplikowanie",
-    "mailbox": "Skrzynka pocztowa"
+    "mailbox": "Skrzynka pocztowa",
+    "asks": "Polecenia"
   },
   "general": {
     "language": "Język aplikacji",
@@ -733,7 +763,8 @@
       "apply": "Wypełnianie aplikacji",
       "chat": "Casey",
       "mail": "Rozpoznawanie niejasnych wiadomości",
-      "mail_check": "Czytanie Twojej skrzynki"
+      "mail_check": "Czytanie Twojej skrzynki",
+      "referral": "Prośby o polecenie"
     },
     "provider_of": "{{work}}, dostawca",
     "model_of": "{{work}}, wybór modelu",
@@ -835,6 +866,7 @@
     "on": "Wł.",
     "undone": "Cofnięto",
     "was": "Przedtem: {{from}}. Teraz: {{to}}.",
+    "membership": "Plan twojego konta do poleceń",
     "logs_kept": "Ile dni aplikacja trzyma logi",
     "activity_kept": "Ile dni aplikacja trzyma aktywność",
     "actions_one": "{{number}} działanie",
@@ -849,10 +881,13 @@
       "restored": "Przywrócono ofertę",
       "followed": "Obserwujesz firmę",
       "unfollowed": "Nie obserwujesz już firmy",
+      "referrer": "Zmieniono osobę polecającą",
       "board_on": "Włączono tablicę ofert pracy",
       "board_off": "Wyłączono tablicę ofert pracy",
       "board_followed": "Obserwujesz tablicę ofert pracy",
-      "board_unfollowed": "Nie obserwujesz już tablicy ofert pracy"
+      "board_unfollowed": "Nie obserwujesz już tablicy ofert pracy",
+      "feed_followed": "Obserwujesz kanał RSS",
+      "feed_unfollowed": "Nie obserwujesz już kanału RSS"
     },
     "plan": {
       "title": "Oto mój plan",
@@ -1003,6 +1038,8 @@
     "field_not_filled": "Pole formularza nie zachowało odpowiedzi.",
     "submit_refused": "Strona nie przyjęła zgłoszenia.",
     "submit_unconfirmed": "Aplikacja nacisnęła Wyślij i nie wie, czy zgłoszenie poszło.",
+    "stopped_before_submit": "To próba, więc nic nie zostało wysłane.",
+    "request_held_back": "Pole wymaga żądania, którego próba nie wysyła.",
     "already_sent": "To zgłoszenie już poszło albo mogło pójść.",
     "form_on_its_way": "Aplikacja pracuje teraz nad tym formularzem. Najpierw ją zatrzymaj, a potem dokończ go samodzielnie.",
     "application_rejected": "To zgłoszenie stoi w Odrzucona, więc program go nie wysyła. Najpierw przenieś je do W kolejce.",
@@ -1034,7 +1071,14 @@
     "no_choose": "Casey nie może jeszcze wybierać opcji na stronie.",
     "no_type": "Casey nie może jeszcze pisać na stronie.",
     "no_upload": "Casey nie może jeszcze przesłać pliku na stronę.",
-    "element_expired": "Strona zmieniła się, zanim Casey zdążył coś zrobić."
+    "element_expired": "Strona zmieniła się, zanim Casey zdążył coś zrobić.",
+    "people_off": "Żadne konto nie jest połączone na potrzeby poleceń albo prośby są wyłączone. Zmień to w Ustawieniach, w sekcji Polecenia.",
+    "people_signed_out": "Serwis, w którym aplikacja prosi o polecenia, wylogował Cię. Zaloguj się ponownie na ekranie Polecenia.",
+    "people_checkpoint": "Serwis chce sprawdzić, że to Ty. Otwórz weryfikację na ekranie Polecenia i przejdź ją samodzielnie.",
+    "people_paused": "Prośby o polecenie są wstrzymane, bo serwis pokazał limit. Ekran Polecenia podaje, do kiedy.",
+    "person_gone": "Strony tej osoby nie ma już w serwisie.",
+    "site_changed": "Serwis pokazał stronę, której aplikacja nie zna, więc zatrzymała się tam i nic więcej nie wysłała.",
+    "ask_is_out": "Ta prośba już wyszła, więc aplikacja nie może jej zatrzymać."
   },
   "tailored": {
     "title": "Dopasowane CV",
@@ -1282,7 +1326,8 @@
       "rule": "Według reguły aplikacji",
       "candidate": "Twoja odpowiedź",
       "model": "Od Twojego modelu AI",
-      "left_empty": "Puste"
+      "left_empty": "Puste",
+      "referral": "Z poleceń do tej oferty"
     },
     "pictures": "Obrazy wypełnionego formularza są w",
     "failed": {
@@ -1424,5 +1469,408 @@
     "fits_none": "Nie pasuje do żadnego zgłoszenia.",
     "attach": "Przypisz do zgłoszenia",
     "attach_name": "Przypisz „{{subject}}” do zgłoszenia"
+  },
+  "referrals": {
+    "people_one": "{{number}} osoba",
+    "people_few": "{{number}} osoby",
+    "people_many": "{{number}} osób",
+    "people_other": "{{number}} osoby",
+    "companies_one": "{{number}} firmie",
+    "companies_few": "{{number}} firmach",
+    "companies_many": "{{number}} firmach",
+    "companies_other": "{{number}} firmy",
+    "found_at": "{{people}} w {{companies}}",
+    "asks_today_one": "{{number}} prośba wychodzi dzisiaj",
+    "asks_today_few": "{{number}} prośby wychodzą dzisiaj",
+    "asks_today_many": "{{number}} próśb wychodzi dzisiaj",
+    "asks_today_other": "{{number}} prośby wychodzi dzisiaj",
+    "asks_paused_one": "{{number}} prośba wstrzymana",
+    "asks_paused_few": "{{number}} prośby wstrzymane",
+    "asks_paused_many": "{{number}} próśb wstrzymanych",
+    "asks_paused_other": "{{number}} prośby wstrzymanej",
+    "replies_one": "{{number}} odpowiedź czeka na Ciebie",
+    "replies_few": "{{number}} odpowiedzi czekają na Ciebie",
+    "replies_many": "{{number}} odpowiedzi czeka na Ciebie",
+    "replies_other": "{{number}} odpowiedzi czeka na Ciebie",
+    "nobody": "jeszcze nikogo",
+    "today_at": "o {{time}}",
+    "day_at": "{{day}} o {{time}}",
+    "read_replies": "Czytaj odpowiedzi",
+    "reading": "Czytanie odpowiedzi",
+    "more": "Więcej: osoby zarchiwizowane i osoby, których nigdy nie chcesz prosić",
+    "more_title": "Osoby, którym aplikacja daje spokój",
+    "archived": "Osoby zarchiwizowane",
+    "archived_none": "Jeszcze nikogo. Aplikacja archiwizuje osobę 60 dni po prośbie bez odpowiedzi.",
+    "never": "Osoby, których nigdy nie chcesz prosić",
+    "never_none": "Jeszcze nikogo. Okno prośby ma do tego przycisk.",
+    "unopened": "Twoje polecenia się nie otworzyły",
+    "account": {
+      "named": "{{name}} na {{site}}",
+      "signed_out": "{{site}} wylogował Cię",
+      "checkpoint": "{{site}} chce sprawdzić, czy to Ty",
+      "to_continue": "{{site}} znów działa",
+      "paused": "{{site}} wstrzymany do: {{when}}",
+      "for_good": "{{site}} ogranicza Twoje konto na stałe",
+      "read": "odpowiedzi przeczytane: {{when}}",
+      "never_read": "odpowiedzi jeszcze nieprzeczytane",
+      "last_read": "ostatni odczyt: {{when}}"
+    },
+    "membership": {
+      "free": "Konto bezpłatne",
+      "premium": "Konto Premium",
+      "sales_navigator": "Konto Sales Navigator",
+      "recruiter_lite": "Konto Recruiter Lite"
+    },
+    "signal": {
+      "throttled": "poprosił o wolniejsze tempo",
+      "limit": "1 rodzaj próśb już nie wychodzi",
+      "restricted": "zaproszenia ograniczone"
+    },
+    "meter": {
+      "notes": "Notatki w zaproszeniach",
+      "invites": "Zaproszenia",
+      "messages": "Wiadomości"
+    },
+    "span": {
+      "day": "{{used}} z {{most}} dzisiaj",
+      "week": "{{used}} z {{most}} w tym tygodniu",
+      "month": "{{used}} z {{most}} w tym miesiącu"
+    },
+    "remaining": "zostało {{number}}",
+    "none_remain": "nic nie zostało",
+    "next_free": "następna: {{when}}",
+    "limits": "Skąd biorą się te limity",
+    "no_notes": "Brak notatek w zaproszeniach do: {{when}}.",
+    "no_notes_line": "Twoje konto ma ich {{number}} miesięcznie. Do tego czasu każde zaproszenie idzie bez notatki, a prośba po przyjęciu.",
+    "view": "Widok poleceń",
+    "people_tab": "Osoby",
+    "asks_tab": "Prośby",
+    "search": "Szukaj osób",
+    "search_name": "Szukaj osób po nazwisku lub stanowisku",
+    "company": "Firma",
+    "all": "Wszystkie {{number}}",
+    "turn": {
+      "on_you": "Czekają na Ciebie",
+      "on_them": "Czekają na nich",
+      "finished": "Zakończone"
+    },
+    "goes_out": "Wychodzi: {{when}}",
+    "applies": {
+      "days_over": "Aplikuje {{when}}, {{days}} po pierwszej prośbie",
+      "reply": "Aplikuje {{when}}, bo ktoś odpowiedział",
+      "nobody_left": "Aplikuje {{when}}, bo nie ma już kogo prosić",
+      "no_wait": "Aplikuje {{when}}. Wybrano brak czekania",
+      "days_unasked": "Aplikuje {{when}}, {{days}} po wybraniu polecenia"
+    },
+    "ended": {
+      "reply": "{{name}}: jest odpowiedź, więc czekanie skończyło się {{when}}",
+      "over": "Czekanie skończyło się {{when}}"
+    },
+    "apply_now": "Aplikuj teraz",
+    "wait": {
+      "title_zero": "Bez czekania",
+      "title_one": "24 godziny czekania",
+      "title_few": "{{number}} dni czekania",
+      "title_many": "{{number}} dni czekania",
+      "title_other": "{{number}} dnia czekania",
+      "during": "Aplikacja pisze CV w czasie czekania. Odpowiedź kończy je wcześniej.",
+      "at_once": "„Aplikuj teraz” wysyła zgłoszenie od razu.",
+      "for_good": "Tego, co wysłane, nie da się cofnąć.",
+      "tip": "Formularz trafia do pracodawcy",
+      "change": "Zmień czekanie w Ustawieniach, Polecenia",
+      "keep": "Czekaj dalej"
+    },
+    "head": {
+      "person": "Osoba",
+      "years": "Lata w firmie",
+      "connect": "Wasze połączenie",
+      "why": "Dlaczego aplikacja wybrała tę osobę",
+      "ask": "Prośba",
+      "person_job": "Osoba i oferta",
+      "state": "Stan",
+      "out": "Co wyszło",
+      "next": "Następny krok"
+    },
+    "not_known": "Nie wiadomo",
+    "years_tip": "{{site}} pokazuje to tylko na stronie tej osoby, a aplikacja nie otwiera żadnej strony, żeby kogoś obejrzeć.",
+    "degree": {
+      "1": "1.",
+      "2": "2.",
+      "3": "3."
+    },
+    "degree_long": "{{degree}} stopień",
+    "why_role": {
+      "hiring_manager": "Prawdopodobnie decyduje o zatrudnieniu.",
+      "peer": "Wykonuje pracę z tej oferty.",
+      "recruiter": "Rekrutuje dla firmy.",
+      "leadership": "Prowadzi zespół w firmie.",
+      "other": "Pracuje w firmie."
+    },
+    "why_near": {
+      "1": "Już w kontaktach, więc prośba jest wiadomością. Nie zużywa zaproszenia ani notatki.",
+      "2": "Łączy Was wspólny kontakt, więc ta osoba idzie wcześniej.",
+      "3": "3. stopień, więc bliższe osoby idą najpierw."
+    },
+    "standing": {
+      "found": "Znaleziona",
+      "queued": "Zaproszenie w kolejce",
+      "paused": "Wstrzymane",
+      "checking": "Sprawdzanie",
+      "invite_sent": "Zaproszenie wysłane",
+      "message_sent": "Wiadomość wysłana",
+      "no_reply": "Jeszcze bez odpowiedzi",
+      "accepted": "Przyjęte",
+      "replied": "Jest odpowiedź, Twój ruch",
+      "referred": "Polecenie wysłane",
+      "declined": "Odmowa",
+      "not_confirmed": "Niepotwierdzone"
+    },
+    "message_queued": "Wiadomość w kolejce",
+    "step": {
+      "found": "Bez prośby. Twoje ustawienie to {{number}} na ofertę.",
+      "too_late": "Bez prośby. Czekanie się skończyło.",
+      "noted": "Zaproszenie {{when}}, z prośbą w notatce.",
+      "last_note": "Zużywa ostatnią notatkę w tym miesiącu.",
+      "bare": "Zaproszenie bez notatki {{when}}. Prośba idzie po przyjęciu.",
+      "none_left": "Zaproszenie bez notatki {{when}}. Nie ma już notatek, więc prośba idzie po przyjęciu.",
+      "message": "Wiadomość z prośbą {{when}}.",
+      "soon": "Wychodzi, gdy tylko limity na to pozwolą.",
+      "reading": "Prośba poszła w notatce. Aplikacja sprawdza odpowiedzi co 6 godzin.",
+      "checking": "Aplikacja szuka jej na {{site}}.",
+      "waiting": "Aplikacja sprawdza odpowiedzi co 6 godzin. Jeśli nic się nie zmieni, archiwizacja: {{when}}.",
+      "replied": "Odpisz. Aplikacja nikomu nie odpowiada za Ciebie.",
+      "referred": "Nic więcej do zrobienia.",
+      "declined": "Ta osoba odmówiła. Aplikacja nigdy więcej jej nie prosi.",
+      "not_confirmed": "Aplikacja szukała jej na {{site}} 3 razy i nic nie znalazła. Nigdy nie wysyła prośby dwa razy."
+    },
+    "held": {
+      "signed_out": "Wstrzymane od: {{when}}. Wychodzi około 20 minut po ponownym zalogowaniu.",
+      "checkpoint": "Wstrzymane, aż przejdziesz sprawdzenie {{site}}.",
+      "to_continue": "Wstrzymane, aż naciśniesz „Wysyłaj dalej”.",
+      "off": "Wstrzymane, aż ponownie połączysz {{site}}.",
+      "until": "Wstrzymane do: {{when}}.",
+      "for_good": "Wstrzymane. {{site}} ogranicza Twoje konto na stałe.",
+      "asks_off": "Wstrzymane. Proszenie o polecenia jest wyłączone w Ustawieniach."
+    },
+    "not_asked": {
+      "never": "Nigdy nie chcesz prosić tej osoby.",
+      "stopped": "Ta prośba została przez Ciebie zatrzymana.",
+      "already_invited": "Zaproszenie do tej osoby było już od Ciebie.",
+      "asks_for_email": "{{site}} prosi o jej adres e-mail, więc nic nie wyszło.",
+      "no_invite": "{{site}} nie pozwala jej zaprosić, więc nic nie wyszło.",
+      "person_gone": "Jej strony nie ma już na {{site}}, więc nic nie wyszło.",
+      "already_connected": "Jesteście już w kontaktach, więc zaproszenie nie wyszło.",
+      "not_connected": "{{site}} nie przyjmuje wiadomości do tej osoby, więc nic nie wyszło.",
+      "draft_in_the_way": "Twoja wiadomość do tej osoby czeka niewysłana. Aplikacja jej nie ruszyła i nic nie wysłała.",
+      "not_there": "Nigdy nie pojawiła się na {{site}}, więc nic nie wyszło."
+    },
+    "read": {
+      "note": "Przeczytaj notatkę",
+      "invite": "Przeczytaj zaproszenie",
+      "message": "Przeczytaj wiadomość",
+      "thread": "Przeczytaj rozmowę",
+      "both": "Przeczytaj obie"
+    },
+    "out": {
+      "noted": "Zaproszenie z prośbą w notatce, {{number}} z {{most}} znaków.",
+      "bare": "Zaproszenie bez notatki. Prośba wychodzi po przyjęciu."
+    },
+    "stop": "Zatrzymaj tę prośbę",
+    "find": "Znajdź jeszcze 10 osób w {{company}}",
+    "finding": "Szukanie osób w {{company}}",
+    "found_none": "Aplikacja nie znalazła nikogo w {{company}}.",
+    "not_searched": "Aplikacja jeszcze nie szukała osób w {{company}}.",
+    "which": {
+      "title": "Która firma na {{site}} to {{company}}?",
+      "line": "Aplikacja szuka osób tylko w firmie, którą wybierzesz. Zapamięta twoją odpowiedź dla każdej oferty {{company}}.",
+      "none": "Żadna z nich"
+    },
+    "dialog": "Prośba o polecenie",
+    "open_on": "Otwórz na {{site}}",
+    "words": "Dokładne słowa, które wyszły",
+    "words_queued": "Dokładne słowa, które wyjdą",
+    "history": "Co się wydarzyło, od najstarszego",
+    "card": {
+      "note": "Notatka w zaproszeniu",
+      "bare": "Zaproszenie bez notatki",
+      "message": "Wiadomość",
+      "more": "Więcej szczegółów, po przyjęciu",
+      "queued": "jeszcze niewysłane",
+      "unsent": "niewysłane",
+      "short": "{{number}} z {{most}} znaków",
+      "long": "znaki: {{number}}",
+      "no_note": "Bez notatki.",
+      "notes_gone": "Bez notatki. Wyszło już {{number}} z {{number}} w miesiącu ({{when}}).",
+      "notes_taken": "Bez notatki. Wcześniej wychodzi {{number}} z {{number}} w miesiącu.",
+      "follows": "Prośba wychodzi jako wiadomość, gdy {{name}} przyjmie zaproszenie, bez limitu {{most}} znaków.",
+      "facts": "Każdy fakt jest w Twoim CV.",
+      "last_note": "Ostatnia notatka w miesiącu, {{number}} z {{number}}.",
+      "pool": "Pierwsze zdanie pochodzi z puli zdań. Aplikacja nie czytała do tego żadnego innego profilu."
+    },
+    "past": {
+      "found": "Znaleziona w wyszukiwaniu osób w {{company}}",
+      "no_profile": "Aplikacja nie otworzyła strony tej osoby.",
+      "noted": "Zaproszenie wysłane z notatką",
+      "bare": "Zaproszenie wysłane bez notatki",
+      "message": "Wiadomość wysłana",
+      "read_back": "Sprawdzone na {{site}}: {{when}}.",
+      "accepted": "Zaproszenie przyjęte",
+      "from_inbox": "Aplikacja przeczytała to na Twojej własnej stronie.",
+      "replied": "Odpowiedź: „{{quote}}”",
+      "their_words": "Słowa tej osoby, przeczytane w rozmowie. Aplikacja nie napisała odpowiedzi.",
+      "ended": "Czekanie się skończyło, a zgłoszenie poszło dalej"
+    },
+    "foot": {
+      "queued": "Jeszcze nie wyszła",
+      "queued_line": "Możesz ją zatrzymać, dopóki nie wyjdzie.",
+      "replied": "Odpowiedź piszesz Ty",
+      "pending": "Wycofanie należy do Ciebie, na {{site}}",
+      "pending_line": "Przycisk otwiera w Twojej przeglądarce listę wysłanych zaproszeń {{site}}, gdzie samodzielnie naciskasz Wycofaj. {{site}} blokuje potem nowe zaproszenie ({{name}}) nawet na 3 tygodnie.",
+      "done": "Tu nie ma już nic do zrobienia",
+      "referred": "Odpowiedź brzmi tak, a zgłoszenie poszło dalej.",
+      "nothing": "Aplikacja nie wyśle tej osobie nic więcej w sprawie tej oferty."
+    },
+    "withdraw": "Wycofaj na {{site}}",
+    "never_again": "Nigdy więcej nie proś tej osoby",
+    "off": {
+      "title": "{{site}} nie jest połączony",
+      "line_zero": "Zgłoszenia i tak wychodzą, bez polecenia.",
+      "line_one": "Zgłoszenia i tak wychodzą, bez polecenia i bez 24 godzin czekania.",
+      "line_few": "Zgłoszenia i tak wychodzą, bez polecenia i bez {{number}} dni czekania.",
+      "line_many": "Zgłoszenia i tak wychodzą, bez polecenia i bez {{number}} dni czekania.",
+      "line_other": "Zgłoszenia i tak wychodzą, bez polecenia i bez {{number}} dnia czekania.",
+      "does": "Co aplikacja z tym robi",
+      "finds": "Znajduje 1 lub 2 osoby w każdej firmie, do której aplikujesz, na przykład inżynierów z zespołu.",
+      "invites": "Wysyła każdej zaproszenie z prośbą w notatce. Gdy zabraknie notatek, prośba idzie po przyjęciu.",
+      "waits_zero": "Aplikuje od razu i nie czeka na odpowiedź.",
+      "waits_one": "Czeka na odpowiedź do 24 godzin przed wysłaniem zgłoszenia, a potem i tak je wysyła.",
+      "waits_few": "Czeka na odpowiedź do {{number}} dni przed wysłaniem zgłoszenia, a potem i tak je wysyła.",
+      "waits_many": "Czeka na odpowiedź do {{number}} dni przed wysłaniem zgłoszenia, a potem i tak je wysyła.",
+      "waits_other": "Czeka na odpowiedź do {{number}} dnia przed wysłaniem zgłoszenia, a potem i tak je wysyła.",
+      "never": "Czego nigdy nie robi",
+      "posts": "Nie publikuje, nie lajkuje i nie komentuje.",
+      "messages": "Nie pisze do nikogo o niczym innym niż polecenie do oferty, na którą aplikujesz.",
+      "sends": "Nie wysyła nigdzie Twojego logowania do {{site}}. Zostaje na tym komputerze.",
+      "risk": "Ryzyko dla Twojego konta.",
+      "risk_line": "Zasady {{site}} nie pozwalają na takie narzędzia. Aplikacja trzyma wolne, ludzkie tempo i zatrzymuje się przy każdym ostrzeżeniu, ale {{site}} może mimo to ograniczyć Twoje konto."
+    },
+    "connect": "Połącz {{site}}",
+    "sign_in": "Zaloguj się do {{site}}",
+    "empty": {
+      "title": "Jeszcze nikogo nie znaleziono",
+      "line": "„Aplikuj z poleceniem” przy ofercie zaczyna pierwszą prośbę."
+    },
+    "start": {
+      "button": "Aplikuj z poleceniem",
+      "tip_one": "Prosi {{number}} osobę o polecenie, potem wysyła zgłoszenie w ciągu: {{days}}",
+      "tip_few": "Prosi {{number}} osoby o polecenie, potem wysyła zgłoszenie w ciągu: {{days}}",
+      "tip_many": "Prosi {{number}} osób o polecenie, potem wysyła zgłoszenie w ciągu: {{days}}",
+      "tip_other": "Prosi {{number}} osoby o polecenie, potem wysyła zgłoszenie w ciągu: {{days}}",
+      "tip_at_once_one": "Prosi {{number}} osobę o polecenie i od razu wysyła zgłoszenie",
+      "tip_at_once_few": "Prosi {{number}} osoby o polecenie i od razu wysyła zgłoszenie",
+      "tip_at_once_many": "Prosi {{number}} osób o polecenie i od razu wysyła zgłoszenie",
+      "tip_at_once_other": "Prosi {{number}} osoby o polecenie i od razu wysyła zgłoszenie",
+      "line": "Pisze prośby za pomocą od 1 do 3 wywołań modelu AI."
+    },
+    "banner": {
+      "signed_out": "{{site}} wylogował Cię, zauważono: {{when}}.",
+      "waits_one": "Dzieje się tak, gdy logujesz się na innym urządzeniu. Nic nie przepadło: {{number}} prośba czeka, a zgłoszenia nadal wychodzą po swoim czekaniu.",
+      "waits_few": "Dzieje się tak, gdy logujesz się na innym urządzeniu. Nic nie przepadło: {{number}} prośby czekają, a zgłoszenia nadal wychodzą po swoim czekaniu.",
+      "waits_many": "Dzieje się tak, gdy logujesz się na innym urządzeniu. Nic nie przepadło: {{number}} próśb czeka, a zgłoszenia nadal wychodzą po swoim czekaniu.",
+      "waits_other": "Dzieje się tak, gdy logujesz się na innym urządzeniu. Nic nie przepadło: {{number}} prośby czeka, a zgłoszenia nadal wychodzą po swoim czekaniu.",
+      "goes_on": "Zgłoszenia nadal wychodzą.",
+      "checkpoint": "{{site}} chce sprawdzić, czy to Ty, zauważono: {{when}}.",
+      "checkpoint_line": "Tylko Ty możesz przejść to sprawdzenie. Prośby czekają, a zgłoszenia nadal wychodzą.",
+      "open_check": "Otwórz sprawdzenie",
+      "to_continue": "{{site}} znów działa po sprawdzeniu.",
+      "to_continue_line": "Prośby ruszą dalej, gdy dasz znać.",
+      "continue": "Wysyłaj dalej",
+      "not_now": "Nie teraz, zostaw prośby wstrzymane",
+      "throttled": "{{site}} poprosił aplikację o wolniejsze tempo: {{when}}.",
+      "limit": "{{site}} nie przyjmuje już 1 rodzaju próśb, zauważono: {{when}}.",
+      "restricted": "{{site}} ograniczył Twoje konto, zauważono: {{when}}.",
+      "until": "Wszystko, co aplikacja robi na {{site}}, jest wstrzymane do: {{when}}.",
+      "until_invites": "Zaproszenia są wstrzymane do: {{when}}.",
+      "until_messages": "Wiadomości są wstrzymane do: {{when}}.",
+      "for_good": "{{site}} nie podaje końca, więc aplikacja nic więcej tam nie robi. Zgłoszenia nadal wychodzą.",
+      "then": "Potem aplikacja wysyła dziennie najwyżej tyle zaproszeń: {{number}}.",
+      "details": "Pokaż szczegóły"
+    },
+    "sheet": {
+      "page": "Strona {{site}}",
+      "line": "To jest strona {{site}}, w osobnym Chrome aplikacji. Twój zwykły Chrome zostaje bez zmian, a aplikacja nie przechowuje twojego hasła.",
+      "waiting": "Czekanie na {{site}}",
+      "in": "Zalogowano.",
+      "again_one": "{{number}} prośba o polecenie znów wychodzi, w tym samym wolnym tempie.",
+      "again_few": "{{number}} prośby o polecenie znów wychodzą, w tym samym wolnym tempie.",
+      "again_many": "{{number}} próśb o polecenie znów wychodzi, w tym samym wolnym tempie.",
+      "again_other": "{{number}} prośby o polecenie znów wychodzi, w tym samym wolnym tempie.",
+      "ready": "Aplikacja może teraz prosić o polecenia.",
+      "failed": "Nie zalogowano",
+      "over": "Przez 15 minut nikt się nie zalogował, więc aplikacja zamknęła stronę."
+    },
+    "settings": {
+      "account": "Twój {{site}}",
+      "off": "Zgłoszenia wychodzą bez prośby o polecenie.",
+      "connected": "Połączono jako {{name}}",
+      "disconnect": "Rozłącz",
+      "disconnect_tip": "Zapomina Twoje logowanie do {{site}} na tym komputerze. Prośby, które nie wyszły, czekają na ponowne połączenie.",
+      "asks": "O co prosi",
+      "first": "Proś o polecenie przed aplikowaniem",
+      "invite": "Co mówi zaproszenie",
+      "invite_line": "Domyślnie notatka w zaproszeniu prosi o polecenie.",
+      "note": "Notatka w zaproszeniu zawiera prośbę",
+      "bare": "Zaproszenie bez notatki, a prośba po przyjęciu",
+      "people": "Osoby na ofertę",
+      "people_line": "Szuka osób z zespołu i osób blisko Ciebie.",
+      "wait": "Czekanie przed aplikowaniem",
+      "wait_line": "„Aplikuj teraz” przy ofercie pomija czekanie.",
+      "no_wait": "Nie czekaj",
+      "membership": "Twój plan w {{site}}",
+      "membership_line": "Własne limity aplikacji zależą od planu.",
+      "notes": "Notatki w zaproszeniach miesięcznie",
+      "notes_line": "{{site}} pozwala na {{number}} miesięcznie na Twoim koncie. Potem zaproszenie idzie bez notatki, a prośba po przyjęciu.",
+      "used": "Zużyto {{used}} z {{most}}",
+      "risk": "Ryzyko dla Twojego konta",
+      "back_off": "Zwolnij po sygnale",
+      "back_offs": {
+        "safest": "Najbezpieczniej",
+        "moderate": "Umiarkowanie",
+        "most_aggressive": "Najśmielej"
+      },
+      "back_off_line": {
+        "safest": "Limit spada do 80% liczby, która wywołała sygnał, i rośnie z powrotem o 10% miesięcznie.",
+        "moderate": "Limit spada do 90% liczby, która wywołała sygnał, i rośnie z powrotem o 10% miesięcznie.",
+        "most_aggressive": "Limit spada do liczby, która wywołała sygnał, i rośnie z powrotem o 10% miesięcznie. Powtórka nie wydłuża przerwy."
+      },
+      "share": "Ile z limitów wykorzystywać",
+      "share_line": "Limity to szacunek aplikacji, ile {{site}} przyjmuje od konta takiego jak Twoje.",
+      "limits": "Twoje własne limity",
+      "limits_line": "Powyżej szacunku aplikacji {{site}} chętniej ogranicza konto. Zmiana planu {{site}} usuwa twoje własne liczby.",
+      "limit_in": {
+        "hour": "{{what}} w ciągu 1 godziny",
+        "day": "{{what}} w ciągu 1 dnia",
+        "week": "{{what}} w ciągu 1 tygodnia",
+        "month": "{{what}} w ciągu 1 miesiąca"
+      },
+      "estimate": "Aplikacja szacuje {{number}}.",
+      "own": "Twoja własna liczba. Wyczyść pole, a znów liczy się szacunek aplikacji.",
+      "limit_wrong": "Wpisz liczbę całkowitą od 1 do {{most}}.",
+      "none": "Ta wersja aplikacji nie ma strony, na której może prosić."
+    },
+    "failed": {
+      "read": "Odpowiedzi nie zostały przeczytane",
+      "check": "Sprawdzanie się nie zaczęło",
+      "connect": "Logowanie się nie otworzyło",
+      "disconnect": "Konto jest nadal połączone",
+      "resume": "Prośby są nadal wstrzymane",
+      "set": "Twój wybór nie został zapisany",
+      "find": "Szukanie się nie zaczęło",
+      "stop": "Prośba nie została zatrzymana",
+      "never": "Twój wybór nie został zapisany",
+      "apply": "Zgłoszenie się nie zaczęło",
+      "start": "Zgłoszenie się nie zaczęło",
+      "link": "Strona się nie otworzyła"
+    }
   }
 }

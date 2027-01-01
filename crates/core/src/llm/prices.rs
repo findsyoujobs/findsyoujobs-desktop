@@ -337,6 +337,7 @@ mod tests {
             ("tailor", used(6_000, 3_000), 0.17),
             ("apply", used(15_244, 1_417), 0.18),
             ("mail", used(1_000, 100), 0.02),
+            ("draft", used(4_000, 300), 0.05),
         ];
         for provider in Provider::ALL {
             for model in provider.preset().models.unwrap_or_default() {

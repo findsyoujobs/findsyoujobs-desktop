@@ -1,5 +1,5 @@
 import { call } from "../api/client";
-import type { Provider, Step } from "../api/types";
+import type { Provider, Onboarding as Reached, Step } from "../api/types";
 import type { ApplicantStore } from "../applicant/store";
 import type { DiscoverStore } from "../discover/store";
 import type { ResumeStore } from "../resume/resume";
@@ -8,13 +8,13 @@ import type { ModelsStore } from "../settings/models";
 import type { WantedStore } from "../wanted/store";
 import type { ChromeStore } from "./chrome";
 
-export const steps = ["language", "model", "resume", "wanted", "chrome", "mailbox"] as const satisfies readonly Step[];
+export const steps = ["language", "model", "resume", "wanted", "chrome", "mailbox", "people"] as const satisfies readonly Step[];
 export type OpenStep = (typeof steps)[number];
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
-/** The user is at `step`, and the card has `view` open: that step, or an earlier one the user changes. */
-export type Going = { phase: "going"; step: OpenStep; view: OpenStep; saving: boolean; error: unknown };
+/** The user is at `step`, and the card has `view` open: that step, or an earlier one the user changes. `site` is where the app asks for referrals, if this build knows one. */
+export type Going = { phase: "going"; step: OpenStep; view: OpenStep; site: string | null; saving: boolean; error: unknown };
 type Finished = { phase: "finished" };
 export type OnboardingState = Loading | Unopened | Going | Finished;
 export type OnboardingStore = {
@@ -26,6 +26,11 @@ export type OnboardingStore = {
   /** Ends `step`. In the step of the AI model, `provider` gets all the work first. */
   complete: (step: OpenStep, provider?: Provider) => void;
 };
+
+/** The steps of the setup. A build that knows no site for referrals has no step for one. */
+export function stepsOf({ site }: Going): readonly OpenStep[] {
+  return site === null ? steps.filter((step) => step !== "people") : steps;
+}
 
 /** Tells if the user is past `step` when they are at `at`. */
 export function isPast(step: OpenStep, at: OpenStep): boolean {
@@ -48,27 +53,25 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
     if (state.phase === "going") show({ ...state, ...next });
   }
 
-  /** Loads `view` into the card, and closes the form of a provider. The rows of the AI model and of the job search name what the user picked, so both load for them too. The step of the mailbox names the address on the resume, which is among what the app knows of the applicant. */
+  /** Loads `view` into the card, and closes the form of a provider. The rows of the AI model and of the job search name what the user picked, so both load for them too. The step of the mailbox names the address on the resume, which is among what the app knows of the applicant, and its row names the mailbox. */
   function load(view: OpenStep): void {
     if (state.phase !== "going") return;
     change({ view, saving: false, error: undefined });
     models.edit(undefined);
     if (view === "model" || (isPast("model", state.step) && models.read().phase === "loading")) models.open();
     if (view === "wanted" || (isPast("wanted", state.step) && wanted.read().phase === "loading")) wanted.open();
-    if (view === "mailbox") {
-      mailbox.open();
-      applicant.open();
-    }
+    if (view === "mailbox" || (isPast("mailbox", state.step) && mailbox.read().phase === "loading")) mailbox.open();
+    if (view === "mailbox") applicant.open();
   }
 
   /** Opens the step the core says the user is at, or the app after the last one. */
-  function goTo(step: Step): void {
+  function goTo({ step, site }: Reached): void {
     if (step === "done") {
       models.load();
       show({ phase: "finished" });
       return;
     }
-    show({ phase: "going", step, view: step, saving: false, error: undefined });
+    show({ phase: "going", step, view: step, site, saving: false, error: undefined });
     load(step);
   }
 
@@ -82,9 +85,9 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
   async function open(): Promise<void> {
     show({ phase: "loading" });
     try {
-      const { step } = await call("onboarding.state", {});
-      if (step !== "done") chrome.open();
-      goTo(step);
+      const reached = await call("onboarding.state", {});
+      if (reached.step !== "done") chrome.open();
+      goTo(reached);
     } catch (error: unknown) {
       reportError(error);
       show({ phase: "unopened", error });
@@ -110,7 +113,7 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
         next = await call("onboarding.complete", { step: "chrome" });
       }
       if (next.step === "done") discover.open();
-      goTo(next.step);
+      goTo(next);
     } catch (error: unknown) {
       reportError(error);
       change({ saving: false, error });

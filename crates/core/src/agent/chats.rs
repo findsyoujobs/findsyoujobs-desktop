@@ -11,7 +11,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::change::{BoardStep, Change, FieldChange};
+use super::change::{BoardStep, Change, FieldChange, SourceKind};
 use super::plan::Plan;
 use super::reply::Call;
 use super::step::{Ran, stands};
@@ -148,6 +148,8 @@ pub struct ChatStep {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ChatChange {
+    /// What the source is, or null for a change of something else.
+    pub source: Option<SourceKind>,
     /// The title and the company of the job, or the board, or nothing for a setting.
     pub about: Vec<String>,
     /// The old value and the new one of each setting that changed.
@@ -247,9 +249,22 @@ pub(super) async fn changing<T: Send + 'static>(
     id: &str,
     job: impl FnOnce(&Connection, &str) -> Result<T, StoreError> + Send + 'static,
 ) -> Result<T, CoreError> {
+    changing_then(ctx, id, job, |_| ()).await
+}
+
+pub(super) async fn changing_then<T: Send + 'static>(
+    ctx: &Ctx,
+    id: &str,
+    job: impl FnOnce(&Connection, &str) -> Result<T, StoreError> + Send + 'static,
+    then: impl FnOnce(&T) + Send + 'static,
+) -> Result<T, CoreError> {
     let (tell, id) = (tell(ctx, id), id.to_owned());
     let job = move |db: &_| job(db, &id);
-    Ok(ctx.store.write_then(job, |_| tell()).await?)
+    let written = ctx.store.write_then(job, |written| {
+        then(written);
+        tell();
+    });
+    Ok(written.await?)
 }
 
 /// Tells every window that the chat changed.
@@ -309,11 +324,14 @@ fn message(
     let (text, step) = match row.role {
         Role::Tool => {
             let ran = Ran::read(&row.body)?;
-            change = Change::of(&row)?.map(|(change, state)| ChatChange {
-                about: change.about,
-                fields: change.fields,
-                can_undo: state == CardState::Open,
-            });
+            if let Some((changed, state)) = Change::of(&row)? {
+                change = Some(ChatChange {
+                    source: changed.board_steps()?.as_deref().map(SourceKind::of),
+                    about: changed.about,
+                    fields: changed.fields,
+                    can_undo: state == CardState::Open,
+                });
+            }
             let (state, error_code) = match ran.outcome {
                 Some(outcome) if outcome.state == StepState::Waiting => stands(work)?,
                 Some(outcome) => (outcome.state, outcome.code),
@@ -526,8 +544,10 @@ fn to_undo(
 }
 
 /// Keeps the user's message and queues the turn that answers it. A turn that goes on reads the message
-/// at its next step.
+/// at its next step. One that the user stopped before the message reads no more, so the message gets a
+/// turn of its own.
 pub async fn send(ctx: Ctx, input: ChatSend) -> Result<ChatCard, CoreError> {
+    let told_to_stop = ctx.runner.told_to_stop();
     let (id, text) = (input.id, input.text.trim().to_owned());
     if text.is_empty() || text.chars().count() > LONGEST_TEXT {
         let detail = format!("a message has 1 to {LONGEST_TEXT} characters");
@@ -547,6 +567,12 @@ pub async fn send(ctx: Ctx, input: ChatSend) -> Result<ChatCard, CoreError> {
         input.sees.map(|sees| json!(sees)),
     );
     let keep = move |db: &Connection, turn: &str| {
+        let goes_on = rows::get(db, &chat)?.and_then(|chat| chat.turn);
+        if let Some((goes_on, _)) = goes_on
+            && told_to_stop.contains(&goes_on)
+        {
+            rows::stopped(db, &goes_on, now)?;
+        }
         rows::name(db, &chat, name_of(&text))?;
         let message = New {
             body: &text,
