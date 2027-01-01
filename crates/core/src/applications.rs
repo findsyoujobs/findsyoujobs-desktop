@@ -58,6 +58,9 @@ pub struct ApplicationCard {
     pub is_sent: bool,
     /// Whether the candidate put it away.
     pub is_archived: bool,
+    /// Whether nothing is expected of it: nothing changed about it for 7 days, or since the candidate
+    /// marked it as settled. A later change makes it false again.
+    pub is_settled: bool,
     /// Where its tailored resume stands, or null when nobody asked for one.
     pub resume: Option<ResumeState>,
     /// Where its form stands and what that needs, or null when the form needs nothing.
@@ -296,6 +299,15 @@ pub struct MoveApplication {
     pub stage: Stage,
 }
 
+/// The input of `applications.set_settled`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct SettleApplication {
+    pub id: String,
+    pub is_settled: bool,
+}
+
 /// The input of `applications.update`.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -311,11 +323,10 @@ fn hold_of(db: &Connection, row: &Row) -> Result<Option<holds::Hold>, StoreError
     applying.map_or(Ok(None), |operation| holds::of(db, operation))
 }
 
-impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
-    type Error = CoreError;
-
-    fn try_from((row, hold): (Row, Option<holds::Hold>)) -> Result<Self, CoreError> {
+impl ApplicationCard {
+    fn at(now: i64, row: Row, hold: Option<holds::Hold>) -> Result<Self, CoreError> {
         Ok(Self {
+            is_settled: row.is_settled(now),
             resume: ResumeState::of(&row),
             form: FormState::of(&row)?,
             waits_for: hold.map(Hold::of).transpose()?,
@@ -342,6 +353,7 @@ impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
 }
 
 pub(crate) struct Found {
+    now: i64,
     row: Row,
     hold: Option<holds::Hold>,
     events: Vec<Event>,
@@ -351,7 +363,7 @@ pub(crate) struct Found {
     mails: Vec<MailSignal>,
 }
 
-pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreError> {
+pub(crate) fn find(db: &Connection, id: &str, now: i64) -> Result<Option<Found>, StoreError> {
     let Some((row, events)) = applications::get(db, id)? else {
         return Ok(None);
     };
@@ -365,6 +377,7 @@ pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreErro
         None => None,
     };
     Ok(Some(Found {
+        now,
         hold: hold_of(db, &row)?,
         row,
         events,
@@ -490,7 +503,7 @@ impl TryFrom<Found> for Application {
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
-            card: (row, found.hold).try_into()?,
+            card: ApplicationCard::at(found.now, row, found.hold)?,
             history: woven(woven(history, answered(found.sent)), replies.collect()),
         })
     }
@@ -502,17 +515,18 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> 
         rows.map(|row| Ok((hold_of(db, &row)?, row))).collect()
     };
     let rows: Vec<_> = ctx.store.read(read).await?;
+    let now = ctx.clock.now();
     Ok(Applications {
         applications: rows
             .into_iter()
-            .map(|(hold, row)| ApplicationCard::try_from((row, hold)))
+            .map(|(hold, row)| ApplicationCard::at(now, row, hold))
             .collect::<Result<_, _>>()?,
     })
 }
 
 pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
-    let id = input.id.clone();
-    let found = ctx.store.read(move |db| find(db, &id)).await?;
+    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let found = ctx.store.read(move |db| find(db, &id, now)).await?;
     known(found, input.id)
 }
 
@@ -520,9 +534,9 @@ pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, 
     let now = ctx.clock.now();
     let logged = logged(input, now)?;
     let title = logged.job.title.clone();
-    let added = ctx
-        .store
-        .write(move |db| applications::log(db, &logged, now)?.map_or(Ok(None), |id| find(db, &id)));
+    let added = ctx.store.write(move |db| {
+        applications::log(db, &logged, now)?.map_or(Ok(None), |id| find(db, &id, now))
+    });
     added
         .await?
         .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, title))?
@@ -533,7 +547,7 @@ pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Applicatio
     let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
     let moved = ctx.store.write(move |db| {
         applications::change_stage(db, &id, input.stage, by, now)?;
-        find(db, &id)
+        find(db, &id, now)
     });
     known(moved.await?, input.id)
 }
@@ -542,7 +556,7 @@ pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, Co
     let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
     let written = ctx.store.write(move |db| {
         applications::write_notes(db, &id, &input.notes, by, now)?;
-        find(db, &id)
+        find(db, &id, now)
     });
     known(written.await?, input.id)
 }
@@ -572,9 +586,18 @@ pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
     let (id, now) = (input.id.clone(), ctx.clock.now());
     let archived = ctx.store.write(move |db| {
         applications::archive(db, &id, now)?;
-        find(db, &id)
+        find(db, &id, now)
     });
     known(archived.await?, input.id)
+}
+
+pub async fn set_settled(ctx: Ctx, input: SettleApplication) -> Result<Application, CoreError> {
+    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let marked = ctx.store.write(move |db| {
+        applications::set_settled(db, &id, input.is_settled, now)?;
+        find(db, &id, now)
+    });
+    known(marked.await?, input.id)
 }
 
 pub(crate) fn known(found: Option<Found>, id: String) -> Result<Application, CoreError> {

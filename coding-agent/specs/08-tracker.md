@@ -61,6 +61,7 @@ The user tracks every application on 1 screen: what's saved, what waits on a ref
 | <a id="r8-20"></a>R8.20 | Apply with referral marks the job's company contacts as candidates for the job and queues a draft for each, up to 3 people per job (a setting). Apply now queues no draft and waits for no reply | Requirement, [`ui.md`][ui] 4.2; maintainer, 2026-12-15, the screen review, round 2. The old app's `autopilot_contacts_per_job` capped it at 2 |
 | <a id="r8-21"></a>R8.21 | Each application card has a History tab: every stage change, newest first, with the old and new stage, the time, who made it (the app or the candidate), and a link to the mail behind it. The mail body stays in the mailbox, linked by its message ID | Requirement, maintainer 2026-11-09, [design section 4.9][brief-s4.9] |
 | <a id="r8-22"></a>R8.22 | A job from an employer the candidate applied to before shows 1 line under its title: "Also applied here: Backend Engineer (Interviewing, applied Dec 2, 2026) and Software Engineer, IAM (Rejected, applied Jan 4, 2026)". Each earlier application's stage and date sit in brackets, so a title with a comma stays whole. The line opens the job's History tab, which lists each earlier application at that employer below this job's own steps, with that application's steps and times, newest first. The employer matches by its web domain, the key of company facts ([`05-discovery.md`][05discovery] [R5.32][R5.32]), or by the host of its career page. The line never blocks an apply, and the Discover list row shows nothing of it | Decision, maintainer, 2026-12-21, the screen review, round 9 |
+| <a id="r8-23"></a>R8.23 | The sidebar lists each application as a row in 1 of 3 groups: Needs you, Working or Settled. A row settles 7 days after its last change, or when the candidate or Casey marks it as settled. A later change, such as a reply, brings it back. The app stores only the mark and its time, and computes the rest. A sent application stays in Working until it settles | Requirement, the director, 2027-01-01, the board [`ThreadScreen`][canvas-rows] |
 
 ## 5. Design
 
@@ -69,13 +70,18 @@ The user tracks every application on 1 screen: what's saved, what waits on a ref
 The first slice is built: the board, the search, "Hide rejected", Add application, the detail, the stage, the notes and the history. It covers [R8.1][R8.1], [R8.4][R8.4], [R8.5][R8.5] and [R8.8][R8.8] without the files, and [R8.21][R8.21] without the mail link.
 
 - **Tables.** [`0006_applications.sql`][built-tables] creates `applications` and `application_events`. An application points at its job and copies no field of it. An event names who made the change.
-- **Actions.** `applications.list`, `applications.get`, `applications.add_manual`, `applications.move`, `applications.update`, `applications.archive`, `applications.remove` and `applications.restore`. Each write of an application and its event is 1 transaction.
+- **Actions.** `applications.list`, `applications.get`, `applications.add_manual`, `applications.move`, `applications.update`, `applications.archive`, `applications.set_settled`, `applications.remove` and `applications.restore`. Each write of an application and its event is 1 transaction.
 - **Rules.** A move to the stage the application already has writes nothing. The history follows the order of the writes, so a clock that moves back does not reorder it.
 - **1 application for 1 role.** The database holds 1 row for each job. `jobs.apply` on a job that has an application gives that one back. On another posting of the same role, it answers `already_tracked` until the user says "They're different". The check runs in the write that starts the application, so 2 callers at once start 1.
 - **Remove and undo.** `applications.remove` keeps the row with `removed_at` ([`0019_removed_applications.sql`][built-removed]), and every other query leaves it out. `applications.restore` clears it. If the removal stopped the writing of the resume, the writing starts again. A job that starts again after a removal gets the same row and the same resume. The history does not name a removal or an archive.
 - **Archive.** `applications.archive` sets `archived_at`. The switch "Show archived" shows the archived cards in their columns, each with "Bring back". A move to a stage other than Rejected, by the user or by a mail, brings a card back. "Delete forever" and the deletion after 30 days ([R8.7][R8.7]) are not built.
 - **Sent.** An application counts as sent when it has a date of sending, when it stands in Applied, Interviewing or Offer, or when a form went out or may have. The app computes this for each read.
 - **Stage.** The user moves a stage with the select in the detail. Dragging a card is not built.
+- **Settled.** `applications.set_settled` with `is_settled: true` writes the time in `settled_at` ([`0046_settled_rows.sql`][built-settled]). With `false` it writes the time in `reopened_at`, so the 7 days start again, and it clears the other mark. The core answers `is_settled` for each card, from the last change of the application ([R8.23][R8.23]):
+  - These are changes: an event of its history except of its notes, an operation that was queued for it or that ended, a mail about it, a referral ask that was made, sent or answered, and the mark that moves a row back.
+  - While an operation for it is queued, runs or waits, the 7 days do not settle it. The candidate's mark does, and the end of the operation brings the row back.
+  - A row that needs the candidate settles like any other.
+  - A mail counts from the time it arrived. If a mail arrived before the mark and the app read it after the mark, the row comes back only when that mail moves the stage.
 
 These parts are not built: the segments on a card, Priority, Found by, Deleted applications, the uploaded files, the operations in the activity, contacts, the Referrals screen and drafts.
 
@@ -157,6 +163,7 @@ ALTER TABLE settings ADD COLUMN referrals_per_job INTEGER NOT NULL DEFAULT 3;
 | `applications.list` | Free, Read | Every card with its job, stage and dates. The score, the segments, the next step and the priority join it later. The UI filters |
 | `applications.get` | Free, Read | 1 card with its documents, uploads, contacts and activity |
 | `applications.move` | Free, ReversibleWrite | [R8.4][R8.4] |
+| `applications.set_settled` | Free, ReversibleWrite | [R8.23][R8.23] |
 | `applications.update` | Free, ReversibleWrite | Notes, priority |
 | `applications.archive` | Free, ReversibleWrite | [R8.7][R8.7] |
 | `applications.remove` | Free, ReversibleWrite | [R8.10][R8.10] |
@@ -194,6 +201,7 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 | The columns query returns cards in 6 stages, hides rejected by default, and each filter narrows it | Rust integration | [R8.1][R8.1], [R8.3][R8.3] |
 | Next step for each segment combination in [`ui.md` section 4.5][ui-4.5], including a failed referral ask and a cancelled one | Rust unit | [R8.2][R8.2], [R8.11][R8.11] |
 | A move writes 1 event; the first move into Applied stamps `applied_at` and a second one doesn't change it | Rust integration | [R8.4][R8.4] |
+| A row settles by the mark or 7 days after its last change and not 1 ms earlier. Each kind of change brings it back, work on its way holds it, and a note does not bring it back | Rust integration, fake clock | [R8.23][R8.23] |
 | Activity merges events and operations in time order | Rust integration | [R8.6][R8.6] |
 | Archive, restore, delete forever; a 31-day-old archived card is purged and a 29-day-old one kept | Rust integration, fake clock | [R8.7][R8.7] |
 | Add a manual application with 2 files; the same file on 2 cards stores 1 file; removing both rows deletes it; a title and company with no link and no text returns `no_identity` | Rust integration | [R8.8][R8.8], [R8.9][R8.9] |
@@ -265,5 +273,8 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 [datamodel-3.3]: ../../../finds-you-jobs/docs/internal/data-model.md#33-networking
 [brief-s4.9]: ../docs/design/finding-jobs.md#49-the-job-search-mailbox
 [R8.22]: 08-tracker.md#r8-22
+[R8.23]: 08-tracker.md#r8-23
+[built-settled]: ../../crates/store/migrations/0046_settled_rows.sql
+[canvas-rows]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2027-01-01/README.md
 [05discovery]: 05-discovery.md
 [R5.32]: 05-discovery.md#r5-32

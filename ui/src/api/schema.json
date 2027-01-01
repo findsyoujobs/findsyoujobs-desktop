@@ -279,6 +279,10 @@
           "description": "Whether the employer has it, or may have it. The app never removes such a one.",
           "type": "boolean"
         },
+        "is_settled": {
+          "description": "Whether nothing is expected of it: nothing changed about it for 7 days, or since the candidate\nmarked it as settled. A later change makes it false again.",
+          "type": "boolean"
+        },
         "job_id": {
           "type": "string"
         },
@@ -360,6 +364,7 @@
         "score",
         "is_sent",
         "is_archived",
+        "is_settled",
         "resume",
         "form",
         "waits_for",
@@ -7861,6 +7866,24 @@
       "title": "Settle",
       "type": "object"
     },
+    "SettleApplication": {
+      "additionalProperties": false,
+      "description": "The input of `applications.set_settled`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "is_settled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "is_settled"
+      ],
+      "title": "SettleApplication",
+      "type": "object"
+    },
     "Shortened": {
       "properties": {
         "after": {
@@ -9267,6 +9290,22 @@
           "properties": {
             "input": {
               "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.set_settled": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SettleApplication"
             },
             "output": {
               "$ref": "#/$defs/Application"
@@ -11005,6 +11044,7 @@
         "applications.move",
         "applications.remove",
         "applications.restore",
+        "applications.set_settled",
         "applications.update",
         "apply.code",
         "apply.get",

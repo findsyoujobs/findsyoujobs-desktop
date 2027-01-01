@@ -333,6 +333,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, documents::restore),
     },
     ActionSpec {
+        name: "applications.set_settled",
+        description: "Marks 1 application as settled, or as not settled. A settled row stands in the sidebar's group Settled. The application keeps its stage, the app still reads its mail, and a later change brings the row back",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::SettleApplication>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::set_settled),
+    },
+    ActionSpec {
         name: "applications.update",
         description: "Replaces the notes of 1 application",
         cost: Cost::Free,

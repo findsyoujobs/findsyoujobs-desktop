@@ -244,6 +244,7 @@ test.each<[Language, string, string]>([
 
 test.each<[string, string[], string, string]>([
   ["jobs.apply", ["AI Engineer", "Halcyon Labs"], "Application started", "AI Engineer at Halcyon Labs"],
+  ["applications.set_settled", ["AI Engineer", "Halcyon Labs"], "Application changed", "AI Engineer at Halcyon Labs"],
   ["applications.archive", ["AI Engineer", "Halcyon Labs"], "Archived", "AI Engineer at Halcyon Labs"],
   ["applications.remove", ["AI Engineer", "Halcyon Labs"], "Application removed", "AI Engineer at Halcyon Labs"],
   ["jobs.trash", ["AI Engineer", "Halcyon Labs"], "Trashed", "AI Engineer at Halcyon Labs"],
@@ -260,6 +261,12 @@ test("a moved application says from where to where", async () => {
   const fields = [{ name: "stage", from: ["applied"], to: ["interviewing"] }];
   const { log } = await openChat([message("They replied."), step("applications.move", "Move it", "done", { change: { source: null, about: ["AI Engineer", "Halcyon Labs"], can_undo: true, fields } })]);
   expect(within(log.getByRole("region", { name: "AI Engineer at Halcyon Labs" })).getByText("Where it stands. Before: Applied. Now: Interviewing.")).toBeTruthy();
+});
+
+test("a settled application says so", async () => {
+  const fields = [{ name: "is_settled", from: ["false"], to: ["true"] }];
+  const { log } = await openChat([message("Settle it."), step("applications.set_settled", "Settle it", "done", { change: { source: null, about: ["AI Engineer", "Halcyon Labs"], can_undo: true, fields } })]);
+  expect(within(log.getByRole("region", { name: "AI Engineer at Halcyon Labs" })).getByText("Settled. Before: Off. Now: On.")).toBeTruthy();
 });
 
 test("R1.18: the log and the cards break no accessibility rule, also from right to left", async () => {

@@ -134,6 +134,7 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
                 "applied_at": SENT,
                 "is_sent": true,
                 "is_archived": false,
+                "is_settled": false,
                 "stage_since": at,
                 "score": null,
                 "resume": null,
@@ -611,5 +612,41 @@ async fn an_application_the_candidate_sent_and_logged_is_archived_and_never_remo
             "{action}"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_23_the_mark_settles_a_row_in_the_list_and_a_later_change_brings_it_back() -> Outcome {
+    let folder = TempDir::new()?;
+    let app = Opened::at(&folder)?;
+    let id = app.log(tideline()).await?;
+    let listed = async || {
+        let list = app.run("applications.list", json!({})).await?;
+        Ok::<_, ErrorCode>(list["applications"][0]["is_settled"].clone())
+    };
+    let mark = |is_settled: bool| json!({ "id": id, "is_settled": is_settled });
+    assert_eq!(listed().await, Ok(json!(false)));
+    let marked = app.run("applications.set_settled", mark(true)).await;
+    let card = marked.map_err(|code| format!("{code:?}"))?["card"].clone();
+    assert_eq!(
+        (&card["is_settled"], &card["stage"]),
+        (&json!(true), &json!("applied"))
+    );
+    assert_eq!(listed().await, Ok(json!(true)));
+    app.sql("UPDATE applications SET settled_at = settled_at - 1")
+        .await?;
+    let moved = json!({ "id": id, "stage": "interviewing" });
+    let moved = app.dispatcher.dispatch("applications.move", moved).await?;
+    assert_eq!(moved["card"]["is_settled"], false);
+    app.sql("UPDATE application_events SET created_at = created_at - 7 * 86400000")
+        .await?;
+    assert_eq!(listed().await, Ok(json!(true)));
+    let back = app
+        .dispatcher
+        .dispatch("applications.set_settled", mark(false));
+    assert_eq!(back.await?["card"]["is_settled"], false);
+    let nobody = json!({ "id": NOBODY, "is_settled": true });
+    let refused = app.run("applications.set_settled", nobody).await;
+    assert_eq!(refused, Err(ErrorCode::UnknownApplication));
     Ok(())
 }

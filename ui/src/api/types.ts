@@ -1269,6 +1269,10 @@ export interface Contract {
       input: ApplicationInput;
       output: Application;
     };
+    "applications.set_settled": {
+      input: SettleApplication;
+      output: Application;
+    };
     "applications.update": {
       input: ApplicationNotes;
       output: Application;
@@ -1900,6 +1904,11 @@ export interface ApplicationCard {
    * Whether the employer has it, or may have it. The app never removes such a one.
    */
   is_sent: boolean;
+  /**
+   * Whether nothing is expected of it: nothing changed about it for 7 days, or since the candidate
+   * marked it as settled. A later change makes it false again.
+   */
+  is_settled: boolean;
   job_id: string;
   /**
    * What the newest mail says that is about this application and no other.
@@ -2085,6 +2094,13 @@ export interface Applications {
 export interface MoveApplication {
   id: string;
   stage: ApplicationStage;
+}
+/**
+ * The input of `applications.set_settled`.
+ */
+export interface SettleApplication {
+  id: string;
+  is_settled: boolean;
 }
 /**
  * The input of `applications.update`.
@@ -4758,7 +4774,7 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "job_id", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
@@ -4767,6 +4783,7 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
     "id": readString(fields["id"], child(at, "id"), fail),
     "is_archived": readBoolean(fields["is_archived"], child(at, "is_archived"), fail),
     "is_sent": readBoolean(fields["is_sent"], child(at, "is_sent"), fail),
+    "is_settled": readBoolean(fields["is_settled"], child(at, "is_settled"), fail),
     "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
     "news": (fields["news"] === null ? null : readApplicationNews(fields["news"], child(at, "news"), fail)),
     "open_questions": readInteger(fields["open_questions"], child(at, "open_questions"), fail, 0, 4294967295),
@@ -6742,6 +6759,14 @@ export function readSettle(value: unknown, at: string, fail: Fail): Settle {
   };
 }
 
+export function readSettleApplication(value: unknown, at: string, fail: Fail): SettleApplication {
+  const fields = readFields(value, at, fail, ["id", "is_settled"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "is_settled": readBoolean(fields["is_settled"], child(at, "is_settled"), fail),
+  };
+}
+
 export function readShortened(value: unknown, at: string, fail: Fail): Shortened {
   const fields = readFields(value, at, fail, ["after", "before"]);
   return {
@@ -7086,6 +7111,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "applications.move": (value, fail) => readApplication(value, "", fail),
   "applications.remove": (value, fail) => readNoOutput(value, "", fail),
   "applications.restore": (value, fail) => readApplication(value, "", fail),
+  "applications.set_settled": (value, fail) => readApplication(value, "", fail),
   "applications.update": (value, fail) => readApplication(value, "", fail),
   "apply.code": (value, fail) => readApplicationForm(value, "", fail),
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),

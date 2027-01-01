@@ -113,6 +113,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             (
+                "applications.set_settled",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "applications.update",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -727,6 +733,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "applications.archive" | "applications.get" => json!({ "id": "application-1" }),
             "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
+            "applications.set_settled" => json!({ "id": "application-1", "is_settled": true }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
             "browser.choose" => json!({ "id": "a-1", "option": "on" }),
             "browser.click" => json!({ "id": "a-1" }),

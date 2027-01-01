@@ -12,12 +12,29 @@ use crate::mail;
 use crate::ops::{RequestedBy, State, named};
 use crate::{StoreError, new_id};
 
+const SETTLES_AFTER_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
+
 macro_rules! cards {
     () => {
         "SELECT a.id, job.title, job.company, a.stage, a.origin, a.applied_at,
             last.created_at AS stage_since, job.canonical_url, job.location_text, a.notes,
             a.job_id, job.score,
             a.archived_at IS NOT NULL AS is_archived,
+            a.settled_at,
+            max(ifnull(a.reopened_at, 0),
+                (SELECT max(created_at) FROM application_events
+                    WHERE application_id = a.id AND kind <> 'notes'),
+                ifnull((SELECT max(ifnull(finished_at, created_at)) FROM operations
+                    WHERE application_id = a.id), 0),
+                ifnull((SELECT max(m.received_at) FROM mail_applications AS t
+                    JOIN mails AS m ON m.id = t.mail_id WHERE t.application_id = a.id), 0),
+                ifnull((SELECT max(ifnull(sent_at, created_at)) FROM referral_asks
+                    WHERE application_id = a.id), 0),
+                ifnull((SELECT max(r.read_at) FROM referral_asks AS ask
+                    JOIN replies AS r ON r.contact_id = ask.contact_id
+                    WHERE ask.application_id = a.id), 0)) AS changed_at,
+            EXISTS (SELECT 1 FROM operations WHERE application_id = a.id
+                AND state IN ('queued', 'running', 'waiting')) AS has_work,
             a.applied_at IS NOT NULL OR a.stage IN ('applied', 'interviewing', 'offer')
                 OR EXISTS (SELECT 1 FROM apply_runs WHERE application_id = a.id AND status IN
                     ('submitting', 'submitted', 'already_applied', 'unconfirmed')) AS is_sent,
@@ -62,6 +79,8 @@ const START: &str = "INSERT INTO applications (id, job_id, stage, origin)
 const REMOVE: &str = "UPDATE applications SET removed_at = ?2, archived_at = NULL WHERE id = ?1";
 const ARCHIVE: &str = "UPDATE applications SET archived_at = ?2
     WHERE id = ?1 AND removed_at IS NULL AND archived_at IS NULL";
+const SETTLE: &str = "UPDATE applications SET settled_at = iif(?2, ?3, NULL),
+    reopened_at = iif(?2, NULL, ?3) WHERE id = ?1 AND removed_at IS NULL";
 const RESTORE: &str = "UPDATE applications SET removed_at = NULL, archived_at = NULL
     WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM job_twins AS t
         JOIN applications AS a ON a.job_id = t.twin_id
@@ -107,6 +126,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     START,
     REMOVE,
     ARCHIVE,
+    SETTLE,
     RESTORE,
     STOPPED,
     GOING,
@@ -247,6 +267,12 @@ pub struct Application {
     pub score: Option<u8>,
     /// Whether the candidate put it away.
     pub is_archived: bool,
+    /// When the candidate marked it as settled.
+    pub settled_at: Option<i64>,
+    /// When something last changed about it, the candidate's own notes left out.
+    pub changed_at: i64,
+    /// Whether an operation for it is on its way.
+    pub has_work: bool,
     /// Whether the employer has it, or may have it.
     pub is_sent: bool,
     /// Whether the app keeps a tailored resume for it.
@@ -265,6 +291,14 @@ pub struct Application {
     pub news: Option<News>,
     /// Whether a mail came that the candidate did not see beside it.
     pub has_new_mail: bool,
+}
+
+impl Application {
+    /// Whether nothing is expected of it at `now`: nothing changed since the candidate marked it, or for 7 days.
+    pub fn is_settled(&self, now: i64) -> bool {
+        self.settled_at.is_some_and(|at| at >= self.changed_at)
+            || (!self.has_work && now >= self.changed_at.saturating_add(SETTLES_AFTER_MS))
+    }
 }
 
 /// How the newest try to send a form ended, or where it is.
@@ -401,6 +435,17 @@ pub fn remove(db: &Connection, id: &str, now: i64) -> Result<Vec<String>, StoreE
 /// Puts an application away. It keeps its stage and its job.
 pub fn archive(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
     db.execute(ARCHIVE, (id, now))?;
+    Ok(())
+}
+
+/// Keeps the candidate's word that the row of an application is settled, or that it is not.
+pub fn set_settled(
+    db: &Connection,
+    id: &str,
+    is_settled: bool,
+    now: i64,
+) -> Result<(), StoreError> {
+    db.execute(SETTLE, (id, is_settled, now))?;
     Ok(())
 }
 
@@ -579,6 +624,9 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         notes: row.get("notes")?,
         score: row.get("score")?,
         is_archived: row.get("is_archived")?,
+        settled_at: row.get("settled_at")?,
+        changed_at: row.get("changed_at")?,
+        has_work: row.get("has_work")?,
         is_sent: row.get("is_sent")?,
         has_resume: row.get("has_resume")?,
         is_resume_old: row.get("is_resume_old")?,
