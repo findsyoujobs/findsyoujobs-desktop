@@ -16,18 +16,22 @@ use crate::waits::{Failure, MINUTE, within};
 const AFTER_THE_HANG_BEGAN: &str = "new Promise((done) => setTimeout(done, 10))";
 const HALF_A_SECOND: Deadline = Deadline::lasting(Duration::from_millis(500));
 
-async fn still_works(tab: &Tab) -> Outcome {
+pub async fn still_works(tab: &Tab) -> Outcome {
     assert_eq!(read(tab, "1 + 1").await?, json!(2));
     Ok(())
 }
 
 /// Stops the 1 process of `running`. Nothing but SIGKILL ends a process that is stopped.
-fn stop(running: &[String]) -> Outcome {
+pub fn stop(running: &[String]) -> Outcome {
+    signal("-STOP", running)
+}
+
+fn signal(name: &str, running: &[String]) -> Outcome {
     let [process] = running else {
         return Err(format!("1 process is expected, not {running:?}").into());
     };
-    let stopped = Command::new("kill").args(["-STOP", process]).status()?;
-    assert!(stopped.success(), "{stopped}");
+    let sent = Command::new("kill").args([name, process]).status()?;
+    assert!(sent.success(), "{name}: {sent}");
     Ok(())
 }
 
@@ -91,14 +95,16 @@ async fn a_load_that_never_ends_stops_at_its_deadline() -> Outcome {
 }
 
 #[tokio::test]
-async fn a_tab_that_never_opens_ends_with_browser_timed_out_after_10_s() -> Outcome {
+async fn a_tab_that_does_not_open_beside_another_ends_with_browser_timed_out_after_10_s() -> Outcome
+{
     const LIMIT: Duration = Duration::from_secs(10);
     const MOMENT: Duration = Duration::from_millis(1);
     let (clock, hands) = chrome_clock(0);
     let mut waits = hands.waits();
     let rig = Rig::with_clock(clock).await?;
-    let _holds_chrome_open = rig.at(Jar::Profile, "blur.html").await?;
-    stop(&rig.chromes("chrome")?)?;
+    let neighbour = rig.at(Jar::Profile, "blur.html").await?;
+    let chrome = rig.chromes("chrome")?;
+    stop(&chrome)?;
     let mut opens = pin!(refused(rig.host()?.open(Jar::Profile)));
     let limit = waits.wait_for(|waits| waits.contains(&LIMIT));
     select! {
@@ -114,7 +120,9 @@ async fn a_tab_that_never_opens_ends_with_browser_timed_out_after_10_s() -> Outc
     hands.run(MOMENT);
     let refusal = within(MINUTE, opens).await??;
     assert_eq!(CoreError::from(refusal).code(), ErrorCode::BrowserTimedOut);
-    Ok(())
+    assert_eq!(rig.chromes("chrome")?, chrome);
+    signal("-CONT", &chrome)?;
+    still_works(&neighbour).await
 }
 
 #[tokio::test]
