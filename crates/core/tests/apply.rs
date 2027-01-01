@@ -1007,14 +1007,20 @@ fn said_of(steps: &Value) -> Vec<(&str, &str)> {
 
 /// The label and the state of each field on the last page of a run.
 fn fields_of(steps: &Value) -> Vec<(String, String)> {
+    last_page(steps)
+        .map(|field| (said(field, "label"), said(field, "state")))
+        .collect()
+}
+
+fn last_page(steps: &Value) -> impl Iterator<Item = &Value> {
     let steps = steps["steps"].as_array().into_iter().flatten();
     let mut pages = steps.filter(|step| step["kind"] == "page");
     let fields = pages.next_back().and_then(|page| page["fields"].as_array());
-    let word = |field: &Value, name| field[name].as_str().unwrap_or_default().to_owned();
-    let fields = fields.into_iter().flatten();
-    fields
-        .map(|field| (word(field, "label"), word(field, "state")))
-        .collect()
+    fields.into_iter().flatten()
+}
+
+fn said(field: &Value, name: &str) -> String {
+    field[name].as_str().unwrap_or_default().to_owned()
 }
 
 #[tokio::test]
@@ -1162,8 +1168,14 @@ async fn r9_17_a_pause_that_was_taken_back_stops_nothing() -> Outcome {
 #[tokio::test]
 async fn r9_5_the_steps_wait_while_the_candidate_has_the_page() -> Outcome {
     let (app, _employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
-    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
-    let is_taken = |steps: &Value| said_of(steps).iter().any(|(kind, _)| *kind == "taken");
+    listed(&app, &id, |steps| {
+        let mut fields = last_page(steps);
+        fields.any(|field| {
+            field["state"] == "typing" && said(field, "answer").starts_with(TAKES_LONG_TO_TYPE)
+        })
+    })
+    .await?;
+    let page = app.given_away(&id, Value::is_object).await?;
     let steps = listed(&app, &id, is_taken).await?;
     let waits = [
         ("opened", "done"),
@@ -1172,12 +1184,8 @@ async fn r9_5_the_steps_wait_while_the_candidate_has_the_page() -> Outcome {
         ("submit", "planned"),
     ];
     assert_eq!(said_of(&steps), waits);
-    let busy = ["typing", "writing"];
-    assert!(
-        fields_of(&steps)
-            .iter()
-            .all(|(_, state)| !busy.contains(&state.as_str()))
-    );
+    assert!(!is_busy(&steps), "{steps:#}");
+    app.press_in_the_first_name(&page, "k", 75).await?;
     app.call("browser.hand_back", json!({ "page": page }))
         .await?;
     app.ended(&id).await?;
@@ -1185,7 +1193,38 @@ async fn r9_5_the_steps_wait_while_the_candidate_has_the_page() -> Outcome {
     let over = ["opened", "page", "taken", "handed_back"].map(|kind| (kind, "done"));
     let ended = [&over[..], &[("pressed", "waiting")]].concat();
     assert_eq!(said_of(&steps), ended);
+    let by_the_app = |label: &str| {
+        let mut own = last_page(&steps).filter(|field| field["label"] == label);
+        own.next().map(|field| field["filled_at"].is_i64())
+    };
+    assert_eq!(by_the_app("First Name"), Some(false), "{steps:#}");
+    assert_eq!(by_the_app("Last Name"), Some(true));
     app.closed().await
+}
+
+#[tokio::test]
+async fn r9_5_no_answer_is_being_written_while_the_candidate_has_the_page() -> Outcome {
+    let (app, _employer, id) = posted(NICE).await?;
+    let (never, asked, _open) = Reply::nothing().hold();
+    app.llm.script(never);
+    app.start(&id).await?;
+    app.soon(true, async { Ok(asked.await?) }).await?;
+    listed(&app, &id, is_busy).await?;
+    app.given_away(&id, Value::is_object).await?;
+    let steps = listed(&app, &id, is_taken).await?;
+    assert!(!is_busy(&steps), "{steps:#}");
+    app.closed().await
+}
+
+fn is_taken(steps: &Value) -> bool {
+    said_of(steps).iter().any(|(kind, _)| *kind == "taken")
+}
+
+fn is_busy(steps: &Value) -> bool {
+    let fields = fields_of(steps).into_iter();
+    fields
+        .map(|(_, state)| state)
+        .any(|state| state == "typing" || state == "writing")
 }
 
 /// The steps of a run, once the list is as `is_it` says.
@@ -1377,7 +1416,6 @@ async fn r9_5_a_page_that_the_candidate_turns_keeps_its_number_and_its_fields() 
     let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
     let (app, _employer, id) = answering(NICE_IN_2_PAGES, &said, "Kafka").await?;
     let page = app.given_away(&id, Value::is_object).await?;
-    let is_taken = |steps: &Value| said_of(steps).iter().any(|(kind, _)| *kind == "taken");
     let before = pages_of(&listed(&app, &id, is_taken).await?);
     assert_eq!(before.len(), 1);
     assert!(before[0].1.len() > 3, "{before:?}");
@@ -1427,6 +1465,8 @@ async fn r9_5_a_form_that_the_candidate_takes_before_the_app_read_it_begins_at_p
 #[tokio::test]
 async fn r11_25_a_run_that_stops_to_ask_keeps_what_it_decided_and_what_it_asks() -> Outcome {
     let (app, employer, id) = posted(NICE).await?;
+    let one = json!({ "answers": [{ "id": 1, "answer": "Brightwater" }] });
+    app.llm.script(streamed(&one.to_string()));
     let form = app.applied(&id).await?;
     assert_eq!(form["runs"][0]["status"], "waiting_for_user");
     let steps = app.call("apply.steps", json!({ "id": id })).await?;
@@ -1444,6 +1484,10 @@ async fn r11_25_a_run_that_stops_to_ask_keeps_what_it_decided_and_what_it_asks()
         &json!("planned"),
     ];
     assert_eq!(of("Email"), Some(decided));
+    let left_empty = [&json!(""), &json!("left_empty"), &json!("empty")];
+    assert_eq!(of("LinkedIn Profile"), Some(left_empty));
+    let by_the_model = [&json!("Brightwater"), &json!("model"), &json!("planned")];
+    assert_eq!(of("Current Employer Name"), Some(by_the_model));
     let asked = form["questions"].as_array().into_iter().flatten();
     let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
     assert!(asked.len() > 3, "{asked:?}");
