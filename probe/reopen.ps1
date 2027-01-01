@@ -9,7 +9,7 @@ function Open([string]$log) {
   $began = [Diagnostics.Stopwatch]::StartNew(); $shown = -1
   while (-not $p.HasExited -and $began.ElapsedMilliseconds -lt 60000) {
     $p.Refresh()
-    if ($p.MainWindowHandle -ne 0 -and $shown -lt 0 -and (Browsers) -ge 3) { $shown = $began.ElapsedMilliseconds }
+    if ($shown -lt 0 -and $p.MainWindowTitle -eq 'Finds you jobs' -and (Browsers) -ge 3) { $shown = $began.ElapsedMilliseconds }
     if ($shown -ge 0 -and $began.ElapsedMilliseconds -gt $shown + 700) { break }
     Start-Sleep -Milliseconds 20
   }
