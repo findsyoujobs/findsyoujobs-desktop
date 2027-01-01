@@ -13,7 +13,7 @@ use std::process::{self, ExitStatus};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use chrome::{CHROME, Profile};
+use chrome::{CHROME, Profile, launch};
 use findsyoujobs_cdp::commands::browser::{Close, GetVersion};
 use findsyoujobs_cdp::commands::runtime::{CreateIsolatedWorld, Evaluate, ExecutionContextId};
 use findsyoujobs_cdp::commands::target::{
@@ -21,7 +21,7 @@ use findsyoujobs_cdp::commands::target::{
     CreateTarget, DisposeBrowserContext, SetAutoAttach, TargetCreated, TargetDestroyed, TargetId,
 };
 use findsyoujobs_cdp::{
-    CdpError, Chrome, Client, Command, Event, EventKind, LaunchError, SessionId, launch,
+    CdpError, Chrome, Client, Command, Event, EventKind, LaunchError, SessionId,
 };
 use program::write_program;
 use serde::Serialize;
