@@ -198,4 +198,5 @@ impl OpCtx {
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 mod alone_test;
