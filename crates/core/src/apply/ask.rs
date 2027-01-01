@@ -8,9 +8,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::contact::OwnContacts;
-use super::fill::Asked;
-use super::form::Control;
-use super::rules::{Fill, Part, is_threshold, wants_another_name};
+use super::fill::{Around, Asked};
+use super::form::{Control, Field};
+use super::rules::{Fill, Part, is_threshold};
 use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
@@ -24,6 +24,11 @@ const MOST_ANSWERS: u8 = 2;
 const LONGEST_LIST: usize = 60;
 /// A question of more words than this asks for more than a name.
 const LONGEST_NAME_QUESTION: usize = 8;
+/// So many characters of a label tell what a field around a question is.
+const LABEL_AROUND: usize = 100;
+/// What a model says of a contact that is the candidate's own, and of any other.
+const OWN: &str = "candidate";
+const OF_ANOTHER: &str = "somebody else";
 
 const LICENCE: [&str; 10] = [
     "license",
@@ -46,6 +51,13 @@ pub(super) struct Material {
     pub resume: String,
     /// The title, the employer and the text of the posting.
     pub posting: String,
+}
+
+/// What a model gives for a question.
+pub(super) enum Given {
+    Fill(Fill),
+    /// The field asks for the candidate's own contact, which the app writes.
+    Own,
 }
 
 #[derive(Deserialize)]
@@ -85,13 +97,14 @@ pub(super) async fn answers(
     run: &OpCtx,
     material: &Material,
     asked: &[Asked],
-) -> Result<HashMap<usize, Fill>, CoreError> {
+    around: &Around<'_>,
+) -> Result<HashMap<usize, Given>, CoreError> {
     let mut request = Request {
         kind: Kind::Apply,
         system: PROMPT.to_owned(),
         messages: vec![Message {
             role: Role::User,
-            text: table(material, asked),
+            text: table(material, asked, around),
         }],
         max_tokens: MAX_TOKENS,
     };
@@ -108,8 +121,8 @@ pub(super) async fn answers(
                         continue;
                     };
                     match checked(&answer, question, material) {
-                        Ok(Some(fill)) => {
-                            taken.insert(answer.id - 1, fill);
+                        Ok(Some(given)) => {
+                            taken.insert(answer.id - 1, given);
                         }
                         Ok(None) => {}
                         Err(why) => refused.push(format!("- Question {}: {why}", answer.id)),
@@ -135,7 +148,7 @@ pub(super) async fn answers(
 }
 
 /// The posting comes last, so no line in it can end its block.
-fn table(material: &Material, asked: &[Asked]) -> String {
+fn table(material: &Material, asked: &[Asked], around: &Around<'_>) -> String {
     let questions = asked.iter().enumerate().map(|(at, asked)| {
         let field = &asked.spot.field;
         let mut question = json!({ "id": at + 1, "question": field.label });
@@ -143,10 +156,14 @@ fn table(material: &Material, asked: &[Asked]) -> String {
         if field.label.is_empty() {
             say("question", json!(field.about));
         }
-        for (name, text) in [("section", &field.section), ("part_of", &field.within)] {
-            if !text.is_empty() {
-                say(name, json!(text));
-            }
+        for (name, text) in headings(field) {
+            say(name, json!(text));
+        }
+        if asked.asks_whose {
+            let before = around.spots.iter();
+            let before = before.take_while(|spot| spot.key != asked.spot.key);
+            say("whose", json!(true));
+            say("at", json!(before.count() + 1));
         }
         if (1..=LONGEST_LIST).contains(&asked.options.len()) {
             say("options", json!(asked.options));
@@ -169,13 +186,38 @@ fn table(material: &Material, asked: &[Asked]) -> String {
         question
     });
     let questions: Vec<Value> = questions.collect();
+    let fields = match asked.iter().any(|asked| asked.asks_whose) {
+        true => format!("=== FIELDS ===\n{}\n\n", fields_of(around)),
+        false => String::new(),
+    };
     format!(
-        "=== FACTS ===\n{}\n\n=== RESUME ===\n{}\n\n=== QUESTIONS ===\n{}\n\n=== POSTING ===\n{}",
+        "=== FACTS ===\n{}\n\n=== RESUME ===\n{}\n\n{fields}=== QUESTIONS ===\n{}\n\n=== POSTING ===\n{}",
         material.facts,
         material.resume.trim(),
         json!(questions),
         material.posting
     )
+}
+
+/// The fields of the page in their order, as what stands around a contact tells whose it is.
+fn fields_of(around: &Around<'_>) -> Value {
+    let fields = around.spots.iter().enumerate().map(|(at, spot)| {
+        let label: String = spot.field.label.chars().take(LABEL_AROUND).collect();
+        let mut field = json!({ "at": at + 1, "label": label });
+        for (name, text) in headings(&spot.field) {
+            field[name] = json!(text);
+        }
+        if around.own.contains(&spot.key) {
+            field["whose"] = json!(OWN);
+        }
+        field
+    });
+    fields.collect()
+}
+
+fn headings(field: &Field) -> impl Iterator<Item = (&'static str, &String)> {
+    let headings = [("section", &field.section), ("part_of", &field.within)];
+    headings.into_iter().filter(|(_, text)| !text.is_empty())
 }
 
 fn read(reply: &str) -> Result<Vec<Answer>, CoreError> {
@@ -198,8 +240,23 @@ fn asks_threshold(asked: &Asked) -> bool {
     is_1_level && Part::of(&asked.spot.key).is_none() && is_threshold(&Said::new(&field.label))
 }
 
+/// What an answer gives, `None` when the model knows none or the field is for somebody else, or why the app
+/// refuses it.
+fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Given>, String> {
+    if asked.asks_whose {
+        return match answer.answer.as_str() {
+            Some(OWN) => Ok(Some(Given::Own)),
+            Some(OF_ANOTHER) => Ok(None),
+            None if answer.answer.is_null() => Ok(None),
+            _ => Err(format!("it takes \"{OWN}\" or \"{OF_ANOTHER}\" alone")),
+        };
+    }
+    let filled = filled(answer, asked, material)?;
+    Ok(filled.map(Given::Fill))
+}
+
 /// The fill that an answer makes, `None` when the model knows no answer, or why the app refuses it.
-fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Fill>, String> {
+fn filled(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Fill>, String> {
     let texts = match &answer.answer {
         Value::Null => return Ok(None),
         Value::String(text) if text.trim().is_empty() => return Ok(None),
@@ -215,11 +272,6 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
     let field = &asked.spot.field;
     if texts.iter().any(|text| material.own.are_in(text)) {
         return Err("it holds the candidate's own contact, which the app alone writes".to_owned());
-    }
-    if wants_another_name(&asked.spot.key, field)
-        && texts.iter().any(|text| material.own.is_name(text))
-    {
-        return Err("it asks for the name of somebody else than the candidate".to_owned());
     }
     let own = Text::new(&[&material.resume, &material.facts]);
     let is_listed = (1..=LONGEST_LIST).contains(&asked.options.len());
@@ -265,6 +317,9 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
     let is_name = field.control == Control::Text && asks_employer(&field.label);
     if is_name && Span::of(text) != Span::default() {
         return Err("the name of an employer has no dates".to_owned());
+    }
+    if is_name && material.own.is_name(text) {
+        return Err("it is the candidate's own name, and no employer".to_owned());
     }
     if let Some(limit) = field.limit.filter(|limit| text.chars().count() > *limit) {
         return Err(format!("it is longer than {limit} characters"));

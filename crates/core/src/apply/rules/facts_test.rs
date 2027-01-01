@@ -414,14 +414,8 @@ fn r11_4_a_field_under_a_heading_gets_only_what_that_heading_is_about() {
         let asked = of("Education", label, Control::Text);
         assert_eq!(says(&me, &asked, &[]), answer, "{label}");
     }
-    for (section, label) in [
-        ("Work Experience", "Location"),
-        ("Professional references", "Email"),
-        ("Emergency contact", "Name"),
-    ] {
-        let asked = of(section, label, Control::Text);
-        assert_eq!(says(&me, &asked, &[]), "asks a model", "{section}");
-    }
+    let asked = of("Work Experience", "Location", Control::Text);
+    assert_eq!(says(&me, &asked, &[]), "asks a model");
 }
 
 fn key(section: &str, label: &str) -> FieldKey {
@@ -442,7 +436,7 @@ fn under(section: &str, within: &str, label: &str) -> Field {
 }
 
 #[test]
-fn r11_4_the_contact_of_an_employer_or_a_reference_gets_no_fact_of_the_candidate() {
+fn r11_4_the_contact_of_an_employer_gets_no_fact_of_the_candidate() {
     let mut me = known_well();
     me.facts.street = "7 Palm Road".to_owned();
     for jobs in [&[][..], &["Engineer, Brightwater, 2021 - Present"]] {
@@ -463,8 +457,6 @@ fn r11_4_the_contact_of_an_employer_or_a_reference_gets_no_fact_of_the_candidate
                 "",
                 "Employer #1 Phone Number",
             ),
-            ("Reference 1", "", "Phone"),
-            ("Personal References", "Address", "City"),
         ] {
             let asked = under(section, within, label);
             let says = says(&me, &asked, &[]);
@@ -543,7 +535,6 @@ fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
     let served = of("Military Service", "From:", "Date");
     let available = of("", "Available start date:", "Date");
     let there = of("Work Experience", "", "Location");
-    let theirs = of("References", "Referee 1", "Email");
     for (asked, shown, others) in [
         (
             born,
@@ -564,11 +555,6 @@ fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
             there,
             "Location (Engineer, Brightwater, 2021 - Present)",
             [of("", "", "Location"), of("Address", "", "Location")],
-        ),
-        (
-            theirs,
-            "References Referee 1: Email",
-            [of("", "", "Email"), of("References", "Referee 2", "Email")],
         ),
     ] {
         let secret = told(&me, &asked, &[], "Secret");
@@ -682,16 +668,26 @@ fn r11_4_the_phone_of_an_employer_that_no_resume_names_never_becomes_the_candida
 fn r11_4_each_person_and_each_job_under_1_heading_keeps_an_answer_of_its_own() {
     let mut me = known_well();
     me.about.jobs = vec!["Engineer, Brightwater, 2021 - Present".to_owned()];
-    for (section, within, label, shown) in [
-        ("References:", "", "Phone", "References: Phone"),
+    for (section, within, label, may_be_of_another, shown) in [
+        (
+            "References:",
+            "",
+            "Phone",
+            true,
+            "References: Phone (Kelpie Pay)",
+        ),
         (
             "Employment Experience",
             "From",
             "Date",
+            false,
             "Employment Experience From: Date",
         ),
     ] {
-        let field = under(section, within, label);
+        let field = Field {
+            may_be_of_another,
+            ..under(section, within, label)
+        };
         let nth = |nth| {
             let key = FieldKey {
                 nth,

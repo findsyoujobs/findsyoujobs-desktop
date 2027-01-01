@@ -6,9 +6,9 @@ use std::error::Error;
 use serde::Deserialize;
 
 use super::facts_test::known_well;
-use super::tests::{answered, field, read_in_order, says_at, told};
+use super::tests::{answered, field, read_in_order, says_at};
 use super::*;
-use crate::apply::contact::mark_those_of_another;
+use crate::apply::contact::mark_those_that_may_be_of_another;
 
 const OWN: [(&str, &str); 5] = [
     ("Phone Number", "writes +91 9876543210"),
@@ -90,7 +90,6 @@ fn r11_4_on_9_recorded_forms_the_candidates_own_contact_goes_in_no_field_of_some
         "cooksbuffetdeland.com | Personal Information |  | Street Address | writes 7 Palm Road",
         "cooksbuffetdeland.com | Personal Information |  | ZIP / Postal Code | writes 411001",
         "cooksbuffetdeland.com | Personal Information |  | Phone | writes +91 9876543210",
-        "cooksbuffetdeland.com | Personal Information |  | Cell Phone | writes +91 9876543210",
         "cooksbuffetdeland.com | Personal Information |  | Email Address | writes asha@example.com",
         "www.tlcnurseries.com | Positions available: |  | Email | writes asha@example.com",
         "www.tlcnurseries.com | Positions available: |  | Address | writes 7 Palm Road",
@@ -109,10 +108,6 @@ fn r11_4_on_9_recorded_forms_the_candidates_own_contact_goes_in_no_field_of_some
         "230987663193064 | Available Positions & Job Descriptions | Current Address | Postal / Zip Code | writes 411001",
         "230987663193064 | Available Positions & Job Descriptions |  | Email Address example@example.com | writes asha@example.com",
         "230987663193064 | Available Positions & Job Descriptions |  | Phone Number | writes +91 9876543210",
-        "91694358314161 | D.I.J. Construction, Inc. | Address | Address Street Address | writes 7 Palm Road",
-        "91694358314161 | D.I.J. Construction, Inc. | Address | Postal / Zip Code | writes 411001",
-        "91694358314161 | D.I.J. Construction, Inc. |  | Email example@example.com | writes asha@example.com",
-        "91694358314161 | D.I.J. Construction, Inc. |  | Phone Number | writes +91 9876543210",
         "242356519912056 | Employment Application | Address | Address Street Address | writes 7 Palm Road",
         "242356519912056 | Employment Application | Address | Postal / Zip Code | writes 411001",
         "242356519912056 | Employment Application |  | Main phone number Please enter a valid phone number. | writes +91 9876543210",
@@ -130,44 +125,80 @@ fn r11_4_on_9_recorded_forms_the_candidates_own_name_goes_in_no_field_of_somebod
         "cooksbuffetdeland.com | Personal Information |  | First Name | writes Asha",
         "cooksbuffetdeland.com | Personal Information |  | Last Name | writes Verma",
         "www.tlcnurseries.com | Positions available: |  | Name | writes Asha Verma",
-        "www.tlcnurseries.com | Positions available: |  | Full Name | writes Asha Verma",
         "240984503967165 |  | Full Name | Last Name | writes Verma",
-        "240984503967165 | EQUAL EMPLOYMENT OPPORTUNITY QUESTIONAIRE | Full Name | Last Name | writes Verma",
         "252054690935158 |  | Name | Last Name | writes Verma",
-        "262155971495063 | Applicant Information | Legal Full Name | Last Name | writes Verma",
-        "262155971495063 | Substance Abuse Policy Acknowledgement | Applicant / Employee Printed Name | Last Name | writes Verma",
         "230987663193064 | Available Positions & Job Descriptions | Full Name | Last Name | writes Verma",
         "261665564731059 | Driver Information |  | Last Name | writes Verma",
         "261665564731059 | Driver Information |  | First Name | writes Asha",
-        "91694358314161 | D.I.J. Construction, Inc. | Name | Last Name | writes Verma",
-        "91694358314161 | Driver's License Request Form | Name as shown on Driver's License | Last Name | writes Verma",
     ];
     assert_eq!(given, expected, "{given:#?}");
     Ok(())
 }
 
+/// The candidate's own contact comes first, as on each of the 922 recorded forms.
 #[test]
-fn r11_4_a_heading_that_names_somebody_else_keeps_the_candidates_own_contact_out() {
+fn r11_4_a_contact_under_any_other_heading_may_be_of_somebody_else() {
+    let own = OWN.map(|(_, says)| says);
     for named in [
         "Supervisor",
-        "Manager",
+        "Supervisor 1",
+        "Manager Information",
+        "Referencia 1",
+        "Contacto de emergencia",
+        "Persons who have known you for at least 3 years and are no relatives",
+        "Neighbour",
         "Company",
-        "Spouse",
-        "Parent",
-        "Guardian",
-        "Referrer",
         "Current Employer",
         "Next of kin",
-        "Landlord",
-        "Recruiter",
         "Emergency Contact",
         "Reference 1",
-        "Employment History",
+        "Acknowledgement",
     ] {
-        for theirs in [block(named, ""), block("", named)] {
-            let says = each(&at_home(), theirs);
-            assert_eq!(says, ["asks a model"; 5], "{named}");
+        let personal = "Personal Information";
+        for (section, within) in [
+            (named, ""),
+            ("", named),
+            (personal, named),
+            (named, "Address"),
+        ] {
+            let mut page = block(personal, "");
+            page.extend(block(section, within));
+            let says = each(&at_home(), page);
+            assert_eq!(says[..5], own, "{section} {within}");
+            assert_eq!(says[5..], ["asks whose"; 5], "{section} {within}");
         }
+    }
+    let mut page = block("Personal Information", "");
+    page.extend(block("Employment History", ""));
+    assert_eq!(each(&at_home(), page)[5..], ["asks a model"; 5]);
+}
+
+/// Forms of no recording: the contact of somebody else comes first, and the candidate's own under a heading that
+/// the app does not know.
+#[test]
+fn r11_4_the_first_contact_may_be_of_somebody_else_when_the_form_asks_for_it_again() {
+    let mut page = block("Contacto de emergencia", "");
+    page.extend(block("Informaci\u{f3}n personal", ""));
+    assert_eq!(each(&at_home(), page), ["asks whose"; 10]);
+    let mut page = block("Supervisor", "");
+    page.extend(block("Personal Information", ""));
+    let says = each(&at_home(), page);
+    assert_eq!(says[..5], ["asks whose"; 5]);
+    assert_eq!(says[5..], OWN.map(|(_, says)| says));
+}
+
+#[test]
+fn r11_4_a_contact_that_the_form_asks_for_again_may_be_of_somebody_else() {
+    for (again, says) in [
+        ("Confirm Email", "asks whose"),
+        ("Cell Phone", "asks whose"),
+        ("Full Name", "asks whose"),
+        ("Confirm your email", "writes asha@example.com"),
+    ] {
+        let mut page = vec![under("Application", "", "First Name")];
+        page.extend(block("Application", ""));
+        page.push(under("Application", "", again));
+        assert_eq!(each(&at_home(), page)[6], says, "{again}");
     }
 }
 
@@ -192,27 +223,8 @@ fn r11_4_a_label_that_names_somebody_else_gets_no_contact_of_the_candidate() {
 }
 
 #[test]
-fn r11_4_after_the_candidates_own_contact_a_heading_that_does_not_name_them_is_about_somebody_else()
-{
+fn r11_4_a_heading_that_names_the_candidate_or_nobody_is_over_the_candidates_own_contact() {
     let own = OWN.map(|(_, says)| says);
-    for (section, within) in [
-        ("Neighbour", ""),
-        ("Personal Information", "Neighbour"),
-        ("Landlord", "Address"),
-    ] {
-        let mut page = block("Personal Information", "");
-        page.extend(block(section, within));
-        let says = each(&at_home(), page);
-        assert_eq!(says[..5], own, "{section} {within}");
-        assert_eq!(says[5..], ["asks a model"; 5], "{section} {within}");
-    }
-    let address_first = vec![
-        under("", "", "Phone Number"),
-        under("Neighbour", "", "Street Address"),
-        under("Neighbour", "", "Phone Number"),
-    ];
-    let says = each(&at_home(), address_first);
-    assert_eq!(says[1..], ["asks a model"; 2]);
     for section in [
         "Personal Information",
         "My information",
@@ -224,10 +236,11 @@ fn r11_4_after_the_candidates_own_contact_a_heading_that_does_not_name_them_is_a
         "Submit your application",
         "",
     ] {
-        let mut page = block("Senior Civil Engineer (Onsite)", "");
+        let mut page = vec![under("Senior Civil Engineer (Onsite)", "", "Full Name")];
         page.extend(block(section, ""));
         let says = each(&at_home(), page);
-        assert_eq!(says[5..], own, "{section}");
+        assert_eq!(says[0], "writes Asha Verma", "{section}");
+        assert_eq!(says[1..], own, "{section}");
     }
 }
 
@@ -238,27 +251,24 @@ fn r11_4_a_later_page_knows_what_the_pages_before_it_asked_the_candidate() {
         let page = read.iter_mut().map(|(key, field)| (&*key, field));
         let asked_before = read_in_order(block("Personal Information", ""));
         let asked_before = asked_before.iter();
-        let asked_before = asked_before.filter_map(|(key, _)| Contact::of_the_candidate(key));
-        mark_those_of_another(page.collect(), &asked_before.collect::<Vec<_>>());
+        let asked_before = asked_before.filter_map(|(key, field)| Contact::asked_by(key, field));
+        mark_those_that_may_be_of_another(page.collect(), &asked_before.collect::<Vec<_>>());
         let says = read
             .iter()
             .map(|(key, field)| says_at(&at_home(), key, field, &[]));
         says.collect::<Vec<_>>()
     };
-    assert_eq!(on_page_2("Neighbour"), ["asks a model"; 5]);
-    assert_eq!(on_page_2("My information"), OWN.map(|(_, says)| says));
+    assert_eq!(on_page_2("Neighbour"), ["asks whose"; 5]);
+    assert_eq!(on_page_2("My information"), ["asks whose"; 5]);
 }
 
 #[test]
-fn r11_4_a_second_field_with_the_same_words_under_1_heading_gets_no_contact_of_the_candidate() {
+fn r11_4_of_2_people_under_1_heading_only_the_first_is_surely_the_candidate() {
     let mut page = block("Positions available:", "");
     page.extend(block("Positions available:", ""));
-    page.push(under("Positions available:", "", "Cell Phone"));
     let says = each(&at_home(), page);
-    let own = OWN.map(|(_, says)| says);
-    assert_eq!(says[..5], own);
-    assert_eq!(says[5..10], ["asks a model"; 5]);
-    assert_eq!(says[10], own[0]);
+    assert_eq!(says[..5], OWN.map(|(_, says)| says));
+    assert_eq!(says[5..], ["asks whose"; 5]);
 }
 
 #[test]
@@ -330,7 +340,7 @@ fn r11_4_the_order_of_1_form_tells_nothing_of_the_next_form() {
     me.learned = vec![answered(asking, "+91 22 4000 1234")];
     assert_eq!(says_at(&me, &key, &field, &[]), "writes +91 22 4000 1234");
     me.company = "Tideline Systems".to_owned();
-    assert_eq!(says_at(&me, &key, &field, &[]), "asks a model");
+    assert_eq!(says_at(&me, &key, &field, &[]), "asks whose");
 }
 
 #[test]
@@ -358,10 +368,24 @@ fn r11_4_a_date_or_a_name_of_somebody_else_keeps_its_heading() {
             "Supervisor: Last Name",
             under("", "", "Last Name"),
         ),
+        (
+            "References",
+            "Referee 1",
+            "Email",
+            "References Referee 1: Email",
+            under("References", "Referee 2", "Email"),
+        ),
     ] {
-        let theirs = told(&me, &under(section, within, label), &[], "Theirs");
-        assert_eq!(theirs.asking.label, shown);
-        me.learned = vec![theirs];
+        let page = [
+            under("", "", "Email"),
+            under(section, "", "Full Name"),
+            under(section, within, label),
+        ];
+        let (key, theirs) = read_in_order(page.to_vec()).remove(2);
+        let asking = me.asking(&key, &theirs, &[]);
+        assert_eq!(asking.label, format!("{shown} (Kelpie Pay)"));
+        me.learned = vec![answered(asking, "Theirs")];
+        assert_eq!(says_at(&me, &key, &theirs, &[]), "writes Theirs");
         assert_ne!(each(&me, vec![own]), ["writes Theirs"], "{shown}");
     }
 }

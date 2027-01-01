@@ -446,9 +446,13 @@ impl App {
 }
 
 fn questions(request: &Received) -> Option<Vec<Value>> {
+    told_under("QUESTIONS", request)
+}
+
+fn told_under(title: &str, request: &Received) -> Option<Vec<Value>> {
     let body = request.json().ok()?;
     let prompt = body["messages"].as_array()?.last()?["content"].as_str()?;
-    let (_, rest) = prompt.split_once("=== QUESTIONS ===\n")?;
+    let (_, rest) = prompt.split_once(&format!("=== {title} ===\n"))?;
     serde_json::from_str(rest.lines().next()?).ok()
 }
 
@@ -865,7 +869,7 @@ async fn r11_4_a_model_that_writes_the_candidates_own_name_for_an_employer_is_to
     let requests = app.llm.requests();
     let refusals = requests.iter().map(|one| {
         let body = String::from_utf8_lossy(&one.body);
-        body.matches("the name of somebody else").count()
+        body.matches("the candidate's own name").count()
     });
     let refusals: Vec<_> = refusals.filter(|count| *count > 0).collect();
     assert_eq!(refusals, [3], "{:#}", form["runs"][0]);
@@ -894,6 +898,97 @@ async fn r11_4_the_second_address_on_a_form_does_not_get_the_candidates_street()
         ["7 Palm Road", "applicant", "", "left_empty"].map(|text| json!(text));
     let expected = [(&street, &applicant), (&blank, &left)];
     assert_eq!(addresses, expected, "{:#}", form["runs"][0]);
+    app.closed().await
+}
+
+/// D.A. Davidson's form asks for the candidate's name, email and phone, then for the same once more, and then for
+/// 2 references.
+#[tokio::test]
+async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidates_own() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/lever-references.html");
+    let app = App::ready().await?;
+    app.stops_before_submit(true).await?;
+    let mut own = facts();
+    own["street"] = json!("7 Palm Road");
+    own["postal_code"] = json!("411001");
+    app.call("applicant.save", own).await?;
+    app.llm.otherwise(|asked| {
+        let asked = questions(asked).unwrap_or_default().into_iter();
+        let asked = asked.filter(|one| one["whose"] == true);
+        let answers = asked.map(|one| {
+            let whose = match one["section"] == "References" {
+                true => "somebody else",
+                false => "candidate",
+            };
+            json!({ "id": one["id"], "answer": whose })
+        });
+        streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
+    });
+    let (_employer, id) = application_on(&app, form, "Pune, India").await?;
+    app.applied(&id).await?;
+
+    let requests = app.llm.requests();
+    let told: Vec<_> = requests
+        .iter()
+        .filter_map(|one| told_under("FIELDS", one))
+        .collect();
+    let [fields] = &told[..] else {
+        return Err(format!("{} calls gave the model the fields", told.len()).into());
+    };
+    let own = fields.iter().filter(|one| one["whose"] == "candidate");
+    let own: Vec<_> = own.map(|one| one["label"].clone()).collect();
+    assert_eq!(own, ["Full name", "Email", "Phone", "Street", "Zip Code"]);
+    let asked = open_questions(&app).await?;
+    let asked = asked.iter().map(|one| one["label"].as_str());
+    let asked: Option<Vec<_>> = asked.collect();
+    let of_each = [
+        "References: 1. Name (InMobi)",
+        "References: Relationship (InMobi)",
+        "References: Email Address (InMobi)",
+        "References: Phone Number (InMobi)",
+        "References: How long have you know this reference? (InMobi)",
+        "References: 2. Name (InMobi)",
+        "References: Relationship (InMobi) (2)",
+        "References: Email Address (InMobi) (2)",
+        "References: Phone Number (InMobi) (2)",
+        "References: How long have you know this reference? (InMobi) (2)",
+    ];
+    assert_eq!(asked, Some(of_each.to_vec()));
+
+    let theirs = [
+        (of_each[7], "ravi@example.com"),
+        (of_each[8], "+91 22 4000 5678"),
+        (of_each[0], "Meera Nair"),
+        (of_each[2], "meera@example.com"),
+        (of_each[3], "+91 22 4000 1234"),
+        (of_each[5], "Ravi Menon"),
+    ];
+    app.candidate_says(&theirs, "").await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().into_iter().flatten();
+    let texts = answers.filter(|one| {
+        let label = one["label"].as_str().unwrap_or_default();
+        ["Name", "name", "Email", "Phone"]
+            .iter()
+            .any(|word| label.contains(word))
+    });
+    let texts: Vec<_> = texts.map(|one| [&one["label"], &one["answer"]]).collect();
+    let expected = [
+        ["Full name", "Asha Verma"],
+        ["Email", "asha@example.com"],
+        ["Phone", "+91 98765 43210"],
+        ["First name", "Asha"],
+        ["Last name", "Verma"],
+        ["Email Address", "asha@example.com"],
+        ["Phone Number", "+91 98765 43210"],
+        ["1. Name", "Meera Nair"],
+        ["Email Address", "meera@example.com"],
+        ["Phone Number", "+91 22 4000 1234"],
+        ["2. Name", "Ravi Menon"],
+        ["Email Address", "ravi@example.com"],
+        ["Phone Number", "+91 22 4000 5678"],
+    ];
+    assert_eq!(texts, expected, "{:#}", form["runs"][0]);
     app.closed().await
 }
 

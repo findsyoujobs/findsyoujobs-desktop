@@ -9,7 +9,7 @@ use findsyoujobs_store::applicant::{Asking, Question};
 use findsyoujobs_store::apply::{Kind, Source};
 use findsyoujobs_store::people::Referrer;
 
-use super::contact::{Contact, NOT_OF_A_SCHOOL, OwnContacts};
+use super::contact::{Contact, NOT_OF_A_SCHOOL, OwnContacts, is_signed_with_a_name};
 use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, is_year, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
@@ -113,6 +113,8 @@ pub(super) enum Decision {
     Leave,
     /// No rule knows the answer, and a model may.
     AskModel,
+    /// It asks for a contact, and the form may mean somebody else than the candidate.
+    AskWhose,
     /// The candidate alone knows the answer.
     AskCandidate,
     /// So does the candidate, and the app asks in its own words, so that the answer fits other forms.
@@ -700,27 +702,6 @@ const EMPLOYMENT_OF_THE_PAST: [&str; 10] = [
     "prior",
     "recent",
 ];
-const RELATIONS: [&str; 8] = [
-    "guardian", "kin", "parent", "parents", "referral", "referrer", "relative", "spouse",
-];
-const ROLES: [&str; 6] = [
-    "company",
-    "employer",
-    "landlord",
-    "manager",
-    "recruiter",
-    "supervisor",
-];
-const REFERENCES: [&str; 5] = [
-    "emergency",
-    "referee",
-    "referees",
-    "reference",
-    "references",
-];
-const WHICH_ONE: [&str; 9] = [
-    "current", "direct", "former", "last", "most", "or", "previous", "recent", "your",
-];
 pub(super) const COUNTRY: [&str; 6] = [
     "country",
     "country region",
@@ -758,7 +739,7 @@ impl ToSign {
         if is_private(label) {
             return None;
         }
-        let is_own = Part::of(key).is_none() && !is_about_another(key);
+        let is_own = Part::of(key).is_none();
         if field.dates_signature || label.is_any(&DATE_SIGNED) {
             return is_own.then_some(Self::Date);
         }
@@ -766,11 +747,9 @@ impl ToSign {
             return None;
         }
         let help = Said::new(&field.about);
-        let heading = Said::new(&format!("{} {}", key.section, key.within));
-        let is_signed_there = is_own && (field.signs || heading.has("disability"));
         let is_line = label.is_any(&SIGNATURE)
             || label.has_any(&TYPE_NAME)
-            || is_signed_there && label.is_any(&FULL_NAME);
+            || is_signed_with_a_name(key, field);
         let line = match is_line {
             true => label,
             false if label.has_any(&CONSENT) && help.has_any(&TYPE_NAME) => &help,
@@ -798,7 +777,9 @@ impl Me {
             false => label.saying(&Said::new(&self.company), "this company"),
         };
         let line = ToSign::of(key, field, &asked);
-        if let Some(signed) = line.and_then(|line| self.signed(field, line)) {
+        if !field.may_be_of_another
+            && let Some(signed) = line.and_then(|line| self.signed(field, line))
+        {
             return signed;
         }
         let asking = self.asking(key, field, options);
@@ -821,6 +802,9 @@ impl Me {
                 true => missing(field),
                 false => Decision::AskCandidate,
             };
+        }
+        if field.may_be_of_another && (line.is_some() || Contact::asked_by(key, field).is_some()) {
+            return Decision::AskWhose;
         }
         if let Some(permit) = self.permit(field, &label, options) {
             return permit;
@@ -859,7 +843,7 @@ impl Me {
             Some(_) if !is_own_terms => self
                 .head(key)
                 .and_then(|head| self.entry(head, field, &label, options)),
-            None if field.is_of_another || is_about_another(key) => None,
+            None if field.may_be_of_another => None,
             _ => {
                 let has_city = self
                     .place
@@ -932,8 +916,7 @@ impl Me {
         let under =
             |heading: &str| format!("{}: {}", heading.trim().trim_end_matches(':'), field.label);
         let heading = format!("{} {}", key.section, key.within);
-        let is_of_another =
-            is_about_another(key) || field.is_of_another && !Said::new(&heading).key().is_empty();
+        let is_of_another = field.may_be_of_another && !Said::new(&heading).key().is_empty();
         let label = if is_part && !is_unknown && !is_of_another {
             under(&field.within)
         } else if is_unknown
@@ -1484,7 +1467,7 @@ impl Me {
     /// its own.
     pub fn asking(&self, key: &FieldKey, field: &Field, options: &[String]) -> Asking {
         let asked = self.asked(key, field);
-        let (words, label) = match field.is_of_another {
+        let (words, label) = match field.may_be_of_another {
             true => only_for(&asked, "at", &self.company),
             false => self.question(&asked),
         };
@@ -2168,38 +2151,6 @@ fn numbers_a_job(heading: &str) -> bool {
     matches!(words[..], ["experience" | "employer", number] if number.parse::<usize>().is_ok())
 }
 
-/// Whether the heading and the label say that a field is about someone else than the candidate. A heading
-/// such as "Referral" also stands over questions to the candidate.
-pub(super) fn is_about_another(key: &FieldKey) -> bool {
-    let heading = Said::new(&format!("{} {}", key.section, key.within));
-    let is_role = |part: &String| {
-        let part = Said::new(part);
-        part.has_any(&ROLES) && part.without(&ROLES).is_only(&WHICH_ONE)
-    };
-    let label = Said::new(&key.label);
-    let asks_who = Contact::of(&label).is_some()
-        || label.is_any(&PART_OF_DATE)
-        || label.has_any(&["date of birth", "birth date", "dob"]);
-    heading.count() <= LONGEST_HEADING
-        && (heading.has_any(&REFERENCES)
-            || asks_who
-                && (heading.has_any(&RELATIONS) || is_role(&key.section) || is_role(&key.within)))
-}
-
-/// Whether the candidate's own name is a wrong answer to a field that no rule fills.
-pub(super) fn wants_another_name(key: &FieldKey, field: &Field) -> bool {
-    let label = Said::new(&key.label);
-    let names_another = [
-        &REFERENCES[..],
-        &RELATIONS,
-        &ROLES,
-        &["referred", "supervisors"],
-    ];
-    field.is_of_another
-        || is_about_another(key)
-        || names_another.iter().any(|words| label.has_any(words))
-}
-
 /// Whether a field is about a high school, by its own words or by the heading over it.
 fn is_about_high_school(key: &FieldKey) -> bool {
     let label = Said::new(&key.label);
@@ -2447,7 +2398,7 @@ mod referral_test;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::apply::contact::mark_those_of_another;
+    use crate::apply::contact::mark_those_that_may_be_of_another;
     use std::collections::HashMap;
 
     use crate::applicant::WorkRight;
@@ -2510,7 +2461,7 @@ mod tests {
             choices: Vec::new(),
             twins: 0,
             dates_signature: false,
-            is_of_another: false,
+            may_be_of_another: false,
         }
     }
 
@@ -2521,7 +2472,7 @@ mod tests {
             read.push((key, field));
         }
         let page = read.iter_mut().map(|(key, field)| (&*key, field));
-        mark_those_of_another(page.collect(), &[]);
+        mark_those_that_may_be_of_another(page.collect(), &[]);
         read
     }
 
@@ -2565,6 +2516,7 @@ mod tests {
             Decision::Fill(fill, _) => format!("fills {fill:?}"),
             Decision::Leave => "leaves it".to_owned(),
             Decision::AskModel => "asks a model".to_owned(),
+            Decision::AskWhose => "asks whose".to_owned(),
             Decision::AskCandidate => "asks the candidate".to_owned(),
             Decision::AskOnce(asked, _) => format!("asks once: {}", asked.join(" | ")),
             Decision::NeedsFile => "needs a file".to_owned(),
@@ -3410,12 +3362,14 @@ mod tests {
     }
 
     fn asks_no_name_of_the_candidate(section: &str, within: &str, signs: bool) {
+        let name = || field("Name", Control::Text, true);
         let other = Field {
             section: section.to_owned(),
             within: within.to_owned(),
             signs,
-            ..field("Name", Control::Text, true)
+            ..name()
         };
+        let (key, other) = read_in_order(vec![name(), other]).remove(1);
         let worked = || {
             let mut ada = ada();
             ada.about.jobs = vec!["Analyst, Engine Works, Mar 2021 - Present".to_owned()];
@@ -3423,10 +3377,14 @@ mod tests {
         };
         let mut half = worked();
         half.facts.last_name.clear();
-        let typed = gave(worked(), &field("Name", Control::Text, true), "Ada King");
+        let typed = gave(worked(), &name(), "Ada King");
+        let asks = match Part::of(&key) {
+            Some(_) => "asks a model",
+            None => "asks whose",
+        };
         for me in [worked(), half, typed] {
-            let says = says(&me, &other, &[]);
-            assert_eq!(says, "asks a model", "{section} {within}");
+            let says = says_at(&me, &key, &other, &[]);
+            assert_eq!(says, asks, "{section} {within}");
         }
     }
 
@@ -3494,18 +3452,23 @@ mod tests {
     fn a_date_of_a_job_or_of_another_person_is_not_the_day_of_the_submit() {
         let mut ada = ada();
         ada.about.jobs = vec!["Analyst, Engine Works, Mar 2021 - Present".to_owned()];
-        for (section, day) in [
-            ("Work Experience 1", "asks a model"),
-            ("References", "asks a model"),
-            ("Signature", "writes 25 December 2026"),
+        for (section, names, day) in [
+            ("Work Experience 1", &["Name"][..], "asks a model"),
+            ("References", &["Name"], "asks whose"),
+            ("Signature", &[], "writes 25 December 2026"),
         ] {
             let below = |label| Field {
                 section: section.to_owned(),
                 ..to_sign(label, true)
             };
-            assert_eq!(says(&ada, &below("Date"), &[]), day, "{section}");
-            let signed = says(&ada, &below(RUBRIK), &[]);
-            assert_eq!(signed, "writes Ada Lovelace", "{section}");
+            let mut page = vec![placed("", "", "Name")];
+            page.extend(names.iter().map(|name| placed(section, "", name)));
+            page.extend([below(RUBRIK), below("Date")]);
+            let read = read_in_order(page);
+            let says = read.iter().rev().take(2);
+            let says = says.map(|(key, field)| says_at(&ada, key, field, &[]));
+            let says: Vec<String> = says.collect();
+            assert_eq!(says, [day, "writes Ada Lovelace"], "{section}");
         }
     }
 

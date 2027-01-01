@@ -4,8 +4,7 @@
 
 use super::form::{Control, Field, FieldKey};
 use super::rules::{
-    COUNTRY, FIRST_NAME, FULL_NAME, LAST_NAME, PHONE, Part, REGION, asks_city, is_about_another,
-    question_of,
+    COUNTRY, FIRST_NAME, FULL_NAME, LAST_NAME, PHONE, Part, REGION, asks_city, question_of,
 };
 use super::words::Said;
 
@@ -165,7 +164,9 @@ const AROUND_THE_FORM_OR_THE_LAW: [&str; 21] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Contact {
-    Name,
+    FullName,
+    FirstName,
+    LastName,
     Email,
     Phone,
     Street,
@@ -182,11 +183,10 @@ impl Contact {
         let bare = question.without(&AROUND);
         let asks = |names: &[&str]| bare.asks_for(names);
         let of_no_school = bare.saying(&Said::new(NOT_OF_A_SCHOOL), "");
-        let is_name = |names: &[&str]| question.is_any(names);
         match () {
-            () if is_name(&FULL_NAME) || is_name(&FIRST_NAME) || is_name(&LAST_NAME) => {
-                Some(Self::Name)
-            }
+            () if question.is_any(&FULL_NAME) => Some(Self::FullName),
+            () if question.is_any(&FIRST_NAME) => Some(Self::FirstName),
+            () if question.is_any(&LAST_NAME) => Some(Self::LastName),
             () if of_no_school.asks_for(&EMAIL) => Some(Self::Email),
             () if asks(&PHONE) => Some(Self::Phone),
             () if asks(&POSTAL_CODE) => Some(Self::PostalCode),
@@ -210,60 +210,141 @@ impl Contact {
         }
     }
 
-    pub fn of_the_candidate(key: &FieldKey) -> Option<Self> {
-        if Part::of(key).is_some() || is_about_another(key) {
-            return None;
-        }
-        Some(match Self::of(&question_of(key))? {
-            Self::WholeAddress => Self::Street,
-            Self::CityAndPostalCode => Self::PostalCode,
-            asked => asked,
-        })
-    }
-}
-
-pub(super) fn mark_those_of_another(
-    page: Vec<(&FieldKey, &mut Field)>,
-    asked_on_earlier_pages: &[Contact],
-) {
-    let holds_text = |field: &Field| {
-        !matches!(
+    /// The contact that a field for text asks for. One in a job or a degree of the resume, and a name that signs
+    /// the form, is none.
+    pub fn asked_by(key: &FieldKey, field: &Field) -> Option<Self> {
+        let is_text = matches!(field.control, Control::Text | Control::LongText);
+        let takes_no_words = matches!(
             field.control,
             Control::Checkbox
                 | Control::Checkboxes
                 | Control::Radio
                 | Control::Buttons
                 | Control::File
-        )
-    };
-    let page = page.into_iter().filter(|(_, field)| holds_text(field));
-    let page = page.filter_map(|(key, field)| Some((Contact::of_the_candidate(key)?, key, field)));
-    let page: Vec<_> = page.collect();
-    let mut own: Vec<(Contact, &FieldKey)> = Vec::new();
-    let mut theirs: Vec<(&str, &str)> = Vec::new();
-    for (asked, key, _) in &page {
-        let has_asked = || own.iter().filter(|(one, _)| one == asked);
-        let is_second = *asked != Contact::Name
-            && (asked_on_earlier_pages.contains(asked) || has_asked().next().is_some());
-        let is_known = |heading: &String, of: fn(&FieldKey) -> &String| {
-            names_nobody_else(heading) || has_asked().any(|(_, one)| of(one) == heading)
-        };
-        let is_own = asks_the_candidate(key)
-            || is_known(&key.section, |one| &one.section)
-                && is_known(&key.within, |one| &one.within);
-        match is_second && !is_own {
-            true => theirs.push((&key.section, &key.within)),
-            false => own.push((*asked, key)),
+        );
+        let question = question_of(key);
+        let is_list_of_codes = !is_text && question.has("code") && question.has_any(&PHONE);
+        let is_no_contact = Part::of(key).is_some() || is_signed_with_a_name(key, field);
+        if takes_no_words || is_list_of_codes || is_no_contact {
+            return None;
         }
+        Some(match Self::of(&question)? {
+            Self::WholeAddress => Self::Street,
+            Self::CityAndPostalCode => Self::PostalCode,
+            asked => asked,
+        })
     }
-    for (_, key, field) in page {
-        let is_theirs = theirs.contains(&(&key.section, &key.within)) && !asks_the_candidate(key);
-        field.is_of_another = is_theirs || key.nth > 0;
+
+    fn is_name(self) -> bool {
+        matches!(self, Self::FullName | Self::FirstName | Self::LastName)
+    }
+
+    /// A street or a city can be another one of the candidate's own.
+    fn reaches_a_person(self) -> bool {
+        self.is_name() || matches!(self, Self::Email | Self::Phone)
+    }
+
+    /// Whether one of `asked` asks for this contact too. A full name holds a first and a last name.
+    fn is_among(self, asked: &[Self]) -> bool {
+        let are_names = |one: Self| self.is_name() && one.is_name();
+        let is_whole = |one: Self| self == Self::FullName || one == Self::FullName;
+        let mut asked = asked.iter().copied();
+        asked.any(|one| one == self || are_names(one) && is_whole(one))
     }
 }
 
-fn asks_the_candidate(key: &FieldKey) -> bool {
+/// Marks each field that may ask for somebody else than the candidate. A contact is the candidate's own in the
+/// first group of the form, under a heading that names nobody else, and where the label says "your". It is not
+/// where the form asked for the same one before, and the first group is not where another group asks for it too.
+pub(super) fn mark_those_that_may_be_of_another(
+    mut page: Vec<(&FieldKey, &mut Field)>,
+    asked_on_earlier_pages: &[Contact],
+) {
+    let contacts = page.iter();
+    let contacts = contacts.filter_map(|(key, field)| Some((Contact::asked_by(key, field)?, *key)));
+    let contacts: Vec<(Contact, &FieldKey)> = contacts.collect();
+    let first = contacts.first().map(|(_, key)| *key);
+    let sure = first.filter(|first| {
+        let here = contacts
+            .iter()
+            .filter(|(_, key)| are_in_1_group(key, first));
+        let here: Vec<Contact> = here.map(|(asked, _)| *asked).collect();
+        let is_asked_again = contacts.iter().any(|(asked, key)| {
+            !are_in_1_group(key, first) && !says_your(key) && asked.is_among(&here)
+        });
+        asked_on_earlier_pages.is_empty() && !is_asked_again
+    });
+    let mut asked_before = asked_on_earlier_pages.to_vec();
+    let mut own: Vec<&FieldKey> = Vec::new();
+    for (asked, key) in &contacts {
+        let is_sure = sure.is_some_and(|sure| are_in_1_group(sure, key));
+        let is_known = is_sure || names_the_candidate(key);
+        if says_your(key) || is_known && !asked.is_among(&asked_before) {
+            asked_before.push(*asked);
+            own.push(key);
+        }
+    }
+    let is_about_a_person = |key: &FieldKey| {
+        let near: [fn(&FieldKey, &FieldKey) -> bool; 2] = [are_in_1_group, are_in_1_section];
+        near.iter().any(|are_near| {
+            let mut here = contacts.iter().filter(|(_, one)| are_near(one, key));
+            let is_first = first.is_some_and(|first| are_near(first, key));
+            let is_own = own.iter().any(|one| are_near(one, key));
+            !is_first && !is_own && here.any(|(asked, _)| asked.reaches_a_person())
+        })
+    };
+    for (key, field) in &mut page {
+        field.may_be_of_another = match contacts.iter().any(|(_, one)| one == key) {
+            true => !own.contains(key),
+            false => {
+                let is_own = says_your(key) || names_the_candidate(key) || names_the_law(key);
+                let is_of_the_resume = Part::of(key).is_some();
+                !is_own
+                    && !is_of_the_resume
+                    && !is_signed_with_a_name(key, field)
+                    && is_about_a_person(key)
+            }
+        };
+    }
+}
+
+/// The heading and the group over a field. A group that names a contact alone, such as Jotform's "Full Name" over
+/// 2 fields, is a question of its section.
+fn place_of(key: &FieldKey) -> [&str; 2] {
+    let is_question = Contact::of(&Said::new(&key.within)).is_some();
+    [&key.section, if is_question { "" } else { &key.within }]
+}
+
+fn are_in_1_group(key: &FieldKey, other: &FieldKey) -> bool {
+    place_of(key) == place_of(other)
+}
+
+fn are_in_1_section(key: &FieldKey, other: &FieldKey) -> bool {
+    key.section == other.section
+}
+
+fn says_your(key: &FieldKey) -> bool {
     Said::new(&key.label).has("your")
+}
+
+fn names_the_candidate(key: &FieldKey) -> bool {
+    place_of(key).into_iter().all(names_nobody_else)
+}
+
+/// Whether the heading over a field names the application or the law, such as the questions on equal employment.
+fn names_the_law(key: &FieldKey) -> bool {
+    let [section, within] = place_of(key);
+    within.is_empty() && Said::new(section).has_any(&NAMES_THE_FORM_OR_THE_LAW)
+}
+
+/// Whether a name is the signature, by the page's own name for the field or by the heading of a disability form.
+pub(super) fn is_signed_with_a_name(key: &FieldKey, field: &Field) -> bool {
+    let is_of_disability = |heading: &String| Said::new(heading).has("disability");
+    let mut headings = [&key.section, &key.within].into_iter();
+    (field.signs || headings.clone().any(is_of_disability))
+        && headings.all(|heading| is_of_disability(heading) || names_nobody_else(heading))
+        && Part::of(key).is_none()
+        && question_of(key).is_any(&FULL_NAME)
 }
 
 fn names_nobody_else(heading: &str) -> bool {

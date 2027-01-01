@@ -1,6 +1,6 @@
 //! 1 page of a form: what goes in each field, putting it there, and reading it back.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -8,8 +8,8 @@ use findsyoujobs_store::StoreError;
 use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status};
 
-use super::ask::{self, Material};
-use super::contact::{Contact, mark_those_of_another};
+use super::ask::{self, Given, Material};
+use super::contact::{Contact, mark_those_that_may_be_of_another};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, once};
 use super::words::{Said, Want, shows};
@@ -57,6 +57,14 @@ pub(super) struct Asked {
     pub head: Option<String>,
     /// What the form said of the last answer.
     pub error: Option<String>,
+    /// Whether the model says only whose contact the field asks for.
+    pub asks_whose: bool,
+}
+
+/// The fields of a page as a model reads them, and the ones that hold the candidate's own.
+pub(super) struct Around<'a> {
+    pub spots: &'a [Spot],
+    pub own: HashSet<&'a FieldKey>,
 }
 
 /// What the app decided for 1 field.
@@ -66,6 +74,7 @@ struct Planned {
     label: String,
     /// The field's question, as the app asks the candidate.
     asking: Asking,
+    contact: Option<Contact>,
     required: bool,
     source: Source,
     /// `None` leaves the field as it is.
@@ -132,6 +141,8 @@ pub(super) struct Filler {
     /// How many fields of the page the app saw and has not decided on.
     undecided: usize,
     wrong: HashMap<FieldKey, Wrong>,
+    /// The contacts of the page that a model called the candidate's own.
+    own: HashSet<FieldKey>,
     /// The place of each field on the page, in the order they came up.
     places: HashMap<FieldKey, u32>,
     /// What each field held when it came up. The form or the candidate may write in it later.
@@ -243,6 +254,7 @@ impl Filler {
             filled_before: 0,
             undecided: 0,
             wrong: HashMap::new(),
+            own: HashSet::new(),
             places: HashMap::new(),
             first: HashMap::new(),
             pictures: 0,
@@ -253,10 +265,11 @@ impl Filler {
     pub fn turn(&mut self) {
         self.page += 1;
         self.filled_before += self.count(AnswerState::Filled);
-        let asked = self.plan.keys().filter_map(Contact::of_the_candidate);
+        let asked = self.plan.values().filter_map(|planned| planned.contact);
         self.me.asked_on_earlier_pages.extend(asked);
         self.plan.clear();
         self.wrong.clear();
+        self.own.clear();
         self.places.clear();
         self.first.clear();
     }
@@ -288,7 +301,8 @@ impl Filler {
                 let first = self.first.entry(spot.key.clone());
                 first.or_insert_with(|| read(&spot.field));
             }
-            let mut new: Vec<Spot> = spots.into_iter().filter(|spot| self.is_new(spot)).collect();
+            let new = spots.iter().filter(|spot| self.is_new(spot));
+            let mut new: Vec<Spot> = new.cloned().collect();
             self.undecided = new.len();
             self.tell();
             for first in [Control::File, Control::Checkbox] {
@@ -302,7 +316,7 @@ impl Filler {
             if let Some(file) = new.iter().find(|spot| spot.field.control == Control::File) {
                 self.sheet.quiet(&file.node).await?;
             }
-            self.answer(new).await?;
+            self.answer(new, &spots).await?;
         }
         let detail = "the form asks more after each answer";
         Err(Stop::new(Status::Failed, ErrorCode::FormStuck, detail))
@@ -311,7 +325,10 @@ impl Filler {
     async fn fields(&self) -> Result<Vec<Spot>, BrowserError> {
         let mut spots = self.sheet.fields().await?;
         let page = spots.iter_mut().map(|spot| (&spot.key, &mut spot.field));
-        mark_those_of_another(page.collect(), &self.me.asked_on_earlier_pages);
+        mark_those_that_may_be_of_another(page.collect(), &self.me.asked_on_earlier_pages);
+        for spot in &mut spots {
+            spot.field.may_be_of_another &= !self.own.contains(&spot.key);
+        }
         Ok(spots)
     }
 
@@ -346,11 +363,37 @@ impl Filler {
         })
     }
 
-    /// Answers `spots`: by rule first, then by 1 call to a model for all the rest.
-    async fn answer(&mut self, spots: Vec<Spot>) -> Result<(), Stop> {
-        let mut asked = Vec::new();
+    /// Answers `spots` of the fields `on_page`: by rule first, then by 1 call to a model for all the rest. The
+    /// rules then write each contact that the model called the candidate's own.
+    async fn answer(&mut self, spots: Vec<Spot>, on_page: &[Spot]) -> Result<(), Stop> {
         let mut unknown = Vec::new();
         let mut keys = Vec::new();
+        let mut left = spots;
+        while !left.is_empty() {
+            let asked = self.by_rule(left, &mut keys, &mut unknown).await?;
+            left = self.by_model(asked, on_page, &mut unknown).await?;
+        }
+        if !unknown.is_empty() {
+            unknown.sort_by_key(|(asked, _)| keys.iter().position(|key| key == asked));
+            return Err(self.ask_candidate(unknown).await?);
+        }
+        self.tell();
+        self.write().await?;
+        for key in &keys {
+            self.put(key).await?;
+        }
+        self.write().await?;
+        self.ask_for_others(&keys).await
+    }
+
+    /// Answers each of `spots` that a rule knows, and gives the ones for a model.
+    async fn by_rule(
+        &mut self,
+        spots: Vec<Spot>,
+        keys: &mut Vec<FieldKey>,
+        unknown: &mut Vec<(FieldKey, Asking)>,
+    ) -> Result<Vec<Asked>, Stop> {
+        let mut asked = Vec::new();
         for mut spot in spots {
             let wrong = self.wrong.get(&spot.key);
             spot.field.required |= wrong.is_some();
@@ -366,10 +409,14 @@ impl Filler {
                 {
                     self.other(&spot, wrong, source)?
                 }
-                (Decision::AskModel, Some(wrong)) if wrong.is_last => Decision::AskCandidate,
+                (Decision::AskModel | Decision::AskWhose, Some(wrong)) if wrong.is_last => {
+                    Decision::AskCandidate
+                }
                 (decision, _) => decision,
             };
-            keys.push(spot.key.clone());
+            if !keys.contains(&spot.key) {
+                keys.push(spot.key.clone());
+            }
             match decision {
                 Decision::Fill(fill, source) => self.keep(&spot, &options, Some(fill), source),
                 Decision::Leave => self.keep(&spot, &options, None, Source::LeftEmpty),
@@ -386,7 +433,8 @@ impl Filler {
                     let (status, label) = (Status::WaitingForUser, spot.field.label);
                     return Err(Stop::new(status, ErrorCode::NameNeeded, label));
                 }
-                Decision::AskModel => asked.push(Asked {
+                Decision::AskModel | Decision::AskWhose => asked.push(Asked {
+                    asks_whose: matches!(decision, Decision::AskWhose),
                     head: self.me.head(&spot.key).cloned(),
                     error: wrong.map(|wrong| wrong.error.clone()),
                     options,
@@ -394,42 +442,55 @@ impl Filler {
                 }),
             }
         }
-        if !asked.is_empty() {
-            let mut answers = ask::answers(&self.run, &self.material, &asked).await?;
-            for (at, asked) in asked.into_iter().enumerate() {
-                let fill = match answers.remove(&at) {
-                    Some(Fill::Text(letter)) if asked.spot.field.control == Control::File => {
-                        Some(Fill::File(self.letter(&letter).await?))
-                    }
-                    fill => fill,
-                };
-                match fill {
-                    Some(fill) if self.is_refused(&asked.spot.key, &fill) => {
-                        unknown.push(self.asking(&asked.spot, &asked.options));
-                    }
-                    Some(fill) => {
-                        self.keep(&asked.spot, &asked.options, Some(fill), Source::Model);
-                    }
-                    None if asked.spot.field.required => {
-                        unknown.push(self.asking(&asked.spot, &asked.options));
-                    }
-                    None => {
-                        self.keep(&asked.spot, &asked.options, None, Source::LeftEmpty);
-                    }
+        Ok(asked)
+    }
+
+    /// Takes the answers of a model, and gives the fields that it called the candidate's own.
+    async fn by_model(
+        &mut self,
+        asked: Vec<Asked>,
+        on_page: &[Spot],
+        unknown: &mut Vec<(FieldKey, Asking)>,
+    ) -> Result<Vec<Spot>, Stop> {
+        let mut own = Vec::new();
+        if asked.is_empty() {
+            return Ok(own);
+        }
+        let filled = self.plan.iter().filter(|(_, planned)| {
+            planned.contact.is_some() && planned.source == Source::Applicant
+        });
+        let around = Around {
+            spots: on_page,
+            own: filled.map(|(key, _)| key).collect(),
+        };
+        let mut answers = ask::answers(&self.run, &self.material, &asked, &around).await?;
+        for (at, asked) in asked.into_iter().enumerate() {
+            let Asked {
+                mut spot, options, ..
+            } = asked;
+            let fill = match answers.remove(&at) {
+                Some(Given::Own) => {
+                    spot.field.may_be_of_another = false;
+                    self.own.insert(spot.key.clone());
+                    own.push(spot);
+                    continue;
                 }
+                Some(Given::Fill(Fill::Text(letter))) if spot.field.control == Control::File => {
+                    Some(Fill::File(self.letter(&letter).await?))
+                }
+                Some(Given::Fill(fill)) => Some(fill),
+                None => None,
+            };
+            match fill {
+                Some(fill) if self.is_refused(&spot.key, &fill) => {
+                    unknown.push(self.asking(&spot, &options));
+                }
+                Some(fill) => self.keep(&spot, &options, Some(fill), Source::Model),
+                None if spot.field.required => unknown.push(self.asking(&spot, &options)),
+                None => self.keep(&spot, &options, None, Source::LeftEmpty),
             }
         }
-        if !unknown.is_empty() {
-            unknown.sort_by_key(|(asked, _)| keys.iter().position(|key| key == asked));
-            return Err(self.ask_candidate(unknown).await?);
-        }
-        self.tell();
-        self.write().await?;
-        for key in &keys {
-            self.put(key).await?;
-        }
-        self.write().await?;
-        self.ask_for_others(&keys).await
+        Ok(own)
     }
 
     /// Asks the candidate for another answer to each of `keys` whose list does not offer the one it got.
@@ -496,6 +557,7 @@ impl Filler {
             section: spot.field.section.clone(),
             label: spot.field.label.clone(),
             asking: self.me.asking(&spot.key, &spot.field, options),
+            contact: Contact::asked_by(&spot.key, &spot.field),
             required: spot.field.required,
             source,
             fill,

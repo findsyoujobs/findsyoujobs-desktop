@@ -29,6 +29,7 @@ fn planned(fill: Option<Fill>, state: AnswerState) -> Planned {
             options: Vec::new(),
             nth: 0,
         },
+        contact: None,
         required: true,
         source: Source::Applicant,
         fill,
