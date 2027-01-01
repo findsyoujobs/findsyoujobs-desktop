@@ -129,7 +129,7 @@ Fix a known defect in the code that ships today. A worker fixes the ones in its 
 ## Done means verified
 
 1. CI passes, and so does the done bar ([design section 19.2](docs/design/product-and-build.md#192-budgets-and-the-done-bar)). Skip its lines on the test hook, mutation testing and the Applier gate. [The rules table](agents/ci-and-merge.md#rules-and-what-enforces-them) and [the test plan's section 3](docs/test.md#3-what-keeps-a-test-honest), rule 16, replaced them.
-2. Each changed screen has a screenshot, and you looked at it beside its canvas board.
+2. Each changed screen has a screenshot, and you looked at it beside its canvas board. A change to a text, a button, a dialog or a question of the app follows [the skill `ux-review`](../.claude/skills/ux-review/SKILL.md).
 3. A feature that touches a site ran on the real site, auto-submit included.
 4. A video shows the change running, and [the verifier](agents/verifier.md) used the change in the app and judged its proof.
 
