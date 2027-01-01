@@ -473,7 +473,7 @@ Status on 2027-01-02: branch 1, `activity-sends`, and branch 2, `activity-runs`,
 - The mailbox checks that the schedule starts are 1 line for each way they ended, with their number and the time of the newest.
 - Every other run is a line of its own. Forms share a `batch_id` too, and each form is its own line.
 
-2 indexes make it fast: 1 on `operations` over that grouping, and 1 on `apply_runs.operation_id`. On 48,840 made-up operations of 90 days, which are 5,942 lines, a page took 20 ms of processor time and the count took 13 ms. Without the index, a grouping by day took over 1 s on the clock of a busy Mac ([the measurements][ev-activity]).
+2 indexes make it fast: 1 on `operations` over that grouping, and 1 on `apply_runs.operation_id`. On 48,840 made-up operations of 90 days, which are 5,942 lines, a page with its count and its costs took 40 ms of processor time. Without the index, a grouping by day took over 1 s on the clock of a busy Mac ([the measurements][ev-activity]).
 
 **The 2 actions.** Both are Free and Read, and Casey has them at every level, so it can answer "What did you send today?".
 
@@ -576,8 +576,8 @@ Each branch also measures its query in the built app, on the 48,840 operations o
 
 - **The list changes while it is open.** A new run moves every line down. The list reads itself again on `operation.changed` and `people.changed`, and the open page keeps its offset.
 - **1,815 scores end within minutes, and each sends an event.** The store of the screen reads again only after the read before it ended, as Usage does.
-- **The index costs a write on each change of a state.** Branch 2 measures the scoring of 1,800 jobs before and after.
-- **Assumed, and not measured:** a slower computer, and the database on a disk. The measurements ran in memory.
+- **The index costs a write on each change of a state.** The writes for the scoring of 1,800 jobs took 0.14 s of processor time without the index and 0.19 to 0.30 s with it ([the measurements][ev-activity]).
+- **Assumed, and not measured:** a slower computer.
 
 **The rollback.** Branches 1 to 3 add reads and change no row, so a revert is enough. An index that stays behind harms nothing. Branch 4 deletes rows, and no revert brings them back, so it ships last of the 4 and only after its keep rule is proven.
 
