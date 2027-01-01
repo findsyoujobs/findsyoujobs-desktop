@@ -55,7 +55,7 @@ export function Picture({ t, store, page: { id, is_taken } }: { t: Translate; st
   };
   return (
     <>
-      <canvas ref={watch} {...(is_taken && hands)} className="size-full bg-white object-contain object-top" />
+      <canvas ref={watch} {...(is_taken && hands)} className="size-full bg-fill object-contain object-top" />
       {is_taken && <span className="pointer-events-none absolute start-3 bottom-3 flex h-7 items-center rounded-full bg-ink px-[11px] text-11.5 font-bold text-bg">{t("live.hands")}</span>}
     </>
   );

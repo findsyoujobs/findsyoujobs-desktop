@@ -132,8 +132,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
       reportError(error);
       return;
     }
-    if (state.list.phase !== "listed") return;
-    show({ list: { phase: "listed", cards: state.list.cards.map((card) => (card.id === id ? { ...card, has_new_mail: false } : card)) } });
+    await load();
   }
 
   async function move(id: string, stage: ApplicationStage): Promise<void> {

@@ -144,6 +144,7 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
                 "open_questions": 0,
                 "news": null,
                 "has_new_mail": false,
+                "mail_to_answer": null,
             },
             "url": "https://careers.tideline.example/jobs/42",
             "location": "",

@@ -90,6 +90,32 @@ test("a row whose employer wrote of an interview stands in Needs you until the c
   expect(companies(group(sidebar, "Working"))).toEqual(["Nexwave"]);
 });
 
+test("a row leaves Needs you, and both counts go down, once the candidate has its interview mail in front of them", async () => {
+  const news = { kind: "interview", received_at: Date.UTC(2026, 11, 30), due_on: null } as const;
+  const { user, sidebar } = await launch({ applications: [waits, row("Harbour", { stage: "interviewing", news, has_new_mail: true, mail_to_answer: "interview", needs_user: true })] });
+  await user.click(sidebar.getByRole("button", { name: "Applications" }));
+  expect(await screen.findByText("2 in progress · Needs you: 2")).toBeTruthy();
+  await user.click(sidebar.getByRole("button", { name: /^Harbour:/ }));
+  await waitFor(() => expect(companies(group(sidebar, "Working"))).toEqual(["Harbour"]));
+  expect(sidebar.getByText("Needs you").textContent).toBe("Needs you1");
+  await user.click(sidebar.getByRole("button", { name: "Applications" }));
+  expect(await screen.findByText("2 in progress · Needs you: 1")).toBeTruthy();
+});
+
+test.each([["assessment", "Coding test or task"], ["interview", "Interview"], ["offer", "Offer"]] as const)("a row says that it waits for a look at a mail with an %s that fits 2 applications or that a later mail hides", async (mail_to_answer, kind) => {
+  const news = { kind: "confirmation", received_at: Date.UTC(2026, 11, 30), due_on: null } as const;
+  const mail = { stage: "applied", has_new_mail: true, mail_to_answer, needs_user: true } as const;
+  const { sidebar } = await launch({ applications: [waits, row("Harbour", mail), row("Kelpie Pay", { ...mail, news })] });
+  for (const company of ["Harbour", "Kelpie Pay"]) {
+    expect(sidebar.getByRole("button", { name: `${company}: New mail · ${kind}` }).textContent).toContain(`New mail · ${kind}`);
+  }
+});
+
+test("the hint of a row has 1 sign between what it says and what to do", async () => {
+  const { sidebar } = await launch({ applications: [waits, row("Harbour", { form: "unconfirmed", needs_user: true })] });
+  expect(sidebar.getByRole("button", { name: "Harbour: Was it sent? Tell the app" })).toBeTruthy();
+});
+
 test("the blue ring is on the row whose browser works, and goes with its page", async () => {
   const { core, sidebar } = await launch({ pages: [page("Brightloop")] });
   await waitFor(() => expect(ringed(sidebar, "Brightloop")).toBe(true));
@@ -193,6 +219,33 @@ test("in Arabic a company with a Latin name stands beside its avatar, like the l
   const [name, line] = gaps.get("ar") ?? [];
   expect(name).toBeGreaterThan(5);
   expect(Math.abs((name ?? 0) - (line ?? 99))).toBeLessThan(2);
+});
+
+test.each(["en", "ar"] as const)("in %s a long company name is cut at its end, and its start shows", async (language) => {
+  const names = ["Northwind Traders International Logistics", "شركة الرياح الشمالية للتجارة والخدمات اللوجستية"];
+  await launch({ language: language === "ar" ? language : undefined, applications: [waits, ...names.map((name) => row(name, { needs_user: true }))] } as Start);
+  const seen = await laidOut(new Map([[language, { width: 1280, height: 800, html: pageNow() }]]), (page) =>
+    [...page.querySelectorAll("nav details button bdi")].slice(1).map((name) => {
+      const box = name.getBoundingClientRect();
+      const first = page.createRange();
+      first.setStart(name.firstChild as Node, 0);
+      first.setEnd(name.firstChild as Node, 1);
+      const { left, right } = first.getBoundingClientRect();
+      return { isCut: name.scrollWidth > name.clientWidth, startShows: left >= box.left - 1 && right <= box.right + 1 };
+    }));
+  expect(seen.get(language)).toEqual(names.map(() => ({ isCut: true, startShows: true })));
+});
+
+test("More shows while the keyboard focus is on it, and not before", async () => {
+  await launch();
+  const seen = await laidOut(new Map([["en", { width: 1280, height: 800, html: pageNow() }]]), (page) => {
+    const more = page.querySelector("nav details button[aria-haspopup]") as HTMLElement;
+    const before = getComputedStyle(more).opacity;
+    more.style.transition = "none";
+    more.focus();
+    return [before, getComputedStyle(more).opacity];
+  });
+  expect(seen.get("en")).toEqual(["0", "1"]);
 });
 
 test("in a narrow window the icon of Applications has a dot and names the count while something needs the candidate", async () => {
