@@ -44,6 +44,8 @@ const DESCRIPTIONS_A_BOARD: usize = 100;
 const PAGE_READ_EVERY: i64 = 24 * 60 * 60 * 1_000;
 const SHORTEST_DESCRIPTION: usize = 200;
 const JOBS_A_WRITE: usize = 200;
+/// A write of a scan takes no further job once it has held the store this long, in milliseconds.
+const LONGEST_WRITE: i64 = 50;
 
 /// The result of a scan.
 #[derive(Serialize, Deserialize)]
@@ -413,7 +415,7 @@ async fn take_turn(
             };
             turn.lacks.clone_from(&listing.stopped_by);
             if turn.company.is_none() {
-                match company_of(ctx, reader, &turn.report.url).await? {
+                match company_of(ctx, reader, &turn.report.url, search).await? {
                     Ok(company) => turn.company = company,
                     Err(unread) => turn.lacks = turn.lacks.take().or(Some(unread)),
                 }
@@ -470,10 +472,8 @@ async fn keep_listed(
     }
     if is_every_job {
         let (url, now) = (report.url.clone(), search.now);
-        let closed = ctx
-            .store
-            .write(move |db| jobs::close_unlisted(db, &url, now, &unreadable));
-        report.closed = closed.await? as u32;
+        let close = move |db: &_| jobs::close_unlisted(db, &url, now, &unreadable);
+        report.closed = write(ctx, search, close).await? as u32;
     }
     on_pages.sort_by_cached_key(|(why, posting)| (*why, search.fits(posting).is_place_unclear));
     Ok(on_pages)
@@ -484,12 +484,12 @@ async fn company_of(
     ctx: &Ctx,
     reader: &Reader,
     url: &str,
+    search: &Search,
 ) -> Result<Result<Option<String>, SourceError>, CoreError> {
     let named = reader.company(ctx).await;
     if let Ok(Some(company)) = &named {
         let (url, company) = (url.to_owned(), company.clone());
-        let kept = ctx.store.write(move |db| sources::name(db, &url, &company));
-        kept.await?;
+        write(ctx, search, move |db| sources::name(db, &url, &company)).await?;
     }
     Ok(named)
 }
@@ -526,20 +526,23 @@ async fn to_read(
         for posting in &batch {
             count(&mut report.named, &named(&posting.title, search.titles()));
         }
+        type Left = (Vec<(Why, Posting)>, usize);
         let batch = fitted(batch, search);
-        let left = ctx.store.write(move |db| {
-            let mut left = Vec::new();
-            let mut not_wanted = 0;
-            for (fits, posting) in batch {
+        let left = write_each(
+            ctx,
+            search,
+            batch,
+            move |db, (fits, posting), left: &mut Left| {
+                let (left, not_wanted) = left;
                 let Some(kept) = jobs::see(db, posting.url.as_deref(), now)? else {
                     match fits.misses {
                         None => left.push((Why::New, posting)),
                         Some(misses) => {
-                            not_wanted += 1;
+                            *not_wanted += 1;
                             leave_out(db, posting, misses, now)?;
                         }
                     }
-                    continue;
+                    return Ok(());
                 };
                 let misses = still_misses(fits, &kept);
                 let is_left_unread = misses.is_some() && !kept.has_words;
@@ -550,12 +553,12 @@ async fn to_read(
                     && !is_left_unread
                 {
                     left.push((why, posting));
-                    continue;
+                    return Ok(());
                 }
-                not_wanted += usize::from(kept.is_left_out);
-            }
-            Ok((left, not_wanted))
-        });
+                *not_wanted += usize::from(kept.is_left_out);
+                Ok(())
+            },
+        );
         let (left, missed) = left.await?;
         to_read.extend(left);
         not_wanted += missed;
@@ -656,13 +659,11 @@ async fn describe(
         search.found.fetch_add(new.len() as u32, Ordering::Relaxed);
         for batch in batches(new) {
             let batch = fitted(batch, search);
-            let add_all = move |db: &_| {
-                batch.into_iter().try_for_each(|(fits, posting)| {
-                    let job = scanned(posting, true, now);
-                    add(db, &job, fits.is_place_unclear, now).map(drop)
-                })
+            let add_unread = move |db: &_, (fits, posting): (Fits, _), (): &mut ()| {
+                let job = scanned(posting, true, now);
+                add(db, &job, fits.is_place_unclear, now).map(drop)
             };
-            ctx.store.write(add_all).await?;
+            write_each(ctx, search, batch, add_unread).await?;
         }
     }
     turn.pages = Some(left.into());
@@ -709,9 +710,12 @@ async fn keep(
 ) -> Result<(), CoreError> {
     let now = search.now;
     let batch = fitted(batch, search);
-    let kept = ctx.store.write(move |db| {
-        let (mut inserted, mut seen_again) = (0, 0);
-        for (fits, posting) in batch {
+    let kept = write_each(
+        ctx,
+        search,
+        batch,
+        move |db, (fits, posting), kept: &mut (u32, u32)| {
+            let (inserted, seen_again) = kept;
             let url = posting.url.clone();
             if let Some(kept) = jobs::see(db, url.as_deref(), now)? {
                 let says_less = !is_described(&posting)
@@ -721,27 +725,62 @@ async fn keep(
                     let is_unread = stays_on_board(misses, posting.source) && !kept.has_words;
                     refresh(db, &scanned(posting, is_unread, now), now)?;
                 }
-                seen_again += 1;
+                *seen_again += 1;
             } else if let Some(misses) = fits.misses {
                 leave_out(db, posting, misses, now)?;
             } else {
                 let job = scanned(posting, false, now);
                 let id = add(db, &job, fits.is_place_unclear, now)?;
                 pair_twins(db, &id, &job, now)?;
-                inserted += 1;
+                *inserted += 1;
             }
             if let TextFrom::Page { error } = text {
                 let error = error.map(|code| code.to_string());
                 jobs::page_read(db, url.as_deref(), now, error.as_deref())?;
             }
-        }
-        Ok((inserted, seen_again))
-    });
+            Ok(())
+        },
+    );
     let (inserted, seen_again) = kept.await?;
     search.found.fetch_add(inserted, Ordering::Relaxed);
     report.inserted += inserted;
     report.seen_again += seen_again;
     Ok(())
+}
+
+/// Runs `job` once no other board of this scan writes, so the rest of the app waits for 1 write of the scan at most.
+async fn write<T: Send + 'static>(
+    ctx: &Ctx,
+    search: &Search,
+    job: impl FnOnce(&Connection) -> Result<T, StoreError> + Send + 'static,
+) -> Result<T, CoreError> {
+    let _turn = search.writing.lock().await;
+    Ok(ctx.store.write(job).await?)
+}
+
+/// Runs `job` on each item and returns what they add up to. It begins a new write whenever 1 has held the store for
+/// [`LONGEST_WRITE`], and never in the middle of an item.
+async fn write_each<T: Send + 'static, S: Default + Send + 'static>(
+    ctx: &Ctx,
+    search: &Search,
+    items: Vec<T>,
+    job: impl Fn(&Connection, T, &mut S) -> Result<(), StoreError> + Copy + Send + 'static,
+) -> Result<S, CoreError> {
+    let (mut left, mut sum) = (VecDeque::from(items), S::default());
+    while !left.is_empty() {
+        let clock = Arc::clone(&ctx.clock);
+        let some = move |db: &Connection| {
+            let ends_at = clock.running() + LONGEST_WRITE;
+            while clock.running() < ends_at
+                && let Some(item) = left.pop_front()
+            {
+                job(db, item, &mut sum)?;
+            }
+            Ok((left, sum))
+        };
+        (left, sum) = write(ctx, search, some).await?;
+    }
+    Ok(sum)
 }
 
 /// Writes what the board changed of a job the app has.
