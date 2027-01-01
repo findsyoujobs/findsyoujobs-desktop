@@ -736,6 +736,7 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 
 - The bar above the page (36 px, radius 10) holds the lock, the address, and "Live" in `blueInk` with a dot that pulses. "Take control" stands beside it once the form can take input. Its hint reads "Type into the page yourself. Autopilot waits."
 - The page is named "The page the app is working on". It has a radius of 12 and, while the app works on it, a ring of 3 px in `blue` with a glow of 26 px in `blueGlow`. The ring pulses, and it stands still with reduced motion.
+- The picture shows all of the page's own window. If the view is taller than that, the space under the picture is `fill`, so the end of the page shows.
 - While the candidate has control, the ring is off, the bar reads "You are typing", and a pill over the page reads "Your keys and clicks go to this page". The button is "Hand back" in `acc`, with the hint "Give the page back to autopilot".
 - A test run keeps its page ([R11.46][R11.46]). If the candidate presses "Take control", the button goes away, and a line under the bar reads "This is a test run. You can't take control, because a click of yours could send the application."
 - With no page open, it shows the last picture of the form, with "Picture of the page, 9:42 AM" in the bar. An application with no such picture shows its tailored resume. One with neither shows Casey (calm, 96 px) and "Nothing to show."
