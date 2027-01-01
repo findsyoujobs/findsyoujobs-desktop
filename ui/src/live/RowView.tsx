@@ -202,7 +202,7 @@ export function RowView({ shell, live, applications, chats, wide, go, card: open
             </ol>
           </div>
           {application && (
-            <div key={id} className="flex shrink-0 flex-col gap-2.5 px-4 pt-2.5 pb-3.5">
+            <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-2.5 pb-3.5">
               <details className="group">
                 <summary id="row-notes" className="flex h-[30px] cursor-pointer list-none items-center gap-2 px-0.5 text-12.5 font-semibold text-ink2"><span className="-rotate-90 group-open:rotate-0 rtl:rotate-90 rtl:group-open:rotate-0"><Icon name="down" size={13} /></span>{t("row.notes")}</summary>
                 <div className="flex flex-col gap-1.5"><NotesField shell={shell} store={applications} draft={tracked.drafts.get(id)} application={application} labelledBy="row-notes" look="h-32 bg-fill" /></div>
