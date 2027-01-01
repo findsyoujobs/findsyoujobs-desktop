@@ -1221,6 +1221,22 @@ async fn r9_5_no_answer_is_being_written_while_the_candidate_has_the_page() -> O
     app.closed().await
 }
 
+#[tokio::test]
+async fn r11_25_the_record_holds_what_the_app_decided_before_a_model_answers() -> Outcome {
+    let (app, _employer, id) = posted(NICE).await?;
+    let (never, asked, _open) = Reply::nothing().hold();
+    app.llm.script(never);
+    app.start(&id).await?;
+    app.soon(true, async { Ok(asked.await?) }).await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    let mut kept = form["answers"].as_array().into_iter().flatten();
+    let email = kept.find(|one| one["label"] == "Email");
+    let email = email.map(|one| [&one["source"], &one["answer"], &one["state"]]);
+    let decided = ["applicant", "asha@example.com", "planned"].map(Value::from);
+    assert_eq!(email, Some(decided.each_ref()), "{form:#}");
+    app.closed().await
+}
+
 fn is_taken(steps: &Value) -> bool {
     said_of(steps).iter().any(|(kind, _)| *kind == "taken")
 }
@@ -1304,6 +1320,43 @@ const answers = [refuse, askTheCode, showAPuzzle];
 form.addEventListener("submit", (event) => { event.preventDefault(); answers.shift()(); });
 </script>"##
 );
+
+/// NICE's form, and a script of ours that asks for the code once the candidate typed a "k" in First Name, as the
+/// site does after they pressed Submit by hand.
+const NICE_ASKS_THE_CODE_OF_A_HAND: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+    r##"<script>
+const form = document.getElementById("application-form");
+const askTheCode = (event) => {
+  if (!event.target.value.endsWith("k")) return;
+  event.target.removeEventListener("input", askTheCode);
+  const boxes = document.createElement("fieldset");
+  boxes.innerHTML = "<legend>A verification code was sent to asha@example.com.</legend>" + "<input maxlength='1' aria-label='Security code' aria-required='true'>".repeat(8);
+  form.querySelector("[type=submit]").before(boxes);
+};
+document.getElementById("first_name").addEventListener("input", askTheCode);
+</script>"##
+);
+
+#[tokio::test]
+async fn r11_25_what_the_candidate_typed_shows_while_the_form_waits_for_a_code() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let long = TAKES_LONG_TO_TYPE.repeat(30);
+    let (app, _employer, id) = answering(NICE_ASKS_THE_CODE_OF_A_HAND, &said, &long).await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    app.press_in_the_first_name(&page, "k", 75).await?;
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    let waits = |form: &Value| !form["code"].is_null() || form["going"].is_null();
+    let form = app.recorded(&id, waits).await?;
+    assert!(!form["code"].is_null(), "{}", form["runs"][0]);
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let first_name = last_page(&steps).find(|field| field["label"] == "First Name");
+    let first_name = first_name.map(|one| [&one["source"], &one["answer"], &one["state"]]);
+    let typed = ["candidate", "k", "filled"].map(Value::from);
+    assert_eq!(first_name, Some(typed.each_ref()), "{steps:#}");
+    app.closed().await
+}
 
 #[tokio::test]
 async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> Outcome {
@@ -1497,8 +1550,13 @@ async fn r11_25_a_run_that_stops_to_ask_keeps_what_it_decided_and_what_it_asks()
     let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
     assert!(asked.len() > 3, "{asked:?}");
     for label in asked {
+        let on_the_form = match label {
+            _ if label.contains("your current pay") => "Current Compensation",
+            _ if label.contains("your expected pay") => "Expected Compensation",
+            _ => label,
+        };
         let open = [&json!(""), &Value::Null, &json!("planned")];
-        assert_eq!(of(label), Some(open), "{label}");
+        assert_eq!(of(on_the_form), Some(open), "{label}");
     }
     let kept = form["answers"].as_array().into_iter().flatten();
     assert_eq!(
@@ -1602,6 +1660,37 @@ async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
     app.closed().await
 }
 
+#[tokio::test]
+async fn r11_25_no_form_is_open_while_chrome_starts() -> Outcome {
+    let holds = r#"echo >"$0.begun"; while [ -e "$0.held" ]; do sleep 0.1; done"#;
+    let app = App::that_runs_before_chrome(holds).await?;
+    let (_employer, id) = application_on(&app, NICE, "").await?;
+    let [begun, held] = ["begun", "held"].map(|name| {
+        let program = app.folder.path().join(BEFORE_CHROME);
+        program.with_extension(name)
+    });
+    assert!(!begun.exists());
+    fs::write(&held, "")?;
+    app.call("apply.start", json!({ "id": id })).await?;
+    let has_begun = async {
+        while !begun.exists() {
+            tokio::task::yield_now().await;
+        }
+        Ok(())
+    };
+    app.soon(false, has_begun).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    fs::remove_file(held)?;
+    let wanted = [
+        ("opening", "now"),
+        ("next_page", "planned"),
+        ("submit", "planned"),
+    ];
+    assert_eq!(said_of(&steps), wanted);
+    app.ended(&id).await?;
+    app.closed().await
+}
+
 /// What a test run held back from the form, as the folder of its pictures says it. A new Chrome installs the
 /// extension "Google Docs Offline" by itself, and that extension reports to its own host at any moment of a run.
 fn held_back(run: &Value) -> Outcome<Vec<Value>> {
@@ -1625,6 +1714,8 @@ async fn r11_46_each_run_stops_until_the_setting_is_off_and_then_the_form_goes_o
     let last = said_of(&steps).pop();
     assert_eq!(last, Some(("stop_before_submit", "planned")));
     stopped_before_submit(&app, &employer, &id).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    assert_eq!(said_of(&steps), [("opened", "done"), ("page", "done")]);
 
     app.stops_before_submit(false).await?;
     let form = app.applied(&id).await?;

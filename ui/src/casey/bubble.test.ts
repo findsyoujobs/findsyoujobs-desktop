@@ -28,6 +28,7 @@ function full() {
   core.usage.show({ total: { ...nothingUsed, calls: 30 }, models: many.map((number) => ({ provider: "openrouter", model: `open/${number}`, cost_sources: ["unknown"], used: nothingUsed })) });
   core.answers.set("apply.get", formOf("Engineer 1", { going: { operation_id: "op-1", state: "running", waits_for: null } }));
   core.answers.set("operations.get", runOf("op-1"));
+  core.answers.set("documents.get", { application_id: "Engineer 1", document: null, writing: null, failed: null, refused: null });
   return core;
 }
 
@@ -73,7 +74,7 @@ test("in the smallest window the last row of each page scrolls clear of Casey's 
     pages.set(title, { ...smallest, html: pageNow() });
   }
   const row = pages.get("A row");
-  const steps = await laidOut(new Map(row && [["A row", row]]), (page) => (page.querySelector("main [aria-label='Steps']") as Element).getBoundingClientRect().width);
+  const steps = await laidOut(new Map(row && [["A row", row]]), (page) => (page.querySelector("main [aria-label='History']") as Element).getBoundingClientRect().width);
   expect(steps.get("A row")).toBe(320);
   const measured = await laidOut(pages, rooms);
   expect([...measured.keys()]).toEqual([...pages.keys()]);

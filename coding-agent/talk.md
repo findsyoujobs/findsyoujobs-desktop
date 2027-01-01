@@ -6,25 +6,21 @@
 
 ## Where things stand
 
-Written 2026-12-31, 11:55 IST. The process is in [the manager's loop](agents/manager.md#the-loop).
+Written 2027-01-01, 21:30 IST. The process is in [the manager's loop](agents/manager.md#the-loop). The retro of this day is in the lab repo, `coding-agent/evidence/2027-01-01-retro/`.
 
-**On `main`.** The shell, onboarding, discovery of the boards with a public feed, scoring, the tailored resume, the Applications board, the live view's first slice, the mailbox sign-in at Google, and the Greenhouse applying path. 1 real application sent from the installed app and confirmed by its receipt mail: NICE, on 2026-12-31 at 07:56 IST.
+**On `main`** (`c665226be`, pull request 156). Onboarding, Discover with the job boards, scoring, the tailored resume, Applications, the live view with Stop and Take control, Casey with its changes and their undo, the mailbox by Google sign-in, Referrals through LinkedIn, Usage and Settings. The installed app is built from the same code, `build` at `c88841a3e`. Asking for referrals is off in it, and no mailbox is connected.
 
-**The branch `build`.** An integrator is merging every finished branch into `build` in 9 groups: the Rust test fixes, live view slices 2 and 3, 5 Greenhouse branches, choice boxes, 3 location branches, boards 1 to 4, the mailbox branches, Casey 1 to 5, and the 4 answer branches. Group 1 is pushed. Pull requests 62, 63 and 64 close once `build` holds them.
+**Real applications.** The installed app tried 20 employers. 5 were sent, 6 are not confirmed, 1 had an application already, and 8 did not go out. Only 1 receipt mail was read. Real applications are paused until `apply-upload-finished` and the repair "whose is it" are in the installed app.
 
-**Running.** 1 builder each on LinkedIn (spec 12), Casey (spec 13), the boards (the 5 Indian boards with Chrome's identity are next), Lever forms, and choice boxes. The CI owner has 6 tasks, the Rust build cache first.
+**In the queue.** 157 (2 test repairs), then `apply-whole-questions`.
 
-**Not built.** Autopilot, Activity, Sends, Risk and Privacy, Build my profile, the cover letter, the scoring methods and flags, add a job by paste, Sources, the commute, the updater.
+**With a verifier.** `apply-upload-finished`, `remove-stops-first`, `scan-writes-next`, `boards-13-one-silent-job`, `ux-words`, `rows-3-groups`.
 
-**Known defects.**
+**In repair.** `apply-ask-once` with `apply-true-facts`: a model says whose fact a form asks for, in place of lists of words. `linkedin-right-person`, then `linkedin-limits`. `live-plan-core`, then `row-split-view`, the director's split view. `mail-read-again`: a mail outside the picked folder went to the model.
 
-- The installed app has no mailbox connected, so a Greenhouse code is not read by the app yet.
-- JazzHR forms stop at a CAPTCHA.
-- `apply-wrong-fact-answers` failed Grok's round 2 on 3 cases.
-- 3 tests fail by chance on a loaded machine. The CI owner has them.
-- CI compiles all Rust from nothing, 17 to 23 minutes a run.
+**Not built.** The cover letter, Activity with Runs and Sends, Build my profile, adding a job by its link, the commute, and the updater.
 
-**The exact next task.** When `build` holds all 9 groups: install the app from it on the real data, connect the applications mailbox in the app by Google sign-in, and send 1 Greenhouse application where the app reads the mailed code itself. Then open the pull request from `build` to `main`.
+**The exact next task.** Merge each branch that passes, install the app, and restart the batch of real applications with 1 form that is read back before the press.
 
 ## Open, I need your call
 

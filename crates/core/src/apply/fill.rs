@@ -1024,6 +1024,7 @@ impl Filler {
         } else if !self.first.is_empty() {
             self.turn();
         }
+        self.tell();
         self.write().await
     }
 

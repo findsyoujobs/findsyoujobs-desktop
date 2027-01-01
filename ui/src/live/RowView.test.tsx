@@ -556,6 +556,20 @@ test.each([
   expect(await violations()).toEqual([]);
 });
 
+test("a test run that filled the form marks no step as failed", async () => {
+  const view = await launch(page);
+  await leaves(view, "tested", "stopped_before_submit", [step("opened"), step("page", "done", { page: 1, fields: [email] })]);
+  await waitFor(() => expect(shown().slice(0, 2)).toEqual(["Opened the form | 9:38 AM", "Answers in the form: 1 | 9:38 AM"]));
+  expect(within(screen.getByRole("list")).queryByRole("img")).toBeNull();
+});
+
+test("the app is at page 1 as soon as the form is open", async () => {
+  const { core } = await launch(page);
+  says(core, [step("opened"), step("page", "now", { page: 1 }), step("next_page_or_submit", "planned")]);
+  await pagesChange(core);
+  await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Page 1 | Now | The app fills the form.", "Press Submit"]));
+});
+
 test("a CAPTCHA that ended the run is 1 step", async () => {
   const view = await launch(page);
   await leaves(view, "captcha", "captcha_shown", [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("puzzle", "failed")]);
