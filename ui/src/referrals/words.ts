@@ -203,7 +203,7 @@ export function readWords({ t }: Ready, { asks, replies }: ReferralPerson): stri
 export function waitPill(shell: Ready, { applies_at, applies_because, ended_at, people }: JobReferral, wait: number): { icon: IconName; tone: string; words: string } | undefined {
   const { t, settings } = shell;
   if (applies_at !== null && applies_because !== null) {
-    const isAsked = people.some(({ asks }) => asks.some(({ goes_at, sent_at }) => goes_at !== null || sent_at !== null));
+    const isAsked = people.some(({ asks }) => asks.some(({ goes_at, sent_at }) => sent_at !== null || (goes_at !== null && goes_at < applies_at)));
     const because = applies_because === "days_over" && !isAsked ? "days_unasked" : applies_because;
     const words = t(`referrals.applies.${because}`, { when: whenSaid(shell, applies_at), days: daysWords(settings.language, wait) });
     return { icon: "clock", tone: "bg-accSoft text-accText", words };

@@ -144,6 +144,16 @@ test("People shows who can refer the candidate for each job, why the app picked 
   expect(second.queryByRole("button", { name: "Apply now" })).toBeNull();
 });
 
+test("an application that goes out before its first ask counts the days from the choice of a referral", async () => {
+  noon();
+  const now = Date.now();
+  const late = person("Rhea N.", { standing: "queued", asks: [ask({ goes_at: now + 7 * day })] });
+  const core = fakeCore();
+  core.referrals.hold({}, job("Forward Deployed Engineer", "Northwind Robotics", { applies_at: now + 50 * hour, people: [late] }));
+  await open(core);
+  expect(await screen.findByText(`Applies Dec 17 at ${at(now + 50 * hour)}, 2 days after you chose a referral`)).toBeTruthy();
+});
+
 test("the account strip shows each limit, how much is used, and when the next is free", async () => {
   noon();
   const free = Date.now() + 10 * day;
