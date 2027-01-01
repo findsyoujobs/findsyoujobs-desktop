@@ -1,10 +1,12 @@
 //! Whose phone, email and address a field asks for, on real forms as the app read them
 //! (`fixtures/apply/PROVENANCE.md`).
 
+use std::collections::HashMap;
 use std::error::Error;
 
 use serde::Deserialize;
 
+use super::super::contact::mark_whose;
 use super::facts_test::known_well;
 use super::tests::{answered, field, marked, read_in_order, says_at, told};
 use super::*;
@@ -292,6 +294,58 @@ fn r11_4_of_2_people_under_1_heading_only_the_first_is_the_candidate() {
         page.extend(block(heading, ""));
         assert_eq!(each(&at_home(), page)[5..], ["asks whose"; 5], "{heading}");
     }
+}
+
+/// Each heading that the model reads here names another person, so a field that gets the candidate's own stands
+/// under a heading that no model reads.
+#[test]
+fn r11_47_the_heading_over_the_candidates_own_contacts_needs_no_model() {
+    let mut me = at_home();
+    me.facts.linkedin = "https://linkedin.com/in/asha-verma".to_owned();
+    let page = "Bewerbung";
+    for (first, section, within, is_own) in [
+        ("", page, "", true),
+        ("", page, "Partner", false),
+        ("", "Partner", "", false),
+        ("Bewerber", page, "Bewerber", true),
+        ("Bewerber", page, "", false),
+        ("Bewerber", page, "Partner", false),
+    ] {
+        let labels = ["Name", "Email"].iter();
+        let mut read: Vec<_> = labels.map(|label| under(page, first, label)).collect();
+        read.push(under(section, within, "LinkedIn profile"));
+        let mut read = read_in_order(read);
+        marked(&mut read, &[], |_| true);
+        let expected = match is_own {
+            true => "writes https://linkedin.com/in/asha-verma",
+            false => "asks the candidate",
+        };
+        let (key, field) = &read[2];
+        assert_eq!(
+            says_at(&me, key, field, &[]),
+            expected,
+            "{first}: {section} {within}"
+        );
+    }
+}
+
+#[test]
+fn r11_47_a_model_reads_each_heading_once_and_none_over_a_trap_alone() {
+    let trap = Field {
+        trap: true,
+        ..under("Website", "", "Leave this empty")
+    };
+    let page = vec![
+        under("Partner", "", "Nationality"),
+        under("Partner", "", "Gender"),
+        under("About you", "", "Gender"),
+        trap,
+    ];
+    let mut read = read_in_order(page);
+    let page = read.iter_mut().map(|(key, field)| (&*key, field));
+    let sections = mark_whose(page.collect(), &[], &HashMap::new()).into_iter();
+    let sections: Vec<String> = sections.map(|heading| heading.section).collect();
+    assert_eq!(sections, ["Partner"]);
 }
 
 /// TLC Nurseries' form asks for the candidate and then for 3 references, and each of its headings is the same.

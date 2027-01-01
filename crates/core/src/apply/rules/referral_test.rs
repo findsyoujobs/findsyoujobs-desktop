@@ -135,3 +135,74 @@ fn a_model_reads_who_referred_the_candidate_and_never_how_to_reach_them() {
     let alone = me(None, "IN").sheet();
     assert!(alone.contains("Referred to this job by: nobody"), "{alone}");
 }
+
+/// The headings and the labels are of live forms of The Athletic, Culligan, Giving Home and Cook's, and the last
+/// question is ours.
+#[test]
+fn r11_47_a_consent_and_a_referral_keep_their_rules_under_a_heading_that_names_somebody() {
+    let certifies = "I hereby certify that the answers given by me are true and correct to the best of my knowledge.";
+    let by_culligan = "If you were referred by a Culligan Quench employee, a Culligan Global employee, or a Culligan business unit employee, please provide their full name and department, if available. If not, enter 'N/A.'";
+    let by_giving_home =
+        "Were you referred to Giving Home by a current Giving Home employee or contractor?";
+    let by_the_athletic = "Did someone from The Athletic refer you?";
+    for (section, label, control, options, required, left) in [
+        (
+            "Referrals",
+            by_the_athletic,
+            Control::Radio,
+            YES_NO,
+            "picks No",
+            "picks No",
+        ),
+        (
+            "Referral Name",
+            by_culligan,
+            Control::Text,
+            &[][..],
+            "writes N/A",
+            "leaves it",
+        ),
+        (
+            "Referred to Giving Home?",
+            by_giving_home,
+            Control::Radio,
+            YES_NO,
+            "picks No",
+            "picks No",
+        ),
+        (
+            "Reference 2",
+            certifies,
+            Control::Radio,
+            YES_NO,
+            "picks Yes",
+            "leaves it",
+        ),
+        (
+            "Reference 2",
+            certifies,
+            Control::Checkbox,
+            &[],
+            "ticks true",
+            "leaves it",
+        ),
+        (
+            "Referral Name",
+            "Referrer's email",
+            Control::Text,
+            &[],
+            "asks the candidate",
+            "leaves it",
+        ),
+    ] {
+        for (is_required, expected) in [(true, required), (false, left)] {
+            let asked = Field {
+                section: section.to_owned(),
+                is_of_another: Some(true),
+                ..field(label, control, is_required)
+            };
+            let says = says(&me(None, "IN"), &asked, options);
+            assert_eq!(says, expected, "{section}: {label} {is_required}");
+        }
+    }
+}

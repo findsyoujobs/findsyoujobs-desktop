@@ -345,7 +345,7 @@ impl Filler {
         unread
     }
 
-    /// Has a model read the headings that may name another person, each one once for a form.
+    /// Has a model read the headings that may name another person, each one once in a run.
     async fn read_headings(&mut self, spots: &mut [Spot]) -> Result<(), Stop> {
         let unread = self.mark_whose(spots);
         if !unread.is_empty() {

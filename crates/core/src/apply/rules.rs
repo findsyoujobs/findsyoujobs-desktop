@@ -385,13 +385,14 @@ const CONSENT: [&str; 14] = [
     "true and complete",
 ];
 /// Words of a question whose "Yes" gives consent and states no fact of the candidate.
-const ASKS_CONSENT: [&str; 16] = [
+const ASKS_CONSENT: [&str; 17] = [
     "i agree",
     "i consent",
     "i acknowledge",
     "i understand",
     "i accept",
     "i certify",
+    "i hereby certify",
     "i confirm",
     "i declare",
     "i attest",
@@ -793,10 +794,7 @@ impl Me {
         }
         let asked = self.words_of(key, field);
         let line = ToSign::of(key, field, &asked);
-        if !is_of_another
-            && !field.may_be_of_another
-            && let Some(signed) = line.and_then(|line| self.signed(field, line))
-        {
+        if !is_of_another && let Some(signed) = line.and_then(|line| self.signed(field, line)) {
             return signed;
         }
         let asking = self.asking(key, field, options);

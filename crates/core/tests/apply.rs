@@ -1210,6 +1210,10 @@ async fn r11_47_nothing_of_the_candidate_goes_in_under_a_heading_that_names_anot
         "{filled:#}"
     );
     assert_eq!(under(&filled, NOTICE), Some(json!("30")), "{filled:#}");
+    let requests = app.llm.requests();
+    let of_headings = requests.iter().filter_map(|one| block("HEADINGS", one));
+    let runs = filled["runs"].as_array().map(Vec::len);
+    assert_eq!(Some(of_headings.count()), runs, "{requests:#?}");
 
     let (_employer, id) = application_on(&app, for_a_partner, "Pune, India").await?;
     app.applied(&id).await?;
