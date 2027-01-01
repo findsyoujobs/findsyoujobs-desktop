@@ -1395,6 +1395,7 @@
     "opened": "Das Formular geöffnet",
     "page": "Seite {{number}}",
     "filled": "Antworten im Formular: {{number}}",
+    "ready": "Antworten bereit: {{number}}",
     "see": "Ansehen",
     "pressed": "Auf Absenden gedrückt",
     "refused": "Das Formular blieb nach dem Absenden offen",

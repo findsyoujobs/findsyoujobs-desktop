@@ -1401,6 +1401,7 @@
     "opened": "Ha aperto il modulo",
     "page": "Pagina {{number}}",
     "filled": "Risposte nel modulo: {{number}}",
+    "ready": "Risposte pronte: {{number}}",
     "see": "Vedile",
     "pressed": "Ha premuto Invia",
     "refused": "Il modulo è rimasto aperto dopo l'invio",

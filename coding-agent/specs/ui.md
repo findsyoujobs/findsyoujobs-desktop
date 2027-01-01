@@ -718,10 +718,14 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 | Now | A 2 px ring and a dot in `blue`, which pulses | 700 | "Now" |
 | It waits for the candidate | A 2 px ring and a dot in `active`, which pulses | 700 | Its time |
 | To come | A 2 px ring in `ring` | 500, `ink3` | |
+| The run stopped there | An `ink2` cross on `fill` | 600 | Its time |
+| The run could not go on there | A `warnInk` cross on `warnSoft` | 600 | Its time |
+| The run ended there, and waits for the candidate or a mail | A 2 px ring in `active` | 600 | Its time |
 
 - **What the app does now.** Under the step that runs stands 1 line (13 px), such as "Writing the answer to: Why do you want to work here?" or "Typing the answer to: Email". A light moves over its words, and it stands still with reduced motion. The line changes with the question, and never with a keystroke. While the candidate has control it reads "Paused while you have control".
 - **What is to come.** "Press Submit" stands at the end, or "Stop before Submit" in a test run. A dotted line leads to it while the app does not know what comes before it.
-- **The answers.** "See them" on a page that is done opens its questions and answers in a card. Once the run ended, its pages are 1 step, such as "Answers in the form: 21".
+- **The answers.** "See them" on a page that is done opens its questions and answers in a card. Once the run ended, its pages are 1 step, such as "Answers in the form: 21". A run that stopped to ask had put none of the answers of that page in the form yet, so they are a step of their own, such as "Answers ready: 14". If a run ended on a page with no answer in it, the step is "Page 1".
+- **How a run ended.** The step that an ended run was at keeps the state that the core gives it, and never a check ([11-applier.md section 5.5][s11-5.5]). The next step says it in words, such as "Not sent" with the reason and "Try again". If both have the same words, such as "Stopped at a CAPTCHA", only the next step shows.
 - **The receipt.** "Found the receipt" is a step only when the app found it. So is each mail of the employer about an interview, a test, a rejection or an offer.
 - **A CAPTCHA.** "Stopped at a CAPTCHA" has "Take control" and the line "The app could not pass this one. Solve it here and hand back. Nothing has been sent." After a press on Submit that nothing settled yet, the line is "The app pressed Submit and can't tell yet if the form went out. Solve it here and hand back."
 - **A code.** While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the step, so the candidate can type the code there. It goes away while they have control.

@@ -7,6 +7,7 @@ import type { ApplicationsState, ApplicationsStore, Opened } from "../applicatio
 import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
+import { Hint } from "../Hint";
 import { Icon, type IconName } from "../icons";
 import { Menu, type Place, under } from "../Menu";
 import type { Ready } from "../shell";
@@ -38,7 +39,8 @@ function Fields({ fields }: { fields: readonly StepField[] }) {
   );
 }
 
-const dots = { done: "bg-goodSoft text-goodInk", now: "border-2 border-blue", ask: "border-2 border-active", next: "border-2 border-ring" } as const;
+const dots = { done: "bg-goodSoft text-goodInk", now: "border-2 border-blue", ask: "border-2 border-active", next: "border-2 border-ring", waits: "border-2 border-active", stopped: "bg-fill text-ink2", failed: "bg-warnSoft text-warnInk" } as const;
+const halts = { stopped: "applications.needs.is.stopped", failed: "applications.needs.is.not_sent" } as const;
 
 function StepRow({ shell, step: { says, is, at, line, fields = [], act, asksCode }, next, isPaused, press, children }: { shell: Ready; step: Step; next: Step | undefined; isPaused: boolean; press: (of: "card" | "page") => void; children: ReactNode }) {
   const { t } = shell;
@@ -47,7 +49,8 @@ function StepRow({ shell, step: { says, is, at, line, fields = [], act, asksCode
   return (
     <li ref={isCurrent ? bring : undefined} aria-current={isCurrent ? "step" : undefined} className={`relative flex gap-3 ${next?.isFar ? "pb-11" : "pb-3.5"}`}>
       {next && <span aria-hidden="true" className={`absolute start-[9px] top-[22px] -bottom-0.5 border-s-2 ${next.isFar ? "border-dotted border-mute" : is === "done" ? "border-goodSoft" : "border-line"}`} />}
-      <span aria-hidden="true" className={`relative grid size-5 shrink-0 place-items-center rounded-full ${dots[is]}`}>
+      <span {...(is === "stopped" || is === "failed" ? { role: "img", "aria-label": t(halts[is]) } : { "aria-hidden": true })} className={`relative grid size-5 shrink-0 place-items-center rounded-full ${dots[is]}`}>
+        {(is === "stopped" || is === "failed") && <Icon name="x" size={12} />}
         {is === "done" && <Icon name="check" size={12} />}
         {isCurrent && <span className={`size-2 rounded-full pulse ${is === "ask" ? "bg-active" : "bg-blue"}`} />}
       </span>
@@ -77,7 +80,7 @@ function Header({ shell: { t }, applications, opened, application: { card, locat
         <h1 title={card.title} className="truncate text-18 font-extrabold tracking-panel"><bdi>{card.title}</bdi></h1>
         <p className="truncate text-12.5 text-ink3"><bdi>{[card.company, location].filter(Boolean).join(" · ")}</bdi></p>
       </div>
-      {stop && <button type="button" title={t("live.stop_tip")} onClick={stop} className={quiet}>{t("live.stop")}</button>}
+      {stop && <Hint words={t("live.stop_tip")}>{(hint) => <button type="button" aria-describedby={hint} onClick={stop} className={quiet}>{t("live.stop")}</button>}</Hint>}
       <StagePicker t={t} stage={opened.moving ?? card.stage} move={(stage) => applications.move(card.id, stage)} />
       {url !== null && <button type="button" aria-label={t("applications.detail.open_posting")} title={t("applications.detail.open_posting")} onClick={() => applications.openLink(card.id, url, "posting")} className={tool}><Icon name="external" size={16} /></button>}
       <button type="button" aria-label={settle.name} title={settle.name} onClick={() => applications.settle(card.id, !card.is_settled)} className={tool}><Icon name={settle.icon} size={16} /></button>
@@ -104,7 +107,7 @@ function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn
       <div className="flex h-9 shrink-0 items-center gap-2">
         {page && <Address url={page.url} says={page.is_taken ? t("live.by_hand") : <span className="inline-flex items-center gap-1.5 text-12 font-bold text-blueInk"><span className="size-[7px] rounded-full bg-blue pulse" />{t("row.live")}</span>} />}
         {resting && <Address icon="doc" url={resting.is === "picture" ? t("row.picture", { when: timeOf(shell, resting.at) }) : t("tailored.title")} />}
-        {hand && <button type="button" title={hand.tip} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}
+        {hand && <Hint words={hand.tip}>{(hint) => <button type="button" aria-describedby={hint} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}</Hint>}
       </div>
       {page && withheld === page.id && <p role="status" className="shrink-0 text-13 leading-1.45 text-ink2">{t("live.withheld")}</p>}
       <div className={`relative min-h-0 flex-1 ${isAtWork ? "at-page" : ""}`}>

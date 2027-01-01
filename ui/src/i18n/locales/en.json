@@ -1395,6 +1395,7 @@
     "opened": "Opened the form",
     "page": "Page {{number}}",
     "filled": "Answers in the form: {{number}}",
+    "ready": "Answers ready: {{number}}",
     "see": "See them",
     "pressed": "Pressed Submit",
     "refused": "The form stayed open after Submit",
