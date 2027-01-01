@@ -292,6 +292,22 @@ fn r11_47_a_question_that_no_rule_reads_whole_goes_to_a_model_with_or_without_th
     }
 }
 
+/// Lyft, Euromonitor and Infosys put a Yes and No list under these labels. A text field with the same
+/// label asks for the status itself.
+#[test]
+fn r11_47_a_label_that_is_no_question_gets_a_yes_only_from_a_list() {
+    for label in [
+        "Work Authorization",
+        "Right to Work",
+        "Sponsorship Required?",
+    ] {
+        let me = with_own_answers(new_in("IN"));
+        assert_eq!(says(&me, &of(label, &[]), &[]), "asks a model", "{label}");
+        let answer = says(&me, &of(label, &YES_NO), &YES_NO);
+        assert!(answer.starts_with("picks "), "{label}: {answer}");
+    }
+}
+
 /// Jotform 91694358314161 asks for the years of an earlier employer, and Jotform 232334932996163 for the
 /// pay there.
 #[test]

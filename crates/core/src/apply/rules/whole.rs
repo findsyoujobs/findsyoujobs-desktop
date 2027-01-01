@@ -161,7 +161,7 @@ fn whole(pattern: &str) -> Regex {
 
 /// What a question asks of the right to work.
 pub(super) struct Permit {
-    /// `None` when it asks for the country of the job.
+    /// `None` when it asks for the country of the job. No pattern takes 2 countries.
     pub country: Option<&'static Country>,
     yes: Yes,
 }
@@ -169,14 +169,12 @@ pub(super) struct Permit {
 impl Permit {
     pub fn read(label: &Said) -> Option<Self> {
         let (countries, label) = named(label);
-        let country = match countries[..] {
-            [] => None,
-            [country] => Some(country),
-            _ => return None,
-        };
         let mut all = PERMITS.iter();
         let (_, yes) = all.find(|(pattern, _)| pattern.is_match(label.key()))?;
-        Some(Self { country, yes: *yes })
+        Some(Self {
+            country: countries.first().copied(),
+            yes: *yes,
+        })
     }
 
     /// `None` when the right does not settle the question.
