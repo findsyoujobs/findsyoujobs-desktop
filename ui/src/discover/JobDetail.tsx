@@ -3,6 +3,7 @@ import type { ApplicationsStore } from "../applications/tracker";
 import { CoreError } from "../api/client";
 import type { Duplicate, ErrorCode, Job, Missing } from "../api/types";
 import { Failure } from "../Failure";
+import { Hint } from "../Hint";
 import { Icon, type IconName } from "../icons";
 import type { ReferralsStore } from "../referrals/store";
 import { waitPill } from "../referrals/words";
@@ -206,7 +207,7 @@ function Started({ shell, store, job, referrals, applications, track }: Props & 
   );
 }
 
-function useReferral(shell: Ready, store: ReferralsStore, known: ModelsState): { tip: string; line: string; failed: ReactNode } | undefined {
+function useReferral(shell: Ready, store: ReferralsStore, known: ModelsState): { hint: string; failed: ReactNode } | undefined {
   const { people, failed } = useSyncExternalStore(store.subscribe, store.read);
   if (people.phase !== "listed") return undefined;
   const { t, settings } = shell;
@@ -215,8 +216,7 @@ function useReferral(shell: Ready, store: ReferralsStore, known: ModelsState): {
   const { people_per_job, wait_days } = chosen;
   const words = { count: people_per_job, number: count(settings.language, people_per_job), days: daysWords(settings.language, wait_days) };
   return {
-    tip: t(wait_days === 0 ? "referrals.start.tip_at_once" : "referrals.start.tip", words),
-    line: joined(t("referrals.start.line"), eachCost(shell, known, "draft")),
+    hint: joined(`${t(wait_days === 0 ? "referrals.start.tip_at_once" : "referrals.start.tip", words)}.`, t("models.few_calls"), eachCost(shell, known, "draft")),
     failed: failed?.act === "start" ? <Failure t={t} title={t("referrals.failed.start")} error={failed.error} /> : null,
   };
 }
@@ -253,15 +253,23 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
       )}
       <div className="flex flex-wrap gap-2">
         {isOpen && referral && (
-          <button type="button" title={referral.tip} disabled={!canApply} onClick={() => void referrals.start(job.id)} className={main}>
-            <Icon name="people" size={16} />
-            {t("referrals.start.button")}
-          </button>
+          <Hint words={canApply ? referral.hint : ""}>
+            {(hint) => (
+              <button type="button" aria-describedby={hint} disabled={!canApply} onClick={() => void referrals.start(job.id)} className={main}>
+                <Icon name="people" size={16} />
+                {t("referrals.start.button")}
+              </button>
+            )}
+          </Hint>
         )}
         {isOpen && (
-          <button type="button" disabled={!canApply} onClick={() => store.apply(job.id)} className={referral ? `${quiet} disabled:opacity-50` : main}>
-            {t("discover.apply")}
-          </button>
+          <Hint words={canApply ? joined(t("discover.apply_line"), t("models.few_calls"), eachCost(shell, known, "tailor")) : ""}>
+            {(hint) => (
+              <button type="button" aria-describedby={hint} disabled={!canApply} onClick={() => store.apply(job.id)} className={referral ? `${quiet} disabled:opacity-50` : main}>
+                {t("discover.apply")}
+              </button>
+            )}
+          </Hint>
         )}
         {url !== null && (
           <button type="button" title={t("discover.open_tip")} onClick={() => store.openPosting(url)} className={quiet}>
@@ -280,8 +288,6 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
           </button>
         )}
       </div>
-      {canApply && isOpen && referral && <p className="text-12.5 leading-1.45 text-ink3">{joined(`${referral.tip}.`, referral.line)}</p>}
-      {canApply && isOpen && <p className="text-12.5 leading-1.45 text-ink3">{joined(t("discover.apply_line"), eachCost(shell, known, "tailor"))}</p>}
       {referral?.failed}
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}

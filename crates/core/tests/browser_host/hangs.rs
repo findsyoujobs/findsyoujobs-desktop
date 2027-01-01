@@ -8,6 +8,7 @@ use findsyoujobs_core::error::{CoreError, ErrorCode};
 use serde_json::json;
 use tokio::select;
 
+use crate::chrome_clock::chrome_clock;
 use crate::closing::close_without_a_wait;
 use crate::rig::{Outcome, Rig, click, read, refused};
 use crate::waits::{Failure, MINUTE, within};
@@ -69,7 +70,7 @@ async fn work_on_a_page_that_hangs_fails_at_the_deadline_and_no_neighbour_waits(
 
 #[tokio::test]
 async fn a_load_that_never_ends_stops_at_its_deadline() -> Outcome {
-    let (clock, hands) = Clock::seam(0, 0);
+    let (clock, hands) = chrome_clock(0);
     let rig = Rig::with_clock(clock).await?;
     let tab = rig.at(Jar::Profile, "blur.html").await?;
     for path in ["never", "stuck.html"] {
@@ -93,7 +94,7 @@ async fn a_load_that_never_ends_stops_at_its_deadline() -> Outcome {
 async fn a_tab_that_never_opens_ends_with_browser_timed_out_after_10_s() -> Outcome {
     const LIMIT: Duration = Duration::from_secs(10);
     const MOMENT: Duration = Duration::from_millis(1);
-    let (clock, hands) = Clock::seam(0, 0);
+    let (clock, hands) = chrome_clock(0);
     let mut waits = hands.waits();
     let rig = Rig::with_clock(clock).await?;
     let _holds_chrome_open = rig.at(Jar::Profile, "blur.html").await?;
@@ -145,7 +146,7 @@ async fn a_tab_that_ends_during_its_work_is_named_and_its_neighbour_stays() -> O
 
 #[tokio::test]
 async fn a_chrome_that_answers_nothing_is_killed_and_every_tab_of_it_says_so() -> Outcome {
-    let (clock, hands) = Clock::seam(0, 0);
+    let (clock, hands) = chrome_clock(0);
     let mut waits = hands.waits();
     let rig = Rig::with_clock(clock).await?;
     let tab = rig.at(Jar::Profile, "blur.html").await?;
@@ -175,7 +176,7 @@ async fn a_chrome_that_answers_nothing_is_killed_and_every_tab_of_it_says_so() -
 /// Under load, Chrome's network service ran on for minutes after the app killed Chrome.
 #[tokio::test]
 async fn a_chrome_that_the_app_kills_takes_a_helper_that_hangs_with_it() -> Outcome {
-    let (clock, hands) = Clock::seam(0, 0);
+    let (clock, hands) = chrome_clock(0);
     let mut rig = Rig::with_clock(clock).await?;
     let tab = rig.at(Jar::Profile, "blur.html").await?;
     stop(&rig.network_services("chrome")?)?;
