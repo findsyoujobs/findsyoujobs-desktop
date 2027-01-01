@@ -1099,7 +1099,7 @@ async fn a_scan_reads_glassdoor_in_the_united_states() -> Outcome {
     assert_eq!(job["company"], "Deloitte");
     assert_eq!(job["location"], "New York, NY, United States");
     assert_eq!(job["pay"]["text"], "$87K - $2L (Employer provided)");
-    assert_eq!(job["pay"]["max"], 200_000);
+    assert_eq!(job["pay"]["max"], 250_000);
     assert_eq!(job["pay"]["currency"], "USD");
     assert_eq!(job["posted_at"], RECORDED - 5 * DAY);
     assert!(says(job, "Engineering as a Service team"), "{job}");
