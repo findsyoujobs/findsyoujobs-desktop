@@ -290,6 +290,12 @@ async fn r12_10_the_profile_gives_the_chat_its_name_and_its_headline_and_no_othe
         let found = opens(&app, &[new_chat(&[NAME])], &elsewhere, "ownChat").await?;
         assert_eq!(found, 0, "{elsewhere}");
     }
+    let between = format!(
+        "{headline}.before(Object.assign(document.createElement('div'), {{ innerText: 'w900 w901' }}));"
+    );
+    let mut two_pills = another.clone();
+    two_pills["card"]["headline"] = json!(STRANGER);
+    assert_eq!(opens(&app, &[two_pills], &between, "ownChat").await?, 0);
     app.end().await
 }
 

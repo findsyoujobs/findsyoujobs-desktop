@@ -163,7 +163,11 @@ async fn a_key_goes_only_into_the_node_that_the_script_still_gives() -> Outcome 
         const after = (letters, change) =>
             own.addEventListener('input', () => own.innerText.length === letters && change());
         const at = (letter, change) =>
-            own.addEventListener('keydown', ({ key }) => key === letter && change());";
+            own.addEventListener('keydown', ({ key }) => key === letter && change());
+        const gives_another_during = (letter) => {
+            addEventListener('keydown', ({ key }) => key === letter && gives_another(), true);
+            addEventListener('keyup', () => delete document.body.dataset.other, true);
+        };";
     let rig = Rig::start().await?;
     let page = rig.at("fields.html").await?;
     for (change, held) in [
@@ -174,6 +178,7 @@ async fn a_key_goes_only_into_the_node_that_the_script_still_gives() -> Outcome 
         ("after(3, () => { own.remove(); other.focus(); })", "abc"),
         ("at('d', () => other.focus())", "abc"),
         ("at('d', gives_another)", "abc"),
+        ("gives_another_during('d')", "abc"),
         ("after(4, () => other.focus())", "abcd"),
         ("after(5, gives_another)", "abcdé"),
     ] {
