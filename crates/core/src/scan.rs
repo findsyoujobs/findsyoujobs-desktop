@@ -767,10 +767,11 @@ async fn write_each<T: Send + 'static, S: Default + Send + 'static>(
         let clock = Arc::clone(&ctx.clock);
         let some = move |db: &Connection| {
             let ends_at = clock.running() + LONGEST_WRITE;
-            while clock.running() < ends_at
-                && let Some(item) = left.pop_front()
-            {
+            while let Some(item) = left.pop_front() {
                 job(db, item, &mut sum)?;
+                if clock.running() >= ends_at {
+                    break;
+                }
             }
             Ok((left, sum))
         };
