@@ -1376,7 +1376,8 @@
     "taken": "Du hast die Kontrolle",
     "by_hand": "Du tippst",
     "hands": "Deine Tasten und Klicks gehen an diese Seite",
-    "captcha_strip": "Die App kam hier nicht weiter.\nLöse es hier und gib die Seite zurück. Es wurde nichts gesendet.",
+    "captcha": "Die App kam hier nicht weiter. Löse es hier und gib die Seite zurück. Es wurde nichts gesendet.",
+    "captcha_pressed": "Die App hat auf Absenden gedrückt und weiß noch nicht, ob die Bewerbung ankam. Löse es hier und gib die Seite zurück.",
     "nothing": "Nichts zu sehen.",
     "application": "Die Bewerbung öffnen"
   },

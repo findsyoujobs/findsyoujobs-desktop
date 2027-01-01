@@ -1376,7 +1376,8 @@
     "taken": "You have control",
     "by_hand": "You are typing",
     "hands": "Your keys and clicks go to this page",
-    "captcha_strip": "The app could not pass this one.\nSolve it here and hand back. Nothing has been sent.",
+    "captcha": "The app could not pass this one. Solve it here and hand back. Nothing has been sent.",
+    "captcha_pressed": "The app pressed Submit and can't tell yet if the form went out. Solve it here and hand back.",
     "nothing": "Nothing to show.",
     "application": "Open the application"
   },

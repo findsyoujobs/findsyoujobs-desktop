@@ -35,6 +35,9 @@ function full() {
 function rooms(page: Document, title: string): number[] {
   const button = (page.querySelector("[aria-label='Open Casey']") as Element).getBoundingClientRect();
   const browser = page.querySelector("[aria-label='The page the app is working on'] > div:last-child");
+  const { left, right, top, bottom } = button;
+  const under = [...page.querySelectorAll("main button, main select")].map((one) => one.getBoundingClientRect()).filter((one) => one.left < right && one.right > left && one.top < bottom && one.bottom > top);
+  if (title === "A row" && under.length > 0) return [-under.length];
   if (title === "A row" && browser) return [button.top - browser.getBoundingClientRect().bottom];
   const panes = [...page.querySelectorAll("main .scroll-pane")].filter((pane) => pane.scrollHeight > pane.clientHeight);
   return panes.map((pane) => {

@@ -388,13 +388,14 @@ test("a sent application keeps its steps and the last picture of its form", asyn
   const { core } = await launch(page);
   const made = application(id, "Tideline");
   const receipt = { id: "m-1", kind: "confirmation", sender: "no-reply@tideline.example", sender_name: "", subject: "We got it", received_at: at(9, 44), code: null, link: null, due_on: null, moved_to: null, beside: [], sorted_by: "rule" };
-  core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true }, mails: [receipt], history: [
+  core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", received_at: at(9, 46) }], history: [
     { kind: "stage_change", from_stage: "queued", to_stage: "applied", made_by: "app", at: at(9, 42), mail: null, form: null, reply: null, answer: null },
+    { kind: "stage_change", from_stage: "applied", to_stage: "interviewing", made_by: "user", at: at(9, 50), mail: { sender: receipt.sender, sender_name: "", subject: "Can we talk?", received_at: at(9, 46) }, form: null, reply: null, answer: null },
     { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: at(9, 30), mail: null, form: null, reply: null, answer: null },
   ] });
   core.answers.set("apply.picture", { picture: { png: "iVBORw0KGgo=", at: at(9, 42) } });
   await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "done", { page: 2, fields: [field("Notice period", "filled", "60 days"), field("Fax", "empty")] }), step("pressed", "done", { at: at(9, 41) })], run);
-  await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Settled"]));
+  await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Interview | 9:46 AM", "Settled"]));
   const picture = await screen.findByRole("img", { name: "Picture of the page, 9:42 AM" });
   expect(picture.getAttribute("src")).toBe("data:image/png;base64,iVBORw0KGgo=");
   expect(screen.queryByText("Live")).toBeNull();
@@ -477,6 +478,32 @@ test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on af
   expect(steps.queryByRole("button", { name: "Take control" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Hand back" }));
   await waitFor(() => expect(sent(core, "browser.hand_back")).toEqual([{ page: 7 }]));
+});
+
+test("a CAPTCHA after the press on Submit never says that nothing was sent", async () => {
+  const { core } = await launch(page);
+  says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("pressed"), step("puzzle", "waiting")]);
+  await runGoes("captcha");
+  await waitFor(() => expect(shown().at(-1)).toBe("Stopped at a CAPTCHA | 9:38 AM | The app pressed Submit and can't tell yet if the form went out. Solve it here and hand back."));
+  expect(screen.queryByText(/Nothing has been sent/)).toBeNull();
+});
+
+test("a page that waits for the AI provider says so, and a page that runs does not offer its answers yet", async () => {
+  const { core } = await launch(page);
+  core.answers.set("apply.get", formOf(id, { going: { ...going, waits_for: { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: null, waiting: 1 } } }));
+  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "waiting", progress: null, progress_note: null, error_code: null });
+  await waitFor(() => expect(shown()[1]).toMatch(/^Page 1 \| Now \| The AI provider got too many requests at once\./));
+  expect(screen.queryByRole("button", { name: "See them" })).toBeNull();
+});
+
+test("an application off the board has no form to open", async () => {
+  const { core } = await launch();
+  const made = application(id, "Tideline", "queued");
+  core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_sent: false, is_archived: true, resume: "ready" } });
+  core.answers.set("apply.get", formOf(id));
+  says(core, []);
+  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null });
+  await waitFor(() => expect(shown()).toEqual(["You logged this application | Nov 30"]));
 });
 
 test("a page that closes in the candidate's hands is not handed back", async () => {

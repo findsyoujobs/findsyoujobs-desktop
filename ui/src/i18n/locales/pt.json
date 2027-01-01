@@ -1382,7 +1382,8 @@
     "taken": "Você está no controle",
     "by_hand": "Você está digitando",
     "hands": "Suas teclas e seus cliques vão para esta página",
-    "captcha_strip": "O app não passou neste teste.\nResolva aqui e devolva o controle. Nada foi enviado.",
+    "captcha": "O app não passou neste teste. Resolva aqui e devolva o controle. Nada foi enviado.",
+    "captcha_pressed": "O app apertou enviar e ainda não sabe se o formulário saiu. Resolva aqui e devolva o controle.",
     "nothing": "Nada para mostrar.",
     "application": "Abrir a candidatura"
   },

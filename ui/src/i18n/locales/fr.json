@@ -1382,7 +1382,8 @@
     "taken": "Vous avez la main",
     "by_hand": "Vous écrivez",
     "hands": "Vos touches et vos clics vont à cette page",
-    "captcha_strip": "L'app n'a pas pu passer ce test.\nRésolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
+    "captcha": "L'app n'a pas pu passer ce test. Résolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
+    "captcha_pressed": "L'app a appuyé sur Envoyer et ne sait pas encore si le formulaire est parti. Résolvez le test ici, puis rendez la main.",
     "nothing": "Rien à montrer.",
     "application": "Ouvrir la candidature"
   },

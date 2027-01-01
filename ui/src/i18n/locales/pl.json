@@ -1388,7 +1388,8 @@
     "taken": "Ty sterujesz",
     "by_hand": "Ty piszesz",
     "hands": "Twoje klawisze i kliknięcia trafiają na tę stronę",
-    "captcha_strip": "Aplikacja nie przeszła tej próby.\nRozwiąż ją tutaj i oddaj stronę. Nic nie zostało wysłane.",
+    "captcha": "Aplikacja nie przeszła tej próby. Rozwiąż ją tutaj i oddaj stronę. Nic nie zostało wysłane.",
+    "captcha_pressed": "Aplikacja nacisnęła Wyślij i jeszcze nie wie, czy formularz wyszedł. Rozwiąż próbę tutaj i oddaj stronę.",
     "nothing": "Nie ma nic do pokazania.",
     "application": "Otwórz aplikację"
   },

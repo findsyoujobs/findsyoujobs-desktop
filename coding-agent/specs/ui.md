@@ -722,7 +722,7 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 - **What is to come.** "Press Submit" stands at the end, or "Stop before Submit" in a test run. A dotted line leads to it while the app does not know what comes before it.
 - **The answers.** "See them" on a page that is done opens its questions and answers in a card. Once the run ended, its pages are 1 step, such as "Answers in the form: 21".
 - **The receipt.** "Found the receipt" is a step only when the app found it. So is each mail of the employer about an interview, a test, a rejection or an offer.
-- **A CAPTCHA.** "Stopped at a CAPTCHA" has "Take control" and the line "The app could not pass this one. Solve it here and hand back. Nothing has been sent."
+- **A CAPTCHA.** "Stopped at a CAPTCHA" has "Take control" and the line "The app could not pass this one. Solve it here and hand back. Nothing has been sent." After a press on Submit that nothing settled yet, the line is "The app pressed Submit and can't tell yet if the form went out. Solve it here and hand back."
 - **A code.** While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the step, so the candidate can type the code there. It goes away while they have control.
 - **Behind another form.** "Open the form" has the line "Queued for autopilot. Autopilot fills 1 form at a time."
 - **Anything else the application needs** is a step with the words of its card ([section 4.5][s-apps]). Its button opens the window of the card, until the steps take the answers themselves.
@@ -739,7 +739,7 @@ These parts differ from the boards, or are not built yet (Decisions taken by the
 
 - "Stop this application" is not on the boards. It stands in the header, because the candidate can stop a run at any time.
 - The app leaves out the moments when the candidate took control and gave it back, because neither changes what the form holds.
-- The live view ends 98 px above the window's edge, so Casey's bubble covers none of it ([section 4.8][s-casey]).
+- The live view ends 98 px above the window's edge, so Casey's bubble covers neither the page nor a button ([section 4.8][s-casey]).
 - These are not built yet: answers in the step that waits, "Read it" on the resume, "Your notes", Casey's field under the steps, "Pause here", and the rows of LinkedIn and the job scan.
 
 **The Queue.** The autopilot card opens it. A back link "Applications" (named "Back to Applications"), the title "Queue", and "5 jobs. Autopilot fills 1 form at a time." A pill reads "Autopilot on" (`good`) or "Autopilot stopped" (warn), beside "Pause autopilot".

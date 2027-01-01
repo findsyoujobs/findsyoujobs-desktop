@@ -1382,7 +1382,8 @@
     "taken": "Hai il controllo",
     "by_hand": "Stai scrivendo",
     "hands": "I tuoi tasti e clic vanno a questa pagina",
-    "captcha_strip": "L'app non ha superato questa prova.\nRisolvila qui e restituisci il controllo. Non è stato inviato nulla.",
+    "captcha": "L'app non ha superato questa prova. Risolvila qui e restituisci il controllo. Non è stato inviato nulla.",
+    "captcha_pressed": "L'app ha premuto invia e non sa ancora se il modulo è partito. Risolvi la prova qui e restituisci il controllo.",
     "nothing": "Niente da mostrare.",
     "application": "Apri la candidatura"
   },

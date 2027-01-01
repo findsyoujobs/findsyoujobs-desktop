@@ -57,21 +57,21 @@ function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
   const { t } = shell;
   if (run === undefined) return [];
   const isLive = run.ended_at === null;
+  const mayBeOut = !run.steps.some(({ state }) => state === "planned");
   const filled = run.steps.flatMap(({ fields }) => fields).filter(({ state }) => state === "filled");
   const lastPage = run.steps.filter(({ kind }) => kind === "page").at(-1);
   const hold = form?.going?.waits_for;
   return run.steps.flatMap((one): Step[] => {
     const { kind, state, at, page, fields } = one;
-    if (state === "planned") return [];
     const is = state === "done" ? "done" : state === "waiting" && kind !== "page" ? "ask" : "now";
     if (kind === "page") {
       if (!isLive) return one === lastPage && filled.length > 0 ? [{ says: t("row.filled", { number: filled.length }), is, at, fields: filled }] : [];
       const busy = fields.find(({ state }) => state === "writing" || state === "typing");
       const does = busy ? t(busy.state === "writing" ? "row.writing" : "row.typing", { question: busy.label }) : state === "now" ? t("sending.step.filling") : undefined;
-      return [{ says: t("row.page", { number: page }), is, at, fields: is === "done" ? fields : [], line: is === "done" || isTaken ? undefined : hold ? joined(because(shell, hold), goesOn(shell, hold)) : does }];
+      return [{ says: t("row.page", { number: page }), is, at, fields: is === "done" ? fields : [], line: is === "done" ? undefined : hold ? joined(because(shell, hold), goesOn(shell, hold)) : does }];
     }
     if (!isNamed(kind)) return [];
-    const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t("live.captcha_strip").split("\n").join(" ") };
+    const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t(mayBeOut ? "live.captcha_pressed" : "live.captcha") };
     const isAsking = is === "ask" && !isTaken;
     return [{
       says: t(titles[kind]), is, at, asksCode: isAsking && kind === "code_asked", act: isAsking && kind === "puzzle" ? { name: t("live.take"), of: "page" } : undefined,
@@ -93,7 +93,7 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step }: Known
   if (run?.ended_at === null && run.steps.length > 0) return [];
   if (going !== null) {
     const waits = going.waits_for ? joined(because(shell, going.waits_for), goesOn(shell, going.waits_for)) : joined(t("live.queued"), t("live.turn"));
-    const isRunning = going.state === "running" && going.waits_for === null;
+    const isRunning = going.state === "running";
     return [{ says: t("row.open"), is: isRunning ? "now" : "next", line: isRunning ? starting(t, step) : waits }, submit(true)];
   }
   const now = standing(shell, card);
