@@ -147,7 +147,7 @@ async fn an_edit_of_the_text_alone_is_found_on_workday() -> Outcome {
     finds_an_edit_under_the_same_title(WORKDAY).await
 }
 
-fn page_of(id: u32) -> String {
+pub fn page_of(id: u32) -> String {
     format!("acme.bamboohr.com/careers/{id}/detail")
 }
 

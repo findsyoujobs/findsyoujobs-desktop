@@ -1413,8 +1413,13 @@ async fn r11_25_a_run_that_stops_to_ask_keeps_what_it_decided_and_what_it_asks()
     let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
     assert!(asked.len() > 3, "{asked:?}");
     for label in asked {
+        let on_the_form = match label {
+            _ if label.contains("your current pay") => "Current Compensation",
+            _ if label.contains("your expected pay") => "Expected Compensation",
+            _ => label,
+        };
         let open = [&json!(""), &Value::Null, &json!("planned")];
-        assert_eq!(of(label), Some(open), "{label}");
+        assert_eq!(of(on_the_form), Some(open), "{label}");
     }
     let kept = form["answers"].as_array().into_iter().flatten();
     assert_eq!(
