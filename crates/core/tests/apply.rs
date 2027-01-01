@@ -2702,6 +2702,7 @@ async fn r11_16_only_a_proof_that_the_form_did_not_go_out_gives_the_app_a_second
     let one_failed = format!(r#"await post("/value", "Asha Verma"); {FAILED}"#);
     let stood = format!("{marks} const old = () => document.querySelector('p[role=alert]');");
     let again = "old().replaceWith(old().cloneNode(true));";
+    let under_a_new_heading = format!("{NEW_HEADING} {again}");
     for (sends, says, starts, status, forms, what) in [
         (FAILED, marks, "", "unconfirmed", 1, "500"),
         (TIMED_OUT, marks, "", "unconfirmed", 1, "504"),
@@ -2740,6 +2741,14 @@ async fn r11_16_only_a_proof_that_the_form_did_not_go_out_gives_the_app_a_second
             "unconfirmed",
             1,
             "200 and an old error in a new place",
+        ),
+        (
+            BY_FETCH,
+            &under_a_new_heading,
+            &stood,
+            "unconfirmed",
+            1,
+            "200 and an old error under a new heading",
         ),
         (
             "",
@@ -2800,6 +2809,7 @@ async fn r11_16_only_a_proof_that_the_form_did_not_go_out_gives_the_app_a_second
 /// No recording has a form whose last button says "Continue". So a script of ours names the button of Rillet's form so,
 /// and takes the phone away when it shows the next page.
 const CONTINUES: &str = r#"document.querySelector(".ashby-application-form-submit-button span").textContent = "Continue";"#;
+const NEW_HEADING: &str = r#"document.getElementById("form").insertAdjacentHTML("afterbegin", "<h2>We have your details</h2>");"#;
 const NEXT_PAGE: &str = r#"document.querySelector("input[type=tel]").parentElement.remove();
   document.querySelector(".ashby-application-form-submit-button span").textContent = "Submit Application";"#;
 
@@ -2816,6 +2826,13 @@ async fn r11_16_a_last_continue_that_may_have_sent_the_form_is_pressed_once() ->
         (BY_FETCH, "", "unconfirmed", 1, "200 and the same page"),
         (BY_FETCH, adds, "unconfirmed", 1, "200 and other words"),
         (BY_FETCH, leaves, "unconfirmed", 1, "200 and no form"),
+        (
+            BY_FETCH,
+            NEW_HEADING,
+            "unconfirmed",
+            1,
+            "200 and a new heading over the same fields",
+        ),
         (FAILED, marks, "unconfirmed", 1, "500 and a new error"),
         (LOST, "", "unconfirmed", 1, "the connection broke off"),
         (BY_FETCH, next, "submitted", 2, "200 and the next page"),

@@ -143,7 +143,10 @@ impl Verdict {
     /// sent since `before`, or it took nothing that is still in doubt and the same form shows a new error.
     fn proves_unsent(&self, answers: Answered, before: &Shown, now: &Shown) -> bool {
         let is_news = match self {
-            Self::Wrong(errors) => errors.iter().any(|error| !before.marked.contains(error)),
+            Self::Wrong(errors) => errors.iter().any(|(field, words)| {
+                let mut old = before.marked.iter();
+                !old.any(|(key, said)| key.is_same_question(field) && said == words)
+            }),
             Self::Refused(_) => true,
             _ => false,
         };
@@ -281,7 +284,10 @@ impl Shown {
 
     /// Whether it is another page of the form that `before` shows.
     fn is_page_after(&self, before: &Self) -> bool {
-        (self.has_submit || self.has_next) && self.fields != before.fields
+        let mut both = self.fields.iter().zip(&before.fields);
+        let asks_the_same = self.fields.len() == before.fields.len()
+            && both.all(|(now, then)| now.is_same_question(then));
+        (self.has_submit || self.has_next) && !asks_the_same
     }
 
     fn marks(&self) -> Vec<String> {

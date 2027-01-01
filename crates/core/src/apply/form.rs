@@ -152,6 +152,11 @@ pub(super) struct FieldKey {
 }
 
 impl FieldKey {
+    /// Whether it is the same question, also under another heading. A page that took the form may change that.
+    pub fn is_same_question(&self, other: &Self) -> bool {
+        (&self.within, &self.label, self.nth) == (&other.within, &other.label, other.nth)
+    }
+
     pub fn name_on_its_page(&self) -> String {
         let words = [&self.section, &self.within, &self.label].into_iter();
         let words = words.filter(|words| !words.is_empty()).map(String::as_str);
