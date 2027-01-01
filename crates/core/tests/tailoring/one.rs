@@ -1,6 +1,6 @@
 //! 1 job has 1 application at most, and an application started by mistake goes away again.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::error::Error;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -8,7 +8,7 @@ use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_fake_llm::Reply;
 use findsyoujobs_store::ops::{RequestedBy, Subject};
-use findsyoujobs_store::{Connection, StoreError, jobs};
+use findsyoujobs_store::{Connection, StoreError, applications, jobs};
 use serde_json::{Value, json};
 
 use crate::model::{streamed, streamed_after};
@@ -159,18 +159,10 @@ async fn sri_81_a_removal_stops_the_writing_and_an_undo_starts_it_again() -> Out
 
 /// Holds each write of the store before its commit until the answer drops.
 fn keeps_the_store_busy(app: &App) -> Result<mpsc::Sender<()>, StoreError> {
-    keeps_the_store_busy_after(app, 0)
-}
-
-/// Lets `writes` of the store pass, then holds each one before its commit until the answer drops.
-fn keeps_the_store_busy_after(app: &App, writes: u32) -> Result<mpsc::Sender<()>, StoreError> {
     let (release, released) = mpsc::channel::<()>();
-    let passed = AtomicU32::new(0);
-    app.ctx.store.before_commit(move |_| {
-        if passed.fetch_add(1, Ordering::Relaxed) >= writes {
-            while released.recv().is_ok() {}
-        }
-    })?;
+    app.ctx
+        .store
+        .before_commit(move |_| while released.recv().is_ok() {})?;
     Ok(release)
 }
 
@@ -299,7 +291,7 @@ async fn r8_10_an_undo_at_once_starts_the_writing_again() -> Outcome {
     Ok(())
 }
 
-/// The store keeps the removal, and is busy when the stopped writing wants to end.
+/// The store has the removal before the end of the writing that it stops.
 #[tokio::test]
 async fn r8_10_a_job_that_starts_again_at_once_gets_its_resume() -> Outcome {
     let app = App::with(RESUME).await?;
@@ -309,17 +301,19 @@ async fn r8_10_a_job_that_starts_again_at_once_gets_its_resume() -> Outcome {
     let application = app.press(&job).await?;
     let id = application["card"]["id"].as_str().ok_or("no id")?;
     reached.await?;
+    let writing = app.resume(id).await?["writing"]["operation_id"].clone();
     app.fake.script(streamed(GOOD));
-    let release = keeps_the_store_busy_after(&app, 1)?;
-    app.does("applications.remove", id).await?;
-    let (started, listed) = tokio::join!(app.press(&job), async {
+    let removed = id.to_owned();
+    let remove = move |db: &_| applications::remove(db, &removed, NOW);
+    app.ctx.store.write(remove).await?;
+    let (started, stopped) = tokio::join!(app.press(&job), async {
         for _ in 0..3 {
             app.listed().await?;
         }
-        drop(release);
-        app.listed().await
+        let writing = writing.as_str().ok_or("no writing")?;
+        Ok::<_, Box<dyn Error>>(app.ctx.runner.cancel(writing).await?)
     });
-    listed?;
+    stopped?;
     assert_eq!(started?["card"]["id"], id);
     let resume = app.settled(id).await?;
     assert!(resume["document"]["markdown"].is_string(), "{resume:#}");
