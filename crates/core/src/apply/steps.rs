@@ -278,8 +278,8 @@ fn list(
     });
     let is_taken = last == DidKind::Taken;
     let may_be_out = pressed.is_some() || !is_taken && run.submitted_at.is_some();
-    let by_hand = run.submitted_at.and(newest(DidKind::HandedBack));
-    let own = pressed.or(by_hand.max(page));
+    let may_have_sent = newest(DidKind::HandedBack).max(newest(DidKind::CodeTyped));
+    let own = pressed.or(run.submitted_at.and(may_have_sent).max(page));
     let waits = [DidKind::Taken, DidKind::Puzzle, DidKind::CodeAsked].contains(&last);
     let has_page = pressed.is_none() && last != DidKind::CodeAsked;
     let is_at = |at: usize| match waits {

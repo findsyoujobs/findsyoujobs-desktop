@@ -1300,7 +1300,7 @@
       "filling": "Aplikacja wypełnia formularz.",
       "captcha": "Obrazkowa CAPTCHA zatrzymała formularz. Rozwiąż ją w podglądzie na żywo, a aplikacja dokończy.",
       "sending": "Aplikacja sprawdza, czy formularz poszedł.",
-      "yours": "Być może ten formularz jest już wysłany, więc aplikacja nie naciska Wyślij. Popraw go w podglądzie na żywo i naciśnij Wyślij.",
+      "yours": "Formularz mógł już pójść. Jeśli nie, naciśnij Wyślij w podglądzie na żywo.",
       "code": "Formularz czeka na kod z Twojej poczty."
     },
     "status": {
@@ -1394,7 +1394,9 @@
     "hands": "Twoje klawisze i kliknięcia trafiają na tę stronę",
     "asked": "Casey prosi",
     "captcha_strip": "Aplikacja nie przeszła tej próby.\nRozwiąż ją tutaj i oddaj stronę. Nic nie zostało wysłane.",
-    "yours_strip": "Wyślij naciskasz ty.\nPopraw to, co zaznacza strona, i naciśnij Wyślij. Aplikacja tego nie robi, bo formularz może być już wysłany.",
+    "yours_strip": "Formularz mógł już pójść.\nJeśli nie, naciśnij Wyślij.",
+    "unsent": "Nie poszedł",
+    "unsent_tip": "Wtedy aplikacja naciska Wyślij",
     "test_strip": "To próba.\nNie możesz przejąć strony, bo Twoje kliknięcie mogłoby wysłać zgłoszenie.",
     "title": "Aplikacja na żywo",
     "idle": "Teraz nic nie jest wypełniane.",

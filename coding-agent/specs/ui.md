@@ -703,7 +703,7 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 
 **The page.** An address bar holds the lock, the URL, and "Live, 28 frames a second" or "You are typing". The frame, named "The page the app is working on", wears `glow` while autopilot drives and `flat` otherwise. With the candidate in control, a pill reads "Your keys and clicks go to this page".
 
-**The status strip** sits under the frame (radius 11): an icon, a bold title, a line and 1 action.
+**The status strip** sits under the frame (radius 11): an icon, a bold title, a line, and 1 action or 2.
 
 | State | Title and line | Action |
 |---|---|---|
@@ -712,7 +712,7 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | A code | "Waiting for a code." "Sent to asha.raman.jobs@gmail.com at 9:08:02. The app gives up at 9:11:02." | none |
 | A CAPTCHA | "The app could not pass this one." "Solve it here and hand back. Nothing has been sent." | "Take control" |
 | A form that may be out, while the app reads the page ([R11.16][R11.16]) | "The app checks if the form went out." | none |
-| A form that the candidate may have sent ([R11.16][R11.16]) | "The press on Submit is yours." "Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form." | "Take control" |
+| A form that may be out, which the candidate sends if it is not ([R11.16][R11.16]) | "The form may have gone out." "Press Submit if it has not." | "Take control", and "It was not sent" (tooltip "The app then presses Submit") |
 | Blocked | "Cloudflare turned the app away." "Error 1020 came before the form loaded. Nothing was sent." | "Try again now" |
 | Sent | "Sent and confirmed at 9:42:06." "The confirmation page and the receipt mail both proved it." | "Open the application" |
 | Not confirmed | "The click went through. Nothing has proved it yet." "The app never presses Submit a second time." | "Read the page again" |

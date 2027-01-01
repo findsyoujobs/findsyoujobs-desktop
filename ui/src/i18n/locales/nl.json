@@ -1288,7 +1288,7 @@
       "filling": "De app vult het formulier in.",
       "captcha": "Een CAPTCHA met plaatjes hield het formulier tegen. Los hem op in de live weergave en de app maakt het af.",
       "sending": "De app controleert of het formulier verstuurd is.",
-      "yours": "Misschien heb je dit formulier al verstuurd, dus de app drukt niet op Verzenden. Verbeter het in de live weergave en druk zelf op Verzenden.",
+      "yours": "Het formulier is misschien al verstuurd. Zo niet, druk in de live weergave op Verzenden.",
       "code": "Het formulier wacht op een code uit je mail."
     },
     "status": {
@@ -1382,7 +1382,9 @@
     "hands": "Je toetsen en klikken gaan naar deze pagina",
     "asked": "Casey vraagt het je",
     "captcha_strip": "De app kwam hier niet voorbij.\nLos het hier op en geef de pagina terug. Er is niets verstuurd.",
-    "yours_strip": "Op Verzenden druk jij.\nVerbeter wat de pagina aangeeft en druk op Verzenden. De app doet dat niet, omdat je het formulier misschien al verstuurd hebt.",
+    "yours_strip": "Het formulier is misschien al verstuurd.\nZo niet, druk op Verzenden.",
+    "unsent": "Het is niet verstuurd",
+    "unsent_tip": "Dan drukt de app op Verzenden",
     "test_strip": "Dit is een test.\nJe kunt niet overnemen, want een klik van jou kan de sollicitatie versturen.",
     "title": "Live sollicitatie",
     "idle": "Er wordt nu niets ingevuld.",

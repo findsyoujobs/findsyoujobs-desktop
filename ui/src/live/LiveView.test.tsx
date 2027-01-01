@@ -217,7 +217,7 @@ test("when the run ends, the view says how, and leads back to the application", 
 });
 
 test.each(["filling", "captcha", "sending", "yours"])("a form that just closed at the step %s does not look like one that opens, while the app writes down how the run ended", async (step) => {
-  const { core } = await launch(page);
+  const { core } = await launchAt(step, page);
   await runGoes(step);
   await waitFor(() => expect(core.live.shown()?.page).toBe(7));
   await pagesChange(core);
@@ -431,20 +431,33 @@ test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on af
 });
 
 test("a form that the candidate may have sent leaves the press on Submit to them", async () => {
-  const { core, user } = await launch(page);
+  const { core, user } = await launchAt("yours", page);
+  core.answers.set("apply.get", formOf(id, { going, runs: [{ ...run, status: "filling" }] }));
   await runGoes("yours");
   await waitFor(() => expect(core.live.shown()).toBeDefined());
   core.live.send(7, "the form with an error");
   expect(await screen.findAllByRole("button", { name: "Take control" })).toHaveLength(2);
   expect(screen.getByText("Casey asked")).toBeTruthy();
-  const strip = screen.getByText("The press on Submit is yours.").closest("div");
-  expect(strip?.textContent).toBe("The press on Submit is yours. Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form.Take control");
+  await screen.findByRole("button", { name: "It was not sent" });
+  const strip = screen.getByText("The form may have gone out.").closest("div");
+  expect(strip?.textContent).toBe("The form may have gone out. Press Submit if it has not.Take controlIt was not sent");
   expect(screen.getByRole("button", { name: "Stop this application" })).toBeTruthy();
   expect(await violations()).toEqual([]);
   if (strip === null) throw new Error("no strip");
   await user.click(within(strip).getByRole("button", { name: "Take control" }));
   expect(await screen.findByText("You have control")).toBeTruthy();
-  expect(screen.queryByText("The press on Submit is yours.")).toBeNull();
+  expect(screen.queryByText("The form may have gone out.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "It was not sent" })).toBeNull();
+});
+
+test("the candidate who says that the form was not sent gives its press back to the app", async () => {
+  const { core, user } = await launchAt("yours", page);
+  core.answers.set("apply.get", formOf(id, { going, runs: [{ ...run, status: "filling" }] }));
+  await runGoes("yours");
+  const unsent = await screen.findByRole("button", { name: "It was not sent" });
+  expect(unsent.title).toBe("The app then presses Submit");
+  await user.click(unsent);
+  await waitFor(() => expect(sent(core, "apply.settle")).toEqual([{ run_id: run.id, sent: false }]));
 });
 
 test("a view that opens on a form at its CAPTCHA says so at once", async () => {

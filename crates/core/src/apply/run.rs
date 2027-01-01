@@ -18,7 +18,7 @@ use super::fill::{Filler, Stop, did};
 use super::form::{Button, Sheet};
 use super::rules::Me;
 use super::steps::Then;
-use super::submit::{Clicked, Shown, Submit, keep_end, press_next, proves_no_press, settle};
+use super::submit::{Clicked, Press, Shown, Submit, keep_end, press_next, proves_no_press, settle};
 use super::unsent::{self, refused};
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
@@ -414,6 +414,7 @@ async fn to_the_button(
     let sheet = Arc::clone(&filler.sheet);
     for _ in 0..MOST_PAGES {
         filler.run.progress(0.3, "filling");
+        sheet.learn().await?;
         tries.before = Shown::before(&sheet).await?;
         filler.then = tries.before.then();
         filler.fill_page().await?;
@@ -510,13 +511,16 @@ async fn through(
     stops: bool,
     settling: &Settling,
 ) -> Result<End, Stop> {
-    let (mut tries, mut blocked) = (Tries::default(), 0);
+    let (mut tries, mut blocked, mut code) = (Tries::default(), 0, None);
     let page = filler.sheet.tab.page().clone();
     loop {
-        let mut found = select! {
-            biased;
-            taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
-            node = to_the_button(filler, sends, stops, &mut tries) => node.map(Some),
+        let mut found = match code.take() {
+            Some(code) => Ok(Press::Code(code)),
+            None => select! {
+                biased;
+                taken = page.taken() => taken.map(|()| Press::Hands).map_err(|gone| BrowserError::from(gone).into()),
+                node = to_the_button(filler, sends, stops, &mut tries) => node.map(Press::Click),
+            },
         };
         if let Some(pressed_at) = tries.next_at.take() {
             let id = filler.run_id.clone();
@@ -531,20 +535,21 @@ async fn through(
         if is_puzzle {
             filler.did(StepKind::Puzzle).await?;
         }
-        if is_puzzle || tries.is_theirs && !matches!(found, Ok(None)) {
+        if is_puzzle || tries.is_theirs && !matches!(found, Ok(Press::Hands | Press::Code(_))) {
             let step = if is_puzzle { "captcha" } else { "yours" };
             filler.run.progress(0.3, step);
-            found = Ok(None);
+            found = Ok(Press::Hands);
         }
-        let button = found?;
-        let is_by_hand = button.is_none();
+        let press = found?;
+        let is_clicked = matches!(press, Press::Click(_));
+        let is_by_hand = matches!(press, Press::Hands);
         if is_by_hand {
             if tries.is_theirs {
                 filler.then = Then::Nothing;
             }
             filler.lets_go();
         }
-        if !(is_by_hand && tries.before.wants_code) {
+        if is_clicked || is_by_hand && !tries.before.wants_code {
             tries.pressed_at = filler.run.core.clock.now();
         }
         let form = Submit {
@@ -557,7 +562,7 @@ async fn through(
             folder: filler.folder.clone(),
             pictures: filler.pictures,
         };
-        let clicked = settle(form, button).await?;
+        let clicked = settle(form, press).await?;
         if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {
             tries.before = Shown::before(&filler.sheet).await?;
             let id = filler.run_id.clone();
@@ -571,7 +576,7 @@ async fn through(
         match clicked {
             Clicked::Ended(end) => return Ok(end),
             Clicked::Open(fields) => {
-                if !is_by_hand {
+                if is_clicked {
                     tries.clicks += 1;
                     filler.did(StepKind::Refused).await?;
                 }
@@ -585,10 +590,7 @@ async fn through(
                         taken.map_err(BrowserError::from)?;
                         filler.run.progress(0.3, "filling");
                     }
-                    entered = code::enter(filler, refused, tries.pressed_at) => {
-                        entered?;
-                        filler.did(StepKind::CodeTyped).await?;
-                    }
+                    got = code::got(filler, refused, tries.pressed_at) => code = Some(got?),
                 }
             }
             Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}

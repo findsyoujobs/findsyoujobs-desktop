@@ -1288,7 +1288,7 @@
       "filling": "The app fills the form.",
       "captcha": "An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.",
       "sending": "The app checks if the form went out.",
-      "yours": "You may have sent this form, so the app does not press Submit. Correct it in the live view and press Submit yourself.",
+      "yours": "The form may have gone out. Press Submit in the live view if it has not.",
       "code": "The form waits for a code from your email."
     },
     "status": {
@@ -1382,7 +1382,9 @@
     "hands": "Your keys and clicks go to this page",
     "asked": "Casey asked",
     "captcha_strip": "The app could not pass this one.\nSolve it here and hand back. Nothing has been sent.",
-    "yours_strip": "The press on Submit is yours.\nCorrect what the page marks, then press Submit. The app does not press it, because you may have sent the form.",
+    "yours_strip": "The form may have gone out.\nPress Submit if it has not.",
+    "unsent": "It was not sent",
+    "unsent_tip": "The app then presses Submit",
     "test_strip": "This is a test run.\nYou can't take control, because a click of yours could send the application.",
     "title": "Live application",
     "idle": "Nothing is being filled right now.",

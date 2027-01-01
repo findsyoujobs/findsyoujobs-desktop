@@ -1294,7 +1294,7 @@
       "filling": "L'app remplit le formulaire.",
       "captcha": "Un CAPTCHA en images a arrêté le formulaire. Résolvez-le dans la vue en direct et l'app termine.",
       "sending": "L'app vérifie si le formulaire est parti.",
-      "yours": "Vous avez peut-être déjà envoyé ce formulaire, donc l'app n'appuie pas sur Envoyer. Corrigez-le dans la vue en direct et appuyez vous-même sur Envoyer.",
+      "yours": "Le formulaire est peut-être déjà parti. Sinon, appuyez sur Envoyer dans la vue en direct.",
       "code": "Le formulaire attend un code reçu par e-mail."
     },
     "status": {
@@ -1388,7 +1388,9 @@
     "hands": "Vos touches et vos clics vont à cette page",
     "asked": "Casey vous le demande",
     "captcha_strip": "L'app n'a pas pu passer ce test.\nRésolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
-    "yours_strip": "C'est à vous d'appuyer sur Envoyer.\nCorrigez ce que la page signale, puis appuyez sur Envoyer. L'app ne le fait pas, car vous avez peut-être déjà envoyé le formulaire.",
+    "yours_strip": "Le formulaire est peut-être déjà parti.\nSinon, appuyez sur Envoyer.",
+    "unsent": "Il n'est pas parti",
+    "unsent_tip": "L'app appuie alors sur Envoyer",
     "test_strip": "C'est un essai.\nVous ne pouvez pas prendre la main, car un clic de votre part pourrait envoyer la candidature.",
     "title": "Candidature en direct",
     "idle": "Rien n'est en cours de saisie.",

@@ -20,7 +20,8 @@ const tones = {
 } as const;
 
 type Look = { tone: keyof typeof tones; icon: IconName };
-type Told = Look & { title: string; line?: string | undefined; act?: { name: string; go: () => void } | undefined };
+type Act = { name: string; tip?: string; go: () => void };
+type Told = Look & { title: string; line?: string | undefined; acts?: readonly Act[] | undefined };
 
 /** How the end of a run looks in the strip. Every other end sent nothing. */
 const ends: { [status in ApplyStatus]?: Look } = {
@@ -31,7 +32,7 @@ const ends: { [status in ApplyStatus]?: Look } = {
   blocked: { tone: "warn", icon: "shield" },
 };
 
-function Strip({ tone, icon, title, line, act }: Told) {
+function Strip({ tone, icon, title, line, acts }: Told) {
   const { box, ink } = tones[tone];
   return (
     <div className={`flex min-h-[52px] shrink-0 items-center gap-3 rounded-[11px] px-3 py-[9px] ${box}`}>
@@ -41,7 +42,7 @@ function Strip({ tone, icon, title, line, act }: Told) {
       <p role="status" className="min-w-0 flex-1 text-12.5 leading-1.45 text-ink2">
         <b className={ink}>{title}</b> {line}
       </p>
-      {act && <button type="button" onClick={act.go} className="h-8 shrink-0 rounded-[9px] bg-panel px-[13px] text-12.5 font-bold whitespace-nowrap shadow-flat">{act.name}</button>}
+      {acts?.map(({ name, tip, go }) => <button key={name} type="button" title={tip} onClick={go} className="h-8 shrink-0 rounded-[9px] bg-panel px-[13px] text-12.5 font-bold whitespace-nowrap shadow-flat">{name}</button>)}
     </div>
   );
 }
@@ -84,13 +85,16 @@ export function LiveView({ shell, store, applications, go }: Props) {
 
   function told(): Told {
     const run = form.phase === "shown" && going === null ? form.form.runs[0] : undefined;
-    if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: outcome(t, run), act: { name: t("live.application"), go: () => go("applications") } };
+    if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: outcome(t, run), acts: [{ name: t("live.application"), go: () => go("applications") }] };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
     const [title = "", line] = t(isTaken ? "live.taken_strip" : isWithheld ? "live.test_strip" : step === "yours" ? "live.yours_strip" : "live.captcha_strip").split("\n");
     if (isWithheld) return { tone: "plain", icon: "alert", title, line };
-    if (isTaken) return { tone: "good", icon: "eye", title, line, act: hand };
-    if (isAsked) return { tone: "warn", icon: "alert", title, line, act: hand };
+    const acts: Act[] = hand ? [{ name: hand.name, go: hand.go }] : [];
+    if (isTaken) return { tone: "good", icon: "eye", title, line, acts };
+    const mayBeOut = step === "yours" && form.phase === "shown" ? form.form.runs[0] : undefined;
+    if (mayBeOut) acts.push({ name: t("live.unsent"), tip: t("live.unsent_tip"), go: () => applications.sending.settle(mayBeOut.id, false) });
+    if (isAsked) return { tone: "warn", icon: "alert", title, line, acts };
     if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };
     if (!isWatching || page.answers === null) return { tone: "plain", icon: "clock", title: t("live.form") };
     const { answers } = page;

@@ -759,9 +759,34 @@ impl Sheet {
         self.holds_file(&name).await
     }
 
-    /// Hears what the frame of `node` sends from now on, or the page's own frame.
-    pub async fn listen(&self, node: Option<&Node>) -> Result<(), BrowserError> {
-        self.act(async |page| page.listen(node).await).await
+    /// Hears what the frame of the form sends from now on, or the page's own frame.
+    pub async fn listen(&self) -> Result<(), BrowserError> {
+        let node = self.in_the_form().await?;
+        self.act(async |page| page.listen(node.as_ref()).await)
+            .await
+    }
+
+    /// Learns where the form sends data while the app fills it.
+    pub async fn learn(&self) -> Result<(), BrowserError> {
+        let node = self.in_the_form().await?;
+        self.act(async |page| page.learn(node.as_ref()).await).await
+    }
+
+    async fn in_the_form(&self) -> Result<Option<Node>, BrowserError> {
+        let sender = self
+            .buttons()
+            .await?
+            .into_iter()
+            .find(|(_, one)| one.sends());
+        Ok(match sender {
+            Some((node, _)) => Some(node),
+            None => self
+                .seen_fields()
+                .await?
+                .into_iter()
+                .next()
+                .map(|spot| spot.node),
+        })
     }
 
     /// Whether the page rests before `limit`: it has the answer to all that it sent, and sends nothing

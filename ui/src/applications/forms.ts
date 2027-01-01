@@ -85,7 +85,7 @@ export function startSending(changed: () => void): SendingStore {
       const { id, form } = state;
       if (id === undefined || form.phase !== "shown" || form.form.going?.operation_id !== operation) return;
       show({ ...state, step: step ?? undefined });
-      if (step === "code" || form.form.code !== null) inTurn(() => load(id));
+      if (step === "code" || step === "yours" || form.form.code !== null) inTurn(() => load(id));
     },
     review: (isReviewing) => show({ ...state, isReviewing }),
     start() {

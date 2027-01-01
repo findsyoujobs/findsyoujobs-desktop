@@ -48,6 +48,7 @@ fn page(has_submit: bool, sights: Vec<Sight>) -> Shown {
         is_apps: true,
         wants_code: false,
         code_error: None,
+        news: 0,
     }
 }
 
@@ -158,8 +159,9 @@ fn r9_5_an_error_that_came_up_in_the_candidates_hands_blames_no_answer_until_the
         judge_back(&before, &touched),
         Some(Verdict::Wrong(Vec::new()))
     );
-    assert_eq!(judge_by_hand(&before, &touched), Some(wrong));
-    for judge in [judge_back, judge_by_hand] {
+    let by_hand = |before: &Shown, now: &Shown| judge_by_hand(Sign::Pressed, before, now);
+    assert_eq!(by_hand(&before, &touched), Some(wrong));
+    for judge in [judge_back, by_hand] {
         assert_eq!(judge(&before, &sent), Some(thanks.clone()));
     }
 }
@@ -198,8 +200,12 @@ fn r11_16_a_form_that_still_shows_an_error_after_their_press_is_theirs_to_correc
             "the employer takes no more",
         ),
     ] {
-        assert_eq!(judge_by_hand(before, now), wanted, "{what}");
+        let pressed = judge_by_hand(Sign::Pressed, before, now);
+        assert_eq!(pressed, wanted, "{what}");
     }
+    let heard = |now: &Shown| judge_by_hand(Sign::Heard, &clean, now);
+    assert_eq!(heard(&clean), open(), "no press, so they look at the form");
+    assert_eq!(heard(&sending), None, "the page still sends it");
 }
 
 #[test]

@@ -345,7 +345,8 @@ fn a_page_that_the_candidate_has_plans_the_press_unless_they_pressed_before() {
     }
 }
 
-/// The list points at the press, also if it was the candidate's or if "Continue" may have sent the form.
+/// The list points at the press, also if it was the candidate's, or if "Continue" or the last character of a
+/// mailed code may have sent the form.
 #[test]
 fn a_form_that_may_be_out_is_at_the_press_and_plans_no_other() {
     let back = [(DidKind::Taken, 0), (DidKind::HandedBack, 0)];
@@ -354,11 +355,18 @@ fn a_form_that_may_be_out_is_at_the_press_and_plans_no_other() {
     let after_a_refusal = [&[OPENED, PAGE_1][..], &refused, &back].concat();
     let at_continue = [&by_hand[..], &[(DidKind::Page, 2)]].concat();
     let by_app = [&[OPENED, PAGE_1, (DidKind::Pressed, 0)][..], &back].concat();
+    let code = [
+        (DidKind::Pressed, 0),
+        (DidKind::CodeAsked, 0),
+        (DidKind::CodeTyped, 0),
+    ];
+    let code = [&[OPENED, PAGE_1][..], &code].concat();
     for (kinds, press) in [
         (by_hand, StepKind::HandedBack),
         (after_a_refusal, StepKind::HandedBack),
         (at_continue, StepKind::Page),
         (by_app, StepKind::Pressed),
+        (code, StepKind::CodeTyped),
     ] {
         for (status, state) in [
             (Status::Submitting, RunStepState::Now),

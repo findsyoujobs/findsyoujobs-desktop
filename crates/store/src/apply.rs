@@ -42,6 +42,8 @@ const TELL: &str = "UPDATE apply_runs SET status = ?2, code = NULL, detail = '',
         evidence_from = 'user', ended_at = ?3,
         submitted_at = CASE ?2 WHEN 'submitted' THEN submitted_at END
     WHERE id = ?1 AND status = 'unconfirmed' RETURNING application_id";
+const TELL_A_RUN: &str = "UPDATE apply_runs SET submitted_at = NULL
+    WHERE id = ?1 AND status = 'filling' AND submitted_at IS NOT NULL";
 const TELL_BY_MAIL: &str = "UPDATE apply_runs SET status = 'submitted', code = NULL, detail = '',
         evidence_from = 'mail', evidence = mail.subject, ended_at = ?2
     FROM (SELECT m.subject, m.received_at FROM application_events AS e
@@ -105,6 +107,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     PICTURED,
     END,
     TELL,
+    TELL_A_RUN,
     TELL_BY_MAIL,
     OPEN,
     FILLING,
@@ -545,8 +548,11 @@ pub(crate) fn tell_by_mail(db: &Connection, application: &str, now: i64) -> Resu
 }
 
 /// Keeps what the candidate found out about a run the app could not confirm. `false` says that the
-/// run waits for no such word.
+/// run waits for no such word. A run that goes on hears only that the form did not go out.
 pub fn tell(db: &Connection, id: &str, was_sent: bool, now: i64) -> Result<bool, StoreError> {
+    if !was_sent && db.execute(TELL_A_RUN, [id])? == 1 {
+        return Ok(true);
+    }
     let status = if was_sent {
         Status::Submitted
     } else {

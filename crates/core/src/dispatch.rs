@@ -21,7 +21,7 @@ use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use tokio::sync::{Mutex, broadcast, watch};
+use tokio::sync::{Mutex, Notify, broadcast, watch};
 
 use crate::agent::{chats, nudges};
 use crate::app;
@@ -1785,6 +1785,8 @@ pub struct Ctx {
     pub live: Arc<Live>,
     /// The mailed codes that forms wait for.
     pub codes: Arc<apply::Codes>,
+    /// Wakes the runs that wait for the candidate's word on whether their form went out.
+    pub told: Arc<Notify>,
     /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
     pub job_boards: &'static [JobBoard],
     /// The countries where the app can't read a job board yet, by the board's name.
@@ -1827,6 +1829,7 @@ impl Ctx {
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
             codes: Arc::default(),
+            told: Arc::default(),
             job_boards: job_boards.rows.leak(),
             planned_boards: Box::leak(Box::new(job_boards.planned)),
             next_paced_job: Arc::default(),

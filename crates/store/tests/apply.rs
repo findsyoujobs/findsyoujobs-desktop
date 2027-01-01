@@ -425,6 +425,26 @@ fn a_restart_leaves_a_run_past_the_click_unconfirmed_until_the_candidate_tells()
 }
 
 #[test]
+fn r11_16_a_run_that_waits_for_the_candidate_hears_only_that_the_form_did_not_go_out() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(!apply::tell(&db, &run, false, 3)?, "the form is not out");
+    assert!(apply::submitting(&db, &run, 3, false)?);
+    assert!(!apply::tell(&db, &run, false, 4)?, "they have the page");
+    apply::go_back(&db, &run, Some(3))?;
+    assert!(!apply::tell(&db, &run, true, 5)?, "the page says that");
+    assert!(apply::tell(&db, &run, false, 6)?);
+    let open = apply::get(&db, &run)?.ok_or("no run")?;
+    assert_eq!((open.status, open.ended_at), (Status::Filling, None));
+    assert_eq!(open.submitted_at, None);
+    assert!(
+        apply::submitting(&db, &run, 7, true)?,
+        "the press is the app's"
+    );
+    Ok(())
+}
+
+#[test]
 fn r9_5_a_form_in_the_hands_of_the_candidate_may_be_out_until_the_app_has_read_it() -> Outcome {
     let (db, application) = database()?;
     let run = start(&db, &application, 2)?;

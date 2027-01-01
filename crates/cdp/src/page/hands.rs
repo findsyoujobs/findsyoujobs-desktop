@@ -105,9 +105,10 @@ impl Page {
             Hand::Key { down, .. } => *down,
             Hand::Text { .. } => false,
         };
-        self.0
-            .state
-            .send_modify(|state| state.has_candidates_press |= presses);
+        self.0.state.send_modify(|state| {
+            state.has_candidates_press |= presses;
+            state.traffic.stir();
+        });
         match hand {
             Hand::Mouse {
                 action,
@@ -154,6 +155,9 @@ impl Page {
     }
 
     fn driven_by(&self, driver: Driver) {
-        self.0.state.send_modify(|state| state.driver = driver);
+        self.0.state.send_modify(|state| {
+            state.driver = driver;
+            state.traffic.learns = false;
+        });
     }
 }

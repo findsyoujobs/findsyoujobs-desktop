@@ -99,10 +99,11 @@ impl Rig {
         })
     }
 
-    async fn button(&self) -> Outcome<Option<Node>> {
+    async fn button(&self) -> Outcome<Press> {
         let buttons = self.sheet.buttons().await?.into_iter();
         let mut sends = buttons.filter(|(_, button)| button.sends() && button.submits);
-        Ok(sends.next().map(|(node, _)| node))
+        let (button, _) = sends.next().ok_or("no submit")?;
+        Ok(Press::Click(button))
     }
 
     /// How many forms came to the server that refuses them.
@@ -246,7 +247,7 @@ async fn r11_16_a_hand_back_with_nothing_pressed_keeps_an_earlier_press() -> Out
         let page = rig.sheet.tab.page();
         page.take_control().await?;
         page.hand_back().await?;
-        let clicked = settle(form, None).await?;
+        let clicked = settle(form, Press::Hands).await?;
         assert_eq!(told(&clicked), says);
         rig.goes_on_after(Some(EARLIER)).await?;
     }
@@ -276,14 +277,14 @@ async fn r9_5_the_database_refuses_each_click_of_the_app_after_a_press_of_the_ca
     let (form, page) = (rig.submit().await?, rig.sheet.tab.page());
     rig.presses_return_in("#first_name").await?;
     page.hand_back().await?;
-    let pressed = told(&settle(form, None).await?);
+    let pressed = told(&settle(form, Press::Hands).await?);
     assert!(pressed.starts_with("open: [("), "{pressed}");
     for is_taken_again in [false, true] {
         if is_taken_again {
             let form = rig.submit().await?;
             page.take_control().await?;
             page.hand_back().await?;
-            assert_eq!(told(&settle(form, None).await?), "open: []");
+            assert_eq!(told(&settle(form, Press::Hands).await?), "open: []");
         }
         let run = rig.run().await?;
         let (pressed_at, status) = (run.submitted_at, run.status);
@@ -318,7 +319,7 @@ async fn r9_5_a_press_of_the_candidate_while_the_app_waits_for_its_own_is_theirs
     pressed?;
     let clicked = told(&clicked?);
     assert!(clicked.starts_with("open: [("), "{clicked}");
-    settle(rig.submit().await?, None).await?;
+    settle(rig.submit().await?, Press::Hands).await?;
     let run = rig.run().await?;
     assert!(run.submitted_at.is_some(), "{run:?}");
     rig.ctx.browser.close().await;

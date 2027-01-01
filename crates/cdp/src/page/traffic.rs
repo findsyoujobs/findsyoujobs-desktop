@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::Instant;
 
 use super::state::Document;
@@ -63,11 +64,23 @@ impl Post {
 #[derive(Default)]
 pub(super) struct Traffic {
     posts: Vec<Post>,
+    /// Whether only the app fills the form now, so that each address it hears of is no address of a submit.
+    pub learns: bool,
+    known: HashSet<String>,
+    /// How many requests went to an address that the page sent nothing to while it learned.
+    pub news: usize,
     /// When the last of them began or got its answer, or the app acted on the page.
     pub last: Option<Instant>,
 }
 
 impl Traffic {
+    /// Forgets the requests before now, and keeps which addresses they went to.
+    pub fn listen(&mut self) {
+        self.posts.clear();
+        self.learns = false;
+        self.stir();
+    }
+
     pub fn stir(&mut self) {
         self.last = Some(Instant::now());
     }
@@ -93,7 +106,15 @@ impl Traffic {
             let is_poll = known.is_taken() && known.request == post.request;
             known.id == post.id || is_poll && !post.holds_file()
         };
-        if kind != ResourceType::Other && has_data && !self.posts.iter().any(is_known) {
+        if kind == ResourceType::Other || !has_data || self.posts.iter().any(is_known) {
+            return;
+        }
+        if self.learns {
+            self.known.insert(post.request.url.clone());
+        } else if !self.known.contains(&post.request.url) {
+            self.news += 1;
+        }
+        if self.last.is_some() {
             self.posts.push(post);
             self.stir();
         }

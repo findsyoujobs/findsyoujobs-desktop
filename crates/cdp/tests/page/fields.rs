@@ -176,6 +176,38 @@ async fn a_page_names_each_request_with_data_that_it_sent_after_a_file_went_in()
     Ok(())
 }
 
+/// The page sends data to 2 addresses while the app fills it, and to those and a third once the app listens.
+#[tokio::test]
+async fn r11_16_a_page_sends_news_to_an_address_that_it_did_not_use_before() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    let one = done(page.find("#one-file")).await?;
+    let posts = |to: &str| format!("fetch('{to}', {{ method: 'POST', body: '1' }}).then(String)");
+    done(page.learn(Some(&one))).await?;
+    for to in ["/fields.html", "/fields.html?op=a"] {
+        reads(&page, &posts(to)).await?;
+    }
+    assert_eq!(done(page.answered()).await?.last, None, "it only learns");
+    done(page.listen(Some(&one))).await?;
+    for (to, news) in [
+        ("/fields.html", 0),
+        ("/fields.html?op=a", 0),
+        ("/fields.html?op=b", 1),
+    ] {
+        reads(&page, &posts(to)).await?;
+        assert_eq!(page.news(), news, "{to}");
+    }
+    done(page.learn(Some(&one))).await?;
+    reads(&page, &posts("/fields.html?op=c")).await?;
+    done(page.listen(Some(&one))).await?;
+    assert_eq!((page.news(), page.requests()), (1, 0));
+    done(page.learn(Some(&one))).await?;
+    done(page.take_control()).await?;
+    reads(&page, &posts("/fields.html?op=d")).await?;
+    assert_eq!(page.news(), 2, "the candidate has the page");
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_page_that_asks_for_a_file_opens_no_dialog_of_the_computer() -> Outcome {
     let rig = Rig::start().await?;

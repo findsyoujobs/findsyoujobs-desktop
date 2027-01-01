@@ -430,7 +430,8 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
 }
 
 /// Keeps what the candidate found out about a submit that the app could not confirm. Only this lets
-/// the app send that application again.
+/// the app send that application again. A run that waits for the candidate goes on when they say that nothing
+/// went out.
 pub async fn settle(ctx: Ctx, input: Settle) -> Result<ApplicationForm, CoreError> {
     let (id, now) = (input.run_id.clone(), ctx.clock.now());
     let tell = move |db: &_| {
@@ -441,6 +442,7 @@ pub async fn settle(ctx: Ctx, input: Settle) -> Result<ApplicationForm, CoreErro
         let detail = format!("the run {} waits for no word", input.run_id);
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     };
+    ctx.told.notify_waiters();
     let id = run.application_id;
     get(ctx, ApplicationInput { id }).await
 }
