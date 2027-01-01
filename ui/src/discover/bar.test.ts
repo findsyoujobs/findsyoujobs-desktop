@@ -44,7 +44,7 @@ async function discover(language: Language, size: Size, answers: Record<string, 
 
 test.each([
   ["wide", 76],
-  ["narrow", 84],
+  ["narrow", 88],
 ] as const)("in each language, the bar in a %s window is as tall as its words while no run can start, and keeps %i px from a press to the end of the run", async (size, kept) => {
   const windows = new Map<string, Window>();
   for (const language of languages) {
@@ -58,10 +58,8 @@ test.each([
     const { height: tall, bottom } = bar.getBoundingClientRect();
     return { tall, under: bottom - (bar.lastElementChild as Element).getBoundingClientRect().bottom };
   });
-  for (const [state, { tall, under }] of bars) {
-    if (/no (model|resume)$/.test(state)) expect(under, state).toBeCloseTo(8, 0);
-    else expect(tall, state).toBe(kept);
-  }
+  const wrong = [...bars].filter(([state, { tall, under }]) => (/no (model|resume)$/.test(state) ? Math.abs(under - 8) >= 0.5 : tall !== kept));
+  expect(wrong).toEqual([]);
 }, 120_000);
 
 const at = (day: number, hour: number): number => new Date(2026, 11, day, hour).getTime();

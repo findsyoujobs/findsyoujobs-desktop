@@ -74,7 +74,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
     <>
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {isShown && (
-        <section className={`flex ${needs === null ? "min-h-[76px] max-[1180px]:min-h-[84px]" : ""} flex-col gap-1 rounded-xl bg-fill px-3 py-2`}>
+        <section className={`flex ${needs === null ? "min-h-[76px] max-[1180px]:min-h-[88px]" : ""} flex-col gap-1 rounded-xl bg-fill px-3 py-2`}>
           {needs !== null ? (
             <Needs shell={shell} missing={needs} open={open} />
           ) : (
