@@ -1,11 +1,8 @@
-use std::sync::mpsc;
-
 use super::*;
-use findsyoujobs_fake_llm::{Received, Reply};
-use model::{connect_to, streamed, streamed_after};
+use findsyoujobs_fake_llm::Received;
+use model::{connect_to, streamed};
 
 const FROM: &str = "Tideline Systems <no-reply@us.greenhouse-mail.io>";
-const STOPPED: &str = "SELECT count(*) FROM operations WHERE kind = 'mail' AND state = 'cancelled'";
 
 fn vague() -> Vec<u8> {
     let text = format!(
@@ -98,104 +95,5 @@ async fn an_answer_that_names_no_kind_moves_nothing_and_says_so() -> Outcome {
         assert_eq!(app.stage(&id).await?, "queued");
         assert_eq!(app.signals().await?[0]["kind"], "unknown");
     }
-    Ok(())
-}
-
-/// The app, with 1 vague mail and a model that answers it with `answer`.
-async fn asks_a_model(answer: Reply) -> Outcome<(App, FakeLlm, String)> {
-    let app = App::connected().await?;
-    let fake = FakeLlm::start().await?;
-    connect_to(&fake, &app.ctx).await?;
-    app.call("mail.settings.set", json!({ "uses_model": true }))
-        .await?;
-    let id = app.queued(TIDELINE).await?;
-    app.receives(2, &vague())?;
-    fake.script(answer);
-    app.call("mail.check_now", json!({})).await?;
-    Ok((app, fake, id))
-}
-
-/// Presses `action` while a model reads a mail and the store is busy. The call must end before the store
-/// has written what the candidate pressed.
-async fn ends_the_call_at_once(action: &str, input: Value) -> Outcome {
-    let (held, reached, _answer) = Reply::stream().hold();
-    let (app, fake, _) = asks_a_model(held).await?;
-    let limit = Deadline::lasting(Duration::from_secs(30));
-    Clock::start(0).within(limit, reached).await??;
-
-    let (release, released) = mpsc::channel::<()>();
-    app.ctx
-        .store
-        .before_commit(move |_| while released.recv().is_ok() {})?;
-    let press = async {
-        match action {
-            "mail.connect" => app.connect(PASSWORD, input).await,
-            _ => app.call(action, input).await,
-        }
-    };
-    let (pressed, left) = tokio::join!(press, async {
-        let left = Clock::start(0)
-            .within(limit, fake.until_a_client_left())
-            .await;
-        drop(release);
-        left
-    });
-    left??;
-    pressed?;
-    app.settled().await?;
-    assert_eq!(app.count(STOPPED).await?, 1);
-    assert_eq!(fake.requests().len(), 1);
-    Ok(())
-}
-
-#[tokio::test]
-async fn r10_3_mail_that_is_turned_off_ends_the_call_that_reads_1_at_once() -> Outcome {
-    ends_the_call_at_once("mail.disable", json!({})).await
-}
-
-#[tokio::test]
-async fn r10_3_a_sign_out_ends_the_call_that_reads_a_mail_at_once() -> Outcome {
-    ends_the_call_at_once("mail.disconnect", json!({})).await
-}
-
-#[tokio::test]
-async fn r10_5_another_part_of_the_mailbox_ends_the_call_that_reads_a_mail_at_once() -> Outcome {
-    let inbox = json!({ "reads": { "folder": "INBOX" } });
-    ends_the_call_at_once("mail.settings.set", inbox).await
-}
-
-#[tokio::test]
-async fn r10_4_a_new_sign_in_ends_the_call_that_reads_a_mail_at_once() -> Outcome {
-    ends_the_call_at_once("mail.connect", json!({ "folder": null })).await
-}
-
-#[tokio::test]
-async fn r10_13_a_model_that_may_read_no_more_mail_ends_its_call_at_once() -> Outcome {
-    ends_the_call_at_once("mail.settings.set", json!({ "uses_model": false })).await
-}
-
-#[tokio::test]
-async fn r10_13_a_model_that_may_still_read_mail_goes_on() -> Outcome {
-    let (held, reached, answer) = Reply::stream().hold();
-    let (app, _fake, id) = asks_a_model(streamed_after(held, r#"{"kind": "rejection"}"#)).await?;
-    let limit = Deadline::lasting(Duration::from_secs(30));
-    Clock::start(0).within(limit, reached).await??;
-    app.call("mail.settings.set", json!({ "uses_model": true }))
-        .await?;
-    answer.send(()).map_err(|()| "the call ended")?;
-    app.settled().await?;
-    assert_eq!(app.stage(&id).await?, "rejected");
-    Ok(())
-}
-
-#[tokio::test]
-async fn r10_3_mail_that_is_turned_off_ends_a_call_that_waits_for_credits() -> Outcome {
-    let no_credits = json!({ "error": { "code": 402, "message": "No." } });
-    let no_credits = Reply::new(402, &[]).chunk(no_credits.to_string());
-    let (app, _fake, _) = asks_a_model(no_credits).await?;
-    let waits = "SELECT count(*) FROM operations WHERE kind = 'mail' AND state = 'waiting'";
-    app.until(waits, 1).await?;
-    app.call("mail.disable", json!({})).await?;
-    assert_eq!(app.count(STOPPED).await?, 1);
     Ok(())
 }

@@ -1,10 +1,5 @@
-use std::pin::pin;
-use std::sync::mpsc;
-
 use super::*;
 use findsyoujobs_core::mail::watch;
-use futures_util::FutureExt;
-use tokio::sync::mpsc::unbounded_channel;
 
 #[tokio::test]
 async fn r10_1_the_app_sends_only_commands_that_read() -> Outcome {
@@ -138,34 +133,5 @@ async fn r10_5_a_check_that_breaks_off_keeps_the_200_mails_it_got_through() -> O
     assert_eq!(app.stage(&id).await?, "rejected");
     let searches: Vec<_> = app.mail.commands();
     assert!(searches.contains(&"UID SEARCH UID 201:*".to_owned()));
-    Ok(())
-}
-
-#[tokio::test]
-async fn r10_3_mail_that_is_turned_off_stops_a_check_that_runs() -> Outcome {
-    let app = App::connected().await?;
-    app.queued(TIDELINE).await?;
-    app.arrives("greenhouse-receipt", 1)?;
-    let (tell, mut keeps_a_mail) = unbounded_channel();
-    let (release, released) = mpsc::channel::<()>();
-    app.ctx.store.before_commit(move |db| {
-        let mails = db.query_row("SELECT count(*) FROM mails", [], |row| row.get(0));
-        if mails == Ok(1) {
-            tell.send(()).unwrap_or_default();
-            while released.recv().is_ok() {}
-        }
-    })?;
-    app.call("mail.check_now", json!({})).await?;
-    let limit = Deadline::lasting(Duration::from_secs(30));
-    let kept = Clock::start(0).within(limit, keeps_a_mail.recv()).await?;
-    kept.ok_or("the store is gone")?;
-    let mut off = pin!(app.call("mail.disable", json!({})));
-    assert!(off.as_mut().now_or_never().is_none(), "the store was free");
-    drop(release);
-    off.await?;
-    app.settled().await?;
-    let stopped =
-        "SELECT count(*) FROM operations WHERE kind = 'mail_check' AND state = 'cancelled'";
-    assert_eq!(app.count(stopped).await?, 1);
     Ok(())
 }

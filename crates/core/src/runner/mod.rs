@@ -239,16 +239,10 @@ impl Runner {
     /// Tells every running operation of `kind` to stop, also one that the store starts meanwhile, and
     /// stops each one that is queued or waits for a hold.
     pub async fn cancel_all(&self, kind: &str) -> Result<(), CoreError> {
-        let stop = self.stop_all(kind);
+        let stop = self.news.stop_all(kind);
         let kind = kind.to_owned();
         let queued = move |db: &Connection| ops::not_started(db, &kind);
         Ok(self.cancel_each(queued, move || drop(stop)).await?)
-    }
-
-    /// Tells every running operation of `kind` to stop, and each one that starts before the answer
-    /// drops.
-    pub(crate) fn stop_all(&self, kind: &str) -> Stop {
-        self.news.stop_all(kind)
     }
 
     async fn cancel_each(
@@ -371,7 +365,7 @@ impl Runner {
     }
 }
 
-pub(crate) struct Stop {
+struct Stop {
     news: Arc<News>,
     stopped: Stopped,
 }
