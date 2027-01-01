@@ -1140,6 +1140,9 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     let stopped = [json!("failed"), json!("stopped_before_submit"), Value::Null];
     assert_eq!(ended, stopped.each_ref(), "{run:#}");
     assert_eq!(run["screenshots"], 1, "no picture shows the filled form");
+    let last = app.call("apply.picture", json!({ "id": id })).await?;
+    let png = last["picture"]["png"].as_str().unwrap_or_default();
+    assert!(png.starts_with("iVBORw0KGgo"), "not a PNG file: {last:#}");
     let application = app.call("applications.get", json!({ "id": id })).await?;
     let card = &application["card"];
     assert_eq!(
