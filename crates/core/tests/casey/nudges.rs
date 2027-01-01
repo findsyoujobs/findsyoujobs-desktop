@@ -37,6 +37,17 @@ impl Days {
         })
     }
 
+    /// Ends the first scan at `at`.
+    async fn scanned(&self, at: i64) -> Result<(), StoreError> {
+        let end = move |db: &Connection| {
+            let scan = "INSERT INTO operations (id, kind, requested_by, state, input, created_at, finished_at)
+                VALUES ('first', 'scan', 'app', 'succeeded', '{}', ?1, ?1)";
+            db.execute(scan, [at])?;
+            Ok(())
+        };
+        self.ctx.store.write(end).await
+    }
+
     async fn nudge(&self) -> Outcome<Value> {
         let today = call(ACTIONS, self.ctx.clone(), "nudges.next", json!({})).await?;
         Ok(today["nudge"].clone())
@@ -104,6 +115,7 @@ impl Days {
 #[tokio::test]
 async fn r13_13_a_nudge_shows_once_a_day_and_never_repeats_its_key() -> Outcome {
     let days = Days::new().await?;
+    days.scanned(NOW - 1).await?;
     let new = |number| json!({ "type": "new_jobs", "number": number });
     let fit = |id: &str, title: &str, score| json!({ "type": "great_fit", "job_id": id, "title": title, "company": "Kelpie Pay", "score": score });
     let application = days.mail(Kind::Interview).await?;
@@ -147,9 +159,27 @@ async fn r13_13_a_nudge_shows_once_a_day_and_never_repeats_its_key() -> Outcome 
 }
 
 #[tokio::test]
+async fn r13_13_the_jobs_of_the_first_scan_are_not_new_and_a_great_fit_among_them_is_told()
+-> Outcome {
+    let days = Days::new().await?;
+    days.found("Cook", None).await?;
+    assert_eq!(
+        days.nudge().await?,
+        Value::Null,
+        "the first scan still runs"
+    );
+    days.scanned(NOW).await?;
+    assert_eq!(days.nudge().await?, Value::Null, "there was no yesterday");
+    let engineer = days.found("Data-engineer", Some(91)).await?;
+    assert_eq!(days.nudge().await?["job_id"], engineer);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r13_13_an_old_mail_a_rejection_a_mail_the_user_saw_and_an_old_score_make_no_nudge()
 -> Outcome {
     let days = Days::new().await?;
+    days.scanned(NOW - 1).await?;
     days.mail(Kind::Interview).await?;
     days.hands.run(DAY * 2);
     days.mail(Kind::Rejection).await?;

@@ -81,6 +81,8 @@ const LAST_BATCH: &str = "SELECT batch_id, iif(state = 'cancelled', state, error
     GROUP BY code";
 const LAST_RESULT: &str = "SELECT finished_at, result FROM operations
     WHERE kind = ?1 AND state = 'succeeded' ORDER BY rowid DESC LIMIT 1";
+const FIRST_SUCCESS: &str =
+    "SELECT min(finished_at) FROM operations WHERE kind = ?1 AND state = 'succeeded'";
 const IS_OPEN: &str = "SELECT EXISTS (SELECT 1 FROM operations
     WHERE kind = ?1 AND state IN ('queued', 'running', 'waiting'))";
 const LAST_END: &str = "SELECT id, finished_at FROM operations
@@ -122,6 +124,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     UNFINISHED,
     LAST_BATCH,
     LAST_RESULT,
+    FIRST_SUCCESS,
     IS_OPEN,
     LAST_END,
     CUT_SHORT,
@@ -479,6 +482,11 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
 pub fn last_result(db: &Connection, kind: &str) -> Result<Option<(i64, Value)>, StoreError> {
     let last = db.query_row(LAST_RESULT, [kind], |row| Ok((row.get(0)?, row.get(1)?)));
     Ok(last.optional()?)
+}
+
+/// When the first operation of `kind` that did its work ended.
+pub fn first_success(db: &Connection, kind: &str) -> Result<Option<i64>, StoreError> {
+    Ok(db.query_row(FIRST_SUCCESS, [kind], |row| row.get(0))?)
 }
 
 /// Whether an operation of `kind` waits or runs.

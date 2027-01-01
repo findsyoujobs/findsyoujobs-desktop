@@ -2,8 +2,9 @@ use findsyoujobs_sources::identity::same_percent;
 use findsyoujobs_sources::place::names_a_place;
 use findsyoujobs_sources::words::{fold, words};
 use findsyoujobs_store::jobs::{self, Query, Tab};
-use findsyoujobs_store::ops::State;
+use findsyoujobs_store::ops::{self, State};
 use findsyoujobs_store::people::{self, Referrer};
+use findsyoujobs_store::{Connection, StoreError};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::llm::CallPrice;
 use crate::places;
 use crate::postings;
+use crate::scan;
 use crate::scoring::{Fit, price};
 use crate::search::SearchPart;
 use crate::settings::known;
@@ -102,12 +104,13 @@ pub struct JobQuery {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct JobList {
     pub counts: TabCounts,
-    /// How many jobs of this tab are older: posted more than 14 days ago. The closed tab has none.
+    /// How many jobs of this tab are older: posted more than 14 days ago. The counts leave them out until the query
+    /// shows them. It is 0 for a tab with only older jobs, which shows them all, and for the closed tab.
     pub older: u32,
     /// How many jobs of this tab match the search and are not in the list, because of the filters.
     pub hidden: u32,
-    /// How many jobs of this tab, on every page, have an unclear place, also when the query leaves them out. They come
-    /// after the sure ones.
+    /// How many jobs in sight in this tab, on every page, have an unclear place, also when the query leaves them out.
+    /// They come after the sure ones.
     pub unclear: u32,
     /// How many of the unclear ones have a posting that the app has not read yet.
     pub unclear_unread: u32,
@@ -124,7 +127,7 @@ pub struct JobList {
     pub jobs: Vec<JobRow>,
 }
 
-/// How many jobs pass the filters in each tab.
+/// How many jobs each tab shows: those that pass the filters, without the older ones until the query shows them.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TabCounts {
@@ -152,7 +155,7 @@ pub struct JobRow {
     /// The kind of job board, such as `greenhouse`.
     pub source: String,
     pub pay: Option<Pay>,
-    /// The app found it in the last 24 hours, and it is open.
+    /// The app found it in the last 24 hours, after its first scan ended, and it is open.
     pub is_new: bool,
     pub is_older: bool,
     pub is_closed: bool,
@@ -329,9 +332,17 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
     })
 }
 
+/// The query with no job of the first scan as a new one, because it found every job there was.
+pub(crate) fn after_first_scan(db: &Connection, mut query: Query) -> Result<Query, StoreError> {
+    let first = ops::first_success(db, scan::KIND)?;
+    query.new_since = query.new_since.max(first.map_or(i64::MAX, |end| end + 1));
+    Ok(query)
+}
+
 pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
     let query = query(input, ctx.clock.now()).await?;
     let read = move |db: &_| {
+        let query = after_first_scan(db, query)?;
         let (counts, rows) = jobs::list(db, &query)?;
         let price = price(db, &counts.to_score)?;
         Ok((counts, rows, price))
