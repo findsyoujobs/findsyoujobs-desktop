@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use findsyoujobs_store::applications::{self as rows, Stage};
 use findsyoujobs_store::ops::Subject;
 use findsyoujobs_store::people::{
-    self as store, Answer, Ask, AskKind, AskState, Company, Employer, Person, Referral, Role,
+    self as store, Answer, Ask, AskKind, AskState, Company, Employer, NotAsked, Person, Referral,
+    Role,
 };
 use findsyoujobs_store::{Connection, StoreError};
 #[cfg(feature = "schema")]
@@ -21,7 +22,6 @@ use crate::dispatch::Ctx;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::JobInput;
-use crate::settings::known;
 
 /// Everybody the app found and every ask. A time is in milliseconds since 1970, UTC.
 #[derive(Serialize)]
@@ -97,30 +97,6 @@ pub enum Standing {
     Declined,
     /// The app cannot tell whether the ask went out.
     NotConfirmed,
-}
-
-/// Why nothing goes to a person.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "snake_case")]
-pub enum NotAsked {
-    /// The candidate said never to ask them.
-    Never,
-    /// The candidate stopped the ask.
-    Stopped,
-    /// The candidate had invited them before the app found them.
-    AlreadyInvited,
-    /// The site wants their email address with an invite.
-    AsksForEmail,
-    /// The site offers no invite to them.
-    NoInvite,
-    AlreadyConnected,
-    /// The site takes no message to them.
-    NotConnected,
-    /// A message of the candidate's own waits in the box.
-    DraftInTheWay,
-    /// It never showed on the site.
-    NotThere,
 }
 
 #[derive(Serialize)]
@@ -308,10 +284,7 @@ fn seen(
     });
     let refused = match desk.asks_to(contact).last() {
         Some(ask) if ask.state == AskState::Cancelled => Some(NotAsked::Stopped),
-        Some(ask) if ask.state == AskState::NotSent => {
-            let why = ask.why.as_deref();
-            why.map(|why| known("why", why)).transpose()?
-        }
+        Some(ask) if ask.state == AskState::NotSent => ask.why,
         _ => None,
     };
     let never = person.never_at.map(|_| NotAsked::Never);
