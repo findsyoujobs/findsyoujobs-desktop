@@ -107,6 +107,7 @@ test.each(days)("with a wait of %i days the screen names that wait, with an acco
   const core = story({ state: "off", settings: { ...choices, wait_days } });
   const { user } = await open(core);
   expect(screen.getByText(line)).toBeTruthy();
+  expect(within(screen.getByRole("main")).getAllByRole("status")[0]?.textContent, "no count while LinkedIn is off").toBe("");
   expect(screen.getByText(promise)).toBeTruthy();
   await press(user, "Apply now");
   expect(screen.getByText(title)).toBeTruthy();

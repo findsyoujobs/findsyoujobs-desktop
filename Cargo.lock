@@ -1388,6 +1388,7 @@ dependencies = [
  "percent-encoding",
  "process-wrap",
  "rcgen",
+ "regex",
  "reqwest",
  "rustls",
  "schemars 1.2.3",

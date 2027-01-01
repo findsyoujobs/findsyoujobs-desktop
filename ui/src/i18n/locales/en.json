@@ -92,7 +92,7 @@
   "discover": {
     "jobs": "Jobs found",
     "scanning": "Scanning",
-    "scanning_of": "Scanning, {{done}} of {{total}} sources. New jobs: {{found}}",
+    "scanning_of": "Scanning, {{done}} of {{total}} sources. Jobs found: {{found}}",
     "never": "No scan yet.",
     "last_scan": "Last scan: {{when}}.",
     "scan_failed": "Scan failed.",
@@ -246,7 +246,8 @@
       "read": "{{number}} jobs, read {{when}}",
       "none": "The app reads the open jobs of each company you follow.",
       "close": "Close",
-      "left_out": "Left out, because they do not match your job search: {{number}}"
+      "left_out": "Left out, because they do not match your job search: {{number}}",
+      "again": "The next scan reads it again."
     },
     "sort": "Sort by",
     "best_match": "Best match",
@@ -605,7 +606,7 @@
     },
     "how_often": "How often",
     "look": "Look for new jobs",
-    "last_scan": "The last scan read {{number}} sources in {{time}}. New jobs: {{found}}.",
+    "last_scan": "The last scan read {{number}} sources in {{time}}. Jobs found: {{found}}.",
     "every": {
       "hour": "Every hour",
       "four_hours": "Every 4 hours",
@@ -727,8 +728,8 @@
     },
     "all_cost": {
       "per_call": "The app can repeat a failed call. After {{total}} in all, it starts no more. A running call can end above that.",
-      "over": "Your limit of {{limit}} pays for about {{number}} of them.",
-      "over_none": "Your limit of {{limit}} pays for none of them."
+      "over": "{{spent}} of your {{limit}} limit is spent. Scoring pauses after about {{number}} of these jobs, and can go over the limit.",
+      "over_none": "{{spent}} of your {{limit}} limit is spent. Scoring pauses before these jobs."
     },
     "open_keys": "Open {{name}} keys",
     "refused": "{{name}} refused this key.",
@@ -1399,7 +1400,7 @@
     "consent": {
       "title": "Let the app read your job mail",
       "reads": "What it reads",
-      "reads_text": "The app only reads. It sees the sender and the subject of each mail, and opens only mail from hiring sites, from companies you apply to, or with a subject about an application.",
+      "reads_text": "The app only reads. It opens a mail only when the sender or the subject looks like an answer to an application.",
       "keeps": "What it keeps",
       "keeps_text": "The sender, the subject, the date, what kind of answer it is, and a code or link. They stay on this computer. The app does not keep the text of a mail.",
       "leaves": "What leaves this computer",

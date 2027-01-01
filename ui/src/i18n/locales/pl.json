@@ -96,7 +96,7 @@
   "discover": {
     "jobs": "Znalezione oferty",
     "scanning": "Trwa wyszukiwanie",
-    "scanning_of": "Trwa wyszukiwanie, źródła: {{done}} z {{total}}. Nowe oferty: {{found}}",
+    "scanning_of": "Trwa wyszukiwanie, źródła: {{done}} z {{total}}. Znalezione oferty: {{found}}",
     "never": "Jeszcze nie było wyszukiwania.",
     "last_scan": "Szukano: {{when}}.",
     "scan_failed": "Błąd wyszukiwania.",
@@ -254,7 +254,8 @@
       "read": "Oferty: {{number}}, odczytano: {{when}}",
       "none": "Aplikacja czyta otwarte oferty każdej obserwowanej firmy.",
       "close": "Zamknij",
-      "left_out": "Pominięte, bo nie pasują do tego, czego szukasz: {{number}}"
+      "left_out": "Pominięte, bo nie pasują do tego, czego szukasz: {{number}}",
+      "again": "Następne wyszukiwanie odczyta ją ponownie."
     },
     "sort": "Sortuj według",
     "best_match": "Najlepsze dopasowanie",
@@ -617,7 +618,7 @@
     },
     "how_often": "Jak często",
     "look": "Szukaj nowych ofert",
-    "last_scan": "Źródła odczytane w ostatnim wyszukiwaniu: {{number}}, czas: {{time}}. Nowe oferty: {{found}}.",
+    "last_scan": "Źródła odczytane w ostatnim wyszukiwaniu: {{number}}, czas: {{time}}. Znalezione oferty: {{found}}.",
     "every": {
       "hour": "Co godzinę",
       "four_hours": "Co 4 godziny",
@@ -739,8 +740,8 @@
     },
     "all_cost": {
       "per_call": "Aplikacja może powtórzyć nieudane wywołanie. Od łącznie {{total}} nie rozpoczyna kolejnych. Trwające wywołanie może skończyć się powyżej tej kwoty.",
-      "over": "Twój limit {{limit}} wystarczy na około {{number}} z nich.",
-      "over_none": "Twój limit {{limit}} nie wystarczy na żadną z nich."
+      "over": "Z limitu {{limit}} wydano {{spent}}. Ocenianie wstrzyma się po około {{number}} z tych ofert i może przekroczyć limit.",
+      "over_none": "Z limitu {{limit}} wydano {{spent}}. Ocenianie wstrzyma się przed tymi ofertami."
     },
     "open_keys": "Otwórz klucze {{name}}",
     "refused": "{{name}} odrzuca ten klucz.",
@@ -1415,7 +1416,7 @@
     "consent": {
       "title": "Pozwól aplikacji czytać pocztę o pracy",
       "reads": "Co czyta",
-      "reads_text": "Aplikacja tylko czyta. Widzi nadawcę i temat każdej wiadomości, a otwiera tylko wiadomości z serwisów rekrutacyjnych, od firm, do których aplikujesz, albo z tematem o zgłoszeniu.",
+      "reads_text": "Aplikacja tylko czyta. Otwiera wiadomość tylko wtedy, gdy nadawca lub temat wygląda na odpowiedź na zgłoszenie.",
       "keeps": "Co zachowuje",
       "keeps_text": "Nadawcę, temat, datę, rodzaj odpowiedzi oraz kod lub link. Zostają na tym komputerze. Aplikacja nie zachowuje treści wiadomości.",
       "leaves": "Co opuszcza ten komputer",

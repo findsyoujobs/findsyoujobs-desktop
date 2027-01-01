@@ -92,7 +92,7 @@
   "discover": {
     "jobs": "Gevonden vacatures",
     "scanning": "Aan het zoeken",
-    "scanning_of": "Aan het zoeken, {{done}} van {{total}} bronnen. Nieuwe vacatures: {{found}}",
+    "scanning_of": "Aan het zoeken, {{done}} van {{total}} bronnen. Gevonden vacatures: {{found}}",
     "never": "Nog niet gezocht.",
     "last_scan": "Gezocht: {{when}}.",
     "scan_failed": "Zoeken mislukt.",
@@ -246,7 +246,8 @@
       "read": "Vacatures: {{number}}, gelezen: {{when}}",
       "none": "De app leest de open vacatures van elk bedrijf dat je volgt.",
       "close": "Sluiten",
-      "left_out": "Weggelaten, omdat ze niet passen bij wat je zoekt: {{number}}"
+      "left_out": "Weggelaten, omdat ze niet passen bij wat je zoekt: {{number}}",
+      "again": "De volgende zoekopdracht leest hem opnieuw."
     },
     "sort": "Sorteren op",
     "best_match": "Beste match",
@@ -605,7 +606,7 @@
     },
     "how_often": "Hoe vaak",
     "look": "Nieuwe vacatures zoeken",
-    "last_scan": "De laatste zoekopdracht las {{number}} bronnen in {{time}}. Nieuwe vacatures: {{found}}.",
+    "last_scan": "De laatste zoekopdracht las {{number}} bronnen in {{time}}. Gevonden vacatures: {{found}}.",
     "every": {
       "hour": "Elk uur",
       "four_hours": "Elke 4 uur",
@@ -727,8 +728,8 @@
     },
     "all_cost": {
       "per_call": "De app kan een mislukte aanroep herhalen. Vanaf {{total}} in totaal start hij er geen meer. Een lopende aanroep kan daarboven eindigen.",
-      "over": "Je limiet van {{limit}} is genoeg voor ongeveer {{number}} ervan.",
-      "over_none": "Je limiet van {{limit}} is voor geen ervan genoeg."
+      "over": "Van je limiet van {{limit}} is {{spent}} uitgegeven. Het scoren pauzeert na ongeveer {{number}} van deze vacatures en kan over de limiet gaan.",
+      "over_none": "Van je limiet van {{limit}} is {{spent}} uitgegeven. Het scoren pauzeert vóór deze vacatures."
     },
     "open_keys": "Sleutels van {{name}} openen",
     "refused": "{{name}} weigerde deze sleutel.",
@@ -1399,7 +1400,7 @@
     "consent": {
       "title": "Laat de app je mail over werk lezen",
       "reads": "Wat de app leest",
-      "reads_text": "De app leest alleen. Ze ziet de afzender en het onderwerp van elke mail, en opent alleen mail van wervingssites, van bedrijven waar je solliciteert, of met een onderwerp over een sollicitatie.",
+      "reads_text": "De app leest alleen. Ze opent een mail alleen als de afzender of het onderwerp op een antwoord op een sollicitatie lijkt.",
       "keeps": "Wat de app bewaart",
       "keeps_text": "De afzender, het onderwerp, de datum, het soort antwoord en een code of link. Dat blijft op deze computer. De app bewaart de tekst van een mail niet.",
       "leaves": "Wat deze computer verlaat",

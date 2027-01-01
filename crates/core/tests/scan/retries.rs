@@ -1,8 +1,10 @@
 //! What a scan does with a board that fails: when it tries again, what it keeps, what it closes, and
 //! what it says of the boards it did not read.
 
+use super::pages::{bamboo, page_of};
 use super::*;
 
+const BAMBOOHR: &str = "https://acme.bamboohr.com";
 const PUBLISHED: &str = "2026-12-20T00:00:00Z";
 const SMART: &str = "https://jobs.smartrecruiters.com/acme";
 const SMART_FIRST: &str = "api.smartrecruiters.com/v1/companies/acme/postings?limit=100&offset=0";
@@ -506,5 +508,74 @@ async fn the_pages_of_the_jobs_go_on_after_a_pause_and_100_stays_the_most() -> O
     assert_eq!(app.asked(slow), 2);
     let jobs = app.jobs(json!({ "limit": 200 })).await?;
     assert_eq!(jobs.len(), 101, "a later scan reads the page of the last 1");
+    Ok(())
+}
+
+/// The jobs whose pages a scan of 3 jobs asked for, and those that got their text, when these pages answer in this way.
+async fn read_with(pages: Vec<(u32, Page)>) -> Result<(Vec<String>, Vec<String>), Box<dyn Error>> {
+    let boards = Boards::default();
+    bamboo(&boards, 1..=3);
+    for (id, page) in pages {
+        boards.set(&page_of(id), page);
+    }
+    let app = following(boards, &[BAMBOOHR]).await?;
+    assert_eq!(
+        last(&app.scan_as_time_passes().await?, "state"),
+        "succeeded"
+    );
+    let mut with_text = Vec::new();
+    for job in app.jobs(json!({})).await? {
+        let job = app.call("jobs.get", json!({ "id": job["id"] })).await?;
+        if job["description"] != "" {
+            with_text.push(job["title"].as_str().ok_or("no title")?.to_owned());
+        }
+    }
+    with_text.sort();
+    let mut asked = app.server.paths();
+    asked.retain(|path| path.ends_with("/detail"));
+    Ok((asked, with_text))
+}
+
+fn pages_of(ids: &[u32]) -> Vec<String> {
+    let path = |id| format!("/careers/{id}/detail");
+    ids.iter().map(path).collect()
+}
+
+#[tokio::test]
+async fn a_job_whose_page_never_answers_takes_no_text_from_the_jobs_after_it() -> Outcome {
+    let (asked, with_text) = read_with(vec![(1, Page::Never)]).await?;
+    assert_eq!(asked, pages_of(&[1, 2, 3, 1]));
+    assert_eq!(with_text, ["Engineer 2", "Engineer 3"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_scan_leaves_a_board_after_2_jobs_whose_pages_never_answer() -> Outcome {
+    let (asked, with_text) = read_with(vec![(1, Page::Never), (2, Page::Never)]).await?;
+    assert_eq!(asked, pages_of(&[1, 2]));
+    assert_eq!(with_text, Vec::<String>::new());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_board_whose_only_job_never_answers_is_asked_for_it_2_times() -> Outcome {
+    let boards = Boards::default();
+    bamboo(&boards, 1..=1);
+    boards.set(&page_of(1), Page::Never);
+    let app = following(boards, &[BAMBOOHR]).await?;
+    assert_eq!(last(&app.scan().await?, "state"), "succeeded");
+    assert_eq!(app.unread().await?, because(BAMBOOHR, "board_timed_out"));
+    assert_eq!(app.asked(&page_of(1)), 2);
+    assert_eq!(app.titles(json!({})).await?, ["Engineer 1"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_board_that_says_slow_down_goes_on_with_the_same_job() -> Outcome {
+    let whole = json!({ "result": { "jobOpening": { "description": DUTIES } } }).to_string();
+    let turns = vec![Page::SlowDown(Some("60")), Page::Text(whole)];
+    let (asked, with_text) = read_with(vec![(1, Page::InTurn(turns))]).await?;
+    assert_eq!(asked, pages_of(&[1, 1, 2, 3]));
+    assert_eq!(with_text, ["Engineer 1", "Engineer 2", "Engineer 3"]);
     Ok(())
 }

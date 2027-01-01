@@ -94,7 +94,7 @@
   "discover": {
     "jobs": "Offerte trovate",
     "scanning": "Ricerca in corso",
-    "scanning_of": "Ricerca in corso, {{done}} fonti su {{total}}. Nuove offerte: {{found}}",
+    "scanning_of": "Ricerca in corso, {{done}} fonti su {{total}}. Offerte trovate: {{found}}",
     "never": "Ancora nessuna ricerca.",
     "last_scan": "Ultima ricerca: {{when}}.",
     "scan_failed": "Ricerca non riuscita.",
@@ -250,7 +250,8 @@
       "read": "Offerte: {{number}}, letta: {{when}}",
       "none": "L'app legge le offerte aperte di ogni azienda che segui.",
       "close": "Chiudi",
-      "left_out": "Escluse, perché non corrispondono a ciò che cerchi: {{number}}"
+      "left_out": "Escluse, perché non corrispondono a ciò che cerchi: {{number}}",
+      "again": "La prossima ricerca la legge di nuovo."
     },
     "sort": "Ordina per",
     "best_match": "Più adatte",
@@ -611,7 +612,7 @@
     },
     "how_often": "Con che frequenza",
     "look": "Cerca nuove offerte",
-    "last_scan": "Fonti lette dall'ultima ricerca: {{number}}, in {{time}}. Nuove offerte: {{found}}.",
+    "last_scan": "Fonti lette dall'ultima ricerca: {{number}}, in {{time}}. Offerte trovate: {{found}}.",
     "every": {
       "hour": "Ogni ora",
       "four_hours": "Ogni 4 ore",
@@ -733,8 +734,8 @@
     },
     "all_cost": {
       "per_call": "L'app può ripetere una chiamata fallita. Da {{total}} in tutto non ne avvia altre. Una chiamata in corso può finire oltre.",
-      "over": "Il tuo limite di {{limit}} basta per circa {{number}} di queste.",
-      "over_none": "Il tuo limite di {{limit}} non basta per nessuna di queste."
+      "over": "Hai speso {{spent}} del tuo limite di {{limit}}. La valutazione va in pausa dopo circa {{number}} di queste offerte e può superare il limite.",
+      "over_none": "Hai speso {{spent}} del tuo limite di {{limit}}. La valutazione va in pausa prima di queste offerte."
     },
     "open_keys": "Apri le chiavi di {{name}}",
     "refused": "{{name}} ha rifiutato questa chiave.",
@@ -1407,7 +1408,7 @@
     "consent": {
       "title": "Lascia che l'app legga le email di lavoro",
       "reads": "Cosa legge",
-      "reads_text": "L'app legge soltanto. Vede il mittente e l'oggetto di ogni email, e apre solo quelle dei siti di selezione, quelle delle aziende a cui ti candidi e quelle con un oggetto su una candidatura.",
+      "reads_text": "L'app legge soltanto. Apre un'email solo quando il mittente o l'oggetto sembrano una risposta a una candidatura.",
       "keeps": "Cosa conserva",
       "keeps_text": "Il mittente, l'oggetto, la data, il tipo di risposta e un codice o un link. Restano su questo computer. L'app non conserva il testo delle email.",
       "leaves": "Cosa lascia questo computer",

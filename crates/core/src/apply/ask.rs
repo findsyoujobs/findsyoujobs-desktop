@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::contact::OwnContacts;
 use super::fill::Asked;
 use super::form::Control;
-use super::rules::{Fill, Part, is_threshold};
+use super::rules::{Fill, NOT_KNOWN, Part, is_threshold};
 use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
@@ -157,6 +157,9 @@ fn table(material: &Material, asked: &[Asked]) -> String {
         if asks_threshold(asked) {
             say("threshold", json!(true));
         }
+        if !asked.topics.is_empty() {
+            say("facts", json!(true));
+        }
         if let Some(limit) = field.limit {
             say("limit", json!(limit));
         }
@@ -216,6 +219,9 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
     if texts.iter().any(|text| material.own.are_in(text)) {
         return Err("it holds the candidate's own contact, which the app alone writes".to_owned());
     }
+    if !asked.topics.is_empty() {
+        settled(&answer.evidence, &material.facts)?;
+    }
     let own = Text::new(&[&material.resume, &material.facts]);
     let is_listed = (1..=LONGEST_LIST).contains(&asked.options.len());
     if is_listed {
@@ -225,11 +231,11 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         if !field.multiple && texts.len() != 1 {
             return Err("it takes 1 option".to_owned());
         }
-        if field.multiple {
+        if field.multiple && asked.topics.is_empty() {
             if let Some(stray) = texts.iter().find(|text| !own.has(text)) {
                 return Err(format!("the resume does not name \"{stray}\""));
             }
-        } else if !asks_threshold(asked) {
+        } else if asked.topics.is_empty() && !asks_threshold(asked) {
             proven(&answer.evidence, &field.label, &own)?;
             in_year(&texts[0], &answer.evidence)?;
         }
@@ -274,6 +280,28 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         }
         _ => Fill::Text(text.clone()),
     }))
+}
+
+/// Whether an answer rests on lines of the facts, and on none that says that a fact is not known.
+fn settled(evidence: &str, facts: &str) -> Result<(), String> {
+    let of_facts: Vec<Text> = facts.lines().map(|line| Text::new(&[line])).collect();
+    let mut lines = evidence
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .peekable();
+    let is_empty = lines.peek().is_none();
+    for line in lines {
+        let Some(fact) = of_facts.iter().find(|fact| fact.has(line)) else {
+            return Err(format!("`evidence` is no line of the facts: {line}"));
+        };
+        if fact.has(NOT_KNOWN) {
+            return Err(format!("the facts do not answer it, so give null: {line}"));
+        }
+    }
+    match is_empty {
+        true => Err("`evidence` holds no line of the facts".to_owned()),
+        false => Ok(()),
+    }
 }
 
 /// Whether a question asks for an employer by name, and not when, how long or why.
@@ -406,6 +434,29 @@ mod tests {
         ] {
             assert!(proven("6 years in payments", question, &own).is_err());
             assert_eq!(proven("FAA ATP certificate", question, &own), Ok(()));
+        }
+    }
+
+    #[test]
+    fn r11_47_an_answer_on_a_fact_copies_lines_of_the_facts_and_none_that_is_not_known() {
+        let facts = "Nationality: Indian\nNotice: 60 days, and has not given notice yet. Earliest start date 23 February 2027\nRight to work in any other country or region: not known";
+        for (evidence, is_settled) in [
+            ("Nationality: Indian", true),
+            ("Earliest start date 23 February 2027", true),
+            ("Nationality: Indian\n\nNotice: 60 days", true),
+            ("", false),
+            (" \n", false),
+            ("Backend engineer in Berlin", false),
+            ("Nationality: Indian\nBackend engineer in Berlin", false),
+            ("Nationality: Indian Notice: 60 days", false),
+            ("Right to work in any other country or region", false),
+            (
+                "Nationality: Indian\nRight to work in any other country or region: not known",
+                false,
+            ),
+        ] {
+            let shown = settled(evidence, facts).is_ok();
+            assert_eq!(shown, is_settled, "{evidence:?}");
         }
     }
 
