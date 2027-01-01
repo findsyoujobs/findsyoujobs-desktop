@@ -56,7 +56,7 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<BrowserStatus, CoreErro
 impl Host {
     async fn chrome(&self) -> Result<InstalledChrome, BrowserError> {
         let program = self.printer.installed()?;
-        let chrome = self.printer.use_chrome().await?;
+        let chrome = self.printer.use_chrome(false).await?;
         Ok(InstalledChrome {
             version: chrome.0.version.clone(),
             path: app_of(program).to_owned(),

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -66,6 +66,7 @@ impl Client {
         let (outgoing, messages) = mpsc::unbounded_channel();
         let connection = Arc::new(Connection {
             next_id: AtomicU64::new(1),
+            first_script: OnceLock::new(),
             state: Mutex::new(State::Open(Open {
                 calls: HashMap::new(),
                 sessions: HashMap::new(),
@@ -123,6 +124,15 @@ impl Client {
         })
     }
 
+    /// Has each page from now on run `script` before its own scripts, in every frame.
+    pub fn run_first(&self, script: &'static str) {
+        self.0.first_script.get_or_init(|| script);
+    }
+
+    pub(crate) fn first_script(&self) -> Option<&'static str> {
+        self.0.first_script.get().copied()
+    }
+
     /// Every event from now on. The receiver closes when the pipe does.
     pub fn events(&self) -> Result<broadcast::Receiver<Event>, CdpError> {
         Ok(self.0.state().open()?.events.subscribe())
@@ -154,6 +164,7 @@ impl Client {
 
 struct Connection {
     next_id: AtomicU64,
+    first_script: OnceLock<&'static str>,
     state: Mutex<State>,
 }
 

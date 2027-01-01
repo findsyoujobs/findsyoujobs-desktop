@@ -3,12 +3,13 @@ use rusqlite::Connection;
 use crate::StoreError;
 
 const GET: &str = "SELECT operations_retention_days, log_retention_days, language, theme, country,
-    scoring_cap, spend_limit_month_usd, spend_limit_day_usd, extra_usage_allowed, autopilot_apply
+    scoring_cap, spend_limit_month_usd, spend_limit_day_usd, extra_usage_allowed, autopilot_apply,
+    stops_before_submit
     FROM settings";
 const SET: &str = "UPDATE settings
     SET operations_retention_days = ?1, log_retention_days = ?2, language = ?3, theme = ?4,
       country = ?5, scoring_cap = ?6, spend_limit_month_usd = ?7, spend_limit_day_usd = ?8,
-      extra_usage_allowed = ?9, autopilot_apply = ?10";
+      extra_usage_allowed = ?9, autopilot_apply = ?10, stops_before_submit = ?11";
 
 pub(crate) const STATEMENTS: &[&str] = &[GET, SET];
 
@@ -30,6 +31,8 @@ pub struct Settings {
     pub extra_usage_allowed: bool,
     /// Whether the app sends an application that the user did not press "Apply now" for.
     pub autopilot_apply: bool,
+    /// Whether every run fills its form and stops before Submit.
+    pub stops_before_submit: bool,
 }
 
 pub fn get(db: &Connection) -> Result<Settings, StoreError> {
@@ -45,6 +48,7 @@ pub fn get(db: &Connection) -> Result<Settings, StoreError> {
             spend_limit_day_usd: row.get(7)?,
             extra_usage_allowed: row.get(8)?,
             autopilot_apply: row.get(9)?,
+            stops_before_submit: row.get(10)?,
         })
     })?)
 }
@@ -63,6 +67,7 @@ pub fn set(db: &Connection, settings: &Settings) -> Result<(), StoreError> {
             settings.spend_limit_day_usd,
             settings.extra_usage_allowed,
             settings.autopilot_apply,
+            settings.stops_before_submit,
         ),
     )?;
     Ok(())
