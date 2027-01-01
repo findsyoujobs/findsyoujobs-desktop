@@ -59,7 +59,7 @@ Start the app with [`verify-findsyoujobs`](../verify-findsyoujobs/SKILL.md) at 1
 | **Primary buttons** | Count the buttons in the picture that have the accent fill. More than 1 in a view is a finding |
 | **Looks like a button and is not, or the other way** | List what looks pressable in the picture: a fill, a border or a shadow around a word. Each one must be a `button`, `link`, `switch`, `combobox` or `radio` in the `.txt` file. Then look up each `button` line in the picture. Report a control with no sign that it can be pressed |
 | **The hint shows** | For each button with a hint, rest the pointer on it and take a picture. Then reach it with the Tab key and take another. Press Esc, and the hint is gone. `qa.py` has no pointer and no Tab, so use real input [as the verifier does](../../../coding-agent/agents/verifier.md#click-type-and-film) |
-| **Cut text** | Look for "…" and for letters cut at an edge. Repeat at 1024 by 680, and in German, which has the longest words. The whole text must show somewhere, such as in the opened card |
+| **Cut text** | Look for "…" and for letters cut at an edge. Repeat in German, whose words are long, and at 1024 by 680. `qa.py` can't resize the window, so drag its corner with real input, or write "not measured". The whole text must show somewhere, such as in the opened card |
 | **1 act, 2 names** | List every button name of every `.txt` file with the act that follows the press. Report an act with 2 names, and a name with 2 acts |
 
 Report each number with its picture. Measure a changed screen before and after the change. Write "not measured" where you could not measure, and never an estimate.
