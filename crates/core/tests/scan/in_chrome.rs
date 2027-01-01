@@ -1,5 +1,6 @@
 //! The job boards that a scan reads in Chrome: recorded pages in a real Chrome, from the search to the list.
 
+use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{self, AtomicBool, AtomicUsize};
@@ -495,7 +496,7 @@ async fn a_board_is_read_in_its_first_try_when_chrome_hangs_at_its_start() -> Ou
     let made = Command::new("mkfifo").arg(&started).status()?;
     assert!(made.success(), "mkfifo: {made}");
     let script = format!(
-        "#!/bin/sh\nmkdir '{}' 2>/dev/null && : >'{}' && exec tail -f /dev/null\nexec '{}' \"$@\"\n",
+        "#!/bin/sh\nmkdir '{}' 2>/dev/null && echo up >'{}' && exec tail -f /dev/null\nexec '{}' \"$@\"\n",
         hung.display(),
         started.display(),
         chrome.display()
@@ -505,7 +506,12 @@ async fn a_board_is_read_in_its_first_try_when_chrome_hangs_at_its_start() -> Ou
     let app = App::in_the_first_of(vec![hangs_once], folder, xings, xing).await?;
     app.look_for("Software Engineer", berlin()).await?;
     let the_first_hangs = async {
-        spawn_blocking(|| fs::read(started)).await??;
+        let says = spawn_blocking(|| {
+            let mut line = String::new();
+            let mut pipe = BufReader::new(fs::File::open(started)?);
+            pipe.read_line(&mut line).map(|_| line)
+        });
+        assert_eq!(says.await??, "up\n");
         assert_eq!(app.pages_asked(), Vec::<String>::new());
         app.seam.run(STANDS_STILL);
         Ok::<_, Box<dyn Error>>(())
