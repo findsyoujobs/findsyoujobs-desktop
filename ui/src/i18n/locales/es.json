@@ -1746,7 +1746,8 @@
       "tip_other": "Pide una recomendación a {{number}} personas y envía la candidatura en un plazo de {{days}}",
       "tip_at_once_one": "Pide una recomendación a {{number}} persona y envía la candidatura en el acto",
       "tip_at_once_many": "Pide una recomendación a {{number}} de personas y envía la candidatura en el acto",
-      "tip_at_once_other": "Pide una recomendación a {{number}} personas y envía la candidatura en el acto"
+      "tip_at_once_other": "Pide una recomendación a {{number}} personas y envía la candidatura en el acto",
+      "at_once": "«{{button}}» envía la candidatura en el acto."
     },
     "banner": {
       "signed_out": "{{site}} cerró tu sesión, visto: {{when}}.",

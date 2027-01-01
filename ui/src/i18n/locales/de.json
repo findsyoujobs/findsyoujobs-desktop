@@ -1730,7 +1730,8 @@
       "tip_one": "Bittet {{number}} Person um eine Empfehlung und sendet die Bewerbung innerhalb von {{days}}",
       "tip_other": "Bittet {{number}} Personen um eine Empfehlung und sendet die Bewerbung innerhalb von {{days}}",
       "tip_at_once_one": "Bittet {{number}} Person um eine Empfehlung und sendet die Bewerbung sofort",
-      "tip_at_once_other": "Bittet {{number}} Personen um eine Empfehlung und sendet die Bewerbung sofort"
+      "tip_at_once_other": "Bittet {{number}} Personen um eine Empfehlung und sendet die Bewerbung sofort",
+      "at_once": "„{{button}}“ sendet die Bewerbung sofort."
     },
     "banner": {
       "signed_out": "{{site}} hat dich abgemeldet, bemerkt: {{when}}.",

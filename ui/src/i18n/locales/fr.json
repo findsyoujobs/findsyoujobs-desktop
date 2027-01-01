@@ -1746,7 +1746,8 @@
       "tip_other": "Demande une recommandation à {{number}} personnes, puis envoie la candidature sous {{days}}",
       "tip_at_once_one": "Demande une recommandation à {{number}} personne et envoie la candidature tout de suite",
       "tip_at_once_many": "Demande une recommandation à {{number}} de personnes et envoie la candidature tout de suite",
-      "tip_at_once_other": "Demande une recommandation à {{number}} personnes et envoie la candidature tout de suite"
+      "tip_at_once_other": "Demande une recommandation à {{number}} personnes et envoie la candidature tout de suite",
+      "at_once": "« {{button}} » envoie la candidature tout de suite."
     },
     "banner": {
       "signed_out": "{{site}} vous a déconnecté, constaté : {{when}}.",

@@ -1730,7 +1730,8 @@
       "tip_one": "Vraagt {{number}} persoon om een aanbeveling en verstuurt de sollicitatie binnen {{days}}",
       "tip_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie binnen {{days}}",
       "tip_at_once_one": "Vraagt {{number}} persoon om een aanbeveling en verstuurt de sollicitatie meteen",
-      "tip_at_once_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie meteen"
+      "tip_at_once_other": "Vraagt {{number}} personen om een aanbeveling en verstuurt de sollicitatie meteen",
+      "at_once": "“{{button}}” verstuurt de sollicitatie meteen."
     },
     "banner": {
       "signed_out": "{{site}} heeft je uitgelogd, gezien: {{when}}.",

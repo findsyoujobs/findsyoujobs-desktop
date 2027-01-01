@@ -1746,7 +1746,8 @@
       "tip_other": "Pede uma indicação a {{number}} pessoas e envia a candidatura em até {{days}}",
       "tip_at_once_one": "Pede uma indicação a {{number}} pessoa e envia a candidatura na hora",
       "tip_at_once_many": "Pede uma indicação a {{number}} de pessoas e envia a candidatura na hora",
-      "tip_at_once_other": "Pede uma indicação a {{number}} pessoas e envia a candidatura na hora"
+      "tip_at_once_other": "Pede uma indicação a {{number}} pessoas e envia a candidatura na hora",
+      "at_once": "“{{button}}” envia a candidatura na hora."
     },
     "banner": {
       "signed_out": "O {{site}} desconectou você, visto: {{when}}.",

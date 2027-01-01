@@ -207,7 +207,7 @@ function Started({ shell, store, job, referrals, applications, track }: Props & 
   );
 }
 
-function useReferral(shell: Ready, store: ReferralsStore, known: ModelsState): { hint: string; failed: ReactNode } | undefined {
+function useReferral(shell: Ready, store: ReferralsStore, known: ModelsState): { warns: string | undefined; hint: string; failed: ReactNode } | undefined {
   const { people, failed } = useSyncExternalStore(store.subscribe, store.read);
   if (people.phase !== "listed") return undefined;
   const { t, settings } = shell;
@@ -216,6 +216,7 @@ function useReferral(shell: Ready, store: ReferralsStore, known: ModelsState): {
   const { people_per_job, wait_days } = chosen;
   const words = { count: people_per_job, number: count(settings.language, people_per_job), days: daysWords(settings.language, wait_days) };
   return {
+    warns: wait_days === 0 ? t("referrals.start.at_once", { button: t("referrals.start.button") }) : undefined,
     hint: joined(`${t(wait_days === 0 ? "referrals.start.tip_at_once" : "referrals.start.tip", words)}.`, t("models.few_calls"), eachCost(shell, known, "draft")),
     failed: failed?.act === "start" ? <Failure t={t} title={t("referrals.failed.start")} error={failed.error} /> : null,
   };
@@ -288,6 +289,7 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
           </button>
         )}
       </div>
+      {canApply && isOpen && referral?.warns !== undefined && <p className="text-12.5 leading-1.45 text-ink2">{referral.warns}</p>}
       {referral?.failed}
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}

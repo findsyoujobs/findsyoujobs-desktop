@@ -1762,7 +1762,8 @@
       "tip_at_once_one": "Prosi {{number}} osobę o polecenie i od razu wysyła zgłoszenie",
       "tip_at_once_few": "Prosi {{number}} osoby o polecenie i od razu wysyła zgłoszenie",
       "tip_at_once_many": "Prosi {{number}} osób o polecenie i od razu wysyła zgłoszenie",
-      "tip_at_once_other": "Prosi {{number}} osoby o polecenie i od razu wysyła zgłoszenie"
+      "tip_at_once_other": "Prosi {{number}} osoby o polecenie i od razu wysyła zgłoszenie",
+      "at_once": "„{{button}}” od razu wysyła zgłoszenie."
     },
     "banner": {
       "signed_out": "{{site}} wylogował Cię, zauważono: {{when}}.",
