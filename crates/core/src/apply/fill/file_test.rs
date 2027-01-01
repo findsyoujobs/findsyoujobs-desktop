@@ -6,16 +6,15 @@ use super::super::rules::facts_test::known_well;
 use super::super::submit::press_test::{Outcome, Rig};
 use super::*;
 
-/// Rillet's real form on Ashby. The page draws the name of the resume, sends the file, and takes it out of the field.
+/// Rillet's real form on Ashby. The page sends the file, takes it out of the field, and shows its name below the form.
 const TAKES_THE_FILE: &str = concat!(
     include_str!("../../../../../fixtures/apply/ashby-resume-uploaded.html"),
     r#"<script>
 const resume = document.getElementById("_systemfield_resume");
-const drawn = resume.parentElement.querySelector("p span");
-drawn.textContent = "";
+resume.parentElement.querySelector("p span").textContent = "";
 for (const layer of document.querySelectorAll("[data-state=hidden]")) layer.hidden = true;
 resume.addEventListener("change", async () => {
-  drawn.textContent = resume.files[0].name;
+  document.body.append(resume.files[0].name);
   await fetch("/storage", { method: "POST", body: "the resume" });
   resume.value = "";
 });

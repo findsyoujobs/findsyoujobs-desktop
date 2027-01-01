@@ -264,6 +264,33 @@ async fn r9_5_the_database_refuses_each_click_of_the_app_after_a_press_of_the_ca
     Ok(())
 }
 
+/// The page does nothing at the app's press. While the app waits for its answer, the candidate takes the page, presses
+/// Return and hands it back. Then the page shows an error.
+#[tokio::test]
+async fn r9_5_a_press_of_the_candidate_while_the_app_waits_for_its_own_is_theirs() -> Outcome {
+    let sends = r#"if (!form.dataset.pressed) { form.dataset.pressed = "once"; return; }
+  const name = document.getElementById("last_name");
+  name.setAttribute("aria-invalid", "true");
+  name.insertAdjacentHTML("afterend", '<p role="alert">Enter your last name</p>');"#;
+    let rig = Rig::on(nice(sends)).await?;
+    let (form, button) = (rig.submit().await?, rig.button().await?);
+    let page = rig.sheet.tab.page();
+    let hands = async {
+        page.wait_for("[data-pressed]").await?;
+        rig.presses_return_in("#first_name").await?;
+        Ok(page.hand_back().await?)
+    };
+    let (clicked, pressed): (_, Outcome) = tokio::join!(settle(form, button), hands);
+    pressed?;
+    let clicked = told(&clicked?);
+    assert!(clicked.starts_with("open: [("), "{clicked}");
+    settle(rig.submit().await?, None).await?;
+    let run = rig.run().await?;
+    assert!(run.pressed_by_hand, "{run:?}");
+    rig.ctx.browser.close().await;
+    Ok(())
+}
+
 /// Return in a field may send a form. In a long answer it writes a new line, in an open list it takes an option, and
 /// on a link it opens the link. In a field of 1 line Chrome clicks the form's submit too, also below the open list,
 /// because the recording has no script that takes the option.
