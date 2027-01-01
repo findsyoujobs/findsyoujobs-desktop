@@ -109,6 +109,9 @@ impl App {
                 [&id],
             )?;
             let run = apply::start(db, &id, "an-operation", "paper", TIDELINE[2], true, DEC_1)?;
+            let run = run.ok_or_else(|| {
+                StoreError::Panicked("an earlier run has clicked Submit".to_owned())
+            })?;
             apply::submitting(db, &run, DEC_1, true)?;
             let end = End {
                 status: Status::Unconfirmed,
