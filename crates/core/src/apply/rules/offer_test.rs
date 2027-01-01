@@ -1,7 +1,8 @@
 use super::super::form::Control;
+use super::Me;
 use super::facts_test::known_well;
+use super::once::once;
 use super::tests::{answered, field, says};
-use super::{Me, once};
 
 const FUTURE: &str = "May employers keep your details and contact you about their future jobs?";
 const ALERTS: &str = "Do you want job alerts from employers?";

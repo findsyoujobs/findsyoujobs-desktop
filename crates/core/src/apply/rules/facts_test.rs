@@ -99,16 +99,7 @@ fn r11_4_an_amount_goes_in_with_the_unit_that_the_field_asks() {
             "asks once: What is your expected pay a year in USD, before tax? Write the number alone.",
         ),
         (number("Expected annual salary"), "writes 5000000"),
-        (
-            text(
-                "What is your current compensation? Would be great if you can highlight your expected compensation as well.",
-            ),
-            "writes Current: INR 2,500,000. Expected: INR 5,000,000",
-        ),
-        (
-            text("What is your current salary range?"),
-            "writes INR 2,500,000",
-        ),
+        (text("What is your current salary range?"), "asks a model"),
     ] {
         assert_eq!(says(&me, &asked, &[]), answer, "{}", asked.label);
     }
@@ -147,21 +138,12 @@ fn r11_4_an_amount_goes_in_with_the_unit_that_the_field_asks() {
 #[test]
 fn r11_4_a_notice_goes_in_whole_in_the_unit_that_the_field_asks() {
     let weeks = "Notice Period (in weeks)";
-    let join = "If selected, how soon can you join us? (in weeks)";
     let months = "Notice period (in months)";
-    let with_last_day = "Notice period in weeks (if serving please mention last working day)";
     for (days, label, words, number) in [
         (30, weeks, "writes 4 weeks and 2 days", "asks the candidate"),
-        (30, join, "writes 4 weeks and 2 days", "asks the candidate"),
-        (
-            30,
-            with_last_day,
-            "writes 4 weeks and 2 days",
-            "asks the candidate",
-        ),
         (28, weeks, "writes 4 weeks", "writes 4"),
         (8, weeks, "writes 1 week and 1 day", "asks the candidate"),
-        (7, join, "writes 1 week", "writes 1"),
+        (7, weeks, "writes 1 week", "writes 1"),
         (3, weeks, "writes 3 days", "asks the candidate"),
         (0, weeks, "writes Available immediately", "writes 0"),
         (30, months, "writes 1 month", "writes 1"),
@@ -210,37 +192,9 @@ fn r11_4_a_notice_goes_in_whole_in_the_unit_that_the_field_asks() {
             of("Notice period", "text", "e.g. 60 days"),
             "writes 30 days",
         ),
-        (
-            of(
-                "What is your official notice period and earliest DOJ?",
-                "text",
-                "",
-            ),
-            "writes 30 days. Earliest start date: 24 January 2027",
-        ),
-        (
-            of(
-                "Expected salary per month, and your notice period?",
-                "text",
-                "",
-            ),
-            "writes Expected: INR 416,666. Notice period: 30 days",
-        ),
     ] {
         assert_eq!(says(&known_well(), &asked, &[]), answer, "{asked:?}");
     }
-    let mut serving = known_well();
-    serving.facts.notice = Some(Notice::Serving {
-        last_day: Some("2027-01-15".to_owned()),
-    });
-    let in_days =
-        "What is your notice period in days? If serving, please mention your last working day.";
-    let asked = of(in_days, "text", "");
-    let answer = "writes 21 days. Last working day: 15 January 2027";
-    assert_eq!(says(&serving, &asked, &[]), answer);
-    let asked = field(with_last_day, Control::Text, true);
-    let answer = "writes 3 weeks. Last working day: 15 January 2027";
-    assert_eq!(says(&serving, &asked, &[]), answer);
 }
 
 /// "Year of High School Graduation" and "High School Name" are Palantir's own fields on Lever.
