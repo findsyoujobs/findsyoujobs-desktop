@@ -31,7 +31,8 @@ const SPENDS: &str =
     "SELECT meter, spent_at FROM people_spends WHERE spent_at > ?1 ORDER BY spent_at";
 const SPEND: &str =
     "INSERT INTO people_spends (id, meter, ask_id, spent_at) VALUES (?1, ?2, ?3, ?4)";
-const FORGET_SPENDS: &str = "DELETE FROM people_spends WHERE spent_at <= ?1";
+const FORGET_SPENDS: &str = "DELETE FROM people_spends WHERE spent_at <= ?1
+        AND NOT EXISTS (SELECT 1 FROM referral_asks WHERE id = ask_id AND state = 'sending')";
 const REFUND: &str = "DELETE FROM people_spends WHERE ask_id = ?1";
 const PAUSES: &str = "SELECT signal, meter, counted, wait_ms, started_at, until_at, cleared_at
     FROM people_pauses ORDER BY started_at DESC, rowid DESC";
