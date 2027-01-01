@@ -1,9 +1,12 @@
 //! A real Chrome with a profile of its own, and the proof that every process of it is gone.
 
+use std::ffi::OsStr;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU32, Ordering};
+
+use findsyoujobs_cdp::{Chrome, LaunchError};
 
 use super::chrome_log::Log;
 use super::waits::Failure;
@@ -15,6 +18,17 @@ pub const CHROME: &str = if cfg!(target_os = "macos") {
 } else {
     "/opt/google/chrome/chrome"
 };
+
+/// Starts `program` and returns once it answers.
+pub async fn launch(
+    program: &Path,
+    flags: impl IntoIterator<Item = impl AsRef<OsStr>>,
+    stderr: Stdio,
+) -> Result<Chrome, LaunchError> {
+    let mut chrome = Chrome::start(program, flags, stderr)?;
+    chrome.answers().await?;
+    Ok(chrome)
+}
 
 pub struct Profile {
     pub folder: PathBuf,
