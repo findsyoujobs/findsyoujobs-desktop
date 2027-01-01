@@ -199,7 +199,10 @@ async fn r11_16_a_click_that_missed_the_button_keeps_an_earlier_press() -> Outco
 
 #[tokio::test]
 async fn r11_16_a_hand_back_with_nothing_pressed_keeps_an_earlier_press() -> Outcome {
-    let wants_a_code = format!("{BOXES} form.querySelector('[type=submit]').disabled = true;");
+    let wants_a_code = format!(
+        r#"{BOXES} form.querySelector("[type=submit]").disabled = true;
+  document.querySelector("[aria-label=Apply]").remove();"#
+    );
     let wants_a_code = nice_with("", &wants_a_code);
     for (form, says) in [(nice(""), "open: []"), (wants_a_code, "code: None")] {
         let rig = Rig::on(form).await?;
@@ -262,14 +265,15 @@ async fn r9_5_the_database_refuses_each_click_of_the_app_after_a_press_of_the_ca
 }
 
 /// Return in a field may send a form. In a long answer it writes a new line, in an open list it takes an option, and
-/// on a link it opens the link.
+/// on a link it opens the link. In a field of 1 line Chrome clicks the form's submit too, also below the open list,
+/// because the recording has no script that takes the option.
 #[tokio::test]
 async fn r9_5_return_counts_as_a_press_only_where_it_can_send_the_form() -> Outcome {
     for (form, field, heard) in [
         (nice(""), "#first_name", 2),
         (nice(""), "a.footer-logo-link", 0),
         (HAS_LONG_ANSWERS, "textarea[name$='[field5]']", 0),
-        (LISTS_PLACES, "#location-input", 0),
+        (LISTS_PLACES, "#location-input", 1),
     ] {
         let rig = Rig::on(form).await?;
         assert_eq!(rig.heard().await?, 0);

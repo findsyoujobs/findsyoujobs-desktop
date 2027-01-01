@@ -344,6 +344,7 @@ pub(super) struct Sight {
     pub lines: Vec<String>,
     pub passwords: usize,
     pub challenge: bool,
+    /// A CAPTCHA has none of its own here, and no presses.
     pub fields: usize,
     /// The buttons that were pressed since the document came. `None` is Return, where it writes no new line and
     /// takes no option.

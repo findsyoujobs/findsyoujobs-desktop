@@ -2350,6 +2350,8 @@ const BY_CHROME: &str = r#"const own = Object.assign(document.createElement("for
   document.body.append(own);
   own.submit();"#;
 
+const PUZZLE: &str = "iframe[title='recaptcha challenge']";
+
 /// The app never starts the form again, and the run knows when it may have gone out.
 async fn may_be_out(app: &App, id: &Value, run: &Value, what: &str) {
     assert!(run["submitted_at"].is_i64(), "{what}: {run:#}");
@@ -2458,22 +2460,31 @@ async fn r9_5_the_candidates_next_press_or_the_page_itself_ends_the_wait() -> Ou
     app.closed().await
 }
 
-/// The app pressed Submit, and the page shows a CAPTCHA that goes away at the first key. Then it marks the phone.
+/// The app pressed Submit, and the page shows a CAPTCHA that goes away at the first key. Then it marks the phone. The
+/// key goes to a field of the form or to the CAPTCHA, whose frame holds fields too.
 #[tokio::test]
 async fn r9_5_a_solved_captcha_is_no_press_and_return_after_it_is_one() -> Outcome {
     let app = App::ready().await?;
     let sends = format!(
-        "if (globalThis.isSolved) {{ await fetch('/pressed'); {THANKS} return; }} {SHOWS_A_CAPTCHA}"
+        "if (globalThis.isSolved) {{ await fetch('/pressed'); {THANKS} return; }} {SHOWS_A_CAPTCHA}
+  puzzle.onload = () => puzzle.contentWindow.addEventListener('keydown', solves);"
     );
     let solves = format!(
-        r#"addEventListener("keydown", () => {{
+        r#"const solves = () => {{
+  const puzzle = document.querySelector("{PUZZLE}");
+  if (!puzzle || globalThis.isSolved) return;
   globalThis.isSolved = true;
-  document.querySelector("iframe[title='recaptcha challenge']").remove();
+  puzzle.hidden = true;
   {MARKS_THE_PHONE}
-}}, {{ once: true }});"#
+}};
+addEventListener("keydown", solves);"#
     );
-    for (key, pressed) in [(("k", "KeyK", 75), 2), (ENTER, 1)] {
-        let form = rillet_by_hand(NAME, &sends, &solves);
+    for (field, key, pressed) in [
+        (NAME, ("k", "KeyK", 75), 2),
+        (PUZZLE, ENTER, 2),
+        (NAME, ENTER, 1),
+    ] {
+        let form = rillet_by_hand(field, &sends, &solves);
         let (employer, id) = application_on(&app, form, "").await?;
         app.start(&id).await?;
         app.at_the_captcha().await?;

@@ -469,6 +469,8 @@
       return isOne && seen(frame) && box.width > 100 && box.height > 60 && !/size=invisible/.test(from) && getComputedStyle(frame).pointerEvents !== "none";
     });
 
+  const isPuzzle = () => window !== window.top && CHALLENGE.test(location.href);
+
   const page = () => ({
     mark: mark(),
     url: location.href,
@@ -476,8 +478,8 @@
     lines: text(),
     passwords: find("input[type=password]").filter(seen).length,
     challenge: challenge(),
-    fields: fields().length,
-    presses: globalThis.presses,
+    fields: isPuzzle() ? 0 : fields().length,
+    presses: isPuzzle() ? [] : globalThis.presses,
     top: window === window.top,
     ready: isLoaded(),
   });
