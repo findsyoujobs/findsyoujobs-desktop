@@ -107,12 +107,15 @@ pub(super) struct Field {
     pub twins: u32,
     #[serde(default)]
     pub dates_signature: bool,
-    /// It may ask for the contact of somebody else, or for a fact about them.
+    /// It may ask for the contact of somebody else.
     #[serde(default)]
     pub may_be_of_another: bool,
-    /// Its place says so too, or a role above it does, so an unsure model does not make it the candidate's own.
+    /// Its place says so too, so an unsure model does not make it the candidate's own.
     #[serde(default)]
     pub stands_with_another: bool,
+    /// Whether it asks for somebody else than the candidate. `None` where no model has read its heading.
+    #[serde(default)]
+    pub is_of_another: Option<bool>,
 }
 
 pub(super) fn keyed<'a>(
@@ -1047,6 +1050,7 @@ mod banner_tests {
             dates_signature: false,
             may_be_of_another: false,
             stands_with_another: false,
+            is_of_another: None,
         }
     }
 

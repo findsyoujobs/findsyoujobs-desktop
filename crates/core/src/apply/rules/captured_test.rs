@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use super::contact_test::at_home;
 use super::facts_test::known_well;
-use super::tests::{me, read_in_order, says, says_at};
+use super::tests::{me, read, read_in_order, says, says_at};
 use super::*;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -51,7 +51,7 @@ fn each_gets(questions: &[(&str, &str, &str)]) -> Outcome {
     let forms = forms()?;
     let mut given = Vec::new();
     for (source, starts, _) in questions {
-        let (form, read) = asked(&forms, source, starts)?;
+        let (form, asked) = asked(&forms, source, starts)?;
         let me = Me {
             company: form.company.clone(),
             facts: Facts {
@@ -60,8 +60,9 @@ fn each_gets(questions: &[(&str, &str, &str)]) -> Outcome {
             },
             ..me(None, "IN")
         };
-        let options: Vec<&str> = read.options.iter().map(String::as_str).collect();
-        given.push((*source, *starts, says(&me, &read.field, &options)));
+        let options: Vec<&str> = asked.options.iter().map(String::as_str).collect();
+        let field = read(asked.field.clone());
+        given.push((*source, *starts, says(&me, &field, &options)));
     }
     let wanted = questions.iter();
     let wanted: Vec<_> = wanted

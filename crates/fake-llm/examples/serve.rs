@@ -117,6 +117,14 @@ fn chosen_lines(guidance: &str, resume: &str) -> String {
     json!({ "lines": lines, "notes": notes }).to_string()
 }
 
+fn that_name_nobody(headings: &str) -> String {
+    let asked: Vec<Value> = serde_json::from_str(headings).unwrap_or_default();
+    let answers = asked
+        .iter()
+        .map(|one| json!({ "id": one["id"], "answer": "no person" }));
+    json!({ "answers": answers.collect::<Vec<_>>() }).to_string()
+}
+
 fn scores(request: &Received, cost: f64) -> Reply {
     if request.path.ends_with("/models") {
         return models();
@@ -132,6 +140,9 @@ fn scores(request: &Received, cost: f64) -> Reply {
         .as_array()
         .and_then(|messages| messages.last()?["content"].as_str())
         .unwrap_or_default();
+    if let Some((_, headings)) = last.split_once("=== HEADINGS ===\n") {
+        return answer_for(cost, &that_name_nobody(headings));
+    }
     if last.contains("=== QUESTIONS ===") {
         return answer_for(cost, r#"{"answers": []}"#);
     }

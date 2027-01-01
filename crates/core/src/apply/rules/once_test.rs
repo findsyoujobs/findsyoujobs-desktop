@@ -1,6 +1,6 @@
 use super::super::form::{Control, Field};
 use super::once::once;
-use super::tests::{answered, field, key_of, me, read_in_order, says, says_at};
+use super::tests::{answered, field, key_of, me, says, says_at, told};
 use super::*;
 use crate::applicant::{RightToWork, WorkRight};
 
@@ -148,9 +148,9 @@ fn r11_47_the_dates_of_an_earlier_job_are_no_question_on_the_start_of_this_one()
     assert_eq!(me.topics(&key_of(&pay), &pay), [Topic::Pay]);
 }
 
-/// The headings of the checks of 2027-01-01. Some name another person and some a job, and no list of words
-/// tells them apart.
-const OF_ANYBODY: [&str; 102] = [
+/// The headings of the checks of 2027-01-01, and "Work contact". Some name another person and some a job, and no
+/// list of words tells them apart.
+const OF_ANYBODY: [&str; 103] = [
     "About you and your family",
     "Accompanying dependants",
     "Accompanying family members",
@@ -252,40 +252,78 @@ const OF_ANYBODY: [&str; 102] = [
     "Work Manager",
     "Work Supervisor",
     "Work and Family",
+    "Work contact",
     "Your supervisor",
 ];
-const OF_THE_FACTS: [(&str, &[&str]); 6] = [
-    ("Nationality", &[]),
-    ("Nationality", &["Indian", "American"]),
-    ("Are you authorized to work in India?", &YES_NO),
-    ("Current CTC", &[]),
-    ("Expected salary", &[]),
-    ("Notice period", &[]),
+/// Questions on a fact, each with the answer that the candidate gave or the rule takes from their facts.
+const OF_THE_FACTS: [(&str, &[&str], &str); 12] = [
+    ("Nationality", &[], "writes Indian"),
+    ("Nationality", &["Indian", "American"], "picks Indian"),
+    ("Are you authorized to work in India?", &YES_NO, "picks Yes"),
+    ("Current CTC", &[], "writes INR 2,500,000"),
+    ("Expected salary", &[], "writes INR 5,000,000"),
+    ("Notice period", &[], "writes Available immediately"),
+    ("Date of birth", &[], "writes 1995-04-12"),
+    ("Gender", &["Female", "Male"], "picks Female"),
+    ("Marital status", &["Single", "Married"], "picks Single"),
+    (
+        "LinkedIn profile",
+        &[],
+        "writes https://linkedin.com/in/asha-verma",
+    ),
+    ("Years of experience", &[], "writes 7"),
+    ("Email", &[], "writes asha@example.com"),
 ];
 
+/// A field under headings that no model has read yet.
 fn under(section: &str, within: &str, asked: Field) -> (FieldKey, Field) {
     let asked = Field {
         section: section.to_owned(),
         within: within.to_owned(),
         ..asked
     };
-    read_in_order(vec![asked]).remove(0)
+    (key_of(&asked), asked)
+}
+
+fn with_every_fact() -> Me {
+    let mut me = with_own_answers(new_in("IN"));
+    me.facts.linkedin = "https://linkedin.com/in/asha-verma".to_owned();
+    me.facts.email = "asha@example.com".to_owned();
+    for (label, options, answer) in [
+        ("Nationality", &[][..], "Indian"),
+        ("Nationality", &["Indian", "American"], "Indian"),
+        ("Date of birth", &[], "1995-04-12"),
+        ("Gender", &["Female", "Male"], "Female"),
+        ("Marital status", &["Single", "Married"], "Single"),
+        ("Years of experience", &[], "7"),
+    ] {
+        let asked = told(&me, &of(label, options), options, answer);
+        me.learned.push(asked);
+    }
+    me
 }
 
 #[test]
-fn r11_47_a_fact_under_a_heading_that_may_name_somebody_asks_a_model_whose_it_is() {
-    let me = with_own_answers(new_in("IN"));
+fn r11_47_no_fact_goes_in_under_a_heading_that_names_somebody_or_that_nobody_read() {
+    let me = with_every_fact();
     for heading in OF_ANYBODY {
-        for (label, options) in OF_THE_FACTS {
+        for (label, options, own) in OF_THE_FACTS {
             for (section, within) in [(heading, ""), ("", heading), ("Personal details", heading)] {
                 for required in [true, false] {
-                    let asked = Field {
-                        required,
-                        ..of(label, options)
+                    let (key, field) = under(section, within, of(label, options));
+                    let says = |is_of_another| {
+                        let field = Field {
+                            required,
+                            is_of_another,
+                            ..field.clone()
+                        };
+                        says_at(&me, &key, &field, options)
                     };
-                    let (key, field) = under(section, within, asked);
-                    let answer = says_at(&me, &key, &field, options);
-                    assert_eq!(answer, "asks whose", "{section} {within}: {label}");
+                    let nothing = ["leaves it", "asks the candidate"][usize::from(required)];
+                    let place = format!("{section} {within}: {label}");
+                    assert_eq!(says(None), nothing, "{place}");
+                    assert_eq!(says(Some(true)), nothing, "{place}");
+                    assert_eq!(says(Some(false)), own, "{place}");
                 }
             }
         }
@@ -312,11 +350,12 @@ fn r11_47_a_fact_under_the_candidates_own_heading_is_theirs() {
         "COMPENSATION DETAILS",
         "CURRENT/EXPECTED CTC",
         "NOTICE PERIOD",
-        "Work contract",
+        "Work history",
         "Right to Work",
         "Eligibility and Availability",
         "Available Positions & Job Descriptions",
         "Current CTC*",
+        "Contact Info",
     ] {
         let (key, field) = under(heading, "", of("Current CTC", &[]));
         let answer = says_at(&me, &key, &field, &[]);
@@ -343,37 +382,59 @@ fn r11_47_a_month_of_a_start_date_is_a_fact_under_the_heading_over_its_group() {
         let (key, field) = under(section, "Earliest start date", of("Month", &[]));
         says_at(&me, &key, &field, &[])
     };
-    assert_eq!(whose("Partner"), "asks whose");
-    assert_ne!(whose("Availability"), "asks whose");
+    assert_eq!(whose("Partner"), "asks the candidate");
+    assert_ne!(whose("Availability"), "asks the candidate");
 }
 
+/// The label in the last row is a notice period in German, which no rule reads.
 #[test]
 fn r11_47_an_answer_about_somebody_else_is_no_fact_of_the_candidate_and_no_fact_fills_it() {
-    let known = with_own_answers(new_in("IN"));
-    let (key, partner) = under("Partner", "", of("Nationality", &[]));
-    let own = of("Nationality", &[]);
-    let gave = |me: &Me, key: &FieldKey, field: &Field, answer: &str| Me {
-        learned: [
-            me.learned.clone(),
-            vec![answered(me.asking(key, field, &[]), answer)],
-        ]
-        .concat(),
-        ..new_in("IN")
-    };
-    let told = gave(&known, &key, &partner, "American");
-    assert_eq!(
-        told.asking(&key, &partner, &[]).label,
-        "Partner: Nationality (Kelpie Pay)"
-    );
-    assert_eq!(says_at(&told, &key, &partner, &[]), "writes American");
-    assert_ne!(says(&told, &own, &[]), "writes American");
-    let elsewhere = Me {
-        company: "Brightwater".to_owned(),
-        ..gave(&known, &key, &partner, "American")
-    };
-    assert_eq!(says_at(&elsewhere, &key, &partner, &[]), "asks whose");
-    let told = gave(&known, &key_of(&own), &own, "Indian");
-    assert_eq!(says_at(&told, &key, &partner, &[]), "asks whose");
+    let asks = "asks the candidate";
+    for (heading, label, options, own, theirs) in [
+        ("Partner", "Nationality", &[][..], "Indian", "American"),
+        (
+            "Spouse details",
+            "Date of birth",
+            &[],
+            "1995-04-12",
+            "1990-01-02",
+        ),
+        (
+            "Conjoint(e)",
+            "Gender",
+            &["Female", "Male"],
+            "Female",
+            "Male",
+        ),
+        (
+            "B\u{fc}rge",
+            "K\u{fc}ndigungsfrist",
+            &[],
+            "sofort",
+            "3 Monate",
+        ),
+    ] {
+        let new = with_own_answers(new_in("IN"));
+        let asked = of(label, options);
+        let (key, of_them) = under(heading, "", of(label, options));
+        let gave = |question: Question, company: &str| Me {
+            learned: [new.learned.clone(), vec![question]].concat(),
+            company: company.to_owned(),
+            ..new_in("IN")
+        };
+        let given = told(&new, &of_them, options, theirs);
+        let label_there = format!("{heading}: {label} (Kelpie Pay)");
+        assert_eq!(given.asking.label, label_there);
+        let here = gave(given.clone(), "Kelpie Pay");
+        assert!(says_at(&here, &key, &of_them, options).ends_with(theirs));
+        assert!(!says(&here, &asked, options).ends_with(theirs), "{label}");
+        let elsewhere = gave(given, "Brightwater");
+        assert_eq!(says_at(&elsewhere, &key, &of_them, options), asks);
+        assert!(!says(&elsewhere, &asked, options).ends_with(theirs));
+        let told = gave(told(&new, &asked, options, own), "Kelpie Pay");
+        assert!(says(&told, &asked, options).ends_with(own), "{label}");
+        assert_eq!(says_at(&told, &key, &of_them, options), asks);
+    }
 }
 
 #[test]

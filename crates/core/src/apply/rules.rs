@@ -11,7 +11,7 @@ use findsyoujobs_store::people::Referrer;
 
 use self::once::Pay;
 use self::whole::{Permit, Terms, named};
-use super::contact::{Contact, NOT_OF_A_SCHOOL, OwnContacts, is_signed_with_a_name};
+use super::contact::{Contact, NOT_OF_A_SCHOOL, OwnContacts, is_of_another, is_signed_with_a_name};
 use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, is_year, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
@@ -127,7 +127,7 @@ pub(super) enum Decision {
     Leave,
     /// No rule knows the answer, and a model may.
     AskModel,
-    /// It asks for a contact or a fact, and the form may mean somebody else than the candidate.
+    /// It asks for a contact, and the form may mean somebody else than the candidate.
     AskWhose,
     /// The candidate alone knows the answer.
     AskCandidate,
@@ -787,12 +787,14 @@ impl Me {
             return Decision::Leave;
         }
         let label = question_of(key);
+        let is_of_another = is_of_another(key, field);
         if field.control == Control::File {
             return self.file(field, &label);
         }
         let asked = self.words_of(key, field);
         let line = ToSign::of(key, field, &asked);
-        if !field.may_be_of_another
+        if !is_of_another
+            && !field.may_be_of_another
             && let Some(signed) = line.and_then(|line| self.signed(field, line))
         {
             return signed;
@@ -818,10 +820,11 @@ impl Me {
                 false => Decision::AskCandidate,
             };
         }
-        let is_on_a_fact = || !self.topics(key, field).is_empty();
-        if field.may_be_of_another
-            && (line.is_some() || Contact::asked_by(key, field).is_some() || is_on_a_fact())
-        {
+        if is_of_another {
+            let says_no_fact = self.says_no_fact(field, &asked, options);
+            return says_no_fact.unwrap_or_else(|| missing(field));
+        }
+        if field.may_be_of_another {
             return Decision::AskWhose;
         }
         if let Some(permit) = self.permit(field, &asked, options) {
@@ -862,7 +865,6 @@ impl Me {
             Some(_) if !is_own_terms => self
                 .head(key)
                 .and_then(|head| self.entry(head, field, &label, options)),
-            None if field.may_be_of_another => None,
             _ => {
                 let has_city = self
                     .place
@@ -958,7 +960,8 @@ impl Me {
         let under =
             |heading: &str| format!("{}: {}", heading.trim().trim_end_matches(':'), field.label);
         let heading = format!("{} {}", key.section, key.within);
-        let is_of_another = field.may_be_of_another && !Said::new(&heading).key().is_empty();
+        let is_of_another = (field.may_be_of_another || is_of_another(key, field))
+            && !Said::new(&heading).key().is_empty();
         let label = if is_part && !is_unknown && !is_of_another {
             under(&field.within)
         } else if is_unknown
@@ -973,6 +976,18 @@ impl Me {
             Some(head) => format!("{label} ({head})"),
             None => label,
         }
+    }
+
+    /// The answer to a question that asks for no fact of anybody: a consent, which the candidate alone gives to
+    /// the employer, or whether somebody referred them.
+    fn says_no_fact(&self, field: &Field, asked: &Said, options: &[String]) -> Option<Decision> {
+        let is_consent = field.control == Control::Checkbox && asked.has_any(&ASKS_CONSENT);
+        if is_consent && field.required {
+            return Some(tick(field, asked));
+        }
+        let of_a_referral = || asks_referral(asked).then(|| self.referred(field, asked, options));
+        let answer = agreed(field, asked, options).or_else(of_a_referral);
+        answer.filter(|answer| !matches!(answer, Decision::AskModel))
     }
 
     /// What the candidate said of an offer of this kind. A required box is a consent, and no offer.
@@ -1482,7 +1497,7 @@ impl Me {
     /// its own.
     pub fn asking(&self, key: &FieldKey, field: &Field, options: &[String]) -> Asking {
         let asked = self.asked(key, field);
-        let (words, label) = match field.may_be_of_another {
+        let (words, label) = match field.may_be_of_another || is_of_another(key, field) {
             true => only_for(&asked, "at", &self.company),
             false => self.question(&asked),
         };
@@ -2092,7 +2107,7 @@ fn missing_referrer(field: &Field) -> Decision {
 }
 
 fn asks_referral(label: &Said) -> bool {
-    let asks = label.has_any(&["referred", "referral", "referrer"])
+    let asks = label.has_any(&["referred", "referral", "referrer", "refer you"])
         && !label.has_any(&["how did you hear", "hear about", "referred to as"]);
     asks || label.has("who referred you") && !label.has("how did you hear")
 }
@@ -2172,15 +2187,10 @@ pub(super) fn question_of(key: &FieldKey) -> Said {
     }
 }
 
-fn numbers_a_job(heading: &str) -> bool {
+pub(super) fn numbers_a_job(heading: &str) -> bool {
     let heading = Said::new(heading);
     let words: Vec<&str> = heading.each().collect();
     matches!(words[..], ["experience" | "employer", number] if number.parse::<usize>().is_ok())
-}
-
-/// Whether a question is about a right to work, a nationality, a notice, a start or a pay, in any words.
-pub(super) fn asks_fact(label: &Said) -> bool {
-    asks_permit(label) || asks_terms(label) || label.has_any(&NATIONALITY)
 }
 
 /// Whether a field is about a high school, by its own words or by the heading over it.
@@ -2424,7 +2434,7 @@ mod referral_test;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::apply::contact::mark_those_that_may_be_of_another;
+    use crate::apply::contact::{Heading, mark_whose};
     use std::collections::HashMap;
 
     use crate::applicant::WorkRight;
@@ -2489,6 +2499,7 @@ mod tests {
             dates_signature: false,
             may_be_of_another: false,
             stands_with_another: false,
+            is_of_another: None,
         }
     }
 
@@ -2498,9 +2509,23 @@ mod tests {
             let key = keyed(&mut field, read.iter().map(|(key, one)| (key, one)));
             read.push((key, field));
         }
-        let page = read.iter_mut().map(|(key, field)| (&*key, field));
-        mark_those_that_may_be_of_another(page.collect(), &[]);
+        marked(&mut read, &[], |_| false);
         read
+    }
+
+    /// Marks the fields of a page, with `names_another` in place of the model that reads the headings.
+    pub fn marked(
+        read: &mut [(FieldKey, Field)],
+        asked_before: &[Contact],
+        names_another: impl Fn(&Heading) -> bool,
+    ) {
+        let mut mark = |named: &HashMap<Heading, bool>| {
+            let page = read.iter_mut().map(|(key, field)| (&*key, field));
+            mark_whose(page.collect(), asked_before, named)
+        };
+        let unread = mark(&HashMap::new()).into_iter();
+        let named = unread.map(|heading| (heading.clone(), names_another(&heading)));
+        mark(&named.collect());
     }
 
     pub fn key_of(field: &Field) -> FieldKey {
@@ -2528,6 +2553,14 @@ mod tests {
     /// The question that a field asks `me`, with the answer that they gave.
     pub fn told(me: &Me, field: &Field, options: &[&str], answer: &str) -> Question {
         answered(me.asking(&key_of(field), field, &owned(options)), answer)
+    }
+
+    /// A field under a heading that a model read and that names nobody but the candidate.
+    pub fn read(field: Field) -> Field {
+        Field {
+            is_of_another: Some(false),
+            ..field
+        }
     }
 
     /// What `me` says to a field, as 1 word and the answer.
@@ -3386,10 +3419,10 @@ mod tests {
     /// The heading over a form can be the title of the job.
     #[test]
     fn a_name_under_the_title_of_a_managers_job_is_the_candidates() {
-        let own = Field {
+        let own = read(Field {
             section: "Corporate Finance Manager".to_owned(),
             ..field("Name", Control::Text, true)
-        };
+        });
         assert_eq!(says(&ada(), &own, &[]), "writes Ada Lovelace");
     }
 
@@ -3419,23 +3452,20 @@ mod tests {
     fn a_date_of_a_job_or_of_another_person_is_not_the_day_of_the_submit() {
         let mut ada = ada();
         ada.about.jobs = vec!["Analyst, Engine Works, Mar 2021 - Present".to_owned()];
-        for (section, names, day) in [
-            ("Work Experience 1", &["Name"][..], "asks a model"),
-            ("References", &["Name"], "asks whose"),
-            ("Signature", &[], "writes 25 December 2026"),
+        let (asks, signs) = ("asks the candidate", "writes Ada Lovelace");
+        for (section, day, name) in [
+            ("Work Experience 1", "asks a model", signs),
+            ("References", asks, asks),
+            ("Signature", "writes 25 December 2026", signs),
         ] {
             let below = |label| Field {
                 section: section.to_owned(),
+                is_of_another: Some(section == "References"),
                 ..to_sign(label, true)
             };
-            let mut page = vec![placed("", "", "Name")];
-            page.extend(names.iter().map(|name| placed(section, "", name)));
-            page.extend([below(RUBRIK), below("Date")]);
-            let read = read_in_order(page);
-            let says = read.iter().rev().take(2);
-            let says = says.map(|(key, field)| says_at(&ada, key, field, &[]));
-            let says: Vec<String> = says.collect();
-            assert_eq!(says, [day, "writes Ada Lovelace"], "{section}");
+            assert_eq!(says(&ada, &below("Date"), &[]), day, "{section}");
+            let signed = says(&ada, &below(RUBRIK), &[]);
+            assert_eq!(signed, name, "{section}");
         }
     }
 

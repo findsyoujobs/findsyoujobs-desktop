@@ -6,9 +6,8 @@ use std::error::Error;
 use serde::Deserialize;
 
 use super::facts_test::known_well;
-use super::tests::{answered, field, read_in_order, says_at};
+use super::tests::{answered, field, marked, read_in_order, says_at, told};
 use super::*;
-use crate::apply::contact::mark_those_that_may_be_of_another;
 
 const OWN: [(&str, &str); 5] = [
     ("Phone Number", "writes +91 9876543210"),
@@ -248,11 +247,10 @@ fn r11_4_a_heading_that_names_the_candidate_or_nobody_is_over_the_candidates_own
 fn r11_4_a_later_page_knows_what_the_pages_before_it_asked_the_candidate() {
     let on_page_2 = |section: &str| {
         let mut read = read_in_order(block(section, ""));
-        let page = read.iter_mut().map(|(key, field)| (&*key, field));
         let asked_before = read_in_order(block("Personal Information", ""));
         let asked_before = asked_before.iter();
         let asked_before = asked_before.filter_map(|(key, field)| Contact::asked_by(key, field));
-        mark_those_that_may_be_of_another(page.collect(), &asked_before.collect::<Vec<_>>());
+        marked(&mut read, &asked_before.collect::<Vec<_>>(), |_| false);
         let says = read
             .iter()
             .map(|(key, field)| says_at(&at_home(), key, field, &[]));
@@ -263,12 +261,97 @@ fn r11_4_a_later_page_knows_what_the_pages_before_it_asked_the_candidate() {
 }
 
 #[test]
-fn r11_4_of_2_people_under_1_heading_only_the_first_is_surely_the_candidate() {
-    let mut page = block("Positions available:", "");
-    page.extend(block("Positions available:", ""));
-    let says = each(&at_home(), page);
-    assert_eq!(says[..5], OWN.map(|(_, says)| says));
-    assert_eq!(says[5..], ["asks whose"; 5]);
+fn r11_4_of_2_people_under_1_heading_only_the_first_is_the_candidate() {
+    let asks = "asks the candidate";
+    for (again, expected) in [
+        (&["Full Name", "Email Address", "Phone Number"][..], asks),
+        (&["First Name", "Last Name", "Email"], asks),
+        (&["Full Name", "Address", "Phone"], "asks whose"),
+        (&["Email Address", "Phone Number"], "asks whose"),
+        (&["Full Name", "Confirm Email", "Your phone"], "asks whose"),
+        (&["First Name", "Last Name"], "asks whose"),
+    ] {
+        let page = ["Name", "Email", "Phone"].iter().chain(again);
+        let page = page.map(|label| under("Positions available:", "", label));
+        let says = each(&at_home(), page.collect());
+        let own = [
+            "writes Asha Verma",
+            "writes asha@example.com",
+            "writes +91 9876543210",
+        ];
+        assert_eq!(says[..3], own, "{again:?}");
+        let of_the_candidate = |says: &&String| !says.starts_with("writes ");
+        let says: Vec<_> = says[3..].iter().filter(of_the_candidate).collect();
+        assert!(
+            says.iter().all(|says| *says == expected),
+            "{again:?}: {says:?}"
+        );
+    }
+    for heading in ["Neighbour", "Page 2"] {
+        let mut page = block("Positions available:", "");
+        page.extend(block(heading, ""));
+        assert_eq!(each(&at_home(), page)[5..], ["asks whose"; 5], "{heading}");
+    }
+}
+
+/// TLC Nurseries' form asks for the candidate and then for 3 references, and each of its headings is the same.
+#[test]
+fn r11_4_the_references_under_the_candidates_own_heading_need_no_model()
+-> Result<(), Box<dyn Error>> {
+    let readings = include_str!("../../../../../fixtures/apply/contact-readings.json");
+    let readings: Vec<Reading> = serde_json::from_str(readings)?;
+    let of_tlc = readings
+        .into_iter()
+        .filter(|form| form.source.contains("tlcnurseries"));
+    let read = of_tlc.flat_map(|form| read_in_order(form.fields));
+    let names = read.filter(|(_, field)| field.label == "Full Name");
+    let says: Vec<String> = names
+        .map(|(key, field)| says_at(&at_home(), &key, &field, &[]))
+        .collect();
+    assert_eq!(says, ["asks whose", "leaves it", "leaves it", "leaves it"]);
+    Ok(())
+}
+
+/// Jotform 262155971495063 requires 3 references, and Jotform 242356519912056 lets them stay empty.
+#[test]
+fn r11_4_a_question_on_a_reference_is_kept_with_its_heading_and_its_employer()
+-> Result<(), Box<dyn Error>> {
+    let readings = include_str!("../../../../../fixtures/apply/jotform-readings.json");
+    let readings: Vec<Reading> = serde_json::from_str(readings)?;
+    let me = at_home();
+    for (form, says, labels) in [
+        (
+            "262155971495063",
+            "asks the candidate",
+            [
+                "References: Reference 1 - Name (Kelpie Pay)",
+                "References: Reference 1 - Relationship (Kelpie Pay)",
+            ],
+        ),
+        (
+            "242356519912056",
+            "leaves it",
+            [
+                "References: 1. Name and title (Kelpie Pay)",
+                "References: 1. Phone number or email (Kelpie Pay)",
+            ],
+        ),
+    ] {
+        let read = readings.iter().filter(|one| one.source.ends_with(form));
+        let mut read: Vec<_> = read
+            .flat_map(|one| read_in_order(one.fields.clone()))
+            .collect();
+        marked(&mut read, &[], |heading| heading.section == "References");
+        let mut asked = Vec::new();
+        for (key, field) in read.iter().filter(|(key, _)| key.section == "References") {
+            assert_eq!(says_at(&me, key, field, &[]), says, "{form} {}", key.label);
+            asked.push(me.asking(key, field, &[]).label);
+        }
+        for label in labels {
+            assert!(asked.iter().any(|one| one == label), "{label} {asked:#?}");
+        }
+    }
+    Ok(())
 }
 
 /// TLC Nurseries' form asks the candidate for "Full Name" once more, and then for a "Date" and their own address.
@@ -289,25 +372,6 @@ fn r11_4_contacts_that_stand_together_after_the_candidates_may_be_of_a_second_pe
         let read = read_in_order(page.collect()).into_iter();
         let stands = read.filter(|(_, field)| field.stands_with_another);
         assert_eq!(stands.count(), stand, "{again:?}");
-    }
-}
-
-#[test]
-fn r11_4_a_contact_alone_under_the_role_of_another_person_is_not_the_candidates_by_its_place() {
-    for (section, label, stands) in [
-        ("Referee", "Email", true),
-        ("Emergency contact", "Phone", true),
-        ("Line manager", "Email", true),
-        ("Parent or guardian", "Full Name", true),
-        ("Required Questions", "Address", false),
-        ("Background check", "Legal name", false),
-        ("Travel", "Country", false),
-    ] {
-        let first = OWN.map(|(label, _)| under("Personal Information", "", label));
-        let page = first.into_iter().chain([under(section, "", label)]);
-        let read = read_in_order(page.collect());
-        let asked = read.last().map(|(_, field)| field.stands_with_another);
-        assert_eq!(asked, Some(stands), "{section}: {label}");
     }
 }
 
@@ -408,24 +472,10 @@ fn r11_4_a_date_or_a_name_of_somebody_else_keeps_its_heading() {
             "Supervisor: Last Name",
             under("", "", "Last Name"),
         ),
-        (
-            "References",
-            "Referee 1",
-            "Email",
-            "References Referee 1: Email",
-            under("References", "Referee 2", "Email"),
-        ),
     ] {
-        let page = [
-            under("", "", "Email"),
-            under(section, "", "Full Name"),
-            under(section, within, label),
-        ];
-        let (key, theirs) = read_in_order(page.to_vec()).remove(2);
-        let asking = me.asking(&key, &theirs, &[]);
-        assert_eq!(asking.label, format!("{shown} (Kelpie Pay)"));
-        me.learned = vec![answered(asking, "Theirs")];
-        assert_eq!(says_at(&me, &key, &theirs, &[]), "writes Theirs");
+        let theirs = told(&me, &under(section, within, label), &[], "Theirs");
+        assert_eq!(theirs.asking.label, format!("{shown} (Kelpie Pay)"));
+        me.learned = vec![theirs];
         assert_ne!(each(&me, vec![own]), ["writes Theirs"], "{shown}");
     }
 }

@@ -1,5 +1,5 @@
 use super::super::form::{Control, Field, FieldKey};
-use super::tests::{answered, field, key_of, me, says, told};
+use super::tests::{answered, field, key_of, me, read, says, told};
 use super::{Me, Part};
 use crate::applicant::{Facts, Notice, RightToWork};
 use crate::prefs::PayFloor;
@@ -368,8 +368,14 @@ fn r11_4_a_field_under_a_heading_gets_only_what_that_heading_is_about() {
         let asked = of("Education", label, Control::Text);
         assert_eq!(says(&me, &asked, &[]), answer, "{label}");
     }
-    let asked = of("Work Experience", "Location", Control::Text);
-    assert_eq!(says(&me, &asked, &[]), "asks a model");
+    for (section, label, answer) in [
+        ("Work Experience", "Location", "asks a model"),
+        ("Professional references", "Email", "asks the candidate"),
+        ("Emergency contact", "Name", "asks the candidate"),
+    ] {
+        let asked = of(section, label, Control::Text);
+        assert_eq!(says(&me, &asked, &[]), answer, "{section}");
+    }
 }
 
 fn key(section: &str, label: &str) -> FieldKey {
@@ -390,7 +396,7 @@ fn under(section: &str, within: &str, label: &str) -> Field {
 }
 
 #[test]
-fn r11_4_the_contact_of_an_employer_gets_no_fact_of_the_candidate() {
+fn r11_4_the_contact_of_an_employer_or_a_reference_gets_no_fact_of_the_candidate() {
     let mut me = known_well();
     me.facts.street = "7 Palm Road".to_owned();
     for jobs in [&[][..], &["Engineer, Brightwater, 2021 - Present"]] {
@@ -413,8 +419,16 @@ fn r11_4_the_contact_of_an_employer_gets_no_fact_of_the_candidate() {
             ),
         ] {
             let asked = under(section, within, label);
-            let says = says(&me, &asked, &[]);
+            let says = says(&me, &read(asked), &[]);
             assert_eq!(says, "asks a model", "{section} {within} {label}");
+        }
+        for (section, within, label) in [
+            ("Reference 1", "", "Phone"),
+            ("Personal References", "Address", "City"),
+        ] {
+            let asked = under(section, within, label);
+            let says = says(&me, &asked, &[]);
+            assert_eq!(says, "asks the candidate", "{section} {within} {label}");
         }
     }
 }
@@ -458,7 +472,7 @@ fn r11_4_a_heading_that_names_the_application_is_about_the_candidate() {
         ("COOK\u{2019}S EMPLOYMENT APPLICATION", "", "Phone", phone),
         ("Employment Position", "", "Phone Number", phone),
     ] {
-        let asked = under(section, within, label);
+        let asked = read(under(section, within, label));
         let says = says(&me, &asked, &[]);
         assert_eq!(says, answer, "{section} {within} {label}");
     }
@@ -486,9 +500,10 @@ fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
         ..field(label, Control::Text, true)
     };
     let born = of("About you", "Date of birth", "Year");
-    let served = of("Military Service", "From:", "Date");
+    let served = read(of("Military Service", "From:", "Date"));
     let available = of("", "Available start date:", "Date");
     let there = of("Work Experience", "", "Location");
+    let theirs = of("References", "Referee 1", "Email");
     for (asked, shown, others) in [
         (
             born,
@@ -509,6 +524,11 @@ fn r11_4_an_answer_about_1_date_1_job_or_1_person_goes_in_no_other_field() {
             there,
             "Location (Engineer, Brightwater, 2021 - Present)",
             [of("", "", "Location"), of("Address", "", "Location")],
+        ),
+        (
+            theirs,
+            "References Referee 1: Email (Kelpie Pay)",
+            [of("", "", "Email"), of("References", "Referee 2", "Email")],
         ),
     ] {
         let secret = told(&me, &asked, &[], "Secret");

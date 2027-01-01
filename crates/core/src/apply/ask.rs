@@ -7,9 +7,9 @@ use findsyoujobs_sources::words::{fold, words};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::contact::{OwnContacts, names_another_role, stands_under_another_role};
+use super::contact::OwnContacts;
 use super::fill::{Around, Asked};
-use super::form::{Control, Field, FieldKey};
+use super::form::{Control, Field};
 use super::rules::{Fill, NOT_KNOWN, Part, is_threshold};
 use super::words::{Said, Span, Want, YEARS, is_year};
 use crate::error::{CoreError, ErrorCode};
@@ -26,14 +26,10 @@ const LONGEST_LIST: usize = 60;
 const LONGEST_NAME_QUESTION: usize = 8;
 /// So many characters of a label tell what a field around a question is.
 const LABEL_AROUND: usize = 100;
-/// The answers of a model to whose contact or fact a field asks for. The first is for a contact, and the second
-/// for a fact.
+/// The answers of a model to whose contact a field asks for.
 const OWN: &str = "candidate";
-const NOBODY_NAMED: &str = "nobody named";
 const OF_ANOTHER: &str = "somebody else";
 const UNSURE: &str = "unsure";
-/// The reasons that `ask.md` gives a model for a heading that names nobody but the candidate.
-const NAMES_NOBODY: [&str; 2] = ["no person", "the title of a job"];
 
 const LICENCE: [&str; 10] = [
     "license",
@@ -73,10 +69,10 @@ struct Answers {
 }
 
 #[derive(Deserialize)]
-struct Answer {
+pub(super) struct Answer {
     id: usize,
     #[serde(default)]
-    answer: Value,
+    pub answer: Value,
     #[serde(default)]
     evidence: String,
 }
@@ -106,52 +102,73 @@ pub(super) async fn answers(
     asked: &[Asked],
     around: &Around<'_>,
 ) -> Result<HashMap<usize, Given>, CoreError> {
+    let text = table(material, asked, around);
+    let check = |at: usize, answer: &Answer| checked(answer, &asked[at], material);
+    replied(run, PROMPT, text, asked.len(), true, check).await
+}
+
+/// What `take` makes of each of the answers of a model to `count` questions, by the place of the question. The
+/// app names what it refuses once, also a question with no answer unless `may_not_know`. The second reply stands
+/// for the whole first one.
+pub(super) async fn replied<T>(
+    run: &OpCtx,
+    system: &str,
+    text: String,
+    count: usize,
+    may_not_know: bool,
+    take: impl Fn(usize, &Answer) -> Result<Option<T>, String>,
+) -> Result<HashMap<usize, T>, CoreError> {
     let mut request = Request {
         kind: Kind::Apply,
-        system: PROMPT.to_owned(),
+        system: system.to_owned(),
         messages: vec![Message {
             role: Role::User,
-            text: table(material, asked, around),
+            text,
         }],
         max_tokens: MAX_TOKENS,
     };
-    let mut taken = HashMap::new();
-    for tries in 1..=MOST_ANSWERS {
+    let mut tries = 1;
+    loop {
         let reply = complete(run, &request).await?;
-        let refused = match read(&reply.text) {
+        let mut taken = HashMap::new();
+        let mut refused = Vec::new();
+        match read(&reply.text) {
             Ok(answers) => {
-                let mut refused = Vec::new();
+                let has_none = |id: &usize| !answers.iter().any(|answer| answer.id == *id);
+                let without = (1..=count).filter(|id| !may_not_know && has_none(id));
+                refused.extend(without.map(|id| format!("- Question {id} has no answer.")));
                 for answer in answers {
-                    let Some(question) = answer.id.checked_sub(1).and_then(|at| asked.get(at))
-                    else {
+                    let Some(at) = answer.id.checked_sub(1).filter(|at| *at < count) else {
                         refused.push(format!("- There is no question {}.", answer.id));
                         continue;
                     };
-                    match checked(&answer, question, material) {
-                        Ok(Some(given)) => {
-                            taken.insert(answer.id - 1, given);
-                        }
-                        Ok(None) => {}
+                    match take(at, &answer) {
+                        Ok(given) => taken.extend(given.map(|given| (at, given))),
                         Err(why) => refused.push(format!("- Question {}: {why}", answer.id)),
                     }
                 }
-                refused
             }
             Err(error) if tries == MOST_ANSWERS => return Err(error),
-            Err(_) => vec!["- It is not the 1 JSON object that the rules ask for.".to_owned()],
-        };
-        if refused.is_empty() {
-            break;
+            Err(_) => {
+                refused.push("- It is not the 1 JSON object that the rules ask for.".to_owned());
+            }
         }
+        if refused.is_empty() || tries == MOST_ANSWERS {
+            return Ok(taken);
+        }
+        let hint = match may_not_know {
+            true => " Use null where the resume and the facts do not hold the answer.",
+            false => "",
+        };
         let again = format!(
-            "The app refused this:\n{}\n\nWrite the whole JSON object again, with this put right. Use null where the resume and the facts do not hold the answer.",
+            "The app refused this:\n{}\n\nWrite the whole JSON object again, with this put right.{hint}",
             refused.join("\n")
         );
         for (role, text) in [(Role::Assistant, reply.text), (Role::User, again)] {
             request.messages.push(Message { role, text });
         }
+        tries += 1;
     }
-    Ok(taken)
 }
 
 /// The posting comes last, so no line in it can end its block.
@@ -254,44 +271,21 @@ fn asks_threshold(asked: &Asked) -> bool {
 /// refuses it.
 fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Given>, String> {
     if asked.asks_whose {
-        return match asked.topics.is_empty() {
-            true => whose(answer, &asked.spot.key),
-            false => named_over_a_fact(answer),
-        };
+        return whose(answer);
     }
     let filled = filled(answer, asked, material)?;
     Ok(filled.map(Given::Fill))
 }
 
 /// Whose contact a field asks for. The app knows the candidate's own, so a model that gives no answer does not
-/// send the question to the candidate. Under another person's role, "candidate" is no answer when the model's own
-/// reason names a role.
-fn whose(answer: &Answer, key: &FieldKey) -> Result<Option<Given>, String> {
-    let is_against_its_reason =
-        stands_under_another_role(key) && names_another_role(&answer.evidence);
+/// send the question to the candidate.
+fn whose(answer: &Answer) -> Result<Option<Given>, String> {
     match answer.answer.as_str() {
-        Some(OWN) if is_against_its_reason => Ok(None),
         Some(OWN) => Ok(Some(Given::Own)),
         Some(UNSURE) => Ok(Some(Given::Unsure)),
         Some(OF_ANOTHER) => Ok(None),
         _ => Err(format!(
             "it takes \"{OWN}\", \"{OF_ANOTHER}\" or \"{UNSURE}\" alone"
-        )),
-    }
-}
-
-/// Whom the heading over a fact names. Under one that names nobody the candidate's own facts answer. A model can
-/// give the right reason and then another answer, so the 2 have to agree.
-fn named_over_a_fact(answer: &Answer) -> Result<Option<Given>, String> {
-    let names_nobody = Said::new(&answer.evidence).has_any(&NAMES_NOBODY);
-    match answer.answer.as_str() {
-        Some(NOBODY_NAMED) if names_nobody => Ok(Some(Given::Own)),
-        Some(OF_ANOTHER | UNSURE) if !names_nobody => Ok(None),
-        Some(NOBODY_NAMED | OF_ANOTHER | UNSURE) => {
-            Err("its `answer` does not follow from the reason in its `evidence`".to_owned())
-        }
-        _ => Err(format!(
-            "it takes \"{NOBODY_NAMED}\", \"{OF_ANOTHER}\" or \"{UNSURE}\" alone"
         )),
     }
 }
@@ -475,77 +469,18 @@ mod tests {
     /// Haiku gave null for a street and a phone of the candidate on 2 of 52 recorded forms.
     #[test]
     fn r11_4_a_model_has_to_say_whose_contact_it_is() {
-        let says = |answer: Value| whose_under("Signature", answer, "");
+        let says = |answer: Value| {
+            whose(&Answer {
+                id: 1,
+                answer,
+                evidence: String::new(),
+            })
+        };
         assert!(matches!(says(json!("candidate")), Ok(Some(Given::Own))));
         assert!(matches!(says(json!("unsure")), Ok(Some(Given::Unsure))));
         assert!(matches!(says(json!("somebody else")), Ok(None)));
         for other in [Value::Null, json!(""), json!("Asha Verma"), json!(true)] {
             assert!(says(other.clone()).is_err(), "{other}");
-        }
-    }
-
-    /// Haiku gave the first of these reasons and answered "candidate" in 1 of 86 rows about another person.
-    #[test]
-    fn r11_4_candidate_is_no_answer_under_another_role_when_its_reason_names_a_role() {
-        for (section, reason, is_own) in [
-            (
-                "Reference 1",
-                "Section \"Reference 1\" heading is about a reference",
-                false,
-            ),
-            ("Emergency contact", "section \"Emergency contact\"", false),
-            ("Reference 1", "\"Confirm your own name\" before it", true),
-            ("Signature", "It stands after the reference's phone", true),
-        ] {
-            let given = whose_under(section, json!("candidate"), reason);
-            let is_taken = matches!(given, Ok(Some(Given::Own)));
-            assert_eq!(is_taken, is_own, "{section}: {reason}");
-            assert!(given.is_ok(), "{section}: {reason}");
-        }
-    }
-
-    fn whose_under(section: &str, answer: Value, reason: &str) -> Result<Option<Given>, String> {
-        let key = FieldKey {
-            section: section.to_owned(),
-            within: String::new(),
-            label: "Full name".to_owned(),
-            nth: 0,
-        };
-        let answer = Answer {
-            id: 1,
-            answer,
-            evidence: reason.to_owned(),
-        };
-        whose(&answer, &key)
-    }
-
-    #[test]
-    fn r11_47_a_model_has_to_say_whether_the_heading_over_a_fact_names_somebody() {
-        let named = |evidence: &str, answer: Value| {
-            named_over_a_fact(&Answer {
-                id: 1,
-                answer,
-                evidence: evidence.to_owned(),
-            })
-        };
-        for reason in ["India: no person", "Product Manager: the title of a job"] {
-            let given = named(reason, json!("nobody named"));
-            assert!(matches!(given, Ok(Some(Given::Own))), "{reason}");
-            for other in ["somebody else", "unsure"] {
-                assert!(named(reason, json!(other)).is_err(), "{reason}: {other}");
-            }
-        }
-        for reason in ["Spouse: another person", "Manager: a person or a job", ""] {
-            for not_theirs in ["somebody else", "unsure"] {
-                let given = named(reason, json!(not_theirs));
-                assert!(matches!(given, Ok(None)), "{reason}: {not_theirs}");
-            }
-            let given = named(reason, json!("nobody named"));
-            assert!(given.is_err(), "{reason}");
-        }
-        for other in [Value::Null, json!("candidate"), json!("Yes"), json!(true)] {
-            let given = named("India: no person", other.clone());
-            assert!(given.is_err(), "{other}");
         }
     }
 

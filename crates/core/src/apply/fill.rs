@@ -9,9 +9,10 @@ use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status};
 
 use super::ask::{self, Given, Material};
-use super::contact::{Contact, mark_those_that_may_be_of_another};
+use super::contact::{Contact, Heading, mark_whose};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, Topic, is_phone_code};
+use super::whose;
 use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, HeldBack, PageError, Watched};
 use crate::clock::Deadline;
@@ -59,7 +60,7 @@ pub(super) struct Asked {
     pub error: Option<String>,
     /// The facts of the candidate that it asks for. No line of the resume answers such a question.
     pub topics: Vec<Topic>,
-    /// Whether the model says only whose contact or fact the field asks for.
+    /// Whether the model says only whose contact the field asks for.
     pub asks_whose: bool,
 }
 
@@ -145,6 +146,8 @@ pub(super) struct Filler {
     wrong: HashMap<FieldKey, Wrong>,
     /// The contacts of the page that a model called the candidate's own.
     own: HashSet<FieldKey>,
+    /// The headings of the form that a model has read, and whether each one may name another person.
+    headings: HashMap<Heading, bool>,
     /// The place of each field on the page, in the order they came up.
     places: HashMap<FieldKey, u32>,
     /// What each field held when it came up. The form or the candidate may write in it later.
@@ -257,6 +260,7 @@ impl Filler {
             undecided: 0,
             wrong: HashMap::new(),
             own: HashSet::new(),
+            headings: HashMap::new(),
             places: HashMap::new(),
             first: HashMap::new(),
             pictures: 0,
@@ -298,6 +302,7 @@ impl Filler {
             if self.add_entries(&spots).await? {
                 spots = self.fields().await?;
             }
+            self.read_headings(&mut spots).await?;
             self.me.has_code_apart |= spots.iter().any(|spot| is_phone_code(&spot.field));
             for spot in &spots {
                 let first = self.first.entry(spot.key.clone());
@@ -326,12 +331,29 @@ impl Filler {
 
     async fn fields(&self) -> Result<Vec<Spot>, BrowserError> {
         let mut spots = self.sheet.fields().await?;
+        self.mark_whose(&mut spots);
+        Ok(spots)
+    }
+
+    fn mark_whose(&self, spots: &mut [Spot]) -> Vec<Heading> {
         let page = spots.iter_mut().map(|spot| (&spot.key, &mut spot.field));
-        mark_those_that_may_be_of_another(page.collect(), &self.me.asked_on_earlier_pages);
-        for spot in &mut spots {
+        let earlier = &self.me.asked_on_earlier_pages;
+        let unread = mark_whose(page.collect(), earlier, &self.headings);
+        for spot in spots {
             spot.field.may_be_of_another &= !self.own.contains(&spot.key);
         }
-        Ok(spots)
+        unread
+    }
+
+    /// Has a model read the headings that may name another person, each one once for a form.
+    async fn read_headings(&mut self, spots: &mut [Spot]) -> Result<(), Stop> {
+        let unread = self.mark_whose(spots);
+        if !unread.is_empty() {
+            let named = whose::name_another(&self.run, &unread).await?;
+            self.headings.extend(unread.into_iter().zip(named));
+            self.mark_whose(spots);
+        }
+        Ok(())
     }
 
     /// Presses "Add" until the page has room for every job and every degree of the resume.
