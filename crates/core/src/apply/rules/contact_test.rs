@@ -293,6 +293,27 @@ fn r11_4_contacts_that_stand_together_after_the_candidates_may_be_of_a_second_pe
 }
 
 #[test]
+fn r11_4_a_contact_alone_under_the_role_of_another_person_is_not_the_candidates_by_its_place() {
+    for (section, label, stands) in [
+        ("Referee", "Email", true),
+        ("Emergency contact", "Phone", true),
+        ("Line manager", "Email", true),
+        ("Parent or guardian", "Full Name", true),
+        ("Application", "Manager's email", true),
+        ("Application", "Emergency phone", true),
+        ("Required Questions", "Address", false),
+        ("Background check", "Legal name", false),
+        ("Travel", "Country", false),
+    ] {
+        let first = OWN.map(|(label, _)| under("Personal Information", "", label));
+        let page = first.into_iter().chain([under(section, "", label)]);
+        let read = read_in_order(page.collect());
+        let asked = read.last().map(|(_, field)| field.stands_with_another);
+        assert_eq!(asked, Some(stands), "{section}: {label}");
+    }
+}
+
+#[test]
 fn r11_4_a_heading_that_names_the_law_or_the_application_names_nobody() {
     let mut me = at_home();
     me.about.jobs = vec!["Engineer, Brightwater, Mar 2021 - Present".to_owned()];
