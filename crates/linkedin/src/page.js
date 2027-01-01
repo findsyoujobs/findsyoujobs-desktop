@@ -2,6 +2,7 @@
   const INVITE = 'a[href*="/preload/custom-invite/"]';
   const CHAT = '[class*="msg-overlay-conversation-bubble"], [class*="msg-convo-wrapper"], [class*="msg-thread"]';
   const LISTED = "[class*=msg-s-message-list], [class*=msg-s-event], [class*=conversation-listitem]";
+  const TO_PEOPLE = 'a[href*="/in/"], a[href*="/search/results/people/"]';
   const OF_NOBODY = /^(New message|[123](st|nd|rd)|Mobile|Active now|\d+\w+ ago)$/;
   const isPage = window === top;
   const words = (text) => (text ?? "").replace(/\s+/g, " ").trim();
@@ -89,9 +90,16 @@
     return chats.length === 1 ? chats[0] : null;
   };
 
+  const ownWords = () => {
+    const card = profile()?.card;
+    const said = (node) => node.innerText.split("\n").flatMap(partsOf);
+    const ofOthers = new Set([...(card?.querySelectorAll(TO_PEOPLE) ?? [])].flatMap(said));
+    return card ? said(card).filter((text) => !ofOthers.has(text)) : [];
+  };
+
   const ownChat = (name) => {
     const chat = chatWith(name);
-    const theirs = new Set([name, ...(profile()?.card.innerText.split("\n") ?? []).flatMap(partsOf)]);
+    const theirs = new Set([name, ...ownWords()]);
     return chat?.said.every((text) => theirs.has(text) || OF_NOBODY.test(text)) ? chat : null;
   };
 

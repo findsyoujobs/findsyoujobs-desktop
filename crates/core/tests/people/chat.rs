@@ -9,6 +9,7 @@ use super::*;
 const CHAT: &str = include_str!("chat.js");
 const HEADLINE: &str = "w332 & w369 w370 w123 | w371 w230, w372 w373 | w374 w375 | w376 | w377";
 const STRANGER: &str = "w900 w901";
+const MUTUAL: [&str; 2] = ["w224", "w409"];
 const TEXT: &str = "Hi w368";
 
 fn new_chat(with: &[&str]) -> Value {
@@ -52,6 +53,11 @@ async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() ->
     let plus_1 = "bubble.querySelector('.pills').append('+1');";
     let bare = "bubble.querySelector('header').style.display = 'contents';
         bubble.querySelector('header').prepend('w900 w901');";
+    let on_a_line = "document.querySelectorAll('main strong').forEach((name) => { name.style.display = 'block'; });";
+    let linked = format!(
+        "const headline = [...document.querySelectorAll('main p')].find((node) => node.innerText === '{HEADLINE}');
+        headline.innerHTML = `<a href=\"/company/s1/\">${{headline.innerHTML}}</a>`;"
+    );
     let (gone, clear, small) = (
         hidden("display: none"),
         hidden("opacity: 0"),
@@ -60,7 +66,31 @@ async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() ->
     let cases = [
         ("a new chat", vec![own.clone()], "", [1, 1]),
         ("a thread", vec![thread(NAME, NAME)], "", [1, 1]),
+        (
+            "a headline that is a link",
+            vec![own.clone()],
+            &linked,
+            [1, 1],
+        ),
         ("2 pills", vec![new_chat(&[NAME, STRANGER])], "", [0, 1]),
+        (
+            "a mutual connection",
+            vec![new_chat(&[NAME, MUTUAL[0]])],
+            "",
+            [0, 1],
+        ),
+        (
+            "the other one",
+            vec![new_chat(&[NAME, MUTUAL[1]])],
+            "",
+            [0, 1],
+        ),
+        (
+            "a mutual connection on a line",
+            vec![new_chat(&[NAME, MUTUAL[0]])],
+            on_a_line,
+            [0, 1],
+        ),
         ("a pill and 1 more", vec![own.clone()], plus_1, [0, 1]),
         ("a name with no box", vec![own.clone()], bare, [0, 1]),
         ("a group", vec![group], "", [0, 0]),
