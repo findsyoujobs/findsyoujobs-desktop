@@ -81,9 +81,16 @@ const IDLE: Duration = Duration::from_secs(2);
 /// The longest wait for a page: an upload, and the answer to a submit. A test never passes more at once, so
 /// that Chrome stays open for its 5 minutes without a page.
 const LONGEST: Duration = Duration::from_mins(1);
-/// How long the app gives 1 act on the page, such as the typing of an answer. A slow computer needs a
-/// while for one, and the app is not idle meanwhile.
-const ACT: Duration = Duration::from_secs(12);
+/// The limits of the waits on Chrome itself: the end of a script, of a tab, a new tab or 1 read, 1 act such as
+/// the typing of an answer, and a load. A busy computer needs a while for each, and the app is not idle
+/// meanwhile.
+const OF_CHROME: [Duration; 5] = [
+    Duration::from_millis(500),
+    Duration::from_secs(1),
+    Duration::from_secs(10),
+    Duration::from_secs(12),
+    Duration::from_secs(45),
+];
 /// A program in the data folder that writes down each start of Chrome, for the tests that ask which Chrome started.
 const NOTES_EACH_START: &str = "notes-each-start";
 const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
@@ -380,8 +387,8 @@ impl App {
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
     /// while, that clock passes the shortest of the app's waits at once, and `pause` at least, so that the
-    /// app gives up what the page never does. With no `pause`, or in the middle of an act on the page, the
-    /// test fails after a minute.
+    /// app gives up what the page never does. With no `pause`, or while the app waits for Chrome itself or for
+    /// nothing, the test fails after a minute.
     async fn soon<T>(
         &self,
         pause: Option<Duration>,
@@ -391,9 +398,11 @@ impl App {
         let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
         loop {
             let shortest = waits.borrow().iter().min().copied();
+            let for_the_page =
+                shortest.filter(|wait| *wait <= LONGEST && !OF_CHROME.contains(wait));
             let pause = pause
-                .filter(|_| shortest != Some(ACT))
-                .map(|pause| shortest.map_or(pause, |wait| wait.min(LONGEST).max(pause)));
+                .zip(for_the_page)
+                .map(|(pause, wait)| wait.max(pause));
             let limit = Deadline::lasting(pause.map_or(Duration::from_mins(1), |_| IDLE));
             let step = async {
                 select! {
