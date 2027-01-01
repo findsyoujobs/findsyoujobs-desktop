@@ -221,3 +221,9 @@ The recording holds the first 21 questions of the form, up to "Expiration Date",
 A further file, `bamboohr-under-the-title.html`, is from [Liberty's posting 5](https://liberty.bamboohr.com/careers/5) on BambooHR, "Videographer", recorded on 2026-08-11 at 18:13:21 IST by the old app's survey of forms. BambooHR draws the title of the job over the fields, and the app's reader took it as their heading. SHA-256: `6fc11e88cd4c03c91613885a9ddd474e8f623ba57ddc832b89f9052de87feed3`.
 
 The recording holds the title, the field that catches robots, and the 7 fields for the name, the email, the phone and the address. It leaves out the menus for the state and the country, the rest of the form, everything outside it, the scripts, and the attributes that the survey put on a field. The test writes other titles in place of "Videographer", because no recorded form is for a recruiter.
+
+## 1 form for the candidate and 2 references
+
+A further file, `lever-references.html`, is from [D.A. Davidson's posting 53513337](https://jobs.lever.co/dadavidson/53513337-c323-4322-8684-0f4d9a3832f1) on Lever, recorded on 2026-08-11 at 17:11:37 IST by the old app's survey of forms. The form asks for the candidate's name, email and phone, then under "Personal Information" for the same once more with the address, and under "References" for 2 people. SHA-256: `22b21e9390e33129e3fbb783cdadab884d21fcdce048d686ffc52797c5ef8e71`.
+
+The recording holds these 3 sections and the button to send. It leaves out the other questions, the part for the resume, the scripts, the images, the hidden inputs, and the attributes that the survey put on a field.

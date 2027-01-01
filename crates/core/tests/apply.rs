@@ -935,6 +935,10 @@ async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidate
     let [fields] = &told[..] else {
         return Err(format!("{} calls gave the model the fields", told.len()).into());
     };
+    for request in &requests {
+        let body = String::from_utf8_lossy(&request.body);
+        assert!(!body.contains("98765") && !body.contains("asha@example.com"));
+    }
     let own = fields.iter().filter(|one| one["whose"] == "candidate");
     let own: Vec<_> = own.map(|one| one["label"].clone()).collect();
     assert_eq!(own, ["Full name", "Email", "Phone", "Street", "Zip Code"]);
