@@ -64,7 +64,7 @@ The full gate is GitHub's run of [`ci.yml`](../../.github/workflows/ci.yml) on y
 - **Stack.** [ADR 0001](../adr/0001-desktop-stack.md) decided it: a Rust core in a Tauri 2 app, driving headless Chrome over CDP on a profile of the app's own. Each new architecture decision gets an ADR, with its evidence and the options it beat.
 - **Prototype.** If code can answer a design question, build a prototype first, then delete it.
 - **Terms.** Issue titles and test names use the terms of [design section 22](../docs/design/README.md#22-terms).
-- **Screens.** Build each screen exactly as its board draws it, in the tokens of [`specs/ui.md`](../specs/ui.md). Change a board's words or drop a control only where a spec row says so, and name the row. A state that no board draws follows [section 6 of that spec](../specs/ui.md#6-not-drawn). Port no code from the old app's frontend, and import no design files into the app.
+- **Screens.** Build each screen exactly as its board draws it, in the tokens of [`specs/ui.md`](../specs/ui.md). Change a board's words or drop a control only where a spec row or [the skill `ux-review`](../../.claude/skills/ux-review/SKILL.md) says so, and name the row or the rule. A state that no board draws follows [section 6 of that spec](../specs/ui.md#6-not-drawn). Port no code from the old app's frontend, and import no design files into the app.
 - **Phone.** The phone records decisions. The desktop does the work and stays the only source of truth ([`specs/14-mobile.md`](../specs/14-mobile.md)).
 
 [r7]: ../AGENTS.md#7-verify-first-test-first

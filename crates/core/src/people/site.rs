@@ -9,6 +9,7 @@ use findsyoujobs_people::{
     Stroke, ToModule, Turn, Who, channel,
 };
 use findsyoujobs_store::people as store;
+use findsyoujobs_store::{Connection, StoreError};
 use serde_json::{Value, json};
 use tokio::select;
 
@@ -211,7 +212,12 @@ pub(super) async fn budgets(ctx: &Ctx) -> Result<Vec<Budget>, CoreError> {
 impl Browser<'_> {
     async fn act(&mut self, act: Act) -> Result<Result<Value, Broke>, CoreError> {
         let done = match act {
-            Act::Send { meters, find, path } => return self.send(meters, find, path).await,
+            Act::Send {
+                meters,
+                find,
+                path,
+                rest_ms,
+            } => return self.send(meters, find, path, rest_ms).await,
             Act::Unsent => return self.take_back().await,
             Act::Spend { meter } => return self.spend(meter).await,
             Act::Rest { ms } => {
@@ -243,6 +249,7 @@ impl Browser<'_> {
         meters: Vec<Meter>,
         find: String,
         path: Vec<Move>,
+        rest_ms: u64,
     ) -> Result<Result<Value, Broke>, CoreError> {
         let Some(id) = self.ask_id.clone() else {
             return Ok(Err(refused("this request sends nothing")));
@@ -254,7 +261,7 @@ impl Browser<'_> {
         };
         let mut marked = None;
         let may = async {
-            marked = Some(mark_as_going_out(&run.core, id, meters, budgets).await);
+            marked = Some(mark_as_going_out(&run.core, id, meters, budgets, rest_ms).await);
             matches!(marked, Some(Ok(Ok(()))))
         };
         let (path, limit) = way(path);
@@ -277,7 +284,12 @@ impl Browser<'_> {
             return Ok(Err(refused("this run made no click that can send")));
         };
         let now = self.run.core.clock.now();
-        let back = move |db: &_| store::put_back(db, &id, now);
+        let back = move |db: &_| {
+            store::put_back(db, &id, now)?;
+            let mut account = store::account(db)?;
+            account.next_send_at = account.next_send_at.min(now);
+            store::set_account(db, &account)
+        };
         self.run.core.store.write(back).await?;
         self.is_committed = false;
         Ok(Ok(Value::Null))
@@ -424,6 +436,7 @@ async fn mark_as_going_out(
     id: String,
     meters: Vec<Meter>,
     budgets: Vec<Budget>,
+    rest_ms: u64,
 ) -> Result<Result<(), Broke>, CoreError> {
     let now = ctx.clock.now();
     let mark = move |db: &_| {
@@ -445,12 +458,20 @@ async fn mark_as_going_out(
         {
             store::spent_notes(db, &id, most)?;
         }
+        rest(db, rest_ms, now)?;
         Ok(Some(Ok(())))
     };
     ctx.store.write(mark).await?.ok_or_else(|| {
         let detail = "asking was turned off before the ask went out";
         CoreError::new(ErrorCode::PeopleOff, detail)
     })
+}
+
+pub(super) fn rest(db: &Connection, ms: u64, now: i64) -> Result<(), StoreError> {
+    let until = now.saturating_add(i64::try_from(ms).unwrap_or(i64::MAX));
+    let mut account = store::account(db)?;
+    account.next_send_at = account.next_send_at.max(until);
+    store::set_account(db, &account)
 }
 
 async fn only(page: &Page, find: &str) -> Result<Node, PageError> {
