@@ -407,10 +407,8 @@ pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreE
             status: Status::Unconfirmed,
             code: Some("submit_unconfirmed".to_owned()),
             detail: end.code.as_ref().map_or(String::new(), |code| {
-                format!(
-                    "the run stopped after the click with {code}: {}",
-                    end.detail
-                )
+                let detail = &end.detail;
+                format!("the run stopped after the click with {code}: {detail}")
             }),
             ..end.clone()
         },

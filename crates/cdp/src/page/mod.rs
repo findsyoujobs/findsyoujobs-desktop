@@ -241,11 +241,10 @@ impl Page {
     /// Hears each request with data that the page sends from now on, and forgets what it sent before.
     /// The frame that holds `node` is the one it listens to, or the page's own.
     pub async fn listen(&self, node: Option<&Node>) -> Result<(), PageError> {
-        if let Some(node) = node {
-            self.send_to(node, &network::Enable {}).await?;
-        } else {
-            self.call(&network::Enable {}).await?;
-        }
+        match node {
+            Some(node) => self.send_to(node, &network::Enable {}).await?,
+            None => self.call(&network::Enable {}).await.map(drop)?,
+        };
         self.0.state.send_modify(|state| {
             state.traffic = Traffic::default();
             state.traffic.stir();
@@ -269,6 +268,19 @@ impl Page {
     /// How many requests with data the page has sent since the app listened.
     pub fn requests(&self) -> usize {
         self.0.state.borrow().traffic.requests()
+    }
+
+    /// Whether the server refused each request that [`Page::requests`] counts, and there is 1.
+    pub fn was_refused(&self) -> bool {
+        self.0.state.borrow().traffic.was_refused()
+    }
+
+    /// Whether the page sent data after `at`, a time since the candidate last took it. Both the app and the page
+    /// count `at` in milliseconds since 1970, UTC.
+    pub fn sent_after_hand(&self, at: f64) -> bool {
+        let state = self.0.state.borrow();
+        let is_by_hand = state.taken_at.is_some_and(|taken_at| taken_at <= at);
+        is_by_hand && at <= state.traffic.sent_at
     }
 
     /// Whether a request still runs that holds a file, or that goes to the page's own site.

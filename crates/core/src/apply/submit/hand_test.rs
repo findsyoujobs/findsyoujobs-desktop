@@ -9,7 +9,13 @@ fn frame(born: u32, fields: usize, presses: &[&str]) -> Sight {
         url: FORM.to_owned(),
         lines: vec!["Kelpie Pay".to_owned()],
         fields,
-        presses: presses.iter().map(|&text| text.to_owned()).collect(),
+        presses: presses
+            .iter()
+            .map(|&text| Press {
+                button: Some(text.to_owned()),
+                at: 0.0,
+            })
+            .collect(),
         top: true,
         ready: true,
         ..Sight::default()
@@ -160,4 +166,45 @@ fn r9_5_only_the_page_itself_ends_the_wait_for_a_form_that_may_be_out() {
 fn r9_5_a_click_that_the_candidate_forestalled_pressed_nothing() {
     assert!(proves_no_press(&PageError::TakenOver.into()));
     assert!(!proves_no_press(&PageError::ClickNotReceived.into()));
+}
+
+/// What Ashby's forms of UiPath and BJAK showed after a press in the lab on 2026-11-04.
+const NEEDS: &str = "Your form needs corrections";
+const AT_UIPATH: &str = "Missing entry for required field: Resume";
+const AT_BJAK: &str = "Missing entry for required field:";
+
+#[test]
+fn r11_16_a_form_that_needs_corrections_did_not_go_out() {
+    let form = |lines: &[&str]| {
+        let mut form = page(true, vec![frame(1, 9, &[])]);
+        form.sights[0].lines = lines.iter().map(|&line| line.to_owned()).collect();
+        form
+    };
+    let before = form(&["Resume"]);
+    let refusing = |line: &str| form(&["Resume", NEEDS, line]);
+    let in_other_words = form(&["Resume", NEEDS]);
+    let refused = Verdict::Refused(NEEDS.to_owned());
+    assert_eq!(judge(&before, &in_other_words), Some(refused));
+    for line in [AT_UIPATH, AT_BJAK] {
+        let refused = Verdict::Refused(format!("{NEEDS} {line}"));
+        assert_eq!(judge(&before, &refusing(line)), Some(refused));
+    }
+    let now = refusing(AT_UIPATH);
+    let still_sending = Shown {
+        can_submit: false,
+        ..now.clone()
+    };
+    assert_eq!(judge(&before, &still_sending), None);
+    let resume = FieldKey {
+        section: String::new(),
+        within: String::new(),
+        label: "Resume".to_owned(),
+        nth: 0,
+    };
+    let errors = vec![(resume, AT_UIPATH.to_owned())];
+    let named = Shown {
+        errors: errors.clone(),
+        ..now
+    };
+    assert_eq!(judge(&before, &named), Some(Verdict::Wrong(errors)));
 }

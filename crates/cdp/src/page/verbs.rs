@@ -429,7 +429,17 @@ impl Page {
     ) -> Result<Point, PageError> {
         let aimed: Checked = self.on(node, verb, arguments).await?;
         let mut at = aimed.passed(PRESSABLE)?;
-        let mut document = node.document.clone();
+        for frame in self.frames_around(node).await? {
+            let point = vec![json!(at.x), json!(at.y)];
+            let through: Checked = self.on(&frame, "through", point).await?;
+            at = through.passed(PRESSABLE)?;
+        }
+        Ok(Point { x: at.x, y: at.y })
+    }
+
+    /// Each iframe around `node`, the nearest first.
+    pub async fn frames_around(&self, node: &Node) -> Result<Vec<Node>, PageError> {
+        let (mut frames, mut document) = (Vec::new(), node.document.clone());
         while let Some(parent) = &document.parent {
             let mut open = self.documents()?.into_iter();
             let above = open.find(|above| above.frame == *parent);
@@ -438,18 +448,15 @@ impl Page {
                 frame_id: document.frame.clone(),
             };
             let owner = self.0.client.call(Some(&above.session), &owner).await;
-            let owner = Node {
+            frames.push(Node {
                 id: owner
                     .map_err(|error| self.gone(&above, error))?
                     .backend_node_id,
                 document: above.clone(),
-            };
-            let point = vec![json!(at.x), json!(at.y)];
-            let through: Checked = self.on(&owner, "through", point).await?;
-            at = through.passed(PRESSABLE)?;
+            });
             document = above;
         }
-        Ok(Point { x: at.x, y: at.y })
+        Ok(frames)
     }
 
     /// Runs `act` once the page waits for the event it sends. The wait ends at the event, or right

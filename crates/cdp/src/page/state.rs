@@ -66,6 +66,8 @@ pub(super) struct PageState {
     /// The app itself leaves the document, so a `beforeunload` dialog is accepted.
     pub leaving: bool,
     pub driver: Driver,
+    /// When the candidate last took the page, in milliseconds since 1970, UTC.
+    pub taken_at: Option<f64>,
     pub expected: Option<DialogAnswer>,
     pub dialogs: Vec<Dialog>,
     pub downloads: Vec<String>,
@@ -103,11 +105,11 @@ impl Listener {
             };
             let mut heard = Ok(Answer::None);
             self.state.send_if_modified(|state| {
-                let last = state.traffic.last();
+                let last = state.traffic.last;
                 heard = self.hear(state, &event);
                 !matches!(heard, Ok(Answer::None))
                     || state.is_news(&event)
-                    || state.traffic.last() != last
+                    || state.traffic.last != last
             });
             match heard {
                 Ok(Answer::None) => {}
@@ -209,10 +211,10 @@ impl Listener {
         } else if let Some(sent) = event.parse::<RequestWillBeSent>()? {
             state.traffic.begin(sent);
         } else if let Some(answer) = event.parse::<ResponseReceived>()? {
-            let is_good = answer.response.status < 400;
-            state.traffic.answer(&answer.request_id, is_good);
+            let (id, status) = (answer.request_id, answer.response.status);
+            state.traffic.answer(&id, status);
         } else if let Some(LoadingFailed { request_id }) = event.parse()? {
-            state.traffic.answer(&request_id, false);
+            state.traffic.answer(&request_id, 0);
         } else if let Some(opened) = event.parse::<JavaScriptDialogOpening>()? {
             return Ok(Answer::Dialog(session.clone(), state.answer(opened)));
         } else if event.method == "Inspector.targetCrashed" {

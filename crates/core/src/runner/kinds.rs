@@ -196,3 +196,6 @@ impl OpCtx {
             .progress(&self.id, self.kind, done, note.into());
     }
 }
+
+#[cfg(test)]
+mod alone_test;

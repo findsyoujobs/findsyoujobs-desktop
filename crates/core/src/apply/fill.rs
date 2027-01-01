@@ -910,7 +910,6 @@ impl Filler {
     }
 }
 
-/// Keeps the page as it is as picture `number` of a run.
 pub(super) async fn keep_picture(
     core: &Ctx,
     sheet: &Sheet,

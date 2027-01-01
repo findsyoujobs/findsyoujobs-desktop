@@ -335,6 +335,15 @@ impl Button {
     }
 }
 
+/// A press that may send a form: of a button, or of Return where it writes no new line and takes no option.
+#[derive(Clone, Debug, Deserialize)]
+pub(super) struct Press {
+    /// The words of the button. Return has none.
+    pub button: Option<String>,
+    /// Before the page heard of it, in milliseconds since 1970, UTC.
+    pub at: f64,
+}
+
 /// What 1 frame of the page shows.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub(super) struct Sight {
@@ -345,8 +354,8 @@ pub(super) struct Sight {
     pub passwords: usize,
     pub challenge: bool,
     pub fields: usize,
-    /// The words of each button pressed since the document came, but for one that opens the form.
-    pub presses: Vec<String>,
+    /// Since the document came, but for a press of a button that opens the form.
+    pub presses: Vec<Press>,
     pub top: bool,
     /// Whether the whole page has come.
     pub ready: bool,
@@ -509,12 +518,23 @@ impl Sheet {
             .map(drop)
     }
 
-    /// What each frame shows, the page itself first.
+    /// What each frame shows, the page itself first. A frame that the candidate can't see shows no lines.
     pub async fn sights(&self) -> Result<Vec<Sight>, BrowserError> {
         let read = format!(
             "(verbs) => [[document.body ?? document.documentElement, ({FORM})(verbs).page()]]"
         );
-        let sights = self.act(async |page| page.survey(&read).await).await?;
+        let read = async |page: Page| {
+            let mut sights = page.survey::<Sight>(&read).await?;
+            for (node, sight) in &mut sights {
+                match is_in_sight(&page, node).await {
+                    Ok(true) => {}
+                    Ok(false) | Err(PageError::NodeGone { .. }) => sight.lines.clear(),
+                    Err(error) => return Err(error),
+                }
+            }
+            Ok(sights)
+        };
+        let sights = self.act(read).await?;
         Ok(sights.into_iter().map(|(_, sight)| sight).collect())
     }
 
@@ -741,9 +761,8 @@ impl Sheet {
                 true => Deadline::PAGE_RETRIES,
                 false => Deadline::PAGE_RESTS,
             };
-            let past = sent
-                .last
-                .map_or(Duration::MAX, |last| clock.since(last.into()));
+            let since = |last| clock.since(tokio::time::Instant::from_std(last));
+            let past = sent.last.map_or(Duration::MAX, since);
             let more = clock.within(pause.minus(past), page.sends_after(sent));
             match more.await {
                 Ok(more) => more?,
@@ -788,6 +807,16 @@ impl Sheet {
     pub async fn picture(&self) -> Result<Vec<u8>, BrowserError> {
         self.act(async |page| page.whole_screenshot().await).await
     }
+}
+
+/// Whether the candidate can see each frame around `node`.
+async fn is_in_sight(page: &Page, node: &Node) -> Result<bool, PageError> {
+    let seen = format!("(verbs, frame) => ({FORM})(verbs).seen(frame)");
+    let mut is_seen = true;
+    for frame in page.frames_around(node).await? {
+        is_seen &= page.ask::<bool>(&frame, &seen, Vec::new()).await?;
+    }
+    Ok(is_seen)
 }
 
 /// The questions that a set of boxes asks. Words between 2 boxes begin a new one when 2 or more boxes

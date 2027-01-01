@@ -63,13 +63,14 @@ impl Command for Enable {
     type Reply = Done;
 }
 
-/// What a request is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum ResourceType {
     Document,
     Fetch,
     #[serde(rename = "XHR")]
     Xhr,
+    /// A beacon, whose answer no page hears.
+    Ping,
     #[serde(other)]
     Other,
 }
@@ -86,7 +87,7 @@ pub struct Request {
 }
 
 /// The page begins a request, or a redirect sends it on under the same id.
-#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestWillBeSent {
     pub request_id: RequestId,
@@ -94,6 +95,8 @@ pub struct RequestWillBeSent {
     #[serde(rename = "documentURL")]
     pub document_url: String,
     pub request: Request,
+    /// When, in seconds since 1970, UTC.
+    pub wall_time: f64,
     #[serde(rename = "type")]
     pub kind: ResourceType,
 }

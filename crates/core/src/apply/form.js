@@ -423,14 +423,23 @@
     (document.body?.innerText ?? "").includes(name) ||
     find("*").some((node) => node.childElementCount === 0 && node.textContent.includes(name) && seen(node));
 
-  const text = () => (document.body?.innerText ?? "").split(/\n+/).map(clean).filter(Boolean);
+  const text = () => {
+    const isDrawn = document.body && getComputedStyle(document.body).display !== "none";
+    return (isDrawn ? document.body.innerText : "").split(/\n+/).map(clean).filter(Boolean);
+  };
+
+  const usesReturn = (node) =>
+    node.isContentEditable || node.matches?.("textarea, select, button, a") || (node.matches?.("input") && listOf(node).length > 0);
 
   const hear = (event) => {
-    const node = event.isTrusted && event.composedPath().find((one) => one.matches?.("button, input[type=submit], [role=button], a[href='#']"));
-    const text = node && clean(node.innerText || node.value);
-    if (text && (node.form || !/^apply/i.test(text))) globalThis.presses.push(text);
+    const path = event.composedPath();
+    const isReturn = event.key === "Enter" && !usesReturn(path[0]);
+    const node = event.type === "click" && path.find((one) => one.matches?.("button, input[type=submit], [role=button], a[href='#']"));
+    const button = node ? clean(node.innerText || node.value) : null;
+    const isPress = node ? button && (node.form || !/^apply/i.test(button)) : isReturn;
+    if (event.isTrusted && isPress) globalThis.presses.push({ button, at: Date.now() - performance.now() + event.timeStamp });
   };
-  if (!globalThis.presses) addEventListener("click", hear, true);
+  if (!globalThis.presses) for (const kind of ["click", "keydown"]) addEventListener(kind, hear, true);
   globalThis.presses ??= [];
 
   const buttons = () =>
@@ -494,6 +503,7 @@
     options,
     below,
     page,
+    seen,
     gone: (node) => (seen(node) ? null : true),
     changed: (known) => (known.includes(mark()) ? null : page()),
     listed: () => (globalThis.asked ? listOf(globalThis.asked).map((option) => [option, clean(option.innerText)]) : []),
