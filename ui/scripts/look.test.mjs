@@ -109,7 +109,7 @@ function literals(file) {
 
 test("the tokens are the ones of ui.md section 3.1, value for value, in light and dark", () => {
   const tokens = specTokens();
-  expect(tokens).toHaveLength(38);
+  expect(tokens).toHaveLength(41);
   expect(declared(":root")).toEqual(Object.fromEntries(tokens.map(({ name, light }) => [name, light])));
   expect(declared(':root[data-theme="dark"]')).toEqual(Object.fromEntries(tokens.map(({ name, dark }) => [name, dark])));
 });
@@ -176,6 +176,7 @@ test.each([
   ["a chosen chip of Job search in Settings", "ink", ["panel/accSoft"]],
   ["a chosen section", "accText", ["panel/accSoft"]],
   ["a second line", "ink3", ["bg", "panel"]],
+  ["the label of the rows that the app works on", "blueInk", ["bg"]],
   ["a group label in the Settings nav", "mute", ["panel"]],
   ["the saved pill", "goodInk", ["bg/goodSoft"]],
   ["the resume check's title", "warnInk", ["bg/warnSoft"]],

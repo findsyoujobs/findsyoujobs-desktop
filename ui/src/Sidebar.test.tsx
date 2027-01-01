@@ -1,0 +1,164 @@
+/** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { screen, waitFor, within } from "@testing-library/dom";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { type Application, type ApplicationCard, eventChannel, type LivePage } from "./api/types";
+import { violations } from "./tests/axe";
+import { fakeCore, fakeDisplay, openPage } from "./tests/fakes";
+import { application } from "./tests/tracker";
+
+function row(company: string, more: Partial<ApplicationCard>): Application {
+  const made = application(company, company, more.stage ?? "queued");
+  return { ...made, card: { ...made.card, origin: "discovered", ...more } };
+}
+
+const waits = row("Lumon Labs", { form: "captcha", is_sent: false, applied_at: null });
+const fills = row("Brightloop", { form: "filling", is_sent: false, applied_at: null });
+const sent = row("Nexwave", { stage: "applied" });
+const gone = row("Northwind", { stage: "rejected", is_settled: true });
+
+function page(company: string, is_taken = false): LivePage {
+  return { id: 7, application_id: company, url: "https://boards.example/7", frames_a_second: 0, answers: null, is_taken };
+}
+
+type Start = { applications?: Application[]; pages?: LivePage[]; width?: number; language?: "de" | "ar" };
+
+async function launch({ applications = [waits, sent, fills, gone], pages = [], width = 1280, language }: Start = {}) {
+  const core = fakeCore({ applications, ...(language && { settings: { language } }) });
+  core.live.hold(...pages);
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay({ width });
+  await openPage();
+  const sidebar = within((await screen.findAllByRole("navigation"))[0] as HTMLElement);
+  await sidebar.findByRole("button", { name: /^Lumon Labs:/ });
+  return { core, user: userEvent.setup(), sidebar };
+}
+
+type Bar = Awaited<ReturnType<typeof launch>>["sidebar"];
+
+function group(sidebar: Bar, name: string): HTMLDetailsElement {
+  const found = sidebar.getByText(name).closest("details");
+  if (found === null) throw new Error(`no group ${name}`);
+  return found;
+}
+
+function companies(within_: HTMLElement): (string | undefined)[] {
+  return [...within_.querySelectorAll("button:not([aria-haspopup])")].map((one) => one.getAttribute("aria-label")?.split(":")[0]);
+}
+
+function ringed(sidebar: Bar, company: string): boolean {
+  return sidebar.getByRole("button", { name: new RegExp(`^${company}:`) }).querySelector(".at-work") !== null;
+}
+
+afterEach(() => {
+  clearMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+test("each application stands in 1 of 3 groups, those at work first, and Settled starts folded", async () => {
+  const { sidebar } = await launch();
+  expect(companies(group(sidebar, "Needs you"))).toEqual(["Lumon Labs"]);
+  expect(companies(group(sidebar, "Working"))).toEqual(["Brightloop", "Nexwave"]);
+  expect(companies(group(sidebar, "Settled"))).toEqual(["Northwind"]);
+  expect(["Needs you", "Working", "Settled"].map((name) => group(sidebar, name).open)).toEqual([true, true, false]);
+  expect(sidebar.getByText("Working").textContent).toBe("Working2");
+  expect(await violations()).toEqual([]);
+});
+
+test("a group with no row does not show", async () => {
+  const { sidebar } = await launch({ applications: [waits] });
+  expect(sidebar.queryByText("Working")).toBeNull();
+  expect(sidebar.queryByText("Settled")).toBeNull();
+});
+
+test("a settled application that still asks something stands in Settled and is no need", async () => {
+  const { user, sidebar } = await launch({ applications: [waits, row("Old Co", { form: "captcha", is_sent: false, is_settled: true })] });
+  expect(companies(group(sidebar, "Settled"))).toEqual(["Old Co"]);
+  expect(sidebar.getByText("Needs you").textContent).toBe("Needs you1");
+  await user.click(sidebar.getByRole("button", { name: "Applications" }));
+  expect(await screen.findByText("2 in progress · Needs you: 1")).toBeTruthy();
+});
+
+test("the blue ring is on the row whose browser works, and goes with its page", async () => {
+  const { core, sidebar } = await launch({ pages: [page("Brightloop")] });
+  await waitFor(() => expect(ringed(sidebar, "Brightloop")).toBe(true));
+  expect(ringed(sidebar, "Nexwave")).toBe(false);
+  core.live.hold();
+  await emit(eventChannel, { type: "browser.pages_changed" });
+  await waitFor(() => expect(ringed(sidebar, "Brightloop")).toBe(false));
+});
+
+test("while the candidate has the page, its row says so and has no ring", async () => {
+  const { sidebar } = await launch({ pages: [page("Brightloop", true)] });
+  const held = await sidebar.findByRole("button", { name: "Brightloop: You have control" });
+  expect(held.textContent).toContain("You have control");
+  expect(ringed(sidebar, "Brightloop")).toBe(false);
+});
+
+test("a press on a row opens its application", async () => {
+  const { user, sidebar } = await launch();
+  await user.click(sidebar.getByRole("button", { name: /^Nexwave:/ }));
+  expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
+});
+
+test("More marks a row as settled with 1 press, and the menu closes", async () => {
+  const { core, user, sidebar } = await launch();
+  await user.click(sidebar.getByRole("button", { name: "More: Nexwave" }));
+  const menu = within(screen.getByRole("dialog", { name: "More: Nexwave" }));
+  const mark = menu.getByRole("button", { name: "Mark as settled" });
+  expect(mark.title).toBe("Moves it to Settled. A later change brings it back.");
+  expect(await violations()).toEqual([]);
+  await user.click(mark);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(core.sent.filter(({ name }) => name === "applications.set_settled").map(({ input }) => input)).toEqual([{ id: "Nexwave", is_settled: true }]);
+  expect(companies(group(sidebar, "Settled")).sort()).toEqual(["Nexwave", "Northwind"]);
+  expect(sidebar.queryByRole("button", { name: "More: Nexwave" })).toBeNull();
+});
+
+test("a mark that the core refuses keeps the menu open with the reason, and the next press works", async () => {
+  const { core, user, sidebar } = await launch();
+  core.refusals.set("applications.set_settled", { code: "internal", detail: "disk full" });
+  await user.click(sidebar.getByRole("button", { name: "More: Nexwave" }));
+  const mark = screen.getByRole("button", { name: "Mark as settled" });
+  await user.click(mark);
+  expect((await screen.findByRole("alert")).textContent).toContain("The row did not settle");
+  expect(companies(group(sidebar, "Working"))).toContain("Nexwave");
+  core.refusals.clear();
+  await user.click(mark);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(companies(group(sidebar, "Settled"))).toContain("Nexwave");
+});
+
+test("a failure on 1 row does not show in the menu of another", async () => {
+  const { core, user, sidebar } = await launch();
+  core.refusals.set("applications.set_settled", { code: "internal", detail: "disk full" });
+  await user.click(sidebar.getByRole("button", { name: "More: Nexwave" }));
+  await user.click(screen.getByRole("button", { name: "Mark as settled" }));
+  await screen.findByRole("alert");
+  await user.keyboard("{Escape}");
+  await user.click(sidebar.getByRole("button", { name: "More: Brightloop" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test.each([["en", "224px"], ["ar", "24px"]] as const)("in %s the menu stands below its button, at the button's end", async (language, end) => {
+  const { user, sidebar } = await launch({ language: language === "ar" ? language : undefined } as Start);
+  const button = sidebar.getByRole("button", { name: /^[^:]+: Nexwave$/ });
+  button.getBoundingClientRect = () => ({ x: 24, y: 300, width: 28, height: 28 }) as DOMRect;
+  vi.stubGlobal("innerWidth", 276);
+  await user.click(button);
+  const panel = screen.getByRole("dialog").firstElementChild as HTMLElement;
+  expect(panel.style.top).toBe("332px");
+  expect(panel.style.getPropertyValue("inset-inline-end")).toBe(end);
+});
+
+test("a narrow window shows the avatars of Needs you and Working alone, each with its whole name", async () => {
+  const { sidebar } = await launch({ width: 1024 });
+  expect(sidebar.getByRole("button", { name: "Lumon Labs: Stopped at a CAPTCHA. Finish it yourself" }).textContent).toBe("L");
+  expect(sidebar.getByRole("button", { name: /^Nexwave:/ })).toBeTruthy();
+  expect(sidebar.queryByRole("button", { name: /Northwind|^More/ })).toBeNull();
+  expect(sidebar.queryByText("Settled")).toBeNull();
+  expect(await violations()).toEqual([]);
+});

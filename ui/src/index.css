@@ -45,6 +45,9 @@
   --color-active: var(--active);
   --color-alert: var(--alert);
   --color-tour: var(--tour);
+  --color-blue: var(--blue);
+  --color-blueInk: var(--blueInk);
+  --color-blueGlow: var(--blueGlow);
   --shadow-*: initial;
   --shadow-seg: 0 1px 2px rgba(0, 0, 0, .1);
   --shadow-bubble: 0 8px 24px rgba(22, 122, 144, .28), 0 0 0 3px var(--bg);
@@ -180,7 +183,22 @@
   }
 }
 
+@keyframes at-work {
+  50% {
+    opacity: .55;
+  }
+}
+
 @layer components {
+  .at-work::after {
+    position: absolute;
+    inset: -3px;
+    border-radius: 11px;
+    box-shadow: 0 0 0 2px var(--blue), 0 0 10px var(--blueGlow);
+    animation: at-work 2.4s ease-in-out infinite;
+    content: "";
+  }
+
   .avatar {
     background: oklch(.93 .05 var(--hue));
     color: oklch(.42 .12 var(--hue));
@@ -227,6 +245,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .at-work::after,
     .face-working::before {
       animation: none;
     }

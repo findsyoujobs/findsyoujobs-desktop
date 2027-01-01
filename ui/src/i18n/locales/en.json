@@ -7,7 +7,15 @@
     "settings": "Settings",
     "usage": "Usage",
     "spent": "{{spend}} in 7 days",
+    "needs": "Needs you",
+    "needs_tip": "These rows wait for you",
     "working": "Working",
+    "working_tip": "A blue ring is a browser at work",
+    "settled": "Settled",
+    "settled_tip": "A row settles 7 days after its last change, or when you mark it",
+    "more": "More",
+    "settle": "Mark as settled",
+    "settle_tip": "Moves it to Settled. A later change brings it back.",
     "referrals": "Referrals"
   },
   "onboarding": {
@@ -412,7 +420,8 @@
     "next": {
       "test": "Coding test, due {{date}}",
       "test_open": "Coding test",
-      "replied": "Replied {{date}}"
+      "replied": "Replied {{date}}",
+      "receipt": "Sent, receipt found"
     },
     "mail": {
       "title": "From your mail",
@@ -455,7 +464,8 @@
     "failed": {
       "remove": "The application did not go away",
       "archive": "The application was not archived",
-      "restore": "The application did not come back"
+      "restore": "The application did not come back",
+      "settle": "The row did not settle"
     },
     "needs": {
       "count": "Needs you: {{number}}",

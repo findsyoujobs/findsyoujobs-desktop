@@ -329,7 +329,7 @@ test("the candidate can take the page while the form waits for a code, and gets 
   const asks = { name: "Type the code from Tideline" };
   expect(await screen.findByRole("textbox", asks)).toBeTruthy();
   await takesControl(app);
-  expect(screen.getByText("You have control")).toBeTruthy();
+  expect(within(screen.getByRole("banner")).getByText("You have control")).toBeTruthy();
   expect(screen.queryByText("Waiting for a code")).toBeNull();
   expect(screen.queryByRole("textbox", asks)).toBeNull();
   core.answers.set("apply.get", formOf(id, { going }));
@@ -349,7 +349,7 @@ test("the candidate takes the page, their mouse and keys go to it, and they hand
   app.window.resize({ width: 956, height: 469 });
   const canvas = await takesControl(app);
   expect(sent(core, "browser.take_control")).toEqual([{ page: 7 }]);
-  expect(screen.getByText("You have control")).toBeTruthy();
+  expect(within(screen.getByRole("banner")).getByText("You have control")).toBeTruthy();
   expect(screen.getByText("You have control.").parentElement?.textContent).toBe("You have control. Autopilot stopped after the field it was on and kept what you type.");
   expect(screen.getByText("You are typing")).toBeTruthy();
   expect(screen.queryByText(/frames a second/)).toBeNull();
@@ -416,7 +416,7 @@ test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on af
   expect(await violations()).toEqual([]);
   if (strip === null) throw new Error("no strip");
   await user.click(within(strip).getByRole("button", { name: "Take control" }));
-  expect(await screen.findByText("You have control")).toBeTruthy();
+  expect(await within(screen.getByRole("banner")).findByText("You have control")).toBeTruthy();
   await user.click(within(strip).getByRole("button", { name: "Hand back" }));
   await runGoes("sending");
   expect(await screen.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();

@@ -10,36 +10,20 @@ import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
 import type { Go } from "./CodeCard";
 import { Detail } from "./Detail";
-import { dueDay, shortDay } from "./dates";
+import { shortDay } from "./dates";
 import { LogForm } from "./LogForm";
-import { needsUser, type Standing, standing } from "./needs";
+import { needsUser, type Standing, standing, stands } from "./needs";
 import { TailoredDialog } from "./Tailored";
 import { type ApplicationsStore, inProgress, type Moved, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore };
 
 /** What comes next for an application, or where it stands. */
-function NextStep({ shell: { t, settings }, card: { stage, stage_since, news }, now }: { shell: Ready; card: ApplicationCard; now: Standing | undefined }) {
-  const { language } = settings;
+function NextStep({ shell, card, now }: { shell: Ready; card: ApplicationCard; now: Standing | undefined }) {
   const next = now?.act ?? (now?.of === "form" ? now.says : undefined);
   if (next !== undefined) return <span className={`font-bold ${now?.is === "stopped" ? "text-ink2" : "text-warnInk"}`}>{next}</span>;
-  const stands = t(`applications.stage.${stage}`);
-  if (stage === "interviewing" && news?.kind === "assessment") {
-    return (
-      <span className="truncate font-bold text-warnInk">
-        {news.due_on === null ? t("applications.next.test_open") : t("applications.next.test", { date: dueDay(language, news.due_on) })}
-      </span>
-    );
-  }
-  if (stage === "interviewing" && news?.kind === "interview") {
-    return <span className="truncate font-bold text-goodInk">{t("applications.next.replied", { date: shortDay(language, news.received_at) })}</span>;
-  }
-  const since = stage === "rejected" && news?.kind === "rejection" ? news.received_at : stage_since;
-  return (
-    <span className={`truncate font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>
-      {stage === "applied" ? stands : `${stands} · ${shortDay(language, since)}`}
-    </span>
-  );
+  const { says, tone } = stands(shell, card);
+  return <span className={`truncate font-bold ${{ warn: "text-warnInk", good: "text-goodInk", mute: "text-mute" }[tone]}`}>{says}</span>;
 }
 
 function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {

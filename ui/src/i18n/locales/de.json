@@ -7,7 +7,15 @@
     "settings": "Einstellungen",
     "usage": "Verbrauch",
     "spent": "{{spend}} in 7 Tagen",
+    "needs": "Braucht dich",
+    "needs_tip": "Diese Zeilen warten auf dich",
     "working": "In Arbeit",
+    "working_tip": "Ein blauer Ring ist ein Browser bei der Arbeit",
+    "settled": "Erledigt",
+    "settled_tip": "Eine Zeile ist 7 Tage nach ihrer letzten Änderung erledigt, oder wenn du sie so markierst",
+    "more": "Mehr",
+    "settle": "Als erledigt markieren",
+    "settle_tip": "Verschiebt sie zu Erledigt. Eine spätere Änderung holt sie zurück.",
     "referrals": "Empfehlungen"
   },
   "onboarding": {
@@ -412,7 +420,8 @@
     "next": {
       "test": "Programmiertest, fällig am {{date}}",
       "test_open": "Programmiertest",
-      "replied": "Antwort am {{date}}"
+      "replied": "Antwort am {{date}}",
+      "receipt": "Gesendet, Bestätigung da"
     },
     "mail": {
       "title": "Aus deinen Mails",
@@ -455,7 +464,8 @@
     "failed": {
       "remove": "Die Bewerbung wurde nicht entfernt",
       "archive": "Die Bewerbung wurde nicht archiviert",
-      "restore": "Die Bewerbung kam nicht zurück"
+      "restore": "Die Bewerbung kam nicht zurück",
+      "settle": "Die Zeile wurde nicht als erledigt markiert"
     },
     "needs": {
       "count": "Braucht dich: {{number}}",

@@ -34,7 +34,7 @@ import { useWide } from "./useWide";
 import type { WantedStore } from "./wanted/store";
 
 function columns(wide: boolean): string {
-  return `grid h-screen ${wide ? "grid-cols-[216px_minmax(0,1fr)]" : "grid-cols-[68px_minmax(0,1fr)]"}`;
+  return `grid h-screen ${wide ? "grid-cols-[224px_minmax(0,1fr)]" : "grid-cols-[64px_minmax(0,1fr)]"}`;
 }
 
 function Waiting({ wide }: { wide: boolean }) {
@@ -84,7 +84,6 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
   const tracked = useSyncExternalStore(applications.subscribe, applications.read);
   const { people } = useSyncExternalStore(referrals.subscribe, referrals.read);
   const { jobs } = found;
-  const { list } = tracked;
   const { usage: spend, holds, paidExtra } = useSyncExternalStore(usage.subscribe, usage.read);
   const summary = spend.phase === "shown" ? spend.summary : undefined;
   const behind = place === "live" ? "applications" : place;
@@ -102,7 +101,6 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
     if (next === "models" || next === "wanted") models.open();
     if (next === "wanted") wanted.open();
     if (next === "applicant") applicant.open();
-    if (next === "live") live.open();
     if (next === "mailbox") {
       models.load();
       mailbox.open();
@@ -129,7 +127,8 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         wide={wide}
         open={place === "live" ? place : screen}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
-        cards={list.phase === "listed" ? list.cards : []}
+        applications={applications}
+        live={live}
         waiting={people.phase === "listed" ? waitingOnYou(people.list) : 0}
         spent={summary?.last_7_days_usd}
         go={go}
