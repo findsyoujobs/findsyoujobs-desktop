@@ -166,6 +166,12 @@ pub(crate) fn loaded() -> &'static Index {
     }
 }
 
+/// Each country, region and city of the index, as the picker stores it.
+#[cfg(test)]
+pub(crate) fn every_place(index: &Index) -> impl Iterator<Item = WantedPlace> {
+    index.by_id.values().map(|spot| index.place(*spot))
+}
+
 pub async fn suggest(ctx: Ctx, input: Typed) -> Result<SuggestedPlaces, CoreError> {
     let home = ctx.store.read(settings::get).await?.country;
     let places = index().await?.suggest(&input.text, home.as_deref());
